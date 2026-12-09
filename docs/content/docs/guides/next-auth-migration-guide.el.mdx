@@ -1,0 +1,795 @@
+---
+icon: guidesNextAuthMigrationGuide
+sidebarTitle: "Οδηγός μετάβασης από το Auth.js"
+title: Μετάβαση από το Auth.js στο Entro Auth
+description: Οδηγός βήμα προς βήμα για τη μετάβαση από το Auth.js στο Entro Auth.
+---
+
+## Εισαγωγή \[#introduction]
+
+Σε αυτόν τον οδηγό περιγράφουμε τα βήματα για τη μετάβαση ενός project από το [Auth.js](https://authjs.dev/) (πρώην [NextAuth.js](https://next-auth.js.org/)) στο Entro Auth. Επειδή τα δύο projects ακολουθούν διαφορετική φιλοσοφία σχεδιασμού, η μετάβαση απαιτεί προσεκτικό σχεδιασμό και δουλειά. Αν η τρέχουσα διάταξή σας λειτουργεί καλά, δεν υπάρχει λόγος να βιαστείτε. Συνεχίζουμε να φροντίζουμε τις διορθώσεις ασφαλείας και τα κρίσιμα ζητήματα του Auth.js.
+
+Αν όμως ξεκινάτε ένα νέο project ή αντιμετωπίζετε δυσκολίες με την τρέχουσα διάταξή σας, σας συνιστούμε ανεπιφύλακτα το Entro Auth. Ο σχεδιασμός μας για τη συνέχεια περιλαμβάνει δυνατότητες που μέχρι τώρα υπήρχαν μόνο στο Auth.js, και ελπίζουμε έτσι να ενώσουμε περισσότερο το οικοσύστημα, χωρίς να το κατακερματίσουμε.
+
+<Steps>
+  <Step>
+    ## Δημιουργία instance του Entro Auth \[#create-entro-auth-instance]
+
+    Πριν ξεκινήσετε τη διαδικασία μετάβασης, ρυθμίστε το Entro Auth στο project σας. Για να ξεκινήσετε, ακολουθήστε τον [οδηγό εγκατάστασης](/docs/installation).
+
+    Για παράδειγμα, αν χρησιμοποιείτε τον πάροχο OAuth του GitHub, ακολουθεί μια σύγκριση του αρχείου `auth.ts`.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import NextAuth from "next-auth"
+        import GitHub from "next-auth/providers/github"
+          
+        export const { handlers, signIn, signOut, auth } = NextAuth({
+          providers: [GitHub],
+        })
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { entroAuth } from "@entro314labs/entro-auth";
+
+        export const auth = entroAuth({
+          socialProviders: { 
+            github: { 
+              clientId: process.env.GITHUB_CLIENT_ID!, 
+              clientSecret: process.env.GITHUB_CLIENT_SECRET!, 
+            }, 
+          }, 
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout type="info">
+      Το Entro Auth υποστηρίζει πλέον διαχείριση συνεδριών χωρίς κατάσταση (stateless), χωρίς καμία βάση δεδομένων. Αν χρησιμοποιούσατε adapter βάσης δεδομένων στο Auth.js, δείτε παρακάτω τα [μοντέλα βάσης δεδομένων](#database-models) για τις διαφορές από το βασικό σχήμα (core schema) του Entro Auth.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Δημιουργία instance του client \[#create-client-instance]
+
+    Αυτό το instance του client περιλαμβάνει ένα σύνολο συναρτήσεων για την αλληλεπίδραση με το instance του Entro Auth στον διακομιστή. Για περισσότερες πληροφορίες, δείτε την [τεκμηρίωση του client](/docs/concepts/client).
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+
+    export const authClient = createAuthClient()
+    ```
+  </Step>
+
+  <Step>
+    ## Ενημέρωση του route handler \[#update-the-route-handler]
+
+    Για να αποφύγετε τη σύγχυση, μετονομάστε τον φάκελο `/app/api/auth/[...nextauth]` σε `/app/api/auth/[...all]`. Στη συνέχεια, ενημερώστε το αρχείο `route.ts` ως εξής:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { handlers } from "@/lib/auth"
+
+        export const { GET, POST } = handlers
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+
+        export const { POST, GET } = toNextJsHandler(auth)
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Διαχείριση συνεδριών \[#session-management]
+
+    Σε αυτή την ενότητα εξετάζουμε πώς διαχειρίζεστε τις συνεδρίες στο Entro Auth σε σύγκριση με το Auth.js. Για περισσότερες πληροφορίες, δείτε την [τεκμηρίωση της διαχείρισης συνεδριών](/docs/concepts/session-management).
+
+    ### Πλευρά client \[#client-side]
+
+    #### Σύνδεση \[#sign-in]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στη σύνδεση χρηστών, για παράδειγμα με τον πάροχο OAuth του GitHub:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { signIn } from "next-auth/react"
+
+        signIn("github")
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error } = await authClient.signIn.social({
+          provider: "github",
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Αποσύνδεση \[#sign-out]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στην αποσύνδεση χρηστών.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { signOut } from "next-auth/react"
+
+        signOut()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error } = await authClient.signOut()
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Λήψη συνεδρίας \[#get-session]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στη λήψη της τρέχουσας ενεργής συνεδρίας.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { useSession } from "next-auth/react"
+
+        const { data, status, update } = useSession()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error, refetch, isPending, isRefetching } = authClient.useSession()
+        ```
+      </Tab>
+    </Tabs>
+
+    ### Πλευρά διακομιστή \[#server-side]
+
+    #### Σύνδεση \[#sign-in-1]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στη σύνδεση χρηστών, για παράδειγμα με τον πάροχο OAuth του GitHub:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { signIn } from "@/lib/auth"
+
+        await signIn("github")
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+
+        const { redirect, url } = await auth.api.signInSocial({
+          body: {
+            provider: "github",
+          },
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Αποσύνδεση \[#sign-out-1]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στην αποσύνδεση χρηστών.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { signOut } from "@/lib/auth"
+
+        await signOut()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+
+        const { success } = await auth.api.signOut({
+          headers: await headers(),
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Λήψη συνεδρίας \[#get-session-1]
+
+    Ακολουθούν οι διαφορές ανάμεσα στο Auth.js και στο Entro Auth στη λήψη της τρέχουσας ενεργής συνεδρίας.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { auth } from "@/lib/auth";
+
+        const session = await auth()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+
+        const session = await auth.api.getSession({
+          headers: await headers(),
+        })
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Προστασία πόρων \[#protecting-resources]
+
+    > Το Proxy (Middleware) δεν προορίζεται για αργή ανάκτηση δεδομένων. Μπορεί να είναι χρήσιμο για αισιόδοξους ελέγχους (optimistic checks), όπως ανακατευθύνσεις με βάση τα δικαιώματα, αλλά δεν πρέπει να χρησιμοποιείται ως πλήρης λύση διαχείρισης συνεδριών ή εξουσιοδότησης. - [Τεκμηρίωση του Next.js](https://nextjs.org/docs/app/getting-started/proxy#use-cases)
+
+    Το Auth.js προσφέρει προσεγγίσεις με Proxy (Middleware), αλλά συνιστούμε να κάνετε τους ελέγχους ταυτότητας σε κάθε σελίδα ή διαδρομή και όχι σε ένα Proxy ή Layout. Ακολουθεί ένα βασικό παράδειγμα προστασίας πόρων με το Entro Auth.
+
+    <Tabs items={["Πλευρά client", "Πλευρά διακομιστή"]}>
+      <Tab value="Πλευρά client">
+        ```ts title="app/dashboard/page.tsx"
+        "use client";
+
+        import { authClient } from "@/lib/auth-client";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = () => {
+          const { data, error, isPending } = authClient.useSession();
+
+          if (isPending) {
+            return <div>Pending</div>;
+          }
+          if (!data || error) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <h1>Welcome {data.user.name}</h1>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+        ```
+      </Tab>
+
+      <Tab value="Πλευρά διακομιστή">
+        ```ts title="app/dashboard/page.tsx"
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = async () => {
+          const session = await auth.api.getSession({
+            headers: await headers(),
+          });
+
+          if (!session) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <h1>Welcome {session.user.name}</h1>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Μοντέλα βάσης δεδομένων \[#database-models]
+
+    Τόσο το Auth.js όσο και το Entro Auth προσφέρουν στρατηγική συνεδριών χωρίς κατάσταση (JWT) και στρατηγική συνεδριών σε βάση δεδομένων. Αν χρησιμοποιούσατε τη στρατηγική συνεδριών σε βάση δεδομένων στο Auth.js και σκοπεύετε να συνεχίσετε να τη χρησιμοποιείτε στο Entro Auth, θα χρειαστεί να μεταφέρετε και τη βάση δεδομένων σας.
+
+    Όπως το Auth.js έχει μοντέλα βάσης δεδομένων, έτσι και το Entro Auth έχει ένα βασικό σχήμα (core schema). Σε αυτή την ενότητα συγκρίνουμε τα δύο και εξετάζουμε τις διαφορές τους.
+
+    ### User -> User \[#user---user]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="User"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε χρήστη",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "Το εμφανιζόμενο όνομα που έχει επιλέξει ο χρήστης",
+  isOptional: true,
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "Η διεύθυνση email του χρήστη για επικοινωνία και σύνδεση",
+  isOptional: true,
+  },
+  {
+  name: "emailVerified",
+  type: "Date",
+  description: "Πότε επαληθεύτηκε το email του χρήστη",
+  isOptional: true,
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "Το URL της εικόνας του χρήστη",
+  isOptional: true,
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="user"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε χρήστη",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "Το εμφανιζόμενο όνομα που έχει επιλέξει ο χρήστης",
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "Η διεύθυνση email του χρήστη για επικοινωνία και σύνδεση",
+  isUnique: true,
+  },
+  {
+  name: "emailVerified",
+  type: "boolean",
+  description: "Αν το email του χρήστη έχει επαληθευτεί",
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "Το URL της εικόνας του χρήστη",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Χρονοσήμανση της δημιουργίας του λογαριασμού χρήστη",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Χρονοσήμανση της τελευταίας ενημέρωσης των στοιχείων του χρήστη",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Session -> Session \[#session---session]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="Session"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε συνεδρία",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "Το ID του χρήστη",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "sessionToken",
+  type: "string",
+  description: "Το μοναδικό token της συνεδρίας",
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης της συνεδρίας",
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="session"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε συνεδρία",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "Το ID του χρήστη",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "Το μοναδικό token της συνεδρίας",
+  isUnique: true,
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης της συνεδρίας",
+  },
+  {
+  name: "ipAddress",
+  type: "string",
+  description: "Η διεύθυνση IP της συσκευής",
+  isOptional: true,
+  },
+  {
+  name: "userAgent",
+  type: "string",
+  description: "Τα στοιχεία user agent της συσκευής",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Χρονοσήμανση της δημιουργίας της συνεδρίας",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Χρονοσήμανση της ενημέρωσης της συνεδρίας",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Account -> Account \[#account---account]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="Account"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε λογαριασμό",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "Το ID του χρήστη",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "type",
+  type: "string",
+  description: "Ο τύπος του λογαριασμού (π.χ. 'oauth', 'email', 'credentials')",
+  },
+  {
+  name: "provider",
+  type: "string",
+  description: "Αναγνωριστικό του παρόχου",
+  },
+  {
+  name: "providerAccountId",
+  type: "string",
+  description: "Το ID του λογαριασμού στον πάροχο",
+  },
+  {
+  name: "refresh_token",
+  type: "string",
+  description: "Το refresh token του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "access_token",
+  type: "string",
+  description: "Το access token του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "expires_at",
+  type: "number",
+  description: "Η χρονική στιγμή λήξης του access token",
+  isOptional: true,
+  },
+  {
+  name: "token_type",
+  type: "string",
+  description: "Ο τύπος του token",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "Το scope του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "id_token",
+  type: "string",
+  description: "Το ID token που επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "session_state",
+  type: "string",
+  description: "Η κατάσταση της συνεδρίας OAuth",
+  isOptional: true,
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="account"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε λογαριασμό",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "Το ID του χρήστη",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "accountId",
+  type: "string",
+  description: "Το σταθερό αναγνωριστικό λογαριασμού που αποδίδει ο πάροχος",
+  },
+  {
+  name: "providerId",
+  type: "string",
+  description: "Η ρύθμιση παρόχου που χρησιμοποιείται για τον έλεγχο ταυτότητας του λογαριασμού",
+  },
+  {
+  name: "accessToken",
+  type: "string",
+  description: "Το access token του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "refreshToken",
+  type: "string",
+  description: "Το refresh token του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "accessTokenExpiresAt",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης του access token",
+  isOptional: true,
+  },
+  {
+  name: "refreshTokenExpiresAt",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης του refresh token",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "Το scope του λογαριασμού. Το επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "idToken",
+  type: "string",
+  description: "Το ID token που επιστρέφει ο πάροχος",
+  isOptional: true,
+  },
+  {
+  name: "password",
+  type: "string",
+  description:
+  "Ο κωδικός πρόσβασης του λογαριασμού. Χρησιμοποιείται κυρίως για έλεγχο ταυτότητας με email και κωδικό πρόσβασης",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Χρονοσήμανση της δημιουργίας του λογαριασμού",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Χρονοσήμανση της ενημέρωσης του λογαριασμού",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### VerificationToken -> Verification \[#verificationtoken---verification]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="VerificationToken"
+          fields={[
+  {
+  name: "identifier",
+  type: "string",
+  description: "Αναγνωριστικό του αιτήματος επαλήθευσης",
+  isPrimaryKey: true,
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "Το token επαλήθευσης",
+  isPrimaryKey: true,
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης του token επαλήθευσης",
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="verification"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Μοναδικό αναγνωριστικό για κάθε επαλήθευση",
+  isPrimaryKey: true,
+  },
+  {
+  name: "identifier",
+  type: "string",
+  description: "Το αναγνωριστικό του αιτήματος επαλήθευσης",
+  },
+  {
+  name: "value",
+  type: "string",
+  description: "Η τιμή προς επαλήθευση",
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "Η χρονική στιγμή λήξης του αιτήματος επαλήθευσης",
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Χρονοσήμανση της δημιουργίας του αιτήματος επαλήθευσης",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Χρονοσήμανση της ενημέρωσης του αιτήματος επαλήθευσης",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Σύγκριση \[#comparison]
+
+    Πίνακας: <strong className="underline italic">User</strong>
+
+    * Τα `name`, `email` και `emailVerified` είναι υποχρεωτικά στο Entro Auth, ενώ στο Auth.js είναι προαιρετικά
+    * Το `emailVerified` είναι boolean στο Entro Auth, ενώ το Auth.js χρησιμοποιεί timestamp
+    * Το Entro Auth περιλαμβάνει τις χρονοσημάνσεις `createdAt` και `updatedAt`
+
+    Πίνακας: <strong className="underline italic">Session</strong>
+
+    * Το Entro Auth χρησιμοποιεί `token` αντί για `sessionToken`
+    * Το Entro Auth χρησιμοποιεί `expiresAt` αντί για `expires`
+    * Το Entro Auth περιλαμβάνει τα πεδία `ipAddress` και `userAgent`
+    * Το Entro Auth περιλαμβάνει τις χρονοσημάνσεις `createdAt` και `updatedAt`
+
+    Πίνακας: <strong className="underline italic">Account</strong>
+
+    * Το Entro Auth χρησιμοποιεί ονομασίες camelCase (π.χ. `refreshToken` αντί για `refresh_token`)
+    * Το Entro Auth χρησιμοποιεί το `id` για την τοπική εγγραφή λογαριασμού και το ζεύγος `providerId` και `accountId` για την εξωτερική ταυτότητα
+    * Το Entro Auth χρησιμοποιεί `providerId` αντί για `provider`
+    * Το Entro Auth περιλαμβάνει τα `accessTokenExpiresAt` και `refreshTokenExpiresAt` για τη διαχείριση των tokens
+    * Το Entro Auth περιλαμβάνει το πεδίο `password` για την υποστήριξη του ενσωματωμένου ελέγχου ταυτότητας με διαπιστευτήρια
+    * Το Entro Auth δεν έχει πεδίο `type`, επειδή ο τύπος καθορίζεται από το `providerId`
+    * Το Entro Auth αφαιρεί τα πεδία `token_type` και `session_state`
+    * Το Entro Auth περιλαμβάνει τις χρονοσημάνσεις `createdAt` και `updatedAt`
+
+    <Callout type="warn">
+      **Κρίσιμο για τη μετάβαση των διαπιστευτηρίων:**
+      Στο Auth.js, οι κωδικοί πρόσβασης συχνά αποθηκεύονται απευθείας στο μοντέλο `User`. Στο Entro Auth, οι κωδικοί πρόσβασης πρέπει να αποθηκεύονται στον πίνακα `Account`.
+      Αν μεταφέρετε χρήστες με κωδικούς πρόσβασης (και για το plugin Phone Number), **πρέπει** να δημιουργήσετε για κάθε χρήστη μια εγγραφή στον πίνακα `account` με `providerId: "credential"` και `accountId` ίσο με το `id` του χρήστη στο Entro Auth. Χωρίς αυτή την εγγραφή, οι συνδέσεις με κωδικό πρόσβασης θα αποτυγχάνουν.
+    </Callout>
+
+    Πίνακας: <strong className="underline italic">VerificationToken -> Verification</strong>
+
+    * Το Entro Auth χρησιμοποιεί τον πίνακα `Verification` αντί για τον `VerificationToken`
+    * Το Entro Auth χρησιμοποιεί ένα μόνο πρωτεύον κλειδί `id` αντί για σύνθετο πρωτεύον κλειδί
+    * Το Entro Auth χρησιμοποιεί `value` αντί για `token`, ώστε να υποστηρίζει διάφορους τύπους επαλήθευσης
+    * Το Entro Auth χρησιμοποιεί `expiresAt` αντί για `expires`
+    * Το Entro Auth περιλαμβάνει τις χρονοσημάνσεις `createdAt` και `updatedAt`
+
+    <Callout type="info">
+      Αν χρησιμοποιούσατε το Auth.js v4, σημειώστε ότι η v5 δεν φέρνει αλλαγές που σπάνε τη συμβατότητα (breaking changes) στο σχήμα της βάσης δεδομένων. Προαιρετικά πεδία όπως τα `oauth_token_secret` και `oauth_token` μπορούν να αφαιρεθούν, αν δεν τα χρησιμοποιείτε. Πεδία που χρησιμοποιούνται σπάνια, όπως το `refresh_token_expires_in`, μπορούν επίσης να αφαιρεθούν.
+    </Callout>
+
+    ### Προσαρμογή \[#customization]
+
+    Ίσως έχετε επεκτείνει τα μοντέλα βάσης δεδομένων ή έχετε υλοποιήσει επιπλέον λογική στο Auth.js. Το Entro Auth σας επιτρέπει να προσαρμόσετε το βασικό σχήμα με ασφάλεια τύπων. Μπορείτε επίσης να ορίσετε προσαρμοσμένη λογική στον κύκλο ζωής των λειτουργιών της βάσης δεδομένων. Για περισσότερες λεπτομέρειες, δείτε τη σελίδα [Έννοιες - Βάση δεδομένων](/docs/concepts/database).
+  </Step>
+</Steps>
+
+## Ολοκλήρωση \[#wrapping-up]
+
+Είστε πλέον έτοιμοι για τη μετάβαση από το Auth.js στο Entro Auth. Για μια πλήρη υλοποίηση με πολλές μεθόδους ελέγχου ταυτότητας, δείτε την [εφαρμογή επίδειξης για Next.js](https://github.com/better-auth/better-auth/tree/main/demo/nextjs) του Better Auth, την οποία ακολουθεί το API αυτού του fork με το δικό του όνομα πακέτου. Το Entro Auth προσφέρει μεγαλύτερη ευελιξία και περισσότερες δυνατότητες, γι' αυτό εξερευνήστε την [τεκμηρίωση](/docs) για να αξιοποιήσετε πλήρως όσα προσφέρει.
+
+Αν χρειάζεστε βοήθεια με τη μετάβαση, ανοίξτε ένα [issue](https://github.com/entro314-labs/entro-auth/issues) ή γράψτε στο [labs@entro314.com](mailto:labs@entro314.com).

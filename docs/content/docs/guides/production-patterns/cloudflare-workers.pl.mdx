@@ -1,0 +1,74 @@
+---
+title: Lista kontrolna dla Cloudflare Workers
+description: Instancje na żądanie, sterowniki baz danych, ustawienia i koszty żądań dla serwera uwierzytelniania na Cloudflare Workers.
+---
+
+## Problem \[#the-problem]
+
+Worker nie pozwala jednemu żądaniu używać gniazda otwartego przez inne żądanie, nie przechowuje pamięci między żądaniami i nie umieszcza adresu odwiedzającego w `X-Forwarded-For`. Konfiguracja uwierzytelniania napisana dla długo działającego serwera Node.js odpowiada na Workerze na pierwsze żądanie, a potem zawodzi, liczy wszystkich odwiedzających jako jednego w limicie żądań albo płaci za połączenie z bazą danych przy każdym wyświetleniu strony.
+
+[Przewodnik po Cloudflare](/docs/guides/cloudflare) zawiera szczegóły i kod dla każdego punktu. Ta strona mówi, w jakiej kolejności je przejść.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+* Serwer uwierzytelniania działa w Workerze, samodzielnie albo wewnątrz frameworka takiego jak TanStack Start, także w aplikacji, która niczego nie renderuje na serwerze i używa swojego Workera tylko dla trasy uwierzytelniania.
+
+## Lista kontrolna \[#checklist]
+
+<Steps>
+  <Step>
+    ### Wybierz, jak instancja łączy się z bazą danych \[#choose-how-the-instance-meets-the-database]
+
+    * **Sterownik, który wysyła zapytania przez HTTP**, nie trzyma gniazda, więc wystarczy jedna instancja auth na poziomie modułu.
+    * **Sterownik, który utrzymuje połączenie** (`postgres`, pula `pg` lub `mysql2`, także przez Hyperdrive), potrzebuje jednego połączenia i jednej instancji na żądanie. `perRequest` z `@entro314labs/entro-auth-cloudflare` otwiera połączenie, buduje na nim instancję, wykonuje pracę i zamyka połączenie. Zobacz [Połączenia z bazą danych](/docs/guides/cloudflare#database-connections).
+
+    `perRequest` nie jest powiązany z adapterem CapyDB. Kysely na postgres.js działał w ten sposób we wdrożonym Workerze, z klientem otwieranym na każde żądanie z `max: 1` i `prepare: false`, połączonym z endpointem z pulą połączeń przez TLS.
+
+    W przypadku Cloudflare D1 binding można przekazać jako `database`. CLI nie ma dostępu do D1, więc migracje uruchamia się z endpointu w Workerze; zobacz [przykład D1](/docs/concepts/database).
+  </Step>
+
+  <Step>
+    ### Daj CLI własną konfigurację \[#give-the-cli-a-configuration-of-its-own]
+
+    Konfiguracja na żądanie nie eksportuje instancji `auth`, którą mógłby odczytać generator schematu. Wyeksportuj ją z osobnego pliku, zbudowaną na kliencie, który nigdy się nie łączy, i przekaż ją przez `--config`. Zobacz [Generator schematu](/docs/guides/cloudflare#the-schema-generator).
+  </Step>
+
+  <Step>
+    ### Odczytuj adres odwiedzającego z Cloudflare \[#read-the-visitors-address-from-cloudflare]
+
+    Dodaj wtyczkę `cloudflare()`. Odczytuje ona `CF-Connecting-IP`; bez niej limit żądań wrzuca wszystkich odwiedzających do jednego koszyka na ścieżkę. Używaj jej tylko tam, gdzie przed serwerem stoi Cloudflare. Zobacz [IP klienta](/docs/guides/cloudflare#client-ip).
+  </Step>
+
+  <Step>
+    ### Przekaż ustawienia do Workera \[#get-the-settings-into-the-worker]
+
+    Ustaw `ENTRO_AUTH_SECRET` i pozostałe sekrety w Workerze. W wersji 2 `@cloudflare/vite-plugin` z jego `cloudflare.config.ts` wartość trafia do `process.env` tylko wtedy, gdy jest zadeklarowana w `env`, a brakująca po prostu nie istnieje, bez ostrzeżenia. To zachowanie sprawdzono tylko na wersjach release candidate wtyczki i CLI `cf`. Zobacz [Zmienne środowiskowe](/docs/guides/cloudflare#environment-variables).
+  </Step>
+
+  <Step>
+    ### Nie obciążaj bazy danych wyświetleniami stron \[#keep-page-views-off-the-database]
+
+    * Włącz `session.cookieCache`.
+    * Ustaw `disableSettingJwtHeader: true` we wtyczce JWT, chyba że odczytujesz `set-auth-jwt`.
+    * Przechowuj limit żądań w bazie danych lub w pamięci pomocniczej (secondary storage), ustaw `rateLimit.enabled: true` i wyłącz tanie, częste ścieżki przez `customRules`.
+    * Przekaż `waitUntil` jako `advanced.backgroundTasks.handler` dla pracy, która może zakończyć się po odpowiedzi.
+
+    Zobacz [Ile kosztuje żądanie](/docs/guides/cloudflare#what-a-request-costs).
+  </Step>
+</Steps>
+
+## Pułapki \[#pitfalls]
+
+* **Ustawienie sekretu oznacza wdrożenie.** Tworzy nową wersję działającego Workera i kieruje do niej ruch. Ustawiaj kilka sekretów w jednym wywołaniu, a przy wycofywaniu wracaj do wersji utworzonej przez sekret, a nie do wersji sprzed niej.
+* **Wdrożenie kończy się błędem, dopóki zadeklarowany sekret nie ma wartości.** Ustaw wartości przed pierwszym wdrożeniem.
+* **Workers KV nie może być pamięcią pomocniczą.** Ma spójność ostateczną (eventual consistency), nie potrafi wygasić klucza szybciej niż po 60 sekundach i nie ma operacji atomowych.
+* **Limit żądań jest włączony tylko w środowisku produkcyjnym, chyba że ustawisz `enabled`.** Przy przechowywaniu w bazie danych i nieustawionym `enabled` brak tabeli `rateLimit` wychodzi na jaw dopiero po wdrożeniu.
+* **Kosztu połączenia z edge nie zmierzono.** Połączenie na żądanie kosztuje około siedmiu wymian (round trip) przed pierwszym zapytaniem (TCP, TLS i logowanie do bazy danych). Ile to wynosi z Workera, z Hyperdrive i bez niego, nie zostało zmierzone.
+* **Rozmiar bundla.** Zmierzono na `1.8.0-rc.9` z adapterem Drizzle (bez wliczania samego `drizzle-orm`): `@entro314labs/entro-auth/minimal` bez wtyczek miał około 161 KB po kompresji; z email OTP, uwierzytelnianiem dwuskładnikowym, organizacjami i JWT około 200 KB; po dodaniu wtyczki passkey około 299 KB, przy czym większość przyrostu to zależności wtyczki passkey. Główny punkt wejścia zamiast `/minimal` dodaje Kysely, około 186 KB po minifikacji.
+
+## Dokumentacja referencyjna \[#reference]
+
+* [Przewodnik po Cloudflare](/docs/guides/cloudflare)
+* [Integracja z TanStack Start](/docs/integrations/tanstack#the-integration-package): `authHandlers` dla instancji na żądanie
+* [Limit żądań](/docs/concepts/rate-limit)
+* [Adapter CapyDB](/docs/adapters/capydb)

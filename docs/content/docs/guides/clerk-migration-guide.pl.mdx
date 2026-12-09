@@ -1,0 +1,838 @@
+---
+icon: guidesClerkMigrationGuide
+sidebarTitle: "Przewodnik migracji z Clerk"
+title: Migracja z Clerk do Entro Auth
+description: Przewodnik krok po kroku po przejściu z Clerk na Entro Auth.
+---
+
+Ten przewodnik prowadzi przez kolejne kroki migracji projektu z Clerk do Entro Auth, w tym logowania e-mailem i hasłem z właściwym hashowaniem, kont społecznościowych i zewnętrznych, numeru telefonu, danych uwierzytelniania dwuskładnikowego i innych.
+
+<Callout type="warn">
+  Ta migracja unieważni wszystkie aktywne sesje. Ten przewodnik nie pokazuje obecnie, jak zmigrować organizacje, ale powinno to być możliwe w kilku dodatkowych krokach z pomocą wtyczki [Organization](/docs/plugins/organization).
+</Callout>
+
+Użytkowników możesz przenieść na dwa sposoby:
+
+* **Ścieżka A: eksport z Clerk i skrypt migracji.** Zachowuje hasła, konta dostawców i TOTP. Przejdź od sekcji [Zanim zaczniesz](#before-you-begin) do końca.
+* **Ścieżka B: seedowanie użytkowników z własnej tabeli użytkowników.** Bez haseł; użytkownicy wracają przez kod wysłany e-mailem, dostawcę lub reset hasła. Przejdź od sekcji [Zanim zaczniesz](#before-you-begin) do sekcji [Wygeneruj schemat](#generate-schema), a potem do sekcji [Seeduj użytkowników z własnej tabeli użytkowników](#seed-users-from-your-own-user-table).
+
+Obie ścieżki mają te same zasady dotyczące identyfikatorów i adresów e-mail oraz to samo [przełączenie (cutover)](#cutover).
+
+## Zachowaj ID użytkownika z Clerk \[#keep-the-clerk-user-id]
+
+Nowe `user.id` musi być ID użytkownika z Clerk. To po nim są kluczowane dane twojej aplikacji: wiersze profili, klienci w systemie rozliczeń, których zewnętrzne lub referencyjne ID to ID z Clerk, oraz klucze obce wskazujące na jedno lub drugie. Jeśli Entro Auth wygeneruje zamiast tego nowe ID, powracający użytkownik, który zaloguje się kodem wysłanym e-mailem, trafi na nowe, puste konto albo wstawienie wiersza nie powiedzie się z powodu jego adresu e-mail.
+
+* **Wstawiaj z `forceAllowId: true`.** Bez tego adapter ignoruje przekazane `id`, zapisuje w logu ostrzeżenie i generuje własne.
+* **Zostaw domyślne identyfikatory tekstowe.** Przy migracji z Clerk nie ustawiaj [`advanced.database.generateId`](/docs/concepts/database#id-generation) na `"uuid"` ani `"serial"`. Przy `"uuid"` wymuszone ID, które nie jest UUID, zostaje odrzucone z ostrzeżeniem w logu i używany jest nowy UUID. Przy `"serial"` kolumna `id` jest liczbowa, a wymuszone ID, które nie jest liczbą, zostaje pominięte bez ostrzeżenia, więc baza danych nadaje własne. ID z Clerk nie jest ani jednym, ani drugim.
+* **Zapisuj adresy e-mail małymi literami.** Entro Auth zamienia wyszukiwany adres na małe litery i porównuje go z zapisaną wartością za pomocą porównania samej bazy danych. Przy porównaniu uwzględniającym wielkość liter (domyślnym w Postgres) wiersz zapisany jako `Person@Example.com` nie zostanie znaleziony, a ten użytkownik zostanie potraktowany jako nowy.
+
+## Przeanalizuj swoją aplikację \[#assess-your-app]
+
+Zanim cokolwiek zmienisz, wypisz każde miejsce, które przechowuje ID użytkownika z Clerk lub zależy od sesji Clerk. Wyszukaj importy `@clerk/`, `clerk`, `userId` oraz zapisane identyfikatory z prefiksem `user_` używanym przez Clerk (prefiks i nazwy funkcji pomocniczych Clerk to konwencje Clerk, niepotwierdzone tutaj; sprawdź je w swoim SDK Clerk). Sprawdź:
+
+1. Tabele profili i ustawień (na przykład kolumnę `clerk_user_id`) oraz każdy klucz obcy, który na nie wskazuje.
+2. Klientów w systemie rozliczeń, których zewnętrzne lub referencyjne ID to ID z Clerk.
+3. Webhooki Clerk, które tworzą lub aktualizują wiersze. Zastąp je [hookami bazy danych](/docs/concepts/database#database-hooks), a przy przełączeniu wyłącz endpoint w Clerk.
+4. Wydane buildy natywne lub desktopowe, które wysyłają tokeny Clerk do twojego API.
+5. Klienty OAuth lub MCP (na przykład konektory asystentów AI), które użytkownicy autoryzowali przez Clerk.
+6. Organizacje. Ten przewodnik ich nie migruje.
+7. Metody logowania, z których twoi użytkownicy korzystają dziś: hasło, dostawcy, kody wysyłane e-mailem, TOTP, telefon.
+8. Kto może się dziś zarejestrować. Instancja Clerk może zostawić rejestrację otwartą, ograniczyć ją albo umieścić za listą oczekujących (waitlist) lub listą dozwolonych (allowlist) (nazwy Clerk; odczytaj to ustawienie w panelu Clerk). Jeśli rejestracja nie jest otwarta, wyłącz ją w każdej metodzie, którą tu włączasz (`disableSignUp`), i dodawaj osoby w inny sposób. W przeciwnym razie pierwszy kod wysłany e-mailem na nowy adres utworzy konto, którego twoja aplikacja wcześniej nigdy by nie wydała.
+9. Każde wywołanie `auth.protect()` z Clerk. Chroni ono dwa rodzaje wywołujących, a każdy z nich potrzebuje innej odpowiedzi: strona odsyła niezalogowanego odwiedzającego do logowania, route handler odpowiada `401`. Zobacz [Co psuje się przy przełączeniu](#what-breaks-at-cutover).
+10. Użytkowników z więcej niż jednym zweryfikowanym adresem e-mail. Konto ma tu jeden adres, a drugi nie zostaje przeniesiony. Jeśli twoja aplikacja o czymś decyduje na podstawie zweryfikowanego adresu (dopasowanie domeny, zaproszenie, claim), ustal, który adres zachowuje konto, i poinformuj osoby, których to dotyczy.
+11. Skąd pochodzą zdjęcia profilowe. Zdjęcie ustawione w profilu Clerk lub skopiowane od dostawcy jest serwowane z hostów Clerk i przestaje się wczytywać po usunięciu aplikacji Clerk. Bez dostawcy nic tu nie ustawia `image`, chyba że zrobi to twoja aplikacja.
+12. Dokąd trafia osoba po zalogowaniu i po rejestracji. Ustawienia przekierowań zapasowych Clerk mogą być zapisane w zmiennych środowiskowych, a nie w kodzie; `Clerk.buildAfterSignInUrl()` w konsoli działającej strony podaje obowiązującą wartość.
+13. Co przechowujesz w metadanych użytkownika Clerk (`publicMetadata`, `privateMetadata`, `unsafeMetadata`) i co je odczytuje. Ustawienia, role i flagi zapisane w nich nie przechodzą razem z kontem. Przed przełączeniem daj każdemu z nich kolumnę lub tabelę we własnej bazie danych i wyeksportuj istniejące wartości; aplikacja, która odczytuje rolę z claimów sesji, potrzebuje tej roli w miejscu, z którego nadal może ją odczytać. Do roli pasuje [dodatkowe pole](/docs/concepts/database#extending-core-schema) użytkownika z `input: false`: trafia razem z użytkownikiem do sesji, żadne żądanie nie może go ustawić, a twój własny kod administracyjny zapisuje je przez adapter.
+
+Zapisz wynik. To on decyduje o wyborze ścieżki i wypełnia dla twojej aplikacji tabelę [Co psuje się przy przełączeniu](#what-breaks-at-cutover).
+
+|                       | A. Eksport z Clerk i skrypt           | B. Seedowanie z własnej tabeli użytkowników                                    |
+| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
+| Źródło                | Plik CSV z panelu Clerk i API Clerk   | Tabela w twojej aplikacji z ID z Clerk i adresem e-mail                        |
+| Hasła                 | Zachowane (hash i weryfikacja bcrypt) | Brak. Użytkownicy wracają przez kod wysłany e-mailem, dostawcę lub reset hasła |
+| Konta dostawców, TOTP | Migrowane                             | Niemigrowane. Dostawca łączy się ponownie przez zweryfikowany adres e-mail     |
+| Wymaga                | `CLERK_SECRET_KEY` i eksportu         | Włączonego Email OTP lub resetu hasła oraz usługi wysyłającej e-maile          |
+
+## Zanim zaczniesz \[#before-you-begin]
+
+Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na początek wykonaj kroki z [przewodnika instalacji](/docs/installation).
+
+<Steps>
+  <Step>
+    ### Połącz się z bazą danych \[#connect-to-your-database]
+
+    Aby zmigrować użytkowników i konta, musisz połączyć się z bazą danych. Możesz użyć dowolnej bazy danych, ale w tym przykładzie użyjemy PostgreSQL.
+
+    ```package-install
+    npm install pg
+    ```
+
+    Następnie połącz się z bazą danych za pomocą poniższego kodu.
+
+    ```ts title="auth.ts"
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Włącz logowanie e-mailem i hasłem (opcjonalnie) \[#enable-email-and-password-optional]
+
+    Włącz logowanie e-mailem i hasłem w konfiguracji auth i zaimplementuj własną logikę wysyłania e-maili weryfikacyjnych, e-maili do resetowania hasła itp.
+
+    <Callout type="info">
+      **Ważne przy migracji z Clerk**: Clerk hashuje hasła za pomocą bcrypt, a Entro Auth domyślnie używa `scrypt`. Aby zmigrowani użytkownicy mogli logować się dotychczasowymi hasłami, skonfiguruj Entro Auth tak, aby weryfikował hasła za pomocą bcrypt.
+    </Callout>
+
+    Najpierw zainstaluj bcrypt:
+
+    ```package-install
+    pnpm add bcrypt
+    pnpm add -D @types/bcrypt
+    ```
+
+    Następnie skonfiguruj Entro Auth do używania bcrypt:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import bcrypt from "bcrypt";
+
+    export const auth = entroAuth({
+        emailAndPassword: { 
+            enabled: true,
+            password: { // [!code highlight]
+                hash: async (password) => { // [!code highlight]
+                    return await bcrypt.hash(password, 10); // [!code highlight]
+                }, // [!code highlight]
+                verify: async ({ hash, password }) => { // [!code highlight]
+                    return await bcrypt.compare(password, hash); // [!code highlight]
+                }, // [!code highlight]
+            }, // [!code highlight]
+        }, // [!code highlight]
+    })
+    ```
+
+    Więcej opcji konfiguracji znajdziesz na stronie [E-mail i hasło](/docs/authentication/email-password).
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawców społecznościowych (opcjonalnie) \[#setup-social-providers-optional]
+
+    Dodaj do konfiguracji auth dostawców społecznościowych, których masz włączonych w projekcie Clerk.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        socialProviders: { // [!code highlight]
+            github: { // [!code highlight]
+                clientId: process.env.GITHUB_CLIENT_ID, // [!code highlight]
+                clientSecret: process.env.GITHUB_CLIENT_SECRET, // [!code highlight]
+            } // [!code highlight]
+        } // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczki (opcjonalnie) \[#add-plugins-optional]
+
+    W zależności od potrzeb możesz dodać do konfiguracji auth następujące wtyczki.
+
+    Wtyczka [Admin](/docs/plugins/admin) pozwala zarządzać użytkownikami, podszywaniem się pod użytkowników (impersonation) oraz rolami i uprawnieniami na poziomie aplikacji.
+
+    Wtyczka [Two Factor](/docs/plugins/2fa) pozwala dodać do aplikacji uwierzytelnianie dwuskładnikowe.
+
+    Wtyczka [Phone Number](/docs/plugins/phone-number) pozwala dodać do aplikacji uwierzytelnianie numerem telefonu.
+
+    Wtyczka [Username](/docs/plugins/username) pozwala dodać do aplikacji uwierzytelnianie nazwą użytkownika.
+
+    ```ts title="auth.ts"
+    import { Pool } from "pg";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { admin, twoFactor, phoneNumber, username } from "@entro314labs/entro-auth/plugins";
+    import bcrypt from "bcrypt";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+            password: {
+                hash: async (password) => {
+                    return await bcrypt.hash(password, 10);
+                },
+                verify: async ({ hash, password }) => {
+                    return await bcrypt.compare(password, hash);
+                },
+            },
+        },
+        socialProviders: {
+            github: {
+                clientId: process.env.GITHUB_CLIENT_ID!,
+                clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            }
+        },
+        plugins: [admin(), twoFactor(), phoneNumber(), username()], // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Wygeneruj schemat \[#generate-schema]
+
+    Jeśli używasz własnego adaptera bazy danych, wygeneruj schemat:
+
+    ```sh
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+
+    a jeśli używasz domyślnego adaptera, możesz użyć następującego polecenia:
+
+    ```sh
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+
+    Zanim wygenerujesz schemat lub uruchomisz migrację, a także przed jakimkolwiek importem, dodaj każdą wtyczkę, którą zamierzasz wdrożyć.
+  </Step>
+
+  <Step>
+    ### Wyeksportuj użytkowników z Clerk \[#export-clerk-users]
+
+    Przejdź do panelu Clerk i [wyeksportuj użytkowników](https://clerk.com/docs/deployments/exporting-users#export-your-users-data-from-the-clerk-dashboard). Zostanie pobrany plik CSV z danymi użytkowników. Zapisz go jako `exported_users.csv` w katalogu głównym projektu.
+
+    Eksport zawiera sekret TOTP każdego użytkownika, ale nie jego kody zapasowe, więc skrypt migracji generuje nowe kody zapasowe.
+  </Step>
+
+  <Step>
+    ### Utwórz skrypt migracji \[#create-the-migration-script]
+
+    Zainstaluj parser CSV, aby odczytać eksport:
+
+    ```package-install
+    npm install csv-parse
+    ```
+
+    Utwórz nowy plik `migrate-clerk.ts` w folderze `scripts` i dodaj następujący kod:
+
+    ```ts title="scripts/migrate-clerk.ts"
+    import { parse } from "csv-parse/sync";
+    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+
+    import { auth } from "@/lib/auth"; // import your auth instance
+
+    function getCSVData(csv: string) {
+      return parse(csv, {
+          columns: true,
+          skip_empty_lines: true,
+      }) as Array<{
+          id: string;
+          first_name: string;
+          last_name: string;
+          username: string;
+          primary_email_address: string;
+          primary_phone_number: string;
+          verified_email_addresses: string;
+          unverified_email_addresses: string;
+          verified_phone_numbers: string;
+          unverified_phone_numbers: string;
+          totp_secret: string;
+          password_digest: string;
+          password_hasher: string;
+      }>;
+    }
+
+    const exportedUserCSV = await Bun.file("exported_users.csv").text(); // this is the file you downloaded from Clerk
+
+    async function getClerkUsers(totalUsers: number) {
+      const clerkUsers: {
+          id: string;
+          first_name: string;
+          last_name: string;
+          username: string;
+          image_url: string;
+          password_enabled: boolean;
+          two_factor_enabled: boolean;
+          totp_enabled: boolean;
+          backup_code_enabled: boolean;
+          banned: boolean;
+          locked: boolean;
+          lockout_expires_in_seconds: number;
+          created_at: number;
+          updated_at: number;
+          external_accounts: {
+              id: string;
+              provider: string;
+              identification_id: string;
+              provider_user_id: string;
+              approved_scopes: string;
+              email_address: string;
+              first_name: string;
+              last_name: string;
+              image_url: string;
+              created_at: number;
+              updated_at: number;
+          }[]
+      }[] = [];
+      for (let i = 0; i < totalUsers; i += 500) {
+          const response = await fetch(`https://api.clerk.com/v1/users?offset=${i}&limit=${500}`, {
+              headers: {
+                  'Authorization': `Bearer ${process.env.CLERK_SECRET_KEY}`
+              }
+          });
+          if (!response.ok) {
+              throw new Error(`Failed to fetch users: ${response.statusText}`);
+          }
+          const clerkUsersData = await response.json();
+          clerkUsers.push(...clerkUsersData as any);
+      }
+      return clerkUsers;
+    }
+
+
+    export async function generateBackupCodes(
+      key: string | SecretConfig,
+    ) {
+      const backupCodes = Array.from({ length: 10 })
+          .fill(null)
+          .map(() => generateRandomString(10, "a-z", "0-9", "A-Z"))
+          .map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
+      const encCodes = await symmetricEncrypt({
+          data: JSON.stringify(backupCodes),
+          key: key,
+      });
+      return encCodes
+    }
+
+    // Helper function to safely convert timestamp to Date
+    function safeDateConversion(timestamp?: number): Date {
+      if (!timestamp) return new Date();
+
+      const date = new Date(timestamp);
+
+      // Check if the date is valid
+      if (isNaN(date.getTime())) {
+          console.warn(`Invalid timestamp: ${timestamp}, falling back to current date`);
+          return new Date();
+      }
+
+      // Check for unreasonable dates (before 2000 or after 2100)
+      const year = date.getFullYear();
+      if (year < 2000 || year > 2100) {
+          console.warn(`Suspicious date year: ${year}, falling back to current date`);
+          return new Date();
+      }
+
+      return date;
+    }
+
+    // Clerk exports every verified address in one cell. Check the separator in
+    // your own export; this splits on the common ones.
+    function isVerified(email: string, verifiedEmailAddresses: string) {
+      return verifiedEmailAddresses
+          .split(/[\s,;|"[\]]+/)
+          .some((address) => address.toLowerCase() === email);
+    }
+
+    async function migrateFromClerk() {
+      const jsonData = getCSVData(exportedUserCSV);
+      const clerkUsers = await getClerkUsers(jsonData.length);
+      const ctx = await auth.$context
+      const isAdminEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "admin");
+      const isTwoFactorEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "two-factor");
+      const isUsernameEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "username");
+      const isPhoneNumberEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "phone-number");
+      for (const user of jsonData) {
+          const { id, first_name, last_name, username, primary_email_address, primary_phone_number, verified_email_addresses, unverified_email_addresses, verified_phone_numbers, unverified_phone_numbers, totp_secret, password_digest, password_hasher } = user;
+          const clerkUser = clerkUsers.find(clerkUser => clerkUser?.id === id);
+          // Entro Auth looks users up by the lowercased address
+          const email = primary_email_address.toLowerCase();
+
+          // Skip users a previous run already migrated, so the script can be re-run
+          const existingUser = await ctx.adapter.findOne<{
+              id: string;
+          }>({
+              model: "user",
+              where: [{
+                  field: "id",
+                  value: id
+              }]
+          });
+          if (existingUser) {
+              console.log(`Skipping ${id}: already migrated`);
+              continue;
+          }
+
+          // Write each user and their accounts together. Only atomic where the adapter has transactions on.
+          await ctx.adapter.transaction(async (trx) => {
+              // create user
+              const createdUser = await trx.create<{
+                  id: string;
+              }>({
+                  model: "user",
+                  data: {
+                      id,
+                      email,
+                      // Only the address being stored counts, not any other verified address
+                      emailVerified: isVerified(email, verified_email_addresses),
+                      name: `${first_name} ${last_name}`,
+                      image: clerkUser?.image_url,
+                      createdAt: safeDateConversion(clerkUser?.created_at),
+                      updatedAt: safeDateConversion(clerkUser?.updated_at),
+                      // # Two Factor (if you enabled two factor plugin)
+                      ...(isTwoFactorEnabled ? {
+                          twoFactorEnabled: Boolean(totp_secret)
+                      } : {}),
+                      // # Admin (if you enabled admin plugin)
+                      ...(isAdminEnabled ? {
+                          banned: clerkUser?.banned,
+                          banExpires: clerkUser?.lockout_expires_in_seconds
+                             ? new Date(Date.now() + clerkUser.lockout_expires_in_seconds * 1000)
+                             : undefined,
+                          role: "user"
+                      } : {}),
+                      // # Username (if you enabled username plugin)
+                      ...(isUsernameEnabled ? {
+                          // Empty CSV cells parse as empty strings
+                          username: username || undefined,
+                      } : {}),
+                      // # Phone Number (if you enabled phone number plugin)  
+                      ...(isPhoneNumberEnabled ? {
+                          // Empty CSV cells parse as empty strings
+                          phoneNumber: primary_phone_number || undefined,
+                          phoneNumberVerified: verified_phone_numbers.length > 0,
+                      } : {}),
+                  },
+                  // keep the Clerk user ID
+                  forceAllowId: true
+              })
+              // create credential account
+              // Clerk's API lists only OAuth accounts, so passwords come from the export
+              if (password_digest) {
+                  await trx.create({
+                      model: "account",
+                      data: {
+                          providerId: "credential",
+                          accountId: createdUser.id,
+                          userId: createdUser.id,
+                          password: password_digest,
+                          createdAt: safeDateConversion(clerkUser?.created_at),
+                          updatedAt: safeDateConversion(clerkUser?.updated_at),
+                      }
+                  })
+              }
+              // create external account
+              const externalAccounts = clerkUser?.external_accounts;
+              if (externalAccounts) {
+                  for (const externalAccount of externalAccounts) {
+                      const { id, provider, identification_id, provider_user_id, approved_scopes, email_address, first_name, last_name, image_url, created_at, updated_at } = externalAccount;
+                      const providerId = provider.replace("oauth_", "");
+                      await trx.create({
+                          model: "account",
+                          data: {
+                              id,
+                              providerId,
+                              accountId: externalAccount.provider_user_id,
+                              scope: approved_scopes,
+                              userId: createdUser.id,
+                              createdAt: safeDateConversion(created_at),
+                              updatedAt: safeDateConversion(updated_at),
+                          },
+                          forceAllowId: true
+                      })
+                  }
+              }
+
+              //two factor
+              if (isTwoFactorEnabled && totp_secret) {
+                  await trx.create({
+                      model: "twoFactor",
+                      data: {
+                          userId: createdUser.id,
+                          // Clerk exports Base32 secrets, so mark them for decoding.
+                          // Run the script with the secret production uses, or these won't decrypt.
+                          secret: await symmetricEncrypt({
+                              key: ctx.secretConfig,
+                              data: `base32:${totp_secret}`,
+                          }),
+                          backupCodes: await generateBackupCodes(ctx.secretConfig)
+                      }
+                  })
+              }
+          })
+      }
+    }
+
+    migrateFromClerk()
+      .then(() => {
+          console.log('Migration completed');
+          process.exit(0);
+      })
+      .catch((error) => {
+          console.error('Migration failed:', error);
+          process.exit(1);
+      });
+    ```
+
+    Pamiętaj, aby zastąpić `process.env.CLERK_SECRET_KEY` własnym kluczem tajnym (secret key) Clerk. Możesz dowolnie dostosować skrypt do swoich potrzeb.
+  </Step>
+
+  <Step>
+    ### Uruchom migrację \[#run-the-migration]
+
+    Uruchom migrację:
+
+    ```sh
+    bun run scripts/migrate-clerk.ts # you can use any thing you like to run the script
+    ```
+
+    <Callout type="warn">
+      Pamiętaj, aby:
+
+      1. Najpierw przetestować migrację w środowisku deweloperskim
+      2. Monitorować przebieg migracji pod kątem błędów
+      3. Zweryfikować zmigrowane dane w Entro Auth, zanim przejdziesz dalej
+      4. Zostawić Clerk zainstalowany i skonfigurowany do zakończenia migracji
+    </Callout>
+
+    Zanim uruchomisz go na środowisku produkcyjnym:
+
+    * **Użyj sekretu produkcyjnego.** Skrypt szyfruje sekrety TOTP i kody zapasowe za pomocą `ctx.secretConfig`, który pochodzi z opcji `secret` lub z `ENTRO_AUTH_SECRET` (albo `ENTRO_AUTH_SECRETS`). Uruchom go z tą samą konfiguracją sekretów, której używa produkcja, w przeciwnym razie zmigrowanych TOTP i kodów zapasowych nie da się odszyfrować.
+    * **Sprawdź algorytm hashowania.** Skrypt odczytuje `password_hasher`, ale go nie sprawdza. Zanim zapiszesz `password_digest`, upewnij się, że w każdym wierszu jest to bcrypt, a wiersze z innym algorytmem pomiń lub oznacz.
+    * **Ponowne uruchomienie.** Skrypt pomija użytkownika, którego `id` już istnieje, więc po częściowym niepowodzeniu możesz uruchomić go ponownie. Każdego użytkownika i jego konta zapisuje w jednym wywołaniu `transaction`. Z wbudowanym adapterem na `Pool` z `pg`, jak w tym przewodniku, jest to transakcja bazy danych. Adapter bez obsługi transakcji lub z wyłączoną opcją `transaction` wykonuje zapisy jeden po drugim, więc użytkownik, którego zapis przerwał się w połowie, zostanie przy następnym uruchomieniu pominięty bez swoich kont. Sprawdź swój adapter; jeśli nie obsługuje transakcji, przed ponownym uruchomieniem usuń takiego użytkownika albo przywróć kopię zapasową i uruchom skrypt od początku.
+    * **Niezweryfikowani użytkownicy.** Użytkownik, którego główny adres nie należy do zweryfikowanych adresów w eksporcie z Clerk, jest tworzony z `emailVerified: false`. Jeśli później zaloguje się kodem wysłanym e-mailem lub przez magic link, Entro Auth usunie jego konta (zmigrowane hasło i powiązania z dostawcami) oraz sesje, zanim oznaczy adres jako zweryfikowany. Zobacz [Dlaczego emailVerified ma znaczenie](#why-emailverified-matters). Poinformuj tych użytkowników albo ich pomiń.
+  </Step>
+
+  <Step>
+    ### Zweryfikuj migrację \[#verify-the-migration]
+
+    Po uruchomieniu migracji sprawdź w bazie danych, czy wszyscy użytkownicy zostali poprawnie zmigrowani.
+  </Step>
+
+  <Step>
+    ### Zaktualizuj komponenty \[#update-your-components]
+
+    Dane są już zmigrowane, więc możesz zacząć aktualizować komponenty, aby korzystały z Entro Auth. Oto przykład komponentu logowania:
+
+    ```tsx title="components/auth/sign-in.tsx"
+    import { authClient } from "@/lib/auth-client";
+
+    export const SignIn = () => {
+      const handleSignIn = async () => {
+        const { data, error } = await authClient.signIn.email({
+          email: "user@example.com",
+          password: "password",
+        });
+        
+        if (error) {
+          console.error(error);
+          return;
+        }
+        // Handle successful sign in
+      };
+
+      return (
+        <form onSubmit={handleSignIn}>
+          <button type="submit">Sign in</button>
+        </form>
+      );
+    };
+    ```
+  </Step>
+
+  <Step>
+    ### Zaktualizuj middleware \[#update-the-middleware]
+
+    Zastąp middleware Clerk tym z Entro Auth:
+
+    ```ts title="middleware.ts"
+
+    import { NextRequest, NextResponse } from "next/server";
+    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+    export async function middleware(request: NextRequest) {
+      const sessionCookie = getSessionCookie(request);
+      const { pathname } = request.nextUrl;
+      if (sessionCookie && ["/login", "/signup"].includes(pathname)) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+      if (!sessionCookie && pathname.startsWith("/dashboard")) {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
+      return NextResponse.next();
+    }
+
+    export const config = {
+      matcher: ["/dashboard", "/login", "/signup"],
+    };
+    ```
+  </Step>
+
+  <Step>
+    ### Usuń zależności Clerk \[#remove-clerk-dependencies]
+
+    Gdy upewnisz się, że wszystko działa poprawnie z Entro Auth, możesz usunąć Clerk:
+
+    ```bash title="Remove Clerk"
+    pnpm remove @clerk/nextjs @clerk/themes @clerk/types
+    ```
+  </Step>
+</Steps>
+
+## Seeduj użytkowników z własnej tabeli użytkowników \[#seed-users-from-your-own-user-table]
+
+Wybierz tę ścieżkę, gdy twoja aplikacja ma już tabelę z ID z Clerk i adresem e-mail każdego użytkownika, na przykład tabelę profili wypełnianą przez webhooki Clerk lub przy pierwszym logowaniu. Nie przenosi ona żadnych haseł ani kont dostawców. Użytkownicy wracają przez:
+
+* **Kod wysłany e-mailem.** Wtyczka [Email OTP](/docs/plugins/email-otp) znajduje użytkownika po adresie e-mail i loguje go na istniejące ID. Ustaw `disableSignUp: true`, jeśli nowi użytkownicy nie mogą rejestrować się kodem; przeniesiony użytkownik i tak zostanie znaleziony po adresie e-mail.
+* **Dostawcę.** Konto dostawcy zostaje połączone z istniejącym użytkownikiem po adresie e-mail na warunkach opisanych w sekcji [Dlaczego emailVerified ma znaczenie](#why-emailverified-matters).
+* **Reset hasła.** `requestPasswordReset` (ze skonfigurowanym `emailAndPassword.sendResetPassword`) wysyła reset do użytkownika, który nie ma hasła, a dokończenie resetu tworzy jego konto `credential`.
+
+<Steps>
+  <Step>
+    ### Włącz sposób powrotu do konta \[#turn-on-a-way-back-in]
+
+    Na przykład Email OTP:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+        plugins: [
+            emailOTP({
+                disableSignUp: true, // only users who already exist can sign in by code
+                async sendVerificationOTP({ email, otp, type }) {
+                    // send the code with your email provider
+                },
+            }),
+        ],
+    })
+    ```
+
+    Zastosuj schemat ze wszystkimi wtyczkami, które zamierzasz wdrożyć (zobacz [Wygeneruj schemat](#generate-schema)). Zanotuj nazwy tabel i kolumn, które powstały: domyślna tabela `user` wymaga `id`, `name`, `email` (unikalnego), `emailVerified`, `createdAt` i `updatedAt`. Własne `modelName` lub `fields` albo niedomyślny schemat Postgres zmieniają nazwy w poniższym SQL.
+  </Step>
+
+  <Step>
+    ### Seeduj użytkowników \[#seed-the-users]
+
+    Seeduj tylko tych użytkowników, których Clerk nadal ma. Tabela wypełniana przez twoją aplikację z webhooków może zawierać wiersze, których użytkownik w Clerk został usunięty, a wiersz pozostał (webhook, który się nie powiódł, użytkownik usunięty w panelu). Clerk nie wpuszcza dziś takiej osoby, a zaseedowany wiersz użytkownika by ją wpuścił: mogłaby zalogować się kodem wysłanym e-mailem. Najpierw porównaj tabelę z listą samego Clerk (`GET /v1/users`), seeduj identyfikatory obecne w obu miejscach, a tam, gdzie adresy e-mail się różnią, weź adres z Clerk.
+
+    Ten przykład dla Postgres tworzy dla każdego profilu wiersz użytkownika, którego `id` to ID z Clerk zapisane już w profilu. Zastąp `public.user_profiles`, `clerk_user_id`, `email`, `clerk_email_verified` i `created_at` własnymi nazwami.
+
+    ```sql title="seed-users.sql"
+    -- Idempotent: rows that already exist, by id or by email, are left alone.
+    insert into "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
+    select
+      p.clerk_user_id,
+      '',
+      lower(p.email),
+      -- true only where Clerk verified this exact address
+      coalesce(p.clerk_email_verified, false),
+      p.created_at,
+      now()
+    from public.user_profiles p
+    where coalesce(p.email, '') <> ''
+      and not exists (select 1 from "user" u where u."id" = p.clerk_user_id)
+      and not exists (select 1 from "user" u where u."email" = lower(p.email))
+    on conflict do nothing;
+    ```
+
+    * `name` jest wymagane. Pusty ciąg znaków to dokładnie to, co sama wtyczka Email OTP zapisuje dla nowego użytkownika bez nazwy; jeśli masz kolumnę z prawdziwym imieniem i nazwiskiem, użyj jej.
+    * Zamień adres e-mail na małe litery (zobacz [Zachowaj ID użytkownika z Clerk](#keep-the-clerk-user-id)). Nie potwierdzono, czy Clerk kiedykolwiek zapisuje adresy z wielkimi i małymi literami; i tak zamień je na małe.
+    * Dwa profile, których adresy e-mail różnią się tylko wielkością liter, zostają scalone w jednego użytkownika, a drugi profil zostaje bez wiersza użytkownika. Wykryje to sprawdzenie poniżej.
+    * Umieść ten blok w tym samym pliku migracji, który stosuje wdrożenie, aby próba generalna i produkcja wykonywały ten sam tekst. Drugie uruchomienie nie może niczego wstawić.
+  </Step>
+
+  <Step>
+    ### Sprawdź wynik \[#check-the-result]
+
+    ```sql title="check-seed.sql"
+    -- Must return 0: profiles with an email but no user row under their Clerk ID.
+    select count(*) from public.user_profiles p
+    where coalesce(p.email, '') <> ''
+      and not exists (select 1 from "user" u where u."id" = p.clerk_user_id);
+
+    -- Must return 0: users whose stored email is not lowercase.
+    select count(*) from "user" where "email" <> lower("email");
+    ```
+
+    Porównaj łączną liczbę profili i użytkowników przed i po. Następnie zaloguj się raz każdą metodą i sprawdź, czy `user.id` w sesji jest równe ID z Clerk zapisanemu w profilu.
+  </Step>
+</Steps>
+
+### Dlaczego emailVerified ma znaczenie \[#why-emailverified-matters]
+
+Gdy ktoś loguje się przez dostawcę, a jego adres e-mail pasuje do istniejącego użytkownika, który nie ma konta u tego dostawcy, Entro Auth łączy dostawcę z tym użytkownikiem tylko wtedy, gdy spełnione są wszystkie poniższe warunki:
+
+* dostawca podaje, że adres e-mail jest zweryfikowany, lub dostawca jest w `account.accountLinking.trustedProviders`;
+* `emailVerified` istniejącego użytkownika ma wartość `true`, chyba że `account.accountLinking.requireLocalEmailVerified` ma wartość `false` (domyślnie `true`; zostaw tak);
+* `accountLinking.enabled` nie ma wartości `false`, a `accountLinking.disableImplicitLinking` nie ma wartości `true`.
+
+W przeciwnym razie logowanie kończy się błędem [`account_not_linked`](/docs/reference/errors/account_not_linked). `trustedProviders` znosi tylko sprawdzenie po stronie dostawcy, nigdy lokalne. Przeniesiony użytkownik zaseedowany z `emailVerified: false` nie może więc wrócić przez dostawcę, dopóki nie zweryfikuje adresu, na przykład kodem wysłanym e-mailem. Zobacz [Łączenie kont](/docs/concepts/users-accounts#account-linking).
+
+Z wtyczką [Two Factor](/docs/plugins/2fa#a-provider-that-is-not-linked-yet) logowanie przez dostawcę wstrzymane na drugim kroku nie łączy dostawcy z kontem, które ma włączone 2FA; zostaje odrzucone z kodem `PROVIDER_NOT_LINKED`. Obsłuż oba kody na swojej stronie błędu.
+
+Ustawiaj `emailVerified` na `true` tylko dla dokładnie tego adresu, który zweryfikował Clerk. Jeśli oznaczysz jako zweryfikowany adres, którego Clerk nigdy nie zweryfikował, konto zachowa ten, kto go zarejestrował, a późniejsze logowanie prawdziwego właściciela tego adresu przez dostawcę zostanie połączone z tym kontem.
+
+<Callout type="warn">
+  Gdy użytkownik z `emailVerified: false` loguje się kodem wysłanym e-mailem (Email OTP) lub przez magic link, Entro Auth najpierw usuwa wszystkie konta i sesje tego użytkownika, a dopiero potem oznacza adres jako zweryfikowany. Ścieżka B nie seeduje żadnych kont, więc nic tam nie przepada. Użytkownik ze ścieżki A utworzony jako niezweryfikowany traci zmigrowane hasło i powiązania z dostawcami oraz wszystkie sesje utworzone od migracji.
+</Callout>
+
+<Callout type="info">
+  Nieprzetestowane: użytkownicy, którzy logowali się do Clerk przez Apple i wybrali „Hide My Email”. Apple podaje prywatny adres przekazujący (relay), który nie pasuje do przeniesionego adresu e-mail, więc logowanie nie znajdzie zmigrowanego konta: z `disableImplicitSignUp` zostaje odrzucone, a bez tej opcji powstaje nowe, puste konto. Sprawdź to, zanim powiesz użytkownikom, że Apple przeniesie ich z powrotem na stare konto.
+</Callout>
+
+## Przełączenie (cutover) \[#cutover]
+
+Kolejność poniżej ma znaczenie. Każde polecenie jest przykładem i żadne z tych poleceń ani flag nie zostało potwierdzone w Entro Auth; zanim zaczniesz na nich polegać, sprawdź je w swoich narzędziach. Używaj odpowiedników dla swojego hostingu i swojej bazy danych, z narzędziami klienckimi w tej samej wersji głównej co produkcyjny Postgres. Nigdy nie wypisuj connection stringów ani wartości sekretów w terminalu, logu czy czacie; odczytuj je ze środowiska hostingu lub z menedżera sekretów. Próba generalna i testy lokalne potrzebują własnej bazy danych, `ENTRO_AUTH_SECRET` i \`ENTRO_AUTH_URL. Zanim cokolwiek uruchomisz, sprawdź, czy żaden lokalny plik env nie wskazuje na produkcyjną bazę danych.
+
+Przed dniem przełączenia:
+
+* [Analiza](#assess-your-app) jest zakończona, a tabela [Co psuje się przy przełączeniu](#what-breaks-at-cutover) wypełniona dla twojej aplikacji.
+* Natywne buildy, które logują się przez Entro Auth, są wydane i używane przez użytkowników, jeśli twoja aplikacja je ma.
+* Każdy użytkownik ma sposób powrotu do konta: Email OTP lub reset hasła z działającą usługą wysyłania e-maili oraz dostawców skonfigurowanych w domenie produkcyjnej.
+* Informacje o wydaniu mówią, że wszyscy zostaną wylogowani i że połączenia OAuth i MCP trzeba nawiązać ponownie.
+
+<Steps>
+  <Step>
+    ### Zamróź gałąź i zrób checkout \[#freeze-and-check-out]
+
+    Wstrzymaj inne commity do gałęzi. Zrób merge, a potem wdrażaj z czystego checkoutu scalonego commita, a nie z katalogu roboczego z innymi zmianami:
+
+    ```sh title="Terminal"
+    git worktree add --detach ../cutover <merged-commit>
+    ```
+
+    Jeśli wdrożenie tego wymaga, skopiuj do niego metadane projektu swojego hostingu.
+  </Step>
+
+  <Step>
+    ### Zrób kopię zapasową produkcji \[#back-up-production]
+
+    Zrób kopię zapasową i trzymaj jeden jej egzemplarz poza tą maszyną, w prywatnym magazynie, nad którym masz kontrolę:
+
+    ```sh title="Terminal"
+    pg_dump --format=custom --file=prod-before-cutover.dump "$DATABASE_URL"
+    ```
+  </Step>
+
+  <Step>
+    ### Zrób próbę generalną na przywróconej kopii \[#rehearse-on-a-restored-copy]
+
+    Przywróć kopię zapasową do bazy danych w tej samej wersji głównej Postgres i zastosuj tam schemat:
+
+    ```sh title="Terminal"
+    pg_restore --no-owner --dbname="$REHEARSAL_URL" prod-before-cutover.dump
+    psql "$REHEARSAL_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
+    ```
+
+    * Przeprowadź tam przeniesienie: skrypt ze ścieżki A skierowany na kopię lub SQL ze ścieżki B.
+    * Porównaj liczbę wierszy przed i po oraz uruchom sprawdzenie osieroconych wierszy z sekcji [Sprawdź wynik](#check-the-result).
+    * Uruchom **poprzedni** build na zaktualizowanej kopii. Wycofanie zmian (rollback) przez promowanie poprzedniego wdrożenia działa tylko wtedy, gdy zmiana schematu jest addytywna, a stary kod nadal na niej działa.
+    * Baza danych z rozszerzeniami (na przykład `vector`) przywrócona do standardowego obrazu zgłasza dla nich błędy. Przeczytaj je; nie ignoruj innych błędów.
+  </Step>
+
+  <Step>
+    ### Ustaw produkcyjne zmienne środowiskowe \[#set-production-environment-variables]
+
+    Ustaw je w swoim hostingu, a nie w pliku w repozytorium:
+
+    * `ENTRO_AUTH_SECRET`: nowy i losowy, nigdy wartość ze środowiska deweloperskiego. Wygeneruj go za pomocą `npx @entro314labs/entro-auth-cli@latest secret`. Ścieżka A szyfruje nim sekrety TOTP, więc ustaw go przed uruchomieniem skryptu.
+    * `ENTRO_AUTH_URL`: origin produkcyjny.
+    * Client ID i client secret dostawców oraz dane uwierzytelniające usługi wysyłającej e-maile.
+
+    Na razie zostaw zmienne Clerk na miejscu.
+  </Step>
+
+  <Step>
+    ### Zastosuj schemat przed kodem \[#apply-the-schema-before-the-code]
+
+    Zastosuj schemat, zanim wdrożysz kod, który go oczekuje:
+
+    ```sh title="Terminal"
+    psql "$DIRECT_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
+    ```
+
+    Albo uruchom `npx @entro314labs/entro-auth-cli@latest migrate` z produkcyjnymi zmiennymi środowiskowymi, jeśli tak twoja aplikacja zarządza swoim schematem. Jeśli najpierw wdrożysz kod, będzie zgłaszał błędy, dopóki schemat nie zostanie zastosowany.
+  </Step>
+
+  <Step>
+    ### Przeprowadź przeniesienie \[#run-the-carryover]
+
+    Ścieżka B: uruchom SQL seedujący, chyba że jest już w zastosowanym pliku schematu. Ścieżka A: uruchom skrypt raz na produkcji. Następnie sprawdź liczby wierszy i uruchom sprawdzenie osieroconych wierszy.
+  </Step>
+
+  <Step>
+    ### Wdróż raz \[#deploy-once]
+
+    Wdróż raz, z czystego checkoutu, i poczekaj na zakończenie. Nie uruchamiaj polecenia wdrożenia ponownie, gdy jedno jest w toku. Na przykład na Vercel:
+
+    ```sh title="Terminal"
+    vercel deploy --prod
+    ```
+  </Step>
+
+  <Step>
+    ### Health check i prawdziwe logowania \[#health-check-and-real-sign-ins]
+
+    Wywołaj endpoint health check swojej aplikacji. Następnie przeprowadź jedno prawdziwe logowanie każdą metodą: kodem wysłanym e-mailem (potwierdza dostarczanie), przez każdego dostawcę (potwierdza wymianę tokenów) i hasłem, jeśli korzystasz ze ścieżki A. Otwarcie się strony logowania dostawcy nie jest dowodem; jest nim tylko zakończone logowanie. Sprawdź, czy zalogowany użytkownik widzi własne dane pod swoim ID z Clerk.
+  </Step>
+
+  <Step>
+    ### Wyłap spóźnione rejestracje \[#catch-late-sign-ups]
+
+    Między kopią zapasową a wdrożeniem użytkownicy mogli zarejestrować się przez Clerk. Ścieżka B: uruchom ponownie seedowanie i sprawdzenie osieroconych wierszy. Ścieżka A: porównaj liczbę użytkowników w Clerk ze swoim eksportem i zaimportuj różnicę.
+  </Step>
+
+  <Step>
+    ### Wyłącz webhook Clerk \[#disable-the-clerk-webhook]
+
+    Jeśli trasa webhooka została już usunięta, wyłącz endpoint w panelu Clerk.
+  </Step>
+
+  <Step>
+    ### Zostaw okno na wycofanie zmian \[#keep-a-rollback-window]
+
+    Trzymaj poprzednie wdrożenie w gotowości do promowania (na Vercel na przykład `vercel promote <previous-deployment-url>`). Promowanie nie cofa zmian schematu ani wierszy; przywróć kopię zapasową tylko wtedy, gdy błędne są same dane.
+
+    Po upływie tego okna usuń zmienne środowiskowe Clerk z hostingu, usuń pakiety Clerk i trasę webhooka oraz wymień (rotate) wszystkie dane uwierzytelniające, które zostały ujawnione podczas przenosin.
+  </Step>
+</Steps>
+
+## Co psuje się przy przełączeniu \[#what-breaks-at-cutover]
+
+| Co                                                             | Skutek                                                                                                             | Co zrobić                                                                | Status                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------- |
+| Wydane buildy natywne, które logują się przez Clerk            | Każde wywołanie API dostaje 401                                                                                    | Najpierw wydaj build natywny, który loguje się przez Entro Auth          | Oczekiwane, niezaobserwowane w testach |
+| Klienty OAuth lub MCP autoryzowane przez Clerk                 | Ich tokeny przestają działać                                                                                       | Użytkownicy łączą się ponownie; napisz o tym w informacjach o wydaniu    | Oczekiwane, niezaobserwowane w testach |
+| Endpoint webhooka Clerk                                        | Po usunięciu trasy Clerk dostaje odpowiedzi 404                                                                    | Wyłącz endpoint w Clerk                                                  | Oczekiwane, niezaobserwowane w testach |
+| Aktywne sesje webowe                                           | Wszyscy zostają wylogowani                                                                                         | To oczekiwane; napisz o tym w informacjach o wydaniu                     | Zawsze                                 |
+| Użytkownicy ścieżki A utworzeni z `emailVerified: false`       | Logowanie kodem wysłanym e-mailem lub przez magic link usuwa ich zmigrowane hasło, powiązania z dostawcami i sesje | Poinformuj ich albo ich pomiń                                            | Wynika z kodu                          |
+| Użytkownicy Apple z „Hide My Email”                            | Adres przekazujący (relay) nie pasuje do przeniesionego adresu e-mail                                              | Sprawdź, zanim zaczniesz polegać na tym, że Apple przywróci użytkowników | Nieprzetestowane                       |
+| Logowanie przez dostawcę na konto z włączonym 2FA              | Odrzucone z kodem `PROVIDER_NOT_LINKED`                                                                            | Zaloguj się w inny sposób, przejdź drugi krok, potem `linkSocial`        | Udokumentowane                         |
+| Route handlery chronione jednym sprawdzeniem z przekierowaniem | Niezalogowany `fetch` podąża za przekierowaniem i dostaje HTML strony logowania ze statusem 200                    | Odpowiadaj `401` z route handlerów; przekierowuj tylko ze stron          | Zaobserwowane                          |
+| Rejestracja, którą Clerk ograniczał                            | Kod wysłany e-mailem lub logowanie przez dostawcę tworzy konto dla każdego                                         | Przed wdrożeniem ustaw `disableSignUp` w każdej metodzie                 | Wynika z kodu                          |
+| Drugie zweryfikowane adresy e-mail                             | Nie są przenoszone; sprawdzenie wykonywane względem takiego adresu przestaje przechodzić                           | Ustal, który adres zachowuje konto; poinformuj o tym                     | Zaobserwowane                          |
+| Zdjęcia profilowe serwowane przez Clerk                        | Przestają się wczytywać po usunięciu aplikacji Clerk                                                               | Najpierw skopiuj je do własnego magazynu albo z nich zrezygnuj           | Oczekiwane, niezaobserwowane w testach |
+
+## Dodatkowe materiały \[#additional-resources]
+
+[Goodbye Clerk, Hello Entro Auth – Full Migration Guide!](https://www.youtube.com/watch?v=Za_QihbDSuk)
+
+## Podsumowanie \[#wrapping-up]
+
+Gratulacje! Udało ci się zmigrować z Clerk do Entro Auth.
+
+Entro Auth oferuje większą elastyczność i więcej funkcji. Zajrzyj do [dokumentacji](/docs), aby w pełni wykorzystać jego możliwości.

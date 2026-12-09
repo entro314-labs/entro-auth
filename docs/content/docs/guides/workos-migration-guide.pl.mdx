@@ -1,0 +1,721 @@
+---
+icon: guidesWorkOSMigrationGuide
+sidebarTitle: "Przewodnik migracji z WorkOS"
+title: Migracja z WorkOS do Entro Auth
+description: Przewodnik krok po kroku po przejściu z WorkOS na Entro Auth.
+---
+
+Ten przewodnik pokazuje, jak zmigrować projekt z WorkOS do Entro Auth: jak przenieść podstawową konfigurację WorkOS zintegrowaną z aplikacją Next.js i o czym przy tym pamiętać.
+
+## Zanim zaczniesz \[#before-we-begin]
+
+Zanim zaczniesz, sprawdź, które funkcje uwierzytelniania WorkOS są w Entro Auth obsługiwane w pełni, częściowo lub wcale. Jeśli funkcja, z której korzystasz w WorkOS, jest dostępna jako wtyczka, skonfigurujesz ją w następnym kroku.
+
+<Accordions type="multiple">
+  <Accordion title="🟢 Obsługiwane">
+    <>
+      | z WorkOS                                        | do Entro Auth                                                                                               |
+      | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+      | Single Sign-On                                  | Użyj wtyczki [SSO](/docs/plugins/sso).                                                                      |
+      | E-mail i hasło                                  | Wbudowana obsługa.                                                                                          |
+      | Klucze dostępu (passkeys)                       | Użyj wtyczki [Passkey](/docs/plugins/passkey).                                                              |
+      | Logowanie przez dostawców społecznościowych     | Wbudowana obsługa, z jeszcze większą liczbą dostawców.                                                      |
+      | Uwierzytelnianie wieloskładnikowe               | Użyj wtyczki [Two Factor](/docs/plugins/2fa).                                                               |
+      | Magic Auth                                      | Użyj wtyczki [Magic Link](/docs/plugins/magic-link).                                                        |
+      | CLI Auth                                        | Użyj wtyczki [Device Authorization](/docs/plugins/device-authorization).                                    |
+      | Klucze API                                      | Użyj wtyczki [API Key](/docs/plugins/api-key).                                                              |
+      | Własne e-maile                                  | W pełni konfigurowalne.                                                                                     |
+      | Weryfikacja domeny                              | Użyj wtyczki [SSO](/docs/plugins/sso).                                                                      |
+      | Weryfikacja adresu e-mail                       | Wbudowana obsługa.                                                                                          |
+      | Łączenie tożsamości                             | Wbudowana obsługa.                                                                                          |
+      | Podszywanie się pod użytkownika (impersonation) | Użyj wtyczki [Admin](/docs/plugins/admin).                                                                  |
+      | Szablony JWT                                    | Użyj wtyczki [JWT](/docs/plugins/jwt).                                                                      |
+      | Metadane i zewnętrzne ID                        | Możesz je dowolnie dodać, [rozszerzając podstawowy schemat](/docs/concepts/database#extending-core-schema). |
+      | Role i uprawnienia                              | Użyj wtyczki [Organization](/docs/plugins/organization).                                                    |
+    </>
+  </Accordion>
+
+  <Accordion title="🟡 Częściowo obsługiwane">
+    <>
+      | z WorkOS           | do Entro Auth                                                                                                                                                |
+      | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+      | JIT Provisioning   | Częściowo obsługiwane przez wtyczkę [SSO](/docs/plugins/sso).                                                                                                |
+      | Zaproszenia        | Brak gotowego panelu, ale możesz je zaimplementować za pomocą wtyczek [Admin](/docs/plugins/admin) i [Organization](/docs/plugins/organization).             |
+      | Zasady organizacji | Częściowo obsługiwane, ale możesz je w pełni zaimplementować za pomocą hooków wtyczek [SSO](/docs/plugins/sso) i [Organization](/docs/plugins/organization). |
+    </>
+  </Accordion>
+
+  <Accordion title="🔴 Nieobsługiwane">
+    <>
+      | z WorkOS               | do Entro Auth                                     |
+      | ---------------------- | ------------------------------------------------- |
+      | Directory Provisioning | Niedostępne. Entro Auth nie zawiera wtyczki SCIM. |
+    </>
+  </Accordion>
+</Accordions>
+
+<Steps>
+  <Step>
+    ## Utwórz instancję Entro Auth \[#create-entro-auth-instance]
+
+    Najpierw skonfiguruj Entro Auth w swoim projekcie. Na początek wykonaj kroki z [przewodnika instalacji](/docs/installation).
+
+    ### Baza danych \[#database]
+
+    Entro Auth obsługuje różne bazy danych. Skonfiguruj wybraną bazę danych. W tym przewodniku użyjemy PostgreSQL z domyślnym adapterem bazy danych.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({ // [!code highlight]
+        connectionString: process.env.DATABASE_URL, // [!code highlight]
+      }), // [!code highlight]
+    });
+    ```
+
+    ### E-mail i hasło \[#email--password]
+
+    Włącz uwierzytelnianie e-mailem i hasłem, jak pokazano poniżej. WorkOS domyślnie weryfikuje adres e-mail każdego użytkownika, więc ta konfiguracja jest zbliżona do jego domyślnego zachowania. W razie potrzeby możesz ją dostosować. Więcej informacji znajdziesz w [dokumentacji uwierzytelniania e-mailem i hasłem](/docs/authentication/email-password).
+
+    ```ts
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({
+        connectionString: process.env.DATABASE_URL,
+      }),
+      emailAndPassword: { // [!code highlight]
+        enabled: true, // [!code highlight]
+        requireEmailVerification: true, // [!code highlight]
+        minPasswordLength: 10, // [!code highlight]
+        sendResetPassword: async ({ user, url, token }, request) => { // [!code highlight]
+          // Implement your email sending logic // [!code highlight]
+        }, // [!code highlight]
+      }, // [!code highlight]
+      emailVerification: { // [!code highlight]
+        sendVerificationEmail: async ({ user, url, token }, request) => { // [!code highlight]
+          // Implement your email sending logic // [!code highlight]
+        }, // [!code highlight]
+      }, // [!code highlight]
+    });
+    ```
+
+    ### Dostawcy społecznościowi (opcjonalnie) \[#social-providers-optional]
+
+    Skonfiguruj dostawców społecznościowych, których używasz w WorkOS, jak poniżej. Entro Auth obsługuje szerszy wybór dostawców, więc w razie potrzeby możesz dodać kolejnych. WorkOS zapewnia unikalność adresów e-mail, więc skonfiguruj w Entro Auth `account.accountLinking`, aby uzyskać to samo zachowanie.
+
+    ```ts
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      // ... other options
+
+      socialProviders: { // [!code highlight]
+        github: { // [!code highlight]
+          clientId: process.env.GITHUB_CLIENT_ID!, // [!code highlight]
+          clientSecret: process.env.GITHUB_CLIENT_SECRET!, // [!code highlight]
+        }, // [!code highlight]
+        // ... other providers // [!code highlight]
+      }, // [!code highlight]
+      account: { // [!code highlight]
+        accountLinking: { // [!code highlight]
+          enabled: true, // [!code highlight]
+          trustedProviders: ["email-password", "github"], // [!code highlight]
+        }, // [!code highlight]
+      }, // [!code highlight]
+    });
+    ```
+
+    ### Dodatkowe pola \[#additional-fields]
+
+    {/* cspell:disable-next-line */}
+
+    W WorkOS prawdopodobnie korzystasz z metadanych. Aby zachować te metadane i ID użytkownika z WorkOS (np. user_01KBT4BMFF7ASGRDD0WZ6W63FF), rozszerz schemat `user`, jak pokazano poniżej. Entro Auth daje bardziej elastyczny sposób przechowywania danych użytkownika. Więcej informacji znajdziesz w [dokumentacji rozszerzania podstawowego schematu](/docs/concepts/database#extending-core-schema).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      // ... other options
+      
+      user: { // [!code highlight]
+        additionalFields: { // [!code highlight]
+          metadata: { // [!code highlight]
+            type: "json", // [!code highlight]
+            required: false, // [!code highlight]
+            defaultValue: null, // [!code highlight]
+          }, // [!code highlight]
+        }, // [!code highlight]
+      }, // [!code highlight]
+    });
+    ```
+
+    ### Wtyczki \[#plugins]
+
+    Zajrzyj do [sekcji](#before-we-begin), która przypisuje funkcje WorkOS do odpowiedników w Entro Auth. Jeśli funkcja, z której korzystasz w WorkOS, jest dostępna jako wtyczka Entro Auth, dodaj ją do opcji wtyczek. Entro Auth udostępnia przez wtyczki szerszy wybór gotowych funkcji. Więcej informacji znajdziesz w [dokumentacji wtyczek](/docs/concepts/plugins).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins/haveibeenpwned";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      // ... other options
+      
+      plugins: [ // [!code highlight]
+        haveIBeenPwned() // [!code highlight]
+        // ... other plugins // [!code highlight]
+      ], // [!code highlight]
+    });
+    ```
+
+    <Callout type="info">
+      Jeśli korzystasz z zaawansowanych funkcji WorkOS wykraczających poza podstawowe logowanie e-mailem i hasłem oraz logowanie przez dostawców społecznościowych, skonfiguruj odpowiednie wtyczki na podstawie powyższego zestawienia funkcji.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Wygeneruj schemat \[#generate-schema]
+
+    Entro Auth pozwala ci samodzielnie kontrolować bazę danych, a odpowiedni schemat dla swojej instancji auth łatwo wygenerujesz za pomocą CLI. Więcej informacji znajdziesz w [dokumentacji CLI](/docs/concepts/cli).
+
+    ### Domyślny adapter bazy danych \[#default-database-adapter]
+
+    Uruchom polecenie `migrate`, aby utworzyć w bazie danych schemat dla swojej instancji Entro Auth.
+
+    ```package-install
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+
+    ### Inne adaptery baz danych \[#other-database-adapters]
+
+    Jeśli używasz adaptera Drizzle, użyj polecenia `generate`, aby utworzyć schemat dla Drizzle. Następnie uruchom migrację za pomocą zewnętrznego narzędzia, takiego jak Drizzle Kit.
+
+    ```package-install
+    npx @entro314labs/entro-auth-cli generate
+    ```
+  </Step>
+
+  <Step>
+    ## Skrypt migracji \[#migration-script]
+
+    ### Utwórz skrypt migracji \[#create-migration-script]
+
+    Utwórz skrypt migracji, który zaimportuje dane użytkowników z WorkOS do twojej bazy danych.
+
+    ```ts title="scripts/migration.ts"
+    import { auth } from "@/lib/auth"; // Your auth instance path
+    import { WorkOS } from "@workos-inc/node";
+
+    //==============================================================================
+
+    /*
+      Rate limiting configuration
+
+      WorkOS Read APIs: 1,000 requests per 10 seconds
+      Default setting: Use 80% of limit to avoid edge cases
+
+      Reference: https://workos.com/docs/reference/rate-limits
+    */
+    const TIME_WINDOW_MS = 10 * 1000; // Time window in ms (10 seconds)
+    const MAX_REQUESTS_PER_WINDOW = 800; // Maximum API calls per time window
+    const USERS_PER_REQUEST = 100; // How many users to fetch per API call
+
+    //==============================================================================
+
+    if (!process.env.WORKOS_API_KEY || !process.env.WORKOS_CLIENT_ID) {
+      throw new Error(
+        "Missing required environment variables WORKOS_API_KEY and/or WORKOS_CLIENT_ID",
+      );
+    }
+    const workos = new WorkOS(process.env.WORKOS_API_KEY);
+
+    /**
+     * Create a rate limiter to track and control request rate
+     */
+    const createRateLimiter = (maxRequests: number, windowMs: number) => {
+      let requestTimestamps: number[] = [];
+
+      const waitIfNeeded = async (): Promise<void> => {
+        const now = Date.now();
+
+        // Remove timestamps outside the current window
+        requestTimestamps = requestTimestamps.filter(
+          (timestamp) => now - timestamp < windowMs,
+        );
+
+        // If we've hit the limit, calculate wait time
+        if (requestTimestamps.length >= maxRequests) {
+          const oldestTimestamp = requestTimestamps[0]!;
+          const waitTime = windowMs - (now - oldestTimestamp) + 1000; // 1 sec buffer
+
+          console.log(
+            `⏳ Throttling (${requestTimestamps.length}/${maxRequests} calls used). Waiting ${Math.ceil(waitTime / 1000)}s...`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, waitTime));
+
+          // Clean up old timestamps after waiting
+          const newNow = Date.now();
+          requestTimestamps = requestTimestamps.filter(
+            (timestamp) => newNow - timestamp < windowMs,
+          );
+        }
+
+        // Record this request
+        requestTimestamps.push(Date.now());
+      };
+
+      const getStats = (): {
+        current: number;
+        max: number;
+        windowMinutes: number;
+      } => {
+        const now = Date.now();
+        requestTimestamps = requestTimestamps.filter(
+          (timestamp) => now - timestamp < windowMs,
+        );
+
+        return {
+          current: requestTimestamps.length,
+          max: maxRequests,
+          windowMinutes: windowMs / (60 * 1000),
+        };
+      };
+
+      return { waitIfNeeded, getStats };
+    };
+
+    /**
+     * Safely converts various date formats to Date object.
+     * Returns current date if conversion fails (safe for createdAt/updatedAt).
+     */
+    const safeDateConversion = (date?: string | number | Date | null): Date => {
+      if (date == null) return new Date();
+
+      if (date instanceof Date) return new Date(date.getTime());
+
+      if (typeof date === "number") {
+        if (!Number.isFinite(date)) return new Date();
+        return new Date(date);
+      }
+
+      if (typeof date === "string") {
+        const trimmed = date.trim();
+        if (trimmed === "") return new Date();
+        const parsed = new Date(trimmed);
+        if (isNaN(parsed.getTime())) return new Date();
+        return parsed;
+      }
+
+      return new Date();
+    };
+
+    /**
+     * Safely converts firstName and lastName to a full name string.
+     * Returns "Username" if both names are empty.
+     */
+    const safeNameConversion = (
+      firstName?: string | null,
+      lastName?: string | null,
+    ): string => {
+      const trimmedFirstName = firstName?.trim();
+      const trimmedLastName = lastName?.trim();
+
+      if (trimmedFirstName && trimmedLastName) {
+        return `${trimmedFirstName} ${trimmedLastName}`;
+      }
+
+      if (trimmedFirstName) return trimmedFirstName;
+      if (trimmedLastName) return trimmedLastName;
+
+      return "Username";
+    };
+
+    async function migrateFromWorkOS() {
+      const ctx = await auth.$context;
+      const rateLimiter = createRateLimiter(
+        MAX_REQUESTS_PER_WINDOW,
+        TIME_WINDOW_MS,
+      );
+
+      let totalUsers = 0;
+      let migratedUsers = 0;
+      let skippedUsers = 0;
+      let failedUsers = 0;
+
+      let hasMoreUsers = true;
+      let after: string | undefined;
+      let batchCount = 0;
+
+      console.log("");
+      console.log("=".repeat(40));
+      console.log("🚀 Starting migration");
+      console.log("");
+      console.log(`Settings:`);
+      console.log(
+        ` - Max API calls: ${MAX_REQUESTS_PER_WINDOW} per ${TIME_WINDOW_MS / 1000}s`,
+      );
+      console.log(` - Users per call: ${USERS_PER_REQUEST}`);
+      console.log("=".repeat(40));
+      console.log("");
+
+      while (hasMoreUsers) {
+        try {
+          await rateLimiter.waitIfNeeded();
+
+          const workosUserList = await workos.userManagement.listUsers({
+            limit: USERS_PER_REQUEST,
+            after,
+          });
+
+          batchCount++;
+          console.log(
+            `📦 Batch ${batchCount}: Fetched ${workosUserList.data.length} users from WorkOS`,
+          );
+
+          after = workosUserList.listMetadata.after || undefined;
+          hasMoreUsers = !!after;
+          totalUsers += workosUserList.data.length;
+
+          for (const workosUser of workosUserList.data) {
+            try {
+              console.log(`\nProcessing user: ${workosUser.email}`);
+
+              // Check if user already exists by email
+              // WorkOS ensures all user emails are unique via an email verification process
+              const existingUser = await ctx.adapter.findOne<
+                typeof auth.$Infer.Session.user
+              >({
+                model: "user",
+                where: [
+                  {
+                    field: "email",
+                    value: workosUser.email,
+                  },
+                ],
+              });
+
+              if (existingUser) {
+                console.log(
+                  `🟡 User already exists, skipping: ${workosUser.email}`,
+                );
+                skippedUsers++;
+                continue;
+              }
+
+              // Create the user
+              await ctx.adapter.create<typeof auth.$Infer.Session.user>({
+                model: "user",
+                data: {
+                  email: workosUser.email,
+                  emailVerified: workosUser.emailVerified,
+                  image: workosUser.profilePictureUrl,
+                  name: safeNameConversion(
+                    workosUser.firstName,
+                    workosUser.lastName,
+                  ),
+                  createdAt: safeDateConversion(workosUser.createdAt),
+                  updatedAt: safeDateConversion(workosUser.updatedAt),
+                  metadata: {
+                    workosId: workosUser.id,
+                    ...(workosUser.metadata || {}),
+                  },
+                },
+              });
+
+              console.log(`🟢 Migrated user ${workosUser.email}`);
+              migratedUsers++;
+            } catch (error) {
+              console.error(
+                `🔴 Failed to migrate user ${workosUser.email}\n`,
+                error,
+              );
+              failedUsers++;
+            }
+          }
+
+          console.log("");
+        } catch (error) {
+          console.error("🚨 Error fetching batch:", error);
+          throw error;
+        }
+      }
+
+      console.log("");
+      console.log("=".repeat(40));
+      console.log("📝 Migration Summary");
+      console.log(`Total users processed: ${totalUsers}`);
+      console.log("");
+      console.log(`🔴 Failed: ${failedUsers}`);
+      console.log(`🟡 Skipped: ${skippedUsers}`);
+      console.log(`🟢 Successfully migrated: ${migratedUsers}`);
+      console.log("=".repeat(40));
+    }
+
+    async function main() {
+      try {
+        await migrateFromWorkOS();
+        process.exit(0);
+      } catch (error) {
+        console.error("\nMigration failed:", error);
+        process.exit(1);
+      }
+    }
+    main();
+    ```
+
+    <Callout type="info">
+      **Uwagi**
+
+      * Dane użytkowników pobierasz z WorkOS przez jego API, które podlega limitom żądań (rate limits). Przykładowy skrypt zawiera podstawową konfigurację, więc dostosuj ją do swojego środowiska.
+      * Ten skrypt migracji obejmuje typowe przypadki zarządzania użytkownikami z logowaniem e-mailem i hasłem oraz logowaniem przez dostawców społecznościowych. W przypadku funkcji takich jak SSO czy CLI Auth, które w Entro Auth są dostępne jako wtyczki, zaktualizuj skrypt na podstawie przykładów.
+    </Callout>
+
+    ### Uruchom skrypt migracji \[#run-migration-script]
+
+    ```bash title="Terminal"
+    bun scripts/migration.ts # or use node, ts-node, etc.
+    ```
+
+    🎉 Dane użytkowników są już w twojej bazie danych, więc teraz zobaczmy, jak zaktualizować logikę aplikacji.
+  </Step>
+
+  <Step>
+    ## Utwórz instancję klienta \[#create-client-instance]
+
+    Ta instancja klienta zawiera zestaw funkcji do komunikacji z instancją serwera Entro Auth. Więcej informacji znajdziesz w [dokumentacji klienta](/docs/concepts/client).
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+
+    export const authClient = createAuthClient({
+        plugins: [
+            // Add plugins that require a client, if needed
+        ]
+    });
+    ```
+  </Step>
+
+  <Step>
+    ## Utwórz trasę API \[#create-api-route]
+
+    W WorkOS API uwierzytelniania było udostępniane jako usługa zarządzana. W Entro Auth API uwierzytelniania działa bezpośrednio w twojej aplikacji.
+
+    ```ts title="/app/api/auth/[...all]/route.ts"
+    import { auth } from "@/lib/auth";
+    import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+
+    export const { POST, GET } = toNextJsHandler(auth)
+    ```
+  </Step>
+
+  <Step>
+    ## Strona logowania i rejestracji \[#sign-insign-up-page]
+
+    W WorkOS adresy URL były prawdopodobnie pobierane i używane w taki sposób.
+
+    ```ts
+    const signInUrl = await getSignInUrl();
+    const signUpUrl = await getSignUpUrl();
+    ```
+
+    W Entro Auth nie musisz pobierać tych wartości przez API: tworzysz strony pod wybranymi ścieżkami i używasz ich bezpośrednio.
+  </Step>
+
+  <Step>
+    ## Ochrona zasobów \[#protecting-resources]
+
+    > Proxy (Middleware) nie jest przeznaczone do powolnego pobierania danych. Proxy może się przydać do optymistycznych sprawdzeń, takich jak przekierowania zależne od uprawnień, ale nie powinno służyć jako pełne rozwiązanie do zarządzania sesjami ani autoryzacji. - [dokumentacja Next.js](https://nextjs.org/docs/app/getting-started/proxy#use-cases)
+
+    ### Uwierzytelnianie w middleware \[#middleware-auth]
+
+    WorkOS zapewnia uwierzytelnianie w Proxy (Middleware). Entro Auth nie zaleca ochrony zasobów bezpośrednio w middleware, dlatego nie udostępniamy do tego dedykowanych funkcji pomocniczych.
+
+    ```ts title="proxy.ts / middleware.ts"
+    import { authkitMiddleware } from '@workos-inc/authkit-nextjs';
+
+    export default authkitMiddleware({
+      middlewareAuth: {
+        enabled: true,
+        unauthenticatedPaths: ['/'],
+      },
+    });
+
+    export const config = { matcher: ['/', '/account/:page*'] };
+    ```
+
+    W Entro Auth proxy (middleware) możesz wykorzystać w następujący sposób, dla wygody, a nie do ochrony zasobów. Jest to obsługiwane w Next.js 15+ ze środowiskiem uruchomieniowym Node.js.
+
+    ```ts title="proxy.ts"
+    import { NextRequest, NextResponse } from "next/server";
+    import { headers } from "next/headers";
+    import { auth } from "@/lib/auth";
+
+    export async function proxy(request: NextRequest) {
+        const session = await auth.api.getSession({
+            headers: await headers()
+        })
+
+        // This is the recommended approach to optimistically redirect users
+        // We recommend handling auth checks in each page/route
+        if(!session) {
+            return NextResponse.redirect(new URL("/sign-in", request.url));
+        }
+
+        return NextResponse.next();
+    }
+
+    export const config = {
+      matcher: ["/dashboard"], // Specify the routes the middleware applies to
+    };
+    ```
+
+    ### Uwierzytelnianie na poziomie stron \[#page-based-auth]
+
+    Jeśli w WorkOS zasoby były chronione na każdej stronie, możesz zaktualizować tę logikę w Entro Auth w następujący sposób.
+
+    #### Po stronie serwera \[#server-side]
+
+    <Tabs items={["WorkOS", "Entro Auth"]}>
+      <Tab value="WorkOS">
+        ```ts title="app/dashboard/page.tsx"
+        import { withAuth } from "@workos-inc/authkit-nextjs";
+
+        export default async function DashboardPage() {
+          const { user } = await withAuth({ ensureSignedIn: true });
+
+          return (
+            <div>
+              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+            </div>
+          );
+        }
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts title="app/dashboard/page.tsx"
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = async () => {
+          const session = await auth.api.getSession({
+            headers: await headers(),
+          });
+
+          if (!session) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <p>Welcome {session.user.name}</p>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Po stronie klienta \[#client-side]
+
+    <Tabs items={["WorkOS", "Entro Auth"]}>
+      <Tab value="WorkOS">
+        ```ts title="app/dashboard/page.tsx"
+        "use client";
+
+        import { useAuth } from "@workos-inc/authkit-nextjs/components";
+
+        export default function HomePage() {
+          const { user, loading } = useAuth({ ensureSignedIn: true });
+
+          if (loading) {
+            return <div>Loading...</div>;
+          }
+
+          return (
+            <div>
+              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+            </div>
+          );
+        }
+
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts title="app/dashboard/page.tsx"
+        "use client";
+
+        import { authClient } from "@/lib/auth-client";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = () => {
+          const { data, error, isPending } = authClient.useSession();
+
+          if (isPending) {
+            return <div>Pending...</div>;
+          }
+          if (!data || error) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <p>Welcome {data.user.name}</p>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout type="info">
+      Jeśli w WorkOS wygodne były opcje takie jak `ensureSignedIn`, możesz utworzyć w Entro Auth funkcję pomocniczą wielokrotnego użytku, na przykład `ensureSession()`.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Usuń zależności WorkOS \[#remove-workos-dependencies]
+
+    Gdy upewnisz się, że wszystko działa, usuń zależności WorkOS:
+
+    ```package-install
+    npm uninstall @workos-inc/node @workos-inc/authkit-nextjs
+    ```
+  </Step>
+</Steps>
+
+## Kwestie do rozważenia \[#considerations]
+
+<strong className="underline italic">Hashe haseł</strong>
+
+Jeśli zarządzasz użytkownikami w systemie z e-mailem i hasłem, pamiętaj, że WorkOS obecnie nie udostępnia eksportu hashy haseł. Po migracji użytkownicy będą musieli zresetować hasła w twoim systemie uwierzytelniania. Powiadom ich o tej zmianie z odpowiednim wyprzedzeniem, zarówno przed migracją, jak i po niej.
+
+<strong className="underline italic">Synchronizacja danych</strong>
+
+WorkOS to usługa zarządzana, która synchronizuje dane z twoim serwerem przez API lub webhooki. W Entro Auth jesteś w pełni właścicielem systemu uwierzytelniania i możesz swobodnie zarządzać danymi przez API. Jeśli jednak do tej pory synchronizacja opierała się na webhookach, potrzebne będą dodatkowe zmiany.
+
+<strong className="underline italic">Przestój</strong>
+
+WorkOS udostępnia dane przez swoje API, ale z ograniczeniami, takimi jak brak możliwości eksportu hashy haseł. Z powodu tych ograniczeń przeprowadzenie migracji bez żadnego przestoju jest trudne. Starannie zaplanuj migrację, zostaw wystarczający zapas czasu i poinformuj użytkowników o spodziewanych skutkach.
+
+<strong className="underline italic">Aktywne sesje</strong>
+
+Istniejące aktywne sesje nie zostaną zmigrowane. Po migracji użytkownicy będą musieli zalogować się ponownie, więc powiadom ich o tym z wyprzedzeniem.
+
+## Podsumowanie \[#wrapping-up]
+
+Gratulacje! Udało ci się przeprowadzić migrację z WorkOS do Entro Auth. Entro Auth oferuje większą elastyczność i więcej funkcji, więc zajrzyj do [dokumentacji](/docs), aby w pełni wykorzystać jego możliwości.
+
+Jeśli potrzebujesz pomocy przy migracji, dołącz do naszej [społeczności](/community) lub skontaktuj się z nami w sprawie [wsparcia Enterprise](/enterprise).

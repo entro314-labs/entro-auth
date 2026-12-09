@@ -1,0 +1,1543 @@
+---
+icon: guidesSupabaseMigrationGuide
+sidebarTitle: "Przewodnik migracji z Supabase"
+title: Migracja z Supabase Auth do Entro Auth
+description: Przewodnik krok po kroku, jak przejść z Supabase Auth na Entro Auth.
+---
+
+Ten przewodnik krok po kroku prowadzi przez migrację projektu z Supabase Auth do Entro Auth.
+
+<Callout type="warn">
+  Ta migracja unieważni wszystkie aktywne sesje. Przewodnik nie obejmuje obecnie migracji konfiguracji uwierzytelniania dwuskładnikowego (2FA) ani Row Level Security (RLS), ale obie powinny być możliwe po wykonaniu dodatkowych kroków.
+</Callout>
+
+<Callout type="error">
+  **Zrób kopię zapasową bazy danych, zanim uruchomisz jakikolwiek skrypt migracji.** Ten przewodnik modyfikuje dane produkcyjne. Zanim przejdziesz dalej, utwórz pełną kopię zapasową zarówno bazy danych Supabase, jak i docelowej bazy danych.
+</Callout>
+
+## Zanim zaczniesz \[#before-you-begin]
+
+Przed rozpoczęciem migracji skonfiguruj Entro Auth w swoim projekcie. Na początek wykonaj kroki z [przewodnika instalacji](/docs/installation).
+
+<Steps>
+  <Step>
+    ### Połącz się z bazą danych \[#connect-to-your-database]
+
+    Aby zmigrować użytkowników i konta, musisz połączyć się z bazą danych. Skopiuj `DATABASE_URL` ze swojego projektu Supabase i użyj go do połączenia z bazą danych. W tym przykładzie do połączenia z bazą danych zainstaluj też pakiet `pg`.
+
+    ```package-install
+    npm install pg
+    ```
+
+    Następnie połącz się z bazą danych za pomocą poniższego kodu.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Włącz logowanie e-mailem i hasłem \[#enable-email-and-password]
+
+    Włącz logowanie e-mailem i hasłem w konfiguracji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { // [!code highlight]
+            enabled: true, // [!code highlight]
+        } // [!code highlight]
+    })
+    ```
+
+    <Callout type="info">
+      Jeśli chcesz wymagać weryfikacji adresu e-mail, dodaj osobno konfigurację `emailVerification`. Szczegóły znajdziesz w [dokumentacji weryfikacji adresu e-mail](/docs/authentication/email-password#email-verification).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawców społecznościowych (opcjonalnie) \[#setup-social-providers-optional]
+
+    Dodaj do konfiguracji auth wszystkich dostawców społecznościowych używanych w Supabase. Pominięcie któregokolwiek z nich może spowodować utratę danych użytkowników podczas migracji.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        socialProviders: { // [!code highlight]
+            github: { // [!code highlight]
+                clientId: process.env.GITHUB_CLIENT_ID!, // [!code highlight]
+                clientSecret: process.env.GITHUB_CLIENT_SECRET!, // [!code highlight]
+            } // [!code highlight]
+        } // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczki odpowiadające funkcjom Supabase \[#add-plugins-based-on-your-supabase-features]
+
+    Dodaj wtyczki odpowiadające funkcjom, których twoja aplikacja używała w Supabase. Uwzględnij tylko te, których potrzebujesz:
+
+    * **[admin](/docs/plugins/admin)**: jeśli masz użytkowników z polami `is_super_admin` lub `banned_until`
+    * **[anonymous](/docs/plugins/anonymous)**: jeśli twoja aplikacja używała uwierzytelniania anonimowego (`signInAnonymously`)
+    * **[phoneNumber](/docs/plugins/phone-number)**: jeśli masz użytkowników, którzy zarejestrowali się numerem telefonu
+
+    <Callout type="info">
+      Dodaj tylko wtyczki do funkcji, których twoja aplikacja faktycznie używała w Supabase. Skrypt migracji sam wykryje, które wtyczki są włączone, i odpowiednio zmigruje dane.
+    </Callout>
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        socialProviders: {
+            github: {
+                clientId: process.env.GITHUB_CLIENT_ID!,
+                clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            }
+        },
+        plugins: [admin(), anonymous(), phoneNumber()], // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj dodatkowe pola \[#add-the-additional-fields]
+
+    Aby ograniczyć utratę danych z Supabase Auth, potrzebne są poniższe dodatkowe pola. Po zakończeniu migracji możesz je dostosować do swoich potrzeb.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        socialProviders: {
+            github: {
+                clientId: process.env.GITHUB_CLIENT_ID!,
+                clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            }
+        },
+        plugins: [admin(), anonymous(), phoneNumber()],
+        user: { // [!code highlight]
+            additionalFields: { // [!code highlight]
+                userMetadata: { // [!code highlight]
+                    type: 'json', // [!code highlight]
+                    required: false, // [!code highlight]
+                    input: false, // [!code highlight]
+                }, // [!code highlight]
+                appMetadata: { // [!code highlight]
+                    type: 'json', // [!code highlight]
+                    required: false, // [!code highlight]
+                    input: false, // [!code highlight]
+                }, // [!code highlight]
+                invitedAt: { // [!code highlight]
+                    type: 'date', // [!code highlight]
+                    required: false, // [!code highlight]
+                    input: false, // [!code highlight]
+                }, // [!code highlight]
+                lastSignInAt: { // [!code highlight]
+                    type: 'date', // [!code highlight]
+                    required: false, // [!code highlight]
+                    input: false, // [!code highlight]
+                }, // [!code highlight]
+            }, // [!code highlight]
+        }, // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Uruchom migrację \[#run-the-migration]
+
+    Uruchom migrację, aby utworzyć w bazie danych potrzebne tabele.
+
+    ```bash title="Terminal"
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+
+    Polecenie utworzy potrzebne tabele w schemacie `public` twojej instancji Entro Auth.
+
+    Gdy potrzebne tabele są już w bazie danych, możesz uruchomić skrypt migracji, który przeniesie użytkowników i konta z Supabase do Entro Auth.
+  </Step>
+
+  <Step>
+    ### Skopiuj skrypt migracji \[#copy-the-migration-script]
+
+    Najpierw ustaw zmienne środowiskowe, z których korzysta skrypt.
+
+    ```dotenv title=".env"
+    FROM_DATABASE_URL= # Supabase database connection string (reads from auth.users)
+    TO_DATABASE_URL= # Target Postgres database connection string (writes to public.user)
+    ```
+
+    <Callout type="info">
+      **Ta sama baza danych?** Jeśli migrujesz dane w obrębie tej samej bazy Supabase Postgres (ze schematu `auth` do schematu `public`), oba adresy URL mogą być tym samym `DATABASE_URL`. Jeśli migrujesz do innej bazy danych (np. PlanetScale lub osobnej bazy Postgres), użyj różnych adresów URL.
+    </Callout>
+
+    Następnie skopiuj poniższy kod i wklej go do pliku.
+
+    ```ts title="migration.ts"
+    import { generateId } from '@entro314labs/entro-auth';
+    import { DBFieldAttribute } from '@entro314labs/entro-auth/db';
+    import { Pool } from 'pg';
+    import { auth } from './auth'; // <- Your Entro Auth Instance
+
+    // ============================================================================
+    // CONFIGURATION
+    // ============================================================================
+
+    const CONFIG = {
+      /**
+       * Number of users to process in each batch
+       * Higher values = faster migration but more memory usage
+       * Recommended: 5000-10000 for most cases
+       */
+      batchSize: 5000,
+      /**
+       * Resume from a specific user ID (cursor-based pagination)
+       * Useful for resuming interrupted migrations
+       * Set to null to start from the beginning
+       */
+      resumeFromId: null as string | null,
+      /**
+       * Temporary email domain for phone-only users
+       * Phone-only users need an email for Entro Auth
+       * Format: {phone_number}@{tempEmailDomain}
+       */
+      tempEmailDomain: 'temp.auth.entro314.com',
+    };
+
+    // ============================================================================
+    // TYPE DEFINITIONS
+    // ============================================================================
+
+    type MigrationStatus = 'idle' | 'running' | 'paused' | 'completed' | 'failed';
+
+    type MigrationState = {
+      status: MigrationStatus;
+      totalUsers: number;
+      processedUsers: number;
+      successCount: number;
+      failureCount: number;
+      skipCount: number;
+      currentBatch: number;
+      totalBatches: number;
+      startedAt: Date | null;
+      completedAt: Date | null;
+      lastProcessedId: string | null;
+      errors: Array<{ userId: string; error: string }>;
+    };
+
+    type UserInsertData = {
+      id: string;
+      email: string | null;
+      name: string;
+      emailVerified: boolean;
+      createdAt: string | null;
+      updatedAt: string | null;
+      image?: string;
+      [key: string]: any;
+    };
+
+    type AccountInsertData = {
+      id: string;
+      userId: string;
+      providerId: string;
+      accountId: string;
+      password: string | null;
+      createdAt: string | null;
+      updatedAt: string | null;
+    };
+
+    type SupabaseIdentityFromDB = {
+      id: string;
+      provider_id: string;
+      user_id: string;
+      identity_data: Record<string, any>;
+      provider: string;
+      last_sign_in_at: string | null;
+      created_at: string | null;
+      updated_at: string | null;
+      email: string | null;
+    };
+
+    type SupabaseUserFromDB = {
+      instance_id: string | null;
+      id: string;
+      aud: string | null;
+      role: string | null;
+      email: string | null;
+      encrypted_password: string | null;
+      email_confirmed_at: string | null;
+      invited_at: string | null;
+      confirmation_token: string | null;
+      confirmation_sent_at: string | null;
+      recovery_token: string | null;
+      recovery_sent_at: string | null;
+      email_change_token_new: string | null;
+      email_change: string | null;
+      email_change_sent_at: string | null;
+      last_sign_in_at: string | null;
+      raw_app_meta_data: Record<string, any> | null;
+      raw_user_meta_data: Record<string, any> | null;
+      is_super_admin: boolean | null;
+      created_at: string | null;
+      updated_at: string | null;
+      phone: string | null;
+      phone_confirmed_at: string | null;
+      phone_change: string | null;
+      phone_change_token: string | null;
+      phone_change_sent_at: string | null;
+      confirmed_at: string | null;
+      email_change_token_current: string | null;
+      email_change_confirm_status: number | null;
+      banned_until: string | null;
+      reauthentication_token: string | null;
+      reauthentication_sent_at: string | null;
+      is_sso_user: boolean;
+      deleted_at: string | null;
+      is_anonymous: boolean;
+      identities: SupabaseIdentityFromDB[];
+    };
+
+    // ============================================================================
+    // MIGRATION STATE MANAGER
+    // ============================================================================
+
+    class MigrationStateManager {
+      private state: MigrationState = {
+        status: 'idle',
+        totalUsers: 0,
+        processedUsers: 0,
+        successCount: 0,
+        failureCount: 0,
+        skipCount: 0,
+        currentBatch: 0,
+        totalBatches: 0,
+        startedAt: null,
+        completedAt: null,
+        lastProcessedId: null,
+        errors: [],
+      };
+
+      start(totalUsers: number, batchSize: number) {
+        this.state = {
+          status: 'running',
+          totalUsers,
+          processedUsers: 0,
+          successCount: 0,
+          failureCount: 0,
+          skipCount: 0,
+          currentBatch: 0,
+          totalBatches: Math.ceil(totalUsers / batchSize),
+          startedAt: new Date(),
+          completedAt: null,
+          lastProcessedId: null,
+          errors: [],
+        };
+      }
+
+      updateProgress(
+        processed: number,
+        success: number,
+        failure: number,
+        skip: number,
+        lastId: string | null,
+      ) {
+        this.state.processedUsers += processed;
+        this.state.successCount += success;
+        this.state.failureCount += failure;
+        this.state.skipCount += skip;
+        this.state.currentBatch++;
+        if (lastId) {
+          this.state.lastProcessedId = lastId;
+        }
+      }
+
+      addError(userId: string, error: string) {
+        if (this.state.errors.length < 100) {
+          this.state.errors.push({ userId, error });
+        }
+      }
+
+      complete() {
+        this.state.status = 'completed';
+        this.state.completedAt = new Date();
+      }
+
+      fail() {
+        this.state.status = 'failed';
+        this.state.completedAt = new Date();
+      }
+
+      getState(): MigrationState {
+        return { ...this.state };
+      }
+
+      getProgress(): number {
+        if (this.state.totalUsers === 0) return 0;
+        return Math.round((this.state.processedUsers / this.state.totalUsers) * 100);
+      }
+
+      getETA(): string | null {
+        if (!this.state.startedAt || this.state.processedUsers === 0) {
+          return null;
+        }
+
+        const elapsed = Date.now() - this.state.startedAt.getTime();
+        const avgTimePerUser = elapsed / this.state.processedUsers;
+        const remainingUsers = this.state.totalUsers - this.state.processedUsers;
+        const remainingMs = avgTimePerUser * remainingUsers;
+
+        const seconds = Math.floor(remainingMs / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const hours = Math.floor(minutes / 60);
+
+        if (hours > 0) {
+          return `${hours}h ${minutes % 60}m`;
+        } else if (minutes > 0) {
+          return `${minutes}m ${seconds % 60}s`;
+        } else {
+          return `${seconds}s`;
+        }
+      }
+    }
+
+    // ============================================================================
+    // DATABASE CONNECTIONS
+    // ============================================================================
+
+    const fromDB = new Pool({
+      connectionString: process.env.FROM_DATABASE_URL,
+    });
+
+    const toDB = new Pool({
+      connectionString: process.env.TO_DATABASE_URL,
+    });
+
+    // ============================================================================
+    // ENTRO AUTH VALIDATION
+    // ============================================================================
+
+    /**
+     * Validates that the imported Entro Auth instance meets migration requirements
+     */
+    async function validateAuthConfig() {
+      const ctx = await auth.$context;
+      const errors: string[] = [];
+      const warnings: string[] = [];
+
+      // Check emailAndPassword (required)
+      if (!ctx.options.emailAndPassword?.enabled) {
+        errors.push('emailAndPassword.enabled must be true');
+      }
+
+      // Check optional plugins - warn if missing, migration will skip related data
+      const optionalPlugins = ['admin', 'anonymous', 'phone-number'];
+      const plugins = ctx.options.plugins || [];
+      const pluginIds = plugins.map((p: any) => p.id);
+
+      for (const plugin of optionalPlugins) {
+        if (!pluginIds.includes(plugin)) {
+          warnings.push(`Plugin '${plugin}' not found - related Supabase data will be skipped`);
+        }
+      }
+
+      // Check required additional fields
+      const additionalFields = ctx.options.user?.additionalFields || {};
+      const requiredFields: Record<string, DBFieldAttribute> = {
+        userMetadata: { type: 'json', required: false, input: false },
+        appMetadata: { type: 'json', required: false, input: false },
+        invitedAt: { type: 'date', required: false, input: false },
+        lastSignInAt: { type: 'date', required: false, input: false },
+      };
+
+      for (const [fieldName, expectedConfig] of Object.entries(requiredFields)) {
+        const fieldConfig = additionalFields[fieldName];
+
+        if (!fieldConfig) {
+          errors.push(`Missing required user.additionalFields: ${fieldName}`);
+        } else {
+          // Validate field configuration
+          if (fieldConfig.type !== expectedConfig.type) {
+            errors.push(
+              `user.additionalFields.${fieldName} must have type: '${expectedConfig.type}' (got '${fieldConfig.type}')`,
+            );
+          }
+          if (fieldConfig.required !== expectedConfig.required) {
+            errors.push(
+              `user.additionalFields.${fieldName} must have required: ${expectedConfig.required}`,
+            );
+          }
+          if (fieldConfig.input !== expectedConfig.input) {
+            errors.push(`user.additionalFields.${fieldName} must have input: ${expectedConfig.input}`);
+          }
+        }
+      }
+
+      // Show warnings (non-blocking)
+      if (warnings.length > 0) {
+        console.warn('\n⚠️  Migration Warnings:\n');
+        warnings.forEach((warn) => console.warn(`   ${warn}`));
+        console.warn('\n   Add plugins for features you used in Supabase to migrate that data.\n');
+      }
+
+      // Show errors (blocking)
+      if (errors.length > 0) {
+        console.error('\n🟧 Entro Auth Configuration Errors:\n');
+        errors.forEach((err) => console.error(`   ${err}`));
+        console.error('\n🟧 Please update your Entro Auth configuration to include:\n');
+        console.error('   1. emailAndPassword: { enabled: true }');
+        console.error(
+          '   2. user.additionalFields: { userMetadata, appMetadata, invitedAt, lastSignInAt }\n',
+        );
+        process.exit(1);
+      }
+
+      return ctx;
+    }
+
+    // ============================================================================
+    // MIGRATION LOGIC
+    // ============================================================================
+
+    const stateManager = new MigrationStateManager();
+
+    let ctxCache: {
+      hasAnonymousPlugin: boolean;
+      hasAdminPlugin: boolean;
+      hasPhoneNumberPlugin: boolean;
+      supportedProviders: string[];
+    } | null = null;
+
+    async function processBatch(
+      users: SupabaseUserFromDB[],
+      ctx: any,
+    ): Promise<{
+      success: number;
+      failure: number;
+      skip: number;
+      errors: Array<{ userId: string; error: string }>;
+    }> {
+      const stats = {
+        success: 0,
+        failure: 0,
+        skip: 0,
+        errors: [] as Array<{ userId: string; error: string }>,
+      };
+
+      if (!ctxCache) {
+        ctxCache = {
+          hasAdminPlugin: ctx.options.plugins?.some((p: any) => p.id === 'admin') || false,
+          hasAnonymousPlugin: ctx.options.plugins?.some((p: any) => p.id === 'anonymous') || false,
+          hasPhoneNumberPlugin: ctx.options.plugins?.some((p: any) => p.id === 'phone-number') || false,
+          supportedProviders: Object.keys(ctx.options.socialProviders || {}),
+        };
+      }
+
+      const { hasAdminPlugin, hasAnonymousPlugin, hasPhoneNumberPlugin, supportedProviders } = ctxCache;
+
+      const validUsersData: Array<{ user: SupabaseUserFromDB; userData: UserInsertData }> = [];
+
+      for (const user of users) {
+        if (!user.email && !user.phone) {
+          stats.skip++;
+          continue;
+        }
+        if (!user.email && !hasPhoneNumberPlugin) {
+          stats.skip++;
+          continue;
+        }
+        if (user.deleted_at) {
+          stats.skip++;
+          continue;
+        }
+        if (user.banned_until && !hasAdminPlugin) {
+          stats.skip++;
+          continue;
+        }
+
+        const getTempEmail = (phone: string) =>
+          `${phone.replace(/[^0-9]/g, '')}@${CONFIG.tempEmailDomain}`;
+
+        const getName = (): string => {
+          if (user.raw_user_meta_data?.name) return user.raw_user_meta_data.name;
+          if (user.raw_user_meta_data?.full_name) return user.raw_user_meta_data.full_name;
+          if (user.raw_user_meta_data?.username) return user.raw_user_meta_data.username;
+          if (user.raw_user_meta_data?.user_name) return user.raw_user_meta_data.user_name;
+
+          const firstId = user.identities?.[0];
+          if (firstId?.identity_data?.name) return firstId.identity_data.name;
+          if (firstId?.identity_data?.full_name) return firstId.identity_data.full_name;
+          if (firstId?.identity_data?.username) return firstId.identity_data.username;
+          if (firstId?.identity_data?.preferred_username)
+            return firstId.identity_data.preferred_username;
+
+          if (user.email) return user.email.split('@')[0]!;
+          if (user.phone) return user.phone;
+
+          return 'Unknown';
+        };
+
+        const getImage = (): string | undefined => {
+          if (user.raw_user_meta_data?.avatar_url) return user.raw_user_meta_data.avatar_url;
+          if (user.raw_user_meta_data?.picture) return user.raw_user_meta_data.picture;
+          const firstId = user.identities?.[0];
+          if (firstId?.identity_data?.avatar_url) return firstId.identity_data.avatar_url;
+          if (firstId?.identity_data?.picture) return firstId.identity_data.picture;
+          return undefined;
+        };
+
+        const userData: UserInsertData = {
+          id: user.id,
+          email: user.email || (user.phone ? getTempEmail(user.phone) : null),
+          emailVerified: !!user.email_confirmed_at,
+          name: getName(),
+          image: getImage(),
+          createdAt: user.created_at,
+          updatedAt: user.updated_at,
+        };
+
+        if (hasAnonymousPlugin) userData.isAnonymous = user.is_anonymous;
+        if (hasPhoneNumberPlugin && user.phone) {
+          userData.phoneNumber = user.phone;
+          userData.phoneNumberVerified = !!user.phone_confirmed_at;
+        }
+
+        if (hasAdminPlugin) {
+          userData.role = user.is_super_admin ? 'admin' : user.role || 'user';
+          if (user.banned_until) {
+            const banExpires = new Date(user.banned_until);
+            if (banExpires > new Date()) {
+              userData.banned = true;
+              userData.banExpires = banExpires;
+              userData.banReason = 'Migrated from Supabase (banned)';
+            } else {
+              userData.banned = false;
+            }
+          } else {
+            userData.banned = false;
+          }
+        }
+
+        if (user.raw_user_meta_data && Object.keys(user.raw_user_meta_data).length > 0) {
+          userData.userMetadata = user.raw_user_meta_data;
+        }
+        if (user.raw_app_meta_data && Object.keys(user.raw_app_meta_data).length > 0) {
+          userData.appMetadata = user.raw_app_meta_data;
+        }
+        if (user.invited_at) userData.invitedAt = user.invited_at;
+        if (user.last_sign_in_at) userData.lastSignInAt = user.last_sign_in_at;
+
+        validUsersData.push({ user, userData });
+      }
+
+      if (validUsersData.length === 0) {
+        return stats;
+      }
+
+      try {
+        await toDB.query('BEGIN');
+
+        const allFields = new Set<string>();
+        validUsersData.forEach(({ userData }) => {
+          Object.keys(userData).forEach((key) => allFields.add(key));
+        });
+        const fields = Array.from(allFields);
+
+        const maxParamsPerQuery = 65000;
+        const fieldsPerUser = fields.length;
+        const usersPerChunk = Math.floor(maxParamsPerQuery / fieldsPerUser);
+
+        for (let i = 0; i < validUsersData.length; i += usersPerChunk) {
+          const chunk = validUsersData.slice(i, i + usersPerChunk);
+
+          const placeholders: string[] = [];
+          const values: any[] = [];
+          let paramIndex = 1;
+
+          for (const { userData } of chunk) {
+            const userPlaceholders = fields.map((field) => {
+              values.push(userData[field] ?? null);
+              return `$${paramIndex++}`;
+            });
+            placeholders.push(`(${userPlaceholders.join(', ')})`);
+          }
+
+          await toDB.query(
+            `
+            INSERT INTO "user" (${fields.map((f) => `"${f}"`).join(', ')})
+            VALUES ${placeholders.join(', ')}
+            ON CONFLICT ("id") DO NOTHING
+          `,
+            values,
+          );
+        }
+
+        const accountsData: AccountInsertData[] = [];
+
+        for (const { user } of validUsersData) {
+          for (const identity of user.identities ?? []) {
+            if (identity.provider === 'email') {
+              accountsData.push({
+                id: generateId(),
+                userId: user.id,
+                providerId: 'credential',
+                accountId: user.id,
+                password: user.encrypted_password || null,
+                createdAt: user.created_at,
+                updatedAt: user.updated_at,
+              });
+            }
+
+            if (supportedProviders.includes(identity.provider)) {
+              accountsData.push({
+                id: generateId(),
+                userId: user.id,
+                providerId: identity.provider,
+                accountId: identity.identity_data?.sub || identity.provider_id,
+                password: null,
+                createdAt: identity.created_at ?? user.created_at,
+                updatedAt: identity.updated_at ?? user.updated_at,
+              });
+            }
+          }
+        }
+
+        if (accountsData.length > 0) {
+          const maxParamsPerQuery = 65000;
+          const fieldsPerAccount = 7;
+          const accountsPerChunk = Math.floor(maxParamsPerQuery / fieldsPerAccount);
+
+          for (let i = 0; i < accountsData.length; i += accountsPerChunk) {
+            const chunk = accountsData.slice(i, i + accountsPerChunk);
+
+            const accountPlaceholders: string[] = [];
+            const accountValues: any[] = [];
+            let paramIndex = 1;
+
+            for (const acc of chunk) {
+              accountPlaceholders.push(
+                `($${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++})`,
+              );
+              accountValues.push(
+                acc.id,
+                acc.userId,
+                acc.providerId,
+                acc.accountId,
+                acc.password,
+                acc.createdAt,
+                acc.updatedAt,
+              );
+            }
+
+            await toDB.query(
+              `
+              INSERT INTO "account" ("id", "userId", "providerId", "accountId", "password", "createdAt", "updatedAt")
+              VALUES ${accountPlaceholders.join(', ')}
+              ON CONFLICT ("id") DO NOTHING
+            `,
+              accountValues,
+            );
+          }
+        }
+
+        await toDB.query('COMMIT');
+        stats.success = validUsersData.length;
+      } catch (error: any) {
+        await toDB.query('ROLLBACK');
+        console.error('[TRANSACTION] Batch failed, rolled back:', error.message);
+        stats.failure = validUsersData.length;
+        if (stats.errors.length < 100) {
+          stats.errors.push({ userId: 'bulk', error: error.message });
+        }
+      }
+
+      return stats;
+    }
+
+    async function migrateFromSupabase() {
+      const { batchSize, resumeFromId } = CONFIG;
+
+      console.log('[MIGRATION] Starting migration with config:', CONFIG);
+
+      // Validate Entro Auth configuration
+      const ctx = await validateAuthConfig();
+
+      try {
+        const countResult = await fromDB.query<{ count: string }>(
+          `
+          SELECT COUNT(*) as count FROM auth.users
+          ${resumeFromId ? 'WHERE id > $1' : ''}
+        `,
+          resumeFromId ? [resumeFromId] : [],
+        );
+
+        const totalUsers = parseInt(countResult.rows[0]?.count || '0', 10);
+
+        console.log(`[MIGRATION] Starting migration for ${totalUsers.toLocaleString()} users`);
+        console.log(`[MIGRATION] Batch size: ${batchSize}\n`);
+
+        stateManager.start(totalUsers, batchSize);
+
+        let lastProcessedId: string | null = resumeFromId;
+        let hasMore = true;
+        let batchNumber = 0;
+
+        while (hasMore) {
+          batchNumber++;
+          const batchStart = Date.now();
+
+          const result: { rows: SupabaseUserFromDB[] } = await fromDB.query<SupabaseUserFromDB>(
+            `
+            SELECT 
+              u.*,
+              COALESCE(
+                json_agg(
+                  i.* ORDER BY i.id
+                ) FILTER (WHERE i.id IS NOT NULL),
+                '[]'::json
+              ) as identities
+            FROM auth.users u
+            LEFT JOIN auth.identities i ON u.id = i.user_id
+            ${lastProcessedId ? 'WHERE u.id > $1' : ''}
+            GROUP BY u.id
+            ORDER BY u.id ASC
+            LIMIT $${lastProcessedId ? '2' : '1'}
+          `,
+            lastProcessedId ? [lastProcessedId, batchSize] : [batchSize],
+          );
+
+          const batch: SupabaseUserFromDB[] = result.rows;
+          hasMore = batch.length === batchSize;
+
+          if (batch.length === 0) break;
+
+          console.log(
+            `\nBatch ${batchNumber}/${Math.ceil(totalUsers / batchSize)} (${batch.length} users)`,
+          );
+
+          const stats = await processBatch(batch, ctx);
+
+          lastProcessedId = batch[batch.length - 1]!.id;
+          stateManager.updateProgress(
+            batch.length,
+            stats.success,
+            stats.failure,
+            stats.skip,
+            lastProcessedId,
+          );
+
+          stats.errors.forEach((err) => stateManager.addError(err.userId, err.error));
+
+          const batchTime = ((Date.now() - batchStart) / 1000).toFixed(2);
+          const usersPerSec = (batch.length / parseFloat(batchTime)).toFixed(0);
+
+          const state = stateManager.getState();
+          console.log(`Success: ${stats.success} | Skip: ${stats.skip} | Failure: ${stats.failure}`);
+          console.log(
+            `Progress: ${stateManager.getProgress()}% (${state.processedUsers.toLocaleString()}/${state.totalUsers.toLocaleString()})`,
+          );
+          console.log(`Speed: ${usersPerSec} users/sec (${batchTime}s for this batch)`);
+
+          const eta = stateManager.getETA();
+          if (eta) {
+            console.log(`ETA: ${eta}`);
+          }
+        }
+
+        stateManager.complete();
+        const finalState = stateManager.getState();
+
+        console.log('\n🎉 Migration completed');
+        console.log(`   - Success: ${finalState.successCount.toLocaleString()}`);
+        console.log(`   - Skipped: ${finalState.skipCount.toLocaleString()}`);
+        console.log(`   - Failed: ${finalState.failureCount.toLocaleString()}`);
+
+        const totalTime =
+          finalState.completedAt && finalState.startedAt
+            ? ((finalState.completedAt.getTime() - finalState.startedAt.getTime()) / 1000 / 60).toFixed(
+                1,
+              )
+            : '0';
+        console.log(`   Total time: ${totalTime} minutes`);
+
+        if (finalState.errors.length > 0) {
+          console.log(`\nFirst ${Math.min(10, finalState.errors.length)} errors:`);
+          finalState.errors.slice(0, 10).forEach((err) => {
+            console.log(`- User ${err.userId}: ${err.error}`);
+          });
+        }
+
+        return finalState;
+      } catch (error) {
+        stateManager.fail();
+        console.error('\nMigration failed:', error);
+        throw error;
+      } finally {
+        await fromDB.end();
+        await toDB.end();
+      }
+    }
+
+    // ============================================================================
+    // MAIN ENTRY POINT
+    // ============================================================================
+
+    async function main() {
+      console.log('🚀 Supabase Auth → Entro Auth Migration\n');
+
+      if (!process.env.FROM_DATABASE_URL) {
+        console.error('Error: FROM_DATABASE_URL environment variable is required');
+        process.exit(1);
+      }
+      if (!process.env.TO_DATABASE_URL) {
+        console.error('Error: TO_DATABASE_URL environment variable is required');
+        process.exit(1);
+      }
+
+      try {
+        await migrateFromSupabase();
+        process.exit(0);
+      } catch (error) {
+        console.error('\nMigration failed:', error);
+        process.exit(1);
+      }
+    }
+    main();
+    ```
+
+    Skrypt konfigurujesz za pomocą obiektu `CONFIG` w jego kodzie.
+
+    * `batchSize`: liczba użytkowników przetwarzanych w jednej partii (batch). Domyślnie: 5000
+    * `resumeFromId`: wznowienie od konkretnego ID użytkownika (paginacja oparta na kursorze). Domyślnie: null
+    * `tempEmailDomain`: tymczasowa domena e-mail dla użytkowników, którzy mają tylko numer telefonu. Domyślnie: "temp.auth.entro314.com"
+  </Step>
+
+  <Step>
+    ### Uruchom skrypt migracji \[#run-the-migration-script]
+
+    <Callout type="info">
+      Skrypt migracji używa **paginacji keyset** (opartej na kursorze), która wydajnie obsługuje duże zbiory danych bez wczytywania wszystkiego do pamięci. Przy bardzo dużych migracjach (ponad 500 tys. użytkowników) może być konieczne zwiększenie limitu pamięci Node za pomocą `NODE_OPTIONS="--max-old-space-size=8192"`.
+    </Callout>
+
+    Uruchom skrypt migracji, aby przenieść użytkowników i konta z Supabase do Entro Auth.
+
+    ```bash title="Terminal"
+    npx tsx migration.ts
+    ```
+
+    Możesz też użyć innego narzędzia do uruchamiania TypeScriptu, np. `bun migration.ts` lub `ts-node migration.ts`, albo najpierw skompilować skrypt do JS.
+  </Step>
+
+  <Step>
+    ### Zmień algorytm hashowania haseł \[#change-password-hashing-algorithm]
+
+    Domyślnie Entro Auth hashuje hasła algorytmem `scrypt`. Supabase używa `bcrypt`, więc musisz skonfigurować Entro Auth tak, aby do weryfikacji haseł używał bcrypt.
+
+    Najpierw zainstaluj bcrypt:
+
+    ```package-install
+    npm install bcrypt
+    ```
+
+    ```bash title="Terminal"
+    npm install -D @types/bcrypt
+    ```
+
+    Następnie dodaj konfigurację haseł do istniejącej konfiguracji auth:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import bcrypt from "bcrypt"; // [!code highlight]
+
+    export const auth = entroAuth({
+       database: new Pool({ 
+           connectionString: process.env.DATABASE_URL 
+       }),
+       emailAndPassword: {
+           enabled: true,
+           password: { // [!code highlight]
+               hash: async (password) => { // [!code highlight]
+                   return await bcrypt.hash(password, 10); // [!code highlight]
+               }, // [!code highlight]
+               verify: async ({ hash, password }) => { // [!code highlight]
+                   return await bcrypt.compare(password, hash); // [!code highlight]
+               } // [!code highlight]
+           } // [!code highlight]
+       },
+       socialProviders: {
+           // ... your social providers
+       },
+       plugins: [admin(), anonymous(), phoneNumber()],
+       user: {
+           additionalFields: {
+               // ... your additional fields
+           },
+       },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Zaktualizuj kod \[#update-your-code]
+
+    Zastąp w swoim kodzie wywołania uwierzytelniania Supabase wywołaniami API Entro Auth.
+
+    Oto lista wywołań API uwierzytelniania Supabase i ich odpowiedników w Entro Auth.
+
+    * `supabase.auth.signUp` -> `authClient.signUp.email`
+    * `supabase.auth.signInWithPassword` -> `authClient.signIn.email`
+    * `supabase.auth.signInWithOAuth` -> `authClient.signIn.social`
+    * `supabase.auth.signInAnonymously` -> `authClient.signIn.anonymous`
+    * `supabase.auth.signOut` -> `authClient.signOut`
+    * `supabase.auth.getSession` -> `authClient.getSession` - do stanu reaktywnego możesz też użyć `authClient.useSession`
+
+    Dowiedz się więcej:
+
+    * [Podstawowe użycie](/docs/basic-usage): jak za pomocą klienta auth rejestrować, logować i wylogowywać użytkowników.
+    * [E-mail i hasło](/docs/authentication/email-password): jak dodać do projektu uwierzytelnianie e-mailem i hasłem.
+    * [Anonymous](/docs/plugins/anonymous): jak dodać do projektu uwierzytelnianie anonimowe.
+    * [Admin](/docs/plugins/admin): jak dodać do projektu uwierzytelnianie administratora.
+    * [Email OTP](/docs/plugins/email-otp): jak dodać do projektu uwierzytelnianie kodem jednorazowym (OTP) wysyłanym e-mailem.
+    * [Hooki](/docs/concepts/hooks): jak nasłuchiwać zdarzeń za pomocą hooków.
+    * [Next.js](/docs/integrations/next): jak używać klienta auth w projekcie Next.js.
+  </Step>
+</Steps>
+
+## Migracja Enterprise SSO \[#migrating-enterprise-sso]
+
+<Callout type="info">
+  **Pomiń tę sekcję**, jeśli nie korzystasz z funkcji Enterprise SSO w Supabase. Ta sekcja dotyczy tylko tych, którzy mają w Supabase skonfigurowanych dostawców SAML SSO.
+</Callout>
+
+Jeśli korzystasz z Enterprise SSO (SAML) w Supabase, wykonaj poniższe dodatkowe kroki, aby zmigrować dostawców SSO i użytkowników.
+
+<Callout type="warn">
+  Migracja SSO wymaga zaktualizowania konfiguracji dostawcy tożsamości (IdP) o nowe adresy callback (callback URL). Zaplanuj krótkie okno przełączenia, ponieważ istniejące sesje SSO zostaną unieważnione.
+</Callout>
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę SSO \[#install-the-sso-plugin]
+
+    Zainstaluj pakiet SSO Entro Auth:
+
+    ```package-install
+    npm install @entro314labs/entro-auth-sso
+    ```
+
+    Dodaj wtyczkę SSO do konfiguracji auth:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from '@entro314labs/entro-auth';
+    import { Pool } from "pg";
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import { sso } from '@entro314labs/entro-auth-sso'; // [!code highlight]
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        plugins: [
+            admin(), 
+            anonymous(), 
+            phoneNumber(),
+            sso(), // [!code highlight]
+        ],
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Uruchom migrację bazy danych dla SSO \[#run-the-sso-database-migration]
+
+    Uruchom migrację, aby utworzyć tabelę `ssoProvider`:
+
+    ```bash title="Terminal"
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+  </Step>
+
+  <Step>
+    ### Wyeksportuj dostawców SSO z Supabase \[#export-your-supabase-sso-providers]
+
+    Wyświetl listę istniejących dostawców SSO w Supabase i wyeksportuj ich za pomocą CLI:
+
+    ```bash title="Terminal"
+    # List all SSO providers (note: this does NOT include metadata XML)
+    supabase sso list --project-ref <your-project-ref>
+
+    # Export each provider's full details (including metadata XML) to a JSON file
+    # You MUST use `sso show`, not `sso list`, to get the metadata_xml field
+    supabase sso show <provider-id> --project-ref <your-project-ref> -o json > sso-provider.json
+    ```
+
+    Typowy eksport dostawcy SSO z Supabase wygląda tak:
+
+    ```json title="sso-provider.json"
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "saml": {
+        "entity_id": "https://idp.example.com/saml",
+        "metadata_url": "https://idp.example.com/saml/metadata",
+        "metadata_xml": "<md:EntityDescriptor xmlns:md=\"urn:oasis:names:tc:SAML:2.0:metadata\" entityID=\"https://idp.example.com/saml\">...</md:EntityDescriptor>",
+        "attribute_mapping": {
+          "keys": {
+            "email": { "name": "mail" },
+            "first_name": { "name": "givenName" },
+            "last_name": { "name": "surname" }
+          }
+        }
+      },
+      "domains": [
+        { "id": "domain-uuid", "domain": "company.com" }
+      ]
+    }
+    ```
+
+    <Callout type="info">
+      Jeśli masz kilku dostawców SSO, wyeksportuj każdego osobno. Skrypt migracji potrzebuje ich wszystkich.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj typy SSO do skryptu migracji \[#add-sso-types-to-the-migration-script]
+
+    Dodaj te definicje typów do skryptu migracji:
+
+    ```ts title="migration.ts"
+    // ============================================================================
+    // SSO MIGRATION TYPES
+    // ============================================================================
+
+    type SupabaseSSOProvider = {
+      id: string;
+      saml: {
+        entity_id: string;
+        metadata_url?: string;
+        metadata_xml?: string;
+        attribute_mapping?: {
+          keys: Record<string, {
+            name?: string;
+            names?: string[];
+            default?: unknown;
+            array?: boolean;
+          }>;
+        };
+        name_id_format?: string;
+      };
+      domains: Array<{ id?: string; domain: string }>;
+    };
+
+    type SSOProviderInsertData = {
+      id: string;
+      providerId: string;
+      issuer: string;
+      domain: string;
+      oidcConfig: null;
+      samlConfig: string;
+      organizationId: string | null;
+      createdAt: string;
+      updatedAt: string;
+    };
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj funkcję migracji dostawców SSO \[#add-the-sso-provider-migration-function]
+
+    Dodaj tę funkcję, aby zmigrować dostawców SSO:
+
+    ```ts title="migration.ts"
+    // ============================================================================
+    // SSO PROVIDER MIGRATION
+    // ============================================================================
+
+    /**
+     * Migrates Supabase SSO providers to Entro Auth format
+     * 
+     * @param providers - Array of exported Supabase SSO providers
+     * @param entroAuthUrl - Your Entro Auth base URL (e.g., https://app.example.com)
+     */
+    async function migrateSSOProviders(
+      providers: SupabaseSSOProvider[], 
+      entroAuthUrl: string
+    ) {
+      console.log(`\n[SSO] Migrating ${providers.length} SSO provider(s)...\n`);
+
+      for (const provider of providers) {
+        // Create a unique provider ID that references the original Supabase ID
+        const providerId = `sso-${provider.id}`;
+        
+        // Combine all domains into a comma-separated string
+        const domains = provider.domains.map(d => d.domain).join(',');
+        
+        // Transform Supabase attribute mapping to Entro Auth format.
+        // Supabase supports both { name: "attr" } and { names: ["attr1", "attr2"] };
+        // Entro Auth only uses a single attribute name, so take the first match.
+        const mapping = provider.saml.attribute_mapping?.keys || {};
+        const attrName = (key: string) => mapping[key]?.name || mapping[key]?.names?.[0];
+        
+        // If Supabase provided a metadata URL, fetch the XML first.
+        // Entro Auth requires inline metadata XML, not a URL.
+        let idpMetadataXml = provider.saml.metadata_xml;
+        if (!idpMetadataXml && provider.saml.metadata_url) {
+          const res = await fetch(provider.saml.metadata_url);
+          if (!res.ok) {
+            console.error(`[SSO] Failed to fetch IdP metadata from ${provider.saml.metadata_url}`);
+            continue;
+          }
+          idpMetadataXml = await res.text();
+        }
+
+        if (!idpMetadataXml) {
+          console.error(`[SSO] No IdP metadata available for provider ${providerId}`);
+          continue;
+        }
+
+        const samlConfig = {
+          issuer: provider.saml.entity_id,
+          entryPoint: '',
+          cert: '',
+          // Inline IdP metadata XML (required).
+          // When metadata is present, entryPoint/cert are ignored;
+          // samlify extracts them from the XML.
+          idpMetadata: {
+            metadata: idpMetadataXml,
+          },
+          spMetadata: {
+            entityID: `${entroAuthUrl}/api/auth/sso/saml2/sp/metadata?providerId=${providerId}`,
+          },
+          // Name ID format from Supabase config
+          identifierFormat: provider.saml.name_id_format || 
+            'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+          // Map Supabase attribute names to Entro Auth fields
+          mapping: {
+            email: attrName('email') || 'email',
+            name: attrName('name') || 'displayName',
+            firstName: attrName('first_name') || 'givenName',
+            lastName: attrName('last_name') || 'surname',
+          },
+        };
+
+        const ssoProviderData: SSOProviderInsertData = {
+          id: generateId(),
+          providerId,
+          issuer: provider.saml.entity_id,
+          domain: domains,
+          oidcConfig: null,
+          samlConfig: JSON.stringify(samlConfig),
+          organizationId: null, // Set this if linking to a Entro Auth organization
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        try {
+          await toDB.query(`
+            INSERT INTO "ssoProvider" (
+              "id", "providerId", "issuer", "domain", 
+              "oidcConfig", "samlConfig", "organizationId",
+              "createdAt", "updatedAt"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            ON CONFLICT ("providerId") DO UPDATE SET
+              "issuer" = EXCLUDED."issuer",
+              "domain" = EXCLUDED."domain",
+              "samlConfig" = EXCLUDED."samlConfig",
+              "updatedAt" = EXCLUDED."updatedAt"
+          `, [
+            ssoProviderData.id,
+            ssoProviderData.providerId,
+            ssoProviderData.issuer,
+            ssoProviderData.domain,
+            ssoProviderData.oidcConfig,
+            ssoProviderData.samlConfig,
+            ssoProviderData.organizationId,
+            ssoProviderData.createdAt,
+            ssoProviderData.updatedAt,
+          ]);
+
+          console.log(`[SSO] ✓ Migrated provider: ${providerId}`);
+          console.log(`      Domains: ${domains}`);
+          console.log(`      Issuer: ${provider.saml.entity_id}\n`);
+        } catch (error: any) {
+          console.error(`[SSO] ✗ Failed to migrate provider ${providerId}:`, error.message);
+        }
+      }
+
+      console.log('[SSO] Provider migration complete.\n');
+    }
+    ```
+  </Step>
+
+  <Step>
+    ### Przygotuj zaufane tożsamości kont SSO \[#prepare-trusted-sso-account-identities]
+
+    Entro Auth identyfikuje konta SAML na podstawie rzeczywistego entity ID dostawcy tożsamości (IdP) z metadanych dostawcy oraz podpisanego `NameID`. Eksporty z Supabase nie zawierają wystarczająco dużo zweryfikowanych danych, aby bezpiecznie wyznaczyć te wartości. Przed migracją kont utwórz sprawdzone przez operatora mapowanie każdej dotychczasowej tożsamości SSO na entity ID jej IdP i podpisany `NameID`. Nie zastępuj ich wartością `entity_id` dostawcy usług (SP), adresem e-mail ani claimem `sub` z profilu.
+
+    Dodaj sprawdzone mapowanie do skryptu migracji. Kluczami zewnętrznej mapy są ID dostawców SSO w Supabase, a kluczami mapy wewnętrznej ID dotychczasowych tożsamości danego dostawcy:
+
+    ```ts title="migration.ts"
+    const samlAccountIdentityByProviderId = new Map([
+      [
+        'supabase-provider-id',
+        new Map([
+          [
+            'legacy-identity-id',
+            {
+              issuer: 'https://idp.example.com/metadata',
+              accountId: 'signed-name-id',
+            },
+          ],
+        ]),
+      ],
+    ]);
+    ```
+  </Step>
+
+  <Step>
+    ### Zaktualizuj migrację użytkowników, aby łączyła konta SSO \[#update-user-migration-to-link-sso-accounts]
+
+    W funkcji `processBatch` dodaj obsługę tożsamości SSO. Znajdź sekcję, która przetwarza tożsamości, i dodaj:
+
+    ```ts title="migration.ts"
+    // Inside the identity processing loop in processBatch()
+    for (const identity of user.identities ?? []) {
+      // ... existing email and social provider handling ...
+
+      // Handle SSO identities // [!code highlight]
+      if (identity.provider.startsWith('sso:')) { // [!code highlight]
+        const supabaseProviderId = identity.provider.replace('sso:', ''); // [!code highlight]
+        const accountIdentity = samlAccountIdentityByProviderId // [!code highlight]
+          .get(supabaseProviderId) // [!code highlight]
+          ?.get(identity.provider_id); // [!code highlight]
+        if (!accountIdentity) { // [!code highlight]
+          throw new Error(`Missing trusted SAML account identity for ${supabaseProviderId}`); // [!code highlight]
+        } // [!code highlight]
+        
+        accountsData.push({ // [!code highlight]
+          id: generateId(), // [!code highlight]
+          userId: user.id, // [!code highlight]
+          providerId: `sso-${supabaseProviderId}`, // Matches the migrated provider ID // [!code highlight]
+          issuer: accountIdentity.issuer, // IdP metadata entity ID // [!code highlight]
+          accountId: accountIdentity.accountId, // Signed NameID // [!code highlight]
+          password: null, // [!code highlight]
+          createdAt: identity.created_at ?? user.created_at, // [!code highlight]
+          updatedAt: identity.updated_at ?? user.updated_at, // [!code highlight]
+        }); // [!code highlight]
+      } // [!code highlight]
+    }
+    ```
+
+    Dzięki temu każde zmigrowane konto zostaje powiązane z tożsamością na poziomie protokołu, którą Entro Auth zweryfikuje przy logowaniu. Jeśli brakuje zaufanego mapowania, zatrzymaj migrację, wyjaśnij brak z dostawcą tożsamości, a potem uruchom partię ponownie.
+  </Step>
+
+  <Step>
+    ### Uruchom migrację SSO \[#run-the-sso-migration]
+
+    Aby uruchomić migrację dostawców SSO, utwórz osobny skrypt albo dodaj ten kod do głównej migracji:
+
+    ```ts title="run-sso-migration.ts"
+    import { readFileSync } from 'fs';
+
+    // Load your exported Supabase SSO providers
+    const providers: SupabaseSSOProvider[] = [
+      JSON.parse(readFileSync('./sso-provider-1.json', 'utf-8')),
+      // Add more providers if you have multiple
+    ];
+
+    // Your Entro Auth application URL
+    const ENTRO_AUTH_URL = process.env.ENTRO_AUTH_URL || 'https://app.example.com';
+
+    async function main() {
+      // First, migrate users (including SSO user accounts)
+      await migrateFromSupabase();
+      
+      // Then, migrate SSO providers
+      await migrateSSOProviders(providers, ENTRO_AUTH_URL);
+    }
+
+    main();
+    ```
+
+    Uruchom migrację:
+
+    ```bash title="Terminal"
+    npx tsx run-sso-migration.ts
+    ```
+  </Step>
+
+  <Step>
+    ### Zaktualizuj dostawcę tożsamości \[#update-your-identity-provider]
+
+    Po migracji musisz wpisać nowe endpointy Entro Auth w swoim IdP (Okta, Azure AD, Google Workspace itp.).
+
+    **Zaktualizuj te ustawienia w IdP:**
+
+    | Ustawienie           | Stara wartość (Supabase)                                  | Nowa wartość (Entro Auth)                                                    |
+    | -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+    | ACS URL / Reply URL  | `https://<project>.supabase.co/auth/v1/sso/saml/acs`      | `https://yourapp.com/api/auth/sso/saml2/sp/acs/<providerId>`                 |
+    | Entity ID / Audience | `https://<project>.supabase.co/auth/v1/sso/saml/metadata` | `https://yourapp.com/api/auth/sso/saml2/sp/metadata?providerId=<providerId>` |
+
+    Zastąp `<providerId>` ID zmigrowanego dostawcy (np. `sso-550e8400-e29b-41d4-a716-446655440000`).
+
+    <Callout type="info">
+      Metadane SP swojego dostawcy pobierzesz pod adresem:
+      `GET https://yourapp.com/api/auth/sso/saml2/sp/metadata?providerId=<providerId>`
+
+      Przekaż ten URL administratorowi IdP, jeśli potrzebuje pełnego XML z metadanymi.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Zaktualizuj kod klienta \[#update-your-client-code]
+
+    Zastąp wywołania uwierzytelniania SSO z Supabase wywołaniami Entro Auth:
+
+    ```ts title="Before (Supabase)"
+    import { createClient } from '@supabase/supabase-js';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Sign in with SSO
+    await supabase.auth.signInWithSSO({ 
+      domain: 'company.com' 
+    });
+    ```
+
+    ```ts title="After (Entro Auth)"
+    import { createAuthClient } from '@entro314labs/entro-auth/client';
+    import { ssoClient } from '@entro314labs/entro-auth-sso/client'; // [!code highlight]
+
+    const authClient = createAuthClient({
+      plugins: [ssoClient()], // [!code highlight]
+    });
+
+    // Sign in with SSO by domain // [!code highlight]
+    await authClient.signIn.sso({  // [!code highlight]
+      domain: 'company.com', // [!code highlight]
+      callbackURL: '/dashboard', // [!code highlight]
+    }); // [!code highlight]
+    ```
+
+    SSO możesz też zainicjować na podstawie adresu e-mail (domena zostanie z niego wyodrębniona automatycznie):
+
+    ```ts title="auth-client.ts"
+    // Sign in by email - domain is extracted from email
+    await authClient.signIn.sso({ 
+      email: 'user@company.com',
+      callbackURL: '/dashboard',
+    });
+
+    // Or sign in by provider ID directly
+    await authClient.signIn.sso({ 
+      providerId: 'sso-550e8400-e29b-41d4-a716-446655440000',
+      callbackURL: '/dashboard',
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przetestuj przepływ SSO \[#test-the-sso-flow]
+
+    Zanim uruchomisz SSO produkcyjnie, przetestuj cały przepływ:
+
+    1. **Przetestuj SSO inicjowane przez SP**: zacznij od strony logowania aplikacji i wpisz adres e-mail z domeny, dla której włączono SSO
+    2. **Zweryfikuj atrybuty użytkownika**: sprawdź, czy imię i nazwisko, adres e-mail i inne atrybuty są poprawnie mapowane
+    3. **Przetestuj istniejących użytkowników**: upewnij się, że użytkownicy, którzy wcześniej logowali się przez SSO, nadal mają dostęp do swoich kont
+    4. **Przetestuj nowych użytkowników**: sprawdź, czy nowi użytkownicy SSO są tworzeni poprawnie
+
+    ```ts title="test-sso.ts"
+    // Quick test - check if SSO provider is configured correctly
+    const response = await fetch(
+      'https://yourapp.com/api/auth/sso/saml2/sp/metadata?providerId=sso-your-provider-id'
+    );
+    const metadata = await response.text();
+    console.log('SP Metadata:', metadata);
+    ```
+  </Step>
+</Steps>
+
+### Lista kontrolna migracji SSO \[#sso-migration-checklist]
+
+Skorzystaj z tej listy kontrolnej, aby upewnić się, że migracja SSO jest kompletna:
+
+```
+- [ ] SSO plugin installed and configured
+- [ ] Database migration run (`ssoProvider` table created)
+- [ ] Supabase SSO providers exported
+- [ ] Providers migrated to Entro Auth database
+- [ ] User accounts linked to SSO providers
+- [ ] IdP settings updated (ACS URL, Entity ID)
+- [ ] Client code updated to use Entro Auth SSO
+- [ ] SP-initiated SSO flow tested
+- [ ] Existing SSO users can log in
+- [ ] New SSO users can be created
+```
+
+### Rozwiązywanie problemów z SSO \[#troubleshooting-sso]
+
+<Callout type="warn">
+  **Błędy podpisu SAML**: jeśli widzisz błędy walidacji podpisu, upewnij się, że certyfikat twojego IdP jest aktualny. Niektórzy dostawcy tożsamości okresowo wymieniają certyfikaty — najnowszy znajdziesz pod URL-em metadanych.
+</Callout>
+
+<Callout type="info">
+  **Problemy z mapowaniem atrybutów**: jeśli atrybuty użytkownika nie są poprawnie wypełniane, sprawdź asercję (assertion) SAML z twojego IdP w narzędziach deweloperskich przeglądarki. Zaktualizuj pole `mapping` w `samlConfig`, aby odpowiadało dokładnym nazwom atrybutów, które wysyła twój IdP.
+</Callout>
+
+<Callout type="info">
+  **Wiele domen**: jeśli jeden dostawca SSO obsługuje kilka domen, oddziel je przecinkami w polu `domain`: `"company.com,company.org"`.
+</Callout>
+
+Więcej o konfiguracji SSO dowiesz się z [dokumentacji wtyczki SSO](/docs/plugins/sso).
+
+### Ochrona dostępu \[#auth-protection]
+
+Aby chronić trasy za pomocą proxy (middleware), zajrzyj do [przewodnika ochrony dostępu w Next.js](/docs/integrations/next#auth-protection) lub do dokumentacji swojego frameworka.
+
+## Podsumowanie \[#wrapping-up]
+
+Gratulacje! Migracja z Supabase Auth do Entro Auth zakończyła się powodzeniem.
+
+Entro Auth daje większą elastyczność i więcej funkcji — zajrzyj do [dokumentacji](/docs), aby w pełni wykorzystać jego możliwości.

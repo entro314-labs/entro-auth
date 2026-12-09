@@ -1,0 +1,119 @@
+---
+title: Weryfikacja sesji w innych usługach
+description: Pozwól API w innym procesie lub języku ufać temu, kto jest zalogowany, dzięki tokenom i zestawowi kluczy wtyczki JWT.
+---
+
+## Problem \[#the-problem]
+
+API działające osobno od serwera uwierzytelniania, na innym hoście lub w innym języku, nie dostaje pliku cookie sesji, a pytanie serwera uwierzytelniania o każde żądanie kosztuje za każdym razem dodatkowe żądanie (round trip). [Wtyczka JWT](/docs/plugins/jwt) podpisuje krótko żyjący token dla zalogowanej osoby. API sprawdza podpis tego tokenu kluczami publicznymi serwera uwierzytelniania i nie potrzebuje do tego wspólnego sekretu.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+* Twoje dane pochodzą z osobnej usługi: backendu w Pythonie, Go lub innym języku albo API w TypeScripcie na innym hoście.
+* Usługa ma własne sesje i chce wymienić token na jedną z nich.
+
+Nie jest to potrzebne, gdy kod działa w tym samym procesie co serwer uwierzytelniania. Tam odczytaj sesję przez `auth.api.getSession({ headers })` albo sprawdź token przez `auth.api.verifyJWT`.
+
+## Konfiguracja \[#setup]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę JWT \[#add-the-jwt-plugin]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+      baseURL: "https://auth.example.com",
+      plugins: [
+        jwt({
+          jwt: {
+            expirationTime: "5m",
+            definePayload: ({ user, session }) => ({
+              email: user.email,
+              email_verified: user.emailVerified,
+              sid: session.id,
+            }),
+          },
+          // only if nothing reads the set-auth-jwt header of /get-session
+          disableSettingJwtHeader: true,
+        }),
+      ],
+    });
+    ```
+
+    * `sub` to id użytkownika, chyba że ustawisz `getSubject`.
+    * `iss` i `aud` mają wartość `baseURL`, chyba że ustawisz `issuer` i `audience`.
+    * Bez `definePayload` do tokenu trafia cały obiekt użytkownika. Wymień claimy, które odczytuje twoja usługa.
+    * Domyślnie klucze to EdDSA (Ed25519). Jeśli biblioteka, którą twoja usługa weryfikuje tokeny, nie obsługuje tego algorytmu, wybierz inny przez `jwks.keyPairConfig`, na przykład `{ alg: "RS256" }`. Zobacz [Algorytm pary kluczy](/docs/plugins/jwt#algorithm-of-the-key-pair).
+  </Step>
+
+  <Step>
+    ### Wyślij token z klienta \[#send-the-token-from-the-client]
+
+    `getJwt` trzyma jeden token aż do chwili tuż przed jego wygaśnięciem, więc strona, która wiele razy wywołuje API, pyta serwer uwierzytelniania tylko raz:
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { jwtClient } from "@entro314labs/entro-auth/client/plugins";
+
+    export const authClient = createAuthClient({
+      plugins: [jwtClient()],
+    });
+    ```
+
+    ```ts
+    const token = await authClient.getJwt();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    ```
+
+    `getJwt` zwraca `null`, gdy nikt nie jest zalogowany, i zgłasza błąd, gdy nie da się zapytać serwera. Wywołaj `authClient.forgetJwt()`, gdy twoje API odrzuci token. W TanStack Start [pakiet integracji](/docs/integrations/tanstack#a-session-token-for-another-api) trzyma jeden token dla renderowania na serwerze i dla przeglądarki.
+  </Step>
+
+  <Step>
+    ### Zweryfikuj token w usłudze \[#verify-in-the-service]
+
+    Klucze publiczne można pobrać na dwa sposoby.
+
+    **Przez HTTP.** Serwer uwierzytelniania publikuje je pod `/api/auth/jwks` (albo pod ścieżką ustawioną w `jwks.jwksPath`). Zapisz zestaw kluczy w pamięci podręcznej i pobierz go ponownie, gdy token wskazuje `kid`, którego nie masz. Z `jose`:
+
+    ```ts
+    import { createRemoteJWKSet, jwtVerify } from "jose";
+
+    const JWKS = createRemoteJWKSet(new URL("https://auth.example.com/api/auth/jwks"));
+
+    export async function verify(token: string) {
+      const { payload } = await jwtVerify(token, JWKS, {
+        issuer: "https://auth.example.com",
+        audience: "https://auth.example.com",
+      });
+      return payload; // payload.sub is the user id
+    }
+    ```
+
+    W innym języku użyj biblioteki JOSE, która wczytuje zestaw JWK z adresu URL, i sprawdź podpis, `exp`, `iss` oraz `aud`.
+
+    **Ze wspólnej bazy danych.** Usługa, która już łączy się z bazą danych serwera uwierzytelniania, może zamiast tego czytać tabelę `jwks`: `publicKey` przechowuje publiczny JWK jako tekst JSON, a obok niego jest `alg`. Kolumna `privateKey` jest zaszyfrowana, chyba że ustawiono `disablePrivateKeyEncryption`, i usługa jej nie potrzebuje. Zobacz [schemat tabeli](/docs/plugins/jwt#jwks).
+  </Step>
+</Steps>
+
+## Pułapki \[#pitfalls]
+
+* **Wystawca (issuer) to `baseURL` co do znaku.** `https://example.com` i `https://example.com/` to dwaj różni wystawcy. Usługa skonfigurowana z drugą formą odrzuca każdy token. Serwer uwierzytelniania zapisuje w logach ostrzeżenie z obiema wartościami, gdy odrzuca token z powodu wystawcy lub odbiorcy (audience).
+* **Token żyje dłużej niż jego sesja.** Wylogowanie ani unieważnienie sesji nie cofa już wydanego tokenu; pozostaje on ważny do `exp`. Ustaw krótki `expirationTime`. Usługa, która musi przestać działać natychmiast po usunięciu konta, sprawdza po `sub`, czy użytkownik nadal istnieje. Usługę, która wymienia token na własną sesję, można powiadamiać o zakończeniu sesji lub usunięciu konta przez [Account Events](/docs/plugins/account-events). Zobacz [Czego token ci nie powie](/docs/plugins/jwt#what-a-token-does-not-tell-you).
+* **`verifyJWT` zgłasza błąd, gdy nie może odczytać kluczy.** `payload` ma wartość `null` tylko dla tokenu, który został sprawdzony i odrzucony. Na zgłoszony błąd odpowiadaj jak na awarię swojej usługi (503), a nie jak na 401, bo inaczej niedostępna baza danych wyloguje wszystkich.
+* **Nagłówek `set-auth-jwt` kosztuje odczyt klucza przy każdym `/get-session`.** Wyłącz go przez `disableSettingJwtHeader: true`, chyba że coś go odczytuje.
+* **Z wtyczką OAuth provider lub MCP** wyłącz `/token` i ten nagłówek, jak opisano w sekcji [Tryb dostawcy OAuth](/docs/plugins/jwt#oauth-provider-mode), aby token sesji nie mógł uchodzić za token dostępu.
+* **Kopiuj tylko claimy, które niesie token.** Usługa, która uzupełnia brakujące imię na podstawie adresu i zapisuje je przy każdym logowaniu, nadpisuje imię ustawione przez użytkownika. Imię przechowuje ta strona, która przechowuje profil.
+* **Spodziewaj się kilku pierwszych żądań naraz.** Usługa, która przy pierwszym żądaniu tworzy własny wiersz dla nowego konta, zobaczy, że strona wysyła swoje zapytania jednocześnie. Wstaw wiersz, jeśli go brakuje (insert-or-nothing), a potem go odczytaj, zamiast zwykłego insertu, który kończy się błędem dla wszystkich żądań oprócz jednego.
+* **Dwie sesje, dwa wylogowania.** Gdy usługa ma własną sesję, najpierw zakończ sesję usługi, a dopiero potem sesję serwera uwierzytelniania. Jeśli najpierw zakończysz tę drugą, wylogowanie z usługi nie będzie miało sesji, która by je autoryzowała. Powiadom kod, który wymienia tokeny na sesje usługi, że trwa wylogowanie, aby w międzyczasie nie otworzył nowej.
+* **Przenosiny od innego dostawcy: najpierw wdróż wystawcę.** Uruchom produkcyjnie serwer uwierzytelniania z jego zestawem kluczy i sprawdź go osobno (zestaw kluczy, claimy tokenu), póki usługa nadal ufa staremu dostawcy. Dopiero potem przełącz usługę, aby osoby już zalogowane mogły dalej pracować w trakcie zmiany.
+
+## Dokumentacja referencyjna \[#reference]
+
+* [Wtyczka JWT](/docs/plugins/jwt): opcje, rotacja kluczy, zdalne podpisywanie
+* [Account Events](/docs/plugins/account-events): `session.ended` i `user.deleted` dla innej usługi
+* [Wtyczka Bearer](/docs/plugins/bearer): tokeny Bearer zamiast plików cookie, dla klientów i API, które nie mogą używać plików cookie

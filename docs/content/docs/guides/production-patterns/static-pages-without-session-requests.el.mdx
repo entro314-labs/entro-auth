@@ -1,0 +1,81 @@
+---
+title: Στατικές σελίδες χωρίς αιτήματα συνεδρίας
+description: Αποτρέψτε τους ανώνυμους επισκέπτες δημόσιων και προαποδοσμένων (prerendered) σελίδων από το να καλούν τον διακομιστή auth.
+---
+
+## Το πρόβλημα \[#the-problem]
+
+Μια δημόσια σελίδα που δείχνει «Σύνδεση» ή το avatar του χρήστη πρέπει να ξέρει ποιος είναι εκεί. Μια σελίδα που είναι ίδια για όλους (προαποδοσμένη, ή αποθηκευμένη στην cache στο edge) δεν μπορεί να ρωτήσει στον διακομιστή, οπότε η κεφαλίδα της σελίδας ρωτά το `/get-session` από τον browser: ένα αίτημα στον διακομιστή auth για κάθε επισκέπτη, μαζί με όσους δεν συνδέθηκαν ποτέ και κάθε crawler που εκτελεί scripts. Το cookie της συνεδρίας είναι `HttpOnly`, οπότε το script της σελίδας δεν μπορεί να ελέγξει πρώτα αν υπάρχει.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+* Ένα site marketing, τεκμηρίωση ή ένα μεγάλο στατικό δημόσιο τμήμα δίπλα σε μια εφαρμογή για συνδεδεμένους χρήστες.
+* Σελίδες που αποδίδονται ανά αίτημα, των οποίων η βοηθητική συνάρτηση στον διακομιστή πρέπει να παρακάμπτει τον διακομιστή auth για αιτήματα χωρίς cookie συνεδρίας.
+
+## Στον browser: το session hint \[#in-the-browser-the-session-hint]
+
+Το [plugin Session Hint](/docs/plugins/session-hint) διατηρεί ένα δεύτερο cookie, αναγνώσιμο από scripts, δίπλα στο cookie της συνεδρίας. Λέει μόνο ότι αυτός ο browser έλαβε συνεδρία.
+
+<Steps>
+  <Step>
+    ### Προσθήκη και των δύο plugins \[#add-both-plugins]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sessionHint } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+      plugins: [sessionHint()],
+    });
+    ```
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins";
+
+    export const authClient = createAuthClient({
+      plugins: [sessionHintClient()],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Προσάρτηση του αναγνώστη συνεδρίας μόνο όταν υπάρχει το hint \[#mount-the-session-reader-only-when-the-hint-is-there]
+
+    Κρατήστε κάθε κλήση `useSession` έξω από το δέντρο μέχρι το `authClient.hasSessionHint()` να είναι true. Η σελίδα του plugin έχει μια μορφή με component (`SignedIn`) και μια μορφή με provider για μια κεφαλίδα σελίδας που διαβάζει ένα hook σε πολλά σημεία: δείτε την ενότητα [Χρήση](/docs/plugins/session-hint#usage).
+  </Step>
+</Steps>
+
+Ένας επισκέπτης χωρίς το hint δεν κάνει κανένα αίτημα στον διακομιστή auth. Ένας επισκέπτης με παρωχημένο hint (η συνεδρία έληξε ή τερματίστηκε αλλού) κάνει ένα αίτημα, παίρνει απάντηση χωρίς συνεδρία και το hint αφαιρείται.
+
+## Στον διακομιστή: χωρίς cookie, χωρίς κλήση \[#on-the-server-no-cookie-no-call]
+
+Μια σελίδα ή διαδρομή που αποδίδεται ανά αίτημα μπορεί να κάνει το ίδιο με το ίδιο το cookie της συνεδρίας. Το `getSessionCookie` διαβάζει το cookie με βάση το όνομά του, με ή χωρίς το πρόθεμα `__Secure-`, και δεν το επικυρώνει:
+
+```ts title="session.ts"
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { auth } from "./auth";
+
+export async function getViewer(request: Request) {
+  if (!getSessionCookie(request)) return null; // nobody: the auth server is not asked
+  return auth.api.getSession({ headers: request.headers });
+}
+```
+
+Οι προγραμματισμένες διαδρομές και οι ανώνυμες προβολές σελίδων δεν στέλνουν cookie συνεδρίας, οπότε δεν κοστίζουν τίποτα. Το `getSessionCookie` δεν διαβάζει τη διαμόρφωσή σας: αν αλλάξατε το πρόθεμα ή το όνομα του cookie, περάστε τα σε αυτό.
+
+Για τους συνδεδεμένους χρήστες, το [`session.cookieCache`](/docs/concepts/session-management#cookie-cache) διαβάζει τη συνεδρία από ένα υπογεγραμμένο cookie για λίγα λεπτά κάθε φορά, αντί από τη βάση δεδομένων.
+
+## Παγίδες \[#pitfalls]
+
+* **Το hint αποφασίζει αν θα γίνει ερώτηση, ποτέ ποιος είναι συνδεδεμένος.** Οποιοσδήποτε μπορεί να ορίσει το cookie. Μην περιορίζετε ποτέ την πρόσβαση σε περιεχόμενο με βάση αυτό.
+* **Μην αντιμετωπίζετε ένα hint που λείπει ως «αποσυνδεδεμένο» σε σελίδα που ο διακομιστής έχει ήδη προστατεύσει.** Αν ένα proxy που επικυρώνει τη συνεδρία στέλνει τους συνδεδεμένους επισκέπτες από τη σελίδα σύνδεσης στο dashboard, και το dashboard στέλνει πίσω τους επισκέπτες χωρίς hint, ένας browser που έχει το cookie της συνεδρίας χωρίς το hint αναπηδά ανάμεσα στα δύο. Μέσα σε μια περιοχή που εξυπηρετείται μόνο σε συνδεδεμένους browsers, διαβάστε απευθείας τη συνεδρία.
+* **Μην τυλίγετε τη σελίδα στον αναγνώστη συνεδρίας μόνο όταν υπάρχει το hint.** Το hint διαβάζεται μετά το hydration, οπότε αν τυλίξετε τα children υπό συνθήκη, ολόκληρη η σελίδα προσαρτάται ξανά. Κρατήστε τον αναγνώστη δίπλα στα children, όπως κάνει ο provider στη σελίδα του plugin.
+* **Στο Next.js, διαβάστε το `headers()` πριν δημιουργήσετε ένα instance του auth που δημιουργείται αργά (lazily).** Το `getAuth().api.getSession({ headers: await headers() })` δημιουργεί πρώτα το instance, και τότε το `next build` μπορεί να προαποδώσει (prerender) τη σελίδα και να αποτύχει λόγω των ρυθμίσεων που λείπουν. Δείτε τη σημείωση στο [Next.js](/docs/integrations/next).
+* **Ένας route handler απαντά 401, όχι με ανακατεύθυνση.** Ένα `fetch` που ανακατευθύνεται λαμβάνει τη σελίδα σύνδεσης με 200.
+
+## Αναφορά \[#reference]
+
+* [Session Hint](/docs/plugins/session-hint)
+* [Cookie cache](/docs/concepts/session-management#cookie-cache)
+* [Βελτιστοποίηση της απόδοσης](/docs/guides/optimizing-for-performance)

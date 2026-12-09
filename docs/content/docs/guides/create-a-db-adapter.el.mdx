@@ -1,0 +1,675 @@
+---
+icon: guidesCreateDatabaseAdapter
+title: Δημιουργία adapter βάσης δεδομένων
+description: Μάθετε πώς να δημιουργήσετε έναν προσαρμοσμένο adapter βάσης δεδομένων για το Entro Auth
+---
+
+Μάθετε πώς να δημιουργήσετε έναν προσαρμοσμένο adapter βάσης δεδομένων για το Entro Auth με το `createAdapterFactory`.
+
+Η συνάρτηση `createAdapterFactory` έχει σχεδιαστεί ώστε να είναι πολύ ευέλικτη, και έχουμε κάνει ό,τι μπορούμε για να είναι εύκολη στην κατανόηση και στη χρήση.
+Στόχος μας είναι να εστιάσετε στη λογική της βάσης δεδομένων, χωρίς να χρειάζεται να ανησυχείτε για το πώς ο adapter συνεργάζεται με το Entro Auth.
+
+Προσαρμοσμένες ρυθμίσεις σχήματος, προσαρμοσμένη δημιουργία ID, ασφαλή ανάλυση (parsing) JSON, αντιστοίχιση κλειδιών, joins και άλλα: όλα αυτά τα χειρίζεται η συνάρτηση `createAdapterFactory`.
+Αρκεί να δώσετε τη λογική της βάσης δεδομένων, και η συνάρτηση `createAdapterFactory` αναλαμβάνει τα υπόλοιπα.
+
+## Γρήγορη εκκίνηση \[#quick-start]
+
+<Steps>
+  <Step>
+    ### Προετοιμασία \[#get-things-ready]
+
+    1. Κάντε import το `createAdapterFactory`.
+    2. Δημιουργήστε το interface `CustomAdapterConfig`, που αναπαριστά τις επιλογές ρύθμισης του adapter σας.
+    3. Δημιουργήστε τον adapter!
+
+    ```ts
+    import { createAdapterFactory, type DBAdapterDebugLogOption } from "@entro314labs/entro-auth/adapters";
+
+    // Your custom adapter config options
+    interface CustomAdapterConfig {
+      /**
+       * Helps you debug issues with the adapter.
+       */
+      debugLogs?: DBAdapterDebugLogOption;
+      /**
+       * If the table names in the schema are plural.
+       */
+      usePlural?: boolean;
+    }
+
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        // ...
+      });
+    ```
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του adapter \[#configure-the-adapter]
+
+    Το αντικείμενο `config` χρησιμοποιείται κυρίως για να δώσει στο Entro Auth πληροφορίες για τον adapter.
+    Προσπαθούμε να ελαχιστοποιήσουμε τον κώδικα που χρειάζεται να γράψετε στις συναρτήσεις του adapter σας, και αυτές οι επιλογές του `config` μας βοηθούν σε αυτό.
+
+    ```ts
+    // ...
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        config: {
+          adapterId: "custom-adapter", // A unique identifier for the adapter.
+          adapterName: "Custom Adapter", // The name of the adapter.
+          usePlural: config.usePlural ?? false, // Whether the table names in the schema are plural.
+          debugLogs: config.debugLogs ?? false, // Whether to enable debug logs.
+          supportsJSON: false, // Whether the database supports JSON. (Default: false)
+          supportsDates: true, // Whether the database supports dates. (Default: true)
+          supportsBooleans: true, // Whether the database supports booleans. (Default: true)
+          supportsNumericIds: true, // Whether the database supports auto-incrementing numeric IDs. (Default: true)
+        },
+        // ...
+      });
+    ```
+  </Step>
+
+  <Step>
+    ### Δημιουργία του adapter \[#create-the-adapter]
+
+    Η συνάρτηση `adapter` είναι το σημείο όπου γράφετε τον κώδικα που αλληλεπιδρά με τη βάση δεδομένων σας.
+
+    ```ts
+    // ...
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        config: {
+          // ...
+        },
+        adapter: ({}) => {
+          return {
+            create: async ({ data, model, select }) => {
+              // ...
+            },
+            update: async ({ model, where, update }) => {
+              // ...
+            },
+            updateMany: async ({ model, where, update }) => {
+              // ...
+            },
+            delete: async ({ model, where }) => {
+              // ...
+            },
+            // ...
+          };
+        },
+      });
+    ```
+
+    <Callout>
+      Μάθετε περισσότερα για τους [adapters βάσης δεδομένων](/docs/concepts/database#adapters).
+    </Callout>
+  </Step>
+</Steps>
+
+## Adapter \[#adapter]
+
+Η συνάρτηση `adapter` είναι το σημείο όπου γράφετε τον κώδικα που αλληλεπιδρά με τη βάση δεδομένων σας.
+
+Αν δεν το έχετε κάνει ήδη, δείτε το αντικείμενο `options` στην [ενότητα config](#config), καθώς μπορεί να σας φανεί χρήσιμο για τον adapter σας.
+
+Πριν περάσουμε στη συνάρτηση adapter, ας δούμε τις παραμέτρους που έχετε στη διάθεσή σας.
+
+* `options`: Οι επιλογές του Entro Auth.
+* `schema`: Το σχήμα από το instance του Entro Auth του χρήστη.
+* `debugLog`: Η συνάρτηση για τα debug logs.
+* `getModelName`: Συνάρτηση που επιστρέφει το μετασχηματισμένο όνομα μοντέλου για τη βάση δεδομένων.
+* `getFieldName`: Συνάρτηση που επιστρέφει το μετασχηματισμένο όνομα πεδίου για τη βάση δεδομένων.
+* `getDefaultModelName`: Συνάρτηση που επιστρέφει το προεπιλεγμένο όνομα μοντέλου από το σχήμα.
+* `getDefaultFieldName`: Συνάρτηση που επιστρέφει το προεπιλεγμένο όνομα πεδίου από το σχήμα.
+* `getFieldAttributes`: Συνάρτηση που επιστρέφει τα χαρακτηριστικά (attributes) ενός συγκεκριμένου πεδίου ενός μοντέλου.
+* `transformInput`: Συνάρτηση που μετασχηματίζει τα δεδομένα εισόδου πριν αποθηκευτούν στη βάση δεδομένων.
+* `transformOutput`: Συνάρτηση που μετασχηματίζει τα δεδομένα εξόδου αφού ανακτηθούν από τη βάση δεδομένων.
+* `transformWhereClause`: Συνάρτηση που μετασχηματίζει τις συνθήκες where των ερωτημάτων (queries) στη βάση δεδομένων.
+
+```ts title="Example"
+adapter: ({
+  options,
+  schema,
+  debugLog,
+  getModelName,
+  getFieldName,
+  getDefaultModelName,
+  getDefaultFieldName,
+  getFieldAttributes,
+  transformInput,
+  transformOutput,
+  transformWhereClause,
+}) => {
+  return {
+    // ...
+  };
+};
+```
+
+### Μέθοδοι του adapter \[#adapter-methods]
+
+* Το `model` είναι το όνομα του μοντέλου ή του πίνακα που χρησιμοποιείται στις λειτουργίες της βάσης δεδομένων.
+* Το `modelKey` είναι το κλειδί του μοντέλου στο σχήμα του Entro Auth.
+* Όσα πεδία λείπουν από ό,τι επιστρέφετε τα συμπληρώνουμε αυτόματα, με βάση τη ρύθμιση `schema` του χρήστη.
+* Η παράμετρος `select`, σε όποια μέθοδο υπάρχει, χρησιμεύει μόνο για να ανακτώνται πιο αποδοτικά τα δεδομένα από τη βάση δεδομένων σας. Δεν χρειάζεται να φροντίσετε να επιστρέφετε μόνο όσα ορίζει η παράμετρος `select`, καθώς αυτό το αναλαμβάνουμε εμείς.
+
+Όταν ένας adapter χρειάζεται μεταδεδομένα (metadata) του σχήματος, προσδιορίστε το κλειδί μία φορά και χρησιμοποιήστε το με βοηθητικές συναρτήσεις όπως η `getFieldName`:
+
+```ts
+const resolvedModelKey = modelKey ?? getDefaultModelName(model);
+const fieldName = getFieldName({ model: resolvedModelKey, field: "email" });
+```
+
+### Μέθοδος `create` \[#create-method]
+
+Η μέθοδος `create` χρησιμοποιείται για τη δημιουργία νέας εγγραφής στη βάση δεδομένων.
+
+<Callout>
+  Μπορείτε να περάσετε το `forceAllowId` ως παράμετρο στη μέθοδο `create`, ώστε να επιτρέπεται να δοθεί `id` στο αντικείμενο `data`.
+  Το `forceAllowId` το χειριζόμαστε εσωτερικά, οπότε δεν χρειάζεται να ασχοληθείτε με αυτό.
+</Callout>
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα εισαχθούν τα νέα δεδομένα.
+* `data`: Τα δεδομένα προς εισαγωγή στη βάση δεδομένων.
+* `select`: Ένα array με τα πεδία που θα επιστραφούν από τη βάση δεδομένων.
+
+**Επιστρέφει** `Promise<T>`: την εγγραφή που εισήχθη στη βάση δεδομένων.
+
+```ts title="Example"
+create: async ({ model, data, select }) => {
+  // Example of inserting data into the database.
+  return await db.insert(model).values(data);
+};
+```
+
+### Μέθοδος `update` \[#update-method]
+
+Η μέθοδος `update` χρησιμοποιείται για την ενημέρωση μιας εγγραφής στη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα ενημερωθεί η εγγραφή.
+* `where`: Η συνθήκη `where` με την οποία εντοπίζεται η εγγραφή προς ενημέρωση.
+* `update`: Τα δεδομένα με τα οποία θα ενημερωθεί η εγγραφή.
+
+**Επιστρέφει** `Promise<T | null>`: την ενημερωμένη γραμμή ή `null` αν δεν ταίριαξε καμία γραμμή. Με πολλαπλές συνθήκες `where`, ορισμένοι adapters δεν μπορούν να την επιστρέψουν.
+
+```ts title="Example"
+update: async ({ model, where, update }) => {
+  // Example of updating data in the database.
+  return await db.update(model).set(update).where(where);
+};
+```
+
+### Μέθοδος `updateMany` \[#updatemany-method]
+
+Η μέθοδος `updateMany` χρησιμοποιείται για την ενημέρωση πολλών εγγραφών στη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα ενημερωθούν οι εγγραφές.
+* `where`: Η συνθήκη `where` με την οποία εντοπίζονται οι εγγραφές προς ενημέρωση.
+* `update`: Τα δεδομένα με τα οποία θα ενημερωθούν οι εγγραφές.
+
+**Επιστρέφει** `Promise<number>`: τον αριθμό των εγγραφών που ενημερώθηκαν.
+
+```ts title="Example"
+updateMany: async ({ model, where, update }) => {
+  // Example of updating multiple records in the database.
+  return await db.update(model).set(update).where(where);
+};
+```
+
+### Μέθοδος `delete` \[#delete-method]
+
+Η μέθοδος `delete` χρησιμοποιείται για τη διαγραφή μιας εγγραφής από τη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα από το οποίο θα διαγραφεί η εγγραφή.
+* `where`: Η συνθήκη `where` με την οποία εντοπίζεται η εγγραφή προς διαγραφή.
+
+**Επιστρέφει** `Promise<void>`: τίποτα.
+
+```ts title="Example"
+delete: async ({ model, where }) => {
+  // Example of deleting a record from the database.
+  await db.delete(model).where(where);
+}
+```
+
+### Μέθοδος `deleteMany` \[#deletemany-method]
+
+Η μέθοδος `deleteMany` χρησιμοποιείται για τη διαγραφή πολλών εγγραφών από τη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα από το οποίο θα διαγραφούν οι εγγραφές.
+* `where`: Η συνθήκη `where` με την οποία εντοπίζονται οι εγγραφές προς διαγραφή.
+
+**Επιστρέφει** `Promise<number>`: τον αριθμό των εγγραφών που διαγράφηκαν.
+
+```ts title="Example"
+deleteMany: async ({ model, where }) => {
+  // Example of deleting multiple records from the database.
+  return await db.delete(model).where(where);
+};
+```
+
+### Μέθοδος `consumeOne` \[#consumeone-method]
+
+Η μέθοδος `consumeOne` διαγράφει ατομικά (atomically) μία εγγραφή που ταιριάζει και την επιστρέφει, ώστε δύο ταυτόχρονα αιτήματα να μην μπορούν να καταναλώσουν και τα δύο την ίδια γραμμή. Σε αυτήν στηρίζονται τα διαπιστευτήρια μίας χρήσης, όπως οι προκλήσεις (challenges) επαλήθευσης μίας χρήσης.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα από το οποίο θα καταναλωθεί μια εγγραφή.
+* `where`: Η συνθήκη `where` με την οποία εντοπίζεται η μία εγγραφή.
+
+**Επιστρέφει** `Promise<T | null>`: την εγγραφή που καταναλώθηκε ή `null` αν δεν ταίριαξε καμία γραμμή (και όταν ένα άλλο αίτημα την κατανάλωσε πρώτο). Οι υλοποιήσεις πρέπει να διαγράφουν το πολύ μία γραμμή που ταιριάζει.
+
+```ts title="Example"
+consumeOne: async ({ model, where }) => {
+  // Single DELETE ... RETURNING is atomic, so only one caller gets the row.
+  const [row] = await db.delete(model).where(where).returning();
+  return row ?? null;
+};
+```
+
+<Callout type="warn">
+  Το `consumeOne` είναι προαιρετικό. Χωρίς αυτό, το Entro Auth χρησιμοποιεί διαγραφή υπό συνθήκη και επιστρέφει την εγγραφή μόνο όταν διαγράφηκε ακριβώς μία γραμμή.
+</Callout>
+
+### Μέθοδος `incrementOne` \[#incrementone-method]
+
+Η μέθοδος `incrementOne` ενημερώνει ατομικά μία εγγραφή που ταιριάζει, εφαρμόζοντας αριθμητικές μεταβολές (deltas) και προαιρετικές τιμές προς ορισμό, και στη συνέχεια επιστρέφει την ενημερωμένη γραμμή. Σε αυτήν στηρίζονται προστατευμένοι μετρητές, όπως τα όρια αιτημάτων (rate limits), οι ποσοστώσεις (quotas) και οι μεταβάσεις κατάστασης όπου κερδίζει μόνο ένα αίτημα.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα προς ενημέρωση.
+* `where`: Η συνθήκη `where` που πρέπει να εξακολουθεί να ταιριάζει για να εφαρμοστεί η αύξηση.
+* `increment`: Οι αριθμητικές μεταβολές προς εφαρμογή, όπως `{ count: 1 }` ή `{ remaining: -1 }`.
+* `set`: Προαιρετικά πεδία προς ορισμό στην ίδια ατομική λειτουργία. Το `undefined` αφήνει ένα πεδίο αμετάβλητο, ενώ το `null` διαγράφει την τιμή του.
+
+**Επιστρέφει** `Promise<T | null>`: την ενημερωμένη εγγραφή ή `null` αν δεν ταίριαξε καμία γραμμή. Οι υλοποιήσεις πρέπει να ενημερώνουν το πολύ μία γραμμή που ταιριάζει.
+
+```ts title="Example"
+incrementOne: async ({ model, where, increment, set }) => {
+  const [row] = await db
+    .update(model)
+    .set({
+      ...set,
+      count: sql`${model.count} + ${increment.count ?? 0}`,
+    })
+    .where(where)
+    .returning();
+  return row ?? null;
+};
+```
+
+<Callout type="warn">
+  Το `incrementOne` είναι προαιρετικό. Χωρίς αυτό, το Entro Auth χρησιμοποιεί ενημερώσεις υπό συνθήκη με περιορισμένο αριθμό επαναλήψεων. Αν εξαντληθούν οι επαναλήψεις, η λειτουργία πετά σφάλμα και η αύξηση δεν καταγράφεται. Χρησιμοποιήστε εγγενείς αυξήσεις για μετρητές με έντονο ανταγωνισμό και για μηχανισμούς ασφαλείας, όπως τα όρια αποτυχημένων προσπαθειών.
+</Callout>
+
+Οι εναλλακτικές υλοποιήσεις (fallbacks) επαναχρησιμοποιούν τις μεθόδους CRUD του adapter σας. Χρειάζονται πλήρη, σταθερά στιγμιότυπα γραμμών με αντιστοιχισμένα IDs, ατομικές εγγραφές υπό συνθήκη και ακριβή πλήθη επηρεαζόμενων γραμμών. Οι συγκρίσεις με null πρέπει επίσης να ταιριάζουν με nullable πεδία που απουσιάζουν.
+
+Οι μετρητές των fallbacks πρέπει να είναι πεπερασμένοι αριθμοί, και οι τιμές null ή όσες λείπουν ξεκινούν από το μηδέν. Χρησιμοποιήστε εγγενείς μεθόδους για μετρητές `bigint`, για συνθήκες OR σε δομημένες τιμές ή για τιμές επιστροφής που παράγονται από triggers. Τα πεδία που δεν ενημερώνει το fallback της αύξησης αντιστοιχούν στην αρχική ανάγνωση.
+
+### Μέθοδος `findOne` \[#findone-method]
+
+Η μέθοδος `findOne` χρησιμοποιείται για την εύρεση μίας εγγραφής στη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα αναζητηθεί η εγγραφή.
+* `where`: Η συνθήκη `where` με την οποία αναζητείται η εγγραφή.
+* `select`: Η συνθήκη `select` που καθορίζει τι θα επιστραφεί.
+* `join`: Προαιρετική ρύθμιση join για την ανάκτηση σχετικών εγγραφών σε ένα μόνο ερώτημα.
+
+**Επιστρέφει** `Promise<T | null>`: την εγγραφή που ταιριάζει ή `null` αν δεν βρέθηκε καμία.
+
+```ts title="Example"
+findOne: async ({ model, where, select, join }) => {
+  // Example of finding a single record in the database.
+  return await db.select().from(model).where(where).limit(1);
+};
+```
+
+### Μέθοδος `findMany` \[#findmany-method]
+
+Η μέθοδος `findMany` χρησιμοποιείται για την εύρεση πολλών εγγραφών στη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα αναζητηθούν οι εγγραφές.
+* `where`: Η συνθήκη `where` με την οποία αναζητούνται οι εγγραφές.
+* `limit`: Το μέγιστο πλήθος εγγραφών που θα επιστραφούν.
+* `select`: Η συνθήκη `select` που καθορίζει τι θα επιστραφεί.
+* `sortBy`: Η συνθήκη `sortBy` με την οποία ταξινομούνται οι εγγραφές.
+* `offset`: Η μετατόπιση (offset) των εγγραφών που θα επιστραφούν.
+* `join`: Προαιρετική ρύθμιση join για την ανάκτηση σχετικών εγγραφών σε ένα μόνο ερώτημα.
+
+**Επιστρέφει** `Promise<T[]>`: ένα array με τις εγγραφές που ταιριάζουν.
+
+```ts title="Example"
+findMany: async ({ model, where, limit, select, sortBy, offset, join }) => {
+  // Example of finding multiple records in the database.
+  return await db
+    .select()
+    .from(model)
+    .where(where)
+    .limit(limit)
+    .offset(offset)
+    .orderBy(sortBy);
+};
+```
+
+### Μέθοδος `count` \[#count-method]
+
+Η μέθοδος `count` χρησιμοποιείται για την καταμέτρηση των εγγραφών στη βάση δεδομένων.
+
+παράμετροι:
+
+* `model`: Το όνομα του μοντέλου/πίνακα στο οποίο θα καταμετρηθούν οι εγγραφές.
+* `where`: Η συνθήκη `where` με την οποία καταμετρώνται οι εγγραφές.
+
+**Επιστρέφει** `Promise<number>`: τον αριθμό των εγγραφών που καταμετρήθηκαν.
+
+```ts title="Example"
+count: async ({ model, where }) => {
+  // Example of counting the number of records in the database.
+  return await db.select().from(model).where(where).count();
+};
+```
+
+### `options` (προαιρετικό) \[#options-optional]
+
+Το αντικείμενο `options` προορίζεται για οποιαδήποτε ρύθμιση λάβατε από τις επιλογές του προσαρμοσμένου adapter σας.
+
+```ts title="Example"
+const myAdapter = (config: CustomAdapterConfig) =>
+  createAdapterFactory({
+    config: {
+      // ...
+    },
+    adapter: ({ options }) => {
+      return {
+        options: config,
+      };
+    },
+  });
+```
+
+### `createSchema` (προαιρετικό) \[#createschema-optional]
+
+Η μέθοδος `createSchema` επιτρέπει στο [Entro Auth CLI](/docs/concepts/cli) να [δημιουργήσει](/docs/concepts/cli/#generate) σχήμα για τη βάση δεδομένων.
+
+παράμετροι:
+
+* `tables`: Οι πίνακες από το σχήμα του instance του Entro Auth του χρήστη, που αναμένεται να δημιουργηθούν στο αρχείο σχήματος.
+* `file`: Το αρχείο που μπορεί να έχει περάσει ο χρήστης στην εντολή `generate` ως την αναμενόμενη διαδρομή εξόδου του αρχείου σχήματος.
+
+```ts title="Example"
+createSchema: async ({ file, tables }) => {
+  // ... Custom logic to create a schema for the database.
+};
+```
+
+## Δοκιμή του adapter σας \[#test-your-adapter]
+
+Παρέχουμε ένα σύνολο δοκιμών (test suite) στο πακέτο `@entro314labs/entro-auth-test-utils`, με το οποίο μπορείτε να δοκιμάσετε τον adapter σας. Απαιτεί τη χρήση του `vitest`.
+
+Πρώτα, εγκαταστήστε τα βοηθητικά εργαλεία δοκιμών:
+
+```bash
+npm install -D @entro314labs/entro-auth-test-utils
+```
+
+Στη συνέχεια, δημιουργήστε ένα αρχείο δοκιμών με τα `testAdapter` και `createTestSuite`:
+
+```ts title="my-adapter.test.ts"
+import { testAdapter, createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
+import { myAdapter } from "./my-adapter";
+
+const normalTestSuite = createTestSuite("Normal", ({ test, adapter }) => [
+  test("should create and find a user", async () => {
+    // Write your adapter tests here using the adapter instance
+  }),
+]);
+
+const { execute } = await testAdapter({
+  adapter: (options) => {
+    return myAdapter(/* your adapter config */);
+  },
+  runMigrations: async (options) => {
+    // Run your database migrations here
+  },
+  tests: [
+    normalTestSuite(),
+  ],
+  async onFinish() {
+    // Optional: cleanup after all tests (e.g., delete a DB file)
+  },
+});
+
+execute();
+```
+
+Η συνάρτηση `testAdapter` χειρίζεται για εσάς τον κύκλο ζωής των δοκιμών: εκτελεί τα migrations πριν από τις δοκιμές και καθαρίζει όλους τους πίνακες αφού ολοκληρωθούν.
+
+<Callout type="info">
+  Στην v1.4, οι δοκιμές των adapters χρησιμοποιούσαν τα `runAdapterTest` και `runNumberIdAdapterTest` από το `@entro314labs/entro-auth/adapters/test`. Αυτό το export αφαιρέθηκε στην v1.5. Χρησιμοποιήστε αντί γι' αυτό το `@entro314labs/entro-auth-test-utils/adapter`.
+</Callout>
+
+## Ρυθμίσεις (config) \[#config]
+
+Το αντικείμενο `config` χρησιμοποιείται για να δώσει στο Entro Auth πληροφορίες για τον adapter.
+
+Σας **συνιστούμε ανεπιφύλακτα** να διαβάσετε μία προς μία τις παρακάτω επιλογές, καθώς θα σας βοηθήσουν να καταλάβετε πώς να ρυθμίσετε σωστά τον adapter σας.
+
+### Υποχρεωτικές ρυθμίσεις \[#required-config]
+
+### `adapterId` \[#adapterid]
+
+Ένα μοναδικό αναγνωριστικό για τον adapter.
+
+### `adapterName` \[#adaptername]
+
+Το όνομα του adapter.
+
+### Προαιρετικές ρυθμίσεις \[#optional-config]
+
+### `supportsNumericIds` \[#supportsnumericids]
+
+Αν η βάση δεδομένων υποστηρίζει αριθμητικά IDs. Αν οριστεί σε `false` και η ρύθμιση του χρήστη έχει ενεργοποιήσει το `useNumberId`, πετάμε σφάλμα.
+
+### `supportsUUIDs` \[#supportsuuids]
+
+Αν η βάση δεδομένων μπορεί να δημιουργεί εγγενώς UUIDs. Προεπιλογή: `false`. Ορίστε το σε `true` αν η βάση δεδομένων σας δημιουργεί η ίδια τα UUIDs.
+
+### `supportsJSON` \[#supportsjson]
+
+Αν η βάση δεδομένων υποστηρίζει JSON. Αν δεν υποστηρίζει JSON, χρησιμοποιούμε ένα `string` για να αποθηκεύσουμε τα δεδομένα JSON. Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `string` ξανά σε αντικείμενο JSON.
+
+### `supportsDates` \[#supportsdates]
+
+Αν η βάση δεδομένων υποστηρίζει ημερομηνίες. Αν δεν υποστηρίζει ημερομηνίες, χρησιμοποιούμε ένα `string` για να αποθηκεύσουμε την ημερομηνία (ISO string). Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `string` ξανά σε αντικείμενο `Date`.
+
+### `supportsBooleans` \[#supportsbooleans]
+
+Αν η βάση δεδομένων υποστηρίζει booleans. Αν δεν υποστηρίζει booleans, χρησιμοποιούμε `0` ή `1` για να αποθηκεύσουμε την τιμή boolean. Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `0` ή το `1` ξανά σε τιμή boolean.
+
+### `supportsArrays` \[#supportsarrays]
+
+Αν η βάση δεδομένων υποστηρίζει arrays. Προεπιλογή: `false`, οπότε τα πεδία array (`string[]`, `number[]`) αποθηκεύονται ως σειριοποιημένο `string` και μετατρέπονται ξανά με ασφάλεια κατά την ανάκτηση. Ορίστε το σε `true` αν η βάση δεδομένων σας υποστηρίζει εγγενώς στήλες array.
+
+### `usePlural` \[#useplural]
+
+Αν τα ονόματα των πινάκων στο σχήμα είναι στον πληθυντικό. Συνήθως το ορίζει ο χρήστης και περνά μέσα από τις επιλογές του προσαρμοσμένου adapter σας. Αν δεν σκοπεύετε να επιτρέψετε στον χρήστη να προσαρμόζει τα ονόματα των πινάκων, μπορείτε να αγνοήσετε αυτή την επιλογή ή να την ορίσετε σε `false`.
+
+```ts title="Example"
+const adapter = myAdapter({
+  // This value then gets passed into the `usePlural`
+  // option in the createAdapterFactory `config` object.
+  usePlural: true,
+});
+```
+
+### `transaction` \[#transaction]
+
+Αν ο adapter υποστηρίζει συναλλαγές (transactions). Με `false`, οι λειτουργίες εκτελούνται διαδοχικά· διαφορετικά, δώστε μια συνάρτηση που εκτελεί ένα callback με έναν `TransactionAdapter`.
+
+Με `false`, μια εγγραφή στη βάση διατηρείται ακόμη κι αν αποτύχει ένα μεταγενέστερο βήμα του ίδιου αιτήματος, οπότε το Entro Auth εκτελεί κανονικά τα `after` [hooks βάσης δεδομένων](/docs/concepts/database#database-hooks) αυτής της εγγραφής και τον καθαρισμό της στη δευτερεύουσα αποθήκευση (secondary storage) πριν επιστρέψει το σφάλμα.
+
+<Callout type="warn">
+  Αν η βάση δεδομένων σας δεν υποστηρίζει συναλλαγές, ο χειρισμός σφαλμάτων και η επαναφορά (rollback)
+  δεν θα είναι εξίσου αξιόπιστα. Για καλύτερη ακεραιότητα δεδομένων, συνιστούμε
+  μια βάση δεδομένων που υποστηρίζει συναλλαγές.
+</Callout>
+
+### `debugLogs` \[#debuglogs]
+
+Ενεργοποιεί τα debug logs του adapter. Μπορείτε να περάσετε ένα boolean ή ένα αντικείμενο με τα εξής κλειδιά: `create`, `update`, `updateMany`, `findOne`, `findMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`.
+Για κάθε κλειδί που είναι `true`, ενεργοποιούνται τα debug logs της αντίστοιχης μεθόδου.
+
+```ts title="Example"
+// Will log debug logs for all methods.
+const adapter = myAdapter({
+  debugLogs: true,
+});
+```
+
+```ts title="Example"
+// Will only log debug logs for the `create` and `update` methods.
+const adapter = myAdapter({
+  debugLogs: {
+    create: true,
+    update: true,
+  },
+});
+```
+
+### `disableIdGeneration` \[#disableidgeneration]
+
+Αν θα απενεργοποιηθεί η δημιουργία ID. Αν οριστεί σε `true`, η επιλογή `generateId` του χρήστη αγνοείται.
+
+### `customIdGenerator` \[#customidgenerator]
+
+Αν η βάση δεδομένων σας υποστηρίζει μόνο έναν συγκεκριμένο, προσαρμοσμένο τρόπο δημιουργίας ID, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να δημιουργείτε τα δικά σας IDs.
+
+### `mapKeysTransformInput` \[#mapkeystransforminput]
+
+Αν η βάση δεδομένων σας χρησιμοποιεί διαφορετικό όνομα κλειδιού σε μια περίπτωση, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να αντιστοιχίσετε τα κλειδιά. Είναι χρήσιμη για βάσεις δεδομένων που αναμένουν διαφορετικό όνομα κλειδιού σε μια περίπτωση.
+Για παράδειγμα, η MongoDB χρησιμοποιεί `_id`, ενώ στο Entro Auth χρησιμοποιούμε `id`.
+
+Κάθε κλειδί στο αντικείμενο που επιστρέφεται είναι το παλιό κλειδί που θα αντικατασταθεί.
+Η τιμή του είναι το νέο κλειδί.
+
+Μπορεί να είναι ένα μερικό αντικείμενο που μετασχηματίζει μόνο ορισμένα κλειδιά.
+
+```ts title="Example"
+mapKeysTransformInput: {
+  id: "_id", // We want to replace `id` to `_id` to save into MongoDB
+},
+```
+
+### `mapKeysTransformOutput` \[#mapkeystransformoutput]
+
+Αν η βάση δεδομένων σας χρησιμοποιεί διαφορετικό όνομα κλειδιού σε μια περίπτωση, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να αντιστοιχίσετε τα κλειδιά. Είναι χρήσιμη για βάσεις δεδομένων που χρησιμοποιούν διαφορετικό όνομα κλειδιού σε μια περίπτωση.
+Για παράδειγμα, η MongoDB χρησιμοποιεί `_id`, ενώ στο Entro Auth χρησιμοποιούμε `id`.
+
+Κάθε κλειδί στο αντικείμενο που επιστρέφεται είναι το παλιό κλειδί που θα αντικατασταθεί.
+Η τιμή του είναι το νέο κλειδί.
+
+Μπορεί να είναι ένα μερικό αντικείμενο που μετασχηματίζει μόνο ορισμένα κλειδιά.
+
+```ts title="Example"
+mapKeysTransformOutput: {
+  _id: "id", // We want to replace `_id` (from MongoDB) to `id` (for Entro Auth)
+},
+```
+
+### `customTransformInput` \[#customtransforminput]
+
+Αν χρειάζεται να μετασχηματίσετε τα δεδομένα εισόδου πριν αποθηκευτούν στη βάση δεδομένων, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή.
+
+<Callout type="warn">
+  Αν χρησιμοποιείτε τα `supportsJSON`, `supportsDates` ή `supportsBooleans`,
+  οι αντίστοιχοι μετασχηματισμοί εφαρμόζονται πριν κληθεί η συνάρτηση
+  `customTransformInput` σας.
+</Callout>
+
+Η συνάρτηση `customTransformInput` δέχεται τα εξής ορίσματα:
+
+* `data`: Τα δεδομένα προς μετασχηματισμό.
+* `field`: Το πεδίο που μετασχηματίζεται.
+* `fieldAttributes`: Τα χαρακτηριστικά (attributes) του πεδίου που μετασχηματίζεται.
+* `action`: Η ενέργεια που κλήθηκε από τον adapter (`create` ή `update`).
+* `model`: Το μοντέλο που μετασχηματίζεται.
+* `schema`: Το σχήμα που μετασχηματίζεται.
+* `options`: Οι επιλογές του Entro Auth.
+
+Η συνάρτηση `customTransformInput` εκτελείται για κάθε κλειδί του αντικειμένου δεδομένων μιας ενέργειας.
+
+```ts title="Example"
+customTransformInput: ({ field, data }) => {
+  if (field === "id") {
+    return "123"; // Force the ID to be "123"
+  }
+
+  return data;
+};
+```
+
+### `customTransformOutput` \[#customtransformoutput]
+
+Αν χρειάζεται να μετασχηματίσετε τα δεδομένα εξόδου πριν επιστραφούν στον χρήστη, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή. Η συνάρτηση `customTransformOutput` χρησιμοποιείται για τον μετασχηματισμό των δεδομένων εξόδου.
+Όπως και η συνάρτηση `customTransformInput`, εκτελείται για κάθε κλειδί του αντικειμένου δεδομένων μιας ενέργειας, αλλά αφού ανακτηθούν τα δεδομένα από τη βάση δεδομένων.
+
+```ts title="Example"
+customTransformOutput: ({ field, data }) => {
+  if (field === "name") {
+    return "Bob"; // Force the name to be "Bob"
+  }
+
+  return data;
+};
+```
+
+```ts
+const some_data = await adapter.create({
+  model: "user",
+  data: {
+    name: "John",
+  },
+});
+
+// The name will be "Bob"
+console.log(some_data.name);
+```
+
+### `disableTransformInput` \[#disabletransforminput]
+
+Αν θα απενεργοποιηθεί ο μετασχηματισμός εισόδου. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα όλους τους μετασχηματισμούς.
+
+<Callout type="warn">
+  Η απενεργοποίηση του μετασχηματισμού εισόδου μπορεί να χαλάσει σημαντικές λειτουργίες του adapter, όπως τη δημιουργία ID, τη μετατροπή boolean/ημερομηνιών/JSON και την αντιστοίχιση κλειδιών.
+</Callout>
+
+### `disableTransformOutput` \[#disabletransformoutput]
+
+Αν θα απενεργοποιηθεί ο μετασχηματισμός εξόδου. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα όλους τους μετασχηματισμούς.
+
+<Callout type="warn">
+  Η απενεργοποίηση του μετασχηματισμού εξόδου μπορεί να χαλάσει σημαντικές λειτουργίες του adapter, όπως την ανάλυση (parsing) boolean/ημερομηνιών/JSON και την αντιστοίχιση κλειδιών.
+</Callout>
+
+### `disableTransformJoin` \[#disabletransformjoin]
+
+Αν θα απενεργοποιηθεί ο μετασχηματισμός των joins. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα τα joins.
+
+<Callout type="warn">
+  Η απενεργοποίηση του μετασχηματισμού των joins μπορεί να χαλάσει τη λειτουργία των joins.
+</Callout>

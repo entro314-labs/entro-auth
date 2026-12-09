@@ -1,0 +1,162 @@
+---
+icon: guidesCloudflare
+title: Przewodnik po Cloudflare
+description: Skonfiguruj Entro Auth dla Cloudflare.
+---
+
+Ten przewodnik opisuje, czego Entro Auth potrzebuje na Cloudflare. Najpierw skonfiguruj Entro Auth według [przewodnika instalacji](/docs/installation).
+
+`@entro314labs/entro-auth-cloudflare` zawiera dwa elementy, które w Workerze wymagają kodu: [adres klienta](#client-ip) i [jedną instancję auth na żądanie](#database-connections).
+
+```package-install
+@entro314labs/entro-auth-cloudflare
+```
+
+## Zgodność z Node.js \[#nodejs-compatibility]
+
+Entro Auth korzysta z API Node.js, takich jak `node:crypto` i `AsyncLocalStorage`. Cloudflare Workers domyślnie włączają [zgodność z Node.js](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) od daty zgodności (compatibility date) `2026-08-04`. Przy wcześniejszej dacie dodaj flagę `nodejs_compat` do konfiguracji Wranglera:
+
+```jsonc title="wrangler.jsonc"
+{
+  "compatibility_flags": ["nodejs_compat"]
+}
+```
+
+## Zmienne środowiskowe \[#environment-variables]
+
+Entro Auth odczytuje zmienne środowiskowe z `process.env`. Przy włączonej zgodności z Node.js Workers dodają [zmienne i sekrety](https://developers.cloudflare.com/workers/configuration/secrets/) do `process.env` od daty zgodności `2025-04-01`. Ustaw sekret za pomocą Wranglera, a wartości lokalne umieść w `.dev.vars` lub `.env`:
+
+```bash
+npx wrangler secret put ENTRO_AUTH_SECRET
+```
+
+Przy wcześniejszej dacie przekaż zamiast tego wartości z `env`:
+
+```ts title="auth.ts"
+import { env } from "cloudflare:workers";
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  secret: env.ENTRO_AUTH_SECRET,
+});
+```
+
+### Z plikiem `cloudflare.config.ts` wtyczki Vite \[#with-the-vite-plugins-cloudflareconfigts]
+
+Wersja 2 `@cloudflare/vite-plugin` odczytuje plik `cloudflare.config.ts`, a nie plik Wranglera, a wdrożenia przechodzą przez CLI `cf`. Wartość trafia tam do `process.env` tylko wtedy, gdy deklaruje ją konfiguracja Workera. Sprawdziliśmy to z `@cloudflare/vite-plugin` 2.0.0-rc.6 i `cf` 1.0.0-rc.6; oba są wersjami release candidate, więc jeśli masz nowsze, przeczytaj ich własną dokumentację.
+
+```ts title="cloudflare.config.ts"
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-app",
+    compatibilityDate: "2026-08-01",
+    compatibilityFlags: ["nodejs_compat"],
+    env: {
+      ENTRO_AUTH_SECRET: bindings.secret(),
+      ENTRO_AUTH_URL: bindings.secret(),
+      DATABASE_URL: bindings.secret(),
+    },
+  },
+});
+```
+
+* W środowisku deweloperskim wartości pochodzą z pliku `.env.local` obok konfiguracji. Wartość, która jest w pliku, ale nie jest zadeklarowana w `env`, nie trafia do `process.env`, bez żadnego ostrzeżenia: instancja startuje bez swojego sekretu lub adresu bazy danych.
+* Wdrożenie kończy się błędem, dopóki zadeklarowany sekret nie ma wartości w Workerze. Najpierw ustaw wartości.
+* Ustawienie sekretu we wdrożonym Workerze tworzy nową wersję i ją wdraża. Ustaw kilka sekretów w jednym wywołaniu zamiast po kolei, aby żadna wersja nie działała tylko z częścią z nich.
+
+Zadeklaruj każde ustawienie, które odczytuje twój `auth.ts`, łącznie z ustawieniami wtyczek (sekret captcha, klucz usługi pocztowej, client secret dostawcy).
+
+## IP klienta \[#client-ip]
+
+Żądania do Workera nie niosą adresu klienta w `X-Forwarded-For`, który Entro Auth domyślnie odczytuje. Bez adresu [limit żądań](/docs/concepts/rate-limit) nie odróżni odwiedzających: liczy wszystkich w jednym kubełku na ścieżkę, więc trzy błędne hasła wpisane przez jedną osobę blokują logowanie wszystkim, dopóki nie minie okno czasowe. Cloudflare umieszcza adres w `CF-Connecting-IP` i nadpisuje wszystko, co klient tam wysłał. Odczytuje go wtyczka `cloudflare`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { cloudflare } from "@entro314labs/entro-auth-cloudflare";
+
+export const auth = entroAuth({
+  plugins: [cloudflare()], // [!code highlight]
+});
+```
+
+Ustawia `advanced.ipAddress.ipAddressHeaders` na `["cf-connecting-ip"]` i nie zmienia tej opcji, jeśli ustawisz ją samodzielnie. Używaj jej tylko tam, gdzie przed serwerem stoi Cloudflare: w każdym innym miejscu klient może wysłać ten nagłówek i sam wybrać adres, pod którym będzie liczony.
+
+## Zadania w tle \[#background-tasks]
+
+Aby wykonywać mniej istotną pracę po wysłaniu odpowiedzi, przekaż `waitUntil` z `cloudflare:workers` jako [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks).
+
+## Połączenia z bazą danych \[#database-connections]
+
+Workers nie pozwalają na I/O między żądaniami: gniazda (socket) otwartego przez jedno żądanie nie może użyć inne. Instancja auth w zasięgu modułu, oparta na kliencie, który utrzymuje otwarte połączenie (`postgres`, pula `pg` lub `mysql2`, także przez Hyperdrive), obsłuży pierwsze żądanie i zawiedzie, gdy tylko dwa żądania się nałożą. Są dwa wyjścia.
+
+**Sterownik, który wysyła zapytania przez HTTP**, nie trzyma gniazda, więc jedna instancja w zasięgu modułu działa poprawnie.
+
+**Jedna instancja na żądanie.** `perRequest` otwiera połączenie, buduje na nim instancję auth, wykonuje pracę i zamyka połączenie:
+
+```ts title="auth.ts"
+import { createDb } from "@capydb/drizzle";
+import { entroAuth } from "@entro314labs/entro-auth/minimal";
+import type { CapydbDatabase } from "@entro314labs/entro-auth-capydb";
+import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
+import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import * as schema from "./auth-schema";
+
+export const build = (db: CapydbDatabase) =>
+  entroAuth({
+    database: capydbAdapter(db, { schema }),
+    plugins: [cloudflare()],
+  });
+
+export const withAuth = perRequest({ // [!code highlight]
+  open: () => createDb({ relations: schema.authRelations }),
+  build,
+  close: (db) => db.$client.end({ timeout: 5 }),
+});
+```
+
+```ts
+const response = await withAuth((auth) => auth.handler(request));
+```
+
+Każdy sterownik działa tak samo: `open` zwraca klienta, `close` go zamyka. Z [Hyperdrive](https://developers.cloudflare.com/hyperdrive/) `open` łączy się z `env.HYPERDRIVE.connectionString`, a połączenie jest tanie, ponieważ Hyperdrive utrzymuje otwarte połączenia z twoją bazą danych.
+
+### Ile kosztuje żądanie \[#what-a-request-costs]
+
+Klient taki jak `postgres` łączy się przy pierwszym zapytaniu, więc żądanie, które nie potrzebuje zapytania, niczego nie otwiera. Żądanie, które go potrzebuje, najpierw płaci za połączenie: handshake TCP i TLS oraz logowanie do bazy danych, czyli około siedmiu dodatkowych żądań (round trip) do bazy danych przed pierwszym zapytaniem, przy każdym takim żądaniu. Trzymaj żądania, które wykonuje każda strona, z dala od bazy danych:
+
+* **`/get-session`.** Włącz [`session.cookieCache`](/docs/concepts/session-management#cookie-cache), aby sesja była odczytywana z podpisanego pliku cookie przez kilka minut naraz.
+* **[Wtyczka JWT](/docs/plugins/jwt).** Domyślnie dodaje nagłówek `set-auth-jwt` do każdej odpowiedzi `/get-session`, podpisany kluczem odczytywanym z bazy danych, więc sam cookie cache niczego nie oszczędza. Ustaw `disableSettingJwtHeader: true`, chyba że odczytujesz ten nagłówek.
+* **Limit żądań.** Worker nie przechowuje pamięci między żądaniami, więc użyj `rateLimit.storage: "database"` (lub [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage)). Każde liczone żądanie odczytuje wtedy i zapisuje licznik. Wyłącz z liczenia tanie, częste ścieżki za pomocą `customRules: { "/get-session": false }`.
+
+```ts title="auth.ts"
+entroAuth({
+  session: { cookieCache: { enabled: true, maxAge: 300 } },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    customRules: { "/get-session": false, "/token": false },
+  },
+  plugins: [jwt({ disableSettingJwtHeader: true }), cloudflare()],
+});
+```
+
+Limit żądań jest włączony tylko w środowisku produkcyjnym, chyba że ustawisz `enabled`. Przy przechowywaniu w bazie danych ustaw tę opcję, w przeciwnym razie brak tabeli `rateLimit` wyjdzie na jaw dopiero po wdrożeniu.
+
+### Generator schematu \[#the-schema-generator]
+
+[CLI](/docs/concepts/cli) odczytuje wyeksportowaną instancję `auth`, której konfiguracja z instancją na żądanie nie ma. Utwórz dla niego osobny plik, który buduje tę samą konfigurację na kliencie, który nigdy się nie łączy, i wskaż ten plik w `--config`:
+
+```ts title="auth.cli.ts"
+import { createDb } from "@capydb/drizzle";
+import { build } from "./auth";
+
+export const auth = build(
+  createDb({ connectionString: "postgres://localhost:6432/unused" }),
+);
+```
+
+## Cloudflare Workers KV \[#cloudflare-workers-kv]
+
+[Cloudflare Workers KV](https://developers.cloudflare.com/kv/) ma spójność ostateczną (eventual consistency), nie potrafi wygasić klucza szybciej niż po 60 sekundach i nie ma operacji atomowych, więc nie spełnia kontraktu [`secondaryStorage`](/docs/concepts/database#secondary-storage). Użyj magazynu, który go spełnia, na przykład Redis.

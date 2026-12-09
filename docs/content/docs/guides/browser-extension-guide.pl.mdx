@@ -1,0 +1,213 @@
+---
+icon: guidesBrowserExtensionGuide
+title: Przewodnik po rozszerzeniach przeglądarki
+description: Przewodnik krok po kroku po tworzeniu rozszerzenia przeglądarki z Entro Auth.
+---
+
+W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie rozszerzenia przeglądarki za pomocą <Link href="https://docs.plasmo.com/">Plasmo</Link>, z Entro Auth do uwierzytelniania.
+
+Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">przykładowego rozszerzenia przeglądarki</Link>.
+
+<Callout type="warn">
+  Framework Plasmo nie zapewnia backendu dla rozszerzenia przeglądarki.
+  Ten przewodnik zakłada, że masz{" "}
+  <Link href="/docs/integrations/hono">skonfigurowany backend</Link> z Entro Auth i
+  chcesz utworzyć rozszerzenie przeglądarki, które będzie się z nim łączyć.
+</Callout>
+
+<Steps>
+  <Step>
+    ## Konfiguracja i instalacja \[#setup--installations]
+
+    Zainicjuj nowy projekt Plasmo z TailwindCSS i katalogiem src.
+
+    ```bash
+    pnpm create plasmo --with-tailwindcss --with-src
+    ```
+
+    Następnie zainstaluj pakiet Entro Auth.
+
+    ```bash
+    pnpm add @entro314labs/entro-auth
+    ```
+
+    Aby uruchomić serwer deweloperski Plasmo, wykonaj poniższe polecenie.
+
+    ```bash
+    pnpm dev
+    ```
+  </Step>
+
+  <Step>
+    ## Skonfiguruj tsconfig \[#configure-tsconfig]
+
+    Skonfiguruj plik `tsconfig.json` tak, aby włączał tryb `strict`.
+
+    Na potrzeby tego demo zmieniliśmy też alias importu z `~` na `@` i ustawiliśmy go na katalog `src`.
+
+    ```json title="tsconfig.json"
+    {
+        "compilerOptions": {
+            "paths": {
+                "@/_": [
+                    "./src/_"
+                ]
+            },
+            "strict": true,
+            "baseUrl": "."
+        }
+    }
+    ```
+  </Step>
+
+  <Step>
+    ## Utwórz instancję klienta auth \[#create-the-client-auth-instance]
+
+    Utwórz nowy plik `src/auth/auth-client.ts` i dodaj poniższy kod.
+
+    <Files>
+      <Folder name="src" defaultOpen>
+        <Folder name="auth" defaultOpen>
+          <File name="auth-client.ts" />
+        </Folder>
+      </Folder>
+    </Files>
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" /* Base URL of your Entro Auth backend. */,
+        plugins: [],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ## Skonfiguruj manifest \[#configure-the-manifest]
+
+    Musimy zadbać o to, aby rozszerzenie znało URL backendu Entro Auth.
+
+    Otwórz plik package.json i dodaj poniższy kod.
+
+    ```json title="package.json"
+    {
+        //...
+        "manifest": {
+            "host_permissions": [
+                "https://URL_TO_YOUR_BACKEND" // localhost works too (e.g. http://localhost:3000)
+            ]
+        }
+    }
+    ```
+  </Step>
+
+  <Step>
+    ## Wszystko gotowe! \[#youre-now-ready]
+
+    Entro Auth jest już skonfigurowany dla twojego rozszerzenia przeglądarki.
+
+    Dodaj wybrany interfejs i zbuduj rozszerzenie swoich marzeń!
+
+    Więcej o klienckim API Entro Auth dowiesz się z <Link href="/docs/concepts/client">dokumentacji klienta</Link>.
+
+    Oto krótki przykład 😎
+
+    ```tsx title="src/popup.tsx"
+    import { authClient } from "./auth/auth-client"
+
+
+    function IndexPopup() {
+        const {data, isPending, error} = authClient.useSession();
+        if(isPending){
+            return <>Loading...</>
+        }
+        if(error){
+            return <>Error: {error.message}</>
+        }
+        if(data){
+            return <>Signed in as {data.user.name}</>
+        }
+    }
+
+    export default IndexPopup;
+    ```
+  </Step>
+
+  <Step>
+    ## Zbuduj rozszerzenie \[#bundle-your-extension]
+
+    Aby uzyskać build produkcyjny, uruchom poniższe polecenie.
+
+    ```bash
+    pnpm build
+    ```
+
+    Przejdź do <Link href="chrome://extensions" target="_blank">chrome://extensions</Link> i włącz tryb dewelopera („Developer mode”).
+
+    <img src="https://docs.plasmo.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Fdeveloper_mode.76f090f7.png&w=1920&q=75" />
+
+    Kliknij „Load Unpacked” i przejdź do katalogu `build/chrome-mv3-dev` (lub `build/chrome-mv3-prod`) swojego rozszerzenia.
+
+    Aby zobaczyć popup, kliknij ikonę puzzla na pasku narzędzi Chrome, a następnie swoje rozszerzenie.
+
+    Więcej o <Link href="https://docs.plasmo.com/framework#loading-the-extension-in-chrome">budowaniu rozszerzenia dowiesz się tutaj.</Link>
+  </Step>
+
+  <Step>
+    ## Skonfiguruj instancję auth na serwerze \[#configure-the-server-auth-instance]
+
+    Najpierw potrzebujemy URL twojego rozszerzenia.
+
+    URL rozszerzenia ma postać `chrome-extension://YOUR_EXTENSION_ID`.
+
+    ID rozszerzenia znajdziesz na stronie <Link href="chrome://extensions" target="_blank">chrome://extensions</Link>.
+
+    <img src="/extension-id.png" width={500} />
+
+    Otwórz plik auth na serwerze i upewnij się, że URL rozszerzenia jest na liście `trustedOrigins`.
+
+    ```ts title="server.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { auth } from "@/auth/auth"
+
+    export const auth = entroAuth({
+        trustedOrigins: ["chrome-extension://YOUR_EXTENSION_ID"],
+    })
+    ```
+
+    Jeśli rozwijasz kilka rozszerzeń albo musisz obsłużyć różne rozszerzenia przeglądarki o różnych ID, możesz użyć wzorców z symbolem wieloznacznym (wildcard):
+
+    ```ts title="server.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            // Support a specific extension ID
+            "chrome-extension://YOUR_EXTENSION_ID",
+            
+            // Or support multiple extensions with wildcard (less secure)
+            "chrome-extension://*"
+        ],
+    })
+    ```
+
+    <Callout type="warn">
+      Symbol wieloznaczny w originach rozszerzeń (`chrome-extension://*`) obniża bezpieczeństwo, ponieważ oznacza zaufanie do wszystkich rozszerzeń.
+      Bezpieczniej jest jawnie wymienić każde zaufane ID rozszerzenia. Używaj symboli wieloznacznych tylko podczas programowania i testów.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## To wszystko! \[#thats-it]
+
+    Wszystko skonfigurowane! Możesz teraz zacząć rozwijać swoje rozszerzenie. 🎉
+  </Step>
+</Steps>
+
+## Podsumowanie \[#wrapping-up]
+
+Gratulacje! Udało ci się utworzyć rozszerzenie przeglądarki z Entro Auth i Plasmo.
+Gorąco polecamy zajrzeć do <Link href="https://docs.plasmo.com/">dokumentacji Plasmo</Link>, aby dowiedzieć się więcej o tym frameworku.
+
+Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">przykładowego rozszerzenia przeglądarki</Link>.
+
+Jeśli masz pytania, otwórz zgłoszenie (issue) w naszym <Link href="https://github.com/entro314-labs/entro-auth/issues">repozytorium GitHub</Link>.

@@ -383,6 +383,56 @@ variants, these pages use the one the translated pages already use most: Greek `
 | Configuration Options / Endpoints  | Επιλογές ρύθμισης / Endpoints                          | Opcje konfiguracji / Endpointy                                |
 | Reference (page title)             | Αναφορά                                                | Dokumentacja referencyjna                                     |
 
+### Terms from the guides
+
+Upgrade and migration guides, the production patterns and the platform guides. Section labels such as "What to do:"
+recur on every upgrade note, so they are fixed here too.
+
+| English                                   | Greek (el)                                         | Polish (pl)                                   |
+| ----------------------------------------- | -------------------------------------------------- | --------------------------------------------- |
+| upgrade (noun / verb)                     | αναβάθμιση / αναβαθμίστε                           | aktualizacja / zaktualizuj                    |
+| migrate from a service / migration guide  | μετάβαση από το X / οδηγός μετάβασης               | migracja z X / przewodnik migracji            |
+| migration script                          | script μετάβασης (migration script)                | skrypt migracji                               |
+| breaking change                           | αλλαγή που σπάει τη συμβατότητα (breaking change)  | zmiana niezgodna wstecz (breaking change)     |
+| What to do: (upgrade notes)               | Τι πρέπει να κάνετε:                               | Co zrobić:                                    |
+| production patterns                       | Μοτίβα για την παραγωγή                            | Wzorce produkcyjne                            |
+| The problem / When to use it / Pitfalls   | Το πρόβλημα / Πότε να το χρησιμοποιήσετε / Παγίδες | Problem / Kiedy tego użyć / Pułapki           |
+| Reference (closing heading)               | Αναφορά                                            | Dokumentacja referencyjna                     |
+| Wrapping Up / Additional Resources        | Ολοκλήρωση / Επιπλέον πόροι                        | Podsumowanie / Dodatkowe materiały            |
+| cutover                                   | αλλαγή συστήματος (cutover)                        | przełączenie (cutover)                        |
+| seed (users, rows)                        | εισαγωγή (seed)                                    | seedowanie / seeduj                           |
+| preview deployment                        | preview deployment (EN)                            | wdrożenie preview                             |
+| subdomain                                 | υποτομέας (subdomain)                              | subdomena                                     |
+| rewrite (proxy)                           | rewrite (EN)                                       | rewrite                                       |
+| prerendered                               | προαποδοσμένη (prerendered)                        | prerenderowana                                |
+| key set (JWKS)                            | σύνολο κλειδιών (key set)                          | zestaw kluczy (key set)                       |
+| round trip                                | επιπλέον αίτημα (round trip)                       | dodatkowe żądanie (round trip)                |
+| service provider (SP)                     | πάροχος υπηρεσιών (SP)                             | dostawca usług (SP)                           |
+| assertion (SAML)                          | assertion (EN)                                     | asercja (assertion)                           |
+| device authorization                      | εξουσιοδότηση συσκευής (device authorization)      | autoryzacja urządzenia (device authorization) |
+| resource server                           | διακομιστής πόρων (resource server)                | serwer zasobów (resource server)              |
+| grant (OAuth) / introspection             | grant / introspection (EN)                         | grant (EN) / introspekcja (introspection)     |
+| opaque token                              | αδιαφανές (opaque) token                           | nieprzezroczysty token                        |
+| confidential / public client              | εμπιστευτικός / δημόσιος client                    | klient poufny / publiczny                     |
+| verifier (token)                          | επαληθευτής (verifier)                             | weryfikator                                   |
+| replay (a token)                          | επανάληψη (replay)                                 | ponowne użycie (replay)                       |
+| discovery / discovery document            | discovery (EN) / έγγραφο discovery                 | discovery / dokument discovery                |
+| array                                     | array (EN), πληθ. τα arrays                        | tablica                                       |
+| encrypted at rest                         | κρυπτογραφημένα κατά την αποθήκευση                | szyfrowane w spoczynku                        |
+| fallback                                  | fallback (EN)                                      | fallback / rozwiązanie zastępcze              |
+| pagination                                | σελιδοποίηση (pagination)                          | paginacja                                     |
+| bulk user export                          | μαζική εξαγωγή χρηστών                             | hurtowy eksport użytkowników                  |
+| backup codes                              | εφεδρικοί κωδικοί                                  | kody zapasowe                                 |
+| maintenance window                        | παράθυρο συντήρησης                                | okno serwisowe                                |
+| browser extension                         | επέκταση προγράμματος περιήγησης                   | rozszerzenie przeglądarki                     |
+| checklist                                 | λίστα ελέγχου                                      | lista kontrolna                               |
+| auth server                               | διακομιστής auth                                   | serwer uwierzytelniania                       |
+| bundle                                    | bundle (EN)                                        | bundle                                        |
+| Tab labels that are prose ("Client-side") | Πλευρά client / Πλευρά διακομιστή                  | Po stronie klienta / Po stronie serwera       |
+
+A `<Tab value>` label that is prose is translated the same way in the `items` list of its `<Tabs>`; labels that are
+names (Auth.js, Postgres, TanStack Query) stay as they are.
+
 ## Checks before committing
 
 From `docs/`:

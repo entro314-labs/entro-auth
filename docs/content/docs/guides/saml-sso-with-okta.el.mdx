@@ -1,0 +1,174 @@
+---
+icon: guidesSAMLSSOWithOkta
+title: SAML SSO με το Okta
+description: Οδηγός για την ενσωμάτωση του SAML Single Sign-On (SSO) στο Entro Auth, με παράδειγμα το Okta
+---
+
+Αυτός ο οδηγός σας δείχνει πώς να ρυθμίσετε το SAML Single Sign-On (SSO) με τον πάροχο ταυτότητας (IdP) σας, με παράδειγμα το Okta. Για όλες τις επιλογές SAML, δείτε τους [παρόχους SAML](/docs/plugins/sso/saml) και την [αναφορά του SSO](/docs/plugins/sso/reference).
+
+## Τι είναι το SAML; \[#what-is-saml]
+
+Το SAML (Security Assertion Markup Language) είναι ένα πρότυπο βασισμένο σε XML για την ανταλλαγή δεδομένων ελέγχου ταυτότητας και εξουσιοδότησης ανάμεσα σε έναν πάροχο ταυτότητας (IdP) (π.χ. Okta, Azure AD, OneLogin) και έναν πάροχο υπηρεσιών (SP) (εδώ, το Entro Auth).
+
+Σε αυτή τη διάταξη:
+
+* **IdP (Okta)**: Ελέγχει την ταυτότητα των χρηστών και στέλνει assertions για την ταυτότητά τους.
+* **SP (Entro Auth)**: Επαληθεύει τα assertions και συνδέει τον χρήστη.
+
+### Βήμα 1: Δημιουργία εφαρμογής SAML στο Okta \[#step-1-create-a-saml-application-in-okta]
+
+1. Συνδεθείτε στο Okta Admin Console
+
+2. Μεταβείτε στο Applications > Applications
+
+3. Πατήστε «Create App Integration»
+
+4. Επιλέξτε «SAML 2.0» ως Sign-in method
+
+5. Ορίστε τις παρακάτω ρυθμίσεις:
+
+   * **Single Sign-on URL**: Το endpoint callback του Entro Auth (π.χ. `http://localhost:3000/api/auth/sso/saml2/sp/acs/sso`). Σημείωση: το `sso` είναι το `providerId` σας
+   * **Audience URI (SP Entity ID)**: Το URL των μεταδεδομένων (metadata) του Entro Auth (π.χ. `http://localhost:3000/api/auth/sso/saml2/sp/metadata`)
+   * **Name ID format**: `EmailAddress`. Το Entro Auth χρησιμοποιεί το NameID ως email του χρήστη μόνο με αυτή τη μορφή. Αν κρατήσετε άλλη μορφή, όπως την προεπιλεγμένη `Unspecified`, προσθέστε ένα attribute statement με όνομα `email` και τιμή `user.email`. Χωρίς attribute email, η σύνδεση αποτυγχάνει με `error=missing_user_info`· δείτε την ενότητα [Πάροχοι χωρίς email](/docs/plugins/sso/provisioning#providers-without-an-email) για τα υπόλοιπα attributes που διαβάζει το Entro Auth.
+
+6. Κατεβάστε το αρχείο XML με τα μεταδεδομένα του IdP και το πιστοποιητικό
+
+<Callout type="warn">
+  **SSO με εκκίνηση από τον IdP (IdP-initiated)**: Για να μπορούν οι χρήστες να ξεκινούν από το dashboard του IdP, στρέψτε το **Single Sign-on URL** στο `/api/auth/sso/saml2/sp/acs/{providerId}` και ορίστε `saml: { allowIdpInitiated: true }` στις επιλογές του `sso()`. Είναι απενεργοποιημένο από προεπιλογή, επειδή οποιοσδήποτε έχει λογαριασμό στον IdP θα μπορούσε τότε να συνδέσει ένα θύμα στον λογαριασμό του επιτιθέμενου. Η ρύθμιση ισχύει για κάθε πάροχο SAML. Ενεργοποιήστε τη μόνο όταν το απαιτεί ο IdP· δείτε την ενότητα [SSO με εκκίνηση από τον IdP](/docs/plugins/sso/saml#idp-initiated-sso).
+</Callout>
+
+### Βήμα 2: Ρύθμιση του Entro Auth \[#step-2-configure-entro-auth]
+
+Ακολουθεί ένα παράδειγμα ρύθμισης για το Okta σε περιβάλλον ανάπτυξης:
+
+```typescript
+const ssoConfig = {
+  defaultSSO: [{
+    domain: "localhost:3000", // Your domain
+    providerId: "sso",
+    samlConfig: {
+      // SP Configuration
+      issuer: "http://localhost:3000/api/auth/sso/saml2/sp/metadata",
+      entryPoint: "https://trial-1076874.okta.com/app/trial-1076874_samltest_1/exktofb0a62hqLAUL697/sso/saml",
+      // IdP Configuration
+      idpMetadata: {
+        entityID: "https://trial-1076874.okta.com/app/exktofb0a62hqLAUL697/sso/saml/metadata",
+        singleSignOnService: [{
+          Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+          Location: "https://trial-1076874.okta.com/app/trial-1076874_samltest_1/exktofb0a62hqLAUL697/sso/saml"
+        }],
+      },
+      cert: `-----BEGIN CERTIFICATE-----
+MIIDqjCCApKgAwIBAgIGAZhVGMeUMA0GCSqGSIb3DQEBCwUAMIGVMQswCQYDVQQGEwJVUzETMBEG
+...
+[Your Okta Certificate]
+...
+-----END CERTIFICATE-----`,
+      // Entro Auth generates the SP metadata from `issuer` and the ACS URL.
+      // If you supply your own `spMetadata.metadata`, its entityID becomes the SP entity ID and the default audience.
+    }
+  }]
+}
+```
+
+### Βήμα 3: Πολλαπλοί προεπιλεγμένοι πάροχοι (προαιρετικό) \[#step-3-multiple-default-providers-optional]
+
+Μπορείτε να ρυθμίσετε πολλούς παρόχους SAML για διαφορετικά domains:
+
+```typescript
+const ssoConfig = {
+  defaultSSO: [
+    {
+      domain: "company.com",
+      providerId: "company-okta",
+      samlConfig: {
+        // Okta SAML configuration for company.com
+      }
+    },
+    {
+      domain: "partner.com", 
+      providerId: "partner-adfs",
+      samlConfig: {
+        // ADFS SAML configuration for partner.com
+      }
+    },
+    {
+      domain: "contractor.org",
+      providerId: "contractor-azure",
+      samlConfig: {
+        // Azure AD SAML configuration for contractor.org
+      }
+    }
+  ]
+}
+```
+
+<Callout type="info">
+  **Ρητά**: Περάστε απευθείας το providerId κατά τη σύνδεση.
+  **Fallback με βάση το domain:** Η αντιστοίχιση γίνεται με βάση το domain του email του χρήστη. Π.χ. [user@company.com](mailto:user@company.com) → αντιστοιχεί στον πάροχο `company-okta`.
+</Callout>
+
+### Βήμα 4: Έναρξη της σύνδεσης \[#step-4-initiating-sign-in]
+
+Μπορείτε να ξεκινήσετε μια ροή SSO με τρεις τρόπους:
+
+**1. Ρητά, με το `providerId` (συνιστάται):**
+
+```typescript
+// Explicitly specify which provider to use
+await authClient.signIn.sso({
+  providerId: "company-okta",
+  callbackURL: "/dashboard"
+});
+```
+
+**2. Με αντιστοίχιση του domain του email:**
+
+```typescript
+// Automatically matches provider based on email domain
+await authClient.signIn.sso({
+  email: "user@company.com",
+  callbackURL: "/dashboard"
+});
+```
+
+**3. Ορίζοντας το domain:**
+
+```typescript
+// Explicitly specify domain for matching
+await authClient.signIn.sso({
+  domain: "partner.com",
+  callbackURL: "/dashboard"
+});
+```
+
+**Σημαντικές σημειώσεις**:
+
+* Το παράδειγμα χρησιμοποιεί `localhost:3000` - προσαρμόστε τα URLs στο περιβάλλον σας
+* Στην παραγωγή (production), χρησιμοποιείτε πάντα κανονικούς παρόχους IdP, όπως Okta, Azure AD ή OneLogin
+* Το ACS URL παράγεται αυτόματα από το `{baseURL}/sso/saml2/sp/acs/{providerId}`. Τον προορισμό μετά τη σύνδεση τον ορίζει το `callbackURL` στο `signIn.sso()`
+
+### Βήμα 5: Δυναμική καταχώριση παρόχων SAML \[#step-5-dynamically-registering-saml-providers]
+
+Για δυναμική καταχώριση, καταχωρίστε τους παρόχους SAML μέσω του API. Δείτε την [τεκμηρίωση του plugin SSO](/docs/plugins/sso/saml#register-a-saml-provider) για αναλυτικές οδηγίες καταχώρισης.
+
+Παράδειγμα καταχώρισης:
+
+```typescript
+await authClient.sso.register({
+  providerId: "okta-prod",
+  issuer: "https://your-domain.com",
+  domain: "your-domain.com",
+  samlConfig: {
+    // Your production SAML configuration
+  }
+});
+```
+
+## Επιπλέον πόροι \[#additional-resources]
+
+* [Τεκμηρίωση του plugin SSO](/docs/plugins/sso)
+* [Πάροχοι SAML](/docs/plugins/sso/saml)
+* [Αναφορά του SSO](/docs/plugins/sso/reference)
+* [Τεκμηρίωση SAML του Okta](https://developer.okta.com/docs/concepts/saml/)
+* [Προδιαγραφή SAML 2.0](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)

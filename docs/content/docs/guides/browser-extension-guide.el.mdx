@@ -1,0 +1,213 @@
+---
+icon: guidesBrowserExtensionGuide
+title: Οδηγός για επεκτάσεις προγράμματος περιήγησης
+description: Οδηγός βήμα προς βήμα για τη δημιουργία μιας επέκτασης προγράμματος περιήγησης με το Entro Auth.
+---
+
+Σε αυτόν τον οδηγό θα σας δείξουμε, βήμα προς βήμα, πώς να δημιουργήσετε μια επέκταση προγράμματος περιήγησης με το <Link href="https://docs.plasmo.com/">Plasmo</Link>, χρησιμοποιώντας το Entro Auth για τον έλεγχο ταυτότητας.
+
+Αν θέλετε να δείτε ένα ολοκληρωμένο παράδειγμα, ρίξτε μια ματιά στο <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">παράδειγμα επέκτασης προγράμματος περιήγησης</Link>.
+
+<Callout type="warn">
+  Το framework Plasmo δεν παρέχει backend για την επέκταση προγράμματος περιήγησης.
+  Ο οδηγός προϋποθέτει ότι έχετε{" "}
+  <Link href="/docs/integrations/hono">ρυθμίσει ένα backend</Link> με το Entro Auth και
+  είστε έτοιμοι να δημιουργήσετε μια επέκταση που συνδέεται σε αυτό.
+</Callout>
+
+<Steps>
+  <Step>
+    ## Ρύθμιση και εγκατάσταση \[#setup--installations]
+
+    Αρχικοποιήστε ένα νέο project Plasmo με TailwindCSS και φάκελο src.
+
+    ```bash
+    pnpm create plasmo --with-tailwindcss --with-src
+    ```
+
+    Στη συνέχεια, εγκαταστήστε το πακέτο του Entro Auth.
+
+    ```bash
+    pnpm add @entro314labs/entro-auth
+    ```
+
+    Για να ξεκινήσετε τον διακομιστή ανάπτυξης του Plasmo, εκτελέστε την παρακάτω εντολή.
+
+    ```bash
+    pnpm dev
+    ```
+  </Step>
+
+  <Step>
+    ## Ρύθμιση του tsconfig \[#configure-tsconfig]
+
+    Ρυθμίστε το αρχείο `tsconfig.json` ώστε να περιλαμβάνει τη λειτουργία `strict`.
+
+    Σε αυτό το demo αλλάξαμε επίσης το alias εισαγωγής από `~` σε `@` και το ορίσαμε στον φάκελο `src`.
+
+    ```json title="tsconfig.json"
+    {
+        "compilerOptions": {
+            "paths": {
+                "@/_": [
+                    "./src/_"
+                ]
+            },
+            "strict": true,
+            "baseUrl": "."
+        }
+    }
+    ```
+  </Step>
+
+  <Step>
+    ## Δημιουργία του instance του client \[#create-the-client-auth-instance]
+
+    Δημιουργήστε ένα νέο αρχείο στη θέση `src/auth/auth-client.ts` και προσθέστε τον παρακάτω κώδικα.
+
+    <Files>
+      <Folder name="src" defaultOpen>
+        <Folder name="auth" defaultOpen>
+          <File name="auth-client.ts" />
+        </Folder>
+      </Folder>
+    </Files>
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" /* Base URL of your Entro Auth backend. */,
+        plugins: [],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ## Ρύθμιση του manifest \[#configure-the-manifest]
+
+    Πρέπει να εξασφαλίσουμε ότι η επέκταση γνωρίζει το URL του backend του Entro Auth.
+
+    Ανοίξτε το αρχείο package.json και προσθέστε τον παρακάτω κώδικα.
+
+    ```json title="package.json"
+    {
+        //...
+        "manifest": {
+            "host_permissions": [
+                "https://URL_TO_YOUR_BACKEND" // localhost works too (e.g. http://localhost:3000)
+            ]
+        }
+    }
+    ```
+  </Step>
+
+  <Step>
+    ## Είστε έτοιμοι! \[#youre-now-ready]
+
+    Ρυθμίσατε το Entro Auth για την επέκταση προγράμματος περιήγησης.
+
+    Προσθέστε το UI που θέλετε και φτιάξτε την επέκταση των ονείρων σας!
+
+    Για να μάθετε περισσότερα για το API του Entro Auth στον client, δείτε την <Link href="/docs/concepts/client">τεκμηρίωση του client</Link>.
+
+    Ένα γρήγορο παράδειγμα 😎
+
+    ```tsx title="src/popup.tsx"
+    import { authClient } from "./auth/auth-client"
+
+
+    function IndexPopup() {
+        const {data, isPending, error} = authClient.useSession();
+        if(isPending){
+            return <>Loading...</>
+        }
+        if(error){
+            return <>Error: {error.message}</>
+        }
+        if(data){
+            return <>Signed in as {data.user.name}</>
+        }
+    }
+
+    export default IndexPopup;
+    ```
+  </Step>
+
+  <Step>
+    ## Δημιουργία του bundle της επέκτασης \[#bundle-your-extension]
+
+    Για να δημιουργήσετε build για παραγωγή (production), εκτελέστε την παρακάτω εντολή.
+
+    ```bash
+    pnpm build
+    ```
+
+    Μεταβείτε στο <Link href="chrome://extensions" target="_blank">chrome://extensions</Link> και ενεργοποιήστε τη λειτουργία προγραμματιστή (developer mode).
+
+    <img src="https://docs.plasmo.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Fdeveloper_mode.76f090f7.png&w=1920&q=75" />
+
+    Πατήστε «Load Unpacked» και επιλέξτε τον φάκελο `build/chrome-mv3-dev` (ή `build/chrome-mv3-prod`) της επέκτασής σας.
+
+    Για να δείτε το popup, πατήστε το εικονίδιο με το κομμάτι παζλ στη γραμμή εργαλείων του Chrome και επιλέξτε την επέκτασή σας.
+
+    Μάθετε περισσότερα για <Link href="https://docs.plasmo.com/framework#loading-the-extension-in-chrome">τη δημιουργία του bundle της επέκτασής σας εδώ.</Link>
+  </Step>
+
+  <Step>
+    ## Ρύθμιση του instance του διακομιστή \[#configure-the-server-auth-instance]
+
+    Πρώτα, χρειαζόμαστε το URL της επέκτασής σας.
+
+    Το URL μιας επέκτασης έχει αυτή τη μορφή: `chrome-extension://YOUR_EXTENSION_ID`.
+
+    Μπορείτε να βρείτε το ID της επέκτασής σας στο <Link href="chrome://extensions" target="_blank">chrome://extensions</Link>.
+
+    <img src="/extension-id.png" width={500} />
+
+    Ανοίξτε το αρχείο auth του διακομιστή σας και βεβαιωθείτε ότι το URL της επέκτασής σας έχει προστεθεί στη λίστα `trustedOrigins`.
+
+    ```ts title="server.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { auth } from "@/auth/auth"
+
+    export const auth = entroAuth({
+        trustedOrigins: ["chrome-extension://YOUR_EXTENSION_ID"],
+    })
+    ```
+
+    Αν αναπτύσσετε πολλές επεκτάσεις ή πρέπει να υποστηρίξετε διαφορετικές επεκτάσεις με διαφορετικά IDs, μπορείτε να χρησιμοποιήσετε μοτίβα με μπαλαντέρ (wildcards):
+
+    ```ts title="server.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            // Support a specific extension ID
+            "chrome-extension://YOUR_EXTENSION_ID",
+            
+            // Or support multiple extensions with wildcard (less secure)
+            "chrome-extension://*"
+        ],
+    })
+    ```
+
+    <Callout type="warn">
+      Τα wildcards στα origins επεκτάσεων (`chrome-extension://*`) μειώνουν την ασφάλεια, επειδή εμπιστεύονται όλες τις επεκτάσεις.
+      Είναι ασφαλέστερο να αναφέρετε ρητά κάθε ID επέκτασης που εμπιστεύεστε. Χρησιμοποιήστε wildcards μόνο για ανάπτυξη και δοκιμές.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Αυτό ήταν! \[#thats-it]
+
+    Όλα είναι έτοιμα! Μπορείτε πλέον να ξεκινήσετε την ανάπτυξη της επέκτασής σας. 🎉
+  </Step>
+</Steps>
+
+## Ολοκλήρωση \[#wrapping-up]
+
+Συγχαρητήρια! Δημιουργήσατε με επιτυχία μια επέκταση προγράμματος περιήγησης με το Entro Auth και το Plasmo.
+Σας προτείνουμε να επισκεφθείτε την <Link href="https://docs.plasmo.com/">τεκμηρίωση του Plasmo</Link> για να μάθετε περισσότερα για το framework.
+
+Αν θέλετε να δείτε ένα ολοκληρωμένο παράδειγμα, ρίξτε μια ματιά στο <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">παράδειγμα επέκτασης προγράμματος περιήγησης</Link>.
+
+Αν έχετε ερωτήσεις, ανοίξτε ένα issue στο <Link href="https://github.com/entro314-labs/entro-auth/issues">αποθετήριο GitHub</Link> μας.

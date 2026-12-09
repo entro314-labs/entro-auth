@@ -1,0 +1,74 @@
+---
+title: Λίστα ελέγχου για τα Cloudflare Workers
+description: Instances ανά αίτημα, drivers βάσης δεδομένων, ρυθμίσεις και κόστος αιτημάτων για έναν διακομιστή auth σε Cloudflare Workers.
+---
+
+## Το πρόβλημα \[#the-problem]
+
+Ένα Worker δεν επιτρέπει σε ένα αίτημα να χρησιμοποιήσει socket που άνοιξε άλλο αίτημα, δεν κρατά μνήμη ανάμεσα στα αιτήματα και δεν βάζει τη διεύθυνση του επισκέπτη στην κεφαλίδα `X-Forwarded-For`. Μια διάταξη auth γραμμένη για έναν διακομιστή Node.js που τρέχει συνεχώς απαντά στο πρώτο αίτημα σε ένα Worker και μετά αποτυγχάνει, μετρά όλους τους επισκέπτες ως έναν στο όριο αιτημάτων (rate limit) ή πληρώνει μια σύνδεση με τη βάση δεδομένων σε κάθε προβολή σελίδας.
+
+Ο [οδηγός για το Cloudflare](/docs/guides/cloudflare) έχει τις λεπτομέρειες και τον κώδικα για κάθε στοιχείο. Αυτή η σελίδα δίνει τη σειρά με την οποία να τα περάσετε.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+* Ο διακομιστής auth τρέχει σε ένα Worker, μόνος του ή μέσα σε ένα framework όπως το TanStack Start, ακόμη και σε μια εφαρμογή που δεν αποδίδει τίποτα στον διακομιστή και χρησιμοποιεί το Worker της μόνο για τη διαδρομή του auth.
+
+## Λίστα ελέγχου \[#checklist]
+
+<Steps>
+  <Step>
+    ### Επιλογή του τρόπου σύνδεσης του instance με τη βάση δεδομένων \[#choose-how-the-instance-meets-the-database]
+
+    * **Ένας driver που εκτελεί ερωτήματα μέσω HTTP** δεν κρατά socket, οπότε ένα instance του auth σε επίπεδο module λειτουργεί.
+    * **Ένας driver που κρατά σύνδεση** (`postgres`, ένα pool `pg` ή `mysql2`, και μέσω Hyperdrive) χρειάζεται μία σύνδεση και ένα instance ανά αίτημα. Το `perRequest` από το `@entro314labs/entro-auth-cloudflare` ανοίγει τη σύνδεση, δημιουργεί πάνω της το instance, εκτελεί τη δουλειά και την κλείνει. Δείτε την ενότητα [Συνδέσεις με τη βάση δεδομένων](/docs/guides/cloudflare#database-connections).
+
+    Το `perRequest` δεν είναι δεμένο με τον adapter CapyDB. Το Kysely πάνω από το postgres.js έχει τρέξει με αυτόν τον τρόπο σε Worker σε λειτουργία, με τον client να ανοίγει ανά αίτημα με `max: 1` και `prepare: false` απέναντι σε ένα endpoint με pooling μέσω TLS.
+
+    Για το Cloudflare D1, το binding μπορεί να περαστεί ως `database`. Το CLI δεν μπορεί να φτάσει στο D1, οπότε τα migrations εκτελούνται από ένα endpoint μέσα στο Worker· δείτε το [παράδειγμα D1](/docs/concepts/database).
+  </Step>
+
+  <Step>
+    ### Ξεχωριστή διαμόρφωση για το CLI \[#give-the-cli-a-configuration-of-its-own]
+
+    Μια διάταξη με instance ανά αίτημα δεν εξάγει instance `auth` που να μπορεί να διαβάσει το εργαλείο δημιουργίας σχήματος. Εξαγάγετε ένα από ξεχωριστό αρχείο, δημιουργημένο πάνω σε έναν client που δεν συνδέεται ποτέ, και περάστε το με το `--config`. Δείτε την ενότητα [Το εργαλείο δημιουργίας σχήματος](/docs/guides/cloudflare#the-schema-generator).
+  </Step>
+
+  <Step>
+    ### Ανάγνωση της διεύθυνσης του επισκέπτη από το Cloudflare \[#read-the-visitors-address-from-cloudflare]
+
+    Προσθέστε το plugin `cloudflare()`. Διαβάζει την κεφαλίδα `CF-Connecting-IP`· χωρίς αυτό, το όριο αιτημάτων βάζει όλους τους επισκέπτες σε έναν κάδο ανά διαδρομή. Χρησιμοποιήστε το μόνο όταν το Cloudflare βρίσκεται μπροστά από τον διακομιστή. Δείτε την ενότητα [IP του client](/docs/guides/cloudflare#client-ip).
+  </Step>
+
+  <Step>
+    ### Μεταφορά των ρυθμίσεων στο Worker \[#get-the-settings-into-the-worker]
+
+    Ορίστε το `ENTRO_AUTH_SECRET` και τα υπόλοιπα secrets στο Worker. Με την έκδοση 2 του `@cloudflare/vite-plugin` και το `cloudflare.config.ts` του, μια τιμή φτάνει στο `process.env` μόνο όταν δηλώνεται κάτω από το `env`, και μια τιμή που λείπει απουσιάζει χωρίς καμία προειδοποίηση. Αυτή η συμπεριφορά ελέγχθηκε μόνο σε υποψήφιες εκδόσεις (release candidates) του plugin και του CLI `cf`. Δείτε την ενότητα [Μεταβλητές περιβάλλοντος](/docs/guides/cloudflare#environment-variables).
+  </Step>
+
+  <Step>
+    ### Οι προβολές σελίδων μακριά από τη βάση δεδομένων \[#keep-page-views-off-the-database]
+
+    * Ενεργοποιήστε το `session.cookieCache`.
+    * Ορίστε `disableSettingJwtHeader: true` στο plugin JWT, εκτός αν διαβάζετε το `set-auth-jwt`.
+    * Αποθηκεύστε το όριο αιτημάτων στη βάση δεδομένων ή σε δευτερεύουσα αποθήκευση (secondary storage), ορίστε `rateLimit.enabled: true` και αφήστε έξω τις φθηνές, συχνές διαδρομές με το `customRules`.
+    * Περάστε το `waitUntil` ως `advanced.backgroundTasks.handler` για δουλειά που μπορεί να ολοκληρωθεί μετά την απόκριση.
+
+    Δείτε την ενότητα [Τι κοστίζει ένα αίτημα](/docs/guides/cloudflare#what-a-request-costs).
+  </Step>
+</Steps>
+
+## Παγίδες \[#pitfalls]
+
+* **Ο ορισμός ενός secret κάνει deploy.** Δημιουργεί νέα έκδοση του Worker σε λειτουργία και δρομολογεί την κίνηση σε αυτήν. Ορίστε πολλά secrets σε μία κλήση, και σε rollback, η έκδοση στην οποία επιστρέφετε είναι αυτή που δημιούργησε το secret, όχι η προηγούμενή της.
+* **Ένα deploy αποτυγχάνει όσο ένα δηλωμένο secret δεν έχει τιμή.** Ορίστε τις τιμές πριν από το πρώτο deploy.
+* **Το Workers KV δεν μπορεί να είναι η δευτερεύουσα αποθήκευση.** Έχει τελική συνέπεια (eventual consistency), δεν μπορεί να κάνει ένα κλειδί να λήξει νωρίτερα από 60 δευτερόλεπτα και δεν έχει ατομικές λειτουργίες.
+* **Το όριο αιτημάτων είναι ενεργό μόνο στην παραγωγή (production), εκτός αν οριστεί το `enabled`.** Με αποθήκευση στη βάση δεδομένων και χωρίς `enabled`, ένας πίνακας `rateLimit` που λείπει φαίνεται μόνο μετά το deploy.
+* **Το κόστος μιας σύνδεσης από το edge δεν έχει μετρηθεί.** Μια σύνδεση ανά αίτημα κοστίζει περίπου επτά επιπλέον αιτήματα (round trips) πριν από το πρώτο ερώτημα (TCP, TLS και η είσοδος (login) στη βάση δεδομένων). Πόσο είναι αυτό από ένα Worker, με και χωρίς Hyperdrive, δεν έχει μετρηθεί.
+* **Μέγεθος του bundle.** Μετρήθηκε στο `1.8.0-rc.9` με τον adapter Drizzle (χωρίς να υπολογίζεται το ίδιο το `drizzle-orm`): το `@entro314labs/entro-auth/minimal` χωρίς plugins ήταν περίπου 161 KB συμπιεσμένο· με email OTP, έλεγχο ταυτότητας δύο παραγόντων, organization και JWT περίπου 200 KB· με την προσθήκη του plugin passkey περίπου 299 KB, με το μεγαλύτερο μέρος της αύξησης να προέρχεται από τις εξαρτήσεις του plugin passkey. Το κύριο entry στη θέση του `/minimal` προσθέτει το Kysely, περίπου 186 KB σε minified μορφή.
+
+## Αναφορά \[#reference]
+
+* [Οδηγός για το Cloudflare](/docs/guides/cloudflare)
+* [Ενσωμάτωση με TanStack Start](/docs/integrations/tanstack#the-integration-package): `authHandlers` για instance ανά αίτημα
+* [Όριο αιτημάτων](/docs/concepts/rate-limit)
+* [Adapter CapyDB](/docs/adapters/capydb)

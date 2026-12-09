@@ -1,0 +1,18 @@
+---
+title: Wzorce produkcyjne
+description: Konfiguracje, które powstały przy przenoszeniu istniejących aplikacji na Entro Auth, razem z pułapkami odkrytymi po drodze.
+---
+
+Te przewodniki opisują konfiguracje, których potrzebowało kilka aplikacji przy przenoszeniu logowania do Entro Auth. Każdy mówi, jaki problem rozwiązuje, kiedy go użyć, jak go skonfigurować przy obecnych opcjach i co poszło nie tak po drodze. Pełne listy opcji znajdziesz na stronach dokumentacji referencyjnej, do których prowadzą.
+
+<Cards>
+  <Card href="/docs/guides/production-patterns/verify-tokens-in-other-services" title="Weryfikacja sesji w innych usługach" description="Pozwól API w innym procesie lub języku ufać temu, kto jest zalogowany, dzięki wtyczce JWT i jej zestawowi kluczy." />
+
+  <Card href="/docs/guides/production-patterns/shared-sign-in-across-apps" title="Wspólne logowanie w wielu aplikacjach" description="Jedna sesja dla kilku subdomen albo dla drugiej aplikacji, która dociera do logowania przez rewrite." />
+
+  <Card href="/docs/guides/production-patterns/code-first-sign-up" title="Rejestracja zaczynająca się od kodu z e-maila" description="Konto zaczyna się od potwierdzenia adresu; hasło można dodać później." />
+
+  <Card href="/docs/guides/production-patterns/static-pages-without-session-requests" title="Strony statyczne bez żądań o sesję" description="Nie pozwól, by anonimowi odwiedzający publiczne i prerenderowane strony odpytywali serwer uwierzytelniania." />
+
+  <Card href="/docs/guides/production-patterns/cloudflare-workers" title="Lista kontrolna dla Cloudflare Workers" description="Instancje na żądanie, sterowniki baz danych, ustawienia i koszty żądań dla serwera uwierzytelniania na Workers." />
+</Cards>

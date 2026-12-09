@@ -1,0 +1,675 @@
+---
+icon: guidesCreateDatabaseAdapter
+title: Tworzenie adaptera bazy danych
+description: Dowiedz się, jak utworzyć własny adapter bazy danych dla Entro Auth
+---
+
+Dowiedz się, jak utworzyć własny adapter bazy danych dla Entro Auth za pomocą `createAdapterFactory`.
+
+Nasza funkcja `createAdapterFactory` jest bardzo elastyczna i zrobiliśmy wszystko, aby była łatwa do zrozumienia i użycia.
+Chodzi o to, żeby twoja praca sprowadzała się do pisania logiki bazy danych, bez martwienia się o to, jak adapter współpracuje z Entro Auth.
+
+Funkcja `createAdapterFactory` obsługuje wszystko: od własnych konfiguracji schematu, przez własne generowanie ID, bezpieczne parsowanie JSON, mapowanie kluczy i złączenia (join), po wiele innych rzeczy.
+Ty dostarczasz tylko logikę bazy danych, a funkcja `createAdapterFactory` zajmie się resztą.
+
+## Szybki start \[#quick-start]
+
+<Steps>
+  <Step>
+    ### Przygotuj wszystko \[#get-things-ready]
+
+    1. Zaimportuj `createAdapterFactory`.
+    2. Utwórz interfejs `CustomAdapterConfig`, który opisuje opcje konfiguracji twojego adaptera.
+    3. Utwórz adapter!
+
+    ```ts
+    import { createAdapterFactory, type DBAdapterDebugLogOption } from "@entro314labs/entro-auth/adapters";
+
+    // Your custom adapter config options
+    interface CustomAdapterConfig {
+      /**
+       * Helps you debug issues with the adapter.
+       */
+      debugLogs?: DBAdapterDebugLogOption;
+      /**
+       * If the table names in the schema are plural.
+       */
+      usePlural?: boolean;
+    }
+
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        // ...
+      });
+    ```
+  </Step>
+
+  <Step>
+    ### Skonfiguruj adapter \[#configure-the-adapter]
+
+    Obiekt `config` służy głównie do przekazania Entro Auth informacji o adapterze.
+    Staramy się ograniczyć ilość kodu, który musisz napisać w funkcjach adaptera, a pomagają nam w tym właśnie te opcje `config`.
+
+    ```ts
+    // ...
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        config: {
+          adapterId: "custom-adapter", // A unique identifier for the adapter.
+          adapterName: "Custom Adapter", // The name of the adapter.
+          usePlural: config.usePlural ?? false, // Whether the table names in the schema are plural.
+          debugLogs: config.debugLogs ?? false, // Whether to enable debug logs.
+          supportsJSON: false, // Whether the database supports JSON. (Default: false)
+          supportsDates: true, // Whether the database supports dates. (Default: true)
+          supportsBooleans: true, // Whether the database supports booleans. (Default: true)
+          supportsNumericIds: true, // Whether the database supports auto-incrementing numeric IDs. (Default: true)
+        },
+        // ...
+      });
+    ```
+  </Step>
+
+  <Step>
+    ### Utwórz adapter \[#create-the-adapter]
+
+    W funkcji `adapter` piszesz kod, który komunikuje się z twoją bazą danych.
+
+    ```ts
+    // ...
+    export const myAdapter = (config: CustomAdapterConfig = {}) =>
+      createAdapterFactory({
+        config: {
+          // ...
+        },
+        adapter: ({}) => {
+          return {
+            create: async ({ data, model, select }) => {
+              // ...
+            },
+            update: async ({ model, where, update }) => {
+              // ...
+            },
+            updateMany: async ({ model, where, update }) => {
+              // ...
+            },
+            delete: async ({ model, where }) => {
+              // ...
+            },
+            // ...
+          };
+        },
+      });
+    ```
+
+    <Callout>
+      Dowiedz się więcej o [adapterach bazy danych](/docs/concepts/database#adapters).
+    </Callout>
+  </Step>
+</Steps>
+
+## Adapter \[#adapter]
+
+W funkcji `adapter` piszesz kod, który komunikuje się z twoją bazą danych.
+
+Zajrzyj też do obiektu `options` w [sekcji konfiguracji](#config), jeśli jeszcze go nie znasz, bo może się przydać w twoim adapterze.
+
+Zanim przejdziemy do funkcji adaptera, omówmy parametry, które masz do dyspozycji.
+
+* `options`: opcje Entro Auth.
+* `schema`: schemat z instancji Entro Auth użytkownika.
+* `debugLog`: funkcja do zapisywania logów debugowania.
+* `getModelName`: funkcja zwracająca przekształconą nazwę modelu dla bazy danych.
+* `getFieldName`: funkcja zwracająca przekształconą nazwę pola dla bazy danych.
+* `getDefaultModelName`: funkcja zwracająca domyślną nazwę modelu ze schematu.
+* `getDefaultFieldName`: funkcja zwracająca domyślną nazwę pola ze schematu.
+* `getFieldAttributes`: funkcja zwracająca atrybuty pola dla danego modelu i pola.
+* `transformInput`: funkcja przekształcająca dane wejściowe przed zapisaniem w bazie danych.
+* `transformOutput`: funkcja przekształcająca dane wyjściowe po odczytaniu z bazy danych.
+* `transformWhereClause`: funkcja przekształcająca klauzule where w zapytaniach do bazy danych.
+
+```ts title="Example"
+adapter: ({
+  options,
+  schema,
+  debugLog,
+  getModelName,
+  getFieldName,
+  getDefaultModelName,
+  getDefaultFieldName,
+  getFieldAttributes,
+  transformInput,
+  transformOutput,
+  transformWhereClause,
+}) => {
+  return {
+    // ...
+  };
+};
+```
+
+### Metody adaptera \[#adapter-methods]
+
+* `model` to nazwa modelu lub tabeli używana w operacjach na bazie danych.
+* `modelKey` to klucz modelu w schemacie Entro Auth.
+* Pola, których brakuje w zwracanych przez ciebie danych, uzupełniamy automatycznie na podstawie konfiguracji `schema` użytkownika.
+* Parametr `select` w metodach służy wyłącznie do wydajniejszego pobierania danych z bazy. Nie musisz pilnować, aby zwracać tylko to, co wskazuje parametr `select`, bo zajmujemy się tym za ciebie.
+
+Gdy adapter potrzebuje metadanych schematu, ustal klucz raz i używaj go z funkcjami pomocniczymi, takimi jak `getFieldName`:
+
+```ts
+const resolvedModelKey = modelKey ?? getDefaultModelName(model);
+const fieldName = getFieldName({ model: resolvedModelKey, field: "email" });
+```
+
+### Metoda `create` \[#create-method]
+
+Metoda `create` tworzy nowy rekord w bazie danych.
+
+<Callout>
+  Do metody `create` można przekazać parametr `forceAllowId`, który pozwala podać `id` w obiekcie `data`.
+  `forceAllowId` obsługujemy wewnętrznie, więc nie musisz się nim zajmować.
+</Callout>
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, do której zostaną wstawione nowe dane.
+* `data`: dane do wstawienia do bazy danych.
+* `select`: tablica pól, które mają zostać zwrócone z bazy danych.
+
+**Zwraca** `Promise<T>`: rekord wstawiony do bazy danych.
+
+```ts title="Example"
+create: async ({ model, data, select }) => {
+  // Example of inserting data into the database.
+  return await db.insert(model).values(data);
+};
+```
+
+### Metoda `update` \[#update-method]
+
+Metoda `update` aktualizuje rekord w bazie danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, w której rekord zostanie zaktualizowany.
+* `where`: klauzula `where`, według której rekord zostanie zaktualizowany.
+* `update`: dane, którymi rekord zostanie zaktualizowany.
+
+**Zwraca** `Promise<T | null>`: zaktualizowany wiersz albo `null`, jeśli żaden wiersz nie pasował. Przy wielu klauzulach `where` niektóre adaptery nie mogą go zwrócić.
+
+```ts title="Example"
+update: async ({ model, where, update }) => {
+  // Example of updating data in the database.
+  return await db.update(model).set(update).where(where);
+};
+```
+
+### Metoda `updateMany` \[#updatemany-method]
+
+Metoda `updateMany` aktualizuje wiele rekordów w bazie danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, w której rekordy zostaną zaktualizowane.
+* `where`: klauzula `where`, według której rekordy zostaną zaktualizowane.
+* `update`: dane, którymi rekordy zostaną zaktualizowane.
+
+**Zwraca** `Promise<number>`: liczbę zaktualizowanych rekordów.
+
+```ts title="Example"
+updateMany: async ({ model, where, update }) => {
+  // Example of updating multiple records in the database.
+  return await db.update(model).set(update).where(where);
+};
+```
+
+### Metoda `delete` \[#delete-method]
+
+Metoda `delete` usuwa rekord z bazy danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, z której rekord zostanie usunięty.
+* `where`: klauzula `where`, według której rekord zostanie usunięty.
+
+**Zwraca** `Promise<void>`: nic.
+
+```ts title="Example"
+delete: async ({ model, where }) => {
+  // Example of deleting a record from the database.
+  await db.delete(model).where(where);
+}
+```
+
+### Metoda `deleteMany` \[#deletemany-method]
+
+Metoda `deleteMany` usuwa wiele rekordów z bazy danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, z której rekordy zostaną usunięte.
+* `where`: klauzula `where`, według której rekordy zostaną usunięte.
+
+**Zwraca** `Promise<number>`: liczbę usuniętych rekordów.
+
+```ts title="Example"
+deleteMany: async ({ model, where }) => {
+  // Example of deleting multiple records from the database.
+  return await db.delete(model).where(where);
+};
+```
+
+### Metoda `consumeOne` \[#consumeone-method]
+
+Metoda `consumeOne` atomowo usuwa jeden pasujący rekord i go zwraca, dzięki czemu dwa równoczesne żądania nie mogą zużyć tego samego wiersza. Korzystają z niej jednorazowe dane uwierzytelniające, takie jak jednorazowe wyzwania (challenge) weryfikacyjne.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, z której zostanie zużyty rekord.
+* `where`: klauzula `where`, według której zostanie dopasowany pojedynczy rekord.
+
+**Zwraca** `Promise<T | null>`: zużyty rekord albo `null`, jeśli żaden wiersz nie pasował (także wtedy, gdy inne żądanie zużyło go wcześniej). Implementacja może usunąć najwyżej jeden pasujący wiersz.
+
+```ts title="Example"
+consumeOne: async ({ model, where }) => {
+  // Single DELETE ... RETURNING is atomic, so only one caller gets the row.
+  const [row] = await db.delete(model).where(where).returning();
+  return row ?? null;
+};
+```
+
+<Callout type="warn">
+  Metoda `consumeOne` jest opcjonalna. Bez niej Entro Auth używa warunkowego usuwania i zwraca rekord tylko wtedy, gdy usunięto dokładnie jeden wiersz.
+</Callout>
+
+### Metoda `incrementOne` \[#incrementone-method]
+
+Metoda `incrementOne` atomowo aktualizuje jeden pasujący rekord, stosując przyrosty liczbowe i opcjonalne wartości do ustawienia, a następnie zwraca zaktualizowany wiersz. Korzystają z niej chronione liczniki, takie jak limity żądań (rate limit), limity wykorzystania (quota) i przejścia stanu, w których wygrywa tylko jedno żądanie.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli do zaktualizowania.
+* `where`: klauzula `where`, która musi nadal pasować, aby przyrost został zastosowany.
+* `increment`: przyrosty liczbowe do zastosowania, np. `{ count: 1 }` lub `{ remaining: -1 }`.
+* `set`: opcjonalne pola do ustawienia w tej samej atomowej operacji. `undefined` pozostawia pole bez zmian, a `null` je czyści.
+
+**Zwraca** `Promise<T | null>`: zaktualizowany rekord albo `null`, jeśli żaden wiersz nie pasował. Implementacja może zaktualizować najwyżej jeden pasujący wiersz.
+
+```ts title="Example"
+incrementOne: async ({ model, where, increment, set }) => {
+  const [row] = await db
+    .update(model)
+    .set({
+      ...set,
+      count: sql`${model.count} + ${increment.count ?? 0}`,
+    })
+    .where(where)
+    .returning();
+  return row ?? null;
+};
+```
+
+<Callout type="warn">
+  Metoda `incrementOne` jest opcjonalna. Bez niej Entro Auth używa warunkowych aktualizacji z ograniczoną liczbą ponowień. Gdy ponowienia się wyczerpią, operacja rzuca błąd, a przyrost nie zostaje zapisany. Dla liczników, o które konkuruje wiele żądań naraz, oraz dla zabezpieczeń, takich jak limity nieudanych prób, używaj natywnych inkrementacji.
+</Callout>
+
+Rozwiązania zastępcze (fallbacki) korzystają z metod CRUD twojego adaptera. Potrzebują kompletnych, stabilnych migawek wierszy ze zmapowanymi ID, atomowych zapisów warunkowych i dokładnej liczby zmienionych wierszy. Porównania z null muszą też dopasowywać brakujące pola dopuszczające null.
+
+Liczniki w fallbacku muszą być skończonymi liczbami, a wartości null lub brakujące zaczynają od zera. Używaj metod natywnych dla liczników `bigint`, predykatów OR na wartościach strukturalnych oraz wartości zwracanych generowanych przez wyzwalacze (trigger). Pola, których fallback inkrementacji nie aktualizuje, odzwierciedlają stan z początkowego odczytu.
+
+### Metoda `findOne` \[#findone-method]
+
+Metoda `findOne` wyszukuje pojedynczy rekord w bazie danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, w której rekord zostanie wyszukany.
+* `where`: klauzula `where`, według której rekord zostanie wyszukany.
+* `select`: klauzula `select` określająca zwracane pola.
+* `join`: opcjonalna konfiguracja złączenia (join) do pobrania powiązanych rekordów w jednym zapytaniu.
+
+**Zwraca** `Promise<T | null>`: pasujący rekord albo `null`, jeśli niczego nie znaleziono.
+
+```ts title="Example"
+findOne: async ({ model, where, select, join }) => {
+  // Example of finding a single record in the database.
+  return await db.select().from(model).where(where).limit(1);
+};
+```
+
+### Metoda `findMany` \[#findmany-method]
+
+Metoda `findMany` wyszukuje wiele rekordów w bazie danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, w której rekordy zostaną wyszukane.
+* `where`: klauzula `where`, według której rekordy zostaną wyszukane.
+* `limit`: maksymalna liczba zwracanych rekordów.
+* `select`: klauzula `select` określająca zwracane pola.
+* `sortBy`: klauzula `sortBy`, według której rekordy zostaną posortowane.
+* `offset`: przesunięcie (offset) zwracanych rekordów.
+* `join`: opcjonalna konfiguracja złączenia (join) do pobrania powiązanych rekordów w jednym zapytaniu.
+
+**Zwraca** `Promise<T[]>`: tablicę pasujących rekordów.
+
+```ts title="Example"
+findMany: async ({ model, where, limit, select, sortBy, offset, join }) => {
+  // Example of finding multiple records in the database.
+  return await db
+    .select()
+    .from(model)
+    .where(where)
+    .limit(limit)
+    .offset(offset)
+    .orderBy(sortBy);
+};
+```
+
+### Metoda `count` \[#count-method]
+
+Metoda `count` zlicza rekordy w bazie danych.
+
+parametry:
+
+* `model`: nazwa modelu/tabeli, w której rekordy zostaną zliczone.
+* `where`: klauzula `where`, według której rekordy zostaną zliczone.
+
+**Zwraca** `Promise<number>`: liczbę zliczonych rekordów.
+
+```ts title="Example"
+count: async ({ model, where }) => {
+  // Example of counting the number of records in the database.
+  return await db.select().from(model).where(where).count();
+};
+```
+
+### `options` (opcjonalnie) \[#options-optional]
+
+Obiekt `options` służy do przekazania konfiguracji, którą otrzymujesz w opcjach swojego adaptera.
+
+```ts title="Example"
+const myAdapter = (config: CustomAdapterConfig) =>
+  createAdapterFactory({
+    config: {
+      // ...
+    },
+    adapter: ({ options }) => {
+      return {
+        options: config,
+      };
+    },
+  });
+```
+
+### `createSchema` (opcjonalnie) \[#createschema-optional]
+
+Metoda `createSchema` pozwala [CLI Entro Auth](/docs/concepts/cli) [wygenerować](/docs/concepts/cli/#generate) schemat bazy danych.
+
+parametry:
+
+* `tables`: tabele ze schematu instancji Entro Auth użytkownika, które mają zostać wygenerowane do pliku schematu.
+* `file`: plik, który użytkownik mógł przekazać do polecenia `generate` jako docelową ścieżkę pliku schematu.
+
+```ts title="Example"
+createSchema: async ({ file, tables }) => {
+  // ... Custom logic to create a schema for the database.
+};
+```
+
+## Przetestuj adapter \[#test-your-adapter]
+
+Pakiet `@entro314labs/entro-auth-test-utils` udostępnia zestaw testów, za pomocą którego przetestujesz swój adapter. Wymaga on używania `vitest`.
+
+Najpierw zainstaluj narzędzia testowe:
+
+```bash
+npm install -D @entro314labs/entro-auth-test-utils
+```
+
+Następnie utwórz plik testowy, używając `testAdapter` i `createTestSuite`:
+
+```ts title="my-adapter.test.ts"
+import { testAdapter, createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
+import { myAdapter } from "./my-adapter";
+
+const normalTestSuite = createTestSuite("Normal", ({ test, adapter }) => [
+  test("should create and find a user", async () => {
+    // Write your adapter tests here using the adapter instance
+  }),
+]);
+
+const { execute } = await testAdapter({
+  adapter: (options) => {
+    return myAdapter(/* your adapter config */);
+  },
+  runMigrations: async (options) => {
+    // Run your database migrations here
+  },
+  tests: [
+    normalTestSuite(),
+  ],
+  async onFinish() {
+    // Optional: cleanup after all tests (e.g., delete a DB file)
+  },
+});
+
+execute();
+```
+
+Funkcja `testAdapter` obsługuje za ciebie cykl życia testów, w tym uruchamianie migracji przed testami i czyszczenie wszystkich tabel po ich zakończeniu.
+
+<Callout type="info">
+  W v1.4 testy adapterów korzystały z `runAdapterTest` i `runNumberIdAdapterTest` z `@entro314labs/entro-auth/adapters/test`. Ten eksport został usunięty w v1.5. Zamiast niego używaj `@entro314labs/entro-auth-test-utils/adapter`.
+</Callout>
+
+## Konfiguracja \[#config]
+
+Obiekt `config` służy do przekazania Entro Auth informacji o adapterze.
+
+**Zdecydowanie zalecamy** przeczytanie każdej z poniższych opcji, bo pomoże ci to zrozumieć, jak poprawnie skonfigurować adapter.
+
+### Wymagana konfiguracja \[#required-config]
+
+### `adapterId` \[#adapterid]
+
+Unikalny identyfikator adaptera.
+
+### `adapterName` \[#adaptername]
+
+Nazwa adaptera.
+
+### Opcjonalna konfiguracja \[#optional-config]
+
+### `supportsNumericIds` \[#supportsnumericids]
+
+Czy baza danych obsługuje liczbowe ID. Jeśli ta opcja ma wartość `false`, a konfiguracja użytkownika włącza `useNumberId`, rzucimy błąd.
+
+### `supportsUUIDs` \[#supportsuuids]
+
+Czy baza danych potrafi natywnie generować UUID. Domyślnie `false`. Ustaw `true`, jeśli twoja baza danych sama generuje UUID.
+
+### `supportsJSON` \[#supportsjson]
+
+Czy baza danych obsługuje JSON. Jeśli baza danych nie obsługuje JSON, dane JSON zapisujemy jako `string`. Przy odczycie bezpiecznie parsujemy ten `string` z powrotem do obiektu JSON.
+
+### `supportsDates` \[#supportsdates]
+
+Czy baza danych obsługuje daty. Jeśli baza danych nie obsługuje dat, datę zapisujemy jako `string` (ciąg w formacie ISO). Przy odczycie bezpiecznie parsujemy ten `string` z powrotem do obiektu `Date`.
+
+### `supportsBooleans` \[#supportsbooleans]
+
+Czy baza danych obsługuje wartości logiczne (boolean). Jeśli baza danych ich nie obsługuje, wartość logiczną zapisujemy jako `0` lub `1`. Przy odczycie bezpiecznie zamieniamy `0` lub `1` z powrotem na wartość logiczną.
+
+### `supportsArrays` \[#supportsarrays]
+
+Czy baza danych obsługuje tablice. Domyślnie `false`: wtedy pola tablicowe (`string[]`, `number[]`) są zapisywane jako zserializowany `string` i przy odczycie bezpiecznie parsowane z powrotem. Ustaw `true`, jeśli twoja baza danych natywnie obsługuje kolumny tablicowe.
+
+### `usePlural` \[#useplural]
+
+Czy nazwy tabel w schemacie są w liczbie mnogiej. Zwykle określa to użytkownik i przekazuje przez opcje twojego adaptera. Jeśli nie zamierzasz pozwalać użytkownikowi na zmianę nazw tabel, możesz pominąć tę opcję albo ustawić ją na `false`.
+
+```ts title="Example"
+const adapter = myAdapter({
+  // This value then gets passed into the `usePlural`
+  // option in the createAdapterFactory `config` object.
+  usePlural: true,
+});
+```
+
+### `transaction` \[#transaction]
+
+Czy adapter obsługuje transakcje. Przy `false` operacje są wykonywane sekwencyjnie; w przeciwnym razie przekaż funkcję, która wykonuje callback z `TransactionAdapter`.
+
+Przy `false` zapis zostaje zachowany, nawet gdy późniejszy krok tego samego żądania się nie powiedzie, dlatego Entro Auth i tak uruchamia [hooki bazy danych](/docs/concepts/database#database-hooks) `after` tego zapisu oraz czyszczenie pamięci pomocniczej, zanim zwróci błąd.
+
+<Callout type="warn">
+  Jeśli twoja baza danych nie obsługuje transakcji, obsługa błędów i wycofywanie
+  zmian nie będą tak niezawodne. Dla lepszej integralności danych zalecamy bazę
+  danych, która obsługuje transakcje.
+</Callout>
+
+### `debugLogs` \[#debuglogs]
+
+Włącza logi debugowania adaptera. Możesz przekazać wartość logiczną albo obiekt z następującymi kluczami: `create`, `update`, `updateMany`, `findOne`, `findMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`.
+Dla każdego klucza ustawionego na `true` logi debugowania zostaną włączone dla danej metody.
+
+```ts title="Example"
+// Will log debug logs for all methods.
+const adapter = myAdapter({
+  debugLogs: true,
+});
+```
+
+```ts title="Example"
+// Will only log debug logs for the `create` and `update` methods.
+const adapter = myAdapter({
+  debugLogs: {
+    create: true,
+    update: true,
+  },
+});
+```
+
+### `disableIdGeneration` \[#disableidgeneration]
+
+Czy wyłączyć generowanie ID. Jeśli ta opcja ma wartość `true`, opcja `generateId` użytkownika zostanie zignorowana.
+
+### `customIdGenerator` \[#customidgenerator]
+
+Jeśli twoja baza danych obsługuje tylko określony, własny sposób generowania ID, możesz za pomocą tej opcji generować własne ID.
+
+### `mapKeysTransformInput` \[#mapkeystransforminput]
+
+Jeśli twoja baza danych w danej sytuacji używa innej nazwy klucza, możesz za pomocą tej opcji mapować klucze. Przydaje się to w bazach danych, które w danej sytuacji oczekują innej nazwy klucza.
+Na przykład MongoDB używa `_id`, a Entro Auth używa `id`.
+
+Każdy klucz w zwracanym obiekcie oznacza stary klucz do zastąpienia.
+Wartość oznacza nowy klucz.
+
+Może to być obiekt częściowy, który przekształca tylko niektóre klucze.
+
+```ts title="Example"
+mapKeysTransformInput: {
+  id: "_id", // We want to replace `id` to `_id` to save into MongoDB
+},
+```
+
+### `mapKeysTransformOutput` \[#mapkeystransformoutput]
+
+Jeśli twoja baza danych w danej sytuacji używa innej nazwy klucza, możesz za pomocą tej opcji mapować klucze. Przydaje się to w bazach danych, które w danej sytuacji używają innej nazwy klucza.
+Na przykład MongoDB używa `_id`, a Entro Auth używa `id`.
+
+Każdy klucz w zwracanym obiekcie oznacza stary klucz do zastąpienia.
+Wartość oznacza nowy klucz.
+
+Może to być obiekt częściowy, który przekształca tylko niektóre klucze.
+
+```ts title="Example"
+mapKeysTransformOutput: {
+  _id: "id", // We want to replace `_id` (from MongoDB) to `id` (for Entro Auth)
+},
+```
+
+### `customTransformInput` \[#customtransforminput]
+
+Jeśli musisz przekształcić dane wejściowe, zanim zostaną zapisane w bazie danych, możesz użyć do tego tej opcji.
+
+<Callout type="warn">
+  Jeśli używasz `supportsJSON`, `supportsDates` lub `supportsBooleans`,
+  te przekształcenia zostaną zastosowane przed wywołaniem twojej funkcji
+  `customTransformInput`.
+</Callout>
+
+Funkcja `customTransformInput` otrzymuje następujące argumenty:
+
+* `data`: dane do przekształcenia.
+* `field`: przekształcane pole.
+* `fieldAttributes`: atrybuty przekształcanego pola.
+* `action`: akcja wywołana z adaptera (`create` lub `update`).
+* `model`: przekształcany model.
+* `schema`: przekształcany schemat.
+* `options`: opcje Entro Auth.
+
+Funkcja `customTransformInput` jest wywoływana dla każdego klucza w obiekcie danych danej akcji.
+
+```ts title="Example"
+customTransformInput: ({ field, data }) => {
+  if (field === "id") {
+    return "123"; // Force the ID to be "123"
+  }
+
+  return data;
+};
+```
+
+### `customTransformOutput` \[#customtransformoutput]
+
+Jeśli musisz przekształcić dane wyjściowe, zanim zostaną zwrócone użytkownikowi, możesz użyć do tego tej opcji. Funkcja `customTransformOutput` służy do przekształcania danych wyjściowych.
+Podobnie jak funkcja `customTransformInput` jest wywoływana dla każdego klucza w obiekcie danych danej akcji, ale dopiero po odczytaniu danych z bazy danych.
+
+```ts title="Example"
+customTransformOutput: ({ field, data }) => {
+  if (field === "name") {
+    return "Bob"; // Force the name to be "Bob"
+  }
+
+  return data;
+};
+```
+
+```ts
+const some_data = await adapter.create({
+  model: "user",
+  data: {
+    name: "John",
+  },
+});
+
+// The name will be "Bob"
+console.log(some_data.name);
+```
+
+### `disableTransformInput` \[#disabletransforminput]
+
+Czy wyłączyć przekształcanie danych wejściowych. Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz wszystkie przekształcenia.
+
+<Callout type="warn">
+  Wyłączenie przekształcania danych wejściowych może zepsuć ważne funkcje adaptera, takie jak generowanie ID, konwersja wartości logicznych, dat i JSON oraz mapowanie kluczy.
+</Callout>
+
+### `disableTransformOutput` \[#disabletransformoutput]
+
+Czy wyłączyć przekształcanie danych wyjściowych. Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz wszystkie przekształcenia.
+
+<Callout type="warn">
+  Wyłączenie przekształcania danych wyjściowych może zepsuć ważne funkcje adaptera, takie jak parsowanie wartości logicznych, dat i JSON oraz mapowanie kluczy.
+</Callout>
+
+### `disableTransformJoin` \[#disabletransformjoin]
+
+Czy wyłączyć przekształcanie złączeń (join). Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz złączenia.
+
+<Callout type="warn">
+  Wyłączenie przekształcania złączeń może zepsuć działanie złączeń.
+</Callout>

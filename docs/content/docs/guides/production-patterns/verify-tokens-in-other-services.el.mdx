@@ -1,0 +1,119 @@
+---
+title: Επαλήθευση συνεδριών σε άλλες υπηρεσίες
+description: Επιτρέψτε σε ένα API σε άλλη διεργασία ή γλώσσα να εμπιστεύεται ποιος είναι συνδεδεμένος, με τα tokens και το σύνολο κλειδιών του plugin JWT.
+---
+
+## Το πρόβλημα \[#the-problem]
+
+Ένα API που τρέχει χωριστά από τον διακομιστή auth, σε άλλον host ή σε άλλη γλώσσα, δεν λαμβάνει το cookie της συνεδρίας, και αν ρωτά τον διακομιστή auth για κάθε αίτημα, πληρώνει κάθε φορά ένα επιπλέον αίτημα (round trip). Το [plugin JWT](/docs/plugins/jwt) υπογράφει ένα βραχύβιο token για τον συνδεδεμένο χρήστη. Το API ελέγχει την υπογραφή του token με τα δημόσια κλειδιά του διακομιστή auth και δεν χρειάζεται κοινό μυστικό γι' αυτό.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+* Τα δεδομένα σας προέρχονται από μια ξεχωριστή υπηρεσία: ένα backend σε Python, Go ή άλλη γλώσσα, ή ένα API σε TypeScript σε άλλον host.
+* Η υπηρεσία διατηρεί τις δικές της συνεδρίες και θέλει να ανταλλάξει το token με μία από αυτές.
+
+Δεν χρειάζεται όταν ο κώδικας τρέχει στην ίδια διεργασία με τον διακομιστή auth. Εκεί διαβάστε τη συνεδρία με το `auth.api.getSession({ headers })` ή ελέγξτε ένα token με το `auth.api.verifyJWT`.
+
+## Ρύθμιση \[#setup]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin JWT \[#add-the-jwt-plugin]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+      baseURL: "https://auth.example.com",
+      plugins: [
+        jwt({
+          jwt: {
+            expirationTime: "5m",
+            definePayload: ({ user, session }) => ({
+              email: user.email,
+              email_verified: user.emailVerified,
+              sid: session.id,
+            }),
+          },
+          // only if nothing reads the set-auth-jwt header of /get-session
+          disableSettingJwtHeader: true,
+        }),
+      ],
+    });
+    ```
+
+    * Το `sub` είναι το id του χρήστη, εκτός αν ορίσετε το `getSubject`.
+    * Τα `iss` και `aud` είναι το `baseURL`, εκτός αν ορίσετε τα `issuer` και `audience`.
+    * Χωρίς το `definePayload`, ολόκληρο το αντικείμενο του χρήστη μπαίνει στο token. Ονομάστε τα claims που διαβάζει η υπηρεσία σας.
+    * Τα κλειδιά είναι EdDSA (Ed25519) από προεπιλογή. Αν η βιβλιοθήκη με την οποία επαληθεύει η υπηρεσία σας δεν δέχεται αυτόν τον αλγόριθμο, επιλέξτε άλλον με το `jwks.keyPairConfig`, για παράδειγμα `{ alg: "RS256" }`. Δείτε την ενότητα [Αλγόριθμος του ζεύγους κλειδιών](/docs/plugins/jwt#algorithm-of-the-key-pair).
+  </Step>
+
+  <Step>
+    ### Αποστολή του token από τον client \[#send-the-token-from-the-client]
+
+    Το `getJwt` κρατά ένα token μέχρι λίγο πριν λήξει, οπότε μια σελίδα που καλεί το API πολλές φορές ρωτά τον διακομιστή auth μία φορά:
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { jwtClient } from "@entro314labs/entro-auth/client/plugins";
+
+    export const authClient = createAuthClient({
+      plugins: [jwtClient()],
+    });
+    ```
+
+    ```ts
+    const token = await authClient.getJwt();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    ```
+
+    Το `getJwt` επιστρέφει `null` όταν κανείς δεν είναι συνδεδεμένος και πετά σφάλμα όταν δεν μπορεί να ρωτήσει τον διακομιστή. Καλέστε το `authClient.forgetJwt()` όταν το API σας απορρίπτει ένα token. Στο TanStack Start, το [πακέτο ενσωμάτωσης](/docs/integrations/tanstack#a-session-token-for-another-api) κρατά ένα token για το render στον διακομιστή και για τον browser.
+  </Step>
+
+  <Step>
+    ### Επαλήθευση στην υπηρεσία \[#verify-in-the-service]
+
+    Υπάρχουν δύο τρόποι να πάρετε τα δημόσια κλειδιά.
+
+    **Μέσω HTTP.** Ο διακομιστής auth τα δημοσιεύει στο `/api/auth/jwks` (ή στη διαδρομή που ορίζεται με το `jwks.jwksPath`). Αποθηκεύστε το σύνολο κλειδιών (key set) στην cache και ανακτήστε το ξανά όταν ένα token αναφέρει ένα `kid` που δεν έχετε. Με το `jose`:
+
+    ```ts
+    import { createRemoteJWKSet, jwtVerify } from "jose";
+
+    const JWKS = createRemoteJWKSet(new URL("https://auth.example.com/api/auth/jwks"));
+
+    export async function verify(token: string) {
+      const { payload } = await jwtVerify(token, JWKS, {
+        issuer: "https://auth.example.com",
+        audience: "https://auth.example.com",
+      });
+      return payload; // payload.sub is the user id
+    }
+    ```
+
+    Σε άλλη γλώσσα, χρησιμοποιήστε μια βιβλιοθήκη JOSE που διαβάζει ένα σύνολο JWK από URL, και ελέγξτε την υπογραφή, το `exp`, το `iss` και το `aud`.
+
+    **Από κοινή βάση δεδομένων.** Μια υπηρεσία που ήδη συνδέεται στη βάση δεδομένων του διακομιστή auth μπορεί να διαβάσει αντί γι' αυτό τον πίνακα `jwks`: το `publicKey` περιέχει το δημόσιο JWK ως κείμενο JSON, με το `alg` δίπλα του. Η στήλη `privateKey` είναι κρυπτογραφημένη, εκτός αν έχει οριστεί το `disablePrivateKeyEncryption`, και η υπηρεσία δεν τη χρειάζεται. Δείτε το [σχήμα του πίνακα](/docs/plugins/jwt#jwks).
+  </Step>
+</Steps>
+
+## Παγίδες \[#pitfalls]
+
+* **Ο εκδότης (issuer) είναι το `baseURL` μέχρι τον τελευταίο χαρακτήρα.** Τα `https://example.com` και `https://example.com/` είναι δύο διαφορετικοί εκδότες. Μια υπηρεσία ρυθμισμένη με την άλλη μορφή απορρίπτει κάθε token. Ο διακομιστής auth καταγράφει μια προειδοποίηση με τις δύο τιμές όταν απορρίπτει ένα token λόγω του εκδότη ή του audience του.
+* **Ένα token ζει περισσότερο από τη συνεδρία του.** Η αποσύνδεση ή η ανάκληση μιας συνεδρίας δεν παίρνει πίσω ένα token που έχει ήδη εκδοθεί· παραμένει έγκυρο μέχρι το `exp`. Κρατήστε σύντομο το `expirationTime`. Μια υπηρεσία που πρέπει να σταματήσει αμέσως όταν διαγράφεται ένας λογαριασμός ελέγχει ότι ο χρήστης υπάρχει ακόμη, με βάση το `sub`. Μια υπηρεσία που ανταλλάσσει το token με δική της συνεδρία μπορεί να ειδοποιείται όταν τελειώνει μια συνεδρία ή διαγράφεται ένας λογαριασμός με τα [Account Events](/docs/plugins/account-events). Δείτε την ενότητα [Τι δεν σας λέει ένα token](/docs/plugins/jwt#what-a-token-does-not-tell-you).
+* **Το `verifyJWT` πετά σφάλμα όταν δεν μπορεί να διαβάσει τα κλειδιά.** Το `payload` είναι `null` μόνο για ένα token που ελέγχθηκε και απορρίφθηκε. Χειριστείτε ένα σφάλμα που πετάχτηκε ως διακοπή λειτουργίας της υπηρεσίας σας (503), όχι ως 401, αλλιώς μια μη προσβάσιμη βάση δεδομένων αποσυνδέει όλους.
+* **Η κεφαλίδα `set-auth-jwt` κοστίζει μία ανάγνωση κλειδιού σε κάθε `/get-session`.** Απενεργοποιήστε τη με `disableSettingJwtHeader: true`, εκτός αν κάτι τη διαβάζει.
+* **Με το plugin OAuth provider ή MCP**, απενεργοποιήστε το `/token` και την κεφαλίδα όπως περιγράφεται στην ενότητα [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode), ώστε ένα token συνεδρίας να μην μπορεί να περάσει για access token.
+* **Αντιγράφετε μόνο τα claims που φέρει το token.** Μια υπηρεσία που συμπληρώνει ένα όνομα που λείπει από τη διεύθυνση email και το γράφει σε κάθε σύνδεση αντικαθιστά το όνομα που όρισε ο χρήστης. Όποια πλευρά κρατά το προφίλ, κρατά και το όνομα.
+* **Περιμένετε πολλά πρώτα αιτήματα ταυτόχρονα.** Μια υπηρεσία που δημιουργεί τη δική της γραμμή για έναν νέο λογαριασμό στο πρώτο αίτημα βλέπει μια σελίδα να στέλνει τα ερωτήματά της μαζί. Εισαγάγετε τη γραμμή αν λείπει (insert-or-nothing) και μετά διαβάστε τη, αντί για μια απλή εισαγωγή που αποτυγχάνει για όλα τα αιτήματα εκτός από ένα.
+* **Δύο συνεδρίες, δύο αποσυνδέσεις.** Όταν η υπηρεσία κρατά δική της συνεδρία, τερματίστε πρώτα τη συνεδρία της υπηρεσίας και μετά του διακομιστή auth. Αν τερματίσετε πρώτα του διακομιστή auth, η αποσύνδεση της υπηρεσίας μένει χωρίς συνεδρία για να την εξουσιοδοτήσει. Ενημερώστε τον κώδικα που ανταλλάσσει tokens με συνεδρίες της υπηρεσίας ότι μια αποσύνδεση βρίσκεται σε εξέλιξη, ώστε να μην ανοίξει νέα στο μεταξύ.
+* **Μετάβαση από άλλον πάροχο: κάντε πρώτα deploy τον εκδότη.** Βάλτε σε λειτουργία τον διακομιστή auth με το σύνολο κλειδιών του και ελέγξτε τον μόνο του (το σύνολο κλειδιών, τα claims ενός token), όσο η υπηρεσία εμπιστεύεται ακόμη τον παλιό πάροχο. Αλλάξτε την υπηρεσία μετά, ώστε όσοι είναι ήδη συνδεδεμένοι να συνεχίσουν να δουλεύουν κανονικά κατά τη μετάβαση.
+
+## Αναφορά \[#reference]
+
+* [Plugin JWT](/docs/plugins/jwt): επιλογές, εναλλαγή κλειδιών, απομακρυσμένη υπογραφή
+* [Account Events](/docs/plugins/account-events): `session.ended` και `user.deleted` για μια άλλη υπηρεσία
+* [Plugin Bearer](/docs/plugins/bearer): Bearer tokens αντί για cookies, για clients και APIs που δεν μπορούν να χρησιμοποιήσουν cookies
