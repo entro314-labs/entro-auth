@@ -1,0 +1,736 @@
+---
+icon: guidesAuth0MigrationGuide
+sidebarTitle: "Przewodnik migracji z Auth0"
+title: Migracja z Auth0 do Entro Auth
+description: Przewodnik krok po kroku po przejściu z Auth0 na Entro Auth.
+---
+
+Ten przewodnik prowadzi przez kolejne kroki migracji projektu z Auth0 do Entro Auth, w tym logowania e-mailem i hasłem z właściwym hashowaniem, kont społecznościowych i zewnętrznych, uwierzytelniania dwuskładnikowego i innych.
+
+<Callout type="warn">
+  Ta migracja unieważni wszystkie aktywne sesje. Gdy wtyczka [Organization](/docs/plugins/organization) jest włączona, skrypt spróbuje też w miarę możliwości zmigrować organizacje Auth0 (Organizations), ich członków i role poszczególnych członków. Zaproszenia i konfiguracja włączonych połączeń (connections) nie są migrowane; skonfiguruj je ponownie ręcznie w Entro Auth.
+</Callout>
+
+## Zanim zaczniesz \[#before-you-begin]
+
+Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na początek wykonaj kroki z [przewodnika instalacji](/docs/installation).
+
+<Steps>
+  <Step>
+    ### Połącz się z bazą danych \[#connect-to-your-database]
+
+    Aby zmigrować użytkowników i konta, musisz połączyć się z bazą danych. Możesz użyć dowolnej bazy danych, ale w tym przykładzie użyjemy PostgreSQL.
+
+    ```package-install
+    npm install pg
+    ```
+
+    Następnie połącz się z bazą danych za pomocą poniższego kodu.
+
+    ```ts title="auth.ts"
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Włącz logowanie e-mailem i hasłem (opcjonalnie) \[#enable-email-and-password-optional]
+
+    Włącz logowanie e-mailem i hasłem w konfiguracji auth i zaimplementuj własną logikę wysyłania e-maili weryfikacyjnych, e-maili do resetowania hasła itp.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { // [!code highlight]
+            enabled: true, // [!code highlight]
+        }, // [!code highlight]
+        emailVerification: {
+          sendVerificationEmail: async({ user, url })=>{
+            // implement your logic here to send email verification
+          }
+        },
+    })
+    ```
+
+    Więcej opcji konfiguracji znajdziesz na stronie [E-mail i hasło](/docs/authentication/email-password).
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawców społecznościowych (opcjonalnie) \[#setup-social-providers-optional]
+
+    Dodaj do konfiguracji auth dostawców społecznościowych, których masz włączonych w projekcie Auth0.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+        },
+        socialProviders: { // [!code highlight]
+            google: { // [!code highlight]
+                clientId: process.env.GOOGLE_CLIENT_ID, // [!code highlight]
+                clientSecret: process.env.GOOGLE_CLIENT_SECRET, // [!code highlight]
+            }, // [!code highlight]
+            github: { // [!code highlight]
+                clientId: process.env.GITHUB_CLIENT_ID, // [!code highlight]
+                clientSecret: process.env.GITHUB_CLIENT_SECRET, // [!code highlight]
+            } // [!code highlight]
+        } // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczki (opcjonalnie) \[#add-plugins-optional]
+
+    W zależności od potrzeb możesz dodać do konfiguracji auth następujące wtyczki.
+
+    Wtyczka [Admin](/docs/plugins/admin) pozwala zarządzać użytkownikami, podszywaniem się pod użytkowników (impersonation) oraz rolami i uprawnieniami na poziomie aplikacji.
+
+    Wtyczka [Two Factor](/docs/plugins/2fa) pozwala dodać do aplikacji uwierzytelnianie dwuskładnikowe.
+
+    Wtyczka [Username](/docs/plugins/username) pozwala dodać do aplikacji uwierzytelnianie nazwą użytkownika.
+
+    ```ts title="auth.ts"
+    import { Pool } from "pg";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { admin, twoFactor, username } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+        database: new Pool({ 
+            connectionString: process.env.DATABASE_URL 
+        }),
+        emailAndPassword: { 
+            enabled: true,
+            password: {
+                verify: (data) => {
+                    // this for an edgecase that you might run in to on verifying the password
+                }
+            }
+        },
+        socialProviders: {
+            google: {
+                clientId: process.env.GOOGLE_CLIENT_ID!,
+                clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            },
+            github: {
+                clientId: process.env.GITHUB_CLIENT_ID!,
+                clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            }
+        },
+        plugins: [admin(), twoFactor(), username()], // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Wygeneruj schemat \[#generate-schema]
+
+    Jeśli używasz własnego adaptera bazy danych, wygeneruj schemat:
+
+    ```sh
+    npx @entro314labs/entro-auth-cli generate
+    ```
+
+    a jeśli używasz domyślnego adaptera, możesz użyć następującego polecenia:
+
+    ```sh
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+  </Step>
+
+  <Step>
+    ### Zainstaluj zależności \[#install-dependencies]
+
+    Zainstaluj zależności potrzebne do migracji:
+
+    ```bash
+    npm install auth0
+    ```
+  </Step>
+
+  <Step>
+    ### Utwórz skrypt migracji \[#create-the-migration-script]
+
+    Utwórz w folderze `scripts` nowy plik o nazwie `migrate-auth0.ts` i dodaj do niego następujący kod:
+
+    <Callout type="info">
+      Zamiast korzystać z Management API, możesz użyć funkcji hurtowego eksportu użytkowników w Auth0 i przekazać wyeksportowane dane JSON bezpośrednio do tablicy `auth0Users`. Przydaje się to zwłaszcza wtedy, gdy musisz zmigrować hashe haseł i pełne dane użytkowników, które nie są dostępne przez Management API.
+
+      **Ważne uwagi:**
+
+      * Eksport hashy haseł jest dostępny tylko dla użytkowników Auth0 Enterprise
+      * Użytkownicy planu darmowego nie mogą eksportować hashy haseł i muszą złożyć zgłoszenie do pomocy technicznej
+      * Szczegółowe informacje o hurtowym eksporcie użytkowników znajdziesz w [dokumentacji Auth0 Bulk User Export](https://auth0.com/docs/manage-users/user-migration/bulk-user-exports)
+      * Szczegóły eksportu hashy haseł opisuje strona [Exporting Password Hashes](https://auth0.com/docs/troubleshoot/customer-support/manage-subscriptions/export-data#user-passwords)
+      * Sekrety TOTP nie są dostępne przez Management API. Auth0 udostępnia je tylko na [zgłoszenie do pomocy technicznej](https://auth0.com/docs/manage-users/user-migration/export-password-hashes-and-mfa-secrets)
+
+      Przykład:
+
+      ```ts
+      // Replace this with your exported users JSON data
+      const auth0Users = [
+        {
+          "email": "helloworld@gmail.com",
+          "email_verified": false,
+          "name": "Hello world",
+          // Note: password_hash is only available for Enterprise users
+          "password_hash": "$2b$10$w4kfaZVjrcQ6ZOMiG.M8JeNvnVQkPKZV03pbDUHbxy9Ug0h/McDXi",
+          // ... other user data
+        }
+      ];
+      ```
+    </Callout>
+
+    ```ts title="scripts/migrate-auth0.ts"
+    import { ManagementClient } from 'auth0';
+    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+    import { auth } from '@/lib/auth';
+
+    const auth0Client = new ManagementClient({
+        domain: process.env.AUTH0_DOMAIN!,
+        clientId: process.env.AUTH0_CLIENT_ID!,
+        clientSecret: process.env.AUTH0_SECRET!,
+    });
+
+    function getAccountProviderId(identity: { provider: string }) {
+        return identity.provider === "auth0"
+            ? "credential"
+            : (identity.provider.split("-")[0] ?? identity.provider);
+    }
+
+    function safeDateConversion(timestamp?: string | number): Date {
+        if (!timestamp) return new Date();
+
+        const numericTimestamp = typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp;
+
+        const milliseconds = numericTimestamp < 1000000000000 ? numericTimestamp * 1000 : numericTimestamp;
+
+        const date = new Date(milliseconds);
+
+        if (isNaN(date.getTime())) {
+            console.warn(`Invalid timestamp: ${timestamp}, falling back to current date`);
+            return new Date();
+        }
+
+        // Check for unreasonable dates (before 2000 or after 2100)
+        const year = date.getFullYear();
+        if (year < 2000 || year > 2100) {
+            console.warn(`Suspicious date year: ${year}, falling back to current date`);
+            return new Date();
+        }
+
+        return date;
+    }
+
+    // Helper function to generate backup codes for 2FA
+    async function generateBackupCodes(key: string | SecretConfig) {
+        const backupCodes = Array.from({ length: 10 })
+            .fill(null)
+            .map(() => generateRandomString(10, "a-z", "0-9", "A-Z"))
+            .map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
+
+        const encCodes = await symmetricEncrypt({
+            data: JSON.stringify(backupCodes),
+            key: key,
+        });
+        return encCodes;
+    }
+
+    function mapAuth0RoleToEntroAuthRole(auth0Roles: string[]) {
+        if (typeof auth0Roles === 'string') return auth0Roles;
+        if (Array.isArray(auth0Roles)) return auth0Roles.join(',');
+    }
+    // helper function to migrate password from auth0 to entro auth for custom hashes and algs
+    async function migratePassword(auth0User: any) {
+        if (auth0User.password_hash) {
+            if (auth0User.password_hash.startsWith('$2a$') || auth0User.password_hash.startsWith('$2b$')) {
+                return auth0User.password_hash;
+            }
+        }
+
+        if (auth0User.custom_password_hash) {
+            const customHash = auth0User.custom_password_hash;
+
+            if (customHash.algorithm === 'bcrypt') {
+                const hash = customHash.hash.value;
+                if (hash.startsWith('$2a$') || hash.startsWith('$2b$')) {
+                    return hash;
+                }
+            }
+
+            return JSON.stringify({
+                algorithm: customHash.algorithm,
+                hash: {
+                    value: customHash.hash.value,
+                    encoding: customHash.hash.encoding || 'utf8',
+                    ...(customHash.hash.digest && { digest: customHash.hash.digest }),
+                    ...(customHash.hash.key && {
+                        key: {
+                            value: customHash.hash.key.value,
+                            encoding: customHash.hash.key.encoding || 'utf8'
+                        }
+                    })
+                },
+                ...(customHash.salt && {
+                    salt: {
+                        value: customHash.salt.value,
+                        encoding: customHash.salt.encoding || 'utf8',
+                        position: customHash.salt.position || 'prefix'
+                    }
+                }),
+                ...(customHash.password && {
+                    password: {
+                        encoding: customHash.password.encoding || 'utf8'
+                    }
+                }),
+                ...(customHash.algorithm === 'scrypt' && {
+                    keylen: customHash.keylen,
+                    cost: customHash.cost || 16384,
+                    blockSize: customHash.blockSize || 8,
+                    parallelization: customHash.parallelization || 1
+                })
+            });
+        }
+
+        return null;
+    }
+
+    async function migrateMFAFactors(auth0User: any, userId: string | undefined, ctx: any) {
+        if (!userId || !auth0User.mfa_factors || !Array.isArray(auth0User.mfa_factors)) {
+            return;
+        }
+
+        for (const factor of auth0User.mfa_factors) {
+            if (factor.totp && factor.totp.secret) {
+                await ctx.adapter.create({
+                    model: "twoFactor",
+                    data: {
+                        userId: userId,
+                        // TOTP secrets are Base32, so mark them for decoding
+                        secret: await symmetricEncrypt({
+                            key: ctx.secretConfig,
+                            data: `base32:${factor.totp.secret}`,
+                        }),
+                        backupCodes: await generateBackupCodes(ctx.secretConfig)
+                    }
+                });
+            }
+        }
+    }
+
+    async function migrateOAuthAccounts(auth0User: any, userId: string | undefined, ctx: any) {
+        if (!userId || !auth0User.identities || !Array.isArray(auth0User.identities)) {
+            return;
+        }
+
+        for (const identity of auth0User.identities) {
+            try {
+                const providerId = getAccountProviderId(identity);
+                const accountId = providerId === "credential"
+                    ? userId
+                    : identity.user_id;
+                await ctx.adapter.create({
+                    model: "account",
+                    data: {
+                        id: `${auth0User.user_id}|${identity.provider}|${identity.user_id}`,
+                        userId: userId,
+                        password: await migratePassword(auth0User),
+                        providerId: providerId || identity.provider,
+                        accountId,
+                        accessToken: identity.access_token,
+                        tokenType: identity.token_type,
+                        refreshToken: identity.refresh_token,
+                        accessTokenExpiresAt: identity.expires_in ? new Date(Date.now() + identity.expires_in * 1000) : undefined,
+                        // if you are enterprise user, you can get the refresh tokens or all the tokensets - auth0Client.users.federatedConnectionsTokensets.list(auth0User.user_id)
+                        refreshTokenExpiresAt: identity.refresh_token_expires_in ? new Date(Date.now() + identity.refresh_token_expires_in * 1000) : undefined,
+
+                        scope: identity.scope,
+                        idToken: identity.id_token,
+                        createdAt: safeDateConversion(auth0User.created_at),
+                        updatedAt: safeDateConversion(auth0User.updated_at)
+                    },
+                    forceAllowId: true
+                }).catch((error: Error) => {
+                    console.error(`Failed to create OAuth account for user ${userId} with provider ${providerId}:`, error);
+                    return ctx.adapter.create({
+                        // Try creating without optional fields if the first attempt failed
+                        model: "account",
+                        data: {
+                            id: `${auth0User.user_id}|${identity.provider}|${identity.user_id}`,
+                            userId: userId,
+                            password: await migratePassword(auth0User),
+                            providerId: providerId,
+                            accountId,
+                            accessToken: identity.access_token,
+                            tokenType: identity.token_type,
+                            refreshToken: identity.refresh_token,
+                            accessTokenExpiresAt: identity.expires_in ? new Date(Date.now() + identity.expires_in * 1000) : undefined,
+                            refreshTokenExpiresAt: identity.refresh_token_expires_in ? new Date(Date.now() + identity.refresh_token_expires_in * 1000) : undefined,
+                            scope: identity.scope,
+                            idToken: identity.id_token,
+                            createdAt: safeDateConversion(auth0User.created_at),
+                            updatedAt: safeDateConversion(auth0User.updated_at)
+                        },
+                        forceAllowId: true
+                    });
+                });
+
+                console.log(`Successfully migrated OAuth account for user ${userId} with provider ${providerId}`);
+            } catch (error) {
+                console.error(`Failed to migrate OAuth account for user ${userId}:`, error);
+            }
+        }
+    }
+
+    async function migrateOrganizations(ctx: any) {
+        try {
+            const organizations: any[] = [];
+            let orgPage = await auth0Client.organizations.list({ take: 50 });
+            organizations.push(...orgPage.data);
+            while (orgPage.hasNextPage()) {
+                orgPage = await orgPage.getNextPage();
+                organizations.push(...orgPage.data);
+            }
+
+            for (const org of organizations) {
+                try {
+                    await ctx.adapter.create({
+                        model: "organization",
+                        data: {
+                            id: org.id,
+                            name: org.display_name || org.id,
+                            slug: (org.display_name || org.id).toLowerCase().replace(/[^a-z0-9]/g, '-'),
+                            logo: org.branding?.logo_url,
+                            metadata: JSON.stringify(org.metadata || {}),
+                            createdAt: safeDateConversion(org.created_at),
+                        },
+                        forceAllowId: true
+                    });
+
+                    const members: any[] = [];
+                    let memberPage = await auth0Client.organizations.members.list(org.id, { take: 50 });
+                    members.push(...memberPage.data);
+                    while (memberPage.hasNextPage()) {
+                        memberPage = await memberPage.getNextPage();
+                        members.push(...memberPage.data);
+                    }
+
+                    for (const member of members) {
+                        try {
+                            const userRoles: any[] = [];
+                            let rolePage = await auth0Client.organizations.members.roles.list(
+                                org.id,
+                                member.user_id,
+                                { per_page: 50, page: 0 }
+                            );
+                            userRoles.push(...(rolePage.data || []));
+                            while (rolePage.hasNextPage()) {
+                                rolePage = await rolePage.getNextPage();
+                                userRoles.push(...(rolePage.data || []));
+                            }
+                            const role = mapAuth0RoleToEntroAuthRole(userRoles.map(r => r.name));
+                            await ctx.adapter.create({
+                                model: "member",
+                                data: {
+                                    id: `${org.id}|${member.user_id}`,
+                                    organizationId: org.id,
+                                    userId: member.user_id,
+                                    role: role,
+                                    createdAt: new Date()
+                                },
+                                forceAllowId: true
+                            });
+
+                            console.log(`Successfully migrated member ${member.user_id} for organization ${org.display_name || org.id}`);
+                        } catch (error) {
+                            console.error(`Failed to migrate member ${member.user_id} for organization ${org.display_name || org.id}:`, error);
+                        }
+                    }
+
+                    console.log(`Successfully migrated organization: ${org.display_name || org.id}`);
+                } catch (error) {
+                    console.error(`Failed to migrate organization ${org.display_name || org.id}:`, error);
+                }
+            }
+            console.log('Organization migration completed');
+        } catch (error) {
+            console.error('Failed to migrate organizations:', error);
+        }
+    }
+
+    async function migrateFromAuth0() {
+        try {
+            const ctx = await auth.$context;
+            const isAdminEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "admin");
+            const isUsernameEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "username");
+            const isTwoFactorEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "two-factor");
+            const isOrganizationEnabled = ctx.options?.plugins?.find(plugin => plugin.id === "organization");
+            const auth0Users: any[] = [];
+
+            try {
+                let userPage = await auth0Client.users.list({
+                    per_page: 100,
+                    page: 0,
+                    include_totals: true,
+                });
+                auth0Users.push(...userPage.data);
+                while (userPage.hasNextPage()) {
+                    userPage = await userPage.getNextPage();
+                    auth0Users.push(...userPage.data);
+                }
+            } catch (error) {
+                console.error('Error fetching users:', error);
+            }
+
+
+            console.log(`Found ${auth0Users.length} users to migrate`);
+
+            for (const auth0User of auth0Users) {
+                try {
+                    // Determine if this is a password-based or OAuth user
+                    const isOAuthUser = auth0User.identities?.some((identity: any) => identity.provider !== 'auth0');
+                    // Base user data that's common for both types
+                    const baseUserData = {
+                        id: auth0User.user_id,
+                        email: auth0User.email,
+                        emailVerified: auth0User.email_verified || false,
+                        name: auth0User.name || auth0User.nickname,
+                        image: auth0User.picture,
+                        createdAt: safeDateConversion(auth0User.created_at),
+                        updatedAt: safeDateConversion(auth0User.updated_at),
+                        ...(isAdminEnabled ? {
+                            banned: auth0User.blocked || false,
+                            role: mapAuth0RoleToEntroAuthRole(auth0User.roles || []),
+                        } : {}),
+
+                        ...(isUsernameEnabled ? {
+                            username: auth0User.username || auth0User.nickname,
+                        } : {}),
+
+                        ...(isTwoFactorEnabled ? {
+                            twoFactorEnabled: auth0User.mfa_factors?.some((factor: any) => factor.totp?.secret) ?? false,
+                        } : {}),
+
+                    };
+
+                    const createdUser = await ctx.adapter.create({
+                        model: "user",
+                        data: {
+                            ...baseUserData,
+                        },
+                        forceAllowId: true
+                    });
+
+                    if (!createdUser?.id) {
+                        throw new Error('Failed to create user');
+                    }
+
+
+                    await migrateOAuthAccounts(auth0User, createdUser.id, ctx)
+                    if (isTwoFactorEnabled) {
+                        await migrateMFAFactors(auth0User, createdUser.id, ctx)
+                    }
+                    console.log(`Successfully migrated user: ${auth0User.email}`);
+                } catch (error) {
+                    console.error(`Failed to migrate user ${auth0User.email}:`, error);
+                }
+            }
+            if (isOrganizationEnabled) {
+                await migrateOrganizations(ctx);
+            }
+            console.log('Migration completed successfully');
+        } catch (error) {
+            console.error('Migration failed:', error);
+            throw error;
+        }
+    }
+
+    migrateFromAuth0()
+        .then(() => {
+            console.log('Migration completed');
+            process.exit(0);
+        })
+        .catch((error) => {
+            console.error('Migration failed:', error);
+            process.exit(1);
+        }); 
+    ```
+
+    Zastąp zmienne środowiskowe Auth0 własnymi wartościami:
+
+    * `AUTH0_DOMAIN`
+    * `AUTH0_CLIENT_ID`
+    * `AUTH0_SECRET`
+  </Step>
+
+  <Step>
+    ### Uruchom migrację \[#run-the-migration]
+
+    Uruchom skrypt migracji:
+
+    ```sh
+    bun run scripts/migrate-auth0.ts # or use your preferred runtime
+    ```
+
+    <Callout type="warning">
+      Ważne kwestie:
+
+      1. Najpierw przetestuj migrację w środowisku deweloperskim
+      2. Monitoruj przebieg migracji pod kątem błędów
+      3. Zanim przejdziesz dalej, zweryfikuj zmigrowane dane w Entro Auth
+      4. Pozostaw Auth0 zainstalowane i skonfigurowane do czasu zakończenia migracji
+      5. Skrypt domyślnie obsługuje hashe haseł bcrypt. W przypadku własnych algorytmów hashowania haseł musisz zmodyfikować funkcję `migratePassword`
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Zmień algorytm hashowania haseł \[#change-password-hashing-algorithm]
+
+    Entro Auth domyślnie hashuje hasła algorytmem `scrypt`. Auth0 używa `bcrypt`, więc musisz skonfigurować Entro Auth tak, aby weryfikował hasła za pomocą bcrypt.
+
+    Najpierw zainstaluj bcrypt:
+
+    ```bash
+    npm install bcrypt
+    npm install -D @types/bcrypt
+    ```
+
+    Następnie zaktualizuj konfigurację auth:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import bcrypt from "bcrypt";
+
+    export const auth = entroAuth({
+       emailAndPassword: {
+           password: {
+               hash: async (password) => {
+                   return await bcrypt.hash(password, 10);
+               },
+               verify: async ({ hash, password }) => {
+                   return await bcrypt.compare(password, hash);
+               }
+           }
+       }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Zweryfikuj migrację \[#verify-the-migration]
+
+    Po uruchomieniu migracji sprawdź, czy:
+
+    1. Wszyscy użytkownicy zostali poprawnie zmigrowani
+    2. Połączenia z dostawcami społecznościowymi działają
+    3. Uwierzytelnianie hasłem działa
+    4. Ustawienia uwierzytelniania dwuskładnikowego zostały zachowane (jeśli jest włączone)
+    5. Role i uprawnienia użytkowników są poprawnie zmapowane
+  </Step>
+
+  <Step>
+    ### Zaktualizuj komponenty \[#update-your-components]
+
+    Dane są już zmigrowane, więc zaktualizuj komponenty, aby korzystały z Entro Auth. Oto przykład komponentu logowania:
+
+    ```tsx title="components/auth/sign-in.tsx"
+    import { authClient } from "@/lib/auth-client";
+
+    export const SignIn = () => {
+      const handleSignIn = async () => {
+        const { data, error } = await authClient.signIn.email({
+          email: "helloworld@gmail.com",
+          password: "helloworld",
+        });
+        
+        if (error) {
+          console.error(error);
+          return;
+        }
+        // Handle successful sign in
+      };
+
+      return (
+        <form onSubmit={handleSignIn}>
+          <button type="submit">Sign in</button>
+        </form>
+      );
+    };
+    ```
+  </Step>
+
+  <Step>
+    ### Zaktualizuj middleware \[#update-the-middleware]
+
+    Zastąp middleware Auth0 middleware Entro Auth:
+
+    ```ts title="middleware.ts"
+    import { NextRequest, NextResponse } from "next/server";
+    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+
+    export async function middleware(request: NextRequest) {
+      const sessionCookie = getSessionCookie(request);
+      const { pathname } = request.nextUrl;
+
+      if (sessionCookie && ["/login", "/signup"].includes(pathname)) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+
+      if (!sessionCookie && pathname.startsWith("/dashboard")) {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
+
+      return NextResponse.next();
+    }
+
+    export const config = {
+      matcher: ["/dashboard", "/login", "/signup"],
+    };
+    ```
+  </Step>
+
+  <Step>
+    ### Usuń zależności Auth0 \[#remove-auth0-dependencies]
+
+    Gdy upewnisz się, że wszystko działa poprawnie z Entro Auth, usuń Auth0:
+
+    ```bash
+    npm remove @auth0/auth0-react @auth0/auth0-spa-js @auth0/nextjs-auth0
+    ```
+  </Step>
+</Steps>
+
+## Dodatkowe kwestie \[#additional-considerations]
+
+### Migracja haseł \[#password-migration]
+
+Skrypt migracji domyślnie obsługuje hashe haseł bcrypt. Jeśli w Auth0 używasz własnych algorytmów hashowania haseł, zmodyfikuj funkcję `migratePassword` w skrypcie migracji, aby obsługiwała twój przypadek.
+
+### Mapowanie ról \[#role-mapping]
+
+Skrypt zawiera podstawową funkcję mapowania ról (`mapAuth0RoleToEntroAuthRole`). Dostosuj ją do swoich ról w Auth0 i wymagań dotyczących ról w Entro Auth.
+
+### Limity żądań \[#rate-limiting]
+
+Skrypt migracji korzysta z paginacji, aby obsłużyć dużą liczbę użytkowników. Dostosuj wartości `per_page` (paginacja z przesunięciem, offset) i `take` (paginacja z punktem kontrolnym, checkpoint) przekazywane do wywołań `list()` Auth0 do swoich potrzeb i limitów żądań (rate limits) Auth0.
+
+## Podsumowanie \[#wrapping-up]
+
+Gotowe! Udało ci się przeprowadzić migrację z Auth0 do Entro Auth.
+
+Entro Auth oferuje większą elastyczność i więcej funkcji. Zajrzyj do [dokumentacji](/docs), aby w pełni wykorzystać jego możliwości.
