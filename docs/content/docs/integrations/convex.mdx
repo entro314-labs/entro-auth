@@ -53,7 +53,7 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
   <Step>
     ## Set environment variables
 
-    Generate a secret for encryption and generating hashes. Use the command below if you have openssl installed, or use `npx @entro314labs/entro-auth-cli secret` to generate one.
+    Generate a secret for encryption and generating hashes. Use the command below if you have openssl installed, or use `npx @entro314labs/entro-auth-cli@latest secret` to generate one.
 
     ```package-install
     npx convex env set ENTRO_AUTH_SECRET=$(openssl rand -base64 32)
@@ -206,7 +206,7 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
     After configuring your Entro Auth instance, run the command below to generate `convex/entroAuth/schema.ts`.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
+    npx @entro314labs/entro-auth-cli@latest generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
     ```
 
     <Callout type="info">

@@ -9,7 +9,7 @@ Entro Auth ma wbudowany mechanizm ograniczania liczby żądań (rate limiter), k
 * Okno: 10 sekund
 * Maksymalna liczba żądań: 100 żądań
 
-<Callout type="warning">
+<Callout type="warn">
   Limit żądań nie obejmuje żądań wykonywanych po stronie serwera przez `auth.api`. Limity dotyczą tylko żądań wysyłanych przez klienta.
 </Callout>
 
@@ -63,7 +63,7 @@ Entro Auth zgodnie z tym, jak żądania docierają do twojego serwera:
 | Serwery proxy dopisują adresy do `X-Forwarded-For` | `trustedProxies` z adresami twoich serwerów proxy                        |
 | Klienci łączą się bezpośrednio                     | `ipAddressHeaders: []` albo nagłówek ustawiany przez kod twojego serwera |
 
-<Callout type="warning">
+<Callout type="warn">
   Jeśli używasz proxy, upewnij się, że klienci mogą dotrzeć do twojego serwera tylko
   przez nie.
 </Callout>

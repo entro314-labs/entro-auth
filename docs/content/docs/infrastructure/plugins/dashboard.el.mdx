@@ -89,7 +89,7 @@ user: {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Η ενεργοποίηση της παρακολούθησης δραστηριότητας απαιτεί migration της βάσης δεδομένων για το πεδίο χρήστη `lastActiveAt`. Εκτελέστε το migration πριν βασιστείτε στα δεδομένα δραστηριότητας.
 </Callout>
 
@@ -102,7 +102,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 ## Διαχειριζόμενος συγχρονισμός καταλόγων \[#managed-directory-sync]
 
 <Callout type="warn">
-  Αυτή η ενότητα χρειάζεται ένα plugin SCIM. Το Entro Auth δεν περιλαμβάνει τέτοιο plugin: το πακέτο `scim` αφαιρέθηκε από αυτό το fork και αυτό το αποθετήριο δεν έχει πακέτο `@entro314labs/entro-auth-scim`.
+  Αυτή η ενότητα χρειάζεται ένα plugin SCIM. Το Entro Auth δεν περιλαμβάνει τέτοιο plugin και αυτό το αποθετήριο δεν έχει πακέτο `@entro314labs/entro-auth-scim`.
 </Callout>
 
 Ο διαχειριζόμενος συγχρονισμός καταλόγων είναι το συμπλήρωμα, στην πλευρά του dashboard, των συνδέσεων που διαχειρίζεται το plugin SCIM. Χρησιμοποιήστε τον όταν κάθε οργανισμός (tenant) πρέπει να αποκτά σύνδεση καταλόγου από το dashboard, χωρίς να ορίζετε κάθε tenant στατικά στη ρύθμιση της εφαρμογής.

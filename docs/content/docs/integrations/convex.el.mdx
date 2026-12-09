@@ -53,7 +53,7 @@ description: Ενσωματώστε το Entro Auth στο Convex.
   <Step>
     ## Ορισμός μεταβλητών περιβάλλοντος \[#set-environment-variables]
 
-    Δημιουργήστε ένα μυστικό για κρυπτογράφηση και δημιουργία hashes. Χρησιμοποιήστε την παρακάτω εντολή αν έχετε εγκατεστημένο το openssl, ή το `npx @entro314labs/entro-auth-cli secret` για να δημιουργήσετε ένα.
+    Δημιουργήστε ένα μυστικό για κρυπτογράφηση και δημιουργία hashes. Χρησιμοποιήστε την παρακάτω εντολή αν έχετε εγκατεστημένο το openssl, ή το `npx @entro314labs/entro-auth-cli@latest secret` για να δημιουργήσετε ένα.
 
     ```package-install
     npx convex env set ENTRO_AUTH_SECRET=$(openssl rand -base64 32)
@@ -206,7 +206,7 @@ description: Ενσωματώστε το Entro Auth στο Convex.
     Αφού ρυθμίσετε το instance του Entro Auth, εκτελέστε την παρακάτω εντολή για να δημιουργήσετε το `convex/entroAuth/schema.ts`.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
+    npx @entro314labs/entro-auth-cli@latest generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
     ```
 
     <Callout type="info">

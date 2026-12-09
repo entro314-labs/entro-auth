@@ -42,13 +42,13 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -416,7 +416,7 @@ if (data) {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   The `jwksPath` configured on the client **MUST** match the server configuration. If they don't match, the client will not be able to fetch the JWKS.
 </Callout>
 
