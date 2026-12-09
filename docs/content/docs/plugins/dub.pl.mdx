@@ -1,0 +1,159 @@
+---
+icon: pluginsDub
+title: Dub
+description: Wtyczka Entro Auth do śledzenia leadów za pomocą linków Dub i łączenia kont przez OAuth
+---
+
+<Callout type="warn">
+  `@dub/better-auth` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+</Callout>
+
+[Dub](https://dub.co/) to nowoczesna platforma open source do zarządzania linkami dla przedsiębiorców, twórców i zespołów zajmujących się wzrostem.
+
+Ta wtyczka pozwala śledzić leady, gdy użytkownik rejestruje się przez link Dub. Dodaje też obsługę łączenia kont przez OAuth, dzięki czemu możesz budować integracje rozszerzające infrastrukturę Dub do zarządzania linkami.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    Najpierw zainstaluj wtyczkę:
+
+    ```package-install
+    @dub/better-auth
+    ```
+  </Step>
+
+  <Step>
+    ### Zainstaluj Dub SDK \[#install-the-dub-sdk]
+
+    Następnie zainstaluj Dub SDK na swoim serwerze:
+
+    ```package-install
+    dub
+    ```
+  </Step>
+
+  <Step>
+    ### Skonfiguruj wtyczkę \[#configure-the-plugin]
+
+    Dodaj wtyczkę do konfiguracji uwierzytelniania:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { dubAnalytics } from "@dub/better-auth"
+    import { dub } from "dub"
+
+    export const auth = entroAuth({
+        plugins: [
+            dubAnalytics({
+                dubClient: new Dub()
+            })
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Śledzenie leadów \[#lead-tracking]
+
+Domyślnie wtyczka śledzi zdarzenia rejestracji jako leady. Możesz to wyłączyć, ustawiając `disableLeadTracking` na `true`.
+
+```ts
+import { dubAnalytics } from "@dub/better-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { Dub } from "dub";
+
+const dub = new Dub();
+
+const entroAuth = entroAuth({
+  plugins: [
+    dubAnalytics({
+      dubClient: dub,
+      disableLeadTracking: true, // Disable lead tracking
+    }),
+  ],
+});
+```
+
+### Łączenie kont przez OAuth \[#oauth-linking]
+
+Wtyczka obsługuje OAuth przy łączeniu kont.
+
+Najpierw skonfiguruj aplikację OAuth w Dub. Dub obsługuje uwierzytelnianie OAuth 2.0, które jest zalecane, jeśli budujesz integracje rozszerzające funkcje Dub. [Dowiedz się więcej o OAuth](https://dub.co/docs/integrations/quickstart#integrating-via-oauth-2-0-recommended).
+
+Gdy masz już client ID i client secret, możesz skonfigurować wtyczkę.
+
+```ts
+dubAnalytics({
+  dubClient: dub,
+  oauth: {
+    clientId: "your-client-id",
+    clientSecret: "your-client-secret",
+  },
+});
+```
+
+Po stronie klienta użyj wtyczki `dubAnalyticsClient`.
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dubAnalyticsClient } from "@dub/better-auth/client";
+
+const authClient = createAuthClient({
+  plugins: [dubAnalyticsClient()],
+});
+```
+
+Aby połączyć konto z Dub, użyj `dub.link`.
+
+<APIMethod path="/dub/link" method="POST" requireSession>
+  ```ts
+  type dubLink = {
+    /**
+     * URL to redirect to after linking
+     * @clientOnly
+    */
+    callbackURL: string = "/dashboard"
+  }
+  ```
+</APIMethod>
+
+## Opcje \[#options]
+
+Do wtyczki możesz przekazać następujące opcje:
+
+### `dubClient` \[#dubclient]
+
+Instancja klienta Dub.
+
+### `disableLeadTracking` \[#disableleadtracking]
+
+Wyłącza śledzenie leadów dla zdarzeń rejestracji.
+
+### `leadEventName` \[#leadeventname]
+
+Nazwa zdarzenia dla leadów z rejestracji.
+
+### `customLeadTrack` \[#customleadtrack]
+
+Własna funkcja śledzenia leadów.
+
+### `oauth` \[#oauth]
+
+Konfiguracja OAuth dla Dub.
+
+### `oauth.clientId` \[#oauthclientid]
+
+Client ID dla OAuth w Dub.
+
+### `oauth.clientSecret` \[#oauthclientsecret]
+
+Client secret dla OAuth w Dub.
+
+### `oauth.pkce` \[#oauthpkce]
+
+Włącza PKCE dla OAuth w Dub.

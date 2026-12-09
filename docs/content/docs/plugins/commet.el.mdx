@@ -1,0 +1,306 @@
+---
+icon: pluginsCommet
+title: Commet
+description: Plugin του Entro Auth για χρεώσεις και συνδρομές με το Commet
+---
+
+<Callout type="warn">
+  Το `@commet/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+</Callout>
+
+Το [Commet](https://commet.co) είναι Merchant of Record που χειρίζεται συνδρομές, χρέωση βάσει χρήσης, έλεγχο πρόσβασης σε λειτουργίες (feature gating), φόρους και πληρωμές από όλο τον κόσμο. Αυτό το plugin ενσωματώνει το Commet στο Entro Auth και συνδέει το επίπεδο ελέγχου ταυτότητας με τη χρέωση και την πρόσβαση σε λειτουργίες, μέσω ενός συνόλου sub-plugins που συνδυάζονται μεταξύ τους.
+
+<Callout>
+  Αυτό το plugin συντηρείται από την ομάδα του Commet. Για bugs, προβλήματα ή αιτήματα νέων
+  λειτουργιών, επισκεφθείτε το [αποθετήριο GitHub του
+  Commet](https://github.com/commet-labs/commet).
+</Callout>
+
+## Λειτουργίες \[#features]
+
+* Αυτόματη δημιουργία πελάτη κατά την εγγραφή
+* Πύλη πελατών για διαχείριση χρέωσης με αυτοεξυπηρέτηση
+* Διαχείριση συνδρομών (λήψη, ακύρωση)
+* Έλεγχος πρόσβασης σε λειτουργίες (boolean, με μέτρηση χρήσης και βάσει θέσεων)
+* Παρακολούθηση χρήσης για χρέωση βάσει μέτρησης
+* Διαχείριση θέσεων (seats) για τιμολόγηση ανά χρήστη
+* Ασφαλής χειρισμός webhooks με επαλήθευση υπογραφής
+
+## Εγκατάσταση \[#installation]
+
+```package-install
+@entro314labs/entro-auth @commet/better-auth @commet/node
+```
+
+## Προετοιμασία \[#preparation]
+
+Πάρτε το κλειδί API σας από το [dashboard του Commet](https://commet.co) και προσθέστε το στο περιβάλλον σας.
+
+```bash title=".env"
+COMMET_API_KEY=ck_...
+```
+
+<Callout>
+  Χρησιμοποιήστε το κλειδί API του sandbox κατά την ανάπτυξη και το live κλειδί στην παραγωγή.
+  Το Commet καταλαβαίνει το περιβάλλον από το ίδιο το κλειδί, οπότε δεν υπάρχει ξεχωριστή
+  επιλογή για ρύθμιση.
+</Callout>
+
+### Διαμόρφωση του διακομιστή Entro Auth \[#configuring-entro-auth-server]
+
+Το plugin Commet συνοδεύεται από ένα σύνολο sub-plugins που προσθέτουν λειτουργίες στο stack σας. Προσθέστε μόνο όσα χρειάζεστε.
+
+* Portal: Ανακατεύθυνση των πελατών σε πύλη χρέωσης με αυτοεξυπηρέτηση
+* Subscriptions: Λήψη και ακύρωση της συνδρομής του πελάτη
+* Features: Έλεγχος πρόσβασης σε λειτουργίες για τον συνδεδεμένο χρήστη
+* Usage: Καταγραφή συμβάντων χρήσης για χρέωση βάσει μέτρησης
+* Seats: Διαχείριση αδειών βάσει θέσεων
+* Webhooks: Χειρισμός των webhooks του Commet με επαλήθευση υπογραφής
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import {
+  commet,
+  portal,
+  subscriptions,
+  features,
+  usage,
+  seats,
+} from "@commet/better-auth";
+import { Commet } from "@commet/node";
+
+const commetClient = new Commet({
+  apiKey: process.env.COMMET_API_KEY!,
+});
+
+export const auth = entroAuth({
+  // ... Entro Auth config
+  plugins: [
+    commet({
+      client: commetClient,
+      createCustomerOnSignUp: true,
+      use: [
+        portal({ returnUrl: "/dashboard" }),
+        subscriptions(),
+        features(),
+        usage(),
+        seats(),
+      ],
+    }),
+  ],
+});
+```
+
+### Διαμόρφωση του client του Entro Auth \[#configuring-entro-auth-client]
+
+Τον client του Entro Auth θα χρησιμοποιείτε για να αλληλεπιδράτε με τις λειτουργίες του Commet.
+
+```typescript title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { commetClient } from "@commet/better-auth/client";
+
+export const authClient = createAuthClient({
+  plugins: [commetClient()],
+});
+```
+
+## Επιλογές διαμόρφωσης \[#configuration-options]
+
+```typescript title="auth.ts"
+commet({
+  client: commetClient,
+  createCustomerOnSignUp: true,
+  getCustomerCreateParams: ({ user }) => ({
+    fullName: user.name,
+    metadata: { source: "signup" },
+  }),
+  use: [
+    // Commet sub-plugins
+  ],
+});
+```
+
+### Υποχρεωτικές επιλογές \[#required-options]
+
+* `client`: Instance του client του Commet SDK
+* `use`: Πίνακας με sub-plugins του Commet (τουλάχιστον ένα)
+
+### Προαιρετικές επιλογές \[#optional-options]
+
+* `createCustomerOnSignUp`: Αυτόματη δημιουργία πελάτη Commet όταν εγγράφεται ένας χρήστης
+* `getCustomerCreateParams`: Προσαρμοσμένη συνάρτηση που παρέχει επιπλέον παραμέτρους για τη δημιουργία του πελάτη (`fullName`, `domain`, `metadata`)
+
+### Πελάτες \[#customers]
+
+Όταν το `createCustomerOnSignUp` είναι ενεργοποιημένο, δημιουργείται αυτόματα ένας πελάτης Commet όταν εγγράφεται ένας νέος χρήστης. Ο πελάτης δημιουργείται με `id` ίσο με το ID του χρήστη στο Entro Auth, οπότε δεν χρειάζεστε καμία αντιστοίχιση ανάμεσα στους χρήστες σας και στους πελάτες του Commet.
+
+## Plugin Portal \[#portal-plugin]
+
+Ανακατευθύνει τους πελάτες στην πύλη πελατών του Commet για διαχείριση χρέωσης με αυτοεξυπηρέτηση.
+
+```typescript title="auth.ts"
+import { commet, portal } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [portal({ returnUrl: "/dashboard" })],
+});
+```
+
+Το plugin portal προσθέτει μια μέθοδο `portal` κάτω από το `authClient.customer`, η οποία ανακατευθύνει τον χρήστη στην πύλη πελατών του Commet.
+
+```typescript title="dashboard.ts"
+await authClient.customer.portal();
+```
+
+### Ρυθμίσεις \[#configuration]
+
+* `returnUrl`: URL στο οποίο επιστρέφει ο πελάτης όταν φύγει από την πύλη
+
+## Plugin Subscriptions \[#subscriptions-plugin]
+
+Λήψη και ακύρωση της συνδρομής του συνδεδεμένου χρήστη.
+
+```typescript title="auth.ts"
+import { commet, subscriptions } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [subscriptions()],
+});
+```
+
+```typescript title="dashboard.ts"
+// Get the current subscription
+const { data: subscription } = await authClient.subscription.get();
+
+// Cancel the subscription
+await authClient.subscription.cancel({
+  reason: "Too expensive",
+  immediate: false, // Cancel at the end of the billing period
+});
+```
+
+Η μέθοδος `cancel` δέχεται ένα προαιρετικό `reason` και μια σημαία `immediate`. Από προεπιλογή, η ακύρωση ισχύει στο τέλος της τρέχουσας περιόδου χρέωσης.
+
+## Plugin Features \[#features-plugin]
+
+Έλεγχος πρόσβασης σε λειτουργίες για τον συνδεδεμένο χρήστη. Υποστηρίζει λειτουργίες τύπου boolean, με μέτρηση χρήσης και βάσει θέσεων.
+
+```typescript title="auth.ts"
+import { commet, features } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [features()],
+});
+```
+
+```typescript title="dashboard.ts"
+// List all features
+const { data: features } = await authClient.features.list();
+
+// Get a specific feature
+const { data: feature } = await authClient.features.get("api_calls");
+
+// Check if a boolean feature is enabled
+const { data: check } = await authClient.features.check("sso");
+// { allowed: boolean }
+
+// Check if the user can use one more unit of a metered feature
+const { data: canUse } = await authClient.features.canUse("api_calls");
+// { allowed: boolean, willBeCharged: boolean }
+```
+
+## Plugin Usage \[#usage-plugin]
+
+Καταγραφή συμβάντων χρήσης για χρέωση βάσει μέτρησης.
+
+```typescript title="auth.ts"
+import { commet, usage } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [usage()],
+});
+```
+
+```typescript title="dashboard.ts"
+await authClient.usage.track({
+  feature: "api_calls",
+  value: 1,
+  idempotencyKey: "evt_123",
+  properties: { endpoint: "/api/generate" },
+});
+```
+
+Ο συνδεδεμένος χρήστης συσχετίζεται αυτόματα με το συμβάν. Το πεδίο `feature` αντιστοιχεί σε έναν κωδικό λειτουργίας (feature code) στο πακέτο σας στο Commet.
+
+## Plugin Seats \[#seats-plugin]
+
+Διαχείριση αδειών βάσει θέσεων για τον συνδεδεμένο χρήστη.
+
+```typescript title="auth.ts"
+import { commet, seats } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [seats()],
+});
+```
+
+```typescript title="dashboard.ts"
+// List all seat balances
+const { data: seatBalances } = await authClient.seats.list();
+
+// Add seats
+await authClient.seats.add({ featureCode: "member", count: 5 });
+
+// Remove seats
+await authClient.seats.remove({ featureCode: "member", count: 2 });
+
+// Set an exact count
+await authClient.seats.set({ featureCode: "admin", count: 3 });
+
+// Set multiple seat types at once
+await authClient.seats.setAll({ admin: 2, member: 10, viewer: 50 });
+```
+
+## Plugin Webhooks \[#webhooks-plugin]
+
+Χειρισμός των webhooks του Commet με επαλήθευση υπογραφής. Τα webhooks είναι προαιρετικά: μπορείτε πάντα να ζητήσετε την τρέχουσα κατάσταση μέσω των άλλων sub-plugins.
+
+```typescript title="auth.ts"
+import { commet, webhooks } from "@commet/better-auth";
+
+commet({
+  client: commetClient,
+  use: [
+    webhooks({
+      secret: process.env.COMMET_WEBHOOK_SECRET!,
+      onSubscriptionActivated: (payload) => {},
+      onSubscriptionCanceled: (payload) => {},
+      onPaymentReceived: (payload) => {},
+      onPayload: (payload) => {}, // Catch-all
+    }),
+  ],
+});
+```
+
+Ρυθμίστε στο dashboard του Commet ένα endpoint webhook που δείχνει στο `/api/auth/commet/webhooks` και προσθέστε το signing secret στο περιβάλλον σας.
+
+```bash title=".env"
+COMMET_WEBHOOK_SECRET=whsec_...
+```
+
+Το plugin υποστηρίζει handlers για όλα τα συμβάντα webhook του Commet:
+
+* `onPayload`: Handler για κάθε εισερχόμενο συμβάν (catch-all)
+* `onSubscriptionCreated`: Καλείται όταν δημιουργείται μια συνδρομή
+* `onSubscriptionActivated`: Καλείται όταν μια συνδρομή γίνεται ενεργή
+* `onSubscriptionCanceled`: Καλείται όταν ακυρώνεται μια συνδρομή
+* `onSubscriptionUpdated`: Καλείται όταν ενημερώνεται μια συνδρομή
+* `onSubscriptionPlanChanged`: Καλείται όταν μια συνδρομή αλλάζει πακέτο
+* `onPaymentReceived`: Καλείται όταν λαμβάνεται μια πληρωμή
+* `onPaymentFailed`: Καλείται όταν αποτυγχάνει μια πληρωμή
+* `onInvoiceCreated`: Καλείται όταν δημιουργείται ένα τιμολόγιο

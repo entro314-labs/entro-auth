@@ -1,0 +1,337 @@
+---
+icon: pluginsAutumn
+title: Autumn Billing
+description: Wtyczka Entro Auth dla Autumn Billing
+---
+
+import { HomeIcon } from "lucide-react";
+import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
+
+<Callout type="warn">
+  `autumn-js` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+</Callout>
+
+[Autumn](https://useautumn.com) to infrastruktura open source do obsługi planów cenowych SaaS. Działa pomiędzy twoją aplikacją a Stripe i pełni rolę bazy danych ze statusem subskrypcji twoich klientów, pomiarem zużycia oraz uprawnieniami do funkcji.
+
+<Callout>
+  Tę wtyczkę utrzymuje zespół Autumn. Błędy, problemy i prośby o nowe funkcje
+  zgłaszaj w [repozytorium Autumn na GitHubie](https://github.com/useautumn/autumn).
+</Callout>
+
+<Card href="https://discord.gg/STqxY92zuS" title="Uzyskaj pomoc na Discordzie Autumn">
+  Jesteśmy online i pomożemy ci z każdym pytaniem.
+</Card>
+
+## Funkcje \[#features]
+
+* Jedna funkcja do wszystkich przepływów płatności, subskrypcji i checkoutu
+* Webhooki nie są potrzebne: potrzebne dane pobierasz bezpośrednio z Autumn
+* Zarządza darmowymi i płatnymi planami twojej aplikacji
+* Śledzenie zużycia na potrzeby rozliczeń za użycie i limitów okresowych
+* Plany niestandardowe i zmiany cen w panelu Autumn
+
+<Steps>
+  <Step>
+    ### Załóż konto Autumn \[#setup-autumn-account]
+
+    Najpierw utwórz plany cenowe w [panelu](https://app.useautumn.com) Autumn. Określasz tam, do czego daje dostęp każdy plan i produkt oraz jak ma być rozliczany. W tym przykładzie obsługujemy plan darmowy i plan pro dla chatbota AI, które obejmują określoną liczbę wiadomości (`messages`) miesięcznie.
+  </Step>
+
+  <Step>
+    ### Zainstaluj SDK Autumn \[#install-autumn-sdk]
+
+    ```package-install
+    autumn-js
+    ```
+
+    <Callout>
+      Jeśli klient i serwer to u ciebie osobne części projektu, zainstaluj wtyczkę w obu.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj `AUTUMN_SECRET_KEY` do zmiennych środowiskowych \[#add-autumn_secret_key-to-your-environment-variables]
+
+    Znajdziesz go w panelu Autumn w sekcji „[Developer](https://app.useautumn.com/sandbox/onboarding)”.
+
+    ```bash title=".env"
+    AUTUMN_SECRET_KEY=am_sk_xxxxxxxxxx
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę Autumn do konfiguracji `auth` \[#add-the-autumn-plugin-to-your-auth-config]
+
+    <Tabs items={["User", "Organization", "User & Organization", "Custom"]}>
+      <Tab value="User">
+        ```ts title="auth.ts"
+        import { autumn } from "autumn-js/better-auth";
+
+        export const auth = entroAuth({
+          // ...
+          plugins: [autumn()],
+        });
+        ```
+      </Tab>
+
+      <Tab value="Organization">
+        ```ts title="auth.ts"
+        import { autumn } from "autumn-js/better-auth";
+        import { organization } from "@entro314labs/entro-auth/plugins";
+
+        export const auth = entroAuth({
+          // ...
+          plugins: [organization(), autumn({ customerScope: "organization" })],
+        });
+        ```
+      </Tab>
+
+      <Tab value="User & Organization">
+        ```ts title="auth.ts"
+        import { autumn } from "autumn-js/better-auth";
+        import { organization } from "@entro314labs/entro-auth/plugins";
+
+        export const auth = entroAuth({
+          // ...
+          plugins: [
+            organization(),
+            autumn({ customerScope: "user_and_organization" })
+          ],
+        });
+        ```
+      </Tab>
+
+      <Tab value="Custom">
+        ```ts title="auth.ts"
+        import { autumn } from "autumn-js/better-auth";
+        import { organization } from "@entro314labs/entro-auth/plugins";
+
+        export const auth = entroAuth({
+          // ...
+          plugins: [
+            organization(),
+            autumn({
+              identify: async ({ session, organization }) => {
+                return {
+                  customerId: "your_customer_id",
+                  customerData: {
+                    name: "Customer Name",
+                    email: "customer@gmail.com",
+                  },
+                };
+              },
+            }),
+          ],
+        });
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout>
+      Autumn automatycznie tworzy klientów przy rejestracji i przypisuje im wszystkie
+      utworzone przez ciebie plany domyślne (np. plan Free). Możesz wybrać, kto zostaje klientem: pojedynczy użytkownicy, organizacje, jedni i drudzy albo coś niestandardowego, na przykład przestrzenie robocze (workspaces).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj `<AutumnProvider />` \[#add-autumnprovider-]
+
+    W pliku layoutu opakuj aplikację komponentem AutumnProvider i ustaw `useBetterAuth` na true.
+
+    ```tsx title="app/layout.tsx"
+    import { AutumnProvider } from "autumn-js/react";
+
+    export default function RootLayout({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      return (
+        <html>
+          <body>
+            <AutumnProvider useBetterAuth={true}>
+              {children}
+            </AutumnProvider>
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Obsługa płatności \[#handle-payments]
+
+Wywołaj `attach`, aby przekierować klienta na stronę płatności Stripe, gdy chce kupić plan Pro.
+
+Jeśli jego metoda płatności jest już zapisana, zamiast tego otworzy się `AttachDialog`, w którym klient potwierdzi nową subskrypcję lub zakup, a komponent obsłuży płatność.
+
+<Callout type="warn">
+  {" "}
+
+  Upewnij się, że w [panelu
+  Autumn](https://app.useautumn.com/integrations/stripe) wkleiłeś swój [testowy klucz
+  tajny Stripe](https://dashboard.stripe.com/test/apikeys).
+</Callout>
+
+```tsx
+import { useCustomer, AttachDialog } from "autumn-js/react";
+
+export default function PurchaseButton() {
+  const { attach } = useCustomer();
+
+  return (
+    <button
+      onClick={async () => {
+        await attach({
+          productId: "pro",
+          dialog: AttachDialog,
+        });
+      }}
+    >
+      Upgrade to Pro
+    </button>
+  );
+}
+```
+
+Komponentu AttachDialog możesz użyć bezpośrednio z biblioteki `autumn-js/react`
+(jak w przykładzie powyżej) albo pobrać go jako [komponent shadcn/ui](https://docs.useautumn.com/quickstart/shadcn) i dostosować.
+
+### Integracja logiki cenowej \[#integrate-pricing-logic]
+
+Zintegruj logikę progów cenowych po stronie klienta i serwera za pomocą następujących funkcji:
+
+* `check` sprawdza, czy klient ma pozwolenie (`allowed`) na wysłanie wiadomości.
+* `track` rejestruje zdarzenie użycia w Autumn (zwykle po stronie serwera)
+* `customer` pozwala wyświetlić w interfejsie potrzebne dane rozliczeniowe (subskrypcje, salda funkcji)
+
+Po stronie serwera funkcje Autumn są dostępne przez obiekt `auth`.
+
+<Tabs items={["Client", "Server"]}>
+  <Tab value="Client">
+    ```jsx
+    import { useCustomer } from "autumn-js/react";
+
+    export default function SendChatMessage() {
+      const { customer, allowed, refetch } = useCustomer();
+
+      return (
+        <>
+          <button
+            onClick={async () => {
+              if (allowed({ featureId: "messages" })) {
+                //... send chatbot message server-side, then
+                await refetch(); // refetch customer usage data
+                alert(
+                  "Remaining messages: " + customer?.features.messages?.balance
+                );
+              } else {
+                alert("You're out of messages");
+              }
+            }}
+          >
+            Send Message
+          </button>
+        </>
+      );
+    }
+    ```
+  </Tab>
+
+  <Tab value="Server">
+    ```typescript Server
+    import { auth } from "@/lib/auth";
+
+    // check on the backend if the customer can send a message
+    const { allowed } = await auth.api.check({
+      headers: await headers(), // pass the request headers
+      body: {
+        featureId: "messages",
+      },
+    });
+
+    // server-side function to send the message
+
+    // then track the usage
+    await auth.api.track({
+      headers: await headers(),
+      body: {
+        featureId: "messages",
+        value: 2,
+      },
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### Dodatkowe funkcje \[#additional-functions]
+
+#### openBillingPortal() \[#openbillingportal]
+
+Otwiera portal rozliczeniowy, w którym klient może zmienić metodę płatności lub anulować plan.
+
+```tsx
+import { useCustomer } from "autumn-js/react";
+
+export default function BillingSettings() {
+  const { openBillingPortal } = useCustomer();
+
+  return (
+    <button
+      onClick={async () => {
+        await openBillingPortal({
+          returnUrl: "/settings/billing",
+        });
+      }}
+    >
+      Manage Billing
+    </button>
+  );
+}
+```
+
+#### cancel() \[#cancel]
+
+Anuluje produkt lub subskrypcję.
+
+```tsx
+import { useCustomer } from "autumn-js/react";
+
+export default function CancelSubscription() {
+  const { cancel } = useCustomer();
+
+  return (
+    <button
+      onClick={async () => {
+        await cancel({ productId: "pro" });
+      }}
+    >
+      Cancel Subscription
+    </button>
+  );
+}
+```
+
+#### Pobieranie historii faktur \[#get-invoice-history]
+
+Przekaż do `useCustomer` parametr `expand`, aby pobrać dodatkowe informacje. Możesz rozwinąć `invoices`, `trials_used`, `payment_method` lub `rewards`.
+
+```tsx
+import { useCustomer } from "autumn-js/react";
+
+export default function CustomerProfile() {
+  const { customer } = useCustomer({ expand: ["invoices"] });
+
+  return (
+    <div>
+      <h2>Customer Profile</h2>
+      <p>Name: {customer?.name}</p>
+      <p>Email: {customer?.email}</p>
+      <p>Balance: {customer?.features.chat_messages?.balance}</p>
+    </div>
+  );
+}
+```

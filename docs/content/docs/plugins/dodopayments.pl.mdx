@@ -1,0 +1,215 @@
+---
+icon: pluginsDodoPayments
+title: Dodo Payments
+description: Wtyczka Entro Auth dla Dodo Payments
+---
+
+<Callout type="warn">
+  `@dodopayments/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+</Callout>
+
+[Dodo Payments](https://dodopayments.com) to globalna platforma typu Merchant of Record, która pozwala firmom AI, SaaS i cyfrowym sprzedawać w ponad 150 krajach bez zajmowania się podatkami, oszustwami i zgodnością z przepisami. Jedno przyjazne dla programistów API obsługuje płatności (checkout), rozliczenia i wypłaty, więc możesz wystartować na całym świecie w kilka minut.
+
+<Callout>
+  Tę wtyczkę utrzymuje zespół Dodo Payments. Błędy, problemy i prośby o nowe funkcje
+  zgłaszaj w [repozytorium Dodo Payments na GitHubie](https://github.com/dodopayments/dodo-adapters).
+</Callout>
+
+<Card href="https://discord.gg/bYqAp4ayYh" title="Uzyskaj pomoc na Discordzie Dodo Payments">
+  Masz pytania? Nasz zespół jest dostępny na Discordzie i chętnie pomoże w każdej chwili.
+</Card>
+
+## Funkcje \[#features]
+
+* Automatyczne tworzenie klienta przy rejestracji
+* Bezpieczne typowo przepływy checkout z mapowaniem produktów na slugi
+* Samoobsługowy portal klienta
+* Przetwarzanie zdarzeń webhooków w czasie rzeczywistym z weryfikacją podpisu
+
+<Card href="https://app.dodopayments.com" title="Zacznij korzystać z Dodo Payments">
+  Do korzystania z tej integracji potrzebujesz konta Dodo Payments i kluczy API.
+</Card>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step title="Zainstaluj zależności">
+    Uruchom następujące polecenie w katalogu głównym projektu:
+
+    ```bash
+    npm install @dodopayments/better-auth dodopayments @entro314labs/entro-auth zod
+    ```
+  </Step>
+
+  <Step title="Skonfiguruj zmienne środowiskowe">
+    Dodaj je do pliku `.env`:
+
+    ```txt
+    DODO_PAYMENTS_API_KEY=your_api_key_here
+    DODO_PAYMENTS_WEBHOOK_SECRET=your_webhook_secret_here
+    ```
+  </Step>
+
+  <Step title="Skonfiguruj integrację po stronie serwera">
+    Utwórz lub zaktualizuj plik `src/lib/auth.ts`:
+
+    ```typescript
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import {
+      dodopayments,
+      checkout,
+      portal,
+      webhooks,
+    } from "@dodopayments/better-auth";
+    import DodoPayments from "dodopayments";
+
+    export const dodoPayments = new DodoPayments({
+      bearerToken: process.env.DODO_PAYMENTS_API_KEY!,
+      environment: "test_mode"
+    });
+
+    export const auth = entroAuth({
+      plugins: [
+        dodopayments({
+          client: dodoPayments,
+          createCustomerOnSignUp: true,
+          use: [
+            checkout({
+              products: [
+                {
+                  productId: "pdt_xxxxxxxxxxxxxxxxxxxxx",
+                  slug: "premium-plan",
+                },
+              ],
+              successUrl: "/dashboard/success",
+              authenticatedUsersOnly: true,
+            }),
+            portal(),
+            webhooks({
+              webhookKey: process.env.DODO_PAYMENTS_WEBHOOK_SECRET!,
+              onPayload: async (payload) => {
+                console.log("Received webhook:", payload.event_type);
+              },
+            }),
+          ],
+        }),
+      ],
+    });
+    ```
+
+    <Card>
+      Na produkcji ustaw `environment` na `live_mode`.
+    </Card>
+  </Step>
+
+  <Step title="Skonfiguruj integrację po stronie klienta">
+    Utwórz lub zaktualizuj plik `src/lib/auth-client.ts`:
+
+    ```typescript
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { dodopaymentsClient } from "@dodopayments/better-auth";
+
+    export const authClient = createAuthClient({
+      baseURL: process.env.ENTRO_AUTH_URL || "http://localhost:3000",
+      plugins: [dodopaymentsClient()],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Tworzenie sesji checkout \[#creating-a-checkout-session]
+
+```typescript
+const { data: checkoutSession, error } =
+  await authClient.dodopayments.checkoutSession({
+  slug: "premium-plan",
+});
+
+if (checkoutSession) {
+  window.location.href = checkoutSession.url;
+}
+```
+
+<Callout type="warn">
+  `authClient.dodopayments.checkout()` jest przestarzałe. W nowych integracjach używaj
+  `authClient.dodopayments.checkoutSession()`.
+</Callout>
+
+### Dostęp do portalu klienta \[#accessing-the-customer-portal]
+
+```typescript
+const { data: customerPortal, error } = await authClient.dodopayments.customer.portal();
+if (customerPortal && customerPortal.redirect) {
+  window.location.href = customerPortal.url;
+}
+```
+
+### Pobieranie danych klienta \[#listing-customer-data]
+
+```typescript
+// Get subscriptions
+const { data: subscriptions, error } =
+  await authClient.dodopayments.customer.subscriptions.list({
+    query: {
+      limit: 10,
+      page: 1,
+      active: true,
+    },
+  });
+
+// Get payment history
+const { data: payments, error } = await authClient.dodopayments.customer.payments.list({
+  query: {
+    limit: 10,
+    page: 1,
+    status: "succeeded",
+  },
+});
+```
+
+### Webhooki \[#webhooks]
+
+<Card>
+  Wtyczka webhooks przetwarza w czasie rzeczywistym zdarzenia płatności z Dodo Payments z bezpieczną weryfikacją podpisu. Domyślny endpoint to `/api/auth/dodopayments/webhooks`.
+</Card>
+
+<Steps>
+  <Step title="Wygeneruj i ustaw sekret webhooka">
+    Wygeneruj w panelu Dodo Payments sekret webhooka dla adresu URL swojego endpointu (np. `https://your-domain.com/api/auth/dodopayments/webhooks`) i ustaw go w pliku .env:
+
+    ```txt
+    DODO_PAYMENTS_WEBHOOK_SECRET=your_webhook_secret_here
+    ```
+  </Step>
+
+  <Step title="Obsłuż zdarzenia webhooków">
+    Przykładowy handler:
+
+    ```typescript
+    webhooks({
+      webhookKey: process.env.DODO_PAYMENTS_WEBHOOK_SECRET!,
+      onPayload: async (payload) => {
+        console.log("Received webhook:", payload.event_type);
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Opcje konfiguracji \[#configuration-reference]
+
+### Opcje wtyczki \[#plugin-options]
+
+* **client** (wymagane): instancja klienta DodoPayments
+* **createCustomerOnSignUp** (opcjonalne): automatycznie tworzy klienta, gdy użytkownik się rejestruje
+* **use** (wymagane): tablica wtyczek do włączenia (checkout, portal, webhooks)
+
+### Opcje wtyczki checkout \[#checkout-plugin-options]
+
+* **products**: tablica produktów albo asynchroniczna funkcja, która je zwraca
+* **successUrl**: adres URL, na który następuje przekierowanie po udanej płatności
+* **authenticatedUsersOnly**: wymaga uwierzytelnienia użytkownika (domyślnie: false)
+
+Jeśli napotkasz problemy, sposoby ich rozwiązania znajdziesz w [dokumentacji Dodo Payments](https://docs.dodopayments.com).

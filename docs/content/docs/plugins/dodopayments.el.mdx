@@ -1,0 +1,215 @@
+---
+icon: pluginsDodoPayments
+title: Dodo Payments
+description: Plugin του Entro Auth για το Dodo Payments
+---
+
+<Callout type="warn">
+  Το `@dodopayments/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+</Callout>
+
+Το [Dodo Payments](https://dodopayments.com) είναι μια παγκόσμια πλατφόρμα Merchant of Record που επιτρέπει σε επιχειρήσεις AI, SaaS και ψηφιακών προϊόντων να πωλούν σε περισσότερες από 150 χώρες χωρίς να ασχολούνται με φόρους, απάτες ή κανονιστική συμμόρφωση. Ένα ενιαίο API, φιλικό προς τους προγραμματιστές, τροφοδοτεί το checkout, τη χρέωση και τις εκταμιεύσεις, ώστε να μπορείτε να ξεκινήσετε παγκοσμίως μέσα σε λίγα λεπτά.
+
+<Callout>
+  Αυτό το plugin συντηρείται από την ομάδα του Dodo Payments. Για bugs, προβλήματα ή αιτήματα νέων λειτουργιών,
+  επισκεφθείτε το [αποθετήριο GitHub του Dodo Payments](https://github.com/dodopayments/dodo-adapters).
+</Callout>
+
+<Card href="https://discord.gg/bYqAp4ayYh" title="Λάβετε υποστήριξη στο Discord του Dodo Payments">
+  Έχετε ερωτήσεις; Η ομάδα μας είναι διαθέσιμη στο Discord για να σας βοηθήσει ανά πάσα στιγμή.
+</Card>
+
+## Λειτουργίες \[#features]
+
+* Αυτόματη δημιουργία πελάτη κατά την εγγραφή
+* Ροές checkout με ασφάλεια τύπων και αντιστοίχιση slug προϊόντων
+* Πύλη πελατών με αυτοεξυπηρέτηση
+* Επεξεργασία συμβάντων webhook σε πραγματικό χρόνο με επαλήθευση υπογραφής
+
+<Card href="https://app.dodopayments.com" title="Ξεκινήστε με το Dodo Payments">
+  Για να χρησιμοποιήσετε αυτή την ενσωμάτωση χρειάζεστε λογαριασμό Dodo Payments και κλειδιά API.
+</Card>
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step title="Εγκαταστήστε τις εξαρτήσεις">
+    Εκτελέστε την παρακάτω εντολή στη ρίζα του project σας:
+
+    ```bash
+    npm install @dodopayments/better-auth dodopayments @entro314labs/entro-auth zod
+    ```
+  </Step>
+
+  <Step title="Ρυθμίστε τις μεταβλητές περιβάλλοντος">
+    Προσθέστε τα εξής στο αρχείο `.env` σας:
+
+    ```txt
+    DODO_PAYMENTS_API_KEY=your_api_key_here
+    DODO_PAYMENTS_WEBHOOK_SECRET=your_webhook_secret_here
+    ```
+  </Step>
+
+  <Step title="Ρυθμίστε την ενσωμάτωση στον διακομιστή">
+    Δημιουργήστε ή ενημερώστε το `src/lib/auth.ts`:
+
+    ```typescript
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import {
+      dodopayments,
+      checkout,
+      portal,
+      webhooks,
+    } from "@dodopayments/better-auth";
+    import DodoPayments from "dodopayments";
+
+    export const dodoPayments = new DodoPayments({
+      bearerToken: process.env.DODO_PAYMENTS_API_KEY!,
+      environment: "test_mode"
+    });
+
+    export const auth = entroAuth({
+      plugins: [
+        dodopayments({
+          client: dodoPayments,
+          createCustomerOnSignUp: true,
+          use: [
+            checkout({
+              products: [
+                {
+                  productId: "pdt_xxxxxxxxxxxxxxxxxxxxx",
+                  slug: "premium-plan",
+                },
+              ],
+              successUrl: "/dashboard/success",
+              authenticatedUsersOnly: true,
+            }),
+            portal(),
+            webhooks({
+              webhookKey: process.env.DODO_PAYMENTS_WEBHOOK_SECRET!,
+              onPayload: async (payload) => {
+                console.log("Received webhook:", payload.event_type);
+              },
+            }),
+          ],
+        }),
+      ],
+    });
+    ```
+
+    <Card>
+      Για παραγωγή, ορίστε το `environment` σε `live_mode`.
+    </Card>
+  </Step>
+
+  <Step title="Ρυθμίστε την ενσωμάτωση στον client">
+    Δημιουργήστε ή ενημερώστε το `src/lib/auth-client.ts`:
+
+    ```typescript
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { dodopaymentsClient } from "@dodopayments/better-auth";
+
+    export const authClient = createAuthClient({
+      baseURL: process.env.ENTRO_AUTH_URL || "http://localhost:3000",
+      plugins: [dodopaymentsClient()],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Δημιουργία συνεδρίας checkout \[#creating-a-checkout-session]
+
+```typescript
+const { data: checkoutSession, error } =
+  await authClient.dodopayments.checkoutSession({
+  slug: "premium-plan",
+});
+
+if (checkoutSession) {
+  window.location.href = checkoutSession.url;
+}
+```
+
+<Callout type="warn">
+  Το `authClient.dodopayments.checkout()` είναι παρωχημένο. Για νέες ενσωματώσεις χρησιμοποιήστε
+  το `authClient.dodopayments.checkoutSession()`.
+</Callout>
+
+### Πρόσβαση στην πύλη πελατών \[#accessing-the-customer-portal]
+
+```typescript
+const { data: customerPortal, error } = await authClient.dodopayments.customer.portal();
+if (customerPortal && customerPortal.redirect) {
+  window.location.href = customerPortal.url;
+}
+```
+
+### Λίστα δεδομένων πελάτη \[#listing-customer-data]
+
+```typescript
+// Get subscriptions
+const { data: subscriptions, error } =
+  await authClient.dodopayments.customer.subscriptions.list({
+    query: {
+      limit: 10,
+      page: 1,
+      active: true,
+    },
+  });
+
+// Get payment history
+const { data: payments, error } = await authClient.dodopayments.customer.payments.list({
+  query: {
+    limit: 10,
+    page: 1,
+    status: "succeeded",
+  },
+});
+```
+
+### Webhooks \[#webhooks]
+
+<Card>
+  Το plugin webhooks επεξεργάζεται συμβάντα πληρωμών σε πραγματικό χρόνο από το Dodo Payments, με ασφαλή επαλήθευση υπογραφής. Το προεπιλεγμένο endpoint είναι το `/api/auth/dodopayments/webhooks`.
+</Card>
+
+<Steps>
+  <Step title="Δημιουργήστε και ορίστε το webhook secret">
+    Δημιουργήστε ένα webhook secret για το URL του endpoint σας (π.χ. `https://your-domain.com/api/auth/dodopayments/webhooks`) στο Dodo Payments Dashboard και ορίστε το στο αρχείο .env σας:
+
+    ```txt
+    DODO_PAYMENTS_WEBHOOK_SECRET=your_webhook_secret_here
+    ```
+  </Step>
+
+  <Step title="Χειριστείτε τα συμβάντα webhook">
+    Παράδειγμα handler:
+
+    ```typescript
+    webhooks({
+      webhookKey: process.env.DODO_PAYMENTS_WEBHOOK_SECRET!,
+      onPayload: async (payload) => {
+        console.log("Received webhook:", payload.event_type);
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Αναφορά ρυθμίσεων \[#configuration-reference]
+
+### Επιλογές του plugin \[#plugin-options]
+
+* **client** (υποχρεωτικό): instance του client DodoPayments
+* **createCustomerOnSignUp** (προαιρετικό): Αυτόματη δημιουργία πελατών κατά την εγγραφή χρήστη
+* **use** (υποχρεωτικό): Πίνακας με τα plugins που θα ενεργοποιηθούν (checkout, portal, webhooks)
+
+### Επιλογές του plugin checkout \[#checkout-plugin-options]
+
+* **products**: Πίνακας προϊόντων ή ασύγχρονη συνάρτηση που επιστρέφει προϊόντα
+* **successUrl**: URL ανακατεύθυνσης μετά από επιτυχή πληρωμή
+* **authenticatedUsersOnly**: Απαιτεί έλεγχο ταυτότητας του χρήστη (προεπιλογή: false)
+
+Αν αντιμετωπίσετε προβλήματα, ανατρέξτε στην [τεκμηρίωση του Dodo Payments](https://docs.dodopayments.com) για βήματα αντιμετώπισης.
