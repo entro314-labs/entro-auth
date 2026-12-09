@@ -7,6 +7,7 @@ import {
 	FlaskConical,
 	Globe,
 	IdCard,
+	IdCardLanyard,
 	Key,
 	KeyRound,
 	LogIn,
@@ -14,6 +15,7 @@ import {
 	Mailbox,
 	Phone,
 	ScanFace,
+	Send,
 	ShieldAlert,
 	ShieldCheck,
 	Ticket,
@@ -409,6 +411,8 @@ export const pluginIcons = {
 			></path>
 		</svg>
 	),
+	pluginsOutbox: () => <Send className="size-4" />,
+	pluginsOpsisID: () => <IdCardLanyard className="size-4" />,
 	pluginsTestUtils: () => <FlaskConical className="w-4 h-4" />,
 	pluginsStripe: () => (
 		<svg
