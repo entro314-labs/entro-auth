@@ -70,7 +70,7 @@ Wtyczka numeru telefonu rozszerza system uwierzytelniania o logowanie i rejestra
 
 ### Wysyłanie kodu OTP do weryfikacji \[#send-otp-for-verification]
 
-Aby wysłać kod OTP na numer telefonu użytkownika w celu weryfikacji, użyj endpointu `sendVerificationCode`.
+Aby wysłać kod OTP na numer telefonu użytkownika w celu weryfikacji, użyj endpointu `/phone-number/send-otp` (`authClient.phoneNumber.sendOtp` po stronie klienta, `auth.api.sendPhoneNumberOTP` po stronie serwera).
 
 <APIMethod path="/phone-number/send-otp" method="POST">
   ```ts
@@ -449,6 +449,6 @@ Przykładowa odpowiedź z błędem po przekroczeniu liczby prób:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Po otrzymaniu statusu 403 poproś użytkownika, aby zażądał nowego kodu OTP
 </Callout>

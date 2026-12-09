@@ -70,7 +70,7 @@ The phone number plugin extends the authentication system by allowing users to s
 
 ### Send OTP for Verification
 
-To send an OTP to a user's phone number for verification, you can use the `sendVerificationCode` endpoint.
+To send an OTP to a user's phone number for verification, use the `/phone-number/send-otp` endpoint (`authClient.phoneNumber.sendOtp` on the client, `auth.api.sendPhoneNumberOTP` on the server).
 
 <APIMethod path="/phone-number/send-otp" method="POST">
   ```ts
@@ -449,6 +449,6 @@ Example error response after exceeding attempts:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   When receiving a 403 status, prompt the user to request a new OTP code
 </Callout>

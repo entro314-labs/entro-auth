@@ -73,13 +73,13 @@ app.get("/docs", Scalar({
 }));
 ```
 
+Dzięki temu możesz wyświetlić zarówno API swojej aplikacji, jak i endpointy uwierzytelniania Entro Auth w jednym, wspólnym interfejsie dokumentacji.
+
 ## Konfiguracja \[#configuration]
 
 `path` – ścieżka, pod którą udostępniana jest dokumentacja referencyjna Open API. Domyślnie `/api/auth/reference`. Możesz ją zmienić na dowolną ścieżkę, pamiętaj jednak, że zostanie ona dołączona do base path twojego serwera auth.
 
 `disableDefaultReference` – gdy ma wartość `true`, domyślny interfejs dokumentacji referencyjnej Open API od Scalar jest wyłączony. Domyślnie `false`.
-
-Dzięki temu możesz wyświetlić zarówno API swojej aplikacji, jak i endpointy uwierzytelniania Entro Auth w jednym, wspólnym interfejsie dokumentacji.
 
 `theme` – pozwala zmienić motyw strony dokumentacji referencyjnej OpenAPI. Domyślnie `default`.
 

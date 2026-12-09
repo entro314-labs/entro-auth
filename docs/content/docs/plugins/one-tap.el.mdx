@@ -61,9 +61,9 @@ description: Plugin One Tap για το Entro Auth
   </Step>
 </Steps>
 
-### Χρήση \[#usage]
+## Χρήση \[#usage]
 
-#### Λειτουργία prompt (προεπιλογή) \[#prompt-mode-default]
+### Λειτουργία prompt (προεπιλογή) \[#prompt-mode-default]
 
 Για να εμφανίσετε το αναδυόμενο παράθυρο One Tap, καλέστε τη μέθοδο oneTap του client ελέγχου ταυτότητας:
 
@@ -73,7 +73,7 @@ import { authClient } from "@/lib/auth-client";
 await authClient.oneTap(); // [!code highlight]
 ```
 
-#### Λειτουργία κουμπιού \[#button-mode]
+### Λειτουργία κουμπιού \[#button-mode]
 
 Για να εμφανίσετε ένα κουμπί «Sign In with Google» αντί για το αυτόματο prompt, χρησιμοποιήστε την επιλογή `button`:
 
@@ -125,7 +125,7 @@ await authClient.oneTap(); // [!code highlight]
   </Tab>
 </Tabs>
 
-##### Επιλογή λογαριασμού μέσω FedCM \[#fedcm-account-chooser]
+#### Επιλογή λογαριασμού μέσω FedCM \[#fedcm-account-chooser]
 
 Από προεπιλογή, το κλικ στο κουμπί ανοίγει το αναδυόμενο παράθυρο σύνδεσης της Google. Ορίστε `fedCM: true` για να ανοίγει αντί γι' αυτό η επιλογή λογαριασμού του ίδιου του browser πάνω από τη σελίδα σας, χωρίς νέο παράθυρο. Πρόκειται για τη [ροή κουμπιού FedCM](https://developers.google.com/identity/gsi/web/guides/fedcm-migration) της Google:
 
@@ -203,7 +203,7 @@ await authClient.oneTap({
 * `cancelOnTapOutside`: Ακυρώνει το αναδυόμενο παράθυρο One Tap όταν ο χρήστης πατήσει έξω από αυτό. Η επιλογή αυτή ενδέχεται να μην έχει επίδραση όταν είναι ενεργό το FedCM, καθώς τότε το κλείσιμο το χειρίζεται ο browser. Προεπιλογή: true.
 * `uxMode`: Η λειτουργία της ροής Google One Tap. Μπορεί να είναι "popup" ή "redirect". Προεπιλογή: "popup".
 * `context`: Το πλαίσιο στο οποίο χρησιμοποιείται το One Tap API. Μπορεί να είναι "signin", "signup" ή "use". Προεπιλογή: "signin".
-* `additionalOptions`: Επιπλέον επιλογές που περνούν στη μέθοδο initialize της Google, όπως περιγράφει η [τεκμηρίωση του Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.prompt). Ένα `nonce` που ορίζεται εδώ αγνοείται· ο client χρησιμοποιεί ένα nonce που εκδίδει ο διακομιστής. Δείτε την ενότητα [Nonce](#nonce).
+* `additionalOptions`: Επιπλέον επιλογές που περνούν στη μέθοδο initialize της Google, όπως περιγράφει η [τεκμηρίωση του Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.initialize). Ένα `nonce` που ορίζεται εδώ αγνοείται· ο client χρησιμοποιεί ένα nonce που εκδίδει ο διακομιστής. Δείτε την ενότητα [Nonce](#nonce).
 * `promptOptions`: Ρύθμιση της συμπεριφοράς του prompt και της εκθετικής καθυστέρησης:
   * `baseDelay`: Βασική καθυστέρηση σε χιλιοστά του δευτερολέπτου για τις επαναλήψεις. Προεπιλογή: 1000.
   * `maxAttempts`: Μέγιστος αριθμός προσπαθειών εμφάνισης του prompt πριν κληθεί το callback `onPromptNotification`. Προεπιλογή: 5.

@@ -60,9 +60,9 @@ Wtyczka One Tap pozwala użytkownikom logować się jednym dotknięciem przez AP
   </Step>
 </Steps>
 
-### Użycie \[#usage]
+## Użycie \[#usage]
 
-#### Tryb okna (domyślny) \[#prompt-mode-default]
+### Tryb okna (domyślny) \[#prompt-mode-default]
 
 Aby wyświetlić okno One Tap, wywołaj metodę oneTap w kliencie auth:
 
@@ -72,7 +72,7 @@ import { authClient } from "@/lib/auth-client";
 await authClient.oneTap(); // [!code highlight]
 ```
 
-#### Tryb przycisku \[#button-mode]
+### Tryb przycisku \[#button-mode]
 
 Aby zamiast automatycznego okna wyrenderować przycisk „Sign In with Google”, użyj opcji `button`:
 
@@ -124,7 +124,7 @@ Aby zamiast automatycznego okna wyrenderować przycisk „Sign In with Google”
   </Tab>
 </Tabs>
 
-##### Wybór konta przez FedCM \[#fedcm-account-chooser]
+#### Wybór konta przez FedCM \[#fedcm-account-chooser]
 
 Domyślnie kliknięcie przycisku otwiera wyskakujące okno logowania Google. Ustaw `fedCM: true`, aby zamiast tego otworzyć nad twoją stroną własne okno wyboru konta przeglądarki, bez nowego okna. To [przepływ przycisku FedCM](https://developers.google.com/identity/gsi/web/guides/fedcm-migration) Google:
 
@@ -202,7 +202,7 @@ await authClient.oneTap({
 * `cancelOnTapOutside`: zamyka okno One Tap, gdy użytkownik dotknie poza nim. Przy aktywnym FedCM ta opcja może nie działać, ponieważ zamykaniem okna zarządza przeglądarka. Domyślnie true.
 * `uxMode`: tryb przepływu Google One Tap. Może to być „popup” lub „redirect”. Domyślnie „popup”.
 * `context`: kontekst, w którym ma być używane API One Tap. Może to być „signin”, „signup” lub „use”. Domyślnie „signin”.
-* `additionalOptions`: dodatkowe opcje przekazywane do metody initialize Google zgodnie z [dokumentacją Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.prompt). Ustawiony tu `nonce` jest ignorowany; klient używa nonce wydanego przez serwer. Zobacz [Nonce](#nonce).
+* `additionalOptions`: dodatkowe opcje przekazywane do metody initialize Google zgodnie z [dokumentacją Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.initialize). Ustawiony tu `nonce` jest ignorowany; klient używa nonce wydanego przez serwer. Zobacz [Nonce](#nonce).
 * `promptOptions`: konfiguracja zachowania okna i wykładniczego wydłużania odstępów:
   * `baseDelay`: bazowe opóźnienie ponownych prób w milisekundach. Domyślnie 1000.
   * `maxAttempts`: maksymalna liczba prób wyświetlenia okna przed wywołaniem callbacku `onPromptNotification`. Domyślnie 5.

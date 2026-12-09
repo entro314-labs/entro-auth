@@ -832,7 +832,7 @@ Aby usunąć organizację należącą do użytkownika, możesz użyć `organizat
 
 Jeśli użytkownik ma w danej organizacji wymagane uprawnienia (domyślnie: rola owner), wszyscy członkowie, zaproszenia i dane organizacji zostaną usunięte.
 
-Sposób obsługi usuwania organizacji możesz skonfigurować opcją `organizationDeletion`:
+Usuwanie organizacji możesz wyłączyć opcją `disableOrganizationDeletion`, a kod przed usunięciem i po nim uruchomisz hookami `beforeDeleteOrganization` i `afterDeleteOrganization` w `organizationHooks`:
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -1347,7 +1347,7 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     const ac = createAccessControl(statement); // [!code highlight]
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Aby utrzymać mały rozmiar paczki (bundle), importuj z `@entro314labs/entro-auth/plugins/access` zamiast z `@entro314labs/entro-auth/plugins`.
     </Callout>
   </Step>
@@ -1416,7 +1416,7 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
     import { organization } from "@entro314labs/entro-auth/plugins"
-    import { ac, owner, admin, member } from "@/auth/permissions"
+    import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
         plugins: [
@@ -2169,7 +2169,7 @@ export const teamsFeatureTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Znacznik czasu utworzenia zespołu",
+		description: "Znacznik czasu ostatniej aktualizacji zespołu",
 	},
 ];
 
@@ -2471,7 +2471,7 @@ export const optionalTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Znacznik czasu utworzenia zespołu",
+		description: "Znacznik czasu ostatniej aktualizacji zespołu",
 	},
 ];
 
@@ -2563,7 +2563,7 @@ const auth = entroAuth({
 
 #### Dodatkowe pola \[#additional-fields-1]
 
-Począwszy od [Entro Auth v1.3](https://github.com/better-auth/better-auth/releases/tag/v1.3.0), możesz łatwo dodawać własne pola do tabel `organization`, `invitation`, `member` i `team`.
+Możesz dodawać własne pola do tabel `organization`, `invitation`, `member` i `team`.
 
 Gdy dodasz do modelu dodatkowe pola, odpowiednie endpointy API automatycznie zaczną przyjmować i zwracać te nowe właściwości. Jeśli na przykład dodasz własne pole do tabeli `organization`, endpoint `createOrganization` w razie potrzeby uwzględni to pole w payloadach żądania i odpowiedzi.
 

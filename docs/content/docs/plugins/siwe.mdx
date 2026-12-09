@@ -119,11 +119,11 @@ if (data) {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   `message` must be a valid [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) message (which every standard SIWE client produces). Before accepting the signature, the plugin parses the message, consumes the matching server-issued **nonce**, derives the **address** and **Chain ID** from the signed message, requires the signed **domain** to match your configured `domain`, and honors the message's `Expiration Time` / `Not Before` bounds. Signature recovery alone is **not** sufficient — this binding ensures a signature is only accepted together with the message it was produced for, bound to the current server-issued nonce. Verification fails with a 401 (`UNAUTHORIZED_SIWE_MESSAGE_MISMATCH`) if any signed field is invalid.
 </Callout>
 
-<Callout type="warning">
+<Callout type="warn">
   A SIWE signature proves control of the wallet, not ownership of the `email` you pass. The plugin stores that email unverified and only binds it to the new account when it is not already in use. When `anonymous` is `false` and the supplied email already belongs to another account, the new wallet account is created with a wallet-derived address instead, so a sign-in cannot attach an email another account owns.
 </Callout>
 
@@ -144,7 +144,7 @@ const { data, error } = await authClient.siwe.verify({
 });
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   The signed SIWE message must include a positive Chain ID. Verification derives the wallet identity from that signed Chain ID and fails with a 401 error if the message is missing a valid Chain ID.
 </Callout>
 
@@ -159,7 +159,7 @@ The SIWE plugin accepts the following configuration options:
 * **anonymous**: Whether to allow anonymous sign-ins without requiring an email. Default is `true`
 * **getNonce**: Function to generate a globally unique nonce for each sign-in attempt. You must implement this function to return a cryptographically secure ERC-4361 nonce: 8-250 alphanumeric characters. Must return a `Promise<string>`
 * **verifyMessage**: Function to verify the signature over the SIWE message. It only needs to perform signature recovery for the supplied address (e.g. viem's `verifyMessage`) and return `Promise<boolean>` — the plugin independently validates the message's nonce, domain, address, Chain ID, and time bounds before creating a session
-* **ensLookup**: Optional function to lookup ENS names and avatars for Ethereum addresses
+* **ensLookup**: Optional function to look up ENS names and avatars for Ethereum addresses
 
 ### Client Options
 
@@ -229,7 +229,7 @@ export const auth = entroAuth({
       },
       ensLookup: async ({ walletAddress }) => {
         try {
-          // Optional: lookup ENS name and avatar using viem
+          // Optional: look up ENS name and avatar using viem
           // You can use viem's ENS utilities here
           const client = createPublicClient({
             chain: mainnet,

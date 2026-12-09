@@ -67,7 +67,7 @@ This plugin offers two main methods to do a second factor verification:
   <Step>
     ### Add the client plugin
 
-    Add the client plugin and Specify where the user should be redirected if they need to verify 2nd factor
+    Add the client plugin. To choose where users go when they need to verify a second factor, see [Sign In with 2FA](#sign-in-with-2fa).
 
     ```ts title="auth-client.ts"
     import { createAuthClient } from "@entro314labs/entro-auth/client"
@@ -604,7 +604,7 @@ twoFactor({
 
 ## Schema
 
-The plugin requires 1 additional field in the `user` table and 1 additional table to store the two factor authentication data.
+The plugin requires 2 additional fields in the `user` table and 1 additional table to store the two factor authentication data.
 
 Table: `user`
 
@@ -613,6 +613,12 @@ export const twoFactorUserTableFields = [
 		name: "twoFactorEnabled",
 		type: "boolean",
 		description: "Whether two factor authentication is enabled for the user.",
+		isOptional: true,
+	},
+	{
+		name: "twoFactorClaim",
+		type: "string",
+		description: "Set only while a request is changing the account's two-factor settings. Not returned with the user.",
 		isOptional: true,
 	},
 ];
@@ -677,7 +683,7 @@ The `user` table also gets `twoFactorClaim`, an optional string that is empty ex
 
 **twoFactorTable**: The name of the table that stores the two factor authentication data. Default: `twoFactor`.
 
-**issuer**: Custom issuer name for the TOTP URI. Defaults to your `appName`.
+**issuer**: Custom issuer name for the TOTP URI, shown in authenticator apps. Defaults to your `appName`.
 
 **skipVerificationOnEnable**: Activate TOTP immediately without verifying an enrollment code. Defaults to `false`.
 
@@ -685,15 +691,13 @@ The `user` table also gets `twoFactorClaim`, an optional string that is empty ex
 
 **enforceOn**: Which ways of signing in a pending second step is required on: `"all"` (every method that ends in a session, see [Sign In with 2FA](#sign-in-with-2fa)) or `"credentials"` (password sign-in by email, username or phone number only). Defaults to `"all"`.
 
-**Issuer**: The issuer is the name of your application. It's used to generate TOTP codes. It'll be displayed in the authenticator apps.
-
 **TOTP options**
 
-these are options for TOTP.
+These are options for TOTP.
 
 export const twoFactorTotpOptionsType = {
   digits: {
-    description: "The number of digits the otp to be",
+    description: "The number of digits in the OTP.",
     type: "number",
     default: 6,
   },
@@ -708,7 +712,7 @@ export const twoFactorTotpOptionsType = {
 
 **OTP options**
 
-these are options for OTP.
+These are options for OTP.
 
 export const twoFactorOtpOptionsType = {
   sendOTP: {
@@ -732,7 +736,7 @@ export const twoFactorOtpOptionsType = {
 
 **Backup Code Options**
 
-backup codes are generated and stored in the database when the user enabled two factor authentication. This can be used to recover access to the account if the user loses access to their phone or email.
+Backup codes are generated and stored in the database when the user enables two-factor authentication. This can be used to recover access to the account if the user loses access to their phone or email.
 
 export const twoFactorBackupCodeOptionsType = {
   amount: {

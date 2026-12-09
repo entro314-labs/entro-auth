@@ -4,7 +4,7 @@ title: Organization
 description: The organization plugin allows you to manage your organization's members and teams.
 ---
 
-Organizations simplifies user access and permissions management. Assign roles and permissions to streamline project management, team coordination, and partnerships.
+Organizations simplify user access and permissions management. Assign roles and permissions to streamline project management, team coordination, and partnerships.
 
 ## Installation
 
@@ -612,7 +612,7 @@ Or alternatively, you can call `organization.list` if you don't want to use a ho
 Active organization is the workspace the user is currently working on. By default when the user is signed in the active organization is set to `null`. You can set the active organization to the user session.
 
 <Callout type="info">
-  It's not always you want to persist the active organization in the session.
+  You don't always need to persist the active organization in the session.
   You can manage the active organization in the client side only. For example,
   multiple tabs can have different active organizations.
 </Callout>
@@ -832,7 +832,7 @@ To remove user owned organization, you can use `organization.delete`
 
 If the user has the necessary permissions (by default: role is owner) in the specified organization, all members, invitations and organization information will be removed.
 
-You can configure how organization deletion is handled through `organizationDeletion` option:
+You can disable organization deletion with the `disableOrganizationDeletion` option, or run code before and after a deletion with the `beforeDeleteOrganization` and `afterDeleteOrganization` hooks in `organizationHooks`:
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -1270,7 +1270,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
 }
 ```
 
-* An acknowledgement names organizations. One the person comes to own alone after it is asked about again.
+* An acknowledgement covers only the organizations it names. If the person becomes the sole owner of another organization after acknowledging, they are asked about that one again.
 * With [verification before deletion](/docs/concepts/users-accounts#adding-verification-before-deletion), the question comes before the mail is sent. The emailed link checks again, and answers the same 409 as JSON, without redirecting, if the list has grown since.
 * The acknowledgement lasts as long as a deletion link does (`deleteTokenExpiresIn`, a day by default).
 * The rule covers `deleteUser` and its link. An administrator's `removeUser` and `internalAdapter.deleteUser` are not held: those are your application's own acts.
@@ -1347,7 +1347,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     const ac = createAccessControl(statement); // [!code highlight]
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       To keep bundle sizes small, make sure to import from `@entro314labs/entro-auth/plugins/access` instead of `@entro314labs/entro-auth/plugins`.
     </Callout>
   </Step>
@@ -1416,7 +1416,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
     import { organization } from "@entro314labs/entro-auth/plugins"
-    import { ac, owner, admin, member } from "@/auth/permissions"
+    import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
         plugins: [
@@ -1532,7 +1532,7 @@ const canCreateProjectAndCreateSale =
 ```
 
 <Callout type="warn">
-  This will not include any dynamic roles as everything is ran synchronously on the client side.
+  This will not include any dynamic roles as everything runs synchronously on the client side.
   Please use the [hasPermission](#access-control-usage) APIs to include checks for any dynamic roles & permissions.
 </Callout>
 
@@ -1587,7 +1587,7 @@ export const authClient = createAuthClient({
 </Callout>
 
 <Callout type="warn">
-  The `authClient.organization.checkRolePermission` function will not include any dynamic roles as everything is ran synchronously on the client side.
+  The `authClient.organization.checkRolePermission` function will not include any dynamic roles as everything runs synchronously on the client side.
   Please use the [hasPermission](#access-control-usage) APIs to include checks for any dynamic roles.
 </Callout>
 
@@ -2169,7 +2169,7 @@ export const teamsFeatureTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Timestamp of when the team was created",
+		description: "Timestamp of when the team was last updated",
 	},
 ];
 
@@ -2471,7 +2471,7 @@ export const optionalTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Timestamp of when the team was created",
+		description: "Timestamp of when the team was last updated",
 	},
 ];
 
@@ -2563,7 +2563,7 @@ const auth = entroAuth({
 
 #### Additional Fields
 
-Starting with [Entro Auth v1.3](https://github.com/better-auth/better-auth/releases/tag/v1.3.0), you can easily add custom fields to the `organization`, `invitation`, `member`, and `team` tables.
+You can add custom fields to the `organization`, `invitation`, `member`, and `team` tables.
 
 When you add extra fields to a model, the relevant API endpoints will automatically accept and return these new properties. For instance, if you add a custom field to the `organization` table, the `createOrganization` endpoint will include this field in its request and response payloads as needed.
 

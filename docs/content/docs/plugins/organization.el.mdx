@@ -832,7 +832,7 @@ export const auth = entroAuth({
 
 Αν ο χρήστης έχει τα απαραίτητα δικαιώματα στον συγκεκριμένο οργανισμό (από προεπιλογή: ρόλος κατόχου), διαγράφονται όλα τα μέλη, οι προσκλήσεις και τα στοιχεία του οργανισμού.
 
-Μπορείτε να ρυθμίσετε πώς γίνεται η διαγραφή οργανισμών μέσω της επιλογής `organizationDeletion`:
+Μπορείτε να απενεργοποιήσετε τη διαγραφή οργανισμών με την επιλογή `disableOrganizationDeletion` ή να εκτελέσετε κώδικα πριν και μετά από μια διαγραφή με τα hooks `beforeDeleteOrganization` και `afterDeleteOrganization` στο `organizationHooks`:
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -1347,7 +1347,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     const ac = createAccessControl(statement); // [!code highlight]
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Για να διατηρείτε μικρό το μέγεθος του bundle, κάντε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
     </Callout>
   </Step>
@@ -1416,7 +1416,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
     import { organization } from "@entro314labs/entro-auth/plugins"
-    import { ac, owner, admin, member } from "@/auth/permissions"
+    import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
         plugins: [
@@ -2169,7 +2169,7 @@ export const teamsFeatureTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+		description: "Χρονοσήμανση της τελευταίας ενημέρωσης της ομάδας",
 	},
 ];
 
@@ -2471,7 +2471,7 @@ export const optionalTeamTableFields = [
 		name: "updatedAt",
 		type: "Date",
 		isOptional: true,
-		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+		description: "Χρονοσήμανση της τελευταίας ενημέρωσης της ομάδας",
 	},
 ];
 
@@ -2563,7 +2563,7 @@ const auth = entroAuth({
 
 #### Επιπλέον πεδία \[#additional-fields-1]
 
-Από το [Entro Auth v1.3](https://github.com/better-auth/better-auth/releases/tag/v1.3.0) και μετά, μπορείτε εύκολα να προσθέσετε δικά σας πεδία στους πίνακες `organization`, `invitation`, `member` και `team`.
+Μπορείτε να προσθέσετε δικά σας πεδία στους πίνακες `organization`, `invitation`, `member` και `team`.
 
 Όταν προσθέτετε επιπλέον πεδία σε ένα μοντέλο, τα σχετικά endpoints του API δέχονται και επιστρέφουν αυτόματα τις νέες ιδιότητες. Για παράδειγμα, αν προσθέσετε ένα δικό σας πεδίο στον πίνακα `organization`, το endpoint `createOrganization` συμπεριλαμβάνει αυτό το πεδίο στα payloads του αιτήματος και της απόκρισης, όπου χρειάζεται.
 

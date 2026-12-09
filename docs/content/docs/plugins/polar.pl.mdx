@@ -332,11 +332,11 @@ Aby więc ustalić, czy użytkownik powinien mieć dostęp, przekaż ID jego org
 ```typescript
 const organizationId = (await authClient.organization.list())?.data?.[0]?.id;
 
-const { data: subscriptions } = await authClient.customer.orders.list({
+const { data: subscriptions } = await authClient.customer.subscriptions.list({
     query: {
-	    page: 1,
-		limit: 10,
-		active: true,
+        page: 1,
+        limit: 10,
+        active: true,
         referenceId: organizationId
     },
 });
@@ -469,4 +469,4 @@ Wtyczka obsługuje handlery wszystkich zdarzeń webhooków Polar:
 * `onCustomerCreated`: wywoływany, gdy zostanie utworzony klient
 * `onCustomerUpdated`: wywoływany, gdy klient zostanie zaktualizowany
 * `onCustomerDeleted`: wywoływany, gdy klient zostanie usunięty
-* `onCustomerStateChanged`: wywoływany, gdy zostanie utworzony klient
+* `onCustomerStateChanged`: wywoływany, gdy zmieni się stan klienta
