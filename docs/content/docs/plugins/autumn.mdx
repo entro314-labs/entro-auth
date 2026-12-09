@@ -4,9 +4,6 @@ title: Autumn Billing
 description: Entro Auth Plugin for Autumn Billing
 ---
 
-import { HomeIcon } from "lucide-react";
-import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
-
 <Callout type="warn">
   `autumn-js` is a third-party package built for Better Auth. Entro Auth has not tested it, and it may not install against `@entro314labs/entro-auth`.
 </Callout>
@@ -32,7 +29,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 
 <Steps>
   <Step>
-    ### Setup Autumn Account
+    ### Set up Autumn Account
 
     First, create your pricing plans in Autumn's [dashboard](https://app.useautumn.com), where you define what each plan and product gets access to and how it should be billed. In this example, we're handling the free and pro plans for an AI chatbot, which comes with a number of `messages` per month.
   </Step>
@@ -136,7 +133,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
   <Step>
     ### Add `<AutumnProvider />`
 
-    In your layout file, wrap your application with the AutumnProvider component, and pass in the `useBetterAuth` to true.
+    In your layout file, wrap your application with the AutumnProvider component, and set its `useBetterAuth` prop to `true`.
 
     ```tsx title="app/layout.tsx"
     import { AutumnProvider } from "autumn-js/react";

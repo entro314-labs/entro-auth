@@ -119,11 +119,11 @@ if (data) {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Το `message` πρέπει να είναι έγκυρο μήνυμα [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) (όπως αυτό που παράγει κάθε τυπικός client SIWE). Πριν δεχτεί την υπογραφή, το plugin αναλύει το μήνυμα, καταναλώνει το αντίστοιχο **nonce** που εξέδωσε ο διακομιστής, εξάγει τη **διεύθυνση** και το **Chain ID** από το υπογεγραμμένο μήνυμα, απαιτεί το υπογεγραμμένο **domain** να ταιριάζει με το `domain` που έχετε ρυθμίσει και τηρεί τα όρια `Expiration Time` / `Not Before` του μηνύματος. Η ανάκτηση της υπογραφής από μόνη της **δεν** αρκεί — αυτή η δέσμευση διασφαλίζει ότι μια υπογραφή γίνεται δεκτή μόνο μαζί με το μήνυμα για το οποίο δημιουργήθηκε, δεσμευμένη στο τρέχον nonce που εξέδωσε ο διακομιστής. Η επαλήθευση αποτυγχάνει με 401 (`UNAUTHORIZED_SIWE_MESSAGE_MISMATCH`) αν κάποιο υπογεγραμμένο πεδίο δεν είναι έγκυρο.
 </Callout>
 
-<Callout type="warning">
+<Callout type="warn">
   Μια υπογραφή SIWE αποδεικνύει τον έλεγχο του πορτοφολιού, όχι την κατοχή του `email` που περνάτε. Το plugin αποθηκεύει αυτό το email ως μη επαληθευμένο και το συνδέει με τον νέο λογαριασμό μόνο όταν δεν χρησιμοποιείται ήδη. Όταν το `anonymous` είναι `false` και το email που δόθηκε ανήκει ήδη σε άλλο λογαριασμό, ο νέος λογαριασμός πορτοφολιού δημιουργείται με μια διεύθυνση που προκύπτει από το πορτοφόλι, ώστε μια σύνδεση να μην μπορεί να προσαρτήσει ένα email που ανήκει σε άλλον λογαριασμό.
 </Callout>
 
@@ -144,7 +144,7 @@ const { data, error } = await authClient.siwe.verify({
 });
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Το υπογεγραμμένο μήνυμα SIWE πρέπει να περιέχει θετικό Chain ID. Η επαλήθευση εξάγει την ταυτότητα του πορτοφολιού από αυτό το υπογεγραμμένο Chain ID και αποτυγχάνει με σφάλμα 401 αν το μήνυμα δεν περιέχει έγκυρο Chain ID.
 </Callout>
 
@@ -229,7 +229,7 @@ export const auth = entroAuth({
       },
       ensLookup: async ({ walletAddress }) => {
         try {
-          // Optional: lookup ENS name and avatar using viem
+          // Optional: look up ENS name and avatar using viem
           // You can use viem's ENS utilities here
           const client = createPublicClient({
             chain: mainnet,

@@ -469,6 +469,15 @@ export const auth = entroAuth({
       else await redis.set(key, value);
     },
     delete: async (key) => await redis.del(key),
+    getAndDelete: async (key) => await redis.getDel(key),
+    increment: async (key, ttl) => {
+      const [value] = await redis
+        .multi()
+        .incr(key)
+        .expire(key, ttl, "NX")
+        .execTyped();
+      return value;
+    },
   },
   plugins: [
     apiKey({
@@ -496,6 +505,7 @@ Najpierw sprawdza pamięć pomocniczą, a jeśli klucza tam nie ma, sięga do ba
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
 import { createClient } from "redis";
 
 const redis = createClient();
@@ -509,6 +519,15 @@ export const auth = entroAuth({
       else await redis.set(key, value);
     },
     delete: async (key) => await redis.del(key),
+    getAndDelete: async (key) => await redis.getDel(key),
+    increment: async (key, ttl) => {
+      const [value] = await redis
+        .multi()
+        .incr(key)
+        .expire(key, ttl, "NX")
+        .execTyped();
+      return value;
+    },
   },
   plugins: [
     apiKey({
@@ -543,6 +562,14 @@ export const auth = entroAuth({
         delete: async (key) => {
           // Custom delete logic for API keys
           await customStorage.delete(key);
+        },
+        getAndDelete: async (key) => {
+          // Atomically read and remove a value
+          return await customStorage.getAndDelete(key);
+        },
+        increment: async (key, ttl) => {
+          // Atomically increment a counter; set its TTL only when creating it
+          return await customStorage.increment(key, ttl);
         },
       },
     }),
@@ -608,7 +635,7 @@ const apiKey = await auth.api.createApiKey({
 
 ### Jak to działa? \[#how-does-it-work]
 
-Limit żądań działa w oparciu o przesuwne okno czasowe:
+Limit żądań zlicza żądania dla każdego klucza i zeruje licznik, gdy od ostatniego zliczonego żądania minie pełne `timeWindow`:
 
 1. **Pierwsze żądanie**: gdy klucz API jest użyty po raz pierwszy (brak wcześniejszego `lastRequest`), żądanie jest dozwolone, a `requestCount` przyjmuje wartość 1.
 
@@ -752,9 +779,10 @@ Metadane możesz potem odczytać z obiektu klucza API.
 import { auth } from "@/lib/auth"
 
 const apiKey = await auth.api.getApiKey({
-  body: {
-    keyId: "your_api_key_id_here",
+  query: {
+    id: "your_api_key_id_here",
   },
+  headers: await headers(), // headers containing the user's session token
 });
 
 console.log(apiKey.metadata.plan); // "premium"

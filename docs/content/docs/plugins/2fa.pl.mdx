@@ -67,7 +67,7 @@ Wtyczka oferuje dwie główne metody weryfikacji drugiego składnika:
   <Step>
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
-    Dodaj wtyczkę klienta i określ, dokąd przekierować użytkownika, gdy musi zweryfikować drugi składnik.
+    Dodaj wtyczkę klienta. Aby wybrać, dokąd trafia użytkownik, gdy musi zweryfikować drugi składnik, zobacz [Logowanie z 2FA](#sign-in-with-2fa).
 
     ```ts title="auth-client.ts"
     import { createAuthClient } from "@entro314labs/entro-auth/client"
@@ -604,7 +604,7 @@ twoFactor({
 
 ## Schemat \[#schema]
 
-Wtyczka wymaga 1 dodatkowego pola w tabeli `user` i 1 dodatkowej tabeli do przechowywania danych uwierzytelniania dwuskładnikowego.
+Wtyczka wymaga 2 dodatkowych pól w tabeli `user` i 1 dodatkowej tabeli do przechowywania danych uwierzytelniania dwuskładnikowego.
 
 Tabela: `user`
 
@@ -613,6 +613,12 @@ export const twoFactorUserTableFields = [
 		name: "twoFactorEnabled",
 		type: "boolean",
 		description: "Czy użytkownik ma włączone uwierzytelnianie dwuskładnikowe.",
+		isOptional: true,
+	},
+	{
+		name: "twoFactorClaim",
+		type: "string",
+		description: "Ustawiane tylko wtedy, gdy żądanie zmienia ustawienia uwierzytelniania dwuskładnikowego konta. Nie jest zwracane razem z użytkownikiem.",
 		isOptional: true,
 	},
 ];
@@ -677,15 +683,13 @@ Tabela `user` dostaje też `twoFactorClaim`, opcjonalny ciąg znaków, który je
 
 **twoFactorTable**: nazwa tabeli, w której przechowywane są dane uwierzytelniania dwuskładnikowego. Domyślnie: `twoFactor`.
 
-**issuer**: własna nazwa wystawcy (issuer) dla URI TOTP. Domyślnie twoja `appName`.
+**issuer**: własna nazwa wystawcy (issuer) dla URI TOTP, wyświetlana w aplikacjach uwierzytelniających. Domyślnie twoja `appName`.
 
 **skipVerificationOnEnable**: włącza TOTP od razu, bez weryfikacji kodu z konfiguracji. Domyślnie `false`.
 
 **allowPasswordless**: pozwala włączać 2FA i zarządzać nim bez hasła użytkownikom, którzy nie mają konta z poświadczeniami. Jeśli konto z poświadczeniami istnieje, hasło jest nadal wymagane. Bez hasła włączanie i wyłączanie 2FA, odczyt URI TOTP i generowanie kodów zapasowych wymagają świeżej sesji (`session.freshAge`). Ta opcja nie zmienia tego, które metody logowania wymagają drugiego kroku 2FA.
 
 **enforceOn**: przy których sposobach logowania wymagany jest oczekujący drugi krok: `"all"` (każda metoda, która kończy się sesją, zobacz [Logowanie z 2FA](#sign-in-with-2fa)) lub `"credentials"` (tylko logowanie hasłem przez e-mail, nazwę użytkownika lub numer telefonu). Domyślnie `"all"`.
-
-**Issuer**: wystawca to nazwa twojej aplikacji. Służy do generowania kodów TOTP. Jest wyświetlany w aplikacjach uwierzytelniających.
 
 **Opcje TOTP**
 

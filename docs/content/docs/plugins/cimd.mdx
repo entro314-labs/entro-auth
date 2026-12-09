@@ -206,7 +206,7 @@ Generic CIMD validation follows draft-02:
 * `client_uri`, `logo_uri`, `tos_uri`, and `policy_uri` must be credential-free public HTTP(S) URLs. Entro Auth does not fetch or render remote logos. `client_name` and these URLs are claims by the client, not proof of its identity. On your consent page, show the `client_id` host, and serve a logo only from a copy you fetched and trust. See [Sign-in and consent screens](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
 * `backchannel_logout_uri` and `backchannel_logout_session_required` are rejected because they would authorize an OP-side POST outside the injected GET transport.
 * Server-owned fields, including resource links and administrative controls, cannot be supplied by the document.
-* Unknown members are ignored and never persisted, except fields an OAuth provider [extension declares](/docs/plugins/oauth-provider/reference#client-registration-metadata), which are stored in the client's `metadata` and validated by that extension. Nonstandard camel-case storage aliases and both spellings of client-credentials scope authority are stripped; recognized credential, privilege, and server-control fields remain fatal.
+* Unknown members are ignored and never persisted, except fields an OAuth Provider [extension declares](/docs/plugins/oauth-provider/reference#client-registration-metadata), which are stored in the client's `metadata` and validated by that extension. Nonstandard camel-case storage aliases and both spellings of client-credentials scope authority are stripped; recognized credential, privilege, and server-control fields remain fatal.
 
 ```json title="https://client.example.com/client-metadata.json"
 {
@@ -286,7 +286,7 @@ Only a successful refresh advances `updatedAt`. An administrator's edit of the c
 
 A `metadataFetchPolicy` limit or the Node transport's DNS lookup limit can also serve the stored client within the configured age limit, provided the last transient failure for that client occurred within five minutes. Otherwise the refusal returns `temporarily_unavailable`.
 
-Other failures reject the request. A terminal failure also stops this instance from serving the stored client until a refresh succeeds, so an owner can revoke a client by removing its document. A failure is terminal when a document was retrieved and rejected (any other status, a redirect, or an invalid document), when the OAuth provider refuses to save the refreshed document, or when the `client_id` URL is refused. Other transport errors, such as `ENOTFOUND`, reject the request without stopping stale serving.
+Other failures reject the request. A terminal failure also stops this instance from serving the stored client until a refresh succeeds, so an owner can revoke a client by removing its document. A failure is terminal when a document was retrieved and rejected (any other status, a redirect, or an invalid document), when the OAuth Provider refuses to save the refreshed document, or when the `client_id` URL is refused. Other transport errors, such as `ENOTFOUND`, reject the request without stopping stale serving.
 
 <Callout type="warn">
   While a stored client is served, changes to its document, such as new redirect URIs, keys, or a new domain owner, are not seen. Terminal failures are recorded in memory, so another instance or a restarted one can still serve the stored client. Choose the shortest bound that covers the outages you expect.
@@ -351,11 +351,11 @@ The resolver fetches, validates, and caches documents. It never writes to a data
 
 Each request waits up to ten seconds for each fetch it joins. A cache hit compares the validated document with the client in that request's database. A missing or outdated client is saved through that request's adapter.
 
-Use the same metadata trust policy and OAuth provider extensions across instances that share a resolver. Configure the transport, `metadataStaleIfError`, and the other document fetch options on the resolver. Each plugin takes its discovery-owned `jwks_uri` transport and stale-key window from the resolver. Set `isCrossOriginJwksUriAllowed` and the client persistence callbacks on each plugin.
+Use the same metadata trust policy and OAuth Provider extensions across instances that share a resolver. Configure the transport, `metadataStaleIfError`, and the other document fetch options on the resolver. Each plugin takes its discovery-owned `jwks_uri` transport and stale-key window from the resolver. Set `isCrossOriginJwksUriAllowed` and the client persistence callbacks on each plugin.
 
 ## Related
 
-* [OAuth Provider plugin](./oauth-provider)
+* [OAuth Provider plugin](/docs/plugins/oauth-provider)
 * [IETF Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02)
 * [IETF Client ID Metadata Document draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03)
 * [MCP authorization spec: draft-00 CIMD profile](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents)

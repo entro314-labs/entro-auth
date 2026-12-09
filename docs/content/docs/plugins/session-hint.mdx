@@ -113,7 +113,7 @@ export const useAuth = () => use(SessionContext)
 A visitor without the hint makes no request. A visitor with a stale hint (the session ran out, or was ended from another device) makes one, is answered with no session, and sees the signed-out page.
 
 <Callout type="warn">
-  Use the hint to decide whether to **ask**, never to decide that somebody is signed out on a page the server already gated. If a server-side gate (a proxy or middleware that validates the session) sends signed-in visitors from the sign-in page to the dashboard, and the dashboard treats a missing hint as "signed out" and sends them back, a browser that holds the session cookie without the hint bounces between the two for ever. Inside a tree that is only served to signed-in browsers, read the session directly (for example a nested provider that mounts the reader unconditionally).
+  Use the hint to decide whether to **ask**, never to decide that somebody is signed out on a page the server already gated. If a server-side gate (a proxy or middleware that validates the session) sends signed-in visitors from the sign-in page to the dashboard, and the dashboard treats a missing hint as "signed out" and sends them back, a browser that holds the session cookie without the hint bounces between the two forever. Inside a tree that is only served to signed-in browsers, read the session directly (for example a nested provider that mounts the reader unconditionally).
 </Callout>
 
 ## How it works

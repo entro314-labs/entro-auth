@@ -731,7 +731,7 @@ Gdy dostawca OAuth działa w tym samym procesie, `requireMcpAuth` sprawdza teraz
 `createResourceServerChallenge`, `verifyResourceRequest` i handler MCP budują teraz swoje wyzwania `WWW-Authenticate` w ten sam sposób:
 
 * Żądanie bez tokenu dostaje wyzwanie `Bearer` i wyzwanie `DPoP`. Wcześniej `createResourceServerChallenge` i handler MCP wysyłały tylko `Bearer`.
-* Wyzwanie `DPoP` zawiera link `resource_metadata`, tak jak już wcześniej wyzwania `Bearer`. Dla identyfikatora zasobu, który nie jest URL-em, na przykład `urn:`, `createResourceServerChallenge` zgłasza błąd, gdy `resourceMetadataMappings` nie ma dla niego wpisu. Wyzwania `Bearer` już tak robiły, a teraz robią tak też wyzwania `DPoP`.
+* Wyzwanie `DPoP` zawiera link `resource_metadata`, tak jak już wcześniej wyzwania `Bearer`. Dla identyfikatora zasobu, który nie jest URL-em, na przykład `urn:`, `createResourceServerChallenge` zgłasza błąd, gdy `resourceMetadataMappings` nie ma dla niego wpisu.
 * `verifyResourceRequest` nie ma opcji `resourceMetadataMappings` i nigdy nie zgłasza błędu z powodu brakującego wpisu. Bez `audience` albo gdy `audience` nie jest URL-em, jego wyzwania pomijają `resource_metadata`.
 
 **Co zrobić:** jeśli wywołujesz `createResourceServerChallenge`, dodaj wpis `resourceMetadataMappings` dla każdego identyfikatora zasobu, który nie jest URL-em. Klienty i testy, które porównują całą wartość nagłówka, muszą oczekiwać również wyzwania `DPoP`.

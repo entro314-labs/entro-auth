@@ -731,7 +731,7 @@ When the OAuth provider runs in the same process, `requireMcpAuth` now checks ea
 `createResourceServerChallenge`, `verifyResourceRequest`, and the MCP handler now build their `WWW-Authenticate` challenges the same way:
 
 * A request without a token gets a `Bearer` and a `DPoP` challenge. Before, `createResourceServerChallenge` and the MCP handler sent only `Bearer`.
-* A `DPoP` challenge carries the `resource_metadata` link, as `Bearer` challenges already did. For a resource identifier that is not a URL, such as a `urn:`, `createResourceServerChallenge` throws when `resourceMetadataMappings` has no entry for it. `Bearer` challenges already did, and now `DPoP` challenges do too.
+* A `DPoP` challenge carries the `resource_metadata` link, as `Bearer` challenges already did. For a resource identifier that is not a URL, such as a `urn:`, `createResourceServerChallenge` throws when `resourceMetadataMappings` has no entry for it.
 * `verifyResourceRequest` has no `resourceMetadataMappings` option and never throws for a missing entry. Without `audience`, or when `audience` is not a URL, its challenges leave out `resource_metadata`.
 
 **What to do:** if you call `createResourceServerChallenge`, add a `resourceMetadataMappings` entry for each resource identifier that is not a URL. Clients and tests that compare the whole header value must expect the `DPoP` challenge too.
@@ -816,9 +816,9 @@ Before, a SAML user without a `displayName`, `givenName`, or `surname` attribute
 
 ### SSO can sign client assertions for the issuer
 
-This applies if an OIDC SSO provider uses `tokenEndpointAuthentication: "private_key_jwt"` and signs in to a Entro Auth 1.8 authorization server. By default, its client assertions are still signed for the provider's token endpoint URL, as in 1.7. They carry the JOSE header `typ: "client-authentication+jwt"` only if that URL is also the provider's registered `issuer`, and `typ: "JWT"` otherwise.
+This applies if an OIDC SSO provider uses `tokenEndpointAuthentication: "private_key_jwt"` and signs in to an Entro Auth 1.8 authorization server. By default, its client assertions are still signed for the provider's token endpoint URL, as in 1.7. They carry the JOSE header `typ: "client-authentication+jwt"` only if that URL is also the provider's registered `issuer`, and `typ: "JWT"` otherwise.
 
-A Entro Auth 1.8 authorization server accepts only its issuer as the audience by default. To sign in to one, set `clientAssertionAudience: "issuer"` in the provider's `oidcConfig`, through `registerSSOProvider` or `updateSSOProvider`. The assertions are then signed for the provider's registered `issuer`, as [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) asks, and carry `typ: "client-authentication+jwt"`.
+An Entro Auth 1.8 authorization server accepts only its issuer as the audience by default. To sign in to one, set `clientAssertionAudience: "issuer"` in the provider's `oidcConfig`, through `registerSSOProvider` or `updateSSOProvider`. The assertions are then signed for the provider's registered `issuer`, as [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) asks, and carry `typ: "client-authentication+jwt"`.
 
 ***
 

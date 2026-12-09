@@ -257,14 +257,14 @@ export const auth = entroAuth({
             },
             
             // GDPR compliance hook
-	            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
-	                // Check if user has given consent for non-essential cookies
-	                // Return false to prevent cookie storage
-	                const hasConsent = await checkUserCookieConsent(ctx)
-	                return hasConsent
-	            },
+            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
+                // Check if user has given consent for non-essential cookies
+                // Return false to prevent cookie storage
+                const hasConsent = await checkUserCookieConsent(ctx)
+                return hasConsent
+            },
 
-	            // Schema customization (when storeInDatabase is true)
+            // Schema customization (when storeInDatabase is true)
             schema: {
                 user: {
                     lastLoginMethod: "custom_field_name"
@@ -468,13 +468,8 @@ export const auth = entroAuth({
                     return "saml"
                 }
                 
-                // Track magic link authentication
-                if (ctx.path === "/magic-link/verify") {
-                    return "magic-link"
-                }
-                
                 // Track phone authentication
-                if (ctx.path === "/sign-in/phone") {
+                if (ctx.path === "/sign-in/phone-number") {
                     return "phone"
                 }
                 
@@ -488,7 +483,7 @@ export const auth = entroAuth({
 
 ### Χρήση με Expo \[#usage-with-expo]
 
-Όταν χρησιμοποιείτε το Entro Auth με Expo, φροντίστε να εισάγετε το plugin του client από το `@entro314labs/entro-auth-expo/plugins` και όχι από το `@entro314labs/entro-auth/plugins/client`. Έτσι, η τελευταία μέθοδος σύνδεσης αποθηκεύεται σωστά στον χώρο αποθήκευσης που έχετε ρυθμίσει.
+Όταν χρησιμοποιείτε το Entro Auth με Expo, φροντίστε να εισάγετε το plugin του client από το `@entro314labs/entro-auth-expo/plugins` και όχι από το `@entro314labs/entro-auth/client/plugins`. Έτσι, η τελευταία μέθοδος σύνδεσης αποθηκεύεται σωστά στον χώρο αποθήκευσης που έχετε ρυθμίσει.
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/react"
@@ -505,7 +500,7 @@ export const authClient = createAuthClient({
     }),
     lastLoginMethodClient({
       storagePrefix: "myapp",
-      storage: SecureStorage,
+      storage: SecureStore,
     })
   ]
 })

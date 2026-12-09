@@ -113,13 +113,13 @@ Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Cha
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro314labs/entro-auth-cli migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro314labs/entro-auth-cli generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -455,7 +455,7 @@ Aby anulować subskrypcję, użyj metody `subscription.cancel`. Przekierowuje on
 <Callout type="info">
   **Stany anulowania**
 
-  Chargebee obsługuje różne zachowania przy anulowaniu:
+  Chargebee zapisuje anulowanie w dwóch polach:
 
   | Pole         | Opis                                                      |
   | ------------ | --------------------------------------------------------- |
@@ -1065,7 +1065,7 @@ getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx)
 
 ### Zarządzanie okresami próbnymi \[#trial-period-management]
 
-Wtyczka Chargebee automatycznie zapobiega otrzymywaniu przez użytkowników wielu bezpłatnych okresów próbnych. Gdy użytkownik wykorzysta okres próbny (niezależnie od planu), nie będzie uprawniony do kolejnych okresów próbnych w żadnym planie.
+Gdy włączone jest `preventDuplicateTrials`, wtyczka Chargebee zapobiega otrzymywaniu przez użytkowników wielu bezpłatnych okresów próbnych. Domyślnie ta opcja jest wyłączona. Gdy użytkownik wykorzysta okres próbny (niezależnie od planu), nie będzie uprawniony do kolejnych okresów próbnych w żadnym planie.
 
 **Jak to działa:**
 
@@ -1081,7 +1081,7 @@ Wtyczka Chargebee automatycznie zapobiega otrzymywaniu przez użytkowników wiel
 3. Użytkownik próbuje wykupić plan „Premium” — okres próbny nie zostanie zaoferowany
 4. Użytkownik zostanie od razu obciążony opłatą za plan Premium
 
-To zachowanie jest automatyczne i nie wymaga dodatkowej konfiguracji, gdy włączone jest `preventDuplicateTrials`. Uprawnienie do okresu próbnego jest ustalane w chwili tworzenia subskrypcji i nie można go nadpisać konfiguracją.
+Poza ustawieniem `preventDuplicateTrials: true` to zachowanie nie wymaga żadnej konfiguracji. Uprawnienie do okresu próbnego jest ustalane w chwili tworzenia subskrypcji i nie można go nadpisać konfiguracją.
 
 ## Rozwiązywanie problemów \[#troubleshooting]
 
@@ -1093,8 +1093,8 @@ Jeśli widzisz błędy takie jak `no such column: "chargebee_customer_id"` lub `
 
 **Rozwiązanie:**
 
-1. Uruchom `npx @entro314labs/entro-auth-cli generate`, aby ponownie wygenerować schemat z polami wtyczki Chargebee.
-2. Uruchom `npx @entro314labs/entro-auth-cli migrate`, aby zastosować migrację w bazie danych, albo użyj narzędzia do migracji swojego ORM.
+1. Uruchom `npx @entro314labs/entro-auth-cli@latest generate`, aby ponownie wygenerować schemat z polami wtyczki Chargebee.
+2. Uruchom `npx @entro314labs/entro-auth-cli@latest migrate`, aby zastosować migrację w bazie danych, albo użyj narzędzia do migracji swojego ORM.
 3. Jeśli migrujesz ręcznie z innego adaptera, upewnij się, że nazwy kolumn są zgodne z konwencjami adaptera twojej bazy danych.
 4. Mapowanie nazw pól dla twojego adaptera (Drizzle, Kysely itp.) znajdziesz w [dokumentacji bazy danych](/docs/concepts/database).
 

@@ -6,8 +6,6 @@ description: Przewodnik krok po kroku po tworzeniu rozszerzenia przeglądarki z 
 
 W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie rozszerzenia przeglądarki za pomocą <Link href="https://docs.plasmo.com/">Plasmo</Link>, z Entro Auth do uwierzytelniania.
 
-Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">przykładowego rozszerzenia przeglądarki</Link>.
-
 <Callout type="warn">
   Framework Plasmo nie zapewnia backendu dla rozszerzenia przeglądarki.
   Ten przewodnik zakłada, że masz{" "}
@@ -49,8 +47,8 @@ Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.
     {
         "compilerOptions": {
             "paths": {
-                "@/_": [
-                    "./src/_"
+                "@/*": [
+                    "./src/*"
                 ]
             },
             "strict": true,
@@ -169,7 +167,6 @@ Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.
 
     ```ts title="server.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
-    import { auth } from "@/auth/auth"
 
     export const auth = entroAuth({
         trustedOrigins: ["chrome-extension://YOUR_EXTENSION_ID"],
@@ -207,7 +204,5 @@ Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.
 
 Gratulacje! Udało ci się utworzyć rozszerzenie przeglądarki z Entro Auth i Plasmo.
 Gorąco polecamy zajrzeć do <Link href="https://docs.plasmo.com/">dokumentacji Plasmo</Link>, aby dowiedzieć się więcej o tym frameworku.
-
-Jeśli chcesz zobaczyć gotowy przykład, zajrzyj do <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">przykładowego rozszerzenia przeglądarki</Link>.
 
 Jeśli masz pytania, otwórz zgłoszenie (issue) w naszym <Link href="https://github.com/entro314-labs/entro-auth/issues">repozytorium GitHub</Link>.

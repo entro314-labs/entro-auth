@@ -44,7 +44,6 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     To właśnie ją dodamy później do listy wtyczek w pliku `auth.ts`.
 
     ```ts title="index.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
     import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
 
     export const birthdayPlugin = () =>
@@ -201,11 +200,11 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
   <Step>
     ## Zainicjuj swoją wtyczkę! \[#initiate-your-plugin]
 
-    Obie wtyczki, `client` i `server`, są gotowe. Ostatni krok to zaimportowanie ich odpowiednio do plików `auth-client.ts` i `server.ts`, aby zainicjować wtyczkę.
+    Obie wtyczki, `client` i `server`, są gotowe. Ostatni krok to zaimportowanie ich odpowiednio do plików `auth-client.ts` i `auth.ts`, aby zainicjować wtyczkę.
 
     ### Inicjalizacja na serwerze \[#server-initiation]
 
-    ```ts title="server.ts"
+    ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      

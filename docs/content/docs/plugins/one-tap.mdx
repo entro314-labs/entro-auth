@@ -61,9 +61,9 @@ provides a simple way to integrate One Tap into your application, handling the c
   </Step>
 </Steps>
 
-### Usage
+## Usage
 
-#### Prompt Mode (Default)
+### Prompt Mode (Default)
 
 To display the One Tap popup, simply call the oneTap method on your auth client:
 
@@ -73,7 +73,7 @@ import { authClient } from "@/lib/auth-client";
 await authClient.oneTap(); // [!code highlight]
 ```
 
-#### Button Mode
+### Button Mode
 
 To render a "Sign In with Google" button instead of showing the automatic prompt, use the `button` option:
 
@@ -125,7 +125,7 @@ To render a "Sign In with Google" button instead of showing the automatic prompt
   </Tab>
 </Tabs>
 
-##### FedCM Account Chooser
+#### FedCM Account Chooser
 
 By default, clicking the button opens Google's sign-in popup window. Set `fedCM: true` to open the browser's own account chooser over your page instead, with no new window. This is Google's [FedCM button flow](https://developers.google.com/identity/gsi/web/guides/fedcm-migration):
 
@@ -203,7 +203,7 @@ await authClient.oneTap({
 * `cancelOnTapOutside`: Cancel the One Tap popup when the user taps outside it. Note that this option may not have an effect when FedCM is active, as the browser manages the dismiss behavior. Default is true.
 * `uxMode`: The mode to use for the Google One Tap flow. Can be "popup" or "redirect". Default is "popup".
 * `context`: The context in which the One Tap API should be used. Can be "signin", "signup", or "use". Default is "signin".
-* `additionalOptions`: Extra options to pass to Google's initialize method as per the [Google Identity Services docs](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.prompt). A `nonce` set here is ignored; the client uses a nonce the server issues. See [Nonce](#nonce).
+* `additionalOptions`: Extra options to pass to Google's initialize method as per the [Google Identity Services docs](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.initialize). A `nonce` set here is ignored; the client uses a nonce the server issues. See [Nonce](#nonce).
 * `promptOptions`: Configuration for the prompt behavior and exponential backoff:
   * `baseDelay`: Base delay in milliseconds for retries. Default is 1000.
   * `maxAttempts`: Maximum number of prompt attempts before invoking the `onPromptNotification` callback. Default is 5.

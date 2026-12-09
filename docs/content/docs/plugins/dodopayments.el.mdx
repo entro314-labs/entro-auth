@@ -150,7 +150,7 @@ if (customerPortal && customerPortal.redirect) {
 
 ```typescript
 // Get subscriptions
-const { data: subscriptions, error } =
+const { data: subscriptions, error: subscriptionsError } =
   await authClient.dodopayments.customer.subscriptions.list({
     query: {
       limit: 10,
@@ -160,7 +160,7 @@ const { data: subscriptions, error } =
   });
 
 // Get payment history
-const { data: payments, error } = await authClient.dodopayments.customer.payments.list({
+const { data: payments, error: paymentsError } = await authClient.dodopayments.customer.payments.list({
   query: {
     limit: 10,
     page: 1,
@@ -177,7 +177,7 @@ const { data: payments, error } = await authClient.dodopayments.customer.payment
 
 <Steps>
   <Step title="Δημιουργήστε και ορίστε το webhook secret">
-    Δημιουργήστε ένα webhook secret για το URL του endpoint σας (π.χ. `https://your-domain.com/api/auth/dodopayments/webhooks`) στο Dodo Payments Dashboard και ορίστε το στο αρχείο .env σας:
+    Δημιουργήστε ένα webhook secret για το URL του endpoint σας (π.χ. `https://your-domain.com/api/auth/dodopayments/webhooks`) στο Dodo Payments Dashboard και ορίστε το στο αρχείο `.env` σας:
 
     ```txt
     DODO_PAYMENTS_WEBHOOK_SECRET=your_webhook_secret_here

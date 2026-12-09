@@ -9,7 +9,7 @@ description: Advanced API Key features including sessions, multiple configuratio
 Any time an endpoint in Entro Auth is called that has a valid API key in the headers, you can automatically create a mock session to represent the user by enabling `enableSessionForAPIKeys` option.
 
 <Callout type="warn">
-  This is generally not recommended, as it can lead to security issues if not used carefully. A leaked api key can be used to impersonate a user.
+  This is generally not recommended, as it can lead to security issues if not used carefully. A leaked API key can be used to impersonate a user.
 </Callout>
 
 <Callout>
@@ -469,6 +469,15 @@ export const auth = entroAuth({
       else await redis.set(key, value);
     },
     delete: async (key) => await redis.del(key),
+    getAndDelete: async (key) => await redis.getDel(key),
+    increment: async (key, ttl) => {
+      const [value] = await redis
+        .multi()
+        .incr(key)
+        .expire(key, ttl, "NX")
+        .execTyped();
+      return value;
+    },
   },
   plugins: [
     apiKey({
@@ -496,6 +505,7 @@ Check secondary storage first, then fallback to database if not found.
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
 import { createClient } from "redis";
 
 const redis = createClient();
@@ -509,6 +519,15 @@ export const auth = entroAuth({
       else await redis.set(key, value);
     },
     delete: async (key) => await redis.del(key),
+    getAndDelete: async (key) => await redis.getDel(key),
+    increment: async (key, ttl) => {
+      const [value] = await redis
+        .multi()
+        .incr(key)
+        .expire(key, ttl, "NX")
+        .execTyped();
+      return value;
+    },
   },
   plugins: [
     apiKey({
@@ -543,6 +562,14 @@ export const auth = entroAuth({
         delete: async (key) => {
           // Custom delete logic for API keys
           await customStorage.delete(key);
+        },
+        getAndDelete: async (key) => {
+          // Atomically read and remove a value
+          return await customStorage.getAndDelete(key);
+        },
+        increment: async (key, ttl) => {
+          // Atomically increment a counter; set its TTL only when creating it
+          return await customStorage.increment(key, ttl);
         },
       },
     }),
@@ -608,7 +635,7 @@ const apiKey = await auth.api.createApiKey({
 
 ### How does it work?
 
-The rate limiting system uses a sliding window approach:
+The rate limiter counts requests per key and resets the count once a full `timeWindow` has passed since the last counted request:
 
 1. **First Request**: When an API key is used for the first time (no previous `lastRequest`), the request is allowed and `requestCount` is set to 1.
 
@@ -752,9 +779,10 @@ You can then retrieve the metadata from the API key object.
 import { auth } from "@/lib/auth"
 
 const apiKey = await auth.api.getApiKey({
-  body: {
-    keyId: "your_api_key_id_here",
+  query: {
+    id: "your_api_key_id_here",
   },
+  headers: await headers(), // headers containing the user's session token
 });
 
 console.log(apiKey.metadata.plan); // "premium"

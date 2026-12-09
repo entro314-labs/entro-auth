@@ -157,7 +157,7 @@ Before getting started, let’s review which WorkOS authentication features are 
 
     ### Plugins
 
-    Refer to the [section](#before-we-begin) mapping WorkOS features to Entro Auth. If a feature you used in WorkOS is available as a Entro Auth plugin, add it to the plugin options. Entro Auth provides a wider range of out-of-the-box features through plugins. For more information, see the [plugin documentation](/docs/concepts/plugins).
+    Refer to the [section](#before-we-begin) mapping WorkOS features to Entro Auth. If a feature you used in WorkOS is available as an Entro Auth plugin, add it to the plugin options. Entro Auth provides a wider range of out-of-the-box features through plugins. For more information, see the [plugin documentation](/docs/concepts/plugins).
 
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth";
@@ -189,7 +189,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     Run the `migrate` command to create the schema for your Entro Auth instance in the database.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
 
     ### Other database adapters
@@ -197,7 +197,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     If you’re using the Drizzle adapter, use the `generate` command to create the schema for Drizzle. After that, run the migration with an external tool such as Drizzle Kit.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
   </Step>
 
@@ -591,7 +591,7 @@ Before getting started, let’s review which WorkOS authentication features are 
 
           return (
             <div>
-              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+              <p>Welcome{user.firstName && `, ${user.firstName}`}</p>
             </div>
           );
         }
@@ -643,7 +643,7 @@ Before getting started, let’s review which WorkOS authentication features are 
 
           return (
             <div>
-              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+              <p>Welcome{user.firstName && `, ${user.firstName}`}</p>
             </div>
           );
         }

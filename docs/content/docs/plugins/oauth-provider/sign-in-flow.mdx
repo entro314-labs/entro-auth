@@ -19,7 +19,7 @@ The authorize endpoint runs these steps in order and stops at the first one that
 2. No session, a session older than `max_age`, or `prompt=login`: redirect to `loginPage`. `prompt=create` redirects to the [sign-up page](#sign-up-account-screen) instead.
 3. `prompt=select_account`, or `selectAccount.shouldRedirect` returns `true`: redirect to the [select account page](#select-account-screen).
 4. `signup.shouldRedirect` returns `true` or a path: redirect to the [sign-up page](#sign-up-account-screen).
-5. `postLogin.shouldRedirect` returns `true`: redirect to the [post login page](#post-login-screen).
+5. `postLogin.shouldRedirect` returns `true`: redirect to the [post-login page](#post-login-screen).
 6. `prompt=consent`, or the client lacks `skip_consent` and stored consent does not cover the requested scopes, claims, and resources: redirect to `consentPage`.
 7. Redirect to the client's `redirect_uri` with the authorization code.
 

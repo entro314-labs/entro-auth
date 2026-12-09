@@ -40,8 +40,8 @@ description: Facebook provider setup and usage.
     ```
 
     <Callout>
-      EntroAuth also supports Facebook Login for Business, all you need
-      to do is provide the `configId` as listed in **Facebook Login For Business > Configurations** alongside your `clientId` and `clientSecret`. Note that the app must be a Business app and, since EntroAuth expects to have an email address and account id, the configuration must be of the "User access token" type. "System-user access token" is not supported.
+      Entro Auth also supports Facebook Login for Business, all you need
+      to do is provide the `configId` as listed in **Facebook Login For Business > Configurations** alongside your `clientId` and `clientSecret`. Note that the app must be a Business app and, since Entro Auth expects to have an email address and account id, the configuration must be of the "User access token" type. "System-user access token" is not supported.
     </Callout>
 
     <Callout>
@@ -92,7 +92,7 @@ Additional options:
 
 * `scopes`: Access basic account information (overwrites).
   * Default: `"email", "public_profile"`
-* `fields`: Extend list of fields to retrieve from the Facebook user profile (assignment).
+* `fields`: Additional fields to retrieve from the Facebook user profile. They are added to the default fields, not substituted for them.
   * Default: `"id", "name", "email", "picture"`
 
 ### Sign In with Facebook With ID or Access Token

@@ -404,7 +404,7 @@ const myAdapter = (config: CustomAdapterConfig) =>
 
 ### `createSchema` (opcjonalnie) \[#createschema-optional]
 
-Metoda `createSchema` pozwala [CLI Entro Auth](/docs/concepts/cli) [wygenerować](/docs/concepts/cli/#generate) schemat bazy danych.
+Metoda `createSchema` pozwala [CLI Entro Auth](/docs/concepts/cli) [wygenerować](/docs/concepts/cli#generate) schemat bazy danych.
 
 parametry:
 
@@ -471,41 +471,41 @@ Obiekt `config` służy do przekazania Entro Auth informacji o adapterze.
 
 ### Wymagana konfiguracja \[#required-config]
 
-### `adapterId` \[#adapterid]
+#### `adapterId` \[#adapterid]
 
 Unikalny identyfikator adaptera.
 
-### `adapterName` \[#adaptername]
+#### `adapterName` \[#adaptername]
 
 Nazwa adaptera.
 
 ### Opcjonalna konfiguracja \[#optional-config]
 
-### `supportsNumericIds` \[#supportsnumericids]
+#### `supportsNumericIds` \[#supportsnumericids]
 
 Czy baza danych obsługuje liczbowe ID. Jeśli ta opcja ma wartość `false`, a konfiguracja użytkownika włącza `useNumberId`, rzucimy błąd.
 
-### `supportsUUIDs` \[#supportsuuids]
+#### `supportsUUIDs` \[#supportsuuids]
 
 Czy baza danych potrafi natywnie generować UUID. Domyślnie `false`. Ustaw `true`, jeśli twoja baza danych sama generuje UUID.
 
-### `supportsJSON` \[#supportsjson]
+#### `supportsJSON` \[#supportsjson]
 
 Czy baza danych obsługuje JSON. Jeśli baza danych nie obsługuje JSON, dane JSON zapisujemy jako `string`. Przy odczycie bezpiecznie parsujemy ten `string` z powrotem do obiektu JSON.
 
-### `supportsDates` \[#supportsdates]
+#### `supportsDates` \[#supportsdates]
 
 Czy baza danych obsługuje daty. Jeśli baza danych nie obsługuje dat, datę zapisujemy jako `string` (ciąg w formacie ISO). Przy odczycie bezpiecznie parsujemy ten `string` z powrotem do obiektu `Date`.
 
-### `supportsBooleans` \[#supportsbooleans]
+#### `supportsBooleans` \[#supportsbooleans]
 
 Czy baza danych obsługuje wartości logiczne (boolean). Jeśli baza danych ich nie obsługuje, wartość logiczną zapisujemy jako `0` lub `1`. Przy odczycie bezpiecznie zamieniamy `0` lub `1` z powrotem na wartość logiczną.
 
-### `supportsArrays` \[#supportsarrays]
+#### `supportsArrays` \[#supportsarrays]
 
 Czy baza danych obsługuje tablice. Domyślnie `false`: wtedy pola tablicowe (`string[]`, `number[]`) są zapisywane jako zserializowany `string` i przy odczycie bezpiecznie parsowane z powrotem. Ustaw `true`, jeśli twoja baza danych natywnie obsługuje kolumny tablicowe.
 
-### `usePlural` \[#useplural]
+#### `usePlural` \[#useplural]
 
 Czy nazwy tabel w schemacie są w liczbie mnogiej. Zwykle określa to użytkownik i przekazuje przez opcje twojego adaptera. Jeśli nie zamierzasz pozwalać użytkownikowi na zmianę nazw tabel, możesz pominąć tę opcję albo ustawić ją na `false`.
 
@@ -517,7 +517,7 @@ const adapter = myAdapter({
 });
 ```
 
-### `transaction` \[#transaction]
+#### `transaction` \[#transaction]
 
 Czy adapter obsługuje transakcje. Przy `false` operacje są wykonywane sekwencyjnie; w przeciwnym razie przekaż funkcję, która wykonuje callback z `TransactionAdapter`.
 
@@ -529,7 +529,7 @@ Przy `false` zapis zostaje zachowany, nawet gdy późniejszy krok tego samego ż
   danych, która obsługuje transakcje.
 </Callout>
 
-### `debugLogs` \[#debuglogs]
+#### `debugLogs` \[#debuglogs]
 
 Włącza logi debugowania adaptera. Możesz przekazać wartość logiczną albo obiekt z następującymi kluczami: `create`, `update`, `updateMany`, `findOne`, `findMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`.
 Dla każdego klucza ustawionego na `true` logi debugowania zostaną włączone dla danej metody.
@@ -551,15 +551,15 @@ const adapter = myAdapter({
 });
 ```
 
-### `disableIdGeneration` \[#disableidgeneration]
+#### `disableIdGeneration` \[#disableidgeneration]
 
 Czy wyłączyć generowanie ID. Jeśli ta opcja ma wartość `true`, opcja `generateId` użytkownika zostanie zignorowana.
 
-### `customIdGenerator` \[#customidgenerator]
+#### `customIdGenerator` \[#customidgenerator]
 
 Jeśli twoja baza danych obsługuje tylko określony, własny sposób generowania ID, możesz za pomocą tej opcji generować własne ID.
 
-### `mapKeysTransformInput` \[#mapkeystransforminput]
+#### `mapKeysTransformInput` \[#mapkeystransforminput]
 
 Jeśli twoja baza danych w danej sytuacji używa innej nazwy klucza, możesz za pomocą tej opcji mapować klucze. Przydaje się to w bazach danych, które w danej sytuacji oczekują innej nazwy klucza.
 Na przykład MongoDB używa `_id`, a Entro Auth używa `id`.
@@ -575,7 +575,7 @@ mapKeysTransformInput: {
 },
 ```
 
-### `mapKeysTransformOutput` \[#mapkeystransformoutput]
+#### `mapKeysTransformOutput` \[#mapkeystransformoutput]
 
 Jeśli twoja baza danych w danej sytuacji używa innej nazwy klucza, możesz za pomocą tej opcji mapować klucze. Przydaje się to w bazach danych, które w danej sytuacji używają innej nazwy klucza.
 Na przykład MongoDB używa `_id`, a Entro Auth używa `id`.
@@ -591,7 +591,7 @@ mapKeysTransformOutput: {
 },
 ```
 
-### `customTransformInput` \[#customtransforminput]
+#### `customTransformInput` \[#customtransforminput]
 
 Jeśli musisz przekształcić dane wejściowe, zanim zostaną zapisane w bazie danych, możesz użyć do tego tej opcji.
 
@@ -623,7 +623,7 @@ customTransformInput: ({ field, data }) => {
 };
 ```
 
-### `customTransformOutput` \[#customtransformoutput]
+#### `customTransformOutput` \[#customtransformoutput]
 
 Jeśli musisz przekształcić dane wyjściowe, zanim zostaną zwrócone użytkownikowi, możesz użyć do tego tej opcji. Funkcja `customTransformOutput` służy do przekształcania danych wyjściowych.
 Podobnie jak funkcja `customTransformInput` jest wywoływana dla każdego klucza w obiekcie danych danej akcji, ale dopiero po odczytaniu danych z bazy danych.
@@ -650,7 +650,7 @@ const some_data = await adapter.create({
 console.log(some_data.name);
 ```
 
-### `disableTransformInput` \[#disabletransforminput]
+#### `disableTransformInput` \[#disabletransforminput]
 
 Czy wyłączyć przekształcanie danych wejściowych. Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz wszystkie przekształcenia.
 
@@ -658,7 +658,7 @@ Czy wyłączyć przekształcanie danych wejściowych. Używaj tej opcji tylko wt
   Wyłączenie przekształcania danych wejściowych może zepsuć ważne funkcje adaptera, takie jak generowanie ID, konwersja wartości logicznych, dat i JSON oraz mapowanie kluczy.
 </Callout>
 
-### `disableTransformOutput` \[#disabletransformoutput]
+#### `disableTransformOutput` \[#disabletransformoutput]
 
 Czy wyłączyć przekształcanie danych wyjściowych. Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz wszystkie przekształcenia.
 
@@ -666,7 +666,7 @@ Czy wyłączyć przekształcanie danych wyjściowych. Używaj tej opcji tylko wt
   Wyłączenie przekształcania danych wyjściowych może zepsuć ważne funkcje adaptera, takie jak parsowanie wartości logicznych, dat i JSON oraz mapowanie kluczy.
 </Callout>
 
-### `disableTransformJoin` \[#disabletransformjoin]
+#### `disableTransformJoin` \[#disabletransformjoin]
 
 Czy wyłączyć przekształcanie złączeń (join). Używaj tej opcji tylko wtedy, gdy wiesz, co robisz, i samodzielnie obsługujesz złączenia.
 

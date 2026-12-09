@@ -696,7 +696,7 @@ Ustawiaj `emailVerified` na `true` tylko dla dokładnie tego adresu, który zwer
 
 ## Przełączenie (cutover) \[#cutover]
 
-Kolejność poniżej ma znaczenie. Każde polecenie jest przykładem i żadne z tych poleceń ani flag nie zostało potwierdzone w Entro Auth; zanim zaczniesz na nich polegać, sprawdź je w swoich narzędziach. Używaj odpowiedników dla swojego hostingu i swojej bazy danych, z narzędziami klienckimi w tej samej wersji głównej co produkcyjny Postgres. Nigdy nie wypisuj connection stringów ani wartości sekretów w terminalu, logu czy czacie; odczytuj je ze środowiska hostingu lub z menedżera sekretów. Próba generalna i testy lokalne potrzebują własnej bazy danych, `ENTRO_AUTH_SECRET` i \`ENTRO_AUTH_URL. Zanim cokolwiek uruchomisz, sprawdź, czy żaden lokalny plik env nie wskazuje na produkcyjną bazę danych.
+Kolejność poniżej ma znaczenie. Każde polecenie jest przykładem i żadne z tych poleceń ani flag nie zostało potwierdzone w Entro Auth; zanim zaczniesz na nich polegać, sprawdź je w swoich narzędziach. Używaj odpowiedników dla swojego hostingu i swojej bazy danych, z narzędziami klienckimi w tej samej wersji głównej co produkcyjny Postgres. Nigdy nie wypisuj connection stringów ani wartości sekretów w terminalu, logu czy czacie; odczytuj je ze środowiska hostingu lub z menedżera sekretów. Próba generalna i testy lokalne potrzebują własnej bazy danych, `ENTRO_AUTH_SECRET` i `ENTRO_AUTH_URL`. Zanim cokolwiek uruchomisz, sprawdź, czy żaden lokalny plik env nie wskazuje na produkcyjną bazę danych.
 
 Przed dniem przełączenia:
 

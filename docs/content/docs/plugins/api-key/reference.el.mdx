@@ -17,11 +17,11 @@ description: Αναφορά για τις επιλογές, τα δικαιώμ�
 * `"user"`: Τα κλειδιά API ανήκουν σε χρήστες (απαιτείται `userId` κατά τη δημιουργία)
 * `"organization"`: Τα κλειδιά API ανήκουν σε οργανισμούς (απαιτείται `organizationId` κατά τη δημιουργία)
 
-`apiKeyHeaders` <span className="opacity-70">`string | string[];`</span>
+`apiKeyHeaders` <span className="opacity-70">`string | string[]`</span>
 
 Το όνομα της κεφαλίδας στην οποία αναζητείται το κλειδί API. Η προεπιλογή είναι `x-api-key`.
 
-`customAPIKeyGetter` <span className="opacity-70">`(ctx: GenericEndpointContext) => string | null`</span>
+`customAPIKeyGetter` <span className="opacity-70">`(ctx: HookEndpointContext) => string | null`</span>
 
 Μια προσαρμοσμένη συνάρτηση που λαμβάνει το κλειδί API από το context.
 
@@ -107,12 +107,12 @@ description: Αναφορά για τις επιλογές, τα δικαιώμ�
 
     `minExpiresIn` <span className="opacity-70">`number`</span>
 
-    Η ελάχιστη τιμή του expiresIn που μπορεί να οριστεί από τον client, σε ημέρες.
+    Η ελάχιστη τιμή του `expiresIn` που μπορεί να ορίσει ο client, σε ημέρες. Ο client στέλνει το `expiresIn` σε δευτερόλεπτα και η τιμή μετατρέπεται σε ημέρες για αυτόν τον έλεγχο.
     Η προεπιλογή είναι `1`.
 
     `maxExpiresIn` <span className="opacity-70">`number`</span>
 
-    Η μέγιστη τιμή του expiresIn που μπορεί να οριστεί από τον client, σε ημέρες.
+    Η μέγιστη τιμή του `expiresIn` που μπορεί να ορίσει ο client, σε ημέρες. Ο client στέλνει το `expiresIn` σε δευτερόλεπτα και η τιμή μετατρέπεται σε ημέρες για αυτόν τον έλεγχο.
     Η προεπιλογή είναι `365`.
   </Accordion>
 </Accordions>

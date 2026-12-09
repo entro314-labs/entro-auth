@@ -70,7 +70,7 @@ description: Plugin αριθμού τηλεφώνου
 
 ### Αποστολή OTP για επαλήθευση \[#send-otp-for-verification]
 
-Για να στείλετε έναν κωδικό OTP στον αριθμό τηλεφώνου ενός χρήστη για επαλήθευση, χρησιμοποιήστε το endpoint `sendVerificationCode`.
+Για να στείλετε έναν κωδικό OTP στον αριθμό τηλεφώνου ενός χρήστη για επαλήθευση, χρησιμοποιήστε το endpoint `/phone-number/send-otp` (`authClient.phoneNumber.sendOtp` στον client, `auth.api.sendPhoneNumberOTP` στον server).
 
 <APIMethod path="/phone-number/send-otp" method="POST">
   ```ts
@@ -449,6 +449,6 @@ phoneNumber({
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Όταν λαμβάνετε κατάσταση 403, προτρέψτε τον χρήστη να ζητήσει νέο κωδικό OTP
 </Callout>

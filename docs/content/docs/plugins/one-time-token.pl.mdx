@@ -97,7 +97,7 @@ oneTimeToken({
 
   * **`plain`**: token jest przechowywany jako zwykły tekst (domyślnie).
   * **`hashed`**: token jest hashowany domyślną funkcją hashującą.
-  * **`custom-hasher`**: własna funkcja hashująca, która przyjmuje token i zwraca jego hash.
+  * **`{ type: "custom-hasher", hash }`**: obiekt, którego funkcja `hash` przyjmuje token i zwraca jego hash.
 
 <Callout type="info">
   Uwaga: nie wpływa to na wysyłany token, tylko na token przechowywany w bazie danych.

@@ -17,11 +17,11 @@ Do czego odnosi się klucz API. Określa, kto jest właścicielem klucza API. Do
 * `"user"`: właścicielami kluczy API są użytkownicy (przy tworzeniu wymagane jest `userId`)
 * `"organization"`: właścicielami kluczy API są organizacje (przy tworzeniu wymagane jest `organizationId`)
 
-`apiKeyHeaders` <span className="opacity-70">`string | string[];`</span>
+`apiKeyHeaders` <span className="opacity-70">`string | string[]`</span>
 
 Nazwa nagłówka, w którym szukany jest klucz API. Domyślnie `x-api-key`.
 
-`customAPIKeyGetter` <span className="opacity-70">`(ctx: GenericEndpointContext) => string | null`</span>
+`customAPIKeyGetter` <span className="opacity-70">`(ctx: HookEndpointContext) => string | null`</span>
 
 Własna funkcja pobierająca klucz API z kontekstu.
 
@@ -107,12 +107,12 @@ Dostosowuje wygaśnięcie klucza.
 
     `minExpiresIn` <span className="opacity-70">`number`</span>
 
-    Minimalna wartość expiresIn, jaką może ustawić klient, w dniach.
+    Minimalna wartość `expiresIn`, jaką może ustawić klient, w dniach. Klient wysyła `expiresIn` w sekundach, a na potrzeby tego sprawdzenia wartość jest przeliczana na dni.
     Domyślnie `1`.
 
     `maxExpiresIn` <span className="opacity-70">`number`</span>
 
-    Maksymalna wartość expiresIn, jaką może ustawić klient, w dniach.
+    Maksymalna wartość `expiresIn`, jaką może ustawić klient, w dniach. Klient wysyła `expiresIn` w sekundach, a na potrzeby tego sprawdzenia wartość jest przeliczana na dni.
     Domyślnie `365`.
   </Accordion>
 </Accordions>

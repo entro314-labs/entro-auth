@@ -150,7 +150,7 @@ export const auth = entroAuth({
 
 Nie zwracaj nic, aby dopuścić przepływ OAuth. Zwróć obiekt z `error`, aby go odrzucić. Przepływy OAuth oparte na przekierowaniach kierują odrzucenie na skonfigurowany adres błędu, a przepływy programowe zwracają błąd API `403`.
 
-### Wylogowanie inicjowane przez RP (RP-Initiated Logout) \[#rp-initiated-logout]
+## Wylogowanie inicjowane przez RP (RP-Initiated Logout) \[#rp-initiated-logout]
 
 W przypadku dostawców OIDC, którzy udostępniają `end_session_endpoint`, `authClient.signOut()` czyści sesję Entro Auth, a następnie przekierowuje przeglądarkę na endpoint wylogowania dostawcy. Gdy używasz `discoveryUrl`, endpoint jest odczytywany z dokumentu discovery dostawcy. Możesz go też skonfigurować ręcznie za pomocą `endSessionEndpoint`.
 
@@ -209,13 +209,17 @@ Każdy obiekt konfiguracji dostawcy obsługuje następujące opcje:
 ```ts
 import type {
   OAuthAccountKeyContext,
+  OAuthMappedUser,
+  OAuthRefreshContext,
   OAuth2Tokens,
   TokenEndpointAuth,
 } from "@entro314labs/entro-auth/oauth2";
+import type { DpopKeyPair } from "@entro314labs/entro-auth/oauth2/dpop-client";
 import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
+  name?: string;
   accountSubject?: (
     context: OAuthAccountKeyContext<GenericOAuthUserInfo>,
   ) => string | number | Promise<string | number>;
@@ -230,17 +234,51 @@ interface GenericOAuthConfig {
   endSessionEndpoint?: string;
   postLogoutRedirectURI?: string;
   disableProviderLogout?: boolean;
+  dpop?: { keyPair: DpopKeyPair };
   clientId: string;
   clientSecret?: string;
   tokenEndpointAuth?: TokenEndpointAuth;
   scopes?: string[];
   redirectURI?: string;
   responseType?: string;
-  prompt?: string;
+  responseMode?: "query" | "form_post";
+  prompt?:
+    | "none"
+    | "login"
+    | "create"
+    | "consent"
+    | "select_account"
+    | "select_account consent"
+    | "login consent";
   pkce?: boolean;
   accessType?: string;
   accessTokenExpiresIn?: number;
+  getToken?: (data: {
+    code: string;
+    redirectURI: string;
+    codeVerifier?: string;
+    deviceId?: string;
+  }) => Promise<OAuth2Tokens>;
   getUserInfo?: (tokens: OAuth2Tokens) => Promise<GenericOAuthUserInfo | null>;
+  mapProfileToUser?: (
+    profile: GenericOAuthUserInfo,
+  ) => OAuthMappedUser | Promise<OAuthMappedUser>;
+  authorizationUrlParams?: Record<string, string>;
+  tokenUrlParams?: Record<string, string>;
+  refreshTokenParams?:
+    | Record<string, string>
+    | ((
+        ctx?: OAuthRefreshContext,
+      ) => Record<string, string> | undefined | Promise<Record<string, string> | undefined>);
+  disableImplicitSignUp?: boolean;
+  disableSignUp?: boolean;
+  authentication?: "basic" | "post";
+  discoveryHeaders?: Record<string, string>;
+  authorizationHeaders?: Record<string, string>;
+  overrideUserInfo?: boolean;
+  requireEmailVerification?: boolean;
+  allowIdpInitiated?: boolean;
+  disableIdTokenNonceBinding?: boolean;
 }
 ```
 
@@ -315,7 +353,7 @@ Hook działa też dla [pushed authorization requests](#pushed-authorization-requ
 
 **scopes**: (Opcjonalne) Tablica zakresów (scopes), o które należy poprosić dostawcę (np. `["openid", "email", "profile"]`).
 
-**redirectURI**: (Opcjonalne) Redirect URI używany w przepływie OAuth. Jeśli go nie ustawisz, domyślna wartość jest budowana na podstawie base URL twojej aplikacji. Musi zawierać symbol zastępczy `:providerId` (np. `https://example.com/api/auth/callback/my-provider`).
+**redirectURI**: (Opcjonalne) Redirect URI używany w przepływie OAuth. Jeśli go nie ustawisz, używany jest `${baseURL}/api/auth/callback/:providerId`, z identyfikatorem twojego dostawcy w miejscu `:providerId`. Własna wartość trafia do dostawcy bez zmian, więc musi to być pełny callback URL tego dostawcy (np. `https://example.com/api/auth/callback/my-provider`).
 
 **responseType**: (Opcjonalne) Typ odpowiedzi OAuth. Domyślnie `"code"` dla przepływu authorization code.
 

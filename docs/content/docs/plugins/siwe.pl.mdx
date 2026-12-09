@@ -119,11 +119,11 @@ if (data) {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   `message` musi być poprawną wiadomością [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) (taką tworzy każdy standardowy klient SIWE). Zanim zaakceptuje podpis, wtyczka parsuje wiadomość, zużywa pasujący **nonce** wydany przez serwer, wyprowadza **adres** i **Chain ID** z podpisanej wiadomości, wymaga, aby podpisana **domena** odpowiadała skonfigurowanej `domain`, i respektuje granice `Expiration Time` / `Not Before` z wiadomości. Samo odzyskanie adresu z podpisu **nie** wystarcza: to powiązanie gwarantuje, że podpis zostanie zaakceptowany tylko razem z wiadomością, dla której powstał, powiązaną z bieżącym nonce wydanym przez serwer. Jeśli którekolwiek podpisane pole jest nieprawidłowe, weryfikacja kończy się błędem 401 (`UNAUTHORIZED_SIWE_MESSAGE_MISMATCH`).
 </Callout>
 
-<Callout type="warning">
+<Callout type="warn">
   Podpis SIWE dowodzi kontroli nad portfelem, a nie własności adresu `email`, który przekazujesz. Wtyczka zapisuje ten adres e-mail jako niezweryfikowany i wiąże go z nowym kontem tylko wtedy, gdy nie jest jeszcze używany. Gdy `anonymous` ma wartość `false`, a podany adres e-mail należy już do innego konta, nowe konto portfela otrzymuje zamiast niego adres wyprowadzony z portfela, więc logowanie nie może przypiąć adresu e-mail należącego do innego konta.
 </Callout>
 
@@ -144,7 +144,7 @@ const { data, error } = await authClient.siwe.verify({
 });
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Podpisana wiadomość SIWE musi zawierać dodatni Chain ID. Weryfikacja wyprowadza tożsamość portfela z tego podpisanego Chain ID i kończy się błędem 401, jeśli w wiadomości brakuje poprawnego Chain ID.
 </Callout>
 
@@ -229,7 +229,7 @@ export const auth = entroAuth({
       },
       ensLookup: async ({ walletAddress }) => {
         try {
-          // Optional: lookup ENS name and avatar using viem
+          // Optional: look up ENS name and avatar using viem
           // You can use viem's ENS utilities here
           const client = createPublicClient({
             chain: mainnet,

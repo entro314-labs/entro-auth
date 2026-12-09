@@ -364,7 +364,7 @@ const data = await auth.api.deviceCode({
   Przekazuj `user_id` z zaufanego kodu po stronie serwera. Ten parametr ogranicza jedynie to, kto może zatwierdzić kod, więc niezaufane urządzenie nie może go użyć, by uzyskać dostęp do konta innego użytkownika. Ochrona ma sens tylko wtedy, gdy twój serwer kontroluje sposób wydawania kodów.
 </Callout>
 
-### Odpytywanie o token sesji Entro Auth \[#polling-for-a-entro-auth-session-token]
+### Odpytywanie o token sesji Entro Auth \[#polling-for-an-entro-auth-session-token]
 
 Po wyświetleniu kodu użytkownika odpytuj serwer o token sesji Entro Auth. Pole `access_token` w odpowiedzi zawiera token sesji Entro Auth, a nie token dostępu OAuth w rozumieniu RFC 8628:
 
@@ -731,7 +731,7 @@ Typowe błędy zwracane przez samodzielny przepływ urządzenia:
 Oto kompletny przykład aplikacji CLI oparty na rzeczywistym demo:
 
 <Callout type="info">
-  Aby używać tokenu dostępu w żądaniach API, upewnij się, że do instancji auth dodano [wtyczkę Bearer](/docs/plugins/bearer).
+  Aby używać tokenu sesji w żądaniach API, upewnij się, że do instancji auth dodano [wtyczkę Bearer](/docs/plugins/bearer).
 </Callout>
 
 ```ts title="auth-client.ts"
@@ -801,7 +801,7 @@ async function pollForToken(deviceCode: string, interval: number) {
         
         if (data?.access_token) {
           console.log("\nAuthorization Successful!");
-          console.log("Access token received!");
+          console.log("Session token received!");
           
           // Get user session
           const { data: session } = await authClient.getSession({
@@ -896,7 +896,7 @@ Brak opcji konfiguracji specyficznych dla klienta. Wtyczka dodaje następujące 
 
 * **device()**: sprawdza ważność kodu użytkownika
 * **device.code()**: żąda kodu urządzenia i kodu użytkownika
-* **device.token()**: odpytuje o token dostępu
+* **device.token()**: odpytuje o token sesji
 * **device.approve()**: zatwierdza urządzenie (wymaga uwierzytelnienia)
 * **device.deny()**: odrzuca urządzenie (wymaga uwierzytelnienia)
 

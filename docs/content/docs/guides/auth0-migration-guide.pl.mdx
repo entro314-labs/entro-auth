@@ -29,6 +29,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
+    import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -44,6 +45,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Włącz logowanie e-mailem i hasłem w konfiguracji auth i zaimplementuj własną logikę wysyłania e-maili weryfikacyjnych, e-maili do resetowania hasła itp.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -70,6 +72,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Dodaj do konfiguracji auth dostawców społecznościowych, których masz włączonych w projekcie Auth0.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -142,13 +145,13 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Jeśli używasz własnego adaptera bazy danych, wygeneruj schemat:
 
     ```sh
-    npx @entro314labs/entro-auth-cli generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
 
     a jeśli używasz domyślnego adaptera, możesz użyć następującego polecenia:
 
     ```sh
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
   </Step>
 
@@ -587,7 +590,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     bun run scripts/migrate-auth0.ts # or use your preferred runtime
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Ważne kwestie:
 
       1. Najpierw przetestuj migrację w środowisku deweloperskim

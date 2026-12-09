@@ -9,7 +9,7 @@ description: Zaktualizuj Entro Auth z wersji 1.6 do 1.7, w tym zmiany dotyczące
 Większość zmian w Entro Auth 1.7 tylko dodaje nowe możliwości. W większości projektów zaczniesz od jednego polecenia:
 
 ```package-install
-npx @entro314labs/entro-auth-cli upgrade
+npx @entro314labs/entro-auth-cli@latest upgrade
 ```
 
 Zaktualizuj `@entro314labs/entro-auth` i wszystkie pakiety `@entro314labs/entro-auth-*` jednocześnie, aby CLI i biblioteka pozostały w wersji 1.7.
@@ -32,7 +32,7 @@ Niektóre obszary wymagają więcej uwagi: OAuth, OpenID Connect, SAML, SCIM, uw
 
 ## Zanim zaktualizujesz \[#before-you-upgrade]
 
-Polecenie upgrade aktualizuje pakiety. Baza danych wymaga więcej uwagi, ponieważ niektóre funkcje 1.7 zmieniają tabele lub wymagają ręcznego kroku na danych. CLI `auth` wymaga Node.js 22.12 lub nowszego.
+Polecenie upgrade aktualizuje pakiety. Baza danych wymaga więcej uwagi, ponieważ niektóre funkcje 1.7 zmieniają tabele lub wymagają ręcznego kroku na danych. CLI `@entro314labs/entro-auth-cli` wymaga Node.js 24.7 lub nowszego.
 
 Te funkcje zmieniają schemat:
 
@@ -57,7 +57,7 @@ Te funkcje zmieniają schemat:
 Postępuj w tej kolejności:
 
 1. Sprawdź, czy nie ma [zduplikowanych kluczy kont](#check-for-duplicate-account-keys), i wykonaj ręczne przygotowanie opisane w sekcjach [Rekordy klientów OAuth](#migrate-oauth-client-records), [SCIM](#scim-requires-full-reprovisioning) i [Autoryzacja urządzenia](#device-authorization), jeśli cię dotyczą.
-2. Zastosuj schemat 1.7. Z wbudowanym adapterem Kysely uruchom `npx @entro314labs/entro-auth-cli migrate`. Z Drizzle, Prisma lub własnym procesem zarządzania schematem uruchom `npx @entro314labs/entro-auth-cli generate`, przejrzyj wynik i zastosuj go swoimi narzędziami do migracji.
+2. Zastosuj schemat 1.7. Z wbudowanym adapterem Kysely uruchom `npx @entro314labs/entro-auth-cli@latest migrate`. Z Drizzle, Prisma lub własnym procesem zarządzania schematem uruchom `npx @entro314labs/entro-auth-cli@latest generate`, przejrzyj wynik i zastosuj go swoimi narzędziami do migracji.
 3. Wdróż pakiety 1.7 razem ze zmianami konfiguracji.
 4. Dokończ prace po wdrożeniu, w tym ponowną aprowizację SCIM.
 
@@ -262,7 +262,7 @@ Dostawca Generic OAuth skonfigurowany z adresem URL discovery weryfikuje teraz t
 
 **Co zrobić:** jeśli dostawca z discovery zwracał token, którego nie dało się zweryfikować, a twoja aplikacja i tak mu ufała, takie logowanie jest teraz odrzucane. Sprawdź opublikowane klucze dostawcy, wystawcę (issuer) i odbiorcę (audience).
 
-### Logowanie z podpisaną asercją jest sprawdzane przy starcie \[#signed-assertion-login-validates-at-startup]
+### Logowanie z podpisaną asercją jest sprawdzane przy tworzeniu \[#signed-assertion-login-validates-when-created]
 
 Konfiguracja logowania z podpisaną asercją, nazywana też private-key JWT, jest teraz sprawdzana przy tworzeniu. Nieobsługiwany algorytm, klucz bez materiału klucza lub niezgodność zadeklarowanego algorytmu z kluczem powodują teraz natychmiastowy błąd zamiast cichego, błędnego działania.
 
@@ -592,8 +592,6 @@ Nowe modele SCIM nie odczytują ani nie konwertują tabel SCIM z wersji 1.6, wi�
 <Callout type="warn">
   Nowa wtyczka nigdy nie łączy kont po adresie e-mail. Zachowani dotychczasowi użytkownicy spowodują `409 Conflict` podczas ponownej aprowizacji, chyba że `identity.resolveUser` zwróci dla nich jawną decyzję o powiązaniu.
 </Callout>
-
-Ostateczną konfigurację i obsługiwane zachowanie protokołu znajdziesz w dokumentacji wtyczki SCIM.
 
 ***
 

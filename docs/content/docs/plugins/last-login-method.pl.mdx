@@ -257,14 +257,14 @@ export const auth = entroAuth({
             },
             
             // GDPR compliance hook
-	            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
-	                // Check if user has given consent for non-essential cookies
-	                // Return false to prevent cookie storage
-	                const hasConsent = await checkUserCookieConsent(ctx)
-	                return hasConsent
-	            },
+            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
+                // Check if user has given consent for non-essential cookies
+                // Return false to prevent cookie storage
+                const hasConsent = await checkUserCookieConsent(ctx)
+                return hasConsent
+            },
 
-	            // Schema customization (when storeInDatabase is true)
+            // Schema customization (when storeInDatabase is true)
             schema: {
                 user: {
                     lastLoginMethod: "custom_field_name"
@@ -468,13 +468,8 @@ export const auth = entroAuth({
                     return "saml"
                 }
                 
-                // Track magic link authentication
-                if (ctx.path === "/magic-link/verify") {
-                    return "magic-link"
-                }
-                
                 // Track phone authentication
-                if (ctx.path === "/sign-in/phone") {
+                if (ctx.path === "/sign-in/phone-number") {
                     return "phone"
                 }
                 
@@ -488,7 +483,7 @@ export const auth = entroAuth({
 
 ### Użycie z Expo \[#usage-with-expo]
 
-Gdy używasz Entro Auth z Expo, importuj wtyczkę klienta z `@entro314labs/entro-auth-expo/plugins`, a nie z `@entro314labs/entro-auth/plugins/client`. Dzięki temu ostatnia metoda logowania jest poprawnie zapisywana w skonfigurowanym magazynie.
+Gdy używasz Entro Auth z Expo, importuj wtyczkę klienta z `@entro314labs/entro-auth-expo/plugins`, a nie z `@entro314labs/entro-auth/client/plugins`. Dzięki temu ostatnia metoda logowania jest poprawnie zapisywana w skonfigurowanym magazynie.
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/react"
@@ -505,7 +500,7 @@ export const authClient = createAuthClient({
     }),
     lastLoginMethodClient({
       storagePrefix: "myapp",
-      storage: SecureStorage,
+      storage: SecureStore,
     })
   ]
 })

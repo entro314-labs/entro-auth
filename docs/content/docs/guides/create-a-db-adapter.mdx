@@ -404,7 +404,7 @@ const myAdapter = (config: CustomAdapterConfig) =>
 
 ### `createSchema` (optional)
 
-The `createSchema` method allows the [Entro Auth CLI](/docs/concepts/cli) to [generate](/docs/concepts/cli/#generate) a schema for the database.
+The `createSchema` method allows the [Entro Auth CLI](/docs/concepts/cli) to [generate](/docs/concepts/cli#generate) a schema for the database.
 
 parameters:
 
@@ -471,41 +471,41 @@ We **highly recommend** going through and reading each provided option below, as
 
 ### Required Config
 
-### `adapterId`
+#### `adapterId`
 
 A unique identifier for the adapter.
 
-### `adapterName`
+#### `adapterName`
 
 The name of the adapter.
 
 ### Optional Config
 
-### `supportsNumericIds`
+#### `supportsNumericIds`
 
 Whether the database supports numeric IDs. If this is set to `false` and the user's config has enabled `useNumberId`, then we will throw an error.
 
-### `supportsUUIDs`
+#### `supportsUUIDs`
 
 Whether the database can natively generate UUIDs. Defaults to `false`. Set this to `true` if your database generates UUIDs itself.
 
-### `supportsJSON`
+#### `supportsJSON`
 
-Whether the database supports JSON. If the database doesn't support JSON, we will use a `string` to save the JSON data.And when we retrieve the data, we will safely parse the `string` back into a JSON object.
+Whether the database supports JSON. If the database doesn't support JSON, we will use a `string` to save the JSON data. And when we retrieve the data, we will safely parse the `string` back into a JSON object.
 
-### `supportsDates`
+#### `supportsDates`
 
 Whether the database supports dates. If the database doesn't support dates, we will use a `string` to save the date. (ISO string) When we retrieve the data, we will safely parse the `string` back into a `Date` object.
 
-### `supportsBooleans`
+#### `supportsBooleans`
 
 Whether the database supports booleans. If the database doesn't support booleans, we will use a `0` or `1` to save the boolean value. When we retrieve the data, we will safely parse the `0` or `1` back into a boolean value.
 
-### `supportsArrays`
+#### `supportsArrays`
 
 Whether the database supports arrays. Defaults to `false`, in which case array fields (`string[]`, `number[]`) are stored as a serialized `string` and safely parsed back when retrieved. Set this to `true` if your database supports array columns natively.
 
-### `usePlural`
+#### `usePlural`
 
 Whether the table names in the schema are plural. This is often defined by the user, and passed down through your custom adapter options. If you do not intend to allow the user to customize the table names, you can ignore this option, or set this to `false`.
 
@@ -517,7 +517,7 @@ const adapter = myAdapter({
 });
 ```
 
-### `transaction`
+#### `transaction`
 
 Whether the adapter supports transactions. If `false`, operations run sequentially; otherwise provide a function that executes a callback with a `TransactionAdapter`.
 
@@ -529,7 +529,7 @@ With `false`, a write is kept even when a later step in the same request fails, 
   for better data integrity.
 </Callout>
 
-### `debugLogs`
+#### `debugLogs`
 
 Used to enable debug logs for the adapter. You can pass in a boolean, or an object with the following keys: `create`, `update`, `updateMany`, `findOne`, `findMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`.
 If any of the keys are `true`, the debug logs will be enabled for that method.
@@ -551,15 +551,15 @@ const adapter = myAdapter({
 });
 ```
 
-### `disableIdGeneration`
+#### `disableIdGeneration`
 
 Whether to disable ID generation. If this is set to `true`, then the user's `generateId` option will be ignored.
 
-### `customIdGenerator`
+#### `customIdGenerator`
 
 If your database only supports a specific custom ID generation, then you can use this option to generate your own IDs.
 
-### `mapKeysTransformInput`
+#### `mapKeysTransformInput`
 
 If your database uses a different key name for a given situation, you can use this option to map the keys. This is useful for databases that expect a different key name for a given situation.
 For example, MongoDB uses `_id` while in Entro Auth we use `id`.
@@ -575,7 +575,7 @@ mapKeysTransformInput: {
 },
 ```
 
-### `mapKeysTransformOutput`
+#### `mapKeysTransformOutput`
 
 If your database uses a different key name for a given situation, you can use this option to map the keys. This is useful for databases that use a different key name for a given situation.
 For example, MongoDB uses `_id` while in Entro Auth we use `id`.
@@ -591,7 +591,7 @@ mapKeysTransformOutput: {
 },
 ```
 
-### `customTransformInput`
+#### `customTransformInput`
 
 If you need to transform the input data before it is saved to the database, you can use this option to transform the data.
 
@@ -623,7 +623,7 @@ customTransformInput: ({ field, data }) => {
 };
 ```
 
-### `customTransformOutput`
+#### `customTransformOutput`
 
 If you need to transform the output data before it is returned to the user, you can use this option to transform the data. The `customTransformOutput` function is used to transform the output data.
 Similar to the `customTransformInput` function, it runs at every key in the data object of a given action, but it runs after the data is retrieved from the database.
@@ -650,7 +650,7 @@ const some_data = await adapter.create({
 console.log(some_data.name);
 ```
 
-### `disableTransformInput`
+#### `disableTransformInput`
 
 Whether to disable input transformation. This should only be used if you know what you're doing and are manually handling all transformations.
 
@@ -658,7 +658,7 @@ Whether to disable input transformation. This should only be used if you know wh
   Disabling input transformation can break important adapter functionality like ID generation, boolean/date/JSON conversion, and key mapping.
 </Callout>
 
-### `disableTransformOutput`
+#### `disableTransformOutput`
 
 Whether to disable output transformation. This should only be used if you know what you're doing and are manually handling all transformations.
 
@@ -666,7 +666,7 @@ Whether to disable output transformation. This should only be used if you know w
   Disabling output transformation can break important adapter functionality like boolean/date/JSON parsing and key mapping.
 </Callout>
 
-### `disableTransformJoin`
+#### `disableTransformJoin`
 
 Whether to disable join transformation. This should only be used if you know what you're doing and are manually handling joins.
 

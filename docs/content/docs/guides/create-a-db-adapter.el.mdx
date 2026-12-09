@@ -404,7 +404,7 @@ const myAdapter = (config: CustomAdapterConfig) =>
 
 ### `createSchema` (προαιρετικό) \[#createschema-optional]
 
-Η μέθοδος `createSchema` επιτρέπει στο [Entro Auth CLI](/docs/concepts/cli) να [δημιουργήσει](/docs/concepts/cli/#generate) σχήμα για τη βάση δεδομένων.
+Η μέθοδος `createSchema` επιτρέπει στο [Entro Auth CLI](/docs/concepts/cli) να [δημιουργήσει](/docs/concepts/cli#generate) σχήμα για τη βάση δεδομένων.
 
 παράμετροι:
 
@@ -471,41 +471,41 @@ execute();
 
 ### Υποχρεωτικές ρυθμίσεις \[#required-config]
 
-### `adapterId` \[#adapterid]
+#### `adapterId` \[#adapterid]
 
 Ένα μοναδικό αναγνωριστικό για τον adapter.
 
-### `adapterName` \[#adaptername]
+#### `adapterName` \[#adaptername]
 
 Το όνομα του adapter.
 
 ### Προαιρετικές ρυθμίσεις \[#optional-config]
 
-### `supportsNumericIds` \[#supportsnumericids]
+#### `supportsNumericIds` \[#supportsnumericids]
 
 Αν η βάση δεδομένων υποστηρίζει αριθμητικά IDs. Αν οριστεί σε `false` και η ρύθμιση του χρήστη έχει ενεργοποιήσει το `useNumberId`, πετάμε σφάλμα.
 
-### `supportsUUIDs` \[#supportsuuids]
+#### `supportsUUIDs` \[#supportsuuids]
 
 Αν η βάση δεδομένων μπορεί να δημιουργεί εγγενώς UUIDs. Προεπιλογή: `false`. Ορίστε το σε `true` αν η βάση δεδομένων σας δημιουργεί η ίδια τα UUIDs.
 
-### `supportsJSON` \[#supportsjson]
+#### `supportsJSON` \[#supportsjson]
 
 Αν η βάση δεδομένων υποστηρίζει JSON. Αν δεν υποστηρίζει JSON, χρησιμοποιούμε ένα `string` για να αποθηκεύσουμε τα δεδομένα JSON. Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `string` ξανά σε αντικείμενο JSON.
 
-### `supportsDates` \[#supportsdates]
+#### `supportsDates` \[#supportsdates]
 
 Αν η βάση δεδομένων υποστηρίζει ημερομηνίες. Αν δεν υποστηρίζει ημερομηνίες, χρησιμοποιούμε ένα `string` για να αποθηκεύσουμε την ημερομηνία (ISO string). Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `string` ξανά σε αντικείμενο `Date`.
 
-### `supportsBooleans` \[#supportsbooleans]
+#### `supportsBooleans` \[#supportsbooleans]
 
 Αν η βάση δεδομένων υποστηρίζει booleans. Αν δεν υποστηρίζει booleans, χρησιμοποιούμε `0` ή `1` για να αποθηκεύσουμε την τιμή boolean. Όταν ανακτούμε τα δεδομένα, μετατρέπουμε με ασφάλεια το `0` ή το `1` ξανά σε τιμή boolean.
 
-### `supportsArrays` \[#supportsarrays]
+#### `supportsArrays` \[#supportsarrays]
 
 Αν η βάση δεδομένων υποστηρίζει arrays. Προεπιλογή: `false`, οπότε τα πεδία array (`string[]`, `number[]`) αποθηκεύονται ως σειριοποιημένο `string` και μετατρέπονται ξανά με ασφάλεια κατά την ανάκτηση. Ορίστε το σε `true` αν η βάση δεδομένων σας υποστηρίζει εγγενώς στήλες array.
 
-### `usePlural` \[#useplural]
+#### `usePlural` \[#useplural]
 
 Αν τα ονόματα των πινάκων στο σχήμα είναι στον πληθυντικό. Συνήθως το ορίζει ο χρήστης και περνά μέσα από τις επιλογές του προσαρμοσμένου adapter σας. Αν δεν σκοπεύετε να επιτρέψετε στον χρήστη να προσαρμόζει τα ονόματα των πινάκων, μπορείτε να αγνοήσετε αυτή την επιλογή ή να την ορίσετε σε `false`.
 
@@ -517,7 +517,7 @@ const adapter = myAdapter({
 });
 ```
 
-### `transaction` \[#transaction]
+#### `transaction` \[#transaction]
 
 Αν ο adapter υποστηρίζει συναλλαγές (transactions). Με `false`, οι λειτουργίες εκτελούνται διαδοχικά· διαφορετικά, δώστε μια συνάρτηση που εκτελεί ένα callback με έναν `TransactionAdapter`.
 
@@ -529,7 +529,7 @@ const adapter = myAdapter({
   μια βάση δεδομένων που υποστηρίζει συναλλαγές.
 </Callout>
 
-### `debugLogs` \[#debuglogs]
+#### `debugLogs` \[#debuglogs]
 
 Ενεργοποιεί τα debug logs του adapter. Μπορείτε να περάσετε ένα boolean ή ένα αντικείμενο με τα εξής κλειδιά: `create`, `update`, `updateMany`, `findOne`, `findMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`.
 Για κάθε κλειδί που είναι `true`, ενεργοποιούνται τα debug logs της αντίστοιχης μεθόδου.
@@ -551,15 +551,15 @@ const adapter = myAdapter({
 });
 ```
 
-### `disableIdGeneration` \[#disableidgeneration]
+#### `disableIdGeneration` \[#disableidgeneration]
 
 Αν θα απενεργοποιηθεί η δημιουργία ID. Αν οριστεί σε `true`, η επιλογή `generateId` του χρήστη αγνοείται.
 
-### `customIdGenerator` \[#customidgenerator]
+#### `customIdGenerator` \[#customidgenerator]
 
 Αν η βάση δεδομένων σας υποστηρίζει μόνο έναν συγκεκριμένο, προσαρμοσμένο τρόπο δημιουργίας ID, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να δημιουργείτε τα δικά σας IDs.
 
-### `mapKeysTransformInput` \[#mapkeystransforminput]
+#### `mapKeysTransformInput` \[#mapkeystransforminput]
 
 Αν η βάση δεδομένων σας χρησιμοποιεί διαφορετικό όνομα κλειδιού σε μια περίπτωση, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να αντιστοιχίσετε τα κλειδιά. Είναι χρήσιμη για βάσεις δεδομένων που αναμένουν διαφορετικό όνομα κλειδιού σε μια περίπτωση.
 Για παράδειγμα, η MongoDB χρησιμοποιεί `_id`, ενώ στο Entro Auth χρησιμοποιούμε `id`.
@@ -575,7 +575,7 @@ mapKeysTransformInput: {
 },
 ```
 
-### `mapKeysTransformOutput` \[#mapkeystransformoutput]
+#### `mapKeysTransformOutput` \[#mapkeystransformoutput]
 
 Αν η βάση δεδομένων σας χρησιμοποιεί διαφορετικό όνομα κλειδιού σε μια περίπτωση, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή για να αντιστοιχίσετε τα κλειδιά. Είναι χρήσιμη για βάσεις δεδομένων που χρησιμοποιούν διαφορετικό όνομα κλειδιού σε μια περίπτωση.
 Για παράδειγμα, η MongoDB χρησιμοποιεί `_id`, ενώ στο Entro Auth χρησιμοποιούμε `id`.
@@ -591,7 +591,7 @@ mapKeysTransformOutput: {
 },
 ```
 
-### `customTransformInput` \[#customtransforminput]
+#### `customTransformInput` \[#customtransforminput]
 
 Αν χρειάζεται να μετασχηματίσετε τα δεδομένα εισόδου πριν αποθηκευτούν στη βάση δεδομένων, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή.
 
@@ -623,7 +623,7 @@ customTransformInput: ({ field, data }) => {
 };
 ```
 
-### `customTransformOutput` \[#customtransformoutput]
+#### `customTransformOutput` \[#customtransformoutput]
 
 Αν χρειάζεται να μετασχηματίσετε τα δεδομένα εξόδου πριν επιστραφούν στον χρήστη, μπορείτε να χρησιμοποιήσετε αυτή την επιλογή. Η συνάρτηση `customTransformOutput` χρησιμοποιείται για τον μετασχηματισμό των δεδομένων εξόδου.
 Όπως και η συνάρτηση `customTransformInput`, εκτελείται για κάθε κλειδί του αντικειμένου δεδομένων μιας ενέργειας, αλλά αφού ανακτηθούν τα δεδομένα από τη βάση δεδομένων.
@@ -650,7 +650,7 @@ const some_data = await adapter.create({
 console.log(some_data.name);
 ```
 
-### `disableTransformInput` \[#disabletransforminput]
+#### `disableTransformInput` \[#disabletransforminput]
 
 Αν θα απενεργοποιηθεί ο μετασχηματισμός εισόδου. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα όλους τους μετασχηματισμούς.
 
@@ -658,7 +658,7 @@ console.log(some_data.name);
   Η απενεργοποίηση του μετασχηματισμού εισόδου μπορεί να χαλάσει σημαντικές λειτουργίες του adapter, όπως τη δημιουργία ID, τη μετατροπή boolean/ημερομηνιών/JSON και την αντιστοίχιση κλειδιών.
 </Callout>
 
-### `disableTransformOutput` \[#disabletransformoutput]
+#### `disableTransformOutput` \[#disabletransformoutput]
 
 Αν θα απενεργοποιηθεί ο μετασχηματισμός εξόδου. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα όλους τους μετασχηματισμούς.
 
@@ -666,7 +666,7 @@ console.log(some_data.name);
   Η απενεργοποίηση του μετασχηματισμού εξόδου μπορεί να χαλάσει σημαντικές λειτουργίες του adapter, όπως την ανάλυση (parsing) boolean/ημερομηνιών/JSON και την αντιστοίχιση κλειδιών.
 </Callout>
 
-### `disableTransformJoin` \[#disabletransformjoin]
+#### `disableTransformJoin` \[#disabletransformjoin]
 
 Αν θα απενεργοποιηθεί ο μετασχηματισμός των joins. Χρησιμοποιήστε το μόνο αν ξέρετε τι κάνετε και χειρίζεστε χειροκίνητα τα joins.
 
