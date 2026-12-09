@@ -1,0 +1,569 @@
+---
+icon: pluginsAPIKeyReference
+title: Αναφορά
+description: Αναφορά για τις επιλογές, τα δικαιώματα και το σχήμα του plugin API Key.
+---
+
+## Επιλογές του plugin API Key \[#api-key-plugin-options]
+
+`configId` <span className="opacity-70">`string`</span>
+
+Ένα μοναδικό αναγνωριστικό για αυτή τη διαμόρφωση. Απαιτείται όταν χρησιμοποιείτε πολλαπλές διαμορφώσεις. Η προεπιλογή είναι `"default"`.
+
+`references` <span className="opacity-70">`"user" | "organization"`</span>
+
+Σε τι αναφέρεται το κλειδί API. Καθορίζει σε ποιον ανήκει το κλειδί API. Η προεπιλογή είναι `"user"`.
+
+* `"user"`: Τα κλειδιά API ανήκουν σε χρήστες (απαιτείται `userId` κατά τη δημιουργία)
+* `"organization"`: Τα κλειδιά API ανήκουν σε οργανισμούς (απαιτείται `organizationId` κατά τη δημιουργία)
+
+`apiKeyHeaders` <span className="opacity-70">`string | string[];`</span>
+
+Το όνομα της κεφαλίδας στην οποία αναζητείται το κλειδί API. Η προεπιλογή είναι `x-api-key`.
+
+`customAPIKeyGetter` <span className="opacity-70">`(ctx: GenericEndpointContext) => string | null`</span>
+
+Μια προσαρμοσμένη συνάρτηση που λαμβάνει το κλειδί API από το context.
+
+`customAPIKeyValidator` <span className="opacity-70">`(options: { ctx: GenericEndpointContext; key: string; }) => boolean | Promise<boolean>`</span>
+
+Μια προσαρμοσμένη συνάρτηση που επαληθεύει το κλειδί API.
+
+`customKeyGenerator` <span className="opacity-70">`(options: { length: number; prefix: string | undefined; }) => string | Promise<string>`</span>
+
+Μια προσαρμοσμένη συνάρτηση που δημιουργεί το κλειδί API.
+
+`startingCharactersConfig` <span className="opacity-70">`{ shouldStore?: boolean; charactersLength?: number; }`</span>
+
+Προσαρμόζει τη ρύθμιση των αρχικών χαρακτήρων.
+
+<Accordions>
+  <Accordion title="Επιλογές του startingCharactersConfig">
+    `shouldStore` <span className="opacity-70">`boolean`</span>
+
+    Αν θα αποθηκεύονται οι αρχικοί χαρακτήρες στη βάση δεδομένων.
+    Αν είναι false, το `start` τίθεται σε `null`.
+    Η προεπιλογή είναι `true`.
+
+    `charactersLength` <span className="opacity-70">`number`</span>
+
+    Το μήκος των αρχικών χαρακτήρων που αποθηκεύονται στη βάση δεδομένων.
+    Περιλαμβάνει το μήκος του προθέματος.
+    Η προεπιλογή είναι `6`.
+  </Accordion>
+</Accordions>
+
+`defaultKeyLength` <span className="opacity-70">`number`</span>
+
+Το μήκος του κλειδιού API. Όσο μεγαλύτερο, τόσο καλύτερα. Η προεπιλογή είναι 64. (Δεν περιλαμβάνει το μήκος του προθέματος.)
+
+`defaultPrefix` <span className="opacity-70">`string`</span>
+
+Το πρόθεμα (prefix) του κλειδιού API.
+
+Σημείωση: Συνιστούμε να προσθέτετε μια κάτω παύλα στο τέλος του προθέματος, ώστε να αναγνωρίζεται πιο εύκολα (π.χ. `hello_`).
+
+`maximumPrefixLength` <span className="opacity-70">`number`</span>
+
+Το μέγιστο μήκος του προθέματος.
+
+`minimumPrefixLength` <span className="opacity-70">`number`</span>
+
+Το ελάχιστο μήκος του προθέματος.
+
+`requireName` <span className="opacity-70">`boolean`</span>
+
+Αν απαιτείται όνομα για το κλειδί API. Η προεπιλογή είναι `false`.
+
+`maximumNameLength` <span className="opacity-70">`number`</span>
+
+Το μέγιστο μήκος του ονόματος.
+
+`minimumNameLength` <span className="opacity-70">`number`</span>
+
+Το ελάχιστο μήκος του ονόματος.
+
+`enableMetadata` <span className="opacity-70">`boolean`</span>
+
+Αν ενεργοποιούνται τα μεταδεδομένα (metadata) για ένα κλειδί API.
+
+`keyExpiration` <span className="opacity-70">`{ defaultExpiresIn?: number | null; disableCustomExpiresTime?: boolean; minExpiresIn?: number; maxExpiresIn?: number; }`</span>
+
+Προσαρμόζει τη λήξη των κλειδιών.
+
+<Accordions>
+  <Accordion title="Επιλογές του keyExpiration">
+    `defaultExpiresIn` <span className="opacity-70">`number | null`</span>
+
+    Ο προεπιλεγμένος χρόνος λήξης σε δευτερόλεπτα.
+    Αν είναι `null`, δεν υπάρχει χρόνος λήξης.
+    Η προεπιλογή είναι `null`.
+
+    `disableCustomExpiresTime` <span className="opacity-70">`boolean`</span>
+
+    Αν απενεργοποιείται ο χρόνος λήξης που στέλνει ο client.
+    Αν είναι `true`, ο χρόνος λήξης βασίζεται στις προεπιλεγμένες τιμές.
+    Η προεπιλογή είναι `false`.
+
+    `minExpiresIn` <span className="opacity-70">`number`</span>
+
+    Η ελάχιστη τιμή του expiresIn που μπορεί να οριστεί από τον client, σε ημέρες.
+    Η προεπιλογή είναι `1`.
+
+    `maxExpiresIn` <span className="opacity-70">`number`</span>
+
+    Η μέγιστη τιμή του expiresIn που μπορεί να οριστεί από τον client, σε ημέρες.
+    Η προεπιλογή είναι `365`.
+  </Accordion>
+</Accordions>
+
+`rateLimit` <span className="opacity-70">`{ enabled?: boolean; timeWindow?: number; maxRequests?: number; }`</span>
+
+Προσαρμόζει το όριο αιτημάτων (rate limiting).
+
+<Accordions>
+  <Accordion title="Επιλογές του rateLimit">
+    `enabled` <span className="opacity-70">`boolean`</span>
+
+    Αν ενεργοποιείται το όριο αιτημάτων. (Προεπιλογή: true)
+
+    `timeWindow` <span className="opacity-70">`number`</span>
+
+    Η διάρκεια σε χιλιοστά του δευτερολέπτου κατά την οποία μετρώνται τα αιτήματα.
+    Μόλις συμπληρωθεί το `maxRequests`, τα αιτήματα απορρίπτονται μέχρι να περάσει το `timeWindow`, οπότε το `timeWindow` επαναφέρεται.
+
+    `maxRequests` <span className="opacity-70">`number`</span>
+
+    Ο μέγιστος αριθμός αιτημάτων που επιτρέπονται μέσα σε ένα παράθυρο.
+    Μόλις συμπληρωθεί το `maxRequests`, τα αιτήματα απορρίπτονται μέχρι να περάσει το `timeWindow`, οπότε το `timeWindow` επαναφέρεται.
+  </Accordion>
+</Accordions>
+
+`schema` <span className="opacity-70">`InferOptionSchema<ReturnType<typeof apiKeySchema>>`</span>
+
+Προσαρμοσμένο σχήμα για το plugin API Key.
+
+`enableSessionForAPIKeys` <span className="opacity-70">`boolean`</span>
+
+Ένα κλειδί API μπορεί να αντιπροσωπεύει έγκυρη συνεδρία, οπότε μπορούμε να δημιουργήσουμε εικονική συνεδρία για τον χρήστη όταν βρεθεί έγκυρο κλειδί API στις κεφαλίδες του αιτήματος. Η προεπιλογή είναι `false`.
+
+`storage` <span className="opacity-70">`"database" | "secondary-storage"`</span>
+
+Το μέσο αποθήκευσης των κλειδιών API. Η προεπιλογή είναι `"database"`.
+
+* `"database"`: Τα κλειδιά API αποθηκεύονται μέσω του adapter της βάσης δεδομένων (προεπιλογή)
+* `"secondary-storage"`: Τα κλειδιά API αποθηκεύονται στη ρυθμισμένη δευτερεύουσα αποθήκευση (secondary storage, π.χ. Redis)
+
+`fallbackToDatabase` <span className="opacity-70">`boolean`</span>
+
+Όταν το `storage` είναι `"secondary-storage"`, ενεργοποιεί την εφεδρεία στη βάση δεδομένων αν το κλειδί δεν βρεθεί στη δευτερεύουσα αποθήκευση.
+Η προεπιλογή είναι `false`.
+
+<Callout>
+  Όταν το `storage` έχει τεθεί σε `"secondary-storage"`, πρέπει να ρυθμίσετε το `secondaryStorage` στις επιλογές του Entro Auth. Τα κλειδιά API αποθηκεύονται με τα εξής μοτίβα κλειδιού-τιμής:
+
+  * `api-key:${hashedKey}` - Κύρια αναζήτηση με βάση το κατακερματισμένο κλειδί
+  * `api-key:by-id:${id}` - Αναζήτηση με βάση το ID
+  * `api-key:by-ref:${referenceId}` - Λίστα των κλειδιών API του κατόχου (χρήστη ή οργανισμού)
+
+  Αν ένα κλειδί API έχει ημερομηνία λήξης (`expiresAt`), ορίζεται αυτόματα TTL στη δευτερεύουσα αποθήκευση, ώστε να διαγράφεται αυτόματα.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  secondaryStorage: {
+    get: async (key) => {
+      return await redis.get(key);
+    },
+    set: async (key, value, ttl) => {
+      if (ttl) await redis.set(key, value, { EX: ttl });
+      else await redis.set(key, value);
+    },
+    delete: async (key) => {
+      await redis.del(key);
+    },
+  },
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+    }),
+  ],
+});
+```
+
+`customStorage` <span className="opacity-70">`SecondaryStorage`</span>
+
+Προσαρμοσμένη δευτερεύουσα αποθήκευση για τα κλειδιά API. Αν οριστεί, χρησιμοποιείται αντί για το `ctx.context.secondaryStorage`. Η προσαρμοσμένη αποθήκευση υπερισχύει της καθολικής δευτερεύουσας αποθήκευσης.
+
+Είναι χρήσιμη όταν θέλετε διαφορετικό μέσο αποθήκευσης ειδικά για τα κλειδιά API ή όταν χρειάζεστε προσαρμοσμένη λογική στις λειτουργίες αποθήκευσης. Πρέπει να υλοποιεί πλήρως τη σύμβαση της δευτερεύουσας αποθήκευσης, συμπεριλαμβανομένων των `getAndDelete` και `increment`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+      customStorage: {
+        get: async (key) => await customStorage.get(key),
+        getAndDelete: async (key) => await customStorage.getAndDelete(key),
+        increment: async (key, ttl) => await customStorage.increment(key, ttl),
+        set: async (key, value, ttl) => await customStorage.set(key, value, ttl),
+        delete: async (key) => await customStorage.delete(key), 
+      },
+    }),
+  ],
+});
+```
+
+`deferUpdates` <span className="opacity-70">`boolean`</span>
+
+Αναβάλλει τις μη κρίσιμες ενημερώσεις (μετρητές ορίου αιτημάτων, χρονοσημάνσεις, υπόλοιπο χρήσεων), ώστε να εκτελούνται αφού σταλεί η απόκριση, μέσω του καθολικού handler `backgroundTasks`. Αυτό μπορεί να βελτιώσει σημαντικά τους χρόνους απόκρισης σε πλατφόρμες serverless. Η προεπιλογή είναι `false`.
+
+Απαιτεί [handler `backgroundTasks`](/docs/reference/options#backgroundtasks), όπως το `waitUntil` της πλατφόρμας σας.
+
+<Callout type="warn">
+  Η ενεργοποίηση αυτής της επιλογής εισάγει τελική συνέπεια (eventual consistency): η απόκριση επιστρέφει αισιόδοξα δεδομένα πριν ενημερωθεί η βάση δεδομένων. Ενεργοποιήστε την μόνο αν η εφαρμογή σας ανέχεται αυτόν τον συμβιβασμό για χαμηλότερη καθυστέρηση.
+</Callout>
+
+```ts
+export const auth = entroAuth({
+  advanced: {
+    backgroundTasks: {
+      handler: waitUntil,
+    },
+  },
+  plugins: [
+    apiKey({
+      deferUpdates: true,
+    }),
+  ],
+});
+```
+
+`permissions` <span className="opacity-70">`{ defaultPermissions?: Statements | ((referenceId: string, ctx: GenericEndpointContext) => Statements | Promise<Statements>) }`</span>
+
+Δικαιώματα για το κλειδί API.
+
+Διαβάστε περισσότερα για τα δικαιώματα [παρακάτω](#permissions).
+
+<Accordions>
+  <Accordion title="Επιλογές του permissions">
+    `defaultPermissions` <span className="opacity-70">`Statements | ((referenceId: string, ctx: GenericEndpointContext) => Statements | Promise<Statements>)`</span>
+
+    Τα προεπιλεγμένα δικαιώματα για το κλειδί API. Το `referenceId` είναι είτε το ID του χρήστη είτε το ID του οργανισμού, ανάλογα με τη ρύθμιση `references`.
+  </Accordion>
+</Accordions>
+
+`disableKeyHashing` <span className="opacity-70">`boolean`</span>
+
+Απενεργοποιεί τον κατακερματισμό (hashing) του κλειδιού API.
+
+<Callout type="warn">
+  Προειδοποίηση ασφαλείας: Συνιστάται έντονα να μην απενεργοποιήσετε τον κατακερματισμό.
+  Η αποθήκευση των κλειδιών API σε απλό κείμενο τα καθιστά ευάλωτα σε παραβιάσεις της βάσης δεδομένων και μπορεί να εκθέσει όλα τα κλειδιά API των χρηστών σας.
+</Callout>
+
+***
+
+## Δικαιώματα \[#permissions]
+
+Τα κλειδιά API μπορούν να έχουν δικαιώματα, ώστε να ελέγχετε την πρόσβαση με λεπτομέρεια. Τα δικαιώματα έχουν τη μορφή αντιστοίχισης τύπων πόρων σε πίνακες επιτρεπόμενων ενεργειών.
+
+### Ορισμός προεπιλεγμένων δικαιωμάτων \[#setting-default-permissions]
+
+Μπορείτε να ορίσετε προεπιλεγμένα δικαιώματα που εφαρμόζονται σε όλα τα νέα κλειδιά API:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      permissions: {
+        defaultPermissions: {
+          files: ["read"],
+          users: ["read"],
+        },
+      },
+    }),
+  ],
+});
+```
+
+Μπορείτε επίσης να δώσετε μια συνάρτηση που επιστρέφει τα δικαιώματα δυναμικά:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      permissions: {
+        defaultPermissions: async (referenceId, ctx) => {
+          // referenceId is either userId or orgId depending on config
+          // Fetch user/org role or other data to determine permissions
+          return {
+            files: ["read"],
+            users: ["read"],
+          };
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Δημιουργία κλειδιών API με δικαιώματα \[#creating-api-keys-with-permissions]
+
+Όταν δημιουργείτε ένα κλειδί API, μπορείτε να ορίσετε προσαρμοσμένα δικαιώματα:
+
+```ts title="create-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.createApiKey({
+  body: {
+    name: "My API Key",
+    permissions: {
+      files: ["read", "write"],
+      users: ["read"],
+    },
+    userId: "userId",
+  },
+});
+```
+
+### Επαλήθευση κλειδιών API με απαιτούμενα δικαιώματα \[#verifying-api-keys-with-required-permissions]
+
+Όταν επαληθεύετε ένα κλειδί API, μπορείτε να ελέγξετε αν έχει τα απαιτούμενα δικαιώματα:
+
+```ts title="verify-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const result = await auth.api.verifyApiKey({
+  body: {
+    key: "your_api_key_here",
+    permissions: {
+      files: ["read"],
+    },
+  },
+});
+
+if (result.valid) {
+  // API key is valid and has the required permissions
+} else {
+  // API key is invalid or doesn't have the required permissions
+}
+```
+
+### Ενημέρωση των δικαιωμάτων κλειδιού API \[#updating-api-key-permissions]
+
+Μπορείτε να ενημερώσετε τα δικαιώματα ενός υπάρχοντος κλειδιού API:
+
+```ts title="update-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.updateApiKey({
+  body: {
+    keyId: existingApiKeyId,
+    permissions: {
+      files: ["read", "write", "delete"],
+      users: ["read", "write"],
+    },
+  },
+  headers: user_headers,
+});
+```
+
+### Δομή των δικαιωμάτων \[#permissions-structure]
+
+Τα δικαιώματα ακολουθούν δομή βασισμένη σε πόρους:
+
+```ts
+type Permissions = {
+  [resourceType: string]: string[];
+};
+
+// Example:
+const permissions = {
+  files: ["read", "write", "delete"],
+  users: ["read"],
+  projects: ["read", "write"],
+};
+```
+
+Κατά την επαλήθευση ενός κλειδιού API, όλα τα απαιτούμενα δικαιώματα πρέπει να υπάρχουν στα δικαιώματα του κλειδιού, για να είναι επιτυχής η επαλήθευση.
+
+## Σχήμα \[#schema]
+
+Πίνακας: `apikey`
+
+export const apiKeyTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Το ID του κλειδιού API.",
+		isUnique: true,
+		isPrimaryKey: true,
+	},
+	{
+		name: "configId",
+		type: "string",
+		description:
+			"Το ID της διαμόρφωσης στην οποία ανήκει το κλειδί. Η προεπιλογή είναι 'default'.",
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το όνομα του κλειδιού API.",
+		isOptional: true,
+	},
+	{
+		name: "start",
+		type: "string",
+		description:
+			"Οι αρχικοί χαρακτήρες του κλειδιού API. Χρήσιμοι για την εμφάνιση των πρώτων χαρακτήρων του κλειδιού API στο UI, ώστε οι χρήστες να το αναγνωρίζουν εύκολα.",
+		isOptional: true,
+	},
+	{
+		name: "prefix",
+		type: "string",
+		description: "Το πρόθεμα του κλειδιού API. Αποθηκεύεται ως απλό κείμενο.",
+		isOptional: true,
+	},
+	{
+		name: "key",
+		type: "string",
+		description: "Το ίδιο το κλειδί API, κατακερματισμένο.",
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description:
+			"Το ID του κατόχου (ID χρήστη ή ID οργανισμού, ανάλογα με τη ρύθμιση `references` της διαμόρφωσης).",
+		isIndexed: true,
+	},
+	{
+		name: "refillInterval",
+		type: "number",
+		description: "Το διάστημα αναπλήρωσης του κλειδιού σε χιλιοστά του δευτερολέπτου.",
+		isOptional: true,
+	},
+	{
+		name: "refillAmount",
+		type: "number",
+		description: "Η ποσότητα στην οποία αναπληρώνεται το υπόλοιπο χρήσεων του κλειδιού.",
+		isOptional: true,
+	},
+	{
+		name: "lastRefillAt",
+		type: "Date",
+		description: "Η ημερομηνία και ώρα της τελευταίας αναπλήρωσης του κλειδιού.",
+		isOptional: true,
+	},
+	{
+		name: "enabled",
+		type: "boolean",
+		description: "Αν το κλειδί API είναι ενεργοποιημένο.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitEnabled",
+		type: "boolean",
+		description: "Αν το κλειδί API έχει ενεργοποιημένο όριο αιτημάτων.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitTimeWindow",
+		type: "number",
+		description: "Το χρονικό παράθυρο του ορίου αιτημάτων σε χιλιοστά του δευτερολέπτου.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitMax",
+		type: "number",
+		description:
+			"Ο μέγιστος αριθμός αιτημάτων που επιτρέπονται μέσα στο `rateLimitTimeWindow`.",
+		isOptional: true,
+	},
+	{
+		name: "requestCount",
+		type: "number",
+		description:
+			"Ο αριθμός των αιτημάτων που έγιναν μέσα στο χρονικό παράθυρο του ορίου αιτημάτων.",
+		isOptional: true,
+	},
+	{
+		name: "remaining",
+		type: "number",
+		description: "Ο αριθμός των αιτημάτων που απομένουν.",
+		isOptional: true,
+	},
+	{
+		name: "lastRequest",
+		type: "Date",
+		description: "Η ημερομηνία και ώρα του τελευταίου αιτήματος με το κλειδί.",
+		isOptional: true,
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Η ημερομηνία και ώρα λήξης του κλειδιού.",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Η ημερομηνία και ώρα δημιουργίας του κλειδιού API.",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Η ημερομηνία και ώρα ενημέρωσης του κλειδιού API.",
+	},
+	{
+		name: "permissions",
+		type: "string",
+		description: "Τα δικαιώματα του κλειδιού.",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		isOptional: true,
+		description: "Οποιαδήποτε επιπλέον μεταδεδομένα θέλετε να αποθηκεύσετε μαζί με το κλειδί.",
+	},
+];
+
+<DatabaseTable name="apikey" fields={apiKeyTableFields} />
+
+### Μετάβαση από προηγούμενες εκδόσεις \[#migration-from-previous-versions]
+
+Αν αναβαθμίζετε από προηγούμενη έκδοση, πρέπει να μεταφέρετε το πεδίο `userId` στο νέο σύστημα αναφορών:
+
+```sql
+-- Add new columns
+ALTER TABLE apikey ADD COLUMN config_id VARCHAR(255) NOT NULL DEFAULT 'default';
+ALTER TABLE apikey ADD COLUMN reference_id VARCHAR(255);
+
+-- Migrate existing data (copy userId to referenceId)
+UPDATE apikey SET reference_id = user_id WHERE reference_id IS NULL;
+
+-- Make reference_id required and add indexes
+ALTER TABLE apikey ALTER COLUMN reference_id SET NOT NULL;
+CREATE INDEX idx_apikey_reference_id ON apikey(reference_id);
+CREATE INDEX idx_apikey_config_id ON apikey(config_id);
+
+-- Optionally drop the old column after verifying migration
+-- ALTER TABLE apikey DROP COLUMN user_id;
+```
+
+<Callout type="warn">
+  **Αλλαγή που σπάει τη συμβατότητα**: Το πεδίο `userId` αντικαταστάθηκε από το `referenceId`. Οι αποκρίσεις του API επιστρέφουν πλέον `referenceId` αντί για `userId`. Ο τύπος του κατόχου (χρήστης ή οργανισμός) προσδιορίζεται από τη ρύθμιση `references` της διαμόρφωσης και δεν αποθηκεύεται σε κάθε κλειδί.
+</Callout>

@@ -1,0 +1,213 @@
+---
+icon: pluginsAnonymous
+title: Logowanie anonimowe
+description: Wtyczka Anonymous dla Entro Auth.
+---
+
+Wtyczka Anonymous pozwala użytkownikom korzystać z aplikacji jako uwierzytelnieni bez podawania adresu e-mail, hasła, dostawcy OAuth ani żadnych innych danych osobowych (PII). Gdy użytkownik będzie gotowy, może później powiązać ze swoim kontem metodę uwierzytelniania.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Aby włączyć anonimowe uwierzytelnianie, dodaj wtyczkę anonymous do konfiguracji uwierzytelniania.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { anonymous } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            anonymous() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Wykonaj migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Następnie dodaj kliencką wtyczkę anonymous do instancji klienta uwierzytelniania.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { anonymousClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            anonymousClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie anonimowe \[#sign-in-anonymously]
+
+Aby zalogować użytkownika anonimowo, użyj metody `signIn.anonymous()`. Tworzy ona nowego użytkownika z wygenerowanym adresem e-mail i skonfigurowaną lub domyślną nazwą, a następnie zakłada sesję.
+
+<APIMethod path="/sign-in/anonymous" method="POST">
+  ```ts
+  type signInAnonymous = {
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Jeśli bieżąca sesja należy do anonimowego użytkownika, ponowne wywołanie
+  `signIn.anonymous()` zwraca błąd, aby nie powstał kolejny anonimowy
+  użytkownik. Powiąż bieżące konto z inną metodą uwierzytelniania albo wyloguj
+  się, zanim rozpoczniesz nową anonimową sesję.
+</Callout>
+
+### Łączenie konta \[#link-account]
+
+Jeśli użytkownik jest już zalogowany anonimowo i próbuje wykonać `signIn` lub `signUp` inną metodą,
+jego anonimową aktywność można powiązać z nowym kontem.
+
+Aby to zrobić, najpierw przekaż do wtyczki callback `onLinkAccount`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            onLinkAccount: async ({ anonymousUser, newUser }) => {
+               // perform actions like moving the cart items from anonymous user to the new user
+            }
+        })
+    ]
+```
+
+Gdy następnie wywołasz `signIn` lub `signUp` inną metodą, zostanie wywołany callback `onLinkAccount`. Domyślnie `anonymousUser` zostanie potem usunięty.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const user = await authClient.signIn.email({
+    email,
+})
+```
+
+### Usuwanie anonimowego użytkownika \[#delete-anonymous-user]
+
+Aby usunąć anonimowego użytkownika, możesz wywołać endpoint `/delete-anonymous-user`.
+
+<APIMethod path="/delete-anonymous-user" method="POST" noResult>
+  ```ts
+  type deleteAnonymousUser = {
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  **Uwagi:**
+
+  * Anonimowy użytkownik jest domyślnie usuwany, gdy konto zostaje powiązane z nową metodą uwierzytelniania.
+  * Ustawienie `disableDeleteAnonymousUser` na `true` uniemożliwia anonimowemu użytkownikowi wywołanie endpointu `/delete-anonymous-user`.
+</Callout>
+
+## Opcje \[#options]
+
+### `emailDomainName` \[#emaildomainname]
+
+Nazwa domeny używana przy generowaniu adresu e-mail dla anonimowych użytkowników. Jeśli jej nie podasz, używany jest domyślny format `{id}@anonymous.placeholder.invalid`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            emailDomainName: "example.com" // [!code highlight] -> temp-{id}@example.com
+        })
+    ]
+})
+```
+
+### `generateRandomEmail` \[#generaterandomemail]
+
+Własna funkcja generująca adresy e-mail dla anonimowych użytkowników. Pozwala zdefiniować własny format adresu. Funkcja może być synchroniczna lub asynchroniczna.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            generateRandomEmail: () => { // [!code highlight]
+                const id = crypto.randomUUID() // [!code highlight]
+                return `guest-${id}@example.com` // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+<Callout type="info">
+  **Uwagi:**
+
+  * Jeśli podasz `generateRandomEmail`, opcja `emailDomainName` jest ignorowana.
+  * To ty odpowiadasz za to, aby adres był unikalny i nie powodował konfliktów. Zwrócony adres musi mieć poprawny format.
+</Callout>
+
+### `onLinkAccount` \[#onlinkaccount]
+
+Funkcja callback wywoływana, gdy anonimowy użytkownik łączy swoje konto z nową metodą uwierzytelniania. Callback otrzymuje obiekt z `anonymousUser` i `newUser`.
+
+### `disableDeleteAnonymousUser` \[#disabledeleteanonymoususer]
+
+Domyślnie, gdy anonimowy użytkownik łączy swoje konto z nową metodą uwierzytelniania,
+rekord anonimowego użytkownika jest automatycznie usuwany.
+Jeśli ustawisz tę opcję na `true`, automatyczne usuwanie zostanie wyłączone,
+a endpoint `/delete-anonymous-user` przestanie być dostępny dla anonimowych użytkowników.
+
+### `generateName` \[#generatename]
+
+Funkcja callback wywoływana w celu wygenerowania nazwy anonimowego użytkownika. Przydaje się, gdy chcesz nadawać anonimowym użytkownikom losowe nazwy albo gdy `name` jest w twojej bazie danych unikalne.
+
+## Schemat \[#schema]
+
+Wtyczka anonymous wymaga dodatkowego pola w tabeli użytkowników:
+
+export const anonymousUserTableFields = [
+	{
+		name: "isAnonymous",
+		type: "boolean",
+		description: "Wskazuje, czy użytkownik jest anonimowy.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={anonymousUserTableFields} />

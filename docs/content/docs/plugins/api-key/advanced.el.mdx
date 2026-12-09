@@ -1,0 +1,761 @@
+---
+icon: pluginsAPIKeyAdvanced
+title: Προχωρημένες λειτουργίες
+description: Προχωρημένες λειτουργίες των κλειδιών API, όπως συνεδρίες, πολλαπλές διαμορφώσεις, κλειδιά οργανισμών, τρόποι αποθήκευσης και άλλα.
+---
+
+## Συνεδρίες από κλειδιά API \[#sessions-from-api-keys]
+
+Όταν καλείται οποιοδήποτε endpoint του Entro Auth με έγκυρο κλειδί API στις κεφαλίδες, μπορείτε να δημιουργείτε αυτόματα μια εικονική συνεδρία (mock session) που αντιπροσωπεύει τον χρήστη, ενεργοποιώντας την επιλογή `enableSessionForAPIKeys`.
+
+<Callout type="warn">
+  Γενικά δεν συνιστάται, γιατί μπορεί να δημιουργήσει προβλήματα ασφαλείας αν δεν χρησιμοποιηθεί προσεκτικά. Ένα κλειδί API που έχει διαρρεύσει μπορεί να χρησιμοποιηθεί για ανάληψη της ταυτότητας ενός χρήστη.
+</Callout>
+
+<Callout>
+  **Μόνο κλειδιά χρηστών**: Οι εικονικές συνεδρίες λειτουργούν μόνο με κλειδιά API που ανήκουν σε χρήστη (με `references: "user"`). Τα κλειδιά που ανήκουν σε οργανισμό δεν μπορούν να δημιουργήσουν εικονικές συνεδρίες χρηστών.
+</Callout>
+
+<Callout>
+  **Σημείωση για το όριο αιτημάτων**: Όταν το `enableSessionForAPIKeys` είναι ενεργοποιημένο, το κλειδί API επαληθεύεται μία φορά ανά αίτημα και το όριο αιτημάτων (rate limit) εφαρμόζεται ανάλογα.
+  Αν επαληθεύσετε χειροκίνητα ένα κλειδί API και μετά ανακτήσετε ξεχωριστά τη συνεδρία, και οι δύο λειτουργίες αυξάνουν τον μετρητή του ορίου αιτημάτων. Με το `enableSessionForAPIKeys` αποφεύγετε αυτή τη διπλή αύξηση.
+</Callout>
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      enableSessionForAPIKeys: true,
+    }),
+  ],
+});
+```
+
+<Tabs items={['Server']}>
+  <Tab value="Server">
+    ```ts
+    import { auth } from "@/lib/auth"
+
+    const session = await auth.api.getSession({
+          headers: new Headers({
+                'x-api-key': apiKey,
+          }),
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Η προεπιλεγμένη κεφαλίδα είναι η `x-api-key`, αλλά μπορείτε να την αλλάξετε με την επιλογή `apiKeyHeaders` στις επιλογές του plugin.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      apiKeyHeaders: ["x-api-key", "xyz-api-key"], // or you can pass just a string, eg: "x-api-key"
+    }),
+  ],
+});
+```
+
+Εναλλακτικά, μπορείτε να περάσετε στις επιλογές του plugin μια συνάρτηση `customAPIKeyGetter`, η οποία καλείται με το `HookEndpointContext` και πρέπει να επιστρέφει το κλειδί API ή `null` αν το αίτημα δεν είναι έγκυρο.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      customAPIKeyGetter: (ctx) => {
+        const has = ctx.request.headers.has("x-api-key");
+        if (!has) return null;
+        return ctx.request.headers.get("x-api-key");
+      },
+    }),
+  ],
+});
+```
+
+## Πολλαπλές διαμορφώσεις \[#multiple-configurations]
+
+Μπορείτε να ορίσετε πολλές διαμορφώσεις κλειδιών API με διαφορετικές ρυθμίσεις. Κάθε διαμόρφωση αναγνωρίζεται από ένα μοναδικό `configId` και μπορεί να έχει δικό της πρόθεμα (prefix), όρια αιτημάτων, δικαιώματα και άλλες επιλογές.
+
+Αυτό είναι χρήσιμο όταν χρειάζεστε διαφορετικούς τύπους κλειδιών API για διαφορετικούς σκοπούς, για παράδειγμα:
+
+* Δημόσια και ιδιωτικά κλειδιά API
+* Κλειδιά μόνο ανάγνωσης και κλειδιά ανάγνωσης-εγγραφής
+* Διαφορετικά όρια αιτημάτων για διαφορετικά επίπεδα χρήσης
+
+### Ρύθμιση \[#setup]
+
+Περάστε στο plugin `apiKey` έναν πίνακα (array) με αντικείμενα διαμόρφωσης:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey([
+      {
+        configId: "public",
+        defaultPrefix: "pk_",
+        rateLimit: {
+          enabled: true,
+          maxRequests: 100,
+          timeWindow: 1000 * 60 * 60, // 1 hour
+        },
+      },
+      {
+        configId: "secret",
+        defaultPrefix: "sk_",
+        enableMetadata: true,
+        rateLimit: {
+          enabled: true,
+          maxRequests: 1000,
+          timeWindow: 1000 * 60 * 60, // 1 hour
+        },
+      },
+    ]),
+  ],
+});
+```
+
+### Δημιουργία κλειδιών με συγκεκριμένη διαμόρφωση \[#creating-keys-with-specific-configurations]
+
+Όταν δημιουργείτε ένα κλειδί API, ορίστε ποια διαμόρφωση θα χρησιμοποιηθεί με την παράμετρο `configId`:
+
+```ts title="create-api-key.ts"
+import { auth } from "@/lib/auth"
+
+// Create a public key
+const publicKey = await auth.api.createApiKey({
+  body: {
+    configId: "public",
+    userId: user.id,
+  },
+});
+// Result: pk_...
+
+// Create a secret key
+const secretKey = await auth.api.createApiKey({
+  body: {
+    configId: "secret",
+    userId: user.id,
+    metadata: { plan: "premium" },
+  },
+});
+// Result: sk_...
+```
+
+<Callout type="warn">
+  Τα `get`, `update` και `delete` πρέπει να περνούν το ίδιο `configId` με το οποίο δημιουργήθηκε το κλειδί.
+  Το `verify` εντοπίζει μόνο του τη διαμόρφωση του κλειδιού, οπότε χρειάζεται το `configId` μόνο όταν
+  μια διαμόρφωση διαφέρει από την προεπιλεγμένη ως προς την αποθήκευση ή τον κατακερματισμό (hashing).
+</Callout>
+
+### Χρήση του configId στις λειτουργίες κλειδιών API \[#using-configid-for-api-key-operations]
+
+Όλες οι λειτουργίες κλειδιών API δέχονται την παράμετρο `configId`, για να ορίσετε ποια διαμόρφωση θα χρησιμοποιηθεί στην αναζήτηση. Αυτό έχει σημασία όταν διαφορετικές διαμορφώσεις χρησιμοποιούν διαφορετικό μέσο αποθήκευσης (π.χ. βάση δεδομένων ή Redis):
+
+```ts title="api-key-operations.ts"
+// Get an API key using a specific config
+const key = await auth.api.getApiKey({
+  query: { 
+    id: keyId,
+    configId: "secret" 
+  },
+  headers,
+});
+
+// Update an API key using a specific config
+await auth.api.updateApiKey({
+  body: {
+    keyId: keyId,
+    configId: "secret",
+    name: "Updated Name",
+  },
+});
+
+// Delete an API key using a specific config
+await auth.api.deleteApiKey({
+  body: {
+    keyId: keyId,
+    configId: "secret",
+  },
+  headers,
+});
+
+// Verify an API key using a specific config
+const result = await auth.api.verifyApiKey({
+  body: {
+    key: apiKeyValue,
+    configId: "secret",
+  },
+});
+```
+
+### Φιλτράρισμα κλειδιών ανά διαμόρφωση \[#filtering-keys-by-configuration]
+
+Όταν ανακτάτε τη λίστα των κλειδιών API, μπορείτε να φιλτράρετε με βάση το `configId`:
+
+```ts title="list-api-keys.ts"
+// List only public keys
+const publicKeys = await authClient.apiKey.list({
+  query: { configId: "public" }
+});
+
+// List only secret keys
+const secretKeys = await authClient.apiKey.list({
+  query: { configId: "secret" }
+});
+```
+
+### Καθολικές επιλογές \[#global-options]
+
+Μπορείτε επίσης να περάσετε καθολικές επιλογές (όπως το `schema`) ως δεύτερο όρισμα:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey(
+      [
+        { configId: "public", defaultPrefix: "pk_" },
+        { configId: "secret", defaultPrefix: "sk_" },
+      ],
+      {
+        schema: {
+          // Custom schema options
+        },
+      }
+    ),
+  ],
+});
+```
+
+## Κλειδιά API που ανήκουν σε οργανισμό \[#organization-owned-api-keys]
+
+Από προεπιλογή, τα κλειδιά API ανήκουν σε χρήστες. Μπορείτε όμως να ρυθμίσετε τα κλειδιά API ώστε να ανήκουν σε οργανισμούς. Αυτό είναι χρήσιμο σε εφαρμογές για ομάδες, όπου τα κλειδιά API πρέπει να μοιράζονται μεταξύ των μελών του οργανισμού.
+
+### Διαμόρφωση \[#configuration]
+
+Ορίστε `references: "organization"` στη διαμόρφωσή σας:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey([
+      {
+        configId: "user-keys",
+        defaultPrefix: "user_",
+        references: "user", // Default - owned by users
+      },
+      {
+        configId: "org-keys",
+        defaultPrefix: "org_",
+        references: "organization", // Owned by organizations
+      },
+    ]),
+  ],
+});
+```
+
+### Δημιουργία κλειδιών που ανήκουν σε οργανισμό \[#creating-organization-owned-keys]
+
+Όταν δημιουργείτε κλειδί API που ανήκει σε οργανισμό, περάστε το `organizationId` μαζί με το πλαίσιο ενός χρήστη. Ο χρήστης πρέπει να είναι μέλος του οργανισμού και να έχει δικαίωμα δημιουργίας κλειδιών API. Ο χρήστης αυτός προκύπτει από τη συνεδρία (τις `headers` του αιτήματος)· σε μια καθαρά διακομιστική κλήση χωρίς κεφαλίδες, περάστε αντί γι' αυτό ένα `userId` στο body:
+
+```ts title="create-org-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const orgKey = await auth.api.createApiKey({
+  body: {
+    configId: "org-keys",
+    organizationId: "org_123", // the organization that owns the key
+    userId: "user_123", // a member allowed to create keys; omit when passing session headers
+  },
+});
+```
+
+<Callout type="warn">
+  **Περιορισμός των εικονικών συνεδριών**: Η λειτουργία `enableSessionForAPIKeys` λειτουργεί μόνο με κλειδιά API που ανήκουν σε χρήστη. Τα κλειδιά που ανήκουν σε οργανισμό δεν μπορούν να δημιουργήσουν εικονικές συνεδρίες χρηστών, γιατί δεν συνδέονται με έναν μοναδικό χρήστη.
+</Callout>
+
+### Έλεγχος πρόσβασης και δικαιώματα \[#access-control--permissions]
+
+Τα κλειδιά API που ανήκουν σε οργανισμό χρησιμοποιούν το σύστημα ελέγχου πρόσβασης βάσει ρόλων του plugin organization. Για να διαχειρίζονται τα κλειδιά API ενός οργανισμού, οι χρήστες πρέπει:
+
+1. Να είναι μέλη του οργανισμού
+2. Να έχουν το κατάλληλο δικαίωμα `apiKey` για την ενέργεια που εκτελούν
+
+#### Δικαιώματα κλειδιών API \[#api-key-permissions]
+
+Το plugin API Key χρησιμοποιεί τα εξής δικαιώματα:
+
+| Ενέργεια       | Δικαίωμα             | Περιγραφή                                         |
+| -------------- | -------------------- | ------------------------------------------------- |
+| Δημιουργία     | `apiKey: ["create"]` | Δημιουργία νέων κλειδιών API του οργανισμού       |
+| Ανάγνωση/Λίστα | `apiKey: ["read"]`   | Προβολή και λίστα των κλειδιών API του οργανισμού |
+| Ενημέρωση      | `apiKey: ["update"]` | Τροποποίηση κλειδιών API του οργανισμού           |
+| Διαγραφή       | `apiKey: ["delete"]` | Διαγραφή κλειδιών API του οργανισμού              |
+
+#### Ρύθμιση ρόλων οργανισμού \[#configuring-organization-roles]
+
+Από προεπιλογή, **οι ιδιοκτήτες του οργανισμού έχουν πλήρη πρόσβαση** σε όλες τις λειτουργίες κλειδιών API. Για τους υπόλοιπους ρόλους (όπως `admin` ή `member`), πρέπει να ορίσετε ρητά δικαιώματα `apiKey` στη ρύθμιση του plugin organization.
+
+Δείτε πώς ορίζετε ρόλους με δικαιώματα κλειδιών API:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { organization } from "@entro314labs/entro-auth/plugins"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { createAccessControl } from "@entro314labs/entro-auth/plugins/access"
+
+// Define your access control statements including apiKey
+const statements = {
+  // ... other statements
+  // Add apiKey permissions
+  apiKey: ["create", "read", "update", "delete"], // [!code highlight]
+} as const;
+
+const ac = createAccessControl(statements);
+
+// Define roles with specific apiKey permissions
+const adminRole = ac.newRole({
+  // ... other statements
+  // Admins can manage API keys
+  apiKey: ["create", "read", "update", "delete"], // [!code highlight]
+});
+
+const memberRole = ac.newRole({
+  // ... other statements
+  // Members can only view API keys
+  apiKey: ["read"], // [!code highlight]
+});
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      ac,
+      roles: {
+        admin: adminRole,
+        member: memberRole,
+      },
+      async sendInvitationEmail() {},
+    }),
+    apiKey([
+      {
+        configId: "org-keys",
+        defaultPrefix: "org_",
+        references: "organization",
+      },
+    ]),
+  ],
+});
+```
+
+<Callout type="info">
+  **Πρόσβαση ιδιοκτήτη**: Οι ιδιοκτήτες του οργανισμού (ο `creatorRole`, από προεπιλογή `"owner"`) έχουν αυτόματα πλήρη πρόσβαση σε όλες τις λειτουργίες κλειδιών API, ανεξάρτητα από τη ρητή ρύθμιση δικαιωμάτων.
+</Callout>
+
+#### Παραδείγματα δικαιωμάτων \[#permission-examples]
+
+```ts
+// Admin can create, read, update, delete org API keys
+const key = await auth.api.createApiKey({
+  body: { configId: "org-keys", organizationId: "org_123" },
+  headers: adminHeaders,
+});
+
+// Member with only "read" permission can list keys
+const keys = await client.apiKey.list(
+  { query: { organizationId: "org_123" } },
+  { headers: memberHeaders },
+);
+
+// Member trying to create a key will get FORBIDDEN error
+const result = await client.apiKey.create(
+  { configId: "org-keys", organizationId: "org_123" },
+  { headers: memberHeaders },
+);
+// Error: INSUFFICIENT_API_KEY_PERMISSIONS
+```
+
+#### Κωδικοί σφάλματος \[#error-codes]
+
+Όταν η πρόσβαση απορρίπτεται, επιστρέφονται οι εξής κωδικοί σφάλματος:
+
+* `USER_NOT_MEMBER_OF_ORGANIZATION`: Ο χρήστης δεν είναι μέλος του οργανισμού
+* `INSUFFICIENT_API_KEY_PERMISSIONS`: Ο χρήστης δεν έχει το απαιτούμενο δικαίωμα `apiKey` για την ενέργεια
+
+### Δομή του αντικειμένου κλειδιού API \[#api-key-object-structure]
+
+Τα κλειδιά API περιλαμβάνουν ένα `configId`, που δείχνει σε ποια διαμόρφωση ανήκουν, και ένα `referenceId` για τον κάτοχο:
+
+```ts
+type ApiKey = {
+  id: string;
+  configId: string;    // The configuration this key belongs to
+  referenceId: string; // The owner ID (userId or organizationId based on config)
+  // ... other fields
+};
+```
+
+Ο τύπος του κατόχου (χρήστης ή οργανισμός) προσδιορίζεται από τη διαμόρφωση:
+
+```ts
+const apiKey = await auth.api.getApiKey({
+  query: { id: keyId },
+  headers,
+});
+
+// The owner type is determined by the config's `references` setting
+// For org-keys config (references: "organization"):
+console.log(`Key owned by: ${apiKey.referenceId}`);
+```
+
+## Τρόποι αποθήκευσης \[#storage-modes]
+
+Το plugin API Key υποστηρίζει πολλούς τρόπους αποθήκευσης για ευέλικτη διαχείριση των κλειδιών API, ώστε να επιλέξετε τη στρατηγική που ταιριάζει στην περίπτωσή σας.
+
+### Επιλογές τρόπου αποθήκευσης \[#storage-mode-options]
+
+#### `"database"` (προεπιλογή) \[#database-default]
+
+Τα κλειδιά API αποθηκεύονται μόνο μέσω του adapter της βάσης δεδομένων. Αυτός είναι ο προεπιλεγμένος τρόπος και δεν απαιτεί επιπλέον ρύθμιση.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      storage: "database", // Default, can be omitted
+    }),
+  ],
+});
+```
+
+#### `"secondary-storage"` \[#secondary-storage]
+
+Τα κλειδιά API αποθηκεύονται μόνο στη δευτερεύουσα αποθήκευση (secondary storage, π.χ. Redis).
+Δεν υπάρχει εφεδρεία στη βάση δεδομένων. Ενδείκνυται για σενάρια υψηλής απόδοσης, όπου όλα τα κλειδιά έχουν μεταφερθεί στη δευτερεύουσα αποθήκευση.
+
+```ts title="auth.ts"
+import { createClient } from "redis";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { apiKey } from "@entro314labs/entro-auth-api-key";
+
+const redis = createClient();
+await redis.connect();
+
+export const auth = entroAuth({
+  secondaryStorage: {
+    get: async (key) => await redis.get(key),
+    set: async (key, value, ttl) => {
+      if (ttl) await redis.set(key, value, { EX: ttl });
+      else await redis.set(key, value);
+    },
+    delete: async (key) => await redis.del(key),
+  },
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+    }),
+  ],
+});
+```
+
+#### Δευτερεύουσα αποθήκευση με εφεδρεία στη βάση δεδομένων \[#secondary-storage-with-fallback]
+
+Ελέγχεται πρώτα η δευτερεύουσα αποθήκευση και, αν το κλειδί δεν βρεθεί, η βάση δεδομένων.
+
+**Συμπεριφορά ανάγνωσης:**
+
+* Ελέγχει πρώτα τη δευτερεύουσα αποθήκευση
+* Αν το κλειδί δεν βρεθεί, κάνει ερώτημα στη βάση δεδομένων
+* **Συμπληρώνει αυτόματα τη δευτερεύουσα αποθήκευση** όταν καταφεύγει στη βάση δεδομένων (προθέρμανση της cache)
+* Έτσι τα κλειδιά που χρησιμοποιούνται συχνά παραμένουν στην cache με την πάροδο του χρόνου
+
+**Συμπεριφορά εγγραφής:**
+
+* Γράφει **και στα δύο**: στη βάση δεδομένων και στη δευτερεύουσα αποθήκευση
+* Διατηρεί τη συνέπεια μεταξύ των δύο επιπέδων αποθήκευσης
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { createClient } from "redis";
+
+const redis = createClient();
+await redis.connect();
+
+export const auth = entroAuth({
+  secondaryStorage: {
+    get: async (key) => await redis.get(key),
+    set: async (key, value, ttl) => {
+      if (ttl) await redis.set(key, value, { EX: ttl });
+      else await redis.set(key, value);
+    },
+    delete: async (key) => await redis.del(key),
+  },
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+      fallbackToDatabase: true,
+    }),
+  ],
+});
+```
+
+### Προσαρμοσμένες μέθοδοι αποθήκευσης \[#custom-storage-methods]
+
+Μπορείτε να ορίσετε προσαρμοσμένες μεθόδους αποθήκευσης ειδικά για τα κλειδιά API, οι οποίες υπερισχύουν της καθολικής ρύθμισης `secondaryStorage`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+      customStorage: {
+        get: async (key) => {
+          // Custom get logic for API keys
+          return await customStorage.get(key);
+        },
+        set: async (key, value, ttl) => {
+          // Custom set logic for API keys
+          await customStorage.set(key, value, ttl);
+        },
+        delete: async (key) => {
+          // Custom delete logic for API keys
+          await customStorage.delete(key);
+        },
+      },
+    }),
+  ],
+});
+```
+
+## Όριο αιτημάτων \[#rate-limiting]
+
+Κάθε κλειδί API μπορεί να έχει τις δικές του ρυθμίσεις ορίου αιτημάτων (rate limit). Το ενσωματωμένο όριο αιτημάτων εφαρμόζεται κάθε φορά που επαληθεύεται ένα κλειδί API, δηλαδή:
+
+* Όταν επαληθεύετε ένα κλειδί API μέσω του endpoint `/api-key/verify`
+* Όταν χρησιμοποιείτε κλειδιά API για τη δημιουργία συνεδριών (αν το `enableSessionForAPIKeys` είναι ενεργοποιημένο), οπότε το όριο αιτημάτων εφαρμόζεται σε όλα τα endpoints που χρησιμοποιούν το κλειδί API
+
+Για άλλα endpoints και μεθόδους που δεν χρησιμοποιούν κλειδιά API, χρησιμοποιήστε το [ενσωματωμένο όριο αιτημάτων](/docs/concepts/rate-limit) του Entro Auth.
+
+<Callout type="warn">
+  **Διπλή αύξηση του μετρητή**: Αν επαληθεύσετε χειροκίνητα ένα κλειδί API με το `verifyApiKey()` και μετά ανακτήσετε τη συνεδρία με το `getSession()` χρησιμοποιώντας την ίδια κεφαλίδα κλειδιού API, και οι δύο λειτουργίες αυξάνουν τον μετρητή του ορίου αιτημάτων, οπότε ένα μόνο αίτημα μετρά δύο φορές. Για να το αποφύγετε:
+
+  * Χρησιμοποιήστε `enableSessionForAPIKeys: true` και αφήστε το Entro Auth να δημιουργεί αυτόματα τη συνεδρία (συνιστάται)
+  * Ή επαληθεύστε το κλειδί API μία φορά και επαναχρησιμοποιήστε το αποτέλεσμα, αντί να καλείτε και τις δύο μεθόδους ξεχωριστά
+</Callout>
+
+Τις προεπιλεγμένες ρυθμίσεις του ορίου αιτημάτων θα τις βρείτε στις [επιλογές του plugin API Key](/docs/plugins/api-key/reference#api-key-plugin-options).
+
+Ένα παράδειγμα με τις προεπιλεγμένες τιμές:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      rateLimit: {
+        enabled: true,
+        timeWindow: 1000 * 60 * 60 * 24, // 1 day
+        maxRequests: 10, // 10 requests per day
+      },
+    }),
+  ],
+});
+```
+
+Για κάθε κλειδί API, μπορείτε να προσαρμόσετε τις επιλογές του ορίου αιτημάτων κατά τη δημιουργία του.
+
+<Callout>
+  Μπορείτε να προσαρμόσετε τις επιλογές του ορίου αιτημάτων μόνο στο instance του auth στον διακομιστή.
+</Callout>
+
+```ts title="create-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.createApiKey({
+  body: {
+    rateLimitEnabled: true,
+    rateLimitTimeWindow: 1000 * 60 * 60 * 24, // 1 day
+    rateLimitMax: 10, // 10 requests per day
+  },
+  headers: await headers() // headers containing the user's session token
+});
+```
+
+### Πώς λειτουργεί; \[#how-does-it-work]
+
+Το σύστημα ορίου αιτημάτων χρησιμοποιεί κυλιόμενο παράθυρο (sliding window):
+
+1. **Πρώτο αίτημα**: Όταν ένα κλειδί API χρησιμοποιείται για πρώτη φορά (δεν υπάρχει προηγούμενο `lastRequest`), το αίτημα επιτρέπεται και το `requestCount` τίθεται σε 1.
+
+2. **Εντός του παραθύρου**: Στα επόμενα αιτήματα εντός του `timeWindow`, το `requestCount` αυξάνεται. Αν το `requestCount` φτάσει το `rateLimitMax`, το αίτημα απορρίπτεται με τον κωδικό σφάλματος `RATE_LIMITED`.
+
+3. **Επαναφορά του παραθύρου**: Αν ο χρόνος από το τελευταίο αίτημα υπερβαίνει το `timeWindow`, το παράθυρο επαναφέρεται: το `requestCount` επανέρχεται σε 1 και το `lastRequest` ενημερώνεται στην τρέχουσα ώρα.
+
+4. **Υπέρβαση του ορίου**: Όταν ένα αίτημα απορρίπτεται λόγω του ορίου αιτημάτων, η απόκριση σφάλματος περιλαμβάνει την τιμή `tryAgainIn` (σε χιλιοστά του δευτερολέπτου), που δείχνει πόσο πρέπει να περιμένετε μέχρι να επαναφερθεί το παράθυρο.
+
+**Απενεργοποίηση του ορίου αιτημάτων**:
+
+* **Καθολικά**: Ορίστε `rateLimit.enabled: false` στις επιλογές του plugin
+* **Ανά κλειδί**: Ορίστε `rateLimitEnabled: false` όταν δημιουργείτε ή ενημερώνετε ένα κλειδί API
+* **Τιμές null**: Αν το `rateLimitTimeWindow` ή το `rateLimitMax` είναι `null`, το όριο αιτημάτων ουσιαστικά απενεργοποιείται για αυτό το κλειδί
+
+Όταν το όριο αιτημάτων είναι απενεργοποιημένο (καθολικά ή ανά κλειδί), τα αιτήματα επιτρέπονται, αλλά το `lastRequest` εξακολουθεί να ενημερώνεται για λόγους παρακολούθησης.
+
+## Υπόλοιπο, αναπλήρωση και λήξη \[#remaining-refill-and-expiration]
+
+Το υπόλοιπο (remaining) είναι ο αριθμός των αιτημάτων που απομένουν μέχρι να απενεργοποιηθεί το κλειδί API.
+Το διάστημα αναπλήρωσης (refill interval) είναι το διάστημα σε χιλιοστά του δευτερολέπτου μετά το οποίο το `remaining` αναπληρώνεται, αφού περάσει από την τελευταία αναπλήρωση (ή από τη δημιουργία, αν δεν έχει γίνει ακόμη αναπλήρωση).
+Ο χρόνος λήξης είναι η ημερομηνία λήξης του κλειδιού API.
+
+### Πώς λειτουργεί; \[#how-does-it-work-1]
+
+#### Υπόλοιπο: \[#remaining]
+
+Κάθε φορά που χρησιμοποιείται ένα κλειδί API, το `remaining` ενημερώνεται.
+Αν το `remaining` είναι `null`, δεν υπάρχει όριο στη χρήση του κλειδιού.
+Διαφορετικά, το `remaining` μειώνεται κατά 1.
+Αν το `remaining` φτάσει στο 0, το κλειδί API απενεργοποιείται και αφαιρείται.
+
+#### refillInterval και refillAmount: \[#refillinterval--refillamount]
+
+Όταν δημιουργείται ένα κλειδί API, τα `refillInterval` και `refillAmount` τίθενται από προεπιλογή σε `null`.
+Αυτό σημαίνει ότι το κλειδί API δεν αναπληρώνεται αυτόματα.
+Αν όμως έχουν οριστεί και το `refillInterval` και το `refillAmount`, τότε κάθε φορά που χρησιμοποιείται το κλειδί API:
+
+* Το σύστημα ελέγχει αν ο χρόνος από την τελευταία αναπλήρωση (ή από τη δημιουργία, αν δεν έχει γίνει αναπλήρωση) υπερβαίνει το `refillInterval`
+* Αν το διάστημα έχει περάσει, το `remaining` επαναφέρεται στο `refillAmount` (δεν αυξάνεται κατά αυτό)
+* Η χρονοσήμανση `lastRefillAt` ενημερώνεται στην τρέχουσα ώρα
+
+#### Λήξη: \[#expiration]
+
+Όταν δημιουργείται ένα κλειδί API, το `expiresAt` τίθεται σε `null`.
+Αυτό σημαίνει ότι το κλειδί API δεν λήγει ποτέ.
+Αν όμως έχει οριστεί το `expiresIn`, το κλειδί API λήγει μετά το διάστημα `expiresIn`.
+
+## Προσαρμοσμένη δημιουργία και επαλήθευση κλειδιών \[#custom-key-generation--verification]
+
+Μπορείτε να προσαρμόσετε τη δημιουργία και την επαλήθευση των κλειδιών απευθείας από τις επιλογές του plugin.
+
+Ένα παράδειγμα:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      customKeyGenerator: (options: {
+        length: number;
+        prefix: string | undefined;
+      }) => {
+        const apiKey = mySuperSecretApiKeyGenerator(
+          options.length,
+          options.prefix
+        );
+        return apiKey;
+      },
+      customAPIKeyValidator: async ({ ctx, key }) => {
+        const res = await keyService.verify(key)
+        return res.valid
+      },
+    }),
+  ],
+});
+```
+
+<Callout>
+  Αν **δεν** χρησιμοποιείτε την ιδιότητα `length` που παρέχει το `customKeyGenerator`, **πρέπει** να ορίσετε στην ιδιότητα `defaultKeyLength` το μήκος των κλειδιών που δημιουργούνται.
+
+  ```ts title="auth.ts"
+  import { entroAuth } from "@entro314labs/entro-auth"
+  import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+  export const auth = entroAuth({
+    plugins: [
+      apiKey({
+        customKeyGenerator: () => {
+          return crypto.randomUUID();
+        },
+        defaultKeyLength: 36, // Or whatever the length is
+      }),
+    ],
+  });
+  ```
+</Callout>
+
+Ακόμη και όταν ένα κλειδί API περάσει την επαλήθευση του `customAPIKeyValidator`, πρέπει να ελεγχθεί και με το κλειδί της βάσης δεδομένων.
+Ωστόσο, με αυτή την προσαρμοσμένη συνάρτηση μπορείτε να βελτιώσετε την απόδοση της επαλήθευσης των κλειδιών API,
+αφού όλα τα κλειδιά που αποτυγχάνουν απορρίπτονται χωρίς ερώτημα στη βάση δεδομένων.
+
+## Μεταδεδομένα \[#metadata]
+
+Μπορείτε να αποθηκεύετε μεταδεδομένα (metadata) μαζί με τα κλειδιά API. Αυτό είναι χρήσιμο για πληροφορίες σχετικά με το κλειδί, όπως, για παράδειγμα, το πακέτο συνδρομής.
+
+Για να αποθηκεύσετε μεταδεδομένα, βεβαιωθείτε ότι δεν έχετε απενεργοποιήσει τη λειτουργία μεταδεδομένων στις επιλογές του plugin.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      enableMetadata: true,
+    }),
+  ],
+});
+```
+
+Στη συνέχεια, μπορείτε να αποθηκεύσετε μεταδεδομένα στο πεδίο `metadata` του αντικειμένου κλειδιού API.
+
+```ts title="create-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.createApiKey({
+  body: {
+    metadata: { // [!code highlight]
+      plan: "premium", // [!code highlight]
+    }, // [!code highlight]
+  },
+});
+```
+
+Μπορείτε έπειτα να ανακτήσετε τα μεταδεδομένα από το αντικείμενο κλειδιού API.
+
+```ts title="get-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.getApiKey({
+  body: {
+    keyId: "your_api_key_id_here",
+  },
+});
+
+console.log(apiKey.metadata.plan); // "premium"
+```

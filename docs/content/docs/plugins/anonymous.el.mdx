@@ -1,0 +1,213 @@
+---
+icon: pluginsAnonymous
+title: Ανώνυμη σύνδεση
+description: Το plugin Anonymous για το Entro Auth.
+---
+
+Το plugin Anonymous επιτρέπει στους χρήστες να έχουν εμπειρία συνδεδεμένου χρήστη χωρίς να χρειάζεται να δώσουν διεύθυνση email, κωδικό πρόσβασης, πάροχο OAuth ή οποιοδήποτε άλλο στοιχείο προσωπικής ταυτοποίησης (PII). Οι χρήστες μπορούν αργότερα, όποτε θέλουν, να διασυνδέσουν μια μέθοδο ελέγχου ταυτότητας με τον λογαριασμό τους.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στις ρυθμίσεις του auth \[#add-the-plugin-to-your-auth-config]
+
+    Για να ενεργοποιήσετε τον ανώνυμο έλεγχο ταυτότητας, προσθέστε το plugin anonymous στις ρυθμίσεις ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { anonymous } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            anonymous() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα, για να προστεθούν τα απαραίτητα πεδία και οι πίνακες στη βάση δεδομένων.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin του client \[#add-the-client-plugin]
+
+    Στη συνέχεια, προσθέστε το plugin anonymous του client στο instance του client ελέγχου ταυτότητας.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { anonymousClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            anonymousClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Ανώνυμη σύνδεση \[#sign-in-anonymously]
+
+Για να συνδέσετε έναν χρήστη ανώνυμα, χρησιμοποιήστε τη μέθοδο `signIn.anonymous()`. Αυτή δημιουργεί νέο χρήστη με αυτόματα παραγόμενο email και το όνομα που έχετε ορίσει ή το προεπιλεγμένο, και στη συνέχεια δημιουργεί μια συνεδρία.
+
+<APIMethod path="/sign-in/anonymous" method="POST">
+  ```ts
+  type signInAnonymous = {
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Αν η τρέχουσα συνεδρία ανήκει σε ανώνυμο χρήστη, μια νέα κλήση της
+  `signIn.anonymous()` επιστρέφει σφάλμα, ώστε να μη δημιουργηθεί δεύτερος
+  ανώνυμος χρήστης. Διασυνδέστε τον τρέχοντα λογαριασμό με άλλη μέθοδο ελέγχου ταυτότητας
+  ή αποσυνδεθείτε πριν ξεκινήσετε νέα ανώνυμη συνεδρία.
+</Callout>
+
+### Διασύνδεση λογαριασμού \[#link-account]
+
+Αν ένας χρήστης έχει ήδη συνδεθεί ανώνυμα και προσπαθήσει να κάνει `signIn` ή `signUp` με άλλη μέθοδο,
+η ανώνυμη δραστηριότητά του μπορεί να διασυνδεθεί με τον νέο λογαριασμό.
+
+Για να γίνει αυτό, πρέπει πρώτα να δώσετε στο plugin το callback `onLinkAccount`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            onLinkAccount: async ({ anonymousUser, newUser }) => {
+               // perform actions like moving the cart items from anonymous user to the new user
+            }
+        })
+    ]
+```
+
+Στη συνέχεια, όταν καλείτε το `signIn` ή το `signUp` με άλλη μέθοδο, καλείται το callback `onLinkAccount`. Από προεπιλογή, ο `anonymousUser` διαγράφεται.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const user = await authClient.signIn.email({
+    email,
+})
+```
+
+### Διαγραφή ανώνυμου χρήστη \[#delete-anonymous-user]
+
+Για να διαγράψετε έναν ανώνυμο χρήστη, μπορείτε να καλέσετε το endpoint `/delete-anonymous-user`.
+
+<APIMethod path="/delete-anonymous-user" method="POST" noResult>
+  ```ts
+  type deleteAnonymousUser = {
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  **Σημειώσεις:**
+
+  * Ο ανώνυμος χρήστης διαγράφεται από προεπιλογή όταν ο λογαριασμός διασυνδεθεί με νέα μέθοδο ελέγχου ταυτότητας.
+  * Αν ορίσετε το `disableDeleteAnonymousUser` σε `true`, ο ανώνυμος χρήστης δεν μπορεί να καλέσει το endpoint `/delete-anonymous-user`.
+</Callout>
+
+## Επιλογές \[#options]
+
+### `emailDomainName` \[#emaildomainname]
+
+Το όνομα τομέα (domain) που χρησιμοποιείται για τη δημιουργία διεύθυνσης email για ανώνυμους χρήστες. Αν δεν οριστεί, χρησιμοποιείται η προεπιλεγμένη μορφή `{id}@anonymous.placeholder.invalid`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            emailDomainName: "example.com" // [!code highlight] -> temp-{id}@example.com
+        })
+    ]
+})
+```
+
+### `generateRandomEmail` \[#generaterandomemail]
+
+Μια προσαρμοσμένη συνάρτηση που δημιουργεί διευθύνσεις email για ανώνυμους χρήστες. Σας επιτρέπει να ορίσετε τη δική σας μορφή email. Η συνάρτηση μπορεί να είναι σύγχρονη ή ασύγχρονη.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        anonymous({
+            generateRandomEmail: () => { // [!code highlight]
+                const id = crypto.randomUUID() // [!code highlight]
+                return `guest-${id}@example.com` // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+<Callout type="info">
+  **Σημειώσεις:**
+
+  * Αν οριστεί το `generateRandomEmail`, το `emailDomainName` αγνοείται.
+  * Είναι δική σας ευθύνη να διασφαλίσετε ότι το email είναι μοναδικό, ώστε να αποφεύγονται συγκρούσεις. Το email που επιστρέφεται πρέπει να έχει έγκυρη μορφή.
+</Callout>
+
+### `onLinkAccount` \[#onlinkaccount]
+
+Μια συνάρτηση callback που καλείται όταν ένας ανώνυμος χρήστης διασυνδέει τον λογαριασμό του με νέα μέθοδο ελέγχου ταυτότητας. Το callback λαμβάνει ένα αντικείμενο με τα `anonymousUser` και `newUser`.
+
+### `disableDeleteAnonymousUser` \[#disabledeleteanonymoususer]
+
+Από προεπιλογή, όταν ένας ανώνυμος χρήστης διασυνδέει τον λογαριασμό του με νέα μέθοδο ελέγχου ταυτότητας,
+η εγγραφή του ανώνυμου χρήστη διαγράφεται αυτόματα.
+Αν ορίσετε αυτή την επιλογή σε `true`, η αυτόματη διαγραφή απενεργοποιείται
+και το endpoint `/delete-anonymous-user` δεν είναι πλέον διαθέσιμο στους ανώνυμους χρήστες.
+
+### `generateName` \[#generatename]
+
+Μια συνάρτηση callback που καλείται για να δημιουργήσει όνομα για τον ανώνυμο χρήστη. Είναι χρήσιμη αν θέλετε τυχαία ονόματα για τους ανώνυμους χρήστες ή αν το `name` είναι μοναδικό στη βάση δεδομένων σας.
+
+## Σχήμα \[#schema]
+
+Το plugin anonymous απαιτεί ένα επιπλέον πεδίο στον πίνακα user:
+
+export const anonymousUserTableFields = [
+	{
+		name: "isAnonymous",
+		type: "boolean",
+		description: "Δείχνει αν ο χρήστης είναι ανώνυμος.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={anonymousUserTableFields} />

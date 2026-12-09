@@ -1,0 +1,864 @@
+---
+icon: pluginsAdmin
+title: Admin
+description: Το plugin Admin για το Entro Auth
+---
+
+Το plugin Admin παρέχει ένα σύνολο λειτουργιών διαχείρισης για τη διαχείριση χρηστών στην εφαρμογή σας. Επιτρέπει στους διαχειριστές να εκτελούν διάφορες ενέργειες, όπως δημιουργία χρηστών, διαχείριση ρόλων χρηστών, αποκλεισμό και άρση αποκλεισμού χρηστών, ανάληψη ταυτότητας χρήστη και άλλες.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
+
+    Για να χρησιμοποιήσετε το plugin Admin, προσθέστε το στη διαμόρφωση του auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { admin } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            admin() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Migration της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τα απαραίτητα πεδία και τους πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του client plugin \[#add-the-client-plugin]
+
+    Στη συνέχεια, προσθέστε το client plugin του admin στο instance του client ελέγχου ταυτότητας.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { adminClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            adminClient()  // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Πριν εκτελέσει οποιαδήποτε ενέργεια διαχείρισης, ο χρήστης πρέπει να έχει πιστοποιηθεί με λογαριασμό διαχειριστή. Διαχειριστής είναι κάθε χρήστης στον οποίο έχει ανατεθεί ο ρόλος `admin` ή κάθε χρήστης του οποίου το ID περιλαμβάνεται στην επιλογή `adminUserIds`.
+
+Για να δημιουργήσετε τον πρώτο χρήστη-διαχειριστή, εκτελέστε το CLI αφού προσθέσετε το plugin Admin και εφαρμόσετε το σχήμα:
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+```
+
+Αν υπάρχουν ήδη χρήστες, το CLI ζητά επιβεβαίωση πριν δημιουργήσει άλλον διαχειριστή. Χρησιμοποιήστε `--force` ή `--yes` για να παραλείψετε αυτή την ερώτηση. Από προεπιλογή, το CLI σημειώνει το email του διαχειριστή ως επαληθευμένο· περάστε `--no-email-verified` για να το απενεργοποιήσετε.
+
+### Δημιουργία χρήστη \[#create-user]
+
+Επιτρέπει σε έναν διαχειριστή να δημιουργήσει νέο χρήστη.
+
+<APIMethod path="/admin/create-user" method="POST" resultVariable="newUser">
+  ```ts
+  type createUser = {
+      /**
+       * The email of the user. 
+       */
+      email: string = "user@example.com"
+      /**
+       * The password of the user. 
+       */
+      password: string = "some-secure-password"
+      /**
+       * The name of the user. 
+       */
+      name: string = "James Smith"
+      /**
+       * A string or array of strings representing the roles to apply to the new user. 
+       */
+      role?: string | string[] = "user"
+      /**
+       * Extra fields for the user. Including custom additional fields. 
+       */
+      data?: Record<string, any> = { customField: "customValue" }
+  }
+  ```
+</APIMethod>
+
+### Λίστα χρηστών \[#list-users]
+
+Επιτρέπει σε έναν διαχειριστή να εμφανίσει όλους τους χρήστες της βάσης δεδομένων.
+
+<APIMethod path="/admin/list-users" method="GET" requireSession note={"Όλες οι ιδιότητες είναι προαιρετικές. Από προεπιλογή επιστρέφονται 100 γραμμές· μπορείτε να το αλλάξετε με την ιδιότητα `limit`."} resultVariable={"users"}>
+  ```ts
+  type listUsers = {
+    /**
+     * The value to search for. 
+     */
+    searchValue?: string = "some name"
+    /**
+     * The field to search in, defaults to email. Can be `email` or `name`. 
+     */
+    searchField?: "email" | "name" = "name"
+    /**
+     * The operator to use for the search. Can be `contains`, `starts_with` or `ends_with`. 
+     */
+    searchOperator?: "contains" | "starts_with" | "ends_with" = "contains"
+    /**
+     * The number of users to return. Defaults to 100.
+     */
+    limit?: string | number = 100
+    /**
+     * The offset to start from. 
+     */
+    offset?: string | number = 100
+    /**
+     * The field to sort by. 
+     */
+    sortBy?: string = "name"
+    /**
+     * The direction to sort by. 
+     */
+    sortDirection?: "asc" | "desc" = "desc"
+    /**
+     * The field to filter by. 
+     */
+    filterField?: string = "email"
+    /**
+     * The value to filter by. 
+     */
+    filterValue?: string | number | boolean | string[] | number[] = "hello@example.com"
+    /**
+     * The operator to use for the filter.
+     */
+    filterOperator?: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "not_in" | "contains" | "starts_with" | "ends_with" = "eq"
+  }
+  ```
+</APIMethod>
+
+#### Φιλτράρισμα ερωτημάτων \[#query-filtering]
+
+Η συνάρτηση `listUsers` υποστηρίζει διάφορους τελεστές φίλτρου, όπως `eq`, `contains`, `starts_with` και `ends_with`.
+
+#### Σελιδοποίηση \[#pagination]
+
+Η συνάρτηση `listUsers` υποστηρίζει σελιδοποίηση, επιστρέφοντας μεταδεδομένα μαζί με τη λίστα χρηστών. Η απόκριση περιλαμβάνει τα εξής πεδία:
+
+```ts
+{
+  users: User[],   // Array of returned users
+  total: number,   // Total number of users after filters and search queries
+  limit: number | undefined,   // The limit provided in the query
+  offset: number | undefined   // The offset provided in the query
+}
+```
+
+##### Πώς να υλοποιήσετε σελιδοποίηση \[#how-to-implement-pagination]
+
+Για να σελιδοποιήσετε τα αποτελέσματα, χρησιμοποιήστε τις τιμές `total`, `limit` και `offset` για να υπολογίσετε:
+
+* **Συνολικές σελίδες:** `Math.ceil(total / limit)`
+* **Τρέχουσα σελίδα:** `(offset / limit) + 1`
+* **Offset επόμενης σελίδας:** `Math.min(offset + limit, (total - 1))` – Η τιμή που χρησιμοποιείτε ως `offset` για την επόμενη σελίδα, ώστε να μην ξεπερνά τον συνολικό αριθμό σελίδων.
+* **Offset προηγούμενης σελίδας:** `Math.max(0, offset - limit)` – Η τιμή που χρησιμοποιείτε ως `offset` για την προηγούμενη σελίδα (ώστε να μην πέφτει κάτω από το μηδέν).
+
+##### Παράδειγμα χρήσης \[#example-usage]
+
+Λήψη της δεύτερης σελίδας με 10 χρήστες ανά σελίδα:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const pageSize = 10;
+const currentPage = 2;
+
+const users = await authClient.admin.listUsers({
+    query: {
+        limit: pageSize,
+        offset: (currentPage - 1) * pageSize
+    }
+});
+
+const totalUsers = users.total;
+const totalPages = Math.ceil(totalUsers / pageSize)
+```
+
+### Λήψη χρήστη \[#get-user]
+
+Ανακτά τα στοιχεία ενός χρήστη με βάση το id του.
+
+<APIMethod path="/admin/get-user" method="GET" requireSession>
+  ```ts
+  type getUser = {
+    /**
+    * The id of the user you want to fetch.
+    */
+    id: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+#### Τιμή επιστροφής \[#returns]
+
+Σε περίπτωση επιτυχίας, το `data` περιέχει το αντικείμενο του χρήστη. Σε περίπτωση αποτυχίας, το `error` συμπληρώνεται με τα `code`, `message`, `status` και `statusText`.
+
+```ts
+type GetUserResponse = {
+  data: User | null;
+  error: null | {
+    message: string;
+    status: number; //HTTP status code
+    statusText: string;
+    code: string;
+}
+```
+
+### Ορισμός ρόλου χρήστη \[#set-user-role]
+
+Αλλάζει τον ρόλο ενός χρήστη.
+
+<APIMethod path="/admin/set-role" method="POST" requireSession>
+  ```ts
+  type setRole = {
+      /**
+       * The user id which you want to set the role for.
+       */
+      userId?: string = "user-id"
+      /**
+       * The role to set, this can be a string or an array of strings. 
+       */
+      role: string | string[] = "admin"
+  }
+  ```
+</APIMethod>
+
+### Ορισμός κωδικού πρόσβασης χρήστη \[#set-user-password]
+
+Ορίζει τον κωδικό πρόσβασης ενός χρήστη. Αν ο χρήστης δεν έχει ήδη λογαριασμό διαπιστευτηρίων (credential account), δημιουργείται ένας.
+
+<APIMethod path="/admin/set-user-password" method="POST" requireSession>
+  ```ts
+  type setUserPassword = {
+      /**
+       * The new password. 
+       */
+      newPassword: string = 'new-password'
+      /**
+       * The user id which you want to set the password for.
+       */
+      userId: string = 'user-id'
+  }
+  ```
+</APIMethod>
+
+### Ενημέρωση χρήστη \[#update-user]
+
+Ενημερώνει τα στοιχεία ενός χρήστη.
+
+<APIMethod path="/admin/update-user" method="POST" requireSession>
+  ```ts
+  type adminUpdateUser = {
+      /**
+       * The user id which you want to update.
+       */
+      userId: string = "user-id"
+      /**
+       * The data to update.
+       */
+      data: Record<string, any> = { name: "John Doe" }
+  }
+  ```
+</APIMethod>
+
+Με το [plugin two-factor](/docs/plugins/2fa), το `data.twoFactorEnabled` γράφεται ενώ ο λογαριασμός είναι δεσμευμένος για αλλαγές (claim), όπως και οι αλλαγές που κάνει ο ίδιος ο λογαριασμός, και πρέπει να είναι `true` ή `false`. Το `false` απενεργοποιεί τον έλεγχο ταυτότητας δύο παραγόντων και διαγράφει τη γραμμή του, όπως κάνει το `twoFactor.disable`. Το `true` τον ενεργοποιεί για έναν λογαριασμό που μπορεί να ολοκληρώσει δεύτερο βήμα χωρίς δική του ρύθμιση, με κωδικό που αποστέλλεται (`otpOptions.sendOTP`) ή με κλειδί πρόσβασης (passkey) ως δεύτερο παράγοντα, και απορρίπτει μια ρύθμιση που ο λογαριασμός άφησε ημιτελή· για οποιονδήποτε άλλο λογαριασμό η απόκριση είναι `TWO_FACTOR_NEEDS_A_SECOND_STEP`, επειδή αυτός ο λογαριασμός δεν θα μπορούσε να συνδεθεί ξανά. Ένα αίτημα που φτάνει ενώ ο λογαριασμός αλλάζει λαμβάνει την απόκριση `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409).
+
+### Αποκλεισμός χρήστη \[#ban-user]
+
+Αποκλείει έναν χρήστη, εμποδίζοντάς τον να συνδεθεί, και ανακαλεί όλες τις υπάρχουσες συνεδρίες του.
+
+<APIMethod path="/admin/ban-user" method="POST" requireSession noResult>
+  ```ts
+  type banUser = {
+      /**
+       * The user id which you want to ban.
+       */
+      userId: string = "user-id"
+      /**
+       * The reason for the ban. 
+       */
+      banReason?: string = "Spamming"
+      /**
+       * The number of seconds until the ban expires. If not provided, the ban will never expire. 
+       */
+      banExpiresIn?: number = 60 * 60 * 24 * 7
+  }
+  ```
+</APIMethod>
+
+Οι συνεδρίες ενός αποκλεισμένου χρήστη σταματούν επίσης να λειτουργούν στον επόμενο έλεγχό τους, είτε ο αποκλεισμός ορίστηκε εδώ είτε γράφτηκε στον χρήστη με άλλον τρόπο: το `validateSession` του plugin απορρίπτει τη συνεδρία ενός χρήστη του οποίου ο αποκλεισμός δεν έχει λήξει, με τον ίδιο κανόνα που εφαρμόζει η σύνδεση. Αυτό καλύπτει μια συνεδρία που διαβάζεται από τη βάση δεδομένων και μια κλήση μέσω του [`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers). Ελέγχει το αντίγραφο του χρήστη που συνοδεύει τη συνεδρία, οπότε δεν κοστίζει κανένα ερώτημα: με ενεργό το [cookie cache](/docs/concepts/session-management#cookie-cache), ένα αποθηκευμένο αντίγραφο που γράφτηκε πριν από τον αποκλεισμό γίνεται δεκτό μέχρι να λήξει (`session.cookieCache.maxAge`), όπως συμβαίνει και με μια ανακληθείσα συνεδρία.
+
+### Άρση αποκλεισμού χρήστη \[#unban-user]
+
+Αίρει τον αποκλεισμό ενός χρήστη, επιτρέποντάς του να συνδεθεί ξανά.
+
+<APIMethod path="/admin/unban-user" method="POST" requireSession noResult>
+  ```ts
+  type unbanUser = {
+      /**
+       * The user id which you want to unban.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Λίστα συνεδριών χρήστη \[#list-user-sessions]
+
+Εμφανίζει όλες τις συνεδρίες ενός χρήστη.
+
+<APIMethod path="/admin/list-user-sessions" method="POST" requireSession>
+  ```ts
+  type listUserSessions = {
+      /**
+       * The user id. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Ανάκληση συνεδρίας χρήστη \[#revoke-user-session]
+
+Ανακαλεί μια συγκεκριμένη συνεδρία ενός χρήστη.
+
+<APIMethod path="/admin/revoke-user-session" method="POST" requireSession>
+  ```ts
+  type revokeUserSession = {
+      /**
+       * The session token which you want to revoke. 
+       */
+      sessionToken: string = "session_token_here"
+  }
+  ```
+</APIMethod>
+
+### Ανάκληση όλων των συνεδριών ενός χρήστη \[#revoke-all-sessions-for-a-user]
+
+Ανακαλεί όλες τις συνεδρίες ενός χρήστη.
+
+<APIMethod path="/admin/revoke-user-sessions" method="POST" requireSession>
+  ```ts
+  type revokeUserSessions = {
+      /**
+       * The user id which you want to revoke all sessions for. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Ανάληψη ταυτότητας χρήστη \[#impersonate-user]
+
+Με αυτή τη λειτουργία ένας διαχειριστής μπορεί να δημιουργήσει μια συνεδρία που μιμείται τον συγκεκριμένο χρήστη. Η συνεδρία παραμένει ενεργή μέχρι να τελειώσει η συνεδρία του browser ή να συμπληρωθεί 1 ώρα. Μπορείτε να αλλάξετε αυτή τη διάρκεια με την επιλογή `impersonationSessionDuration`.
+
+<APIMethod path="/admin/impersonate-user" method="POST" requireSession>
+  ```ts
+  type impersonateUser = {
+      /**
+       * The user id which you want to impersonate. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+Από προεπιλογή, οι διαχειριστές δεν μπορούν να αναλάβουν την ταυτότητα άλλων χρηστών-διαχειριστών. Για να το επιτρέψετε, παραχωρήστε σε έναν ρόλο το δικαίωμα `impersonate-admins`:
+
+```ts title="auth.ts"
+const superAdmin = ac.newRole({
+  ...adminAc.statements,
+  user: ["impersonate-admins", ...adminAc.statements.user],
+});
+```
+
+<Callout type="info">
+  Η παλαιότερη επιλογή `allowImpersonatingAdmins` εξακολουθεί να υποστηρίζεται, αλλά είναι παρωχημένη και θα αφαιρεθεί σε μια μελλοντική έκδοση.
+</Callout>
+
+### Τερματισμός ανάληψης ταυτότητας χρήστη \[#stop-impersonating-user]
+
+Για να τερματίσετε την ανάληψη ταυτότητας ενός χρήστη και να συνεχίσετε με τον λογαριασμό διαχειριστή, μπορείτε να χρησιμοποιήσετε το `stopImpersonating`
+
+<APIMethod path="/admin/stop-impersonating" method="POST" noResult requireSession>
+  ```ts
+  type stopImpersonating = {
+  }
+  ```
+</APIMethod>
+
+### Διαγραφή χρήστη \[#remove-user]
+
+Διαγράφει οριστικά (hard delete) έναν χρήστη από τη βάση δεδομένων.
+
+<APIMethod path="/admin/remove-user" method="POST" requireSession resultVariable="deletedUser">
+  ```ts
+  type removeUser = {
+      /**
+       * The user id which you want to remove. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+## Έλεγχος πρόσβασης \[#access-control]
+
+Το plugin admin προσφέρει ένα πολύ ευέλικτο σύστημα ελέγχου πρόσβασης, με το οποίο διαχειρίζεστε τα δικαιώματα των χρηστών με βάση τον ρόλο τους. Μπορείτε να ορίσετε δικά σας σύνολα δικαιωμάτων ανάλογα με τις ανάγκες σας.
+
+### Ρόλοι \[#roles]
+
+Από προεπιλογή υπάρχουν δύο ρόλοι:
+
+`admin`: Οι χρήστες με τον ρόλο admin έχουν πλήρη έλεγχο στους άλλους χρήστες.
+
+`user`: Οι χρήστες με τον ρόλο user δεν έχουν κανέναν έλεγχο στους άλλους χρήστες.
+
+<Callout>
+  Ένας χρήστης μπορεί να έχει πολλούς ρόλους. Οι πολλαπλοί ρόλοι αποθηκεύονται ως συμβολοσειρά, χωρισμένοι με κόμμα (",").
+</Callout>
+
+### Δικαιώματα \[#permissions]
+
+Από προεπιλογή υπάρχουν δύο πόροι με τα εξής δικαιώματα.
+
+**user**:
+`create` `list` `set-role` `ban` `impersonate` `impersonate-admins` `delete` `set-password` `set-email` `set-phone` `get` `update`
+
+**session**:
+`list` `revoke` `delete`
+
+Οι χρήστες με τον ρόλο admin έχουν πλήρη έλεγχο σε όλους τους πόρους και τις ενέργειες. Οι χρήστες με τον ρόλο user δεν έχουν έλεγχο σε καμία από αυτές τις ενέργειες.
+
+### Προσαρμοσμένα δικαιώματα \[#custom-permissions]
+
+Το plugin παρέχει έναν εύκολο τρόπο να ορίσετε το δικό σας σύνολο δικαιωμάτων για κάθε ρόλο.
+
+<Steps>
+  <Step>
+    #### Δημιουργία ελέγχου πρόσβασης \[#create-access-control]
+
+    Πρώτα πρέπει να δημιουργήσετε έναν access controller καλώντας τη συνάρτηση `createAccessControl` και περνώντας της το αντικείμενο statement. Το αντικείμενο statement πρέπει να έχει ως κλειδί το όνομα του πόρου και ως τιμή τον πίνακα των ενεργειών.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    /**
+     * make sure to use `as const` so typescript can infer the type correctly
+     */
+    const statement = { // [!code highlight]
+        project: ["create", "share", "update", "delete"], // [!code highlight]
+    } as const; // [!code highlight]
+
+    const ac = createAccessControl(statement); // [!code highlight]
+    ```
+
+    <Callout type="warning">
+      Για να παραμένει μικρό το μέγεθος του bundle, φροντίστε να κάνετε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
+    </Callout>
+  </Step>
+
+  <Step>
+    #### Δημιουργία ρόλων \[#create-roles]
+
+    Αφού δημιουργήσετε τον access controller, μπορείτε να δημιουργήσετε ρόλους με τα δικαιώματα που έχετε ορίσει.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    export const statement = {
+        project: ["create", "share", "update", "delete"], // <-- Permissions available for created roles
+    } as const;
+
+    export const ac = createAccessControl(statement);
+
+    export const user = ac.newRole({ // [!code highlight]
+        project: ["create"], // [!code highlight]
+    }); // [!code highlight]
+
+    export const admin = ac.newRole({ // [!code highlight]
+        project: ["create", "update"], // [!code highlight]
+    }); // [!code highlight]
+
+    export const myCustomRole = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+        user: ["ban"], // [!code highlight]
+    }); // [!code highlight]
+    ```
+
+    Όταν δημιουργείτε προσαρμοσμένους ρόλους για υπάρχοντες ρόλους, τα προκαθορισμένα δικαιώματα αυτών των ρόλων αντικαθίστανται. Για να προσθέσετε τα υπάρχοντα δικαιώματα στον προσαρμοσμένο ρόλο, πρέπει να κάνετε import το `defaultStatements` και να το συγχωνεύσετε με το νέο σας statement, καθώς και να συγχωνεύσετε το σύνολο δικαιωμάτων των ρόλων με τους προεπιλεγμένους ρόλους.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from "@entro314labs/entro-auth/plugins/admin/access";
+
+    const statement = {
+        ...defaultStatements, // [!code highlight]
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const admin = ac.newRole({
+        project: ["create", "update"],
+        ...adminAc.statements, // [!code highlight]
+    });
+    ```
+  </Step>
+
+  <Step>
+    #### Μεταβίβαση των ρόλων στο plugin \[#pass-roles-to-the-plugin]
+
+    Αφού δημιουργήσετε τους ρόλους, μπορείτε να τους περάσετε στο plugin admin τόσο στον client όσο και στον διακομιστή.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
+    import { ac, admin, user } from "@/auth/permissions"
+
+    export const auth = entroAuth({
+        plugins: [
+            adminPlugin({
+                ac,
+                roles: {
+                    admin,
+                    user,
+                    myCustomRole
+                }
+            }),
+        ],
+    });
+    ```
+
+    Πρέπει επίσης να περάσετε τον access controller και τους ρόλους στο client plugin.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { adminClient } from "@entro314labs/entro-auth/client/plugins"
+    import { ac, admin, user, myCustomRole } from "@/auth/permissions"
+
+    export const client = createAuthClient({
+        plugins: [
+            adminClient({
+                ac,
+                roles: {
+                    admin,
+                    user,
+                    myCustomRole
+                }
+            })
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+### Χρήση του ελέγχου πρόσβασης \[#access-control-usage]
+
+**Έλεγχος δικαιωμάτων (Has Permission)**:
+
+Για να ελέγξετε τα δικαιώματα ενός χρήστη, μπορείτε να χρησιμοποιήσετε τη συνάρτηση `hasPermission` που παρέχει ο client.
+
+<APIMethod path="/admin/has-permission" method="POST">
+  ```ts
+  type userHasPermission = {
+      /**
+       * The user id which you want to check the permissions for. 
+       */
+      userId?: string = "user-id"
+      /**
+       * Check role permissions.
+       * @serverOnly
+       */
+      role?: string = "admin"
+      /**
+       * Optionally check if a single permission is granted. Must use this, or permissions. 
+       */
+      permission?: Record<string, string[]> = { "project": ["create", "update"] } /* Must use this, or permissions */,
+      /**
+       * Optionally check if multiple permissions are granted. Must use this, or permission. 
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+Παράδειγμα χρήσης:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const canCreateProject = await authClient.admin.hasPermission({
+  permissions: {
+    project: ["create"],
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale = await authClient.admin.hasPermission({
+  permissions: {
+    project: ["create"],
+    sale: ["create"]
+  },
+});
+```
+
+Αν θέλετε να ελέγξετε τα δικαιώματα ενός χρήστη από την πλευρά του διακομιστή, μπορείτε να χρησιμοποιήσετε την ενέργεια `userHasPermission` που παρέχει το `api`.
+
+```ts title="permission.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.userHasPermission({
+  body: {
+    userId: 'id', //the user id
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also just pass the role directly
+await auth.api.userHasPermission({
+  body: {
+   role: "admin",
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+await auth.api.userHasPermission({
+  body: {
+   role: "admin",
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+      sale: ["create"]
+    },
+  },
+});
+```
+
+**Έλεγχος δικαιωμάτων ρόλου (Check Role Permission)**:
+
+Χρησιμοποιήστε τη συνάρτηση `checkRolePermission` στην πλευρά του client για να επαληθεύσετε αν ένας συγκεκριμένος **ρόλος** έχει ένα συγκεκριμένο **δικαίωμα**. Αυτό είναι χρήσιμο αφού ορίσετε τους ρόλους και τα δικαιώματά τους, επειδή σας επιτρέπει να κάνετε ελέγχους δικαιωμάτων χωρίς να επικοινωνήσετε με τον διακομιστή.
+
+Σημειώστε ότι αυτή η συνάρτηση **δεν** ελέγχει απευθείας τα δικαιώματα του χρήστη που είναι συνδεδεμένος αυτή τη στιγμή. Αντίθετα, ελέγχει ποια δικαιώματα έχουν ανατεθεί σε έναν συγκεκριμένο ρόλο. Η συνάρτηση είναι σύγχρονη, οπότε δεν χρειάζεται να χρησιμοποιήσετε `await` όταν την καλείτε.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const canCreateProject = authClient.admin.checkRolePermission({
+  permissions: {
+    user: ["delete"],
+  },
+  role: "admin",
+});
+
+// You can also check multiple resource permissions at the same time
+const canDeleteUserAndRevokeSession = authClient.admin.checkRolePermission({
+  permissions: {
+    user: ["delete"],
+    session: ["revoke"]
+  },
+  role: "admin",
+});
+```
+
+## Σχήμα \[#schema]
+
+Αυτό το plugin προσθέτει τα εξής πεδία στον πίνακα `user`:
+
+export const adminUserTableFields = [
+	{
+		name: "role",
+		type: "string",
+		description:
+			"Ο ρόλος του χρήστη. Από προεπιλογή `user`. Οι διαχειριστές έχουν τον ρόλο `admin`.",
+		isOptional: true,
+	},
+	{
+		name: "banned",
+		type: "boolean",
+		description: "Δείχνει αν ο χρήστης είναι αποκλεισμένος.",
+		isOptional: true,
+	},
+	{
+		name: "banReason",
+		type: "string",
+		description: "Η αιτία του αποκλεισμού του χρήστη.",
+		isOptional: true,
+	},
+	{
+		name: "banExpires",
+		type: "date",
+		description: "Η ημερομηνία κατά την οποία λήγει ο αποκλεισμός του χρήστη.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={adminUserTableFields} />
+
+Και προσθέτει ένα πεδίο στον πίνακα `session`:
+
+export const adminSessionTableFields = [
+	{
+		name: "impersonatedBy",
+		type: "string",
+		description: "Το ID του διαχειριστή που έχει αναλάβει την ταυτότητα του χρήστη σε αυτή τη συνεδρία.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="session" fields={adminSessionTableFields} />
+
+### Προστασία από απαρίθμηση email \[#email-enumeration-protection]
+
+Αν χρησιμοποιείτε [προστασία από απαρίθμηση email](/docs/authentication/email-password#email-enumeration-protection) (`requireEmailVerification` ή `autoSignIn: false`), πρέπει να ρυθμίσετε το `customSyntheticUser` ώστε να περιλαμβάνει τα πεδία του plugin admin στην ψεύτικη απόκριση εγγραφής:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    customSyntheticUser: ({ coreFields, additionalFields, id }) => ({
+      ...coreFields,
+      // Admin plugin fields (in schema order)
+      role: "user", // or your configured defaultRole
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      ...additionalFields,
+      id,
+    }),
+  },
+  plugins: [admin()],
+});
+```
+
+## Επιλογές \[#options]
+
+### Προεπιλεγμένος ρόλος \[#default-role]
+
+Ο προεπιλεγμένος ρόλος ενός χρήστη. Από προεπιλογή `user`.
+
+```ts title="auth.ts"
+admin({
+  defaultRole: "regular",
+});
+```
+
+### Ρόλοι διαχειριστή \[#admin-roles]
+
+Καθορίζει ποιοι ρόλοι θεωρούνται ρόλοι διαχειριστή. Από προεπιλογή `["admin"]`. Οι προσαρμοσμένοι ρόλοι (για παράδειγμα `superadmin`) πρέπει να ορίζονται σε προσαρμοσμένο έλεγχο πρόσβασης.
+
+```ts title="auth.ts"
+admin({
+  // Requires custom access control with `superadmin` defined in `roles`
+  adminRoles: ["admin", "superadmin"],
+});
+```
+
+<Callout type="warning">
+  **Σημείωση:** Η επιλογή `adminRoles` **δεν απαιτείται** όταν χρησιμοποιείτε προσαρμοσμένο έλεγχο πρόσβασης (μέσω των `ac` και `roles`). Όταν ορίζετε προσαρμοσμένους ρόλους με συγκεκριμένα δικαιώματα, αυτοί οι ρόλοι έχουν ακριβώς τα δικαιώματα που τους παραχωρείτε μέσω του συστήματος ελέγχου πρόσβασης.
+
+  **Προειδοποίηση:** Όταν **δεν** χρησιμοποιείτε προσαρμοσμένο έλεγχο πρόσβασης, οι μόνοι έγκυροι ρόλοι είναι οι `admin` και `user`. Κάθε ρόλος που δεν βρίσκεται στη λίστα `adminRoles` **δεν** μπορεί να εκτελεί ενέργειες διαχείρισης.
+</Callout>
+
+### userIds διαχειριστών \[#admin-userids]
+
+Μπορείτε να περάσετε έναν πίνακα με userIds που πρέπει να θεωρούνται διαχειριστές. Από προεπιλογή `[]`
+
+```ts title="auth.ts"
+admin({
+    adminUserIds: ["user_id_1", "user_id_2"]
+})
+```
+
+Αν ένας χρήστης βρίσκεται στη λίστα `adminUserIds`, μπορεί να εκτελεί οποιαδήποτε ενέργεια διαχείρισης.
+
+### impersonationSessionDuration \[#impersonationsessionduration]
+
+Η διάρκεια της συνεδρίας ανάληψης ταυτότητας σε δευτερόλεπτα. Από προεπιλογή 1 ώρα.
+
+```ts title="auth.ts"
+admin({
+  impersonationSessionDuration: 60 * 60 * 24, // 1 day
+});
+```
+
+### Προεπιλεγμένη αιτία αποκλεισμού \[#default-ban-reason]
+
+Η προεπιλεγμένη αιτία αποκλεισμού για έναν χρήστη που αποκλείει ο διαχειριστής. Από προεπιλογή `No reason`.
+
+```ts title="auth.ts"
+admin({
+  defaultBanReason: "Spamming",
+});
+```
+
+### Προεπιλεγμένη λήξη αποκλεισμού \[#default-ban-expires-in]
+
+Ο προεπιλεγμένος χρόνος, σε δευτερόλεπτα, μέχρι να λήξει ο αποκλεισμός ενός χρήστη που αποκλείει ο διαχειριστής. Από προεπιλογή `undefined` (δηλαδή ο αποκλεισμός δεν λήγει ποτέ).
+
+```ts title="auth.ts"
+admin({
+  defaultBanExpiresIn: 60 * 60 * 24, // 1 day
+});
+```
+
+### bannedUserMessage \[#bannedusermessage]
+
+Το μήνυμα που εμφανίζεται όταν ένας αποκλεισμένος χρήστης προσπαθεί να συνδεθεί. Από προεπιλογή «You have been banned from this application. Please contact support if you believe this is an error.»
+
+Μπορείτε επίσης να περάσετε μια σύγχρονη ή ασύγχρονη συνάρτηση που λαμβάνει τον αποκλεισμένο χρήστη και επιστρέφει το μήνυμα.
+
+```ts title="auth.ts"
+admin({
+  bannedUserMessage: "Custom banned user message",
+});
+```
+
+```ts title="auth.ts"
+admin({
+  bannedUserMessage: (user) => {
+    return user.banReason
+      ? `You have been banned. Reason: ${user.banReason}`
+      : "You have been banned.";
+  },
+});
+```
