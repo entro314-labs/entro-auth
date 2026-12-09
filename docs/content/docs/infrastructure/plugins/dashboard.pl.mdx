@@ -89,7 +89,7 @@ user: {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Włączenie śledzenia aktywności wymaga migracji bazy danych dla pola użytkownika `lastActiveAt`. Uruchom migrację, zanim zaczniesz polegać na danych o aktywności.
 </Callout>
 
@@ -102,7 +102,7 @@ Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro314labs/entro
 ## Zarządzana synchronizacja katalogów \[#managed-directory-sync]
 
 <Callout type="warn">
-  Ta sekcja wymaga wtyczki SCIM. Entro Auth jej nie dostarcza: pakiet `scim` został usunięty z tego forka, a to repozytorium nie zawiera pakietu `@entro314labs/entro-auth-scim`.
+  Ta sekcja wymaga wtyczki SCIM. Entro Auth jej nie dostarcza, a to repozytorium nie zawiera pakietu `@entro314labs/entro-auth-scim`.
 </Callout>
 
 Zarządzana synchronizacja katalogów to część po stronie panelu, uzupełniająca połączenia zarządzane przez wtyczkę SCIM. Używaj jej, gdy każda organizacja (tenant) ma dostawać połączenie katalogowe z panelu — bez wpisywania każdego tenanta na sztywno w konfiguracji aplikacji.

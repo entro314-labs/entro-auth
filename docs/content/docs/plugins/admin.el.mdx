@@ -35,13 +35,13 @@ description: Το plugin Admin για το Entro Auth
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -488,7 +488,7 @@ const superAdmin = ac.newRole({
     const ac = createAccessControl(statement); // [!code highlight]
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Για να παραμένει μικρό το μέγεθος του bundle, φροντίστε να κάνετε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
     </Callout>
   </Step>
@@ -794,7 +794,7 @@ admin({
 });
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   **Σημείωση:** Η επιλογή `adminRoles` **δεν απαιτείται** όταν χρησιμοποιείτε προσαρμοσμένο έλεγχο πρόσβασης (μέσω των `ac` και `roles`). Όταν ορίζετε προσαρμοσμένους ρόλους με συγκεκριμένα δικαιώματα, αυτοί οι ρόλοι έχουν ακριβώς τα δικαιώματα που τους παραχωρείτε μέσω του συστήματος ελέγχου πρόσβασης.
 
   **Προειδοποίηση:** Όταν **δεν** χρησιμοποιείτε προσαρμοσμένο έλεγχο πρόσβασης, οι μόνοι έγκυροι ρόλοι είναι οι `admin` και `user`. Κάθε ρόλος που δεν βρίσκεται στη λίστα `adminRoles` **δεν** μπορεί να εκτελεί ενέργειες διαχείρισης.

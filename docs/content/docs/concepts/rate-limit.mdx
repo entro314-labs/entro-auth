@@ -9,7 +9,7 @@ Entro Auth includes a built-in rate limiter to help manage traffic and prevent a
 * Window: 10 seconds
 * Max Requests: 100 requests
 
-<Callout type="warning">
+<Callout type="warn">
   Server-side requests made using `auth.api` aren't affected by rate limiting. Rate limits only apply to client-initiated requests.
 </Callout>
 
@@ -63,7 +63,7 @@ up Entro Auth for how requests reach your server:
 | Proxies add addresses to `X-Forwarded-For`        | `trustedProxies` with your proxies' addresses                  |
 | Clients connect directly                          | `ipAddressHeaders: []`, or a header that your server code sets |
 
-<Callout type="warning">
+<Callout type="warn">
   When you use a proxy, make sure that clients can reach your server only through
   it.
 </Callout>

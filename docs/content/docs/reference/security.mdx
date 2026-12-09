@@ -108,7 +108,7 @@ Disables **all CSRF protection**, including:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Disabling CSRF checks allows requests from any origin to use cookies and perform actions on behalf of users. This opens your application to CSRF attacks.
 </Callout>
 
@@ -129,7 +129,7 @@ Disables **URL validation** against `trustedOrigins`, including:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Disabling origin checks allows any URL to be used in redirects and callbacks. This opens your application to open redirect vulnerabilities.
 </Callout>
 
@@ -193,7 +193,7 @@ When `trustedProxyHeaders` is enabled and no `baseURL` is set in the configurati
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Only enable this option if you trust the proxy headers reaching your application. Your reverse proxy or load balancer must be configured to set `X-Forwarded-Host` and `X-Forwarded-Proto` correctly, and end users must not be able to set these headers directly. If untrusted clients can forge these headers, they could manipulate redirects and callback URLs.
 </Callout>
 
@@ -230,7 +230,7 @@ The most basic usage is to specify exact origins, below is an example of a trust
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Do not leave the localhost origin in a trusted origins list of a production auth instance.
 </Callout>
 

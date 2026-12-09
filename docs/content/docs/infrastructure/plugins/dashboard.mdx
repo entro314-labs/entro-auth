@@ -89,7 +89,7 @@ user: {
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Enabling activity tracking requires a database migration for the `lastActiveAt` user field. Run the migration step before relying on activity data.
 </Callout>
 
@@ -102,7 +102,7 @@ If your app manages schema generation separately, run `npx @entro314labs/entro-a
 ## Managed Directory Sync
 
 <Callout type="warn">
-  This section needs a SCIM plugin. Entro Auth does not ship one: the `scim` package was removed from this fork, and this repository has no `@entro314labs/entro-auth-scim` package.
+  This section needs a SCIM plugin. Entro Auth does not ship one, and this repository has no `@entro314labs/entro-auth-scim` package.
 </Callout>
 
 Managed directory sync is the dashboard-side companion to the SCIM plugin-managed connections. Use it when each organization (tenant) should get a directory connection from the dashboard — without hard-coding every tenant in application config.

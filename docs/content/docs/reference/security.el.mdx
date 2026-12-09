@@ -108,7 +108,7 @@ description: Οι λειτουργίες ασφαλείας του Entro Auth.
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Η απενεργοποίηση των ελέγχων CSRF επιτρέπει σε αιτήματα από οποιοδήποτε origin να χρησιμοποιούν cookies και να εκτελούν ενέργειες εκ μέρους των χρηστών. Αυτό εκθέτει την εφαρμογή σας σε επιθέσεις CSRF.
 </Callout>
 
@@ -129,7 +129,7 @@ description: Οι λειτουργίες ασφαλείας του Entro Auth.
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Η απενεργοποίηση των ελέγχων origin επιτρέπει τη χρήση οποιουδήποτε URL σε ανακατευθύνσεις και callbacks. Αυτό εκθέτει την εφαρμογή σας σε ευπάθειες open redirect.
 </Callout>
 
@@ -193,7 +193,7 @@ description: Οι λειτουργίες ασφαλείας του Entro Auth.
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Ενεργοποιήστε αυτή την επιλογή μόνο αν εμπιστεύεστε τα headers του proxy που φτάνουν στην εφαρμογή σας. Το reverse proxy ή ο load balancer σας πρέπει να είναι ρυθμισμένος ώστε να ορίζει σωστά τα `X-Forwarded-Host` και `X-Forwarded-Proto`, και οι τελικοί χρήστες δεν πρέπει να μπορούν να ορίσουν αυτά τα headers απευθείας. Αν μη αξιόπιστοι clients μπορούν να πλαστογραφήσουν αυτά τα headers, μπορούν να χειραγωγήσουν τις ανακατευθύνσεις και τα callback URLs.
 </Callout>
 
@@ -230,7 +230,7 @@ description: Οι λειτουργίες ασφαλείας του Entro Auth.
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Μην αφήνετε το origin του localhost στη λίστα αξιόπιστων origins ενός instance ελέγχου ταυτότητας σε παραγωγή.
 </Callout>
 

@@ -108,7 +108,7 @@ Wyłącza **całą ochronę CSRF**, w tym:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Wyłączenie ochrony CSRF pozwala żądaniom z dowolnego originu używać plików cookie i wykonywać działania w imieniu użytkowników. Naraża to twoją aplikację na ataki CSRF.
 </Callout>
 
@@ -129,7 +129,7 @@ Wyłącza **walidację URL** względem `trustedOrigins`, w tym:
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Wyłączenie sprawdzania originu pozwala używać dowolnego URL w przekierowaniach i callbackach. Naraża to twoją aplikację na podatności typu open redirect.
 </Callout>
 
@@ -193,7 +193,7 @@ Gdy włączone jest `trustedProxyHeaders`, a w konfiguracji (ani w zmiennych śr
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Włączaj tę opcję tylko wtedy, gdy ufasz nagłówkom proxy docierającym do twojej aplikacji. Twoje reverse proxy lub load balancer musi poprawnie ustawiać `X-Forwarded-Host` i `X-Forwarded-Proto`, a użytkownicy końcowi nie mogą mieć możliwości bezpośredniego ustawiania tych nagłówków. Jeśli niezaufani klienci mogą podrobić te nagłówki, mogą manipulować przekierowaniami i adresami callback.
 </Callout>
 
@@ -230,7 +230,7 @@ Najprostsze użycie to wskazanie dokładnych originów. Oto przykładowa konfigu
 }
 ```
 
-<Callout type="warning">
+<Callout type="warn">
   Nie zostawiaj originu localhost na liście zaufanych originów produkcyjnej instancji auth.
 </Callout>
 
