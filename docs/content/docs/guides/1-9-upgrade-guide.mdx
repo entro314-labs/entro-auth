@@ -1,0 +1,48 @@
+---
+icon: guidesV19UpgradeGuide
+sidebarTitle: "1.9 Upgrade Guide"
+title: Upgrading to Entro Auth 1.9
+description: Entro Auth 1.9 is published under new package names, entro-auth and @entro-auth/*. Upgrade with one command or rename the packages by hand.
+---
+
+From 1.9 the packages have new names on npm: the main package is `entro-auth`, and every other package is in the `@entro-auth` organization. The code is the same; only the names you install and import change. The old `@entro314labs/entro-auth` packages are deprecated and get no new versions.
+
+## Upgrade with the CLI
+
+```package-install
+npx @entro-auth/cli@latest upgrade
+```
+
+The command finds the old names in your `package.json`, installs the same packages under their new names at the CLI's version, removes the old names, and rewrites the import paths in your source files: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.vue`, `.svelte` and `.astro`, outside `node_modules`, build folders and dot folders. If the install fails, it puts `package.json` back as it was. Review the changes, then run your build and tests.
+
+It leaves these to you:
+
+* Other files that name a package: framework or bundler configuration in JSON or YAML, Dockerfiles, CI scripts and your own documentation. [Search the project](#find-what-is-left) for the old names.
+* Other workspaces of a monorepo: run the command in each package that depends on Entro Auth.
+
+## Rename by hand
+
+| Before 1.9                                                                        | From 1.9                                                |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `@entro314labs/entro-auth`                                                        | `entro-auth`                                            |
+| `@entro314labs/entro-auth-<name>`, for example `@entro314labs/entro-auth-passkey` | `@entro-auth/<name>`, for example `@entro-auth/passkey` |
+| `npx @entro314labs/entro-auth-cli`                                                | `npx @entro-auth/cli`                                   |
+
+Subpaths keep their names: `@entro314labs/entro-auth/client` becomes `entro-auth/client`, and `@entro314labs/entro-auth-core/utils/error-codes` becomes `@entro-auth/core/utils/error-codes`.
+
+## Find what is left
+
+```bash
+grep -rn "@entro314labs/entro-auth" --exclude-dir=node_modules .
+```
+
+## Peer dependencies
+
+Two peer ranges moved up in 1.9:
+
+* `@entro-auth/core` needs `jose` 6.3.1 or later.
+* `@entro-auth/capydb` needs `@capydb/drizzle` 1.11.2 or later and `@capydb/kv` 2.1.0 or later.
+
+## What stays the same
+
+The commands (`entro-auth`, `entro-auth-cli`, `auth` and `entro-auth-agent`), the `ENTRO_AUTH_*` environment variables, cookie names, the database schema and every API are unchanged. There is no schema change in 1.9.

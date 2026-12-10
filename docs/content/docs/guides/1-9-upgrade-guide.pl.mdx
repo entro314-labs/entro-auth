@@ -1,0 +1,48 @@
+---
+icon: guidesV19UpgradeGuide
+sidebarTitle: "Przewodnik aktualizacji 1.9"
+title: Aktualizacja do Entro Auth 1.9
+description: Entro Auth 1.9 jest publikowany pod nowymi nazwami pakietów, entro-auth i @entro-auth/*. Zaktualizuj jednym poleceniem albo zmień nazwy pakietów ręcznie.
+---
+
+Od wersji 1.9 pakiety mają w npm nowe nazwy: główny pakiet to `entro-auth`, a wszystkie pozostałe są w organizacji `@entro-auth`. Kod jest ten sam; zmieniają się tylko nazwy, które instalujesz i importujesz. Stare pakiety `@entro314labs/entro-auth` są oznaczone jako przestarzałe i nie dostaną nowych wersji.
+
+## Aktualizacja przez CLI \[#upgrade-with-the-cli]
+
+```package-install
+npx @entro-auth/cli@latest upgrade
+```
+
+Polecenie znajduje stare nazwy w twoim `package.json`, instaluje te same pakiety pod nowymi nazwami w wersji CLI, usuwa stare nazwy i przepisuje ścieżki importów w plikach źródłowych: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.vue`, `.svelte` i `.astro`, poza `node_modules`, folderami builda i folderami zaczynającymi się od kropki. Jeśli instalacja się nie powiedzie, przywraca `package.json` do poprzedniej postaci. Przejrzyj zmiany, a potem uruchom build i testy.
+
+Zostawia tobie:
+
+* Inne pliki, które wymieniają pakiet: konfigurację frameworka lub bundlera w JSON albo YAML, pliki Dockerfile, skrypty CI i twoją własną dokumentację. [Przeszukaj projekt](#find-what-is-left) pod kątem starych nazw.
+* Inne workspace'y monorepo: uruchom polecenie w każdym pakiecie, który zależy od Entro Auth.
+
+## Ręczna zmiana nazw \[#rename-by-hand]
+
+| Przed 1.9                                                                         | Od 1.9                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `@entro314labs/entro-auth`                                                        | `entro-auth`                                            |
+| `@entro314labs/entro-auth-<name>`, na przykład `@entro314labs/entro-auth-passkey` | `@entro-auth/<name>`, na przykład `@entro-auth/passkey` |
+| `npx @entro314labs/entro-auth-cli`                                                | `npx @entro-auth/cli`                                   |
+
+Podścieżki zachowują nazwy: `@entro314labs/entro-auth/client` staje się `entro-auth/client`, a `@entro314labs/entro-auth-core/utils/error-codes` staje się `@entro-auth/core/utils/error-codes`.
+
+## Znajdź to, co zostało \[#find-what-is-left]
+
+```bash
+grep -rn "@entro314labs/entro-auth" --exclude-dir=node_modules .
+```
+
+## Zależności peer \[#peer-dependencies]
+
+W wersji 1.9 podniosły się dwa zakresy peer:
+
+* `@entro-auth/core` wymaga `jose` 6.3.1 lub nowszego.
+* `@entro-auth/capydb` wymaga `@capydb/drizzle` 1.11.2 lub nowszego i `@capydb/kv` 2.1.0 lub nowszego.
+
+## Co się nie zmienia \[#what-stays-the-same]
+
+Polecenia (`entro-auth`, `entro-auth-cli`, `auth` i `entro-auth-agent`), zmienne środowiskowe `ENTRO_AUTH_*`, nazwy ciasteczek, schemat bazy danych i wszystkie API pozostają bez zmian. Wersja 1.9 nie zmienia schematu.

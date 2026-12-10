@@ -1,0 +1,48 @@
+---
+icon: guidesV19UpgradeGuide
+sidebarTitle: "Οδηγός αναβάθμισης 1.9"
+title: Αναβάθμιση στο Entro Auth 1.9
+description: Το Entro Auth 1.9 δημοσιεύεται με νέα ονόματα πακέτων, entro-auth και @entro-auth/*. Αναβαθμίστε με μία εντολή ή μετονομάστε τα πακέτα χειροκίνητα.
+---
+
+Από την 1.9 τα πακέτα έχουν νέα ονόματα στο npm: το κύριο πακέτο είναι το `entro-auth` και όλα τα υπόλοιπα βρίσκονται στον οργανισμό `@entro-auth`. Ο κώδικας είναι ο ίδιος· αλλάζουν μόνο τα ονόματα που εγκαθιστάτε και εισάγετε. Τα παλιά πακέτα `@entro314labs/entro-auth` έχουν σημανθεί ως deprecated και δεν θα λάβουν νέες εκδόσεις.
+
+## Αναβάθμιση με το CLI \[#upgrade-with-the-cli]
+
+```package-install
+npx @entro-auth/cli@latest upgrade
+```
+
+Η εντολή βρίσκει τα παλιά ονόματα στο `package.json` σας, εγκαθιστά τα ίδια πακέτα με τα νέα τους ονόματα στην έκδοση του CLI, αφαιρεί τα παλιά ονόματα και ξαναγράφει τις διαδρομές import στα αρχεία πηγαίου κώδικα: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.vue`, `.svelte` και `.astro`, εκτός του `node_modules`, των φακέλων build και των φακέλων που ξεκινούν με τελεία. Αν η εγκατάσταση αποτύχει, επαναφέρει το `package.json` όπως ήταν. Ελέγξτε τις αλλαγές και μετά εκτελέστε το build και τα tests σας.
+
+Αφήνει σε εσάς:
+
+* Άλλα αρχεία που αναφέρουν πακέτο: ρυθμίσεις framework ή bundler σε JSON ή YAML, Dockerfiles, scripts CI και τη δική σας τεκμηρίωση. [Αναζητήστε στο project](#find-what-is-left) τα παλιά ονόματα.
+* Άλλα workspaces ενός monorepo: εκτελέστε την εντολή σε κάθε πακέτο που εξαρτάται από το Entro Auth.
+
+## Χειροκίνητη μετονομασία \[#rename-by-hand]
+
+| Πριν την 1.9                                                                         | Από την 1.9                                                |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `@entro314labs/entro-auth`                                                           | `entro-auth`                                               |
+| `@entro314labs/entro-auth-<name>`, για παράδειγμα `@entro314labs/entro-auth-passkey` | `@entro-auth/<name>`, για παράδειγμα `@entro-auth/passkey` |
+| `npx @entro314labs/entro-auth-cli`                                                   | `npx @entro-auth/cli`                                      |
+
+Οι υποδιαδρομές κρατούν τα ονόματά τους: το `@entro314labs/entro-auth/client` γίνεται `entro-auth/client` και το `@entro314labs/entro-auth-core/utils/error-codes` γίνεται `@entro-auth/core/utils/error-codes`.
+
+## Εύρεση όσων απομένουν \[#find-what-is-left]
+
+```bash
+grep -rn "@entro314labs/entro-auth" --exclude-dir=node_modules .
+```
+
+## Peer dependencies \[#peer-dependencies]
+
+Δύο εύρη peer ανέβηκαν στην 1.9:
+
+* Το `@entro-auth/core` χρειάζεται `jose` 6.3.1 ή νεότερο.
+* Το `@entro-auth/capydb` χρειάζεται `@capydb/drizzle` 1.11.2 ή νεότερο και `@capydb/kv` 2.1.0 ή νεότερο.
+
+## Τι μένει ίδιο \[#what-stays-the-same]
+
+Οι εντολές (`entro-auth`, `entro-auth-cli`, `auth` και `entro-auth-agent`), οι μεταβλητές περιβάλλοντος `ENTRO_AUTH_*`, τα ονόματα των cookies, το σχήμα της βάσης δεδομένων και όλα τα API δεν αλλάζουν. Η 1.9 δεν αλλάζει το σχήμα.
