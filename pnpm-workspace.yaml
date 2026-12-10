@@ -26,7 +26,7 @@ overrides:
 catalog:
   kysely: ^0.28.17 || ^0.29.9
   nanostores: ^1.5.5
-  tsdown: 0.23.9
+  tsdown: 0.23.10
   typescript: ^7.0.2
   zod: ^4.6.7
 

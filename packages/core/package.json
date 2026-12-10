@@ -202,7 +202,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261208.1",
+    "@cloudflare/workers-types": "^5.20261209.1",
     "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-fetch": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
@@ -218,7 +218,7 @@
     "@entro314labs/entro-auth-call": "workspace:^",
     "@entro314labs/entro-auth-fetch": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
-    "jose": "^6.2.18",
+    "jose": "^6.3.1",
     "kysely": "catalog:peer",
     "nanostores": "catalog:peer"
   },
