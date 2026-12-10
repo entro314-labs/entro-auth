@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
@@ -10,6 +10,11 @@ import changesetConfig from "../../../../.changeset/config.json" with { type: "j
 import { detectPackageManager } from "../utils/check-package-managers";
 import { getPackageInfo } from "../utils/get-package-info";
 import { installDependencies } from "../utils/install-dependencies";
+import {
+	legacyPackageName,
+	removeLegacyDependencies,
+	rewriteLegacyImports,
+} from "../utils/legacy-package-names";
 import { prompt } from "../utils/prompt";
 import { cliVersion } from "../version";
 
@@ -18,7 +23,7 @@ const dependencyMapSchema = z
 	.catch({});
 
 const fixedReleaseGroup = changesetConfig.fixed.find((group) =>
-	group.includes("@entro314labs/entro-auth"),
+	group.includes("entro-auth"),
 );
 if (!fixedReleaseGroup) {
 	throw new Error("The Entro Auth fixed release group is not configured.");
@@ -37,6 +42,8 @@ interface UpgradeEntry {
 	current: string;
 	target: string;
 	depType: "prod" | "dev";
+	/** The name the project lists it under, when that is the package's name from before 1.9. */
+	legacyName?: string;
 }
 
 /** @internal */
@@ -72,6 +79,27 @@ export async function upgradeAction(opts: unknown) {
 		current: string;
 		depType: "prod" | "dev";
 	}[] = [];
+	// Packages still listed under their names from before 1.9 move to the new names at the CLI's version.
+	const renames: UpgradeEntry[] = [];
+	for (const name of SYNCHRONIZED_ENTRO_AUTH_PACKAGES) {
+		const legacyName = legacyPackageName(name);
+		if (!legacyName) continue;
+		for (const [map, depType] of [
+			[deps, "prod"],
+			[devDeps, "dev"],
+		] as const) {
+			const current = map[legacyName];
+			if (current && !current.startsWith("workspace:")) {
+				renames.push({
+					name,
+					current,
+					target: cliVersion,
+					depType,
+					legacyName,
+				});
+			}
+		}
+	}
 
 	for (const [name, version] of Object.entries(deps)) {
 		if (
@@ -90,14 +118,14 @@ export async function upgradeAction(opts: unknown) {
 		}
 	}
 
-	if (candidates.length === 0) {
+	if (candidates.length === 0 && renames.length === 0) {
 		console.log("No entro-auth packages found in this project.");
 		return;
 	}
 
 	const spinner = yoctoSpinner({ text: "checking for updates..." }).start();
 
-	const upgrades: UpgradeEntry[] = [];
+	const upgrades: UpgradeEntry[] = [...renames];
 	const warnings: string[] = [];
 	for (const { name, current, depType } of candidates) {
 		const currentRange = semver.validRange(current);
@@ -134,8 +162,14 @@ export async function upgradeAction(opts: unknown) {
 
 	console.log(`\nThe following packages can be upgraded:\n`);
 	for (const u of upgrades) {
+		const from = u.legacyName ? `${u.legacyName}@${u.current}` : u.current;
 		console.log(
-			`  ${chalk.cyan(u.name)}  ${chalk.gray(u.current)} ${chalk.white("→")} ${chalk.green(u.target)}`,
+			`  ${chalk.cyan(u.name)}  ${chalk.gray(from)} ${chalk.white("→")} ${chalk.green(u.target)}`,
+		);
+	}
+	if (renames.length > 0) {
+		console.log(
+			`\nSince 1.9 the packages are published as entro-auth and @entro-auth/*. The old names are removed from package.json and import paths in your source files are rewritten.`,
 		);
 	}
 	console.log();
@@ -170,6 +204,12 @@ export async function upgradeAction(opts: unknown) {
 		.filter((u) => u.depType === "dev")
 		.map((u) => `${u.name}@${u.target}`);
 
+	const legacyNames = renames.flatMap((u) =>
+		u.legacyName ? [u.legacyName] : [],
+	);
+	const originalManifest =
+		legacyNames.length > 0 ? removeLegacyDependencies(cwd, legacyNames) : null;
+
 	const installSpinner = yoctoSpinner({
 		text: "installing updates...",
 	}).start();
@@ -195,8 +235,20 @@ export async function upgradeAction(opts: unknown) {
 		console.log(chalk.green("Successfully upgraded entro-auth packages."));
 	} catch (error) {
 		installSpinner.stop();
+		if (originalManifest !== null) {
+			writeFileSync(path.join(cwd, "package.json"), originalManifest);
+		}
 		console.error("Failed to install updates:", error);
 		process.exit(1);
+	}
+
+	if (renames.length > 0) {
+		const rewritten = rewriteLegacyImports(cwd);
+		console.log(
+			rewritten.length > 0
+				? `Updated the import paths in ${rewritten.length} file${rewritten.length === 1 ? "" : "s"}:\n${rewritten.map((file) => `  ${file}`).join("\n")}`
+				: "No source files imported the old package names.",
+		);
 	}
 }
 

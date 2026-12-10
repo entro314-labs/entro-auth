@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import prompts from "prompts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Spinner } from "yocto-spinner";
@@ -45,11 +47,11 @@ describe("upgradeAction", () => {
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"@entro314labs/entro-auth": "^1.6.26",
-				"@entro314labs/entro-auth-core": "1.7.0-beta.10",
+				"entro-auth": "^1.6.26",
+				"@entro-auth/core": "1.7.0-beta.10",
 			},
 			devDependencies: {
-				"@entro314labs/entro-auth-passkey": "~1.6.26",
+				"@entro-auth/passkey": "~1.6.26",
 			},
 		});
 		mockDetectPackageManager.mockResolvedValue({ packageManager: "pnpm" });
@@ -61,16 +63,13 @@ describe("upgradeAction", () => {
 
 		expect(mockInstallDependencies).toHaveBeenCalledTimes(2);
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: [
-				"@entro314labs/entro-auth@1.7.0-rc.4",
-				"@entro314labs/entro-auth-core@1.7.0-rc.4",
-			],
+			dependencies: ["entro-auth@1.7.0-rc.4", "@entro-auth/core@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
 		});
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["@entro314labs/entro-auth-passkey@1.7.0-rc.4"],
+			dependencies: ["@entro-auth/passkey@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "dev",
@@ -83,7 +82,7 @@ describe("upgradeAction", () => {
 	it("keeps valid dependencies when another entry is malformed", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"@entro314labs/entro-auth": "^1.6.26",
+				"entro-auth": "^1.6.26",
 				invalid: 123,
 			},
 		});
@@ -91,7 +90,7 @@ describe("upgradeAction", () => {
 		await upgradeAction({ cwd: process.cwd(), yes: true });
 
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["@entro314labs/entro-auth@1.7.0-rc.4"],
+			dependencies: ["entro-auth@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
@@ -109,7 +108,7 @@ describe("upgradeAction", () => {
 			),
 		) as { fixed: string[][] };
 		const releaseTrainPackages = changesetConfig.fixed
-			.find((group) => group.includes("@entro314labs/entro-auth"))
+			.find((group) => group.includes("entro-auth"))
 			?.filter((name) => name !== "auth");
 
 		expect(releaseTrainPackages).toBeDefined();
@@ -144,8 +143,8 @@ describe("upgradeAction", () => {
 	it("does not downgrade packages newer than the running CLI", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"@entro314labs/entro-auth": "^1.7.0",
-				"@entro314labs/entro-auth-core": "^1.7.0-rc.4",
+				"entro-auth": "^1.7.0",
+				"@entro-auth/core": "^1.7.0-rc.4",
 			},
 		});
 
@@ -164,7 +163,7 @@ describe("upgradeAction", () => {
 			const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 			mockGetPackageInfo.mockReturnValue({
 				dependencies: {
-					"@entro314labs/entro-auth": specifier,
+					"entro-auth": specifier,
 				},
 			});
 
@@ -192,5 +191,99 @@ describe("upgradeAction", () => {
 
 		expect(mockDetectPackageManager).not.toHaveBeenCalled();
 		expect(mockInstallDependencies).not.toHaveBeenCalled();
+	});
+
+	describe("packages under their names from before 1.9", () => {
+		function legacyProject() {
+			const cwd = mkdtempSync(path.join(tmpdir(), "entro-upgrade-"));
+			writeFileSync(
+				path.join(cwd, "package.json"),
+				`${JSON.stringify(
+					{
+						name: "app",
+						dependencies: {
+							"@entro314labs/entro-auth": "^1.8.0",
+							"@entro314labs/entro-auth-passkey": "^1.8.0",
+							react: "^19.0.0",
+						},
+						devDependencies: { "@entro314labs/entro-auth-cli": "^1.8.0" },
+					},
+					null,
+					2,
+				)}\n`,
+			);
+			mkdirSync(path.join(cwd, "src"));
+			writeFileSync(
+				path.join(cwd, "src", "auth.ts"),
+				[
+					'import { entroAuth } from "@entro314labs/entro-auth";',
+					'import { passkey } from "@entro314labs/entro-auth-passkey";',
+					"import { createAuthClient } from '@entro314labs/entro-auth/react';",
+				].join("\n"),
+			);
+			mkdirSync(path.join(cwd, "node_modules", "dep"), { recursive: true });
+			writeFileSync(
+				path.join(cwd, "node_modules", "dep", "index.js"),
+				'require("@entro314labs/entro-auth");',
+			);
+			mockGetPackageInfo.mockImplementation((dir) =>
+				JSON.parse(readFileSync(path.join(dir ?? cwd, "package.json"), "utf8")),
+			);
+			return cwd;
+		}
+
+		it("installs the new names, drops the old ones and rewrites the imports", async () => {
+			const cwd = legacyProject();
+
+			await upgradeAction({ cwd, yes: true });
+
+			expect(mockInstallDependencies).toHaveBeenCalledWith({
+				dependencies: [
+					"entro-auth@1.7.0-rc.4",
+					"@entro-auth/passkey@1.7.0-rc.4",
+				],
+				packageManager: "pnpm",
+				cwd,
+				type: "prod",
+			});
+			expect(mockInstallDependencies).toHaveBeenCalledWith({
+				dependencies: ["@entro-auth/cli@1.7.0-rc.4"],
+				packageManager: "pnpm",
+				cwd,
+				type: "dev",
+			});
+			const manifest = JSON.parse(
+				readFileSync(path.join(cwd, "package.json"), "utf8"),
+			);
+			expect(manifest.dependencies).toEqual({ react: "^19.0.0" });
+			expect(manifest.devDependencies).toEqual({});
+			expect(readFileSync(path.join(cwd, "src", "auth.ts"), "utf8")).toBe(
+				[
+					'import { entroAuth } from "entro-auth";',
+					'import { passkey } from "@entro-auth/passkey";',
+					"import { createAuthClient } from 'entro-auth/react';",
+				].join("\n"),
+			);
+			expect(
+				readFileSync(path.join(cwd, "node_modules", "dep", "index.js"), "utf8"),
+			).toBe('require("@entro314labs/entro-auth");');
+		});
+
+		it("restores package.json when the install fails", async () => {
+			const cwd = legacyProject();
+			const before = readFileSync(path.join(cwd, "package.json"), "utf8");
+			mockInstallDependencies.mockRejectedValueOnce(new Error("offline"));
+			vi.spyOn(console, "error").mockImplementation(() => {});
+			vi.spyOn(process, "exit").mockImplementation(() => {
+				throw new Error("exit");
+			});
+
+			await expect(upgradeAction({ cwd, yes: true })).rejects.toThrow("exit");
+
+			expect(readFileSync(path.join(cwd, "package.json"), "utf8")).toBe(before);
+			expect(readFileSync(path.join(cwd, "src", "auth.ts"), "utf8")).toContain(
+				'"@entro314labs/entro-auth"',
+			);
+		});
 	});
 });
