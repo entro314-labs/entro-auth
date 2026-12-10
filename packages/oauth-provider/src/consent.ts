@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	APIError,
 	getAuthoritativeSessionFromCtx,
 	getSessionFromCtx,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 import {
 	formatErrorURL,
 	getAPIErrorURL,

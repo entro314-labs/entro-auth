@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 export const API_KEY_ERROR_CODES = defineErrorCodes({
 	INVALID_METADATA_TYPE: "metadata must be an object or undefined",

@@ -15,7 +15,7 @@ Entro Auth already provides English error messages by default, so you only need 
     ### Install the plugin
 
     ```package-install
-    @entro314labs/entro-auth-i18n
+    @entro-auth/i18n
     ```
   </Step>
 
@@ -23,8 +23,8 @@ Entro Auth already provides English error messages by default, so you only need 
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { i18n } from "@entro314labs/entro-auth-i18n"
+    import { entroAuth } from "entro-auth"
+    import { i18n } from "@entro-auth/i18n"
 
     export const auth = entroAuth({
         plugins: [
@@ -50,7 +50,7 @@ Entro Auth already provides English error messages by default, so you only need 
 
 ## Built-in Translations
 
-The package ships with ready-to-use translations for 23 languages, so you don't need to write translations from scratch. Import `locales` from `@entro314labs/entro-auth-i18n` to use them.
+The package ships with ready-to-use translations for 23 languages, so you don't need to write translations from scratch. Import `locales` from `@entro-auth/i18n` to use them.
 
 They cover every code the core and these plugins declare: the ones in the main package (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned, Sign-In With Ethereum), and the [passkey](/docs/plugins/passkey), [API key](/docs/plugins/api-key), [CIBA](/docs/plugins/ciba), [DBSC](/docs/plugins/dbsc) and [OpsisID](/docs/plugins/opsisid) plugins: every `<PLUGIN>_ERROR_CODES` a plugin exports except the agent auth plugin's, whose errors carry no `code` (see [a plugin's error codes](/docs/concepts/plugins#a-plugins-error-codes)). That is 334 messages a language, with the [SSO](/docs/plugins/sso) codes below. The translations were not reviewed by native speakers; override any message you would word differently.
 
@@ -88,8 +88,8 @@ Two kinds of error stay in English:
 ### Use all built-in locales
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -103,8 +103,8 @@ export const auth = entroAuth({
 To keep your bundle lean, you can import only the locales you need:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -123,8 +123,8 @@ export const auth = entroAuth({
 You can spread a built-in locale and override only the messages you want to customize:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -146,9 +146,9 @@ export const auth = entroAuth({
 You can mix built-in locales with your own custom ones:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
-import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
+import type { TranslationDictionary } from "@entro-auth/i18n"
 
 const myLocale: TranslationDictionary = {
     USER_NOT_FOUND: "...",
@@ -273,8 +273,8 @@ The callback receives the full endpoint context. It should return the locale cod
 A browser's `Accept-Language` is the browser's setting, which is often not the language the person chose on your site. Give the client plugin the page's language and it goes with every request as `Accept-Language`, where the default `"header"` strategy reads it:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
+import { createAuthClient } from "entro-auth/client";
+import { i18nClient } from "@entro-auth/i18n/client";
 
 export const authClient = createAuthClient({
     plugins: [
@@ -290,7 +290,7 @@ export const authClient = createAuthClient({
 Mail is sent from callbacks of your own, and it should be in the language the errors were in. `currentLocale()` returns the locale the plugin resolved for the request being handled, by the same strategies:
 
 ```ts title="auth.ts"
-import { currentLocale, i18n } from "@entro314labs/entro-auth-i18n";
+import { currentLocale, i18n } from "@entro-auth/i18n";
 
 export const auth = entroAuth({
     plugins: [

@@ -29,7 +29,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -46,7 +46,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -73,7 +73,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -109,8 +109,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { admin, twoFactor, username } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { admin, twoFactor, username } from "entro-auth/plugins";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -145,13 +145,13 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Αν χρησιμοποιείτε προσαρμοσμένο adapter βάσης δεδομένων, δημιουργήστε το σχήμα:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     ή, αν χρησιμοποιείτε τον προεπιλεγμένο adapter, μπορείτε να χρησιμοποιήσετε την παρακάτω εντολή:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Step>
 
@@ -200,8 +200,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="scripts/migrate-auth0.ts"
     import { ManagementClient } from 'auth0';
-    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
-    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
+    import type { SecretConfig } from "entro-auth/crypto";
     import { auth } from '@/lib/auth';
 
     const auth0Client = new ManagementClient({
@@ -616,7 +616,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Στη συνέχεια, ενημερώστε τη διαμόρφωση του auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -684,7 +684,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="middleware.ts"
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+    import { getSessionCookie } from "entro-auth/cookies";
 
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);

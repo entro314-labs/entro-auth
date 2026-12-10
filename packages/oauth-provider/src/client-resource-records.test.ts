@@ -1,12 +1,12 @@
-import { entroAuth } from "@entro314labs/entro-auth";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import type { ResourceRequestInput } from "@entro314labs/entro-auth/oauth2";
+import { entroAuth } from "entro-auth";
+import { generateRandomString } from "entro-auth/crypto";
+import type { ResourceRequestInput } from "entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, UnsecuredJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

@@ -1,7 +1,7 @@
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { makeSignature } from "@entro314labs/entro-auth/crypto";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { createAuthClient } from "entro-auth/client";
+import { makeSignature } from "entro-auth/crypto";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "../client";

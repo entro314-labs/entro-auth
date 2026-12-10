@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth do płatności i checkoutu przez Polar
 ---
 
 <Callout type="warn">
-  `@polar-sh/better-auth` to zewnętrzny pakiet stworzony dla Better Auth, który wskazuje `better-auth` jako zależność peer. Entro Auth go nie testował i pakiet może się nie zainstalować z `@entro314labs/entro-auth`.
+  `@polar-sh/better-auth` to zewnętrzny pakiet stworzony dla Better Auth, który wskazuje `better-auth` jako zależność peer. Entro Auth go nie testował i pakiet może się nie zainstalować z `entro-auth`.
 </Callout>
 
 [Polar](https://polar.sh) to infrastruktura płatności projektowana z myślą o deweloperach. Od razu po instalacji daje wiele integracji dla deweloperów: płatności, checkout i nie tylko. Ta wtyczka pomaga zintegrować Polar z Entro Auth, aby uwierzytelnianie i płatności tworzyły jeden spójny przepływ.
@@ -28,7 +28,7 @@ description: Wtyczka Entro Auth do płatności i checkoutu przez Polar
 ## Instalacja \[#installation]
 
 ```bash
-pnpm add @entro314labs/entro-auth @polar-sh/better-auth @polar-sh/sdk
+pnpm add entro-auth @polar-sh/better-auth @polar-sh/sdk
 ```
 
 ## Przygotowanie \[#preparation]
@@ -50,7 +50,7 @@ Wtyczka Polar ma kilka dodatkowych wtyczek, które rozszerzają możliwości two
 * Webhooks: nasłuchuje odpowiednich webhooków Polar
 
 ```typescript
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth";
 import { Polar } from "@polar-sh/sdk";
 
@@ -99,7 +99,7 @@ const auth = entroAuth({
 Z funkcji Polar korzystasz przez klienta Entro Auth.
 
 ```typescript
-import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { polarClient } from "@polar-sh/better-auth/client";
 
 // This is all that is needed
@@ -112,7 +112,7 @@ export const authClient = createAuthClient({
 ## Opcje konfiguracji \[#configuration-options]
 
 ```typescript
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import {
   polar,
   checkout,

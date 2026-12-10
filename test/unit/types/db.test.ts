@@ -2,13 +2,8 @@ import type {
 	EntroAuthDBOptions,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
-import type {
-	Account,
-	Session,
-	User,
-	Verification,
-} from "@entro314labs/entro-auth-core/db";
+} from "@entro-auth/core";
+import type { Account, Session, User, Verification } from "@entro-auth/core/db";
 import { expectTypeOf, test } from "vitest";
 
 const testPlugin = () => {

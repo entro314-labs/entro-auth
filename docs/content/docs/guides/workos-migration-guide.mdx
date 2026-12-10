@@ -65,7 +65,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     Entro Auth supports various databases. Set up your preferred database. In this guide, we’ll use PostgreSQL with the default database adapter.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -80,7 +80,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     Enable Email & Password authentication as shown below. Since WorkOS verifies each user’s email by default, this setup is similar to the default behavior. You can adjust it if needed. For more information, see the [email/password authentication documentation](/docs/authentication/email-password).
 
     ```ts
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -108,7 +108,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     Set up the social providers you used in WorkOS as follows. Entro Auth supports a wider range of providers, so you can add more if needed. Since WorkOS ensures emails are unique, configure `account.accountLinking` in Entro Auth to ensure the same behavior.
 
     ```ts
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -137,7 +137,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     You probably used metadata in WorkOS. To preserve that metadata and the user id from WorkOS (e.g., user_01KBT4BMFF7ASGRDD0WZ6W63FF), extend the `user` schema as shown below. Entro Auth provides a more flexible way to store user data. For more information, see the [extending the core schema documentation](/docs/concepts/database#extending-core-schema).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -160,8 +160,8 @@ Before getting started, let’s review which WorkOS authentication features are 
     Refer to the [section](#before-we-begin) mapping WorkOS features to Entro Auth. If a feature you used in WorkOS is available as an Entro Auth plugin, add it to the plugin options. Entro Auth provides a wider range of out-of-the-box features through plugins. For more information, see the [plugin documentation](/docs/concepts/plugins).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins/haveibeenpwned";
+    import { entroAuth } from "entro-auth";
+    import { haveIBeenPwned } from "entro-auth/plugins/haveibeenpwned";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -189,7 +189,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     Run the `migrate` command to create the schema for your Entro Auth instance in the database.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     ### Other database adapters
@@ -197,7 +197,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     If you’re using the Drizzle adapter, use the `generate` command to create the schema for Drizzle. After that, run the migration with an external tool such as Drizzle Kit.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Step>
 
@@ -491,7 +491,7 @@ Before getting started, let’s review which WorkOS authentication features are 
     This client instance includes a set of functions for interacting with the Entro Auth server instance. For more information, see the [client documentation](/docs/concepts/client).
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
 
     export const authClient = createAuthClient({
         plugins: [
@@ -508,7 +508,7 @@ Before getting started, let’s review which WorkOS authentication features are 
 
     ```ts title="/app/api/auth/[...all]/route.ts"
     import { auth } from "@/lib/auth";
-    import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+    import { toNextJsHandler } from "entro-auth/next-js";
 
     export const { POST, GET } = toNextJsHandler(auth)
     ```

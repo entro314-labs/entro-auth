@@ -1,8 +1,5 @@
-import type { ClientFetchOption } from "@entro314labs/entro-auth-core";
-import type {
-	EntroFetch,
-	EntroFetchError,
-} from "@entro314labs/entro-auth-fetch";
+import type { ClientFetchOption } from "@entro-auth/core";
+import type { EntroFetch, EntroFetchError } from "@entro-auth/fetch";
 import type { PreinitializedWritableAtom } from "nanostores";
 import { onMount } from "nanostores";
 import { isJsonEqual, withEquality } from "./equality";

@@ -13,8 +13,8 @@ The username plugin is a lightweight plugin that adds username support to the em
     ### Add Plugin to the server
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { username } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { username } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         emailAndPassword: { // [!code highlight]
@@ -35,13 +35,13 @@ The username plugin is a lightweight plugin that adds username support to the em
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -53,8 +53,8 @@ The username plugin is a lightweight plugin that adds username support to the em
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { usernameClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { usernameClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [ // [!code highlight]
@@ -169,8 +169,8 @@ To check if a username is available, you can use the `isUsernameAvailable` funct
 The minimum length of the username. Default is `3`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -189,8 +189,8 @@ const auth = entroAuth({
 The maximum length of the username. Default is `30`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -209,8 +209,8 @@ const auth = entroAuth({
 A function that validates the username. The function should return false if the username is invalid. By default, the username should only contain alphanumeric characters, underscores, and dots.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -234,8 +234,8 @@ const auth = entroAuth({
 A function that validates the display username. The function should return false if the display username is invalid. By default, no validation is applied to display username.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -259,8 +259,8 @@ A function that normalizes the username, or `false` if you want to disable norma
 By default, usernames are normalized to lowercase, so "TestUser" and "testuser", for example, are considered the same username. The `username` field will contain the normalized (lower case) username, while `displayUsername` will contain the original `username`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -286,8 +286,8 @@ A function that normalizes the display username, or `false` to disable normaliza
 By default, display usernames are not normalized. When only `username` is provided during signup or update, the `displayUsername` will be set to match the original `username` value (before normalization). You can also explicitly set a `displayUsername` which will be preserved as-is. For custom normalization, provide a function that takes the display username as input and returns the normalized version.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -306,8 +306,8 @@ const auth = entroAuth({
 By default, username and display username are validated before normalization. You can change this behavior by setting `validationOrder` to `post-normalization`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -334,8 +334,8 @@ By default, the plugin adds a separate `displayUsername` field to the user table
 * username normalization continues to work as usual
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -352,8 +352,8 @@ const auth = entroAuth({
 Pass the same option to the client plugin so client-side inferred types match the server:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { usernameClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { usernameClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [
@@ -369,8 +369,8 @@ By default, users can update their username. Set `immutableUsername` to `true` t
 Users can still set a username during sign-up, or on a later profile update if they haven't already picked a username. Updating other profile fields remains allowed.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -389,8 +389,8 @@ const auth = entroAuth({
 By default, the plugin exposes an endpoint `/is-username-available` to check if a username is available. You can disable this endpoint by providing `disabledPaths` option to the entro-auth configuration. This is useful if you want to protect usernames from being enumerated.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {

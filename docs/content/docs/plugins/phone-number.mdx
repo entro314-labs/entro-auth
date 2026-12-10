@@ -13,8 +13,8 @@ The phone number plugin extends the authentication system by allowing users to s
     ### Add Plugin to the server
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { phoneNumber } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { phoneNumber } from "entro-auth/plugins" // [!code highlight]
 
     const auth = entroAuth({
         plugins: [ 
@@ -36,13 +36,13 @@ The phone number plugin extends the authentication system by allowing users to s
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -54,8 +54,8 @@ The phone number plugin extends the authentication system by allowing users to s
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { phoneNumberClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { phoneNumberClient } from "entro-auth/client/plugins" // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [
@@ -145,8 +145,8 @@ appropriate abuse protection there.
 To allow users to sign up using their phone number, you can pass `signUpOnVerification` option to your plugin configuration. It requires you to pass `getTempEmail` function to generate a temporary email for the user.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -324,8 +324,8 @@ The time in seconds after which the OTP code expires. Default is `300` seconds.
 A function that is called after the phone number is verified. It takes the phone number and the user object as the first argument and a request object as the second argument.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -356,8 +356,8 @@ A custom function to verify the OTP code. When provided, this function will be u
 The function checks the codes for phone number verification, [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server), and [password reset](#request-password-reset). If `sendPasswordResetOTP` sends the code Entro Auth generates rather than a code from your provider, `verifyOTP` must accept that code too.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

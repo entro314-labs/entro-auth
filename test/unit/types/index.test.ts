@@ -1,6 +1,6 @@
-import type { Auth, User } from "@entro314labs/entro-auth";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { AuthClient } from "@entro314labs/entro-auth/client";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { Auth, User } from "entro-auth";
+import type { AuthClient } from "entro-auth/client";
 import { expectTypeOf, test } from "vitest";
 
 test("expect imports", async () => {

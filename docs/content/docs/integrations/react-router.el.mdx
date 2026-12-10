@@ -32,7 +32,7 @@ description: Ενσωματώστε το Entro Auth στο React Router v7 (πρ
 </Callout>
 
 ```ts title="app/lib/auth.server.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { Pool } from "pg"
 
 export const auth = entroAuth({
@@ -98,7 +98,7 @@ export async function action({ request }: ActionFunctionArgs) {
 Δημιουργήστε ένα instance του client. Εδώ δημιουργούμε το αρχείο `auth-client.ts` μέσα στον φάκελο `lib/`.
 
 ```ts title="app/lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react" // make sure to import from entro-auth/react
+import { createAuthClient } from "entro-auth/react" // make sure to import from entro-auth/react
 
 export const authClient = createAuthClient({
     //you can pass client configuration here

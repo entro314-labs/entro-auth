@@ -17,7 +17,7 @@ Install the Encore CLI and create a new application. This will scaffold a TypeSc
 brew install encoredev/tap/encore # if you don't have Encore installed
 encore app create my-app --example=ts/hello-world
 cd my-app
-npm install @entro314labs/entro-auth
+npm install entro-auth
 ```
 
 ### Mount the handler
@@ -26,7 +26,7 @@ To handle auth requests, mount Entro Auth on a catch-all endpoint using Encore's
 
 ```ts title="auth/handler.ts"
 import { api } from "encore.dev/api";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 export const authHandler = api.raw(
@@ -36,7 +36,7 @@ export const authHandler = api.raw(
 ```
 
 <Callout>
-  Encore's `api.raw()` provides Node.js request/response types. We use `toNodeHandler` from `@entro314labs/entro-auth/node` to bridge these to Entro Auth's Web API handler.
+  Encore's `api.raw()` provides Node.js request/response types. We use `toNodeHandler` from `entro-auth/node` to bridge these to Entro Auth's Web API handler.
 </Callout>
 
 ### CORS

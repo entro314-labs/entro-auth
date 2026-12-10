@@ -1,11 +1,11 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { SchemaFinding } from "@entro314labs/entro-auth-core/db/internal";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { SchemaFinding } from "@entro-auth/core/db/internal";
 import {
 	createSchemaCheck,
 	registerSchemaCheck,
 	SchemaMismatchError,
-} from "@entro314labs/entro-auth-core/db/internal";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+} from "@entro-auth/core/db/internal";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { entroAuth } from "./full";
 import { entroAuth as entroAuthMinimal } from "./minimal";

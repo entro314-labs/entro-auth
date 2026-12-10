@@ -1,20 +1,20 @@
 # Agent Auth Plugin
 
-The client SDK is `@entro314labs/entro-auth-agent` and the CLI is `@entro314labs/entro-auth-agent-cli` (command `entro-auth-agent`); they talk to this plugin over HTTP.
+The client SDK is `@entro-auth/agent` and the CLI is `@entro-auth/agent-cli` (command `entro-auth-agent`); they talk to this plugin over HTTP.
 
 Entro Auth plugin implementing the [Agent Auth Protocol](https://github.com/nicepkg/agent-auth-protocol) for agent-based authentication and capability authorization.
 
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-agent-auth
+npm install @entro-auth/agent-auth
 ```
 
 ## Quick Start
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
+import { entroAuth } from "entro-auth";
+import { agentAuth } from "@entro-auth/agent-auth";
 
 const auth = entroAuth({
   plugins: [

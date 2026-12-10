@@ -38,7 +38,7 @@ Chrome only registers keys over HTTPS. Sessions created on a plain `http://local
     ### Install the plugin
 
     ```package-install
-    @entro314labs/entro-auth-dbsc
+    @entro-auth/dbsc
     ```
   </Step>
 
@@ -46,8 +46,8 @@ Chrome only registers keys over HTTPS. Sessions created on a plain `http://local
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { dbsc } from "@entro314labs/entro-auth-dbsc" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { dbsc } from "@entro-auth/dbsc" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -65,13 +65,13 @@ Chrome only registers keys over HTTPS. Sessions created on a plain `http://local
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -85,8 +85,8 @@ Chrome only registers keys over HTTPS. Sessions created on a plain `http://local
     The browser registers and refreshes keys on its own, so the client needs no code. Add the client plugin only to include the `dbscPublicKey` field in the client's session type.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { dbscClient } from "@entro314labs/entro-auth-dbsc/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { dbscClient } from "@entro-auth/dbsc/client" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -186,9 +186,9 @@ Some parts of Entro Auth are not bound:
 **Unbound sessions.** Sessions created before you enabled the plugin stay unbound until they end. So do sessions in browsers without support, and sessions whose browser did not register in time. To limit how long an unbound session lasts, add a check of your own:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth"
-import { dbsc } from "@entro314labs/entro-auth-dbsc"
+import { entroAuth } from "entro-auth"
+import type { EntroAuthPlugin } from "entro-auth"
+import { dbsc } from "@entro-auth/dbsc"
 
 const maxUnboundAge = 30 * 24 * 60 * 60 * 1000 // 30 days
 

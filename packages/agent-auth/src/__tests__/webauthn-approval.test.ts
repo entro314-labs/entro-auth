@@ -1,5 +1,5 @@
-import { passkey as _passkey } from "@entro314labs/entro-auth-passkey";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { passkey as _passkey } from "@entro-auth/passkey";
+import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
 	agentAuth,

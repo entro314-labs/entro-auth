@@ -1,5 +1,5 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import type { BackupCodeOptions } from "./backup-codes";
 import { storeRemainingBackupCodes, verifyBackupCode } from "./backup-codes";

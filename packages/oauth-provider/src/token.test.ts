@@ -1,24 +1,21 @@
 import { createHash } from "node:crypto";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { getAuthTables } from "@entro314labs/entro-auth-core/db";
-import type {
-	DBAdapter,
-	Where,
-} from "@entro314labs/entro-auth-core/db/adapter";
-import { clientCredentialsTokenRequest } from "@entro314labs/entro-auth-core/oauth2";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
-import { APIError, createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import type { ProviderOptions } from "@entro314labs/entro-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
+import { clientCredentialsTokenRequest } from "@entro-auth/core/oauth2";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { APIError, createAuthEndpoint } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import type { ProviderOptions } from "entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import {
 	base64url,
 	createLocalJWKSet,

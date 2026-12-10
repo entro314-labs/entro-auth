@@ -1,12 +1,5 @@
-import type {
-	AuthContext,
-	EntroAuthPlugin,
-	Verification,
-} from "@entro314labs/entro-auth";
-import {
-	createAuthMiddleware,
-	getSessionFromCtx,
-} from "@entro314labs/entro-auth/api";
+import type { AuthContext, EntroAuthPlugin, Verification } from "entro-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 import { XMLValidator } from "fast-xml-parser";
 import { SAML_SESSION_BY_ID_PREFIX } from "./constants";
 import { SSO_ERROR_CODES } from "./error-codes";
@@ -105,7 +98,7 @@ export type {
 	SSOUserResolutionInput,
 };
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		sso: {
 			creator: typeof sso;

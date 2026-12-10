@@ -41,8 +41,8 @@ description: Έλεγχος ταυτότητας χρηστών με οποιο�
 Προσθέστε το plugin στη διαμόρφωση του auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
 export const auth = entroAuth({
     // ... other config options
@@ -115,8 +115,8 @@ await authClient.linkSocial({
 Χρησιμοποιήστε το [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks) για να απορρίψετε χρήστες του Generic OAuth πριν το Entro Auth δημιουργήσει χρήστη (`create-user`), διασυνδέσει νέο λογαριασμό (`link-account`) ή συνδέσει ξανά έναν υπάρχοντα χρήστη (`sign-in`). Στην ενέργεια `sign-in` λαμβάνει το τρέχον email και προφίλ από τον πάροχο, ώστε ένας έλεγχος domain ή οργανισμού να μπορεί να απορρίψει έναν χρήστη του οποίου η ταυτότητα στον πάροχο βγήκε αργότερα εκτός των επιτρεπτών ορίων. Ελέγξτε το `source.oauth?.providerId` για να περιορίσετε την επικύρωση σε συγκεκριμένο πάροχο Generic OAuth και χρησιμοποιήστε το `source.oauth?.profile` για πεδία προφίλ ειδικά για τον πάροχο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   user: {
@@ -213,9 +213,9 @@ import type {
   OAuthRefreshContext,
   OAuth2Tokens,
   TokenEndpointAuth,
-} from "@entro314labs/entro-auth/oauth2";
-import type { DpopKeyPair } from "@entro314labs/entro-auth/oauth2/dpop-client";
-import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/oauth2";
+import type { DpopKeyPair } from "entro-auth/oauth2/dpop-client";
+import type { GenericOAuthUserInfo } from "entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
@@ -405,7 +405,7 @@ genericOAuth({
 Για το `private_key_jwt`, ορίστε `tokenEndpointAuth.method` σε `"private_key_jwt"`. Μπορείτε να δώσετε τη δική σας συνάρτηση `getClientAssertion` ή να χρησιμοποιήσετε το `createPrivateKeyJwtClientAssertionGetter` για να υπογράψετε με ιδιωτικό κλειδί ένα JWT assertion κατά το RFC 7523:
 
 ```ts
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2";
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2";
 
 genericOAuth({
     config: [
@@ -624,8 +624,8 @@ getUserInfo: async (tokens) => {
 Από προεπιλογή, το Entro Auth χρησιμοποιεί PAR όταν το έγγραφο discovery του παρόχου ορίζει `require_pushed_authorization_requests: true`. Οι πάροχοι που δεν απαιτούν PAR διατηρούν την ανακατεύθυνση μέσω browser που χρησιμοποιούν σήμερα. Ορισμένοι πάροχοι απαιτούν PAR μόνο για συγκεκριμένους clients και δεν το δηλώνουν στο discovery. Για να στέλνετε (push) κάθε αίτημα σε έναν τέτοιο πάροχο ή σε οποιονδήποτε πάροχο υποστηρίζει PAR, ορίστε `pushedAuthorizationRequest: true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -657,8 +657,8 @@ export const auth = entroAuth({
 Ορισμένοι πάροχοι εκδίδουν tokens δεσμευμένα στον αποστολέα (sender-constrained) με DPoP (RFC 9449). Ένα access token δεσμευμένο με DPoP λειτουργεί μόνο μαζί με ένα proof υπογεγραμμένο με το κλειδί σας, οπότε ένα token που διαρρέει από τη βάση δεδομένων ή τα logs σας δεν μπορεί να χρησιμοποιηθεί μόνο του. Για να ζητήσετε tokens δεσμευμένα με DPoP, ορίστε το `dpop` με ένα ζεύγος κλειδιών:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 const keyPair = await loadDpopKeyPair();
 
@@ -706,7 +706,7 @@ export async function loadDpopKeyPair() {
 Για να καλέσετε τα APIs του παρόχου με ένα access token δεσμευμένο με DPoP από το `getAccessToken`, στείλτε το αίτημα μέσω του `createDpopFetch` με το ίδιο ζεύγος κλειδιών και χρησιμοποιήστε το σχήμα `DPoP`:
 
 ```ts
-import { createDpopFetch } from "@entro314labs/entro-auth/oauth2/dpop-client";
+import { createDpopFetch } from "entro-auth/oauth2/dpop-client";
 
 const accounts = await auth.api.listUserAccounts({ headers });
 const account = accounts.find((account) => account.providerId === "example");
@@ -731,8 +731,8 @@ const response = await dpopFetch("https://api.example.com/items", {
 Ορίστε `allowIdpInitiated: true` στον πάροχο για να δέχεστε αυτές τις ροές με ασφάλεια:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

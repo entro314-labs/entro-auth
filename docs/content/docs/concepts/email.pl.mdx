@@ -38,7 +38,7 @@ oraz obiekt `request` jako drugi parametr.
 Podczas rejestracji Entro Auth wywołuje `sendVerificationEmail` po zapisaniu nowego konta, więc rejestracja, która zostanie wycofana, nie wysyła e-maila. Żądanie może jednak zakończyć się błędem już po wysłaniu e-maila, jeśli konto pozostanie zapisane, na przykład przy adapterze bez transakcji albo gdy hook `after` dla `session` zgłosi wyjątek. Jeśli funkcja zgłosi wyjątek, rejestracja i tak się powiedzie, a błąd zostanie zapisany w logu. Aby odrzucić rejestrację, użyj [hooka bazy danych](/docs/concepts/database#database-hooks) `user.create.before`.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -68,7 +68,7 @@ Weryfikację adresu e-mail możesz rozpocząć na kilka sposobów:
 Aby automatycznie wysyłać e-mail weryfikacyjny przy rejestracji, ustaw `emailVerification.sendOnSignUp` na `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -92,7 +92,7 @@ Jeśli włączysz wymaganie weryfikacji adresu e-mail, użytkownicy muszą zwery
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -160,7 +160,7 @@ await authClient.verifyEmail({
 Aby automatycznie zalogować użytkownika po pomyślnej weryfikacji adresu e-mail, ustaw opcję `autoSignInAfterVerification` na `true`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 const auth = entroAuth({
     //...your other options
@@ -175,7 +175,7 @@ const auth = entroAuth({
 Za pomocą callbacku `beforeEmailVerification` możesz uruchomić własny kod tuż przed oznaczeniem adresu e-mail użytkownika jako zweryfikowanego. Przydaje się to do walidacji, wstępnych sprawdzeń albo przygotowania danych przed zakończeniem weryfikacji.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -196,7 +196,7 @@ Funkcja `afterEmailVerification` uruchamia się automatycznie po potwierdzeniu a
 Tak możesz to skonfigurować:
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -219,7 +219,7 @@ Uruchamia się po zakończeniu operacji na bazie danych wykonywanych w ramach ż
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -240,7 +240,7 @@ Reset hasła pozwala użytkownikom zresetować hasło, jeśli je zapomną. Entro
 Aby włączyć resetowanie hasła, przekaż funkcję, która wysyła e-mail do resetowania hasła z linkiem.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({

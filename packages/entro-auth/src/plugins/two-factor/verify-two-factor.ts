@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "@entro-auth/core/error";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";

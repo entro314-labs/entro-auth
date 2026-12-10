@@ -19,8 +19,8 @@ Gdy `dash()` jest aktywna, panel Entro Auth Infrastructure daje ci:
 ## Instalacja \[#installation]
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -31,17 +31,17 @@ export const auth = entroAuth({
 
 ## Zgodność \[#compatibility]
 
-`@entro314labs/entro-auth-infra` wymaga [Entro Auth](/docs/installation) **w wersji 1.4 lub nowszej**. Aktywnie wspierane wydania `@entro314labs/entro-auth-infra` zaczynają się od **0.3**.
+`@entro-auth/infra` wymaga [Entro Auth](/docs/installation) **w wersji 1.4 lub nowszej**. Aktywnie wspierane wydania `@entro-auth/infra` zaczynają się od **0.3**.
 
-| `@entro314labs/entro-auth-infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
-| -------------------------------- | -------------- | --- | --- | --- |
-| **0.3.x**                        | ✓              | ✓   | ✓   | ✓   |
-| **0.4.x**                        | ✓              | ✓   | ✓   | ✓   |
+| `@entro-auth/infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| ------------------- | -------------- | --- | --- | --- |
+| **0.3.x**           | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**           | ✓              | ✓   | ✓   | ✓   |
 
 Używaj najnowszego wydania **0.4.x** z najnowszą stabilną wersją Entro Auth **1.7.x**.
 
 <Callout>
-  Zarządzana synchronizacja katalogów (Entro Auth 1.7+) wymaga `@entro314labs/entro-auth-infra`
+  Zarządzana synchronizacja katalogów (Entro Auth 1.7+) wymaga `@entro-auth/infra`
   **0.4.x**.
 </Callout>
 
@@ -94,15 +94,15 @@ user: {
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
+Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro-auth/cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
 
 ## Zarządzana synchronizacja katalogów \[#managed-directory-sync]
 
 <Callout type="warn">
-  Ta sekcja wymaga wtyczki SCIM. Entro Auth jej nie dostarcza, a to repozytorium nie zawiera pakietu `@entro314labs/entro-auth-scim`.
+  Ta sekcja wymaga wtyczki SCIM. Entro Auth jej nie dostarcza, a to repozytorium nie zawiera pakietu `@entro-auth/scim`.
 </Callout>
 
 Zarządzana synchronizacja katalogów to część po stronie panelu, uzupełniająca połączenia zarządzane przez wtyczkę SCIM. Używaj jej, gdy każda organizacja (tenant) ma dostawać połączenie katalogowe z panelu — bez wpisywania każdego tenanta na sztywno w konfiguracji aplikacji.
@@ -127,11 +127,11 @@ Gdy warstwa sterowania jest włączona, możesz dołożyć opcjonalne zachowania
 Potrzebujesz wtyczek [organization](/docs/plugins/organization), SCIM i `dash`. SCIM musi używać `managedConnections`, aby Infrastructure mogła rezerwować i wydawać poświadczenia dla każdego tenanta.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sso } from "@entro314labs/entro-auth-sso";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sso } from "@entro-auth/sso";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -158,10 +158,10 @@ export const auth = entroAuth({
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
+Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro-auth/cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
 
 Po konfiguracji twórz katalogi i zarządzaj nimi w panelu Infrastructure (albo przez [endpointy synchronizacji katalogów](#directory-sync)).
 
@@ -238,10 +238,10 @@ Projekcja pól mapuje atrybuty SCIM User na pola Entro Auth podczas uzgadniania 
 Jest **opcjonalna (opt-in)** i dodaje własne tabele — włącz ją, wykonaj migrację, a potem skonfiguruj mapowania.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   user: {
@@ -668,15 +668,15 @@ Wtyczka dash rejestruje na potrzeby panelu wiele endpointów administracyjnych:
 Wtyczka klienta daje dostęp do zapytań o logi audytu:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],
 });
 ```
 
-**Uwaga**: W **Expo** lub **React Native** importuj `dashClient` z `@entro314labs/entro-auth-infra/native` (to samo API) i używaj jej razem z `sentinelNativeClient`, jak opisano w sekcji [Sentinel — Expo i React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+**Uwaga**: W **Expo** lub **React Native** importuj `dashClient` z `@entro-auth/infra/native` (to samo API) i używaj jej razem z `sentinelNativeClient`, jak opisano w sekcji [Sentinel — Expo i React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
 
 ### Konfiguracja \[#configuration]
 

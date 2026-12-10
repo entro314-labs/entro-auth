@@ -2,12 +2,9 @@ import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
 	SecretConfig,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { accountSchema, userSchema } from "@entro314labs/entro-auth-core/db";
+} from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { accountSchema, userSchema } from "@entro-auth/core/db";
 import { defu } from "defu";
 import * as z from "zod";
 import { originCheck } from "../../api";
@@ -33,7 +30,7 @@ import { getOrigin } from "../../utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import { checkSkipProxy, resolveCurrentURL, stripTrailingSlash } from "./utils";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"oauth-proxy": {
 			creator: typeof oAuthProxy;

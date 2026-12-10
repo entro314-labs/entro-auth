@@ -1,16 +1,7 @@
-import type {
-	AuthContext,
-	EntroAuthRateLimitStorage,
-} from "@entro314labs/entro-auth-core";
-import {
-	BASE_ERROR_CODES,
-	EntroAuthError,
-} from "@entro314labs/entro-auth-core/error";
-import {
-	createRateLimitKey,
-	getIP,
-} from "@entro314labs/entro-auth-core/utils/ip";
-import { normalizePathname } from "@entro314labs/entro-auth-core/utils/url";
+import type { AuthContext, EntroAuthRateLimitStorage } from "@entro-auth/core";
+import { BASE_ERROR_CODES, EntroAuthError } from "@entro-auth/core/error";
+import { createRateLimitKey, getIP } from "@entro-auth/core/utils/ip";
+import { normalizePathname } from "@entro-auth/core/utils/url";
 import type { RateLimit } from "../../types";
 import { wildcardMatch } from "../../utils/wildcard";
 

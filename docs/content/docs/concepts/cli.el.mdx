@@ -11,7 +11,7 @@ description: Μάθετε τις εντολές του Entro Auth CLI για τ�
 Η εντολή `generate` δημιουργεί το σχήμα που χρειάζεται το Entro Auth. Αν χρησιμοποιείτε τον adapter του Drizzle, η εντολή δημιουργεί ένα αρχείο σχήματος Drizzle. Αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely, δημιουργεί ένα αρχείο SQL που μπορείτε να εκτελέσετε απευθείας στη βάση δεδομένων σας. Το αρχείο αυτό περιέχει μόνο ό,τι λείπει από τη βάση δεδομένων σας: η εντολή διαβάζει τη βάση δεδομένων για να τη συγκρίνει με το σχήμα σας, οπότε η βάση δεδομένων των ρυθμίσεων auth πρέπει να είναι προσβάσιμη όταν εκτελείτε την εντολή.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ### Επιλογές \[#options]
@@ -29,7 +29,7 @@ npx @entro314labs/entro-auth-cli@latest generate
 Το Drizzle μπορεί να δημιουργήσει σχήμα χωρίς να χρησιμοποιήσει τον ρυθμισμένο adapter βάσης δεδομένων. Το CLI φορτώνει παρ' όλα αυτά τις ρυθμίσεις σας, ώστε να συμπεριλάβει τα plugins και τις προσαρμογές του σχήματος.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate --adapter drizzle --dialect postgresql
+npx @entro-auth/cli@latest generate --adapter drizzle --dialect postgresql
 ```
 
 export const schemaGeneratorOptions = {
@@ -58,7 +58,7 @@ export const schemaGeneratorOptions = {
 Η εντολή migrate εφαρμόζει το σχήμα του Entro Auth απευθείας στη βάση δεδομένων σας. Είναι διαθέσιμη αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely. Για άλλους adapters, πρέπει να εφαρμόσετε το σχήμα με το εργαλείο migrations του ORM σας.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 ### Επιλογές \[#options-1]
@@ -77,7 +77,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Η εντολή `check` εκτελεί όλους τους διαθέσιμους ελέγχους. Εκτελέστε την όποτε θέλετε να επαληθεύσετε τη ρύθμιση του Entro Auth, χειροκίνητα ή σε αυτοματοποιημένες διαδικασίες:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
+npx @entro-auth/cli@latest check --config ./src/auth.ts
 ```
 
 ### Σχήμα \[#schema]
@@ -85,7 +85,7 @@ npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
 Η εντολή `check schema` επαληθεύει ότι το ρυθμισμένο σχήμα σας μπορεί να αποθηκεύσει ό,τι γράφει το Entro Auth. Δεν δημιουργεί αρχεία σχήματος και δεν εφαρμόζει migrations.
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
+npx @entro-auth/cli@latest check schema --config ./src/auth.ts
 ```
 
 Ο έλεγχος σχήματος διαβάζει τη ζωντανή βάση δεδομένων για το Kysely και το ρυθμισμένο αντικείμενο σχήματος για το Drizzle. Ο έλεγχος για το Drizzle δεν επιβεβαιώνει ότι τα migrations έχουν εφαρμοστεί στη βάση δεδομένων. Αν η επικύρωση δεν είναι διαθέσιμη για τον adapter σας, η εντολή αποτυγχάνει αντί να την παραλείψει σιωπηλά. Ο έλεγχος εκτελείται ακόμη κι όταν η επικύρωση κατά την εκτέλεση είναι απενεργοποιημένη με `advanced.database.validateSchema: false`.
@@ -102,7 +102,7 @@ npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
 Η εντολή `create-admin` δημιουργεί έναν αρχικό χρήστη-διαχειριστή μέσω του ρυθμισμένου instance του Entro Auth. Απαιτεί το plugin Admin και μια μόνιμη βάση δεδομένων. Χρησιμοποιεί την ίδια διαδρομή `auth.api.createUser` από την πλευρά του διακομιστή με το plugin Admin, ώστε οι κωδικοί πρόσβασης να περνούν από κατακερματισμό και τα hooks της βάσης δεδομένων να εκτελούνται κανονικά.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 Αν υπάρχουν ήδη χρήστες, η εντολή ζητά επιβεβαίωση. Χρησιμοποιήστε το `--force` ή το `--yes` για να παραλείψετε αυτή την ερώτηση.
@@ -126,7 +126,7 @@ npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com -
 Αν το project έχει ήδη αρχείο ρυθμίσεων auth σε μία από τις συνήθεις θέσεις, το `init` αφήνει το αρχείο όπως είναι και παραλείπει τα βήματα για τη βάση δεδομένων, το email και κωδικό πρόσβασης και τους παρόχους κοινωνικών δικτύων, επειδή αυτά χρησιμεύουν μόνο για ένα νέο αρχείο ρυθμίσεων. Προσθέστε χειροκίνητα βάση δεδομένων, μεθόδους σύνδεσης και παρόχους στις υπάρχουσες ρυθμίσεις σας.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest init
+npx @entro-auth/cli@latest init
 ```
 
 ### Επιλογές \[#options-4]
@@ -137,10 +137,10 @@ npx @entro314labs/entro-auth-cli@latest init
 
 ## Upgrade \[#upgrade]
 
-Η εντολή `upgrade` ενημερώνει τις παλαιότερες εξαρτήσεις `@entro314labs/entro-auth` και τα επίσημα πακέτα `@entro314labs/entro-auth-*` που ακολουθούν τον συγχρονισμένο κύκλο εκδόσεων στην έκδοση του CLI που εκτελείτε. Η εντολή συγκρίνει την ελάχιστη έκδοση που επιτρέπει κάθε προσδιορισμός έκδοσης στο `package.json`· οι προσδιορισμοί με ίδια ή νεότερη ελάχιστη έκδοση μένουν ως έχουν. Τα πακέτα εκτός του κύκλου εκδόσεων δεν αλλάζουν.
+Η εντολή `upgrade` ενημερώνει τις παλαιότερες εξαρτήσεις `entro-auth` και τα επίσημα πακέτα `@entro-auth/*` που ακολουθούν τον συγχρονισμένο κύκλο εκδόσεων στην έκδοση του CLI που εκτελείτε. Η εντολή συγκρίνει την ελάχιστη έκδοση που επιτρέπει κάθε προσδιορισμός έκδοσης στο `package.json`· οι προσδιορισμοί με ίδια ή νεότερη ελάχιστη έκδοση μένουν ως έχουν. Τα πακέτα εκτός του κύκλου εκδόσεων δεν αλλάζουν.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
 ### Επιλογές \[#options-5]
@@ -153,7 +153,7 @@ npx @entro314labs/entro-auth-cli@latest upgrade
 Η εντολή `info` παρέχει διαγνωστικές πληροφορίες για τη ρύθμιση του Entro Auth και το περιβάλλον σας. Είναι χρήσιμη για αποσφαλμάτωση και για να τις μοιραστείτε όταν ζητάτε υποστήριξη.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 ```
 
 ### Έξοδος \[#output]
@@ -175,13 +175,13 @@ npx @entro314labs/entro-auth-cli@latest info
 
 ```bash
 # Basic usage
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 
 # Custom config path
-npx @entro314labs/entro-auth-cli@latest info --config ./config/auth.ts
+npx @entro-auth/cli@latest info --config ./config/auth.ts
 
 # JSON output
-npx @entro314labs/entro-auth-cli@latest info --json > auth-info.json
+npx @entro-auth/cli@latest info --json > auth-info.json
 ```
 
 Τα ευαίσθητα δεδομένα, όπως τα μυστικά (secrets), τα κλειδιά API και τα URLs των βάσεων δεδομένων, αντικαθίστανται αυτόματα με `[REDACTED]`, ώστε να μπορείτε να μοιραστείτε την έξοδο με ασφάλεια.
@@ -191,7 +191,7 @@ npx @entro314labs/entro-auth-cli@latest info --json > auth-info.json
 Το CLI σας επιτρέπει επίσης να δημιουργήσετε μυστικό κλειδί (secret) για το instance του Entro Auth.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest secret
+npx @entro-auth/cli@latest secret
 ```
 
 ## Scripts και CI \[#scripts-and-ci]
@@ -199,7 +199,7 @@ npx @entro314labs/entro-auth-cli@latest secret
 Χωρίς διαδραστικό τερματικό, όπως στο CI, το CLI δεν μπορεί να κάνει ερωτήσεις. Περάστε αντί γι' αυτό τις απαντήσεις ως flags, όπως το `--yes` για επιβεβαίωση:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate --yes
+npx @entro-auth/cli@latest migrate --yes
 ```
 
 Όταν μια εντολή δεν μπορεί να συνεχίσει, αποτυγχάνει και αναφέρει τι χρειάζεται, όπως ένα flag ή ένα τερματικό.

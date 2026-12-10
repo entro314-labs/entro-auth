@@ -1,4 +1,4 @@
-import { createRandomStringGenerator } from "@entro314labs/entro-auth-core/utils/random";
+import { createRandomStringGenerator } from "@entro-auth/core/utils/random";
 export const generateRandomString = createRandomStringGenerator(
 	"a-z",
 	"0-9",

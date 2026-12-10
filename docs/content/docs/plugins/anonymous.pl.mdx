@@ -15,8 +15,8 @@ Wtyczka Anonymous pozwala użytkownikom korzystać z aplikacji jako uwierzytelni
     Aby włączyć anonimowe uwierzytelnianie, dodaj wtyczkę anonymous do konfiguracji uwierzytelniania.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { anonymous } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { anonymous } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ Wtyczka Anonymous pozwala użytkownikom korzystać z aplikacji jako uwierzytelni
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ Wtyczka Anonymous pozwala użytkownikom korzystać z aplikacji jako uwierzytelni
     Następnie dodaj kliencką wtyczkę anonymous do instancji klienta uwierzytelniania.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { anonymousClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { anonymousClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -95,8 +95,8 @@ jego anonimową aktywność można powiązać z nowym kontem.
 Aby to zrobić, najpierw przekaż do wtyczki callback `onLinkAccount`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -143,8 +143,8 @@ Aby usunąć anonimowego użytkownika, możesz wywołać endpoint `/delete-anony
 Nazwa domeny używana przy generowaniu adresu e-mail dla anonimowych użytkowników. Jeśli jej nie podasz, używany jest domyślny format `{id}@anonymous.placeholder.invalid`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -160,8 +160,8 @@ export const auth = entroAuth({
 Własna funkcja generująca adresy e-mail dla anonimowych użytkowników. Pozwala zdefiniować własny format adresu. Funkcja może być synchroniczna lub asynchroniczna.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

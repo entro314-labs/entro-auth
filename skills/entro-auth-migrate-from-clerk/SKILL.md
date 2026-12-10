@@ -1,11 +1,11 @@
 ---
 name: entro-auth-migrate-from-clerk
-description: Move a production app from Clerk to Entro Auth (@entro314labs/entro-auth) without losing users or the data keyed on them. Covers the assessment of where the app stores the Clerk user ID, the rule that the new user.id equals the Clerk user ID, path A (Clerk export plus the migration script in the Clerk guide, with bcrypt passwords, provider accounts and TOTP), path B (seeding users from the app's own user table with idempotent SQL), why emailVerified decides provider linking, the cutover runbook with backup, rehearsal and rollback, and what breaks at cutover. Use when the user mentions migrating, switching or moving off Clerk, importing Clerk users, keeping Clerk user IDs, or planning the production cutover from Clerk to Entro Auth.
+description: Move a production app from Clerk to Entro Auth (entro-auth) without losing users or the data keyed on them. Covers the assessment of where the app stores the Clerk user ID, the rule that the new user.id equals the Clerk user ID, path A (Clerk export plus the migration script in the Clerk guide, with bcrypt passwords, provider accounts and TOTP), path B (seeding users from the app's own user table with idempotent SQL), why emailVerified decides provider linking, the cutover runbook with backup, rehearsal and rollback, and what breaks at cutover. Use when the user mentions migrating, switching or moving off Clerk, importing Clerk users, keeping Clerk user IDs, or planning the production cutover from Clerk to Entro Auth.
 ---
 
 # Entro Auth: migrating from Clerk
 
-Source of truth: `docs/content/docs/guides/clerk-migration-guide.mdx`, account linking in `packages/entro-auth/src/oauth2/link-account.ts` and `docs/content/docs/concepts/users-accounts.mdx`, ID handling in `packages/core/src/db/adapter/get-id-field.ts`, and the email OTP plugin in `packages/entro-auth/src/plugins/email-otp/`. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`; this skill describes `1.8`.
+Source of truth: `docs/content/docs/guides/clerk-migration-guide.mdx`, account linking in `packages/entro-auth/src/oauth2/link-account.ts` and `docs/content/docs/concepts/users-accounts.mdx`, ID handling in `packages/core/src/db/adapter/get-id-field.ts`, and the email OTP plugin in `packages/entro-auth/src/plugins/email-otp/`. For an installed app, read the types shipped in `node_modules/entro-auth`; this skill describes `1.8`.
 
 Labels in this skill: **observed** (seen in a command result, code or test in a real cutover), **asserted** (stated during a real cutover, never exercised), **not tested**, and **not verified** (could not be confirmed in the Entro Auth repository: operator tooling and Clerk behavior).
 
@@ -28,7 +28,7 @@ Write the result down. It decides the path and fills the "what breaks" table in 
 - Keep the default string IDs. With `advanced.database.generateId: "uuid"`, a Clerk ID such as `user_2abc...` is not a valid UUID and is replaced by a new one, with only a log warning. With `"serial"` the ID becomes a number and a non-numeric value is dropped. See `packages/core/src/db/adapter/get-id-field.ts`.
 - Inserting a user with your own ID through the adapter needs `forceAllowId: true`. Without it the ID is ignored.
 - Store emails lowercased. The email lookup lowercases its input and compares it with the stored value (`packages/entro-auth/src/db/internal-adapter.ts`), so a row stored as `Person@Example.com` is not found by Postgres equality, and that user gets a new account.
-- Run `npx @entro314labs/entro-auth-cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others) with every plugin you will ship, before any import.
+- Run `npx @entro-auth/cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others) with every plugin you will ship, before any import.
 
 ## 3. Choose a path
 | | A. Clerk export and script | B. Seed from your own user table |
@@ -106,7 +106,7 @@ Runbook, generic commands and the "what breaks" table: `references/cutover.md`. 
 - Treating "the provider's sign-in page opened" as proof that sign-in works. Only a completed sign-in proves the token exchange.
 
 ## Testing
-Use `getTestInstance()` from `@entro314labs/entro-auth/test` with the `emailOTP` plugin, and pass `emailOTPClient()` in `clientOptions.plugins`. Seed a user through the returned `db` with `forceAllowId: true`, sign in by code, and assert that the session's `user.id` equals the seeded Clerk-style ID and that only one user has that email. Test the SQL itself against your own Postgres: `testWith: "postgres"` points at the repository's Docker database, not yours. Both patterns are in `references/seed-from-app-table.md`.
+Use `getTestInstance()` from `entro-auth/test` with the `emailOTP` plugin, and pass `emailOTPClient()` in `clientOptions.plugins`. Seed a user through the returned `db` with `forceAllowId: true`, sign in by code, and assert that the session's `user.id` equals the seeded Clerk-style ID and that only one user has that email. Test the SQL itself against your own Postgres: `testWith: "postgres"` points at the repository's Docker database, not yours. Both patterns are in `references/seed-from-app-table.md`.
 
 ## Other migrations
 Pointers only: `docs/content/docs/guides/auth0-migration-guide.mdx`, `docs/content/docs/guides/supabase-migration-guide.mdx`, `docs/content/docs/guides/workos-migration-guide.mdx`, `docs/content/docs/guides/next-auth-migration-guide.mdx`. The ID rule, the `emailVerified` rule and the cutover runbook apply to all of them.

@@ -11,8 +11,8 @@ description: Καταγράψτε και αναζητήστε συμβάντα �
 Το plugin `dash()` συνδέεται στο instance του Entro Auth και καταγράφει αυτόματα τα συμβάντα τη στιγμή που συμβαίνουν. Δεν χρειάζεται χειροκίνητη ενσωμάτωση: εγγραφές, συνδέσεις, αλλαγές κωδικού πρόσβασης και άλλα καταγράφονται όλα.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -112,8 +112,8 @@ export const auth = entroAuth({
 Προσθέστε το `dashClient()` στον auth client σας:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],

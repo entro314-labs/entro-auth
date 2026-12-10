@@ -5,7 +5,7 @@ Core utilities and types for [Entro Auth](https://auth.entro314.com) — the mos
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-core
+npm install @entro-auth/core
 ```
 
 ## Documentation

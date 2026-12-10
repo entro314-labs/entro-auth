@@ -1,14 +1,14 @@
 //#region Re-exports necessaries from core module
-export type { StandardSchemaV1 } from "@entro314labs/entro-auth-core";
-export * from "@entro314labs/entro-auth-core";
-export { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
-export * from "@entro314labs/entro-auth-core/db";
-export * from "@entro314labs/entro-auth-core/env";
-export * from "@entro314labs/entro-auth-core/error";
-export * from "@entro314labs/entro-auth-core/oauth2";
-export * from "@entro314labs/entro-auth-core/utils/error-codes";
-export * from "@entro314labs/entro-auth-core/utils/id";
-export * from "@entro314labs/entro-auth-core/utils/json";
+export type { StandardSchemaV1 } from "@entro-auth/core";
+export * from "@entro-auth/core";
+export { getCurrentAdapter } from "@entro-auth/core/context";
+export * from "@entro-auth/core/db";
+export * from "@entro-auth/core/env";
+export * from "@entro-auth/core/error";
+export * from "@entro-auth/core/oauth2";
+export * from "@entro-auth/core/utils/error-codes";
+export * from "@entro-auth/core/utils/id";
+export * from "@entro-auth/core/utils/json";
 //#endregion
 export { entroAuth } from "./auth/full";
 // @ts-expect-error
@@ -19,7 +19,7 @@ export * from "./utils";
 
 // re-export third party types
 // @ts-expect-error
-export type * from "@entro314labs/entro-auth-call";
+export type * from "@entro-auth/call";
 export type { JSONWebKeySet, JWTPayload } from "jose";
 export type * from "zod";
 // An application that exports its auth instance has the compiler write the

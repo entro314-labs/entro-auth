@@ -1,4 +1,4 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import type { SecondaryStorage } from "@entro-auth/core/db";
 import type { AgentJWK } from "../types";
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;

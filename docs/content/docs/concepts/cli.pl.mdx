@@ -11,7 +11,7 @@ Entro Auth ma wbudowane CLI, które pomaga zarządzać schematami bazy danych i 
 Polecenie `generate` tworzy schemat wymagany przez Entro Auth. Jeśli używasz adaptera Drizzle, to polecenie generuje plik schematu Drizzle. Jeśli używasz wbudowanego adaptera Kysely, generuje plik SQL, który możesz uruchomić bezpośrednio na bazie danych. Ten plik zawiera tylko to, czego brakuje w twojej bazie danych: polecenie odczytuje bazę danych, aby porównać ją z twoim schematem, więc baza danych z konfiguracji auth musi być dostępna, gdy je uruchamiasz.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ### Opcje \[#options]
@@ -29,7 +29,7 @@ npx @entro314labs/entro-auth-cli@latest generate
 Drizzle może wygenerować schemat bez użycia skonfigurowanego adaptera bazy danych. CLI nadal wczytuje twoją konfigurację, aby uwzględnić wtyczki i dostosowania schematu.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate --adapter drizzle --dialect postgresql
+npx @entro-auth/cli@latest generate --adapter drizzle --dialect postgresql
 ```
 
 export const schemaGeneratorOptions = {
@@ -58,7 +58,7 @@ Jeśli pominiesz `--adapter`, CLI użyje adaptera skonfigurowanego w pliku konfi
 Polecenie migrate stosuje schemat Entro Auth bezpośrednio w bazie danych. Jest dostępne, jeśli używasz wbudowanego adaptera Kysely. W przypadku innych adapterów musisz zastosować schemat narzędziem do migracji swojego ORM-a.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 ### Opcje \[#options-1]
@@ -77,7 +77,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Polecenie `check` uruchamia wszystkie dostępne sprawdzenia. Uruchamiaj je zawsze, gdy chcesz zweryfikować konfigurację Entro Auth, ręcznie albo w automatyzacji:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
+npx @entro-auth/cli@latest check --config ./src/auth.ts
 ```
 
 ### Schemat \[#schema]
@@ -85,7 +85,7 @@ npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
 Polecenie `check schema` sprawdza, czy skonfigurowany schemat pomieści to, co zapisuje Entro Auth. Nie tworzy plików schematu ani nie stosuje migracji.
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
+npx @entro-auth/cli@latest check schema --config ./src/auth.ts
 ```
 
 Sprawdzenie schematu odczytuje działającą bazę danych w przypadku Kysely, a skonfigurowany obiekt schematu w przypadku Drizzle. Sprawdzenie dla Drizzle nie potwierdza, że migracje zostały zastosowane w bazie danych. Jeśli walidacja nie jest dostępna dla twojego adaptera, polecenie kończy się błędem, zamiast po cichu ją pominąć. Działa też wtedy, gdy walidacja w czasie działania jest wyłączona przez `advanced.database.validateSchema: false`.
@@ -102,7 +102,7 @@ Zarówno `check`, jak i `check schema` przyjmują:
 Polecenie `create-admin` tworzy pierwszego administratora przez skonfigurowaną instancję Entro Auth. Wymaga wtyczki Admin i trwałej bazy danych, a do tego korzysta z tej samej serwerowej ścieżki `auth.api.createUser` co wtyczka Admin, więc hasła są hashowane, a hooki bazy danych nadal się uruchamiają.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 Jeśli użytkownicy już istnieją, polecenie prosi o potwierdzenie. Użyj `--force` lub `--yes`, aby je pominąć.
@@ -126,7 +126,7 @@ Polecenie `init` konfiguruje Entro Auth w twoim projekcie.
 Jeśli projekt ma już plik konfiguracyjny auth w jednej ze zwykłych lokalizacji, `init` zostawia ten plik bez zmian i pomija kroki dotyczące bazy danych, e-maila i hasła oraz dostawców społecznościowych, bo służą one tylko do utworzenia nowej konfiguracji. Bazę danych, metody logowania i dostawców dodaj ręcznie do istniejącej konfiguracji.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest init
+npx @entro-auth/cli@latest init
 ```
 
 ### Opcje \[#options-4]
@@ -137,10 +137,10 @@ npx @entro314labs/entro-auth-cli@latest init
 
 ## Upgrade \[#upgrade]
 
-Polecenie `upgrade` aktualizuje starsze zależności `@entro314labs/entro-auth` i oficjalne pakiety `@entro314labs/entro-auth-*`, które biorą udział w zsynchronizowanym cyklu wydań, do wersji uruchomionego CLI. Porównuje minimalną wersję dopuszczaną przez każdy specyfikator w `package.json`; specyfikatory, których minimum jest takie samo lub nowsze, pozostają bez zmian. Pakiety spoza cyklu wydań nie są zmieniane.
+Polecenie `upgrade` aktualizuje starsze zależności `entro-auth` i oficjalne pakiety `@entro-auth/*`, które biorą udział w zsynchronizowanym cyklu wydań, do wersji uruchomionego CLI. Porównuje minimalną wersję dopuszczaną przez każdy specyfikator w `package.json`; specyfikatory, których minimum jest takie samo lub nowsze, pozostają bez zmian. Pakiety spoza cyklu wydań nie są zmieniane.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
 ### Opcje \[#options-5]
@@ -153,7 +153,7 @@ npx @entro314labs/entro-auth-cli@latest upgrade
 Polecenie `info` wyświetla informacje diagnostyczne o twojej konfiguracji Entro Auth i środowisku. Przydaje się do debugowania i do udostępniania, gdy szukasz pomocy.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 ```
 
 ### Wynik \[#output]
@@ -175,13 +175,13 @@ Polecenie wyświetla:
 
 ```bash
 # Basic usage
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 
 # Custom config path
-npx @entro314labs/entro-auth-cli@latest info --config ./config/auth.ts
+npx @entro-auth/cli@latest info --config ./config/auth.ts
 
 # JSON output
-npx @entro314labs/entro-auth-cli@latest info --json > auth-info.json
+npx @entro-auth/cli@latest info --json > auth-info.json
 ```
 
 Dane wrażliwe, takie jak sekrety, klucze API i adresy URL baz danych, są automatycznie zastępowane przez `[REDACTED]`, dzięki czemu wynik można bezpiecznie udostępnić.
@@ -191,7 +191,7 @@ Dane wrażliwe, takie jak sekrety, klucze API i adresy URL baz danych, są autom
 CLI pozwala też wygenerować klucz tajny dla twojej instancji Entro Auth.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest secret
+npx @entro-auth/cli@latest secret
 ```
 
 ## Skrypty i CI \[#scripts-and-ci]
@@ -199,7 +199,7 @@ npx @entro314labs/entro-auth-cli@latest secret
 Bez interaktywnego terminala, na przykład w CI, CLI nie może o nic zapytać. Zamiast tego przekaż odpowiedzi jako flagi, na przykład `--yes` do potwierdzenia:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate --yes
+npx @entro-auth/cli@latest migrate --yes
 ```
 
 Gdy polecenie nie może kontynuować, kończy się błędem i podaje, czego potrzebuje, na przykład flagi albo terminala.

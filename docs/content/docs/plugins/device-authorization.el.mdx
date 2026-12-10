@@ -13,7 +13,7 @@ description: OAuth 2.0 Device Authorization Grant για συσκευές με �
 Μπορείτε να δοκιμάσετε τη ροή εξουσιοδότησης συσκευής αμέσως, με το CLI του Entro Auth:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest login
+npx @entro-auth/cli@latest login
 ```
 
 Η εντολή δείχνει ολόκληρη τη ροή εξουσιοδότησης συσκευής:
@@ -36,8 +36,8 @@ npx @entro314labs/entro-auth-cli@latest login
     Προσθέστε το plugin εξουσιοδότησης συσκευής στη διαμόρφωση του διακομιστή σας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { deviceAuthorization } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { deviceAuthorization } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
       // ... other config
@@ -58,13 +58,13 @@ npx @entro314labs/entro-auth-cli@latest login
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ npx @entro314labs/entro-auth-cli@latest login
     Προσθέστε το plugin εξουσιοδότησης συσκευής στον client σας.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { deviceAuthorizationClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -133,12 +133,12 @@ npx @entro314labs/entro-auth-cli@latest login
 Προσθέστε το [JWT](/docs/plugins/jwt), το [OAuth Provider](/docs/plugins/oauth-provider) και την ενσωμάτωση OAuth Device Authorization:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+} from "@entro-auth/oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -159,12 +159,12 @@ export const auth = entroAuth({
 
 Τα `disabledPaths` και `disableSettingJwtHeader` εμποδίζουν το plugin JWT να δίνει session JWTs στον browser. Τα session JWTs υπογράφονται με τα ίδια κλειδιά με τα OAuth access tokens. Οι OAuth clients παίρνουν αντί γι' αυτό τα tokens τους από το `/oauth2/token`. Δείτε τη [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode).
 
-Για να δημιουργήσετε τον πίνακα `deviceCode` με τα πεδία OAuth που αναφέρονται στην ενότητα [Σχήμα](#schema), εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate`. Εναλλακτικά, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το σχήμα που δημιουργείται.
+Για να δημιουργήσετε τον πίνακα `deviceCode` με τα πεδία OAuth που αναφέρονται στην ενότητα [Σχήμα](#schema), εκτελέστε `npx @entro-auth/cli@latest migrate`. Εναλλακτικά, εκτελέστε `npx @entro-auth/cli@latest generate` και εφαρμόστε το σχήμα που δημιουργείται.
 
 Καταχωρίστε το CLI ως δημόσιο native client και συνδέστε τον με τον πόρο του API. Οι δημόσιοι clients χρησιμοποιούν `token_endpoint_auth_method: "none"`, επειδή ένα εγκατεστημένο CLI δεν μπορεί να κρατήσει μυστικό ένα κοινόχρηστο μυστικό (secret):
 
 ```ts title="register-cli.ts"
-import { DEVICE_CODE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { DEVICE_CODE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers,
@@ -194,8 +194,8 @@ await auth.api.adminLinkClientResource({
 Στη συνέχεια, το CLI ζητά έναν κωδικό συσκευής για το API που σκοπεύει να καλέσει:
 
 ```ts title="cli.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
 
 const authBaseURL = "https://auth.example.com/api/auth";
 const clientId = "YOUR_CLIENT_ID";
@@ -671,7 +671,7 @@ export default function DeviceApprovalPage() {
 Χρησιμοποιήστε το `validateClient` για να εφαρμόσετε δικούς σας κανόνες επαλήθευσης στα client IDs της αυτόνομης ροής συνεδρίας. Για παράδειγμα, ελέγξτε το ID σε μια λίστα γνωστών clients:
 
 ```ts title="auth.ts"
-import { deviceAuthorization } from "@entro314labs/entro-auth/plugins";
+import { deviceAuthorization } from "entro-auth/plugins";
 
 const knownClientIds = new Set(["my-cli", "my-tv-app"]);
 
@@ -735,8 +735,8 @@ deviceAuthorization({
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
 import open from "open";
 
 const authClient = createAuthClient({

@@ -1,12 +1,12 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	OAuthActorClaim,
 	OAuthAuthorizationDetail,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	getOAuthProviderApi,
 	ResourceUriSchema,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	BASIC_CHALLENGE,
 	createOAuthEndpoint,
@@ -15,12 +15,9 @@ import {
 	parseScopes,
 	resolveResourcePolicy,
 	toResourceList,
-} from "@entro314labs/entro-auth-oauth-provider/internal";
-import { APIError, isAPIError } from "@entro314labs/entro-auth/api";
-import {
-	generateRandomString,
-	symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
+} from "@entro-auth/oauth-provider/internal";
+import { APIError, isAPIError } from "entro-auth/api";
+import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
 import * as z from "zod";
 import { parseActor } from "./actor";
 import { toPendingRequest } from "./approval";

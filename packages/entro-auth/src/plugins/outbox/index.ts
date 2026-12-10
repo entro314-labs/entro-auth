@@ -1,14 +1,11 @@
-import type {
-	AuthContext,
-	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { AuthContext, EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	queueAfterTransactionHook,
-} from "@entro314labs/entro-auth-core/context";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+} from "@entro-auth/core/context";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { generateId } from "@entro-auth/core/utils/id";
 import * as z from "zod";
 import { mergeSchema } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
@@ -17,7 +14,7 @@ import { schema } from "./schema";
 
 export type { OutboxRow, OutboxStatus } from "./schema";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		outbox: {
 			creator: typeof outbox;

@@ -25,9 +25,9 @@ Both are off by default.
 Add the `idJag` option to `oauthTokenExchange()` and list the authorization servers you issue ID-JAGs for. The JWT plugin's keys sign them, so the JWT plugin is required.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -124,12 +124,12 @@ The request is refused when:
 Add `oauthIdentityAssertionGrant()` after `oauthProvider()` and list the IdPs you trust:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthIdentityAssertionGrant,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -154,7 +154,7 @@ The grant `urn:ietf:params:oauth:grant-type:jwt-bearer` is then advertised in `g
 Register each client that presents ID-JAGs as a confidential client with `JWT_BEARER_GRANT_TYPE`, the scopes it may receive, and its resources:
 
 ```ts title="register-client.ts"
-import { JWT_BEARER_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { JWT_BEARER_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

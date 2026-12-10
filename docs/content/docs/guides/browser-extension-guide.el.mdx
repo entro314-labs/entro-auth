@@ -26,7 +26,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Στη συνέχεια, εγκαταστήστε το πακέτο του Entro Auth.
 
     ```bash
-    pnpm add @entro314labs/entro-auth
+    pnpm add entro-auth
     ```
 
     Για να ξεκινήσετε τον διακομιστή ανάπτυξης του Plasmo, εκτελέστε την παρακάτω εντολή.
@@ -72,7 +72,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     </Files>
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    import { createAuthClient } from "entro-auth/react"
 
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" /* Base URL of your Entro Auth backend. */,
@@ -166,7 +166,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Ανοίξτε το αρχείο auth του διακομιστή σας και βεβαιωθείτε ότι το URL της επέκτασής σας έχει προστεθεί στη λίστα `trustedOrigins`.
 
     ```ts title="server.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         trustedOrigins: ["chrome-extension://YOUR_EXTENSION_ID"],

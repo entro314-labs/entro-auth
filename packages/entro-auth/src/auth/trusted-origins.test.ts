@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { getTrustedOrigins } from "../context/helpers";

@@ -32,7 +32,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Στη συνέχεια μπορείτε να χρησιμοποιήσετε τον παρακάτω κώδικα για να συνδεθείτε στη βάση δεδομένων σας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -49,7 +49,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Ενεργοποιήστε το email και τον κωδικό πρόσβασης στη διαμόρφωση του auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -73,7 +73,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Προσθέστε στη διαμόρφωση του auth όλους τους παρόχους κοινωνικών δικτύων που χρησιμοποιούσατε στο Supabase. Αν παραλείψετε κάποιον, μπορεί να χαθούν δεδομένα χρηστών κατά τη μετάβαση.
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -107,9 +107,9 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -135,9 +135,9 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Για να περιοριστεί στο ελάχιστο η απώλεια δεδομένων από το Supabase Auth, απαιτούνται τα παρακάτω επιπλέον πεδία. Μπορείτε να τα προσαρμόσετε όπως χρειάζεται αφού ολοκληρωθεί η μετάβαση.
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -187,7 +187,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εκτελέστε το migration για να δημιουργηθούν οι απαραίτητοι πίνακες στη βάση δεδομένων σας.
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     Έτσι δημιουργούνται οι απαραίτητοι πίνακες στο σχήμα `public` του instance του Entro Auth.
@@ -212,8 +212,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Στη συνέχεια αντιγράψτε και επικολλήστε τον παρακάτω κώδικα στο αρχείο.
 
     ```ts title="migration.ts"
-    import { generateId } from '@entro314labs/entro-auth';
-    import { DBFieldAttribute } from '@entro314labs/entro-auth/db';
+    import { generateId } from 'entro-auth';
+    import { DBFieldAttribute } from 'entro-auth/db';
     import { Pool } from 'pg';
     import { auth } from './auth'; // <- Your Entro Auth Instance
 
@@ -983,9 +983,9 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Στη συνέχεια προσθέστε τη διαμόρφωση κωδικών πρόσβασης στην υπάρχουσα διαμόρφωση του auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
     import bcrypt from "bcrypt"; // [!code highlight]
 
     export const auth = entroAuth({
@@ -1061,16 +1061,16 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εγκαταστήστε το πακέτο SSO του Entro Auth:
 
     ```package-install
-    npm install @entro314labs/entro-auth-sso
+    npm install @entro-auth/sso
     ```
 
     Προσθέστε το plugin SSO στη διαμόρφωση του auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from '@entro314labs/entro-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
-    import { sso } from '@entro314labs/entro-auth-sso'; // [!code highlight]
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
+    import { sso } from '@entro-auth/sso'; // [!code highlight]
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -1095,7 +1095,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εκτελέστε το migration για να δημιουργηθεί ο πίνακας `ssoProvider`:
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Step>
 
@@ -1447,8 +1447,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     ```
 
     ```ts title="After (Entro Auth)"
-    import { createAuthClient } from '@entro314labs/entro-auth/client';
-    import { ssoClient } from '@entro314labs/entro-auth-sso/client'; // [!code highlight]
+    import { createAuthClient } from 'entro-auth/client';
+    import { ssoClient } from '@entro-auth/sso/client'; // [!code highlight]
 
     const authClient = createAuthClient({
       plugins: [ssoClient()], // [!code highlight]

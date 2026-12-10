@@ -1,10 +1,7 @@
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { logger } from "@entro314labs/entro-auth-core/env";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
 import {
 	isReservedOAuthClientMetadataField,
 	stripReservedOAuthClientMetadataExtensions,

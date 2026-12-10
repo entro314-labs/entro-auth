@@ -88,7 +88,7 @@ description: Ρύθμιση και χρήση του παρόχου Apple.
     Πρέπει επίσης να προσθέσετε το `https://appleid.apple.com` στον πίνακα `trustedOrigins` στις ρυθμίσεις του instance ελέγχου ταυτότητας, ώστε να επιτρέπεται η επικοινωνία με τους διακομιστές ελέγχου ταυτότητας της Apple.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -165,7 +165,7 @@ description: Ρύθμιση και χρήση του παρόχου Apple.
 * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `apple`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient =  createAuthClient()
 
 const signIn = async () => {

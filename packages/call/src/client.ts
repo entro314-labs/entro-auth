@@ -1,8 +1,5 @@
-import type {
-	EntroFetchOption,
-	EntroFetchResponse,
-} from "@entro314labs/entro-auth-fetch";
-import { createFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption, EntroFetchResponse } from "@entro-auth/fetch";
+import { createFetch } from "@entro-auth/fetch";
 import type { Endpoint } from "./endpoint";
 import type { HasRequiredKeys, Prettify, UnionToIntersection } from "./helper";
 import type { Router } from "./router";

@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { entroAuth } from "@entro314labs/entro-auth";
 import chalk from "chalk";
 import { Command } from "commander";
+import { entroAuth } from "entro-auth";
 import * as z from "zod";
 import { getConfig } from "../utils/get-config";
 import { prompt } from "../utils/prompt";

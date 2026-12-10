@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { env } from "@entro314labs/entro-auth-core/env";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { env } from "@entro-auth/core/env";
 import { getOrigin, trimTrailingSlashes } from "../../utils/url";
 import type { OAuthProxyOptions } from "./index";
 

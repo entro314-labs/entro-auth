@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import { HIDE_METADATA } from "../../utils/hide-metadata";
 
 export const ok = createAuthEndpoint(

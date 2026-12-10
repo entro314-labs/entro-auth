@@ -1,9 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
-import { SchemaMismatchError } from "@entro314labs/entro-auth-core/db/internal";
-import { kyselyAdapter } from "@entro314labs/entro-auth-kysely-adapter";
-import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { runWithTransaction } from "@entro-auth/core/context";
+import { SchemaMismatchError } from "@entro-auth/core/db/internal";
+import { kyselyAdapter } from "@entro-auth/kysely-adapter";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
 import { CamelCasePlugin, Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../auth/full";

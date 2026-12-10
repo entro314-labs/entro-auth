@@ -1,4 +1,4 @@
-import type { User } from "@entro314labs/entro-auth/types";
+import type { User } from "entro-auth/types";
 import type { OAuthOptions, Scope } from "./types";
 
 /**

@@ -1,15 +1,15 @@
-import type { AuthContext } from "@entro314labs/entro-auth";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
-import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
+} from "@entro-auth/core/context";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
+import { filterOutputFields } from "@entro-auth/core/utils/db";
+import type { AuthContext } from "entro-auth";
 import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 import * as z from "zod";
 import { DEFAULT_MAX_SAML_METADATA_SIZE } from "../constants";
 import {

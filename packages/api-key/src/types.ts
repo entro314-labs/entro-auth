@@ -3,10 +3,10 @@ import type {
 	GenericEndpointContext,
 	HookEndpointContext,
 	LiteralString,
-} from "@entro314labs/entro-auth-core";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import type { Statements } from "@entro314labs/entro-auth/plugins/access";
-import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
+} from "@entro-auth/core";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import type { Statements } from "entro-auth/plugins/access";
+import type { InferOptionSchema } from "entro-auth/types";
 import type { apiKeySchema } from "./schema";
 
 export interface ApiKeyOptions {

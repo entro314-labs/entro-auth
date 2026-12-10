@@ -135,9 +135,9 @@ oauthProvider({
 Από προεπιλογή, το plugin JWT επιλέγει το κλειδί υπογραφής τόσο για τα JWT access tokens όσο και για τα ID tokens. Για να χρησιμοποιήσετε διαφορετικό κλειδί για τα JWT access tokens, ορίστε `signingAlgorithm` ή `signingKeyId` στο `resourceDefaults`:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -303,9 +303,9 @@ oauthProvider({
 Για να κρυπτογραφήσετε το refresh token ως JWE:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { base64url, CompactEncrypt, compactDecrypt } from "jose";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 // A random 256-bit key kept in your secret store, base64url-encoded.
 // Generate one with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
@@ -380,7 +380,7 @@ oauthProvider({
 
 ### Αποστολή αιτημάτων DPoP από client \[#send-dpop-requests-from-a-client]
 
-Το `@entro314labs/entro-auth/oauth2/dpop-client` υπογράφει proofs και διαχειρίζεται nonces για μια εφαρμογή client, όπως μια single-page εφαρμογή, μια native εφαρμογή, ένα CLI ή έναν MCP client. Χρησιμοποιεί μόνο τα τυπικά APIs Web Crypto και Fetch, που παρέχουν οι browsers, το Node.js, το Bun, το Deno και τα Cloudflare Workers, οπότε δεν προσθέτει κώδικα διακομιστή στο bundle του client. Το ίδιο module είναι διαθέσιμο και ως `@entro314labs/entro-auth-core/oauth2/dpop-client`.
+Το `entro-auth/oauth2/dpop-client` υπογράφει proofs και διαχειρίζεται nonces για μια εφαρμογή client, όπως μια single-page εφαρμογή, μια native εφαρμογή, ένα CLI ή έναν MCP client. Χρησιμοποιεί μόνο τα τυπικά APIs Web Crypto και Fetch, που παρέχουν οι browsers, το Node.js, το Bun, το Deno και τα Cloudflare Workers, οπότε δεν προσθέτει κώδικα διακομιστή στο bundle του client. Το ίδιο module είναι διαθέσιμο και ως `@entro-auth/core/oauth2/dpop-client`.
 
 Δημιουργήστε ένα ζεύγος κλειδιών μία φορά και στη συνέχεια στέλνετε τα αιτήματα token και API μέσω του `createDpopFetch`:
 
@@ -388,7 +388,7 @@ oauthProvider({
 import {
   createDpopFetch,
   generateDpopKeyPair,
-} from "@entro314labs/entro-auth/oauth2/dpop-client";
+} from "entro-auth/oauth2/dpop-client";
 
 const keyPair = await generateDpopKeyPair();
 const dpopFetch = createDpopFetch({ keyPair });
@@ -426,7 +426,7 @@ const items = await dpopFetch("https://api.example.com/items", {
 Για να δεσμεύσετε το authorization code στο κλειδί πριν από το αίτημα token, στείλτε το thumbprint του κλειδιού ως `dpop_jkt` στο αίτημα εξουσιοδότησης ([§10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)):
 
 ```ts
-import { deriveDpopKeyJkt } from "@entro314labs/entro-auth/oauth2/dpop-client";
+import { deriveDpopKeyJkt } from "entro-auth/oauth2/dpop-client";
 
 authorizationUrl.searchParams.set("dpop_jkt", await deriveDpopKeyJkt(keyPair));
 ```
@@ -482,9 +482,9 @@ oauthProvider({
 Ένα endpoint plugin στον διακομιστή ελέγχου ταυτότητας μπορεί να επαληθεύει DPoP proofs με τους ίδιους κανόνες με το token endpoint, μαζί με τα nonces. Καλέστε το `verifyDpopProof` στο API του παρόχου:
 
 ```ts title="dpop-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const dpopBinding = () =>
   ({
@@ -519,8 +519,8 @@ export const dpopBinding = () =>
 Ένα endpoint plugin ή ένα before hook που προετοιμάζει κατάσταση πριν επαληθευτεί το proof καλεί πρώτα το `provider.challengeDpopNonce()`. Αυτό στέλνει το nonce challenge του token endpoint, ένα σφάλμα 400 `use_dpop_nonce` με νέο `DPoP-Nonce`, όταν το proof δεν έχει τρέχον nonce. Η επανάληψη του client βρίσκει τότε την κατάσταση ανέγγιχτη. Δεν κάνει τίποτα όταν το `dpop.nonce.required` είναι ανενεργό ή το αίτημα δεν έχει κεφαλίδα `DPoP`.
 
 ```ts title="dpop-hook.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const before = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/oauth2/token") return;
@@ -557,7 +557,7 @@ await provider.verifyDpopProof({ expectedJkt: pending.dpopJkt });
 Για να αφήσετε το αίτημα να συνεχίσει, επιστρέψτε. Για να το απορρίψετε, κάντε throw ένα `APIError` με σφάλμα OAuth. Το token endpoint επιστρέφει αυτό το σφάλμα αμετάβλητο και δεν αποθηκεύει κανένα token:
 
 ```ts title="auth.ts"
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 oauthProvider({
   beforeTokenIssuance: ({ user, acr, scopes }) => {
@@ -884,9 +884,9 @@ oauthProvider({
 Απενεργοποιήστε το endpoint `/token` του plugin JWT και την κεφαλίδα `set-auth-jwt` του, όπως περιγράφει το [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode). Και τα δύο δίνουν σε έναν συνδεδεμένο χρήστη ένα JWT συνεδρίας, υπογεγραμμένο με τα ίδια κλειδιά με τα access tokens. Από προεπιλογή, αυτό το JWT φέρει το URL του διακομιστή ελέγχου ταυτότητας ως issuer και audience. Αν κάποια από τις δύο διαδρομές μείνει ενεργή, ένας διακομιστής πόρων που ελέγχει μόνο υπογραφή, issuer και audience μπορεί να δεχτεί το JWT συνεδρίας ως access token. Το παράδειγμα απενεργοποιεί και τα δύο:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"], // [!code highlight]
@@ -908,7 +908,7 @@ export const auth = entroAuth({
 Καταχωρίστε την υπηρεσία που κάνει την ανταλλαγή ως εμπιστευτικό client με `TOKEN_EXCHANGE_GRANT_TYPE`. Ένας δημόσιος client μπορεί να ανταλλάσσει μόνο τα δικά του tokens που είναι δεσμευμένα με DPoP, και μόνο αφού [ενεργοποιήσετε τους δημόσιους clients](#exchange-as-a-public-client).
 
 ```ts title="register-exchanging-client.ts"
-import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

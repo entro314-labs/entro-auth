@@ -2,7 +2,7 @@ import type {
 	EntroFetch,
 	EntroFetchOption,
 	EntroFetchPlugin,
-} from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/fetch";
 import type { Atom, WritableAtom } from "nanostores";
 import type { LiteralString } from "./helper";
 import type { EntroAuthOptions } from "./init-options";
@@ -35,7 +35,7 @@ export type ClientAtomListener = {
 };
 
 /**
- * Fetch options (`@entro314labs/entro-auth-fetch`) with additional options for the auth client.
+ * Fetch options (`@entro-auth/fetch`) with additional options for the auth client.
  */
 export type ClientFetchOption<
 	Body = any,

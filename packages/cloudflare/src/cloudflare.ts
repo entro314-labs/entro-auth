@@ -1,7 +1,7 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthPlugin } from "@entro-auth/core";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		cloudflare: {
 			creator: typeof cloudflare;

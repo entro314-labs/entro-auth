@@ -25,9 +25,9 @@ description: Εκδώστε και αποδεχθείτε Identity Assertion JWT
 Προσθέστε την επιλογή `idJag` στο `oauthTokenExchange()` και παραθέστε τους διακομιστές εξουσιοδότησης για τους οποίους εκδίδετε ID-JAGs. Τα υπογράφουν τα κλειδιά του plugin JWT, οπότε το plugin JWT είναι απαραίτητο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -124,12 +124,12 @@ curl https://idp.example.com/api/auth/oauth2/token \
 Προσθέστε το `oauthIdentityAssertionGrant()` μετά το `oauthProvider()` και παραθέστε τους IdPs που εμπιστεύεστε:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthIdentityAssertionGrant,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -154,7 +154,7 @@ export const auth = entroAuth({
 Καταχωρίστε κάθε client που παρουσιάζει ID-JAGs ως εμπιστευτικό client με το `JWT_BEARER_GRANT_TYPE`, τα scopes που μπορεί να λαμβάνει και τους πόρους του:
 
 ```ts title="register-client.ts"
-import { JWT_BEARER_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { JWT_BEARER_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

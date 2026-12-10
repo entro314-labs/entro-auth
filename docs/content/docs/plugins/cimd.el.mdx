@@ -18,7 +18,7 @@ description: Ανακάλυψη OAuth clients από έγγραφα μεταδε
     ### Εγκατάσταση του plugin \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-cimd
+    @entro-auth/cimd
     ```
   </Step>
 
@@ -26,11 +26,11 @@ description: Ανακάλυψη OAuth clients από έγγραφα μεταδε
     ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
-    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-    import { cimd } from "@entro314labs/entro-auth-cimd";
-    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider";
+    import { cimd } from "@entro-auth/cimd";
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node";
 
     export const auth = entroAuth({
       plugins: [
@@ -49,7 +49,7 @@ description: Ανακάλυψη OAuth clients από έγγραφα μεταδε
   </Step>
 </Steps>
 
-Περάστε το `fetchClientMetadataResource` στο plugin ή στον κοινόχρηστο resolver που δημιουργείτε με το `createCimdMetadataResolver`. Τα deployments σε Node.js μπορούν να χρησιμοποιήσουν την υλοποίηση του `@entro314labs/entro-auth-cimd/node` που φαίνεται παραπάνω. Αυτή επιλύει το αρχικό hostname μία φορά, απορρίπτει το αίτημα αν οποιοδήποτε αποτέλεσμα DNS δεν είναι δημόσια δρομολογήσιμο, συνδέεται μόνο στις επικυρωμένες διευθύνσεις μέσω απομονωμένης σύνδεσης και δοκιμάζει την επόμενη όταν μια διεύθυνση δεν είναι προσβάσιμη, διατηρεί το αρχικό Host και την ταυτότητα του πιστοποιητικού TLS και δεν ακολουθεί ποτέ ανακατευθύνσεις. Ένα URL μεταδεδομένων του οποίου ο host είναι δημόσια διεύθυνση IP σε κυριολεκτική μορφή, όπως το `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, παρακάμπτει το DNS και συνδέεται απευθείας σε αυτή τη διεύθυνση. Σε αυτή την περίπτωση το πιστοποιητικό πρέπει να αναφέρει τη διεύθυνση IP, ενώ μια μη δημόσια κυριολεκτική διεύθυνση απορρίπτεται. Το transport σταματά επίσης να περιμένει το DNS όταν ενεργοποιηθεί το σήμα ακύρωσης (abort signal). Ο resolver του συστήματος δεν μπορεί να ακυρώσει μια αναζήτηση που έχει ξεκινήσει, οπότε η αναζήτηση συνεχίζεται μέχρι να απαντήσει ο resolver ή να λήξει το χρονικό όριο. Για να περιοριστεί αυτή η εργασία, το πολύ 16 αναζητήσεις μπορούν να εκκρεμούν στη διεργασία, μαζί με όσες έχουν εγκαταλειφθεί. Όσο εκκρεμούν 16, κάθε ανάκτηση προς οποιοδήποτε hostname αποτυγχάνει αμέσως. Το plugin απαντά σε αυτή την άρνηση όπως σε ένα όριο του [ρυθμιστή ανακτήσεων μεταδεδομένων (metadata fetch governor)](#persistence-and-refresh), με HTTP 429 `temporarily_unavailable`, και δεν ξεκινά αναμονή `minimumFetchInterval` για τον client. Η ανάκτηση που απορρίφθηκε μετράει ωστόσο στους κυλιόμενους προϋπολογισμούς ανακτήσεων. Το transport υποστηρίζει σκόπιμα μόνο `GET` και `HEAD`, τις μεθόδους που χρησιμοποιεί το CIMD για την ανάκτηση πόρων μεταδεδομένων.
+Περάστε το `fetchClientMetadataResource` στο plugin ή στον κοινόχρηστο resolver που δημιουργείτε με το `createCimdMetadataResolver`. Τα deployments σε Node.js μπορούν να χρησιμοποιήσουν την υλοποίηση του `@entro-auth/cimd/node` που φαίνεται παραπάνω. Αυτή επιλύει το αρχικό hostname μία φορά, απορρίπτει το αίτημα αν οποιοδήποτε αποτέλεσμα DNS δεν είναι δημόσια δρομολογήσιμο, συνδέεται μόνο στις επικυρωμένες διευθύνσεις μέσω απομονωμένης σύνδεσης και δοκιμάζει την επόμενη όταν μια διεύθυνση δεν είναι προσβάσιμη, διατηρεί το αρχικό Host και την ταυτότητα του πιστοποιητικού TLS και δεν ακολουθεί ποτέ ανακατευθύνσεις. Ένα URL μεταδεδομένων του οποίου ο host είναι δημόσια διεύθυνση IP σε κυριολεκτική μορφή, όπως το `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, παρακάμπτει το DNS και συνδέεται απευθείας σε αυτή τη διεύθυνση. Σε αυτή την περίπτωση το πιστοποιητικό πρέπει να αναφέρει τη διεύθυνση IP, ενώ μια μη δημόσια κυριολεκτική διεύθυνση απορρίπτεται. Το transport σταματά επίσης να περιμένει το DNS όταν ενεργοποιηθεί το σήμα ακύρωσης (abort signal). Ο resolver του συστήματος δεν μπορεί να ακυρώσει μια αναζήτηση που έχει ξεκινήσει, οπότε η αναζήτηση συνεχίζεται μέχρι να απαντήσει ο resolver ή να λήξει το χρονικό όριο. Για να περιοριστεί αυτή η εργασία, το πολύ 16 αναζητήσεις μπορούν να εκκρεμούν στη διεργασία, μαζί με όσες έχουν εγκαταλειφθεί. Όσο εκκρεμούν 16, κάθε ανάκτηση προς οποιοδήποτε hostname αποτυγχάνει αμέσως. Το plugin απαντά σε αυτή την άρνηση όπως σε ένα όριο του [ρυθμιστή ανακτήσεων μεταδεδομένων (metadata fetch governor)](#persistence-and-refresh), με HTTP 429 `temporarily_unavailable`, και δεν ξεκινά αναμονή `minimumFetchInterval` για τον client. Η ανάκτηση που απορρίφθηκε μετράει ωστόσο στους κυλιόμενους προϋπολογισμούς ανακτήσεων. Το transport υποστηρίζει σκόπιμα μόνο `GET` και `HEAD`, τις μεθόδους που χρησιμοποιεί το CIMD για την ανάκτηση πόρων μεταδεδομένων.
 
 Το Bun, το Deno, τα Workers και τα υπόλοιπα runtimes πρέπει να παρέχουν ένα ισοδύναμο ασφαλές transport στο όριο του δικτύου τους. Το ίδιο transport χρησιμοποιείται για το έγγραφο μεταδεδομένων και για τους πόρους που ανήκουν στο discovery, όπως το `jwks_uri`.
 
@@ -65,9 +65,9 @@ description: Ανακάλυψη OAuth clients από έγγραφα μεταδε
 ## Ρυθμίσεις για MCP \[#mcp-configuration]
 
 ```ts title="auth.ts"
-import { cimd } from "@entro314labs/entro-auth-cimd";
-import { mcp } from "@entro314labs/entro-auth-mcp";
-import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+import { cimd } from "@entro-auth/cimd";
+import { mcp } from "@entro-auth/mcp";
+import { fetchClientMetadataResource } from "@entro-auth/cimd/node";
 
 plugins: [
   mcp({
@@ -324,7 +324,7 @@ oauthProvider({
 Για να τα διατηρήσετε από αίτημα σε αίτημα, δημιουργήστε τον resolver μεταδεδομένων μία φορά, έξω από τον κώδικα ανά αίτημα, και περάστε τον σε κάθε plugin:
 
 ```ts title="auth.ts"
-import { cimd, createCimdMetadataResolver } from "@entro314labs/entro-auth-cimd";
+import { cimd, createCimdMetadataResolver } from "@entro-auth/cimd";
 
 const metadataResolver = createCimdMetadataResolver({
   fetchClientMetadataResource,

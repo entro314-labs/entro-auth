@@ -299,13 +299,13 @@ async function getEntroAuthInfo(
 	try {
 		const packageInfo = getPackageInfo(projectRoot);
 		const declaredVersion =
-			packageInfo.dependencies?.["@entro314labs/entro-auth"] ||
-			packageInfo.devDependencies?.["@entro314labs/entro-auth"] ||
-			packageInfo.peerDependencies?.["@entro314labs/entro-auth"] ||
-			packageInfo.optionalDependencies?.["@entro314labs/entro-auth"];
+			packageInfo.dependencies?.["entro-auth"] ||
+			packageInfo.devDependencies?.["entro-auth"] ||
+			packageInfo.peerDependencies?.["entro-auth"] ||
+			packageInfo.optionalDependencies?.["entro-auth"];
 		if (declaredVersion) {
 			entroAuthVersion =
-				getInstalledPackageVersion("@entro314labs/entro-auth", projectRoot) ??
+				getInstalledPackageVersion("entro-auth", projectRoot) ??
 				declaredVersion;
 		}
 	} catch {}

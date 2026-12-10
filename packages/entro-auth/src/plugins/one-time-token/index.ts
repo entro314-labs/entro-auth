@@ -1,15 +1,6 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { isSessionAccepted, sessionMiddleware } from "../../api";
 import { setSessionCookie } from "../../cookies";
@@ -18,7 +9,7 @@ import type { Session, User } from "../../types";
 import { PACKAGE_VERSION } from "../../version";
 import { defaultKeyHasher } from "./utils";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"one-time-token": {
 			creator: typeof oneTimeToken;

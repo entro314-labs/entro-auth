@@ -95,11 +95,7 @@ export function Capabilities() {
 						>
 							Iris UI block
 						</Link>{" "}
-						and{" "}
-						<code className="voice text-[11px]">
-							@entro314labs/entro-auth-iris
-						</code>
-						.
+						and <code className="voice text-[11px]">@entro-auth/iris</code>.
 					</p>
 				</div>
 			</Quadrant>
@@ -174,7 +170,7 @@ export function Capabilities() {
 				index="04"
 				swatch="bg-mark-blue"
 				label="CLI"
-				path="@entro314labs/entro-auth-cli"
+				path="@entro-auth/cli"
 				title="One command writes the tables your plugins need."
 				href="/docs/concepts/cli"
 			>
@@ -185,7 +181,7 @@ export function Capabilities() {
 					lines={[
 						{
 							kind: "command",
-							text: "npx @entro314labs/entro-auth-cli@latest generate",
+							text: "npx @entro-auth/cli@latest generate",
 						},
 						{ kind: "output", text: "preparing schema..." },
 						{

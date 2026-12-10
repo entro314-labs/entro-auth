@@ -23,7 +23,7 @@ Entro Auth comes with a CLI tool to manage database migrations and generate sche
 The cli checks your database and prompts you to add missing tables or update existing ones with new columns. This is only supported for the built-in Kysely adapter. For other adapters, you can use the `generate` command to create the schema and handle the migration through your ORM.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
@@ -35,7 +35,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Entro Auth also provides a `generate` command to generate the schema required by Entro Auth. If you're using the Drizzle adapter, this command will generate the right schema for Drizzle. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 See the [CLI](/docs/concepts/cli) documentation for more information on the CLI.
@@ -48,10 +48,10 @@ See the [CLI](/docs/concepts/cli) documentation for more information on the CLI.
 
 ### Programmatic Migrations
 
-In environments where the CLI isn't available (e.g. Cloudflare Workers, serverless functions), you can run migrations programmatically using `getMigrations` from `@entro314labs/entro-auth/db/migration`.
+In environments where the CLI isn't available (e.g. Cloudflare Workers, serverless functions), you can run migrations programmatically using `getMigrations` from `entro-auth/db/migration`.
 
 ```typescript
-import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import { auth } from "./auth";
 
 const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
@@ -69,7 +69,7 @@ await runMigrations();
 
     ```typescript title="auth.ts"
     import { env } from "cloudflare:workers";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       database: env.DB,
@@ -80,7 +80,7 @@ await runMigrations();
     ```typescript title="src/index.ts"
     import { Hono } from "hono";
     import { auth } from "./auth";
-    import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+    import { getMigrations } from "entro-auth/db/migration";
 
     const app = new Hono();
 
@@ -122,14 +122,14 @@ await runMigrations();
 
 ## Schema Validation
 
-When the auth instance is first used, Entro Auth checks that your database has the tables and columns it needs. If they don't match, requests fail with an error that explains how to fix it. To check ahead of time, run [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
+When the auth instance is first used, Entro Auth checks that your database has the tables and columns it needs. If they don't match, requests fail with an error that explains how to fix it. To check ahead of time, run [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
 Drizzle is checked against your schema definition, so the check cannot tell whether migrations were applied.
 
 To disable runtime validation, set `advanced.database.validateSchema` to `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	advanced: {
@@ -161,7 +161,7 @@ interface SecondaryStorage {
 Then, provide your implementation to the `entroAuth` function:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -185,7 +185,7 @@ To store secondary data in Redis, implement `SecondaryStorage` on your own Redis
     ```
 
     ```typescript title="auth.ts"
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
     import { createClient } from "redis";
 
     const redis = createClient();
@@ -244,7 +244,7 @@ To store secondary data in Redis, implement `SecondaryStorage` on your own Redis
 
     ```typescript title="auth.ts"
     import { Redis } from "@upstash/redis";
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
 
     const redis = Redis.fromEnv();
 
@@ -567,8 +567,8 @@ export const auth = entroAuth({
 To customize table names and column name for plugins, you can use the `schema` property in the plugin config:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -603,7 +603,7 @@ To add custom fields, use the `additionalFields` property in the `user` or `sess
 Here's an example of how to extend the user schema with additional fields:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   user: {
@@ -663,7 +663,7 @@ If you're using a social or OAuth provider, `mapProfileToUser` can populate addi
 **Example: Mapping Profile to User For `firstName` and `lastName`**
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -701,7 +701,7 @@ You can customize ID generation behavior using the `advanced.database.generateId
 Setting `generateId` to `false` allows your database handle all ID generation: (outside of `generateId` being `serial` and some cases of `generateId` being `uuid`)
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -719,7 +719,7 @@ export const auth = entroAuth({
 Use a function to generate IDs. You can return `false` or `undefined` from the function to let the database generate the ID for specific models:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -748,7 +748,7 @@ export const auth = entroAuth({
 Generate the same type of ID for all tables:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -771,7 +771,7 @@ When enabled, the Entro Auth CLI will generate or migrate the schema with the `i
 with auto-incrementing attributes associated with it.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -806,7 +806,7 @@ If the `uuid` type is not supported, we will generate a normal `string` type for
 If you need different ID types across tables (e.g., integer IDs for users, UUID strings for sessions/accounts/verification), use a `generateId` callback function.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -863,8 +863,8 @@ There are two types of hooks you can define:
 A before hook can also refuse with an error of its own. Throw an `APIError` and the request is answered with it, and the record is not written. On `session.create.before` this refuses a sign-in whichever way the person came in (password, code, provider), which is the place for a rule your application owns, such as a suspended account:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -896,7 +896,7 @@ An after hook runs when the write has already happened, so work in it that fails
 **Example Usage**
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -951,11 +951,11 @@ export const auth = entroAuth({
 
 #### Throwing Errors
 
-If you want to stop the database hook from proceeding, you can throw errors using the `APIError` class imported from `@entro314labs/entro-auth/api`.
+If you want to stop the database hook from proceeding, you can throw errors using the `APIError` class imported from `entro-auth/api`.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -984,7 +984,7 @@ export const auth = entroAuth({
 The context object (`ctx`), passed as the second argument to the hook, contains useful information. For `update` hooks, this includes the current `session`, which you can use to access the logged-in user's details.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -1054,7 +1054,7 @@ Entro Auth falls back to making multiple database queries and combining the resu
 To enable joins, update your auth config with the following:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

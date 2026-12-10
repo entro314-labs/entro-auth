@@ -5,7 +5,7 @@ description: Wtyczka Chargebee dla Entro Auth do zarządzania subskrypcjami i p�
 ---
 
 <Callout type="warn">
-  `@chargebee/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `@chargebee/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Chargebee](https://www.chargebee.com) z Entro Auth. Ponieważ płatności i uwierzytelnianie są często ściśle ze sobą powiązane, ta wtyczka upraszcza integrację Chargebee z twoją aplikacją: obsługuje tworzenie klientów, zarządzanie subskrypcjami i przetwarzanie webhooków.
@@ -64,7 +64,7 @@ Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Cha
     ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
     import { chargebee } from "@chargebee/better-auth"
     import Chargebee from "chargebee"
 
@@ -91,7 +91,7 @@ Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Cha
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     import { chargebeeClient } from "@chargebee/better-auth/client"
 
     export const authClient = createAuthClient({
@@ -113,13 +113,13 @@ Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Cha
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -1093,8 +1093,8 @@ Jeśli widzisz błędy takie jak `no such column: "chargebee_customer_id"` lub `
 
 **Rozwiązanie:**
 
-1. Uruchom `npx @entro314labs/entro-auth-cli@latest generate`, aby ponownie wygenerować schemat z polami wtyczki Chargebee.
-2. Uruchom `npx @entro314labs/entro-auth-cli@latest migrate`, aby zastosować migrację w bazie danych, albo użyj narzędzia do migracji swojego ORM.
+1. Uruchom `npx @entro-auth/cli@latest generate`, aby ponownie wygenerować schemat z polami wtyczki Chargebee.
+2. Uruchom `npx @entro-auth/cli@latest migrate`, aby zastosować migrację w bazie danych, albo użyj narzędzia do migracji swojego ORM.
 3. Jeśli migrujesz ręcznie z innego adaptera, upewnij się, że nazwy kolumn są zgodne z konwencjami adaptera twojej bazy danych.
 4. Mapowanie nazw pól dla twojego adaptera (Drizzle, Kysely itp.) znajdziesz w [dokumentacji bazy danych](/docs/concepts/database).
 

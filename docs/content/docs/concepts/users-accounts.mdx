@@ -57,7 +57,7 @@ The library stores the address and nothing else: it does not host pictures. A pr
 To allow users to change their email, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -95,7 +95,7 @@ the verification email is sent to the new address. To do this, provide the `send
 Without it, the session is the only proof that the owner is asking, so `changeEmail` needs a [fresh session](/docs/concepts/session-management#session-freshness): one that signed in longer ago than `session.freshAge` is refused with `SESSION_NOT_FRESH` (403). When the current address confirms, any live session may ask.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -120,7 +120,7 @@ export const auth = entroAuth({
 If you want to allow users to update their email immediately without verification (only if their current email is NOT verified), you can enable `updateEmailWithoutVerification`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -234,7 +234,7 @@ await auth.api.verifyPassword({
 Entro Auth provides a utility to hard delete a user from your database. It's disabled by default, but you can enable it easily by passing `enabled:true`
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other config
@@ -256,7 +256,7 @@ This is especially needed if you have OAuth setup and want them to be able to de
 Here’s how you can set it up:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -367,7 +367,7 @@ It also fires when an existing **OAuth or SSO** user signs in again (`sign-in`),
 Return nothing to allow provisioning. Return an object with `error` to reject it: browser/redirect flows send the rejection to the configured error URL, while programmatic flows return a `403` API error. Avoid putting sensitive details in `errorDescription` because it is returned to the client.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -400,7 +400,7 @@ export const auth = entroAuth({
 **beforeDelete**: This callback is called before the user is deleted. You can use this callback to perform any cleanup or additional checks before deleting the user.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -417,8 +417,8 @@ export const auth = entroAuth({
 you can also throw `APIError` to interrupt the deletion process.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
     user: {
@@ -439,7 +439,7 @@ export const auth = entroAuth({
 **afterDelete**: This callback is called after the user is deleted. You can use this callback to perform any cleanup or additional actions after the user is deleted.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -518,7 +518,7 @@ const googleAccount = accounts?.find((account) => account.providerId === "google
 Entro Auth encrypts OAuth tokens by default. It encrypts the `accessToken`, `refreshToken` and `idToken` with your secret before it writes an account, and decrypts them when it reads them back, for example in `getAccessToken`. Tokens stored in plain text before encryption was on are still read as they are. [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) turns it off:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -534,7 +534,7 @@ export const auth = entroAuth({
 If you need your own encryption scheme instead, set `encryptOAuthTokens` to `false` and encrypt the tokens in `databaseHooks` before they're saved to your database:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     databaseHooks: {
@@ -569,7 +569,7 @@ Account linking is [enabled by default](/docs/reference/options#accountlinking) 
 If account linking is disabled, no accounts can be linked, regardless of the provider or email verification status.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -587,7 +587,7 @@ You can specify a list of "trusted providers." When a user logs in using a trust
 Trusting a provider does not skip the check on the local account: `accountLinking.requireLocalEmailVerified` (default `true`) still applies, so a sign-in is only linked to an existing user whose own email is verified. Otherwise it fails with [`account_not_linked`](/docs/reference/errors/account_not_linked).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -610,7 +610,7 @@ By default, when a user signs in with an OAuth provider whose email matches an e
 Use this when you want users to confirm linking from a settings page rather than implicitly on sign-in.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -685,7 +685,7 @@ One case is let through from a session of any age: going back to a provider that
   If you want your users to be able to link a social account with a different email address than the user, or if you want to use a provider that does not return email addresses, you will need to enable this in the account linking settings.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -699,7 +699,7 @@ One case is let through from a session of any age: going back to a provider that
   By default, linking an account leaves the existing user profile untouched. Enable `updateUserInfoOnLink` to copy the provider's profile onto the user each time an account is linked. The synced fields are the same ones persisted on sign-up (`name`, `image`, and any input-allowed fields your `mapProfileToUser` adds). The user's `email` and `emailVerified` are never changed on a link, so linking a provider can't rebind the account's identity.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -752,7 +752,7 @@ if (account) {
 If the account does not exist or does not belong to the current user, Entro Auth returns an error. Entro Auth also prevents a user from unlinking their only account unless `allowUnlinkingAll` is `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {

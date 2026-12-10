@@ -1,6 +1,6 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import type { GoogleProfile } from "@entro-auth/core/social-providers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

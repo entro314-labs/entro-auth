@@ -3,7 +3,7 @@ import type {
 	EntroAuthPluginRegistryIdentifier,
 	GenericEndpointContext,
 	UnionToIntersection,
-} from "@entro314labs/entro-auth-core";
+} from "@entro-auth/core";
 
 type ALL_PLUGIN_ERROR_CODE_KEYS = keyof UnionToIntersection<
 	{

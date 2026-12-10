@@ -13,7 +13,7 @@ description: Μάθετε πώς να καλείτε τα endpoints του API �
 Για να καλέσετε ένα endpoint του API στον διακομιστή, κάντε import το instance `auth` και καλέστε το endpoint μέσω του αντικειμένου `api`.
 
 ```ts title="server.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { headers } from "next/headers";
 
 export const auth = entroAuth({
@@ -53,7 +53,7 @@ await auth.api.verifyEmail({
 ```
 
 <Callout>
-  Τα endpoints του API του Entro Auth βασίζονται στο `@entro314labs/entro-auth-call`: ένα μικρό web framework που σας επιτρέπει να καλείτε endpoints ενός REST API σαν να ήταν κανονικές συναρτήσεις και σε εμάς να συμπεραίνουμε εύκολα τους τύπους του client από τον διακομιστή.
+  Τα endpoints του API του Entro Auth βασίζονται στο `@entro-auth/call`: ένα μικρό web framework που σας επιτρέπει να καλείτε endpoints ενός REST API σαν να ήταν κανονικές συναρτήσεις και σε εμάς να συμπεραίνουμε εύκολα τους τύπους του client από τον διακομιστή.
 </Callout>
 
 ### Λήψη των `headers` και του αντικειμένου `Response` \[#getting-headers-and-response-object]
@@ -128,11 +128,11 @@ const session = await asUser.getSession({}) // the user it acts as
 
 ### Χειρισμός σφαλμάτων \[#error-handling]
 
-Όταν καλείτε ένα endpoint του API στον διακομιστή, αυτό εγείρει ένα `APIError` αν το αίτημα αποτύχει. Ελέγξτε το με το `isAPIError` αντί για `instanceof APIError`: όταν μια εφαρμογή φορτώνει περισσότερα από ένα αντίγραφα του `@entro314labs/entro-auth-call`, ένα `APIError` από το ένα αντίγραφο αποτυγχάνει στον έλεγχο `instanceof` έναντι του άλλου.
+Όταν καλείτε ένα endpoint του API στον διακομιστή, αυτό εγείρει ένα `APIError` αν το αίτημα αποτύχει. Ελέγξτε το με το `isAPIError` αντί για `instanceof APIError`: όταν μια εφαρμογή φορτώνει περισσότερα από ένα αντίγραφα του `@entro-auth/call`, ένα `APIError` από το ένα αντίγραφο αποτυγχάνει στον έλεγχο `instanceof` έναντι του άλλου.
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 
 try {
     await auth.api.signInEmail({

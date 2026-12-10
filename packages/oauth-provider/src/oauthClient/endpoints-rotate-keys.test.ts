@@ -1,10 +1,10 @@
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/core/oauth2";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, importJWK, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";

@@ -23,7 +23,7 @@ description: Ρύθμιση και χρήση του παρόχου Microsoft.
     Για να ρυθμίσετε τον πάροχο, περάστε το `clientId` και, για confidential clients, είτε το `clientSecret` είτε το `clientAssertion` στο `socialProviders.microsoft` των ρυθμίσεων ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -45,7 +45,7 @@ description: Ρύθμιση και χρήση του παρόχου Microsoft.
 
     ```ts title="auth.ts"
     import { getVercelOidcToken } from "@vercel/oidc"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -61,8 +61,8 @@ description: Ρύθμιση και χρήση του παρόχου Microsoft.
     Μπορείτε επίσης να υπογράφετε assertions RFC 7523 από ιδιωτικό κλειδί με τον ενσωματωμένο helper:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+    import { entroAuth } from "entro-auth"
+    import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -100,7 +100,7 @@ description: Ρύθμιση και χρήση του παρόχου Microsoft.
 Για να το παρακάμψετε, χρησιμοποιήστε τη συνάρτηση `mapProfileToUser` είτε για να ανεβάσετε την εικόνα στη δική σας αποθήκευση είτε για να την αφαιρέσετε εντελώς:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -124,7 +124,7 @@ export const auth = entroAuth({
 * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `microsoft`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient();
 

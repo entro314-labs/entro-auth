@@ -34,7 +34,7 @@ Rehearsal and local testing need their own database and their own `ENTRO_AUTH_SE
    - Run the **previous** build against the upgraded copy. Rollback by promotion only works if the schema change is additive and the old code still runs on it. In the real cutover the old code reported healthy against the new schema. **observed**
    - A database with extensions (for example `vector`) restored into a stock image reports harmless errors for them. Read them; don't ignore other errors.
 4. **Set production env** in the host, not in a file in the repo:
-   - `ENTRO_AUTH_SECRET`: new and random (`npx @entro314labs/entro-auth-cli@latest secret`), never the dev value. Path A encrypts TOTP secrets with it, so set it before running the script.
+   - `ENTRO_AUTH_SECRET`: new and random (`npx @entro-auth/cli@latest secret`), never the dev value. Path A encrypts TOTP secrets with it, so set it before running the script.
    - `ENTRO_AUTH_URL`: the production origin.
    - Provider client IDs and secrets, and the email sender's credentials.
    - Leave the Clerk variables in place for now.
@@ -42,7 +42,7 @@ Rehearsal and local testing need their own database and their own `ENTRO_AUTH_SE
    ```sh
    psql "$DIRECT_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
    ```
-   Or `npx @entro314labs/entro-auth-cli@latest migrate` with production env, if that is how the app manages its schema. Deploying first gives errors (or 503s, if the app checks its schema version) until the schema lands; in one app this order was reversed in an earlier release and gave about three hours of 503s. **observed**
+   Or `npx @entro-auth/cli@latest migrate` with production env, if that is how the app manages its schema. Deploying first gives errors (or 503s, if the app checks its schema version) until the schema lands; in one app this order was reversed in an earlier release and gave about three hours of 503s. **observed**
 6. **Run the carryover.** Path B is already in the schema file. Path A: run the script once against production, then the counts and orphan check.
 7. **Deploy once**, from the clean checkout:
    ```sh

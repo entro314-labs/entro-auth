@@ -1,22 +1,16 @@
-import { APIError } from "@entro314labs/entro-auth-call";
+import { APIError } from "@entro-auth/call";
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@entro314labs/entro-auth-core/oauth2";
-import type {
-	SchemaClient,
-	Scope,
-} from "@entro314labs/entro-auth-oauth-provider";
-import {
-	extendOAuthProvider,
-	oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+} from "@entro-auth/core/oauth2";
+import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
+import { extendOAuthProvider, oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { toNodeHandler } from "entro-auth/node";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import type { Listener } from "listhen";
 import { listen } from "listhen";
 import {

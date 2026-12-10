@@ -1,1 +1,1 @@
-export { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
+export { isAPIError } from "@entro-auth/core/utils/is-api-error";

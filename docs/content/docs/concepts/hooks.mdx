@@ -19,8 +19,8 @@ Hooks in Entro Auth let you "hook into" the lifecycle and execute custom logic. 
 This hook ensures that users can only sign up if their email ends with `@example.com`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware, APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -43,8 +43,8 @@ export const auth = entroAuth({
 To adjust the request context before proceeding:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -72,8 +72,8 @@ export const auth = entroAuth({
 ### Example: Send a notification to your channel when a new user is registered
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 import { sendMessage } from "@/lib/notification"
 
 export const auth = entroAuth({
@@ -98,8 +98,8 @@ export const auth = entroAuth({
 Since `before` and `after` each accept a single `createAuthMiddleware` call, use conditional checks on `ctx.path` to handle multiple endpoints within the same hook:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -144,7 +144,7 @@ This utilities allows you to get request information and to send response from a
 Use `ctx.json` to send JSON responses:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     return ctx.json({
@@ -158,7 +158,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Use `ctx.redirect` to redirect users:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     throw ctx.redirect("/sign-up/name");
@@ -173,7 +173,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Example:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     ctx.setCookie("my-cookie", "value");
@@ -191,7 +191,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Throw errors with `APIError` for a specific status code and message:
 
 ```ts
-import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware, APIError } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     throw new APIError("BAD_REQUEST", {
@@ -209,7 +209,7 @@ The `ctx` object contains another `context` object inside that's meant to hold c
 The newly created session after an endpoint is run. This only exist in after hook. Plugin after hooks on credential sign-in routes run after the [two-factor](/docs/plugins/2fa) check, so `newSession` is `null` while a second factor is pending. Top-level `hooks.after` runs before plugin hooks, so it can still see that pending session.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const newSession = ctx.context.newSession
@@ -221,7 +221,7 @@ createAuthMiddleware(async (ctx) => {
 The returned value from the hook is passed to the next hook in the chain.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const returned = ctx.context.returned; //this could be a successful response or an APIError
@@ -233,7 +233,7 @@ createAuthMiddleware(async (ctx) => {
 The response headers added by endpoints and hooks that run before this hook.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const responseHeaders = ctx.context.responseHeaders;
@@ -245,7 +245,7 @@ createAuthMiddleware(async (ctx) => {
 Access EntroAuth’s predefined cookie properties:
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const cookieName = ctx.context.authCookies.sessionToken.name;
@@ -282,8 +282,8 @@ You can use `ctx.context.generateId` to generate Id for various reasons.
 Schedules a task to run after the response is sent. Use for fire-and-forget operations (cleanup, analytics, rate limit counter updates). Configure the handler in [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {
@@ -304,8 +304,8 @@ export const auth = entroAuth({
 Defers the task when a handler is configured, otherwise awaits it. Use for operations that must complete (e.g. sending emails) but benefit from not blocking when a handler exists. Configure the handler in [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {

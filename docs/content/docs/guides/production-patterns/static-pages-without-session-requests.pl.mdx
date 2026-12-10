@@ -21,8 +21,8 @@ Publiczna strona, która pokazuje „Zaloguj się” albo awatar użytkownika, m
     ### Dodaj obie wtyczki \[#add-both-plugins]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { sessionHint } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { sessionHint } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       plugins: [sessionHint()],
@@ -30,8 +30,8 @@ Publiczna strona, która pokazuje „Zaloguj się” albo awatar użytkownika, m
     ```
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { sessionHintClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [sessionHintClient()],
@@ -53,7 +53,7 @@ Odwiedzający bez hintu nie wysyła żadnego żądania do serwera uwierzytelnian
 Strona lub trasa renderowana przy każdym żądaniu może zrobić to samo z samym plikiem cookie sesji. `getSessionCookie` odczytuje plik cookie po nazwie, z prefiksem `__Secure-` lub bez niego, i go nie weryfikuje:
 
 ```ts title="session.ts"
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 import { auth } from "./auth";
 
 export async function getViewer(request: Request) {

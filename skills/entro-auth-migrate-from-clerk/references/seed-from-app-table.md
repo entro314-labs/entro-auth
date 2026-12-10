@@ -4,7 +4,7 @@ Use when the app already keeps a table with the Clerk user ID and the user's ema
 
 ## Preconditions
 1. Default string IDs (no `advanced.database.generateId` of `"uuid"` or `"serial"`). See `packages/core/src/db/adapter/get-id-field.ts`.
-2. The Entro Auth schema is applied (`npx @entro314labs/entro-auth-cli@latest migrate`, or the SQL from `generate`). Note the actual table, schema and column names it produced. The default model is `user` with required `name`, `email` (unique), `emailVerified`, `createdAt`, `updatedAt` (`packages/core/src/db/get-tables.ts`). Custom `modelName` or `fields`, or a non-default Postgres schema, change the names below.
+2. The Entro Auth schema is applied (`npx @entro-auth/cli@latest migrate`, or the SQL from `generate`). Note the actual table, schema and column names it produced. The default model is `user` with required `name`, `email` (unique), `emailVerified`, `createdAt`, `updatedAt` (`packages/core/src/db/get-tables.ts`). Custom `modelName` or `fields`, or a non-default Postgres schema, change the names below.
 3. A way back in is turned on: the `emailOTP` plugin with `sendVerificationOTP` and a working email sender, or `emailAndPassword` with `sendResetPassword` (the reset creates the missing `credential` account, `packages/entro-auth/src/utils/password.ts`), or providers.
 4. You know which addresses Clerk verified. Set `emailVerified` true only for those. If the table can hold unverified addresses, filter them or insert `false`.
 
@@ -49,9 +49,9 @@ Compare total counts of profiles and users before and after.
 Runs on the default in-memory SQLite. It proves the library side: a pre-existing row with a Clerk-style ID is found and signed into, not re-created. Every call in it is taken from the repository (`getTestInstance` returns `db`, the adapter takes `forceAllowId`, the email OTP tests use the same client calls), but this exact file has **not been run**.
 
 ```ts
-import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { emailOTPClient } from "entro-auth/client/plugins";
+import { emailOTP } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 
 describe("Clerk carryover", async () => {

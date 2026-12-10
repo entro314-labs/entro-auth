@@ -1,1 +1,1 @@
-export * from "@entro314labs/entro-auth-core/social-providers";
+export * from "@entro-auth/core/social-providers";

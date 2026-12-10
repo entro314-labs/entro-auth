@@ -15,8 +15,8 @@ Wtyczka One Tap pozwala użytkownikom logować się jednym dotknięciem przez AP
     Dodaj wtyczkę One Tap do konfiguracji auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { oneTap } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { oneTap } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -34,8 +34,8 @@ Wtyczka One Tap pozwala użytkownikom logować się jednym dotknięciem przez AP
     Dodaj wtyczkę klienta i określ, dokąd użytkownik ma zostać przekierowany po zalogowaniu lub gdy potrzebna jest dodatkowa weryfikacja (np. 2FA).
 
     ```ts
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { oneTapClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { oneTapClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

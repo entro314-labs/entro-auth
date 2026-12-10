@@ -1,5 +1,5 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authHandlers, sessionToken } from "./server";
 import { DEFAULT_TOKEN_COOKIE, tokenSubject } from "./token";

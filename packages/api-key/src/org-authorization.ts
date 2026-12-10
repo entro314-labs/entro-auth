@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import type { OrganizationOptions } from "@entro314labs/entro-auth/plugins/organization";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "@entro-auth/core/error";
+import type { OrganizationOptions } from "entro-auth/plugins/organization";
 import { API_KEY_ERROR_CODES as ERROR_CODES } from ".";
 
 /**
@@ -121,8 +121,7 @@ async function checkPermission(
 	orgOptions: OrganizationOptions,
 ): Promise<boolean> {
 	// Import hasPermission dynamically to avoid circular dependencies
-	const { hasPermission } =
-		await import("@entro314labs/entro-auth/plugins/organization");
+	const { hasPermission } = await import("entro-auth/plugins/organization");
 
 	try {
 		const result = await hasPermission(

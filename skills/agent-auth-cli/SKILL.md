@@ -9,7 +9,7 @@ You have access to the `entro-auth-agent` CLI for interacting with Agent Auth pr
 
 ## Binary
 
-The CLI binary is `entro-auth-agent` (package: `@entro314labs/entro-auth-agent-cli`). If not installed globally, run via `npx @entro314labs/entro-auth-agent-cli`.
+The CLI binary is `entro-auth-agent` (package: `@entro-auth/agent-cli`). If not installed globally, run via `npx @entro-auth/agent-cli`.
 
 ## Workflow
 

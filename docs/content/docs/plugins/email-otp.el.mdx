@@ -15,8 +15,8 @@ description: Το plugin Email OTP για το Entro Auth.
     Προσθέστε το plugin `emailOTP` στις ρυθμίσεις του auth και υλοποιήστε τη μέθοδο `sendVerificationOTP()`.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { emailOTP } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { emailOTP } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -41,8 +41,8 @@ description: Το plugin Email OTP για το Entro Auth.
     ### Προσθέστε το plugin του client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { emailOTPClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -296,7 +296,7 @@ export const auth = entroAuth({
 Για να επιτρέψετε στους χρήστες να αλλάζουν το email τους με OTP, ενεργοποιήστε πρώτα τη λειτουργία `changeEmail`, που είναι απενεργοποιημένη από προεπιλογή. Ορίστε το `changeEmail.enabled` σε `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -356,7 +356,7 @@ export const auth = entroAuth({
 Χωρίς αυτό, η συνεδρία είναι η μόνη απόδειξη ότι το αίτημα κάνει ο κάτοχος, οπότε το `requestEmailChange` χρειάζεται [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness): μια συνεδρία που συνδέθηκε πριν από περισσότερο χρόνο από το `session.freshAge` απορρίπτεται με `SESSION_NOT_FRESH` (403). Με έναν κωδικό από την τρέχουσα διεύθυνση, οποιαδήποτε ενεργή συνεδρία μπορεί να κάνει το αίτημα.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -394,8 +394,8 @@ export const auth = entroAuth({
 Για να αντικαταστήσετε την προεπιλεγμένη επαλήθευση email, περάστε `overrideDefaultEmailVerification: true` στις επιλογές. Έτσι, το σύστημα χρησιμοποιεί email OTP αντί για τον προεπιλεγμένο σύνδεσμο επαλήθευσης κάθε φορά που ενεργοποιείται η επαλήθευση email. Με άλλα λόγια, ο χρήστης επαληθεύει το email του με ένα OTP αντί να κάνει κλικ σε σύνδεσμο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -426,8 +426,8 @@ export const auth = entroAuth({
 * `expiresIn`: Ο χρόνος λήξης του OTP σε δευτερόλεπτα. Προεπιλογή: `300` δευτερόλεπτα.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -448,8 +448,8 @@ export const auth = entroAuth({
 * `allowedAttempts`: Ο μέγιστος αριθμός επιτρεπόμενων προσπαθειών για την επαλήθευση ενός OTP. Προεπιλογή: `3`. Μόλις ξεπεραστεί το όριο, το OTP γίνεται άκυρο και ο χρήστης πρέπει να ζητήσει νέο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -468,8 +468,8 @@ export const auth = entroAuth({
   * `"reuse"`: Στέλνει ξανά το ίδιο OTP και παρατείνει τη λήξη του. Έτσι δεν υπάρχουν ταυτόχρονα πολλοί έγκυροι κωδικοί όταν τα emails καθυστερούν. Λειτουργεί μόνο όταν το OTP μπορεί να ανακτηθεί (`plain`, `encrypted` ή προσαρμοσμένο encrypt/decrypt). Επιστρέφει στο `"rotate"` όταν το OTP αποθηκεύεται ως hash. Αν οι επιτρεπόμενες προσπάθειες έχουν εξαντληθεί, δημιουργείται νέο OTP αντί να επαναχρησιμοποιηθεί το εξαντλημένο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

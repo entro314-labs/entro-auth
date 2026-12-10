@@ -1,6 +1,6 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import { mergeSchema } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
 import { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
@@ -19,7 +19,7 @@ import type { PhoneNumberOptions, UserWithPhoneNumber } from "./types";
 export { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
 export type { PhoneNumberOptions, UserWithPhoneNumber };
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"phone-number": {
 			creator: typeof phoneNumber;

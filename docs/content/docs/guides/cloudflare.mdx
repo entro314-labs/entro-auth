@@ -6,10 +6,10 @@ description: Configure Entro Auth for Cloudflare.
 
 This guide covers what Entro Auth needs on Cloudflare. Set up Entro Auth with the [installation guide](/docs/installation) first.
 
-`@entro314labs/entro-auth-cloudflare` holds the two pieces a Worker needs code for: the [client address](#client-ip) and [one auth instance per request](#database-connections).
+`@entro-auth/cloudflare` holds the two pieces a Worker needs code for: the [client address](#client-ip) and [one auth instance per request](#database-connections).
 
 ```package-install
-@entro314labs/entro-auth-cloudflare
+@entro-auth/cloudflare
 ```
 
 ## Node.js Compatibility
@@ -34,7 +34,7 @@ For an earlier date, pass the values from `env` instead:
 
 ```ts title="auth.ts"
 import { env } from "cloudflare:workers";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   secret: env.ENTRO_AUTH_SECRET,
@@ -73,8 +73,8 @@ Declare every setting your `auth.ts` reads, the ones for plugins included (a cap
 Requests to a Worker don't carry the client address in `X-Forwarded-For`, which Entro Auth reads by default. Without an address, [rate limiting](/docs/concepts/rate-limit) cannot tell visitors apart: it counts everybody in one bucket per path, so three wrong passwords by one person refuse sign in to everyone until the window has passed. Cloudflare puts the address in `CF-Connecting-IP` and replaces whatever a client sent there. The `cloudflare` plugin reads it:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { cloudflare } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth";
+import { cloudflare } from "@entro-auth/cloudflare";
 
 export const auth = entroAuth({
   plugins: [cloudflare()], // [!code highlight]
@@ -97,10 +97,10 @@ Workers don't allow I/O across requests: a socket that one request opened cannot
 
 ```ts title="auth.ts"
 import { createDb } from "@capydb/drizzle";
-import { entroAuth } from "@entro314labs/entro-auth/minimal";
-import type { CapydbDatabase } from "@entro314labs/entro-auth-capydb";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth/minimal";
+import type { CapydbDatabase } from "@entro-auth/capydb";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { cloudflare, perRequest } from "@entro-auth/cloudflare";
 import * as schema from "./auth-schema";
 
 export const build = (db: CapydbDatabase) =>

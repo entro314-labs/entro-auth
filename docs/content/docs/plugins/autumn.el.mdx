@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για το Autumn Billing
 ---
 
 <Callout type="warn">
-  Το `autumn-js` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `autumn-js` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Autumn](https://useautumn.com) είναι υποδομή ανοιχτού κώδικα για τη λειτουργία πακέτων τιμολόγησης SaaS. Βρίσκεται ανάμεσα στην εφαρμογή σας και το Stripe και λειτουργεί ως η βάση δεδομένων για την κατάσταση συνδρομής των πελατών σας, τη μέτρηση χρήσης και τα δικαιώματα πρόσβασης σε λειτουργίες.
@@ -74,7 +74,7 @@ description: Plugin του Entro Auth για το Autumn Billing
       <Tab value="Organization">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...
@@ -86,7 +86,7 @@ description: Plugin του Entro Auth για το Autumn Billing
       <Tab value="User & Organization">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...
@@ -101,7 +101,7 @@ description: Plugin του Entro Auth για το Autumn Billing
       <Tab value="Custom">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...

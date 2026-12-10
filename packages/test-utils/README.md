@@ -5,7 +5,7 @@ Testing utilities for [Entro Auth](https://auth.entro314.com) adapter developmen
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-test-utils
+npm install @entro-auth/test-utils
 ```
 
 ## Documentation

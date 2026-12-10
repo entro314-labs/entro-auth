@@ -15,8 +15,8 @@ Wtyczka Admin udostępnia zestaw funkcji administracyjnych do zarządzania użyt
     Aby korzystać z wtyczki Admin, dodaj ją do konfiguracji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { admin } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ Wtyczka Admin udostępnia zestaw funkcji administracyjnych do zarządzania użyt
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ Wtyczka Admin udostępnia zestaw funkcji administracyjnych do zarządzania użyt
     Następnie dodaj wtyczkę klienta admin do instancji klienta uwierzytelniania.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -74,7 +74,7 @@ Zanim wykonasz jakąkolwiek operację administracyjną, użytkownik musi być uw
 Aby utworzyć pierwszego administratora, uruchom CLI po dodaniu wtyczki Admin i zastosowaniu schematu:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 Jeśli użytkownicy już istnieją, CLI prosi o potwierdzenie przed utworzeniem kolejnego administratora. Użyj `--force` albo `--yes`, aby pominąć to pytanie. CLI domyślnie oznacza adres e-mail administratora jako zweryfikowany; przekaż `--no-email-verified`, aby to wyłączyć.
@@ -476,7 +476,7 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     Najpierw utwórz kontroler dostępu, wywołując funkcję `createAccessControl` i przekazując obiekt deklaracji (statement). Kluczami obiektu deklaracji są nazwy zasobów, a wartościami tablice akcji.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     /**
      * make sure to use `as const` so typescript can infer the type correctly
@@ -489,7 +489,7 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     ```
 
     <Callout type="warn">
-      Aby rozmiar bundla był mały, importuj z `@entro314labs/entro-auth/plugins/access`, a nie z `@entro314labs/entro-auth/plugins`.
+      Aby rozmiar bundla był mały, importuj z `entro-auth/plugins/access`, a nie z `entro-auth/plugins`.
     </Callout>
   </Step>
 
@@ -499,7 +499,7 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     Po utworzeniu kontrolera dostępu możesz tworzyć role ze zdefiniowanymi uprawnieniami.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     export const statement = {
         project: ["create", "share", "update", "delete"], // <-- Permissions available for created roles
@@ -524,8 +524,8 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     Gdy tworzysz własne role dla istniejących ról, predefiniowane uprawnienia tych ról zostają nadpisane. Aby dodać istniejące uprawnienia do własnej roli, zaimportuj `defaultStatements` i połącz je ze swoją nową deklaracją, a zestaw uprawnień ról połącz z rolami domyślnymi.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
-    import { defaultStatements, adminAc } from "@entro314labs/entro-auth/plugins/admin/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from "entro-auth/plugins/admin/access";
 
     const statement = {
         ...defaultStatements, // [!code highlight]
@@ -547,8 +547,8 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     Po utworzeniu ról możesz przekazać je do wtyczki admin, zarówno na kliencie, jak i na serwerze.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { admin as adminPlugin } from "entro-auth/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
@@ -568,8 +568,8 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     Kontroler dostępu i role musisz też przekazać do wtyczki klienta.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const client = createAuthClient({

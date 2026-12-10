@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { SignJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PayPalProfile } from "./paypal";
 import { paypal } from "./paypal";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 

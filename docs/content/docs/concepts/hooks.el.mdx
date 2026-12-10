@@ -19,8 +19,8 @@ description: Μάθετε πώς να χρησιμοποιείτε before και
 Αυτό το hook διασφαλίζει ότι οι χρήστες μπορούν να εγγραφούν μόνο αν το email τους τελειώνει σε `@example.com`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware, APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -43,8 +43,8 @@ export const auth = entroAuth({
 Για να προσαρμόσετε το context του αιτήματος πριν συνεχιστεί η εκτέλεση:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -72,8 +72,8 @@ export const auth = entroAuth({
 ### Παράδειγμα: Αποστολή ειδοποίησης στο κανάλι σας όταν εγγράφεται νέος χρήστης \[#example-send-a-notification-to-your-channel-when-a-new-user-is-registered]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 import { sendMessage } from "@/lib/notification"
 
 export const auth = entroAuth({
@@ -98,8 +98,8 @@ export const auth = entroAuth({
 Επειδή τα `before` και `after` δέχονται το καθένα μία μόνο κλήση `createAuthMiddleware`, χρησιμοποιήστε ελέγχους συνθηκών στο `ctx.path` για να χειριστείτε πολλά endpoints μέσα στο ίδιο hook:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
     hooks: {
@@ -144,7 +144,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε το `ctx.json` για να στέλνετε αποκρίσεις JSON:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     return ctx.json({
@@ -158,7 +158,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Χρησιμοποιήστε το `ctx.redirect` για να ανακατευθύνετε χρήστες:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     throw ctx.redirect("/sign-up/name");
@@ -173,7 +173,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Παράδειγμα:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     ctx.setCookie("my-cookie", "value");
@@ -191,7 +191,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Εγείρετε σφάλματα με το `APIError` για συγκεκριμένο κωδικό κατάστασης και μήνυμα:
 
 ```ts
-import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware, APIError } from "entro-auth/api";
 
 const hook = createAuthMiddleware(async (ctx) => {
     throw new APIError("BAD_REQUEST", {
@@ -209,7 +209,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Η συνεδρία που δημιουργήθηκε μετά την εκτέλεση ενός endpoint. Υπάρχει μόνο στο after hook. Τα after hooks των plugins σε διαδρομές σύνδεσης με διαπιστευτήρια εκτελούνται μετά τον έλεγχο [δύο παραγόντων](/docs/plugins/2fa), οπότε το `newSession` είναι `null` όσο εκκρεμεί ο δεύτερος παράγοντας. Το `hooks.after` του ανώτατου επιπέδου εκτελείται πριν από τα hooks των plugins, οπότε μπορεί ακόμη να δει αυτή την εκκρεμή συνεδρία.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const newSession = ctx.context.newSession
@@ -221,7 +221,7 @@ createAuthMiddleware(async (ctx) => {
 Η τιμή που επιστρέφει το hook περνά στο επόμενο hook της αλυσίδας.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const returned = ctx.context.returned; //this could be a successful response or an APIError
@@ -233,7 +233,7 @@ createAuthMiddleware(async (ctx) => {
 Οι κεφαλίδες απόκρισης που πρόσθεσαν τα endpoints και τα hooks που εκτελούνται πριν από αυτό το hook.
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const responseHeaders = ctx.context.responseHeaders;
@@ -245,7 +245,7 @@ createAuthMiddleware(async (ctx) => {
 Αποκτήστε πρόσβαση στις προκαθορισμένες ιδιότητες cookies του Entro Auth:
 
 ```ts title="auth.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 createAuthMiddleware(async (ctx) => {
     const cookieName = ctx.context.authCookies.sessionToken.name;
@@ -282,8 +282,8 @@ createAuthMiddleware(async (ctx) => {
 Προγραμματίζει μια εργασία ώστε να εκτελεστεί αφού σταλεί η απόκριση. Χρησιμοποιήστε το για λειτουργίες τύπου fire-and-forget (καθαρισμός, analytics, ενημερώσεις των μετρητών του ορίου αιτημάτων (rate limit)). Ρυθμίστε τον handler στο [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {
@@ -304,8 +304,8 @@ export const auth = entroAuth({
 Αναβάλλει την εργασία όταν έχει ρυθμιστεί handler, διαφορετικά την περιμένει με await. Χρησιμοποιήστε το για λειτουργίες που πρέπει να ολοκληρωθούν (π.χ. αποστολή email), αλλά ωφελούνται από το να μην μπλοκάρουν όταν υπάρχει handler. Ρυθμίστε τον handler στο [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {

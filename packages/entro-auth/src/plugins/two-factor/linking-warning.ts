@@ -1,4 +1,4 @@
-import type { AuthContext } from "@entro314labs/entro-auth-core";
+import type { AuthContext } from "@entro-auth/core";
 
 /**
  * Warns at start-up about a configuration that leaves an account with

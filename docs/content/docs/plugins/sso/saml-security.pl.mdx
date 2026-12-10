@@ -103,10 +103,10 @@ Aby określić, co się dzieje, gdy pojawi się przestarzały algorytm, ustaw `a
 
 W środowisku produkcyjnym ustaw `onDeprecated: "reject"`, gdy twoi IdP będą używać wyłącznie akceptowanych algorytmów z tabeli powyżej.
 
-Aby akceptować tylko określone algorytmy, ustaw `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms` lub `allowedDataEncryptionAlgorithms` na listę URI algorytmów. Te URI zawierają stałe `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm` i `DataEncryptionAlgorithm` eksportowane z `@entro314labs/entro-auth-sso`.
+Aby akceptować tylko określone algorytmy, ustaw `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms` lub `allowedDataEncryptionAlgorithms` na listę URI algorytmów. Te URI zawierają stałe `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm` i `DataEncryptionAlgorithm` eksportowane z `@entro-auth/sso`.
 
 ```ts title="auth.ts"
-import { sso, SignatureAlgorithm } from "@entro314labs/entro-auth-sso";
+import { sso, SignatureAlgorithm } from "@entro-auth/sso";
 
 sso({
   saml: {

@@ -1,17 +1,12 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import type {
-	Account,
-	Session,
-	User,
-	Verification,
-} from "@entro314labs/entro-auth-core/db";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { Account, Session, User, Verification } from "@entro-auth/core/db";
 import type {
 	Invitation,
 	Member,
 	Organization,
 	Team,
-} from "@entro314labs/entro-auth/plugins/organization";
-import { organization } from "@entro314labs/entro-auth/plugins/organization";
+} from "entro-auth/plugins/organization";
+import { organization } from "entro-auth/plugins/organization";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 

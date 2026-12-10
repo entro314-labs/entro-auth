@@ -33,8 +33,8 @@ description: Plugin captcha
     ### Προσθέστε το plugin στις ρυθμίσεις του **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { captcha } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { captcha } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -85,8 +85,8 @@ description: Plugin captcha
 
 ```ts title="auth.ts"
 import { checkBotId } from "botid/server";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { captcha } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -134,7 +134,7 @@ const { data, error } = await authClient.signIn.email({
 Ένα token του Turnstile ισχύει για ένα μόνο αίτημα, οπότε μια φόρμα χρειάζεται ένα έτοιμο token πριν από κάθε αίτημα που προστατεύει το captcha, και το επόμενο αμέσως μετά. Αυτό κάνει το `createTurnstileWidget`: φορτώνει μία φορά το script της Cloudflare, αποδίδει το widget σε ένα δικό σας στοιχείο (κρυφό, εκτός αν ο επισκέπτης πρέπει να κάνει κάτι) και παραδίδει το token ως κεφαλίδες του αιτήματος.
 
 ```ts
-import { createTurnstileWidget } from "@entro314labs/entro-auth/client/plugins";
+import { createTurnstileWidget } from "entro-auth/client/plugins";
 import { authClient } from "@/lib/auth-client";
 
 const widget = createTurnstileWidget(document.querySelector("#captcha")!, {
@@ -195,7 +195,7 @@ import {
     CAPTCHA_CHALLENGE_RESET_SCRIPT,
     CAPTCHA_RESPONSE_HEADER,
     readCaptchaChallengeMessage,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 import { useRef, useState } from "react";
 import { WebView } from "react-native-webview";
 

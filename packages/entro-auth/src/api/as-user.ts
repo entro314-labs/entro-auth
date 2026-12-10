@@ -1,10 +1,7 @@
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
-import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { generateId } from "@entro-auth/core/utils/id";
 import { getSessionDefaultFields } from "../db/schema";
 import type { ActorSession } from "../utils/actor-session";
 import { getActor, registerActor, releaseActor } from "../utils/actor-session";

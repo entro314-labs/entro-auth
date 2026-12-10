@@ -13,7 +13,7 @@ description: Ενσωματώστε το Entro Auth με PostgreSQL.
 Στη συνέχεια, μπορείτε να τη συνδέσετε απευθείας στο Entro Auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Pool } from "pg";
 
 export const auth = entroAuth({
@@ -57,13 +57,13 @@ export const auth = entroAuth({
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -78,7 +78,7 @@ Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλ
 Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {
@@ -100,7 +100,7 @@ export const auth = entroAuth({
 <Tabs items={["Kysely dialect", "Kysely instance"]}>
   <Tab value="Kysely dialect">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { PostgresDialect } from "kysely";
     import { Pool } from "pg";
 
@@ -120,7 +120,7 @@ export const auth = entroAuth({
 
   <Tab value="Kysely instance">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { db } from "./database";
 
     export const auth = entroAuth({
@@ -134,9 +134,9 @@ export const auth = entroAuth({
   </Tab>
 </Tabs>
 
-Το σχήμα ισχύει για τα ερωτήματα κατά την εκτέλεση και για τα migrations του CLI. Η εντολή `npx @entro314labs/entro-auth-cli@latest migrate` το δημιουργεί όταν χρειάζεται και αγνοεί πίνακες με το ίδιο όνομα σε άλλα σχήματα.
+Το σχήμα ισχύει για τα ερωτήματα κατά την εκτέλεση και για τα migrations του CLI. Η εντολή `npx @entro-auth/cli@latest migrate` το δημιουργεί όταν χρειάζεται και αγνοεί πίνακες με το ίδιο όνομα σε άλλα σχήματα.
 
-Η εντολή `npx @entro314labs/entro-auth-cli@latest generate` ξεκινά το migration που δημιουργεί με τη δημιουργία του σχήματος:
+Η εντολή `npx @entro-auth/cli@latest generate` ξεκινά το migration που δημιουργεί με τη δημιουργία του σχήματος:
 
 ```sql
 create schema if not exists "auth";
@@ -144,18 +144,18 @@ create schema if not exists "auth";
 
 Όλες οι επόμενες εντολές χρησιμοποιούν ονόματα πινάκων με προσδιορισμό σχήματος, όπως `"auth"."user"`.
 
-Ο ρόλος PostgreSQL που χρησιμοποιεί το Entro Auth πρέπει να μπορεί να δημιουργήσει το σχήμα και τους πίνακές του. Διαφορετικά, δημιουργήστε το σχήμα και δώστε πρόσβαση σε αυτόν τον ρόλο πριν εκτελέσετε την εντολή `npx @entro314labs/entro-auth-cli@latest migrate`.
+Ο ρόλος PostgreSQL που χρησιμοποιεί το Entro Auth πρέπει να μπορεί να δημιουργήσει το σχήμα και τους πίνακές του. Διαφορετικά, δημιουργήστε το σχήμα και δώστε πρόσβαση σε αυτόν τον ρόλο πριν εκτελέσετε την εντολή `npx @entro-auth/cli@latest migrate`.
 
 ### Ορισμός του `search_path` \[#set-search_path]
 
 Χρησιμοποιήστε αντί γι' αυτό το `search_path` της PostgreSQL όταν περνάτε απευθείας ένα `pg.Pool` ή όταν όλα τα ερωτήματα χωρίς προσδιορισμό σχήματος στη σύνδεση πρέπει να χρησιμοποιούν το ίδιο σχήμα.
 
-Όταν χρησιμοποιείτε το `search_path`, το CLI του Entro Auth περιμένει ότι το σχήμα υπάρχει ήδη. Δημιουργήστε το και δώστε πρόσβαση στον ρόλο της σύνδεσης πριν εκτελέσετε την εντολή `npx @entro314labs/entro-auth-cli@latest migrate`.
+Όταν χρησιμοποιείτε το `search_path`, το CLI του Entro Auth περιμένει ότι το σχήμα υπάρχει ήδη. Δημιουργήστε το και δώστε πρόσβαση στον ρόλο της σύνδεσης πριν εκτελέσετε την εντολή `npx @entro-auth/cli@latest migrate`.
 
 <Tabs items={["Pool options", "Connection string"]}>
   <Tab value="Pool options">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -169,7 +169,7 @@ create schema if not exists "auth";
 
   <Tab value="Connection string">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -195,7 +195,7 @@ SET search_path TO auth;
 Το Entro Auth στέλνει αντικείμενα `Date` στην PostgreSQL και περιμένει να τα λάβει πίσω. Ένας client ρυθμισμένος να επιστρέφει τα timestamps ως κείμενο, όπως ένας client postgres-js με τύπο `timestamptz` που περνά τις τιμές αυτούσιες, προκαλεί σφάλμα όταν λαμβάνει ένα `Date` και επιστρέφει συμβολοσειρές, οπότε η εγγραφή αποτυγχάνει με `FAILED_TO_CREATE_USER`. Ορίστε το `datesAsStrings` για να μοιραστείτε αυτόν τον client: τότε το Entro Auth στέλνει συμβολοσειρές ISO 8601 και μετατρέπει σε ημερομηνίες τις συμβολοσειρές που διαβάζει.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./database"; // a Kysely instance over your own client
 
 export const auth = entroAuth({

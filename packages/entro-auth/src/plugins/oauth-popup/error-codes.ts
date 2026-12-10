@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 export const OAUTH_POPUP_ERROR_CODES = defineErrorCodes({
 	POPUP_SIGN_IN_FAILED: "Popup sign-in failed",

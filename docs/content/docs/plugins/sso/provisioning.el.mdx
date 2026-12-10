@@ -66,9 +66,9 @@ sso({
 Για να συνδέετε χρήστες από πάροχο που δεν στέλνει email, επιστρέψτε ένα από το `mapProfileToUser`. Εκτελείται σε κάθε σύνδεση OIDC και SAML, αφού εφαρμοστεί το `mapping` και πριν από την αναζήτηση του χρήστη:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { sso } from "@entro314labs/entro-auth-sso";
+import { entroAuth } from "entro-auth";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { sso } from "@entro-auth/sso";
 
 export const auth = entroAuth({
     plugins: [
@@ -146,8 +146,8 @@ sso({
 Για να αντιστοιχίσετε μια ταυτότητα OIDC ή SAML σε υπάρχοντα χρήστη του Entro Auth αντί να βασίζεστε στην αντιστοίχιση βάσει email, χρησιμοποιήστε το `resolveUser`. Ο resolver εκτελείται σε κάθε σύνδεση SSO, αφού το Entro Auth επαληθεύσει την ταυτότητα του πρωτοκόλλου.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sso } from "@entro314labs/entro-auth-sso";
+import { entroAuth } from "entro-auth";
+import { sso } from "@entro-auth/sso";
 import {
     findProvisionedUserByAccountKey,
     validateOIDCClaims,

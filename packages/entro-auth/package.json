@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth",
+  "name": "entro-auth",
   "version": "1.8.0",
   "description": "The most comprehensive authentication framework for TypeScript.",
   "keywords": [
@@ -503,12 +503,12 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@entro314labs/entro-auth-call": "workspace:*",
-    "@entro314labs/entro-auth-core": "workspace:*",
-    "@entro314labs/entro-auth-drizzle-adapter": "workspace:*",
-    "@entro314labs/entro-auth-fetch": "workspace:*",
-    "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
-    "@entro314labs/entro-auth-memory-adapter": "workspace:*",
+    "@entro-auth/call": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/drizzle-adapter": "workspace:*",
+    "@entro-auth/fetch": "workspace:*",
+    "@entro-auth/kysely-adapter": "workspace:*",
+    "@entro-auth/memory-adapter": "workspace:*",
     "@noble/ciphers": "^2.5.0",
     "@noble/hashes": "^2.5.0",
     "defu": "^6.1.7",

@@ -15,8 +15,8 @@ Są one przeznaczone do odczytu przez twoją aplikację. Nigdy nie dają dostęp
     ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { additionalEmails } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { additionalEmails } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         // ... other auth config
@@ -43,13 +43,13 @@ Są one przeznaczone do odczytu przez twoją aplikację. Nigdy nie dają dostęp
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -61,8 +61,8 @@ Są one przeznaczone do odczytu przez twoją aplikację. Nigdy nie dają dostęp
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { additionalEmailsClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { additionalEmailsClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

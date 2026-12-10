@@ -196,7 +196,7 @@ describe("schema diagnostic output", () => {
   Missing tables
     user, session, account, verification
 
-  help: Run \`npx @entro314labs/entro-auth-cli migrate\` to add the missing tables and columns."
+  help: Run \`npx @entro-auth/cli migrate\` to add the missing tables and columns."
 `);
 	});
 
@@ -225,7 +225,7 @@ describe("schema diagnostic output", () => {
   Inserts into account will fail.
 
   help: Make the listed columns nullable, give them defaults, or remove them.
-        Run \`npx @entro314labs/entro-auth-cli migrate\` to add the missing tables and columns.
+        Run \`npx @entro-auth/cli migrate\` to add the missing tables and columns.
 
   note: If this column came from Entro Auth 1.7.0 through 1.7.2,
         follow the upgrade guide before removing it:
@@ -262,9 +262,7 @@ describe("schema diagnostic output", () => {
 		).message;
 		expect(message).toContain(repair);
 		expect(message).toContain(apply);
-		expect(
-			message.match(/npx @entro314labs\/entro-auth-cli generate/g),
-		).toHaveLength(1);
-		expect(message).not.toContain("npx @entro314labs/entro-auth-cli migrate");
+		expect(message.match(/npx @entro-auth\/cli generate/g)).toHaveLength(1);
+		expect(message).not.toContain("npx @entro-auth/cli migrate");
 	});
 });

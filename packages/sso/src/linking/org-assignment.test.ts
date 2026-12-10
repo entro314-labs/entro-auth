@@ -1,7 +1,7 @@
-import type { GenericEndpointContext, User } from "@entro314labs/entro-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import type { GenericEndpointContext, User } from "entro-auth";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { organization } from "entro-auth/plugins";
 import { describe, expect, it, vi } from "vitest";
 import { sso } from "..";
 import {

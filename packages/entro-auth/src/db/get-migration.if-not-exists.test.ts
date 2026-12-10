@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type { CompiledQuery, Dialect, QueryResult } from "kysely";
 import {
 	PostgresAdapter,

@@ -13,13 +13,13 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     Αν χρησιμοποιείτε τον auth client σε front-end React, πρέπει να τον κάνετε import από το `/react`:
 
     ```ts title="component.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     ```
 
     Αντίθετα, αν χρησιμοποιείτε τον auth client σε middleware του Next.js, σε server actions, σε server components ή σε οτιδήποτε τρέχει στον διακομιστή, μάλλον θα πρέπει να τον κάνετε import από το `/client`:
 
     ```ts title="server.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { createAuthClient } from "entro-auth/client";
     ```
   </Accordion>
 
@@ -53,7 +53,7 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     Αν χρειάζεται να ρυθμίσετε εταιρικό proxy για τα εξερχόμενα αιτήματα του Entro Auth (π.χ. αιτήματα προς παρόχους OAuth), μπορείτε να χρησιμοποιήσετε το ProxyAgent του undici για να ορίσετε ένα καθολικό proxy για το fetch.
 
     ```typescript title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { ProxyAgent, setGlobalDispatcher } from "undici";
 
     const proxyAgent = new ProxyAgent("http://your-proxy.example.com:8080");
@@ -135,7 +135,7 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     No request state found. Please make sure you are calling this function within a `runWithRequestState` callback.
     ```
 
-    Αυτό συνήθως οφείλεται σε **dual module hazard**, δηλαδή όταν υπάρχουν πολλές εκδόσεις του `@entro314labs/entro-auth` ή του `@entro314labs/entro-auth-core` στο δέντρο εξαρτήσεών σας. Συμβαίνει συχνά μετά από αναβάθμιση στην v1.4+, ειδικά σε Cloudflare Workers, Nuxt ή όταν χρησιμοποιείτε plugins όπως το `oauthProvider`.
+    Αυτό συνήθως οφείλεται σε **dual module hazard**, δηλαδή όταν υπάρχουν πολλές εκδόσεις του `entro-auth` ή του `@entro-auth/core` στο δέντρο εξαρτήσεών σας. Συμβαίνει συχνά μετά από αναβάθμιση στην v1.4+, ειδικά σε Cloudflare Workers, Nuxt ή όταν χρησιμοποιείτε plugins όπως το `oauthProvider`.
 
     ### Διάγνωση \[#how-to-diagnose]
 
@@ -143,16 +143,16 @@ description: Συχνές ερωτήσεις για το Entro Auth.
 
     ```bash
     # For pnpm users
-    pnpm why @entro314labs/entro-auth-core
-    pnpm why @entro314labs/entro-auth
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
 
     # For npm users
-    npm ls @entro314labs/entro-auth-core
-    npm ls @entro314labs/entro-auth
+    npm ls @entro-auth/core
+    npm ls entro-auth
 
     # For yarn users
-    yarn why @entro314labs/entro-auth-core
-    yarn why @entro314labs/entro-auth
+    yarn why @entro-auth/core
+    yarn why entro-auth
     ```
 
     Αν βλέπετε να εμφανίζονται πολλές εκδόσεις, έχετε dual module hazard.
@@ -175,28 +175,28 @@ description: Συχνές ερωτήσεις για το Entro Auth.
       pnpm install # or npm install or yarn install
       ```
 
-      Ελέγξτε το `package.json` σας και βεβαιωθείτε ότι όλα τα πακέτα που σχετίζονται με το Entro Auth (`@entro314labs/entro-auth`, `@entro314labs/entro-auth-core`, `@entro314labs/entro-auth-oauth-provider` κ.λπ.) χρησιμοποιούν συμβατές εκδόσεις.
+      Ελέγξτε το `package.json` σας και βεβαιωθείτε ότι όλα τα πακέτα που σχετίζονται με το Entro Auth (`entro-auth`, `@entro-auth/core`, `@entro-auth/oauth-provider` κ.λπ.) χρησιμοποιούν συμβατές εκδόσεις.
     </Callout>
 
     #### Προβλήματα επίλυσης στον package manager \[#package-manager-resolution-issues]
 
-    Αν χρησιμοποιείτε Yarn v1 (Classic) ή ενδεχομένως άλλους package managers όπως το pnpm v9, ίσως χρειαστεί να αναγκάσετε το `@entro314labs/entro-auth-call` να επιλύεται σε ένα μόνο instance.
+    Αν χρησιμοποιείτε Yarn v1 (Classic) ή ενδεχομένως άλλους package managers όπως το pnpm v9, ίσως χρειαστεί να αναγκάσετε το `@entro-auth/call` να επιλύεται σε ένα μόνο instance.
 
     <Callout type="warn">
       **Για χρήστες Yarn v1 / pnpm v9:**
 
-      Εγκαταστήστε χειροκίνητα το `@entro314labs/entro-auth-call` και προσθέστε το τόσο στα `dependencies` όσο και στα `resolutions`, ώστε να ανυψωθεί (hoisting) στο ανώτερο επίπεδο.
+      Εγκαταστήστε χειροκίνητα το `@entro-auth/call` και προσθέστε το τόσο στα `dependencies` όσο και στα `resolutions`, ώστε να ανυψωθεί (hoisting) στο ανώτερο επίπεδο.
 
-      Το `@entro314labs/entro-auth-call` κυκλοφορεί μαζί με τα υπόλοιπα πακέτα του Entro Auth, οπότε χρησιμοποιήστε ακριβώς την έκδοση του `@entro314labs/entro-auth` σας. Για παράδειγμα, με το `@entro314labs/entro-auth` 1.8.0:
+      Το `@entro-auth/call` κυκλοφορεί μαζί με τα υπόλοιπα πακέτα του Entro Auth, οπότε χρησιμοποιήστε ακριβώς την έκδοση του `entro-auth` σας. Για παράδειγμα, με το `entro-auth` 1.8.0:
 
       ```json title="package.json"
       {
         "dependencies": {
-          "@entro314labs/entro-auth-call": "1.8.0",
+          "@entro-auth/call": "1.8.0",
           // ... other dependencies
         },
         "resolutions": {
-          "@entro314labs/entro-auth-call": "1.8.0"
+          "@entro-auth/call": "1.8.0"
         }
       }
       ```
@@ -211,7 +211,7 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     </Callout>
 
     <Callout type="error">
-      **Σημαντικό:** Εγκαταστήστε το `@entro314labs/entro-auth` και τα σχετικά πακέτα στα `dependencies`, όχι στα `devDependencies`.
+      **Σημαντικό:** Εγκαταστήστε το `entro-auth` και τα σχετικά πακέτα στα `dependencies`, όχι στα `devDependencies`.
     </Callout>
 
     #### Προβλήματα επίλυσης στον bundler \[#bundler-resolution-issues]
@@ -221,11 +221,11 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     <Callout type="info">
       **Για χρήστες Next.js:**
 
-      Προσθέστε το `@entro314labs/entro-auth` στο `serverExternalPackages` στο `next.config.js` σας:
+      Προσθέστε το `entro-auth` στο `serverExternalPackages` στο `next.config.js` σας:
 
       ```ts title="next.config.js"
       const config = {
-        serverExternalPackages: ['@entro314labs/entro-auth']
+        serverExternalPackages: ['entro-auth']
       };
       ```
     </Callout>
@@ -241,9 +241,9 @@ description: Συχνές ερωτήσεις για το Entro Auth.
     Εκτελέστε ξανά τις εντολές διάγνωσης για να επιβεβαιώσετε ότι υπάρχει μόνο μία έκδοση από κάθε πακέτο:
 
     ```bash
-    pnpm why @entro314labs/entro-auth-core
-    pnpm why @entro314labs/entro-auth
-    pnpm why @entro314labs/entro-auth-call
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
+    pnpm why @entro-auth/call
     ```
 
     Θα πρέπει να βλέπετε μόνο μία έκδοση για κάθε πακέτο.

@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-cloudflare",
+  "name": "@entro-auth/cloudflare",
   "version": "1.8.0",
   "description": "Entro Auth on Cloudflare Workers: one auth instance per request, and the client address Cloudflare reports",
   "keywords": [
@@ -43,13 +43,13 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth": "workspace:*",
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^"
+    "@entro-auth/core": "workspace:^"
   },
   "engines": {
     "node": ">=24.7.0"

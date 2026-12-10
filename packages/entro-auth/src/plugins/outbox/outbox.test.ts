@@ -1,4 +1,4 @@
-import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
+import { runWithTransaction } from "@entro-auth/core/context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../../auth/full";
 import { getTestInstance } from "../../test-utils/test-instance";

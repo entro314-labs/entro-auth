@@ -1,6 +1,6 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
+import type { EntroFetch } from "@entro-auth/fetch";
 import { atom } from "nanostores";
 import { useAuthQuery } from "../../client";
 import { matchesSessionSignal } from "../../client/config";

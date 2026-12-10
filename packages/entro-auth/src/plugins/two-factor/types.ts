@@ -1,7 +1,4 @@
-import type {
-	EntroAuthPlugin,
-	LiteralString,
-} from "@entro314labs/entro-auth-core";
+import type { EntroAuthPlugin, LiteralString } from "@entro-auth/core";
 import type { InferOptionSchema, User } from "../../types";
 import type { BackupCodeOptions } from "./backup-codes";
 import type { OTPOptions } from "./otp";

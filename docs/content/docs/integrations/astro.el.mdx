@@ -41,35 +41,35 @@ export const ALL: APIRoute = async (ctx) => {
 >
   <Tab value="vanilla">
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     export const authClient =  createAuthClient()
     ```
   </Tab>
 
   <Tab value="react" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    import { createAuthClient } from "entro-auth/react"
     export const authClient =  createAuthClient()
     ```
   </Tab>
 
   <Tab value="vue" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/vue"
+    import { createAuthClient } from "entro-auth/vue"
     export const authClient =  createAuthClient()
     ```
   </Tab>
 
   <Tab value="svelte" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/svelte"
+    import { createAuthClient } from "entro-auth/svelte"
     export const authClient =  createAuthClient()
     ```
   </Tab>
 
   <Tab value="solid" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/solid"
+    import { createAuthClient } from "entro-auth/solid"
     export const authClient =  createAuthClient()
     ```
   </Tab>
@@ -88,8 +88,8 @@ export const ALL: APIRoute = async (ctx) => {
 declare namespace App {
     // Note: 'import {} from ""' syntax does not work in .d.ts files.
     interface Locals {
-        user: import("@entro314labs/entro-auth").User | null;
-        session: import("@entro314labs/entro-auth").Session | null;
+        user: import("entro-auth").User | null;
+        session: import("entro-auth").Session | null;
     }
 }
 ```

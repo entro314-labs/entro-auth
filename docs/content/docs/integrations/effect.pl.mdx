@@ -58,7 +58,7 @@ Layer.launch(server).pipe(NodeRuntime.runMain);
 Jeśli twój frontend działa pod innym originem, zezwól na niego zarówno w middleware CORS serwera Effect, jak i w `trustedOrigins` w Entro Auth. Middleware działa na każdej trasie, więc wpisz tylko te originy, które potrzebują dostępu do plików cookie.
 
 ```ts title="src/auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   trustedOrigins: ["http://localhost:5173"], // [!code highlight]

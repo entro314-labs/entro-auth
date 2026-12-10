@@ -1,6 +1,6 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import {
 	afterEach,
 	beforeEach,

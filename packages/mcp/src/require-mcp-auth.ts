@@ -1,16 +1,13 @@
-import type { AuthContext, Awaitable } from "@entro314labs/entro-auth-core";
-import { getIssuer } from "@entro314labs/entro-auth-oauth-provider";
+import type { AuthContext, Awaitable } from "@entro-auth/core";
+import { getIssuer } from "@entro-auth/oauth-provider";
 import {
 	getAcceptedIssuers,
 	getLocalIntrospection,
 	getLocalJwksSource,
-} from "@entro314labs/entro-auth-oauth-provider/internal";
-import type {
-	DpopReplayAuthContext,
-	DpopReplayStore,
-} from "@entro314labs/entro-auth/oauth2";
-import { createDpopReplayStore } from "@entro314labs/entro-auth/oauth2";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth/types";
+} from "@entro-auth/oauth-provider/internal";
+import type { DpopReplayAuthContext, DpopReplayStore } from "entro-auth/oauth2";
+import { createDpopReplayStore } from "entro-auth/oauth2";
+import type { EntroAuthOptions } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { createProtectedRequestHandler, validateMcpResource } from "./handler";
 

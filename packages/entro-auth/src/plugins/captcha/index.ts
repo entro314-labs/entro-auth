@@ -1,10 +1,7 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	HIDE_METADATA,
-} from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint, HIDE_METADATA } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
+import { getIP } from "@entro-auth/core/utils/ip";
 import * as z from "zod";
 import { middlewareResponse } from "../../utils/middleware-response";
 import { wildcardMatch } from "../../utils/wildcard";
@@ -19,7 +16,7 @@ import {
 import { CAPTCHA_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
 import type { CaptchaOptions } from "./types";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		captcha: {
 			creator: typeof captcha;

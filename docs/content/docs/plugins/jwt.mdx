@@ -23,8 +23,8 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { jwt } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { jwt } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -42,13 +42,13 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -60,8 +60,8 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the client plugin to your auth client
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { jwtClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { jwtClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -102,8 +102,8 @@ This is the recommended approach for client applications that need JWT tokens fo
 An application that sends the token with every request to its own API should not ask for one each time. `getJwt` keeps the token until shortly before it runs out (`renewBefore`, 30 seconds by default), and calls made together share one request:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { jwtClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [jwtClient({ renewBefore: 30 })],
@@ -334,8 +334,8 @@ When you use the [OAuth Provider](/docs/plugins/oauth-provider) or [MCP](/docs/p
 Session JWTs are signed with the same keys as OAuth access tokens, and by default they carry the auth server's URL as both `iss` and `aud`. A resource server that checks only signature, issuer, and audience can therefore accept a signed-in user's session JWT as an access token, without any client, consent, or scope. Disabling both paths removes that token from the browser. Resource servers should also reject tokens that are not OAuth access tokens; see [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 entroAuth({
   disabledPaths: [
@@ -347,7 +347,7 @@ entroAuth({
 })
 ```
 
-The OAuth provider requires both `typ: "at+jwt"` and the `azp` claim on JWT access tokens. This also applies when `requireMcpAuth` or `oauthProviderResourceClient(auth)` checks tokens against the provider in the same process, and both require `typ: "at+jwt"` when they verify by signature. A resource server that calls `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2` directly should pass `typ: "at+jwt"` in its verification options. See [JWT or opaque tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+The OAuth provider requires both `typ: "at+jwt"` and the `azp` claim on JWT access tokens. This also applies when `requireMcpAuth` or `oauthProviderResourceClient(auth)` checks tokens against the provider in the same process, and both require `typ: "at+jwt"` when they verify by signature. A resource server that calls `verifyAccessTokenRequest` from `entro-auth/oauth2` directly should pass `typ: "at+jwt"` in its verification options. See [JWT or opaque tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
 
 ### Remote JWKS Url
 
@@ -393,8 +393,8 @@ jwt({
 When using a custom `jwksPath` on the server, you **MUST** configure the client with the same path:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { jwtClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [

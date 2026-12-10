@@ -20,7 +20,7 @@ The [Cloudflare guide](/docs/guides/cloudflare) has the details and code for eac
     ### Choose how the instance meets the database
 
     * **A driver that queries over HTTP** holds no socket, so one auth instance at module scope works.
-    * **A driver that keeps a connection** (`postgres`, a `pg` or `mysql2` pool, also through Hyperdrive) needs one connection and one instance per request. `perRequest` from `@entro314labs/entro-auth-cloudflare` opens the connection, builds the instance on it, runs the work and closes it. See [Database Connections](/docs/guides/cloudflare#database-connections).
+    * **A driver that keeps a connection** (`postgres`, a `pg` or `mysql2` pool, also through Hyperdrive) needs one connection and one instance per request. `perRequest` from `@entro-auth/cloudflare` opens the connection, builds the instance on it, runs the work and closes it. See [Database Connections](/docs/guides/cloudflare#database-connections).
 
     `perRequest` is not tied to the CapyDB adapter. Kysely over postgres.js has run this way in a deployed Worker, with the client opened per request with `max: 1` and `prepare: false` against a pooled endpoint over TLS.
 
@@ -64,7 +64,7 @@ The [Cloudflare guide](/docs/guides/cloudflare) has the details and code for eac
 * **Workers KV cannot be the secondary storage.** It is eventually consistent, cannot expire a key sooner than 60 seconds, and has no atomic operations.
 * **The rate limit is on in production only unless `enabled` is set.** With database storage and `enabled` unset, a missing `rateLimit` table shows up only after the deploy.
 * **The cost of a connection from the edge is not measured.** A connection per request costs about seven round trips before the first query (TCP, TLS and the database login). How much that is from a Worker, with and without Hyperdrive, has not been measured.
-* **Bundle size.** Measured on `1.8.0-rc.9` with the Drizzle adapter (with `drizzle-orm` itself left out of the count): `@entro314labs/entro-auth/minimal` with no plugins was about 161 KB compressed; with email OTP, two-factor, organization and JWT about 200 KB; with the passkey plugin added about 299 KB, most of the increase from the passkey plugin's dependencies. The main entry in place of `/minimal` adds Kysely, about 186 KB minified.
+* **Bundle size.** Measured on `1.8.0-rc.9` with the Drizzle adapter (with `drizzle-orm` itself left out of the count): `entro-auth/minimal` with no plugins was about 161 KB compressed; with email OTP, two-factor, organization and JWT about 200 KB; with the passkey plugin added about 299 KB, most of the increase from the passkey plugin's dependencies. The main entry in place of `/minimal` adds Kysely, about 186 KB minified.
 
 ## Reference
 

@@ -1,15 +1,9 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 
 import * as z from "zod";
 import { hasServerSessionStore } from "../../context/store-capabilities";

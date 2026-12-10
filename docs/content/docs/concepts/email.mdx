@@ -38,7 +38,7 @@ and a `request` object as the second parameter.
 During a sign-up, Entro Auth calls `sendVerificationEmail` after the new account is saved, so a sign-up that rolls back sends no email. A request can still fail after the email is sent if the account stays saved, for example on an adapter without transactions or when a `session` `after` hook throws. If the function throws, the sign-up still succeeds and the error is logged. To reject a sign-up, use a `user.create.before` [database hook](/docs/concepts/database#database-hooks).
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -68,7 +68,7 @@ You can initiate email verification in several ways:
 To automatically send a verification email at signup, set `emailVerification.sendOnSignUp` to `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -92,7 +92,7 @@ If you enable require email verification, users must verify their email before t
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -160,7 +160,7 @@ await authClient.verifyEmail({
 To sign in the user automatically after they successfully verify their email, set the `autoSignInAfterVerification` option to `true`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 const auth = entroAuth({
     //...your other options
@@ -175,7 +175,7 @@ const auth = entroAuth({
 You can run custom code just before a user's email is marked as verified using the `beforeEmailVerification` callback. This is useful for validation, pre-checks, or preparing data before the verification is finalized.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -196,7 +196,7 @@ The `afterEmailVerification` function runs automatically when a user's email is 
 Here's how you can set it up:
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -219,7 +219,7 @@ It runs after the sign-up request's database work completes. If it throws, the e
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -240,7 +240,7 @@ Password reset allows users to reset their password if they forget it. Entro Aut
 You can enable password reset by passing a function that sends a password reset email with a link.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({

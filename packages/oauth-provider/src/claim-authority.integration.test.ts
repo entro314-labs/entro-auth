@@ -10,12 +10,12 @@
  * verification.
  */
 
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import { createAuthorizationURL } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

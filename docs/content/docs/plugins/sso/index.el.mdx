@@ -31,7 +31,7 @@ description: Συνδέστε κάθε οργανισμό με τον δικό �
     ### Εγκατάσταση του plugin \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-sso
+    @entro-auth/sso
     ```
   </Step>
 
@@ -39,8 +39,8 @@ description: Συνδέστε κάθε οργανισμό με τον δικό �
     ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { sso } from "@entro314labs/entro-auth-sso"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { sso } from "@entro-auth/sso"; // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [
@@ -58,13 +58,13 @@ description: Συνδέστε κάθε οργανισμό με τον δικό �
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ description: Συνδέστε κάθε οργανισμό με τον δικό �
     Το `ssoClient()` δέχεται τις ίδιες επιλογές `domainVerification` και `schema.ssoProvider.additionalFields` με το plugin του διακομιστή, ώστε οι τύποι του client να ταιριάζουν.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { ssoClient } from "@entro314labs/entro-auth-sso/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { ssoClient } from "@entro-auth/sso/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

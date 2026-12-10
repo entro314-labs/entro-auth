@@ -1,4 +1,4 @@
-import type { CookieCachePayload } from "@entro314labs/entro-auth-core";
+import type { CookieCachePayload } from "@entro-auth/core";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { parseCookieCachePayload } from "./cache";

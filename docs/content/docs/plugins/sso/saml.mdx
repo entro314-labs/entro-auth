@@ -83,7 +83,7 @@ On the server, call `auth.api.registerSSOProvider({ body, headers })` with the s
 To store the IdP authority yourself, for example to pin it next to the connection, derive it with the same metadata parser that SAML sign-in uses:
 
 ```ts title="saml-authority.ts"
-import { deriveSAMLIdentityProviderEntityID } from "@entro314labs/entro-auth-sso";
+import { deriveSAMLIdentityProviderEntityID } from "@entro-auth/sso";
 
 const identityProviderEntityID =
     deriveSAMLIdentityProviderEntityID(samlConfig);

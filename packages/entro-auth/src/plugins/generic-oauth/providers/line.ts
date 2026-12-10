@@ -1,5 +1,5 @@
-import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
+import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,
@@ -45,7 +45,7 @@ interface LineUserInfo {
  *
  * @example
  * ```ts
- * import { genericOAuth, line } from "@entro314labs/entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, line } from "entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

@@ -1,6 +1,6 @@
-import type { CookieOptions } from "@entro314labs/entro-auth-call";
-import { serializeCookie } from "@entro314labs/entro-auth-call";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import type { CookieOptions } from "@entro-auth/call";
+import { serializeCookie } from "@entro-auth/call";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import type { JWK } from "jose";
 import { EmbeddedJWK, importJWK, jwtVerify } from "jose";
 import { getDomain } from "tldts";

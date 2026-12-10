@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth do śledzenia leadów za pomocą linków Dub i �
 ---
 
 <Callout type="warn">
-  `@dub/better-auth` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `@dub/better-auth` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 [Dub](https://dub.co/) to nowoczesna platforma open source do zarządzania linkami dla przedsiębiorców, twórców i zespołów zajmujących się wzrostem.
@@ -41,7 +41,7 @@ Ta wtyczka pozwala śledzić leady, gdy użytkownik rejestruje się przez link D
     Dodaj wtyczkę do konfiguracji uwierzytelniania:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
     import { dubAnalytics } from "@dub/better-auth"
     import { dub } from "dub"
 
@@ -64,7 +64,7 @@ Domyślnie wtyczka śledzi zdarzenia rejestracji jako leady. Możesz to wyłącz
 
 ```ts
 import { dubAnalytics } from "@dub/better-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Dub } from "dub";
 
 const dub = new Dub();
@@ -100,7 +100,7 @@ dubAnalytics({
 Po stronie klienta użyj wtyczki `dubAnalyticsClient`.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dubAnalyticsClient } from "@dub/better-auth/client";
 
 const authClient = createAuthClient({

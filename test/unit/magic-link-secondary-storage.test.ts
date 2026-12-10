@@ -1,8 +1,8 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins";
-import { magicLink } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { magicLinkClient } from "entro-auth/client/plugins";
+import { magicLink } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 
 interface VerificationEmail {

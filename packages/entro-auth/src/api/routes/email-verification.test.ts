@@ -1,4 +1,4 @@
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import { APIError } from "@entro-auth/core/error";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
 

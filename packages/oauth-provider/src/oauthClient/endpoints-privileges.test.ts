@@ -1,7 +1,7 @@
-import { APIError } from "@entro314labs/entro-auth/api";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { APIError } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "../client";
 import { oauthProvider } from "../oauth";

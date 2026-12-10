@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { CLIENT_ASSERTION_TYPE } from "../oauth2";
 import { vercel } from "./vercel";
 

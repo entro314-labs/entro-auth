@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για το Dodo Payments
 ---
 
 <Callout type="warn">
-  Το `@dodopayments/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@dodopayments/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Dodo Payments](https://dodopayments.com) είναι μια παγκόσμια πλατφόρμα Merchant of Record που επιτρέπει σε επιχειρήσεις AI, SaaS και ψηφιακών προϊόντων να πωλούν σε περισσότερες από 150 χώρες χωρίς να ασχολούνται με φόρους, απάτες ή κανονιστική συμμόρφωση. Ένα ενιαίο API, φιλικό προς τους προγραμματιστές, τροφοδοτεί το checkout, τη χρέωση και τις εκταμιεύσεις, ώστε να μπορείτε να ξεκινήσετε παγκοσμίως μέσα σε λίγα λεπτά.
@@ -37,7 +37,7 @@ description: Plugin του Entro Auth για το Dodo Payments
     Εκτελέστε την παρακάτω εντολή στη ρίζα του project σας:
 
     ```bash
-    npm install @dodopayments/better-auth dodopayments @entro314labs/entro-auth zod
+    npm install @dodopayments/better-auth dodopayments entro-auth zod
     ```
   </Step>
 
@@ -54,7 +54,7 @@ description: Plugin του Entro Auth για το Dodo Payments
     Δημιουργήστε ή ενημερώστε το `src/lib/auth.ts`:
 
     ```typescript
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import {
       dodopayments,
       checkout,
@@ -106,7 +106,7 @@ description: Plugin του Entro Auth για το Dodo Payments
     Δημιουργήστε ή ενημερώστε το `src/lib/auth-client.ts`:
 
     ```typescript
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { dodopaymentsClient } from "@dodopayments/better-auth";
 
     export const authClient = createAuthClient({

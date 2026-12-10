@@ -3,16 +3,13 @@ import type {
 	Endpoint,
 	EndpointOptions,
 	OpenAPISchemaType,
-} from "@entro314labs/entro-auth-call";
-import type {
-	AuthContext,
-	EntroAuthOptions,
-} from "@entro314labs/entro-auth-core";
+} from "@entro-auth/call";
+import type { AuthContext, EntroAuthOptions } from "@entro-auth/core";
 import type {
 	DBFieldAttribute,
 	DBFieldAttributeConfig,
 	DBFieldType,
-} from "@entro314labs/entro-auth-core/db";
+} from "@entro-auth/core/db";
 import * as z from "zod";
 import { getEndpoints } from "../../api";
 import { getAuthTables } from "../../db";

@@ -13,7 +13,7 @@ export interface KeycloakOptions extends BaseOAuthProviderOptions {
  *
  * @example
  * ```ts
- * import { genericOAuth, keycloak } from "@entro314labs/entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, keycloak } from "entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

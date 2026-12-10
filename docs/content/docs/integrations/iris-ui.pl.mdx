@@ -4,7 +4,7 @@ title: Integracja z Iris UI
 description: Uruchom bloki Iris UI do logowania, rejestracji, konta i organizacji na kliencie Entro Auth.
 ---
 
-[Iris UI](https://irisui.dev) to rejestr komponentów: kopiujesz jego bloki do swojej aplikacji. Jego bloki uwierzytelniania przyjmują asynchroniczne handlery i nic nie wiedzą o backendzie. `@entro314labs/entro-auth-iris` to druga połowa: handlery, które wywołują klienta Entro Auth.
+[Iris UI](https://irisui.dev) to rejestr komponentów: kopiujesz jego bloki do swojej aplikacji. Jego bloki uwierzytelniania przyjmują asynchroniczne handlery i nic nie wiedzą o backendzie. `@entro-auth/iris` to druga połowa: handlery, które wywołują klienta Entro Auth.
 
 | Blok                   | Handlery                                                 | Co obejmuje                                                                                                             |
 | ---------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/log
 ```
 
 ```package-install
-@entro314labs/entro-auth-iris
+@entro-auth/iris
 ```
 
 ## Logowanie \[#sign-in]
@@ -36,7 +36,7 @@ Wymień metody, które skonfigurowałeś na serwerze. Blok oferuje te i żadne i
 ```tsx title="app/sign-in/page.tsx"
 "use client";
 
-import { signInHandlers } from "@entro314labs/entro-auth-iris";
+import { signInHandlers } from "@entro-auth/iris";
 import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { authClient } from "@/lib/auth-client";
 
@@ -103,7 +103,7 @@ Z wtyczką [`twoFactor`](/docs/plugins/2fa) i `twoFactorClient` logowanie do kon
 Logowanie, które opuszcza stronę, nie może odpowiedzieć blokowi: dotyczy to SSO i linku do logowania. Dla konta z włączonym 2FA serwer odsyła przeglądarkę na `callbackURL` z `twoFactorRedirect=true` i krokami, które konto może wykonać, bez sesji. Ta strona musi być dostępna dla niezalogowanych. `secondFactorFromRedirect` odczytuje adres i zwraca to, co zwróciłby handler:
 
 ```tsx
-import { secondFactorFromRedirect } from "@entro314labs/entro-auth-iris";
+import { secondFactorFromRedirect } from "@entro-auth/iris";
 
 const owed = secondFactorFromRedirect(window.location.href);
 // { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
@@ -132,7 +132,7 @@ Odrzucone SSO trafia na `errorCallbackURL` z powodem w `error`: `PROVIDER_NOT_LI
 ```tsx title="app/reset-password/page.tsx"
 "use client";
 
-import { resetPasswordHandlers } from "@entro314labs/entro-auth-iris";
+import { resetPasswordHandlers } from "@entro-auth/iris";
 import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
 import { authClient } from "@/lib/auth-client";
 
@@ -154,7 +154,7 @@ Link, który został już użyty lub wygasł, przychodzi bez tokenu, a blok o ty
 ```tsx title="app/sign-up/page.tsx"
 "use client";
 
-import { signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { signUpHandlers } from "@entro-auth/iris";
 import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
 import { authClient } from "@/lib/auth-client";
 
@@ -217,7 +217,7 @@ Formularz prosi o imię i adres. Wysłanie go wysyła kod logowania; wpisanie ko
 Z wtyczką [`waitlist`](/docs/plugins/waitlist) na serwerze i `waitlistClient` na kliencie rejestracja jest zamknięta dla osób bez zaproszenia. Blok `Waitlist` to strona, na którą są one zamiast tego kierowane:
 
 ```tsx
-import { waitlistHandlers } from "@entro314labs/entro-auth-iris";
+import { waitlistHandlers } from "@entro-auth/iris";
 import { Waitlist } from "@/components/iris/waitlist";
 
 <Waitlist
@@ -229,7 +229,7 @@ import { Waitlist } from "@/components/iris/waitlist";
 Link, który wysyła e-mailem twoje `sendInvitation`, prowadzi do strony, która otwiera zaproszenie i pokazuje rejestrację, zaczynając od zaproszonego adresu:
 
 ```tsx
-import { openInvitation, signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { openInvitation, signUpHandlers } from "@entro-auth/iris";
 
 const token = new URLSearchParams(location.search).get("token") ?? "";
 const { email } = await openInvitation(authClient, token); // throws for a token that no longer works
@@ -267,8 +267,8 @@ Blok rysuje dane, które dostaje, więc strona je ładuje i ładuje ponownie po 
 ```tsx title="app/account/security/page.tsx"
 "use client";
 
-import type { AccountSecurityData, AccountSecurityOptions } from "@entro314labs/entro-auth-iris";
-import { accountSecurityHandlers, loadAccountSecurity } from "@entro314labs/entro-auth-iris";
+import type { AccountSecurityData, AccountSecurityOptions } from "@entro-auth/iris";
+import { accountSecurityHandlers, loadAccountSecurity } from "@entro-auth/iris";
 import { useCallback, useEffect, useState } from "react";
 import { AccountSecurity } from "@/components/iris/blocks/account-security/account-security";
 import { authClient } from "@/lib/auth-client";
@@ -352,11 +352,11 @@ Z wtyczką [`organization`](/docs/plugins/organization) i `organizationClient` b
 ```tsx title="app/organization/members/page.tsx"
 "use client";
 
-import type { OrganizationMembersData } from "@entro314labs/entro-auth-iris";
+import type { OrganizationMembersData } from "@entro-auth/iris";
 import {
 	loadOrganizationMembers,
 	organizationMembersHandlers,
-} from "@entro314labs/entro-auth-iris";
+} from "@entro-auth/iris";
 import { useCallback, useEffect, useState } from "react";
 import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
 import { authClient } from "@/lib/auth-client";

@@ -1,8 +1,8 @@
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { isAPIError } from "@entro314labs/entro-auth/api";
-import { getConfirmationJkt } from "@entro314labs/entro-auth/oauth2";
-import type { User } from "@entro314labs/entro-auth/types";
+import type { AuthContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "entro-auth/api";
+import { getConfirmationJkt } from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";

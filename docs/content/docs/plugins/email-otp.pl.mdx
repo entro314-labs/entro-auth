@@ -15,8 +15,8 @@ Wtyczka Email OTP pozwala użytkownikowi zalogować się, zweryfikować adres e-
     Dodaj wtyczkę `emailOTP` do konfiguracji auth i zaimplementuj metodę `sendVerificationOTP()`.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { emailOTP } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { emailOTP } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -41,8 +41,8 @@ Wtyczka Email OTP pozwala użytkownikowi zalogować się, zweryfikować adres e-
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { emailOTPClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -296,7 +296,7 @@ Jeśli zamiast tego rejestracja hasłem pozostaje otwarta, konto może istnieć 
 Aby pozwolić użytkownikom zmieniać adres e-mail kodem OTP, najpierw włącz funkcję `changeEmail`, która domyślnie jest wyłączona. Ustaw `changeEmail.enabled` na `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -355,7 +355,7 @@ Dla większego bezpieczeństwa możesz wymagać, by użytkownicy potwierdzili zm
 Bez tego jedynym dowodem, że o zmianę prosi właściciel, jest sesja, więc `requestEmailChange` wymaga [świeżej sesji](/docs/concepts/session-management#session-freshness): sesja, w której zalogowano się dawniej niż `session.freshAge`, jest odrzucana z `SESSION_NOT_FRESH` (403). Z kodem z obecnego adresu o zmianę może poprosić każda aktywna sesja.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -393,8 +393,8 @@ Następnie użytkownik może podać ten kod OTP przy wywołaniu `requestEmailCha
 Aby zastąpić domyślną weryfikację adresu e-mail, przekaż w opcjach `overrideDefaultEmailVerification: true`. System będzie wtedy używał kodu OTP wysyłanego e-mailem zamiast domyślnego linku weryfikacyjnego za każdym razem, gdy zostanie uruchomiona weryfikacja adresu e-mail. Innymi słowy, użytkownik zweryfikuje swój adres kodem OTP, a nie kliknięciem w link.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -425,8 +425,8 @@ export const auth = entroAuth({
 * `expiresIn`: czas ważności kodu OTP w sekundach. Domyślnie `300` sekund.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -447,8 +447,8 @@ export const auth = entroAuth({
 * `allowedAttempts`: maksymalna liczba prób weryfikacji kodu OTP. Domyślnie `3`. Po przekroczeniu tego limitu kod OTP traci ważność i użytkownik musi poprosić o nowy.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -467,8 +467,8 @@ Po przekroczeniu maksymalnej liczby prób metody `verifyOTP`, `signIn.emailOtp`,
   * `"reuse"`: wysyła ponownie ten sam kod OTP i przedłuża jego ważność. Zapobiega to istnieniu kilku ważnych kodów naraz, gdy e-maile przychodzą z opóźnieniem. Działa tylko wtedy, gdy kod OTP da się odzyskać (`plain`, `encrypted` lub własne encrypt/decrypt). Gdy kod OTP jest hashowany, wtyczka wraca do `"rotate"`. Jeśli dozwolone próby zostały wyczerpane, zamiast ponownie używać wyczerpanego kodu generowany jest nowy.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

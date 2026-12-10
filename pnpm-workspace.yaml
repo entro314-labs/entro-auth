@@ -67,7 +67,8 @@ lockfile:
 
 minimumReleaseAge: 0
 minimumReleaseAgeExclude:
-  - '@entro314labs/entro-auth-*'
+  - entro-auth
+  - '@entro-auth/*'
 
 packageExtensions:
   # @hookform/resolvers imports Zod from its Zod adapter without declaring it.

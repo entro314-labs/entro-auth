@@ -1,11 +1,8 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
-import { deprecate } from "@entro314labs/entro-auth-core/utils/deprecate";
-import { normalizePathname } from "@entro314labs/entro-auth-core/utils/url";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { deprecate } from "@entro-auth/core/utils/deprecate";
+import { normalizePathname } from "@entro-auth/core/utils/url";
 import { matchesOriginPattern } from "../../auth/trusted-origins";
 import { getBaseURL, getOrigin } from "../../utils/url";
 

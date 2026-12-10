@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import type { LogLevel } from "@entro314labs/entro-auth-core/env";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import type { LogLevel } from "@entro-auth/core/env";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";
 

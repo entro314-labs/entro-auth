@@ -23,9 +23,9 @@ ochronę przed nadużyciami, wiadomości transakcyjne i funkcje dla firm, bez ut
 Do startu wystarczy ci jedna wtyczka:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [dash()],

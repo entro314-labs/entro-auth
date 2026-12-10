@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth dla Dodo Payments
 ---
 
 <Callout type="warn">
-  `@dodopayments/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `@dodopayments/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 [Dodo Payments](https://dodopayments.com) to globalna platforma typu Merchant of Record, która pozwala firmom AI, SaaS i cyfrowym sprzedawać w ponad 150 krajach bez zajmowania się podatkami, oszustwami i zgodnością z przepisami. Jedno przyjazne dla programistów API obsługuje płatności (checkout), rozliczenia i wypłaty, więc możesz wystartować na całym świecie w kilka minut.
@@ -37,7 +37,7 @@ description: Wtyczka Entro Auth dla Dodo Payments
     Uruchom następujące polecenie w katalogu głównym projektu:
 
     ```bash
-    npm install @dodopayments/better-auth dodopayments @entro314labs/entro-auth zod
+    npm install @dodopayments/better-auth dodopayments entro-auth zod
     ```
   </Step>
 
@@ -54,7 +54,7 @@ description: Wtyczka Entro Auth dla Dodo Payments
     Utwórz lub zaktualizuj plik `src/lib/auth.ts`:
 
     ```typescript
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import {
       dodopayments,
       checkout,
@@ -106,7 +106,7 @@ description: Wtyczka Entro Auth dla Dodo Payments
     Utwórz lub zaktualizuj plik `src/lib/auth-client.ts`:
 
     ```typescript
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { dodopaymentsClient } from "@dodopayments/better-auth";
 
     export const authClient = createAuthClient({

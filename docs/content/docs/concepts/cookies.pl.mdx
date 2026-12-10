@@ -19,7 +19,7 @@ Jeśli do rotacji używasz [wersjonowanych sekretów](/docs/reference/options#se
 Domyślnie pliki cookie Entro Auth mają format `${prefix}.${cookie_name}`. Domyślny prefiks to „entro-auth”. Możesz go zmienić, ustawiając `cookiePrefix` w obiekcie `advanced` opcji auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -43,7 +43,7 @@ Domyślnie Entro Auth używa następujących plików cookie:
 Wtyczki też mogą przechowywać dane w plikach cookie. Na przykład wtyczka uwierzytelniania dwuskładnikowego używa pliku cookie `two_factor` do przechowywania stanu uwierzytelniania dwuskładnikowego.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -74,7 +74,7 @@ Na przykład jeśli uwierzytelniasz się na `auth.example.com`, możesz chcieć 
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -103,7 +103,7 @@ Entro Auth decyduje, czy pliki cookie dostają atrybut `Secure` i prefiks nazwy 
 Aby pliki cookie były zawsze bezpieczne, ustaw `useSecureCookies` na `true` w obiekcie `advanced` opcji auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -196,7 +196,7 @@ https://api.example.com
 Następnie włącz pliki cookie między subdomenami, podając domenę:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {

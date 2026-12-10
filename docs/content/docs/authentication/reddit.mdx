@@ -25,7 +25,7 @@ description: Reddit provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -46,7 +46,7 @@ description: Reddit provider setup and usage.
     * `provider`: The provider to use. It should be set to `reddit`.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient = createAuthClient()
 
     const signIn = async () => {

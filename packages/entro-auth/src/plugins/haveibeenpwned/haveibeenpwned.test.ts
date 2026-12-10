@@ -1,4 +1,4 @@
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import { createHash } from "@entro-auth/core/utils/hash";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { admin } from "../admin/admin";

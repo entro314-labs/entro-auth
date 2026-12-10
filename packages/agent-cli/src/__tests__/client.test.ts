@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { ProviderConfig } from "@entro314labs/entro-auth-agent";
+import type { ProviderConfig } from "@entro-auth/agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getClientConfig } from "../client";
 

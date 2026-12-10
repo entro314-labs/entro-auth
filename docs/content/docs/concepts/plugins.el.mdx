@@ -15,7 +15,7 @@ description: Μάθετε πώς να χρησιμοποιείτε και να �
 Για να προσθέσετε ένα plugin στον διακομιστή, συμπεριλάβετέ το στη λίστα `plugins` της ρύθμισης ελέγχου ταυτότητας. Το plugin αρχικοποιείται με τις επιλογές που του δίνετε.
 
 ```ts title="server.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -25,10 +25,10 @@ export const auth = entroAuth({
 ```
 
 Τα client plugins προστίθενται κατά τη δημιουργία του client. Τα περισσότερα plugins χρειάζονται και plugin διακομιστή και client plugin για να λειτουργήσουν σωστά.
-Ο client ελέγχου ταυτότητας του Entro Auth στο frontend χρησιμοποιεί τη συνάρτηση `createAuthClient` που παρέχει το `@entro314labs/entro-auth/client`.
+Ο client ελέγχου ταυτότητας του Entro Auth στο frontend χρησιμοποιεί τη συνάρτηση `createAuthClient` που παρέχει το `entro-auth/client`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient({
     plugins: [
@@ -53,8 +53,8 @@ const authClient = createAuthClient({
 
 ```ts title="auth-client.ts"
 // From the client entry point: no server code comes with it.
-import { TWO_FACTOR_ERROR_CODES } from "@entro314labs/entro-auth/client/plugins";
-import { PASSKEY_ERROR_CODES } from "@entro314labs/entro-auth-passkey/client";
+import { TWO_FACTOR_ERROR_CODES } from "entro-auth/client/plugins";
+import { PASSKEY_ERROR_CODES } from "@entro-auth/passkey/client";
 
 const { error } = await authClient.twoFactor.verifyTotp({ code });
 if (error?.code === TWO_FACTOR_ERROR_CODES.INVALID_CODE.code) {
@@ -64,11 +64,11 @@ if (error?.code === TWO_FACTOR_ERROR_CODES.INVALID_CODE.code) {
 
 ```ts title="server.ts"
 // The same objects from the server entry points.
-import { ORGANIZATION_ERROR_CODES } from "@entro314labs/entro-auth/plugins/organization";
-import { SSO_ERROR_CODES } from "@entro314labs/entro-auth-sso";
+import { ORGANIZATION_ERROR_CODES } from "entro-auth/plugins/organization";
+import { SSO_ERROR_CODES } from "@entro-auth/sso";
 ```
 
-Ένα client plugin φέρει επίσης τους κωδικούς του ως `$ERROR_CODES`, και ο τύπος του `authClient.$ERROR_CODES` περιλαμβάνει τους κωδικούς κάθε client plugin που προσθέσατε, μαζί με αυτούς του πυρήνα. Ένα plugin χωρίς client plugin (generic OAuth, Have I Been Pwned) κάνει και πάλι export τους κωδικούς του από το `@entro314labs/entro-auth/client/plugins`. Τα πακέτα γλωσσών του [plugin i18n](/docs/plugins/i18n) μεταφράζουν αυτούς τους κωδικούς. Εξαίρεση αποτελούν τα `AGENT_AUTH_ERROR_CODES` του plugin agent auth: τα σφάλματά του φέρουν το πεδίο `error` του πρωτοκόλλου, με πεζά γράμματα, αντί για `code` και δεν μεταφράζονται.
+Ένα client plugin φέρει επίσης τους κωδικούς του ως `$ERROR_CODES`, και ο τύπος του `authClient.$ERROR_CODES` περιλαμβάνει τους κωδικούς κάθε client plugin που προσθέσατε, μαζί με αυτούς του πυρήνα. Ένα plugin χωρίς client plugin (generic OAuth, Have I Been Pwned) κάνει και πάλι export τους κωδικούς του από το `entro-auth/client/plugins`. Τα πακέτα γλωσσών του [plugin i18n](/docs/plugins/i18n) μεταφράζουν αυτούς τους κωδικούς. Εξαίρεση αποτελούν τα `AGENT_AUTH_ERROR_CODES` του plugin agent auth: τα σφάλματά του φέρουν το πεδίο `error` του πρωτοκόλλου, με πεζά γράμματα, αντί για `code` και δεν μεταφράζονται.
 
 Οι κωδικοί του plugin multi-session γίνονταν export ως `ERROR_CODES`. Το όνομα αυτό εξακολουθεί να λειτουργεί, αλλά είναι παρωχημένο (deprecated): κάντε import το `MULTI_SESSION_ERROR_CODES`.
 
@@ -99,7 +99,7 @@ import { SSO_ERROR_CODES } from "@entro314labs/entro-auth-sso";
 Το plugin διακομιστή και το client plugin μπορούν να χρησιμοποιούν το ίδιο `id`.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 export const myPlugin = () => {
     return {
@@ -117,7 +117,7 @@ export const myPlugin = () => {
 Τα επαναχρησιμοποιήσιμα plugins μπορούν να επεκτείνουν (augment) το `EntroAuthPluginRegistry`, ώστε η `getPlugin()` να επιστρέφει τον ακριβή τύπο τους. Το κλειδί στο registry πρέπει να ταιριάζει με το `id` του plugin:
 
 ```ts title="plugin.ts"
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
   interface EntroAuthPluginRegistry<AuthOptions, Options> {
     "my-plugin": {
       creator: typeof myPlugin;
@@ -129,20 +129,20 @@ declare module "@entro314labs/entro-auth-core" {
 Αυτό επηρεάζει μόνο το TypeScript. Οι χρήστες πρέπει και πάλι να προσθέσουν το plugin στη λίστα `plugins` τους, ώστε να υπάρχει κατά την εκτέλεση.
 
 <Callout type="info">
-  Αν δημοσιεύσετε το plugin ως ξεχωριστό πακέτο, δηλώστε το `@entro314labs/entro-auth-core` ως peer dependency με το ίδιο εύρος υποστηριζόμενων εκδόσεων με το `@entro314labs/entro-auth`.
+  Αν δημοσιεύσετε το plugin ως ξεχωριστό πακέτο, δηλώστε το `@entro-auth/core` ως peer dependency με το ίδιο εύρος υποστηριζόμενων εκδόσεων με το `entro-auth`.
 </Callout>
 
 ### Endpoints \[#endpoints]
 
 Για να προσθέσετε endpoints στον διακομιστή, περάστε το `endpoints`, ένα αντικείμενο με κλειδί οποιοδήποτε `string` και τιμή ένα `AuthEndpoint`.
 
-Για να δημιουργήσετε ένα Auth Endpoint, κάντε import τη `createAuthEndpoint` από το `@entro314labs/entro-auth`.
+Για να δημιουργήσετε ένα Auth Endpoint, κάντε import τη `createAuthEndpoint` από το `entro-auth`.
 
-Το Entro Auth δημιουργεί endpoints με το `@entro314labs/entro-auth-call`, ένα μικρό web framework σε TypeScript για endpoints, middleware και routers με τύπους.
+Το Entro Auth δημιουργεί endpoints με το `@entro-auth/call`, ένα μικρό web framework σε TypeScript για endpoints, middleware και routers με τύπους.
 
 ```ts title="plugin.ts"
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -160,7 +160,7 @@ const myPlugin = () => {
 }
 ```
 
-Η `createAuthEndpoint` περιτυλίγει τη `createEndpoint` του `@entro314labs/entro-auth-call`. Μέσα στο αντικείμενο `ctx` παρέχει ένα ακόμη αντικείμενο, το `context`, που σας δίνει πρόσβαση σε contexts ειδικά για το entro-auth, όπως τα `options`, `db`, `baseURL` και άλλα.
+Η `createAuthEndpoint` περιτυλίγει τη `createEndpoint` του `@entro-auth/call`. Μέσα στο αντικείμενο `ctx` παρέχει ένα ακόμη αντικείμενο, το `context`, που σας δίνει πρόσβαση σε contexts ειδικά για το entro-auth, όπως τα `options`, `db`, `baseURL` και άλλα.
 
 **Αντικείμενο context**
 
@@ -179,7 +179,7 @@ const myPlugin = () => {
 * `trustedOrigins`: Η λίστα με τις αξιόπιστες προελεύσεις (trusted origins) που ορίσατε μέσω του `options.trustedOrigins`.
 * `isTrustedOrigin`: Βοηθητική συνάρτηση που σας επιτρέπει να ελέγχετε γρήγορα αν ένα URL ή μια διαδρομή είναι αξιόπιστα, με βάση τις ρυθμίσεις των αξιόπιστων προελεύσεων.
 
-Για άλλες ιδιότητες, δείτε το πακέτο <Link href="https://github.com/entro314-labs/entro-auth/tree/main/packages/call">`@entro314labs/entro-auth-call`</Link> και τον <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">πηγαίο κώδικα</Link>.
+Για άλλες ιδιότητες, δείτε το πακέτο <Link href="https://github.com/entro314-labs/entro-auth/tree/main/packages/call">`@entro-auth/call`</Link> και τον <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">πηγαίο κώδικα</Link>.
 
 **Κανόνες για τα endpoints**
 
@@ -195,7 +195,7 @@ const myPlugin = () => {
 Μπορείτε να ορίσετε ένα σχήμα βάσης δεδομένων για το plugin σας περνώντας ένα αντικείμενο `schema`. Το αντικείμενο αυτό έχει ως κλειδί το όνομα του πίνακα και ως τιμή τον ορισμό του σχήματος.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -229,7 +229,7 @@ const myPlugin = () => {
 Για ευρετήρια (indexes) που καλύπτουν πολλά πεδία, προσθέστε τη λίστα `indexes` στον πίνακα. Τα πεδία ενός ευρετηρίου χρησιμοποιούν τα λογικά κλειδιά πεδίων του `fields`, ακόμη κι όταν ένα πεδίο έχει προσαρμοσμένο όνομα στήλης στη βάση δεδομένων.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const directoryPlugin = {
   id: "directory",
@@ -269,7 +269,7 @@ const directoryPlugin = {
 `disableMigration`: αν ο πίνακας πρέπει να εξαιρεθεί από τα migrations. (προεπιλογή: `false`)
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = (opts: PluginOptions) => {
     return {
@@ -291,7 +291,7 @@ const myPlugin = (opts: PluginOptions) => {
 Αν προσθέσετε επιπλέον πεδία στον πίνακα `user` ή `session`, οι τύποι συμπεραίνονται αυτόματα στις κλήσεις `getSession` και `signUpEmail`.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -320,7 +320,7 @@ const myPlugin = () => {
 Τα hooks εκτελούν κώδικα πριν ή μετά από μια ενέργεια, είτε αυτή ξεκινά από τον client είτε εκτελείται απευθείας στον διακομιστή. Μπορείτε να προσθέσετε hooks στον διακομιστή περνώντας ένα αντικείμενο `hooks` με τις ιδιότητες `before` και `after`.
 
 ```ts title="plugin.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -355,7 +355,7 @@ const myPlugin = () => {
 Ένα before hook που κάνει throw τερματίζει το αίτημα εκεί: το endpoint δεν εκτελείται, ούτε τα after hooks. Ένα after hook που πρέπει να βλέπει κι ένα τέτοιο σφάλμα, για να το μεταφράσει ή να το καταγράψει, τυλίγεται στο `alsoOnRefusal`. Τότε εκτελείται με το σφάλμα ως `ctx.context.returned`, και ένα σφάλμα που κάνει throw το ίδιο στέλνεται ως απάντηση στη θέση της άρνησης. Σε εκείνο το σημείο δεν υπάρχει ούτε συνεδρία ούτε απόκριση.
 
 ```ts title="plugin.ts"
-import { alsoOnRefusal, createAuthMiddleware, isAPIError } from "@entro314labs/entro-auth/api";
+import { alsoOnRefusal, createAuthMiddleware, isAPIError } from "entro-auth/api";
 
 after: [
     alsoOnRefusal({
@@ -373,13 +373,13 @@ after: [
 
 Μπορείτε να προσθέσετε middleware στον διακομιστή περνώντας τη λίστα `middlewares`. Η λίστα περιέχει αντικείμενα middleware, καθένα με τις ιδιότητες `path` και `middleware`. Σε αντίθεση με τα hooks, τα middleware εκτελούνται μόνο σε αιτήματα `api` από τον client. Αν το endpoint κληθεί απευθείας, το middleware δεν εκτελείται.
 
-Το `path` μπορεί να είναι string ή path matcher και χρησιμοποιεί το ίδιο σύστημα αντιστοίχισης διαδρομών με το `@entro314labs/entro-auth-call`.
+Το `path` μπορεί να είναι string ή path matcher και χρησιμοποιεί το ίδιο σύστημα αντιστοίχισης διαδρομών με το `@entro-auth/call`.
 
 Αν κάνετε throw ένα `APIError` από το middleware ή επιστρέψετε ένα αντικείμενο `Response`, το αίτημα σταματά και η απόκριση στέλνεται στον client.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -411,7 +411,7 @@ const myPlugin = () => {
 * **Τροποποίηση του αιτήματος**: Μπορείτε επίσης να επιστρέψετε ένα τροποποιημένο αντικείμενο `request` για να αλλάξετε το αίτημα πριν σταλεί.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return  {
@@ -433,7 +433,7 @@ const myPlugin = () => {
 * **Κανονική συνέχεια**: Αν δεν επιστρέψετε τίποτα, η απόκριση στέλνεται ως έχει.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -452,7 +452,7 @@ const myPlugin = () => {
 Αν κάνει throw, τα hooks των άλλων plugins εκτελούνται κανονικά και στη συνέχεια το αίτημα επιστρέφει το πρώτο σφάλμα. Η επαναφορά έχει ήδη εφαρμοστεί. Μια επαναφορά που αποτυγχάνει πριν αποθηκευτεί ο κωδικός πρόσβασης δεν την καλεί.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -481,7 +481,7 @@ const myPlugin = () => {
 Αν η συνάρτηση κάνει throw, η αναζήτηση αποτυγχάνει: το `/get-session` απαντά με σφάλμα και τα endpoints που απαιτούν συνεδρία απορρίπτουν το αίτημα.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 // Sessions created before this moment are treated as signed out.
 const cutoff = new Date("2026-11-01T00:00:00Z");
@@ -502,14 +502,14 @@ const myPlugin = () => {
 * Δεν εκτελείται για συνεδρία που ένα plugin τοποθετεί το ίδιο στο `ctx.context.session`.
 * Οι `getSessionCookie` και `getCookieCache` μόνο διαβάζουν cookies και δεν την εκτελούν. Χρησιμοποιήστε την `auth.api.getSession` όταν το αποτέλεσμα πρέπει να περάσει τον έλεγχο κάθε plugin.
 
-Όταν το plugin σας εκδίδει cookies για μια συνεδρία που αναζήτησε το ίδιο, καλέστε πρώτα την `isSessionAccepted(ctx, { session, user })` από το `@entro314labs/entro-auth/api`, ώστε τα άλλα plugins να μπορούν να την απορρίψουν.
+Όταν το plugin σας εκδίδει cookies για μια συνεδρία που αναζήτησε το ίδιο, καλέστε πρώτα την `isSessionAccepted(ctx, { session, user })` από το `entro-auth/api`, ώστε τα άλλα plugins να μπορούν να την απορρίψουν.
 
 ### Όριο αιτημάτων \[#rate-limit]
 
 Μπορείτε να ορίσετε προσαρμοσμένους κανόνες ορίου αιτημάτων (rate limit) για το plugin σας περνώντας τη λίστα `rateLimit`. Η λίστα περιέχει αντικείμενα rate limit.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -533,8 +533,8 @@ const myPlugin = () => {
 Έτσι τα προσαρμοσμένα endpoints σας τηρούν τις ίδιες ρυθμίσεις ασφαλείας με τα ενσωματωμένα endpoints του Entro Auth.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthEndpoint, APIError } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, APIError } from "entro-auth/api";
 import * as z from "zod"
 
 const myPlugin = () => {
@@ -577,8 +577,8 @@ const myPlugin = () => {
 Σας επιτρέπει να πάρετε τα δεδομένα συνεδρίας του client περνώντας το `context` του auth middleware.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthMiddleware, getSessionFromCtx } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 
 const myPlugin = {
     id: "my-plugin",
@@ -605,8 +605,8 @@ const myPlugin = {
 Ένα middleware που ελέγχει αν ο client έχει έγκυρη συνεδρία. Αν έχει, προσθέτει τα δεδομένα της συνεδρίας στο αντικείμενο context.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -631,13 +631,13 @@ const myPlugin = () => {
 Ένα middleware που φορτώνει έναν πόρο με βάση το ID του και επαληθεύει ότι ανήκει στον ταυτοποιημένο χρήστη. Χρησιμοποιήστε το μετά το `sessionMiddleware` σε endpoints που χειρίζονται μοντέλα τα οποία ανήκουν σε χρήστες.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireResourceOwnership,
     sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -671,13 +671,13 @@ const myPlugin = () => {
 Ένα middleware που επαληθεύει ότι ο ταυτοποιημένος χρήστης είναι μέλος ενός συγκεκριμένου οργανισμού και, προαιρετικά, ότι έχει έναν από ένα σύνολο επιτρεπόμενων ρόλων. Χρησιμοποιήστε το μετά το `sessionMiddleware` σε endpoints που αφορούν έναν οργανισμό.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireOrgRole,
     sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -711,14 +711,14 @@ const myPlugin = () => {
 Παράγει από το μυστικό (secret) του Entro Auth ένα κλειδί κρυπτογράφησης για έναν συγκεκριμένο σκοπό. Χρησιμοποιήστε το όταν το plugin σας κρυπτογραφεί μια τιμή που φεύγει από τον διακομιστή, όπως ένα cookie ή ένα claim σε token, ώστε ένα κρυπτογραφημένο κείμενο που δημιουργήθηκε για έναν σκοπό να μην μπορεί να αποκρυπτογραφηθεί για άλλον. Δώστε μια ετικέτα μοναδική για το plugin σας και την τιμή που κρυπτογραφεί.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import { createAuthEndpoint } from "entro-auth/api";
 import {
     deriveEncryptionKey,
     symmetricDecrypt,
     symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
+} from "entro-auth/crypto";
 
 const PURPOSE = "my-plugin:session-hint";
 
@@ -769,7 +769,7 @@ const myPlugin = () => {
 Αν τα endpoints σας πρέπει να καλούνται από τον client, θα χρειαστεί να δημιουργήσετε και ένα client plugin. Οι clients του Entro Auth μπορούν να συμπεράνουν τα endpoints από τα plugins διακομιστή. Μπορείτε επίσης να προσθέσετε επιπλέον λογική στην πλευρά του client.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 export const myPluginClient = () => {
     return {
@@ -785,7 +785,7 @@ export const myPluginClient = () => {
 Ο client συμπεραίνει το `path` ως αντικείμενο και μετατρέπει το kebab-case σε camelCase. Για παράδειγμα, το `/my-plugin/hello-world` γίνεται `myPlugin.helloWorld`.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = () => {
@@ -800,12 +800,12 @@ const myPluginClient = () => {
 
 Αν χρειάζεται να προσθέσετε επιπλέον μεθόδους ή οτιδήποτε άλλο στον client, μπορείτε να χρησιμοποιήσετε τη συνάρτηση `getActions`. Η συνάρτηση αυτή καλείται με τη συνάρτηση `fetch` του client.
 
-Το Entro Auth κάνει αιτήματα με το `@entro314labs/entro-auth-fetch`, ένα μικρό wrapper με τύπους γύρω από το `fetch`.
+Το Entro Auth κάνει αιτήματα με το `@entro-auth/fetch`, ένα μικρό wrapper με τύπους γύρω από το `fetch`.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
-import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro-auth/fetch";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -839,11 +839,11 @@ const myPluginClient = {
 
 Αυτό είναι χρήσιμο μόνο αν θέλετε να παρέχετε `hooks` όπως το `useSession`.
 
-Η `getAtoms` καλείται με τη συνάρτηση `fetch` του `@entro314labs/entro-auth-fetch` και πρέπει να επιστρέφει ένα αντικείμενο με τα atoms. Τα atoms πρέπει να δημιουργούνται με το <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. Κάθε framework τα επιλύει με το hook `useStore` που παρέχει το nanostores.
+Η `getAtoms` καλείται με τη συνάρτηση `fetch` του `@entro-auth/fetch` και πρέπει να επιστρέφει ένα αντικείμενο με τα atoms. Τα atoms πρέπει να δημιουργούνται με το <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. Κάθε framework τα επιλύει με το hook `useStore` που παρέχει το nanostores.
 
 ```ts title="client-plugin.ts"
 import { atom } from "nanostores";
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -864,7 +864,7 @@ const myPluginClient = {
 Από προεπιλογή, οι διαδρομές που συμπεραίνονται χρησιμοποιούν τη μέθοδο `GET` αν δεν απαιτούν body και `POST` αν απαιτούν. Μπορείτε να το αλλάξετε περνώντας ένα αντικείμενο `pathMethods`. Το κλειδί είναι η διαδρομή και η τιμή η μέθοδος ("POST" | "GET").
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = {
@@ -878,7 +878,7 @@ const myPluginClient = {
 
 ### Fetch plugins \[#fetch-plugins]
 
-Αν χρειάζεται να χρησιμοποιήσετε fetch plugins, μπορείτε να τα περάσετε στη λίστα `fetchPlugins`. Ο τύπος ενός fetch plugin είναι το `EntroFetchPlugin` από το `@entro314labs/entro-auth-fetch`: έχει ένα `id` και μπορεί να ορίζει `hooks` (`onRequest`, `onResponse`, `onSuccess`, `onError`) και μια συνάρτηση `init` που ξαναγράφει το URL και τις επιλογές πριν από το αίτημα.
+Αν χρειάζεται να χρησιμοποιήσετε fetch plugins, μπορείτε να τα περάσετε στη λίστα `fetchPlugins`. Ο τύπος ενός fetch plugin είναι το `EntroFetchPlugin` από το `@entro-auth/fetch`: έχει ένα `id` και μπορεί να ορίζει `hooks` (`onRequest`, `onResponse`, `onSuccess`, `onError`) και μια συνάρτηση `init` που ξαναγράφει το URL και τις επιλογές πριν από το αίτημα.
 
 ### Listeners των atoms \[#atom-listeners]
 

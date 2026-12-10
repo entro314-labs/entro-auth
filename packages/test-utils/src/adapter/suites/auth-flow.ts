@@ -1,5 +1,5 @@
-import type { Session, User } from "@entro314labs/entro-auth-core/db";
-import { setCookieToHeader } from "@entro314labs/entro-auth/cookies";
+import type { Session, User } from "@entro-auth/core/db";
+import { setCookieToHeader } from "entro-auth/cookies";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 

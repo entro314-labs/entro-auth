@@ -20,8 +20,8 @@ Przy otwartej rejestracji z hasłem konto może istnieć pod adresem, którego w
     ### Skonfiguruj serwer \[#configure-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { emailOTP } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       emailAndPassword: {
@@ -77,7 +77,7 @@ Z [wtyczką Waitlist](/docs/plugins/waitlist) konto mogą utworzyć tylko zapros
 [Wtyczka Captcha](/docs/plugins/captcha) domyślnie chroni rejestrację z hasłem, logowanie hasłem i resetowanie hasła, ale żadnego z endpointów kodów. Wymień je w `endpoints`, co zastępuje wartości domyślne:
 
 ```ts title="auth.ts"
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { captcha } from "entro-auth/plugins";
 
 captcha({
   provider: "cloudflare-turnstile",

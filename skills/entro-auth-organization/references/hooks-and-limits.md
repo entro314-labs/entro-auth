@@ -4,11 +4,11 @@ Sources: `packages/entro-auth/src/plugins/organization/types.ts` (`OrganizationO
 
 ## organizationHooks
 
-Pass them as `organization({ organizationHooks: { ... } })`. Throwing in a `before` hook stops the operation. Throw `APIError` from `@entro314labs/entro-auth/api` to choose the status and message:
+Pass them as `organization({ organizationHooks: { ... } })`. Throwing in a `before` hook stops the operation. Throw `APIError` from `entro-auth/api` to choose the status and message:
 
 ```ts
-import { APIError } from "@entro314labs/entro-auth/api";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { APIError } from "entro-auth/api";
+import { organization } from "entro-auth/plugins";
 
 organization({
   organizationHooks: {
@@ -94,8 +94,8 @@ organization({
 Additional fields are accepted and returned by the matching endpoints (for example `create` accepts `plan`). On the client, infer them:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { inferOrgAdditionalFields, organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { inferOrgAdditionalFields, organizationClient } from "entro-auth/client/plugins";
 import type { auth } from "./auth";
 
 export const authClient = createAuthClient({

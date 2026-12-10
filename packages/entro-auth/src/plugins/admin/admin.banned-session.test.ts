@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import { describe, expect, it } from "vitest";
 import { sessionMiddleware } from "../../api";
 import { setCookieCache } from "../../cookies";

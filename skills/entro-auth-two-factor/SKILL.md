@@ -1,33 +1,33 @@
 ---
 name: entro-auth-two-factor
-description: Add, configure and debug two-factor authentication in an app that uses Entro Auth (@entro314labs/entro-auth). Covers the twoFactor plugin, authenticator-app (TOTP) and sent-code (OTP) setup, backup codes, trusted devices, the second sign-in step on web and Expo, provider sign-in on accounts with two-factor on (PROVIDER_NOT_LINKED), step-up with fresh sessions, and account lockout. Use when the user mentions 2FA, MFA, TOTP, authenticator apps, backup codes, twoFactorRedirect, or a second sign-in step with Entro Auth.
+description: Add, configure and debug two-factor authentication in an app that uses Entro Auth (entro-auth). Covers the twoFactor plugin, authenticator-app (TOTP) and sent-code (OTP) setup, backup codes, trusted devices, the second sign-in step on web and Expo, provider sign-in on accounts with two-factor on (PROVIDER_NOT_LINKED), step-up with fresh sessions, and account lockout. Use when the user mentions 2FA, MFA, TOTP, authenticator apps, backup codes, twoFactorRedirect, or a second sign-in step with Entro Auth.
 ---
 
 # Entro Auth: two-factor authentication
 
-Source of truth: `docs/content/docs/plugins/2fa.mdx` and the plugin at `packages/entro-auth/src/plugins/two-factor/` in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`. They match the installed version; this skill describes `1.8`.
+Source of truth: `docs/content/docs/plugins/2fa.mdx` and the plugin at `packages/entro-auth/src/plugins/two-factor/` in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/entro-auth`. They match the installed version; this skill describes `1.8`.
 
 ## Setup
 
 1. Server plugin. Set `appName` (or `issuer`), because authenticator apps show it:
    ```ts
-   import { entroAuth } from "@entro314labs/entro-auth";
-   import { twoFactor } from "@entro314labs/entro-auth/plugins";
+   import { entroAuth } from "entro-auth";
+   import { twoFactor } from "entro-auth/plugins";
 
    export const auth = entroAuth({
      appName: "My App",
      plugins: [twoFactor()],
    });
    ```
-2. Schema. Run `npx @entro314labs/entro-auth-cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others) **before deploying**. The plugin adds:
+2. Schema. Run `npx @entro-auth/cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others) **before deploying**. The plugin adds:
    - `user.twoFactorEnabled` and `user.twoFactorClaim`;
    - a `twoFactor` table, with `userId` unique (index `twoFactor_userId_unique`).
 
    The migration fails if an account already holds two rows. Delete the extras first.
 3. Client plugin:
    ```ts
-   import { createAuthClient } from "@entro314labs/entro-auth/client";
-   import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+   import { createAuthClient } from "entro-auth/client";
+   import { twoFactorClient } from "entro-auth/client/plugins";
 
    export const authClient = createAuthClient({
      plugins: [twoFactorClient({ onTwoFactorRedirect({ twoFactorMethods }) { /* show the step */ } })],
@@ -91,4 +91,4 @@ Source of truth: `docs/content/docs/plugins/2fa.mdx` and the plugin at `packages
 - Calling `enable` again to show backup codes. Once two-factor is on, `enable` returns no `backupCodes`; use `generateBackupCodes`.
 
 ## Testing
-Use `getTestInstance()` from `@entro314labs/entro-auth/test` and pass `twoFactorClient()` in `clientOptions.plugins`. For a regression test, assert something only the second step produces: the session cookie, or the `user.id` returned after `verifyTotp`.
+Use `getTestInstance()` from `entro-auth/test` and pass `twoFactorClient()` in `clientOptions.plugins`. For a regression test, assert something only the second step produces: the session cookie, or the `user.id` returned after `verifyTotp`.

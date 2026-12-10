@@ -31,7 +31,7 @@ Dla stałego zestawu dostawców skonfigurowanych w kodzie użyj [Generic OAuth](
     ### Zainstaluj wtyczkę \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-sso
+    @entro-auth/sso
     ```
   </Step>
 
@@ -39,8 +39,8 @@ Dla stałego zestawu dostawców skonfigurowanych w kodzie użyj [Generic OAuth](
     ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { sso } from "@entro314labs/entro-auth-sso"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { sso } from "@entro-auth/sso"; // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [
@@ -58,13 +58,13 @@ Dla stałego zestawu dostawców skonfigurowanych w kodzie użyj [Generic OAuth](
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ Dla stałego zestawu dostawców skonfigurowanych w kodzie użyj [Generic OAuth](
     `ssoClient()` przyjmuje te same opcje `domainVerification` i `schema.ssoProvider.additionalFields` co wtyczka serwerowa, dzięki czemu typy klienta się zgadzają.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { ssoClient } from "@entro314labs/entro-auth-sso/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { ssoClient } from "@entro-auth/sso/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

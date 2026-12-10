@@ -3,14 +3,11 @@ import type {
 	EndpointContext,
 	EndpointOptions,
 	InputContext,
-} from "@entro314labs/entro-auth-call";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import type { RequestStateWeakMap } from "@entro314labs/entro-auth-core/context";
-import {
-	hasRequestState,
-	runWithRequestState,
-} from "@entro314labs/entro-auth-core/context";
-import { APIError, EntroAuthError } from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/call";
+import type { AuthContext } from "@entro-auth/core";
+import type { RequestStateWeakMap } from "@entro-auth/core/context";
+import { hasRequestState, runWithRequestState } from "@entro-auth/core/context";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
 import {
 	pickSource,
 	resolveDynamicTrustedProxyHeaders,

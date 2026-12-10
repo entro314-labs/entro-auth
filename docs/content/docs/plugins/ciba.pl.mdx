@@ -17,7 +17,7 @@ Używaj go, gdy klient wie już, w czyim imieniu działa, ale nie może pokazać
 
 Jeśli klient może pokazać kod lub kod QR osobie, która przed nim stoi, użyj zamiast tego [grantu autoryzacji urządzenia (device authorization grant)](./device-authorization).
 
-Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) i wymaga `oauthProvider()` oraz `jwt()`. Obsługuje tryby dostarczania CIBA poll i ping.
+Wtyczka rozszerza [`@entro-auth/oauth-provider`](./oauth-provider) i wymaga `oauthProvider()` oraz `jwt()`. Obsługuje tryby dostarczania CIBA poll i ping.
 
 ## Jak działa przepływ \[#how-the-flow-works]
 
@@ -33,7 +33,7 @@ Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) 
     ### Zainstaluj wtyczkę \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-ciba
+    @entro-auth/ciba
     ```
   </Step>
 
@@ -43,10 +43,10 @@ Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) 
     Dodaj `ciba()` po `oauthProvider()` i `jwt()`. `sendNotification` wysyła użytkownikowi link, a `resultPage` to strona, na którą trafia po podjęciu decyzji. Wyłącz trasę `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`, jak opisuje [tryb OAuth Provider](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
-    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-    import { ciba } from "@entro314labs/entro-auth-ciba"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider";
+    import { ciba } from "@entro-auth/ciba"; // [!code highlight]
 
     export const auth = entroAuth({
       disabledPaths: ["/token"],
@@ -76,7 +76,7 @@ Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) 
   <Step>
     ### Przeprowadź migrację bazy danych \[#migrate-the-database]
 
-    Wtyczka dodaje model `cibaRequest`. Uruchom `npx @entro314labs/entro-auth-cli@latest migrate` z wbudowanym adapterem Kysely albo uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj schemat za pomocą swojego ORM-a.
+    Wtyczka dodaje model `cibaRequest`. Uruchom `npx @entro-auth/cli@latest migrate` z wbudowanym adapterem Kysely albo uruchom `npx @entro-auth/cli@latest generate` i zastosuj schemat za pomocą swojego ORM-a.
   </Step>
 
   <Step>
@@ -108,7 +108,7 @@ Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) 
 Klient CIBA jest rejestrowany dla typu grantu CIBA i deklaruje swój `backchannel_token_delivery_mode` (CIBA §4), a w trybie ping także `backchannel_client_notification_endpoint`. Rejestracja dynamiczna i dokumenty Client ID Metadata Document przyjmują oba jako pola najwyższego poziomu, a klienty tworzone przez administratora umieszczają je w `metadata`. Rejestracja odrzuca z błędem `invalid_client_metadata` tryb, którego nie ma w `deliveryModes`, oraz endpoint ping, który nie jest bezwzględnym adresem `https` na publicznym hoście. Rejestracja sprawdza nazwę hosta w takiej postaci, w jakiej ją zapisano. Serwer sprawdza endpoint ponownie i rozwiązuje jego host przed każdym pingiem. Zobacz [Tryb ping](#ping-mode).
 
 ```ts title="register-client.ts"
-import { CIBA_GRANT_TYPE } from "@entro314labs/entro-auth-ciba";
+import { CIBA_GRANT_TYPE } from "@entro-auth/ciba";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers, // an authenticated admin session

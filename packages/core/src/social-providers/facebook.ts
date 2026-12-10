@@ -1,4 +1,4 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";

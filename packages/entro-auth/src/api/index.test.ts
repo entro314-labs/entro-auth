@@ -2,8 +2,8 @@ import type {
 	AuthContext,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+} from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";
 import { createAuthEndpoint, getEndpoints } from "./index";

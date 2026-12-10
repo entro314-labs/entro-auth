@@ -1,1 +1,1 @@
-export * from "@entro314labs/entro-auth-memory-adapter";
+export * from "@entro-auth/memory-adapter";

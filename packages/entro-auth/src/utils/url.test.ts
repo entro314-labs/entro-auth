@@ -1,4 +1,4 @@
-import type { DynamicBaseURLConfig } from "@entro314labs/entro-auth-core";
+import type { DynamicBaseURLConfig } from "@entro-auth/core";
 import { describe, expect, it } from "vitest";
 import {
 	getBaseURL,

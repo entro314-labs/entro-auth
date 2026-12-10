@@ -2,12 +2,9 @@ import type {
 	Awaitable,
 	EntroAuthPlugin,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { formCsrfMiddleware, originCheck } from "../../api";
 import { setSessionCookie } from "../../cookies";
@@ -21,7 +18,7 @@ import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
 import { defaultKeyHasher } from "./utils";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"magic-link": {
 			creator: typeof magicLink;

@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για χρεώσεις και συνδρ�
 ---
 
 <Callout type="warn">
-  Το `@commet/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@commet/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Commet](https://commet.co) είναι Merchant of Record που χειρίζεται συνδρομές, χρέωση βάσει χρήσης, έλεγχο πρόσβασης σε λειτουργίες (feature gating), φόρους και πληρωμές από όλο τον κόσμο. Αυτό το plugin ενσωματώνει το Commet στο Entro Auth και συνδέει το επίπεδο ελέγχου ταυτότητας με τη χρέωση και την πρόσβαση σε λειτουργίες, μέσω ενός συνόλου sub-plugins που συνδυάζονται μεταξύ τους.
@@ -29,7 +29,7 @@ description: Plugin του Entro Auth για χρεώσεις και συνδρ�
 ## Εγκατάσταση \[#installation]
 
 ```package-install
-@entro314labs/entro-auth @commet/better-auth @commet/node
+entro-auth @commet/better-auth @commet/node
 ```
 
 ## Προετοιμασία \[#preparation]
@@ -58,7 +58,7 @@ COMMET_API_KEY=ck_...
 * Webhooks: Χειρισμός των webhooks του Commet με επαλήθευση υπογραφής
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import {
   commet,
   portal,
@@ -96,7 +96,7 @@ export const auth = entroAuth({
 Τον client του Entro Auth θα χρησιμοποιείτε για να αλληλεπιδράτε με τις λειτουργίες του Commet.
 
 ```typescript title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { commetClient } from "@commet/better-auth/client";
 
 export const authClient = createAuthClient({

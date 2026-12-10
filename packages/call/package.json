@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-call",
+  "name": "@entro-auth/call",
   "version": "1.8.0",
   "description": "The endpoint and router toolkit Entro Auth is built on: typed endpoints, middleware, cookies and a typed client",
   "keywords": [
@@ -73,7 +73,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@entro314labs/entro-auth-fetch": "workspace:*",
+    "@entro-auth/fetch": "workspace:*",
     "rou3": "^1.0.0"
   },
   "devDependencies": {

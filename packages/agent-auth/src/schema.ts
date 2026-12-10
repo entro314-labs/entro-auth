@@ -1,4 +1,4 @@
-import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 
 type ConstraintPrim = string | number | boolean;
 type ConstraintOps = {

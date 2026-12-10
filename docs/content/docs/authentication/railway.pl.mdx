@@ -28,7 +28,7 @@ description: Konfiguracja i użycie dostawcy Railway.
     Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -51,7 +51,7 @@ Aby zalogować się przez Railway, użyj funkcji `signIn.social` udostępnianej 
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `railway`.
 
 ```ts title="auth-client.ts"  
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 const signIn = async () => {
@@ -86,7 +86,7 @@ Gdy żądasz zakresów dla przestrzeni roboczych lub projektów, użytkownicy wy
 Dodatkowe zakresy możesz podać podczas konfiguracji dostawcy:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

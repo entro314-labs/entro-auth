@@ -1,4 +1,4 @@
-import { defineRequestState } from "@entro314labs/entro-auth-core/context";
+import { defineRequestState } from "@entro-auth/core/context";
 
 /**
  * State for skipping session refresh

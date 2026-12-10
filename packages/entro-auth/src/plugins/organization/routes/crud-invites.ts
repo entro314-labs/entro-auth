@@ -2,13 +2,10 @@ import type {
 	GenerateIdFn,
 	LiteralString,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { runWithTransaction } from "@entro-auth/core/context";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx } from "../../../api/routes";
 import { sensitiveSessionMiddleware } from "../../../api/routes/session";

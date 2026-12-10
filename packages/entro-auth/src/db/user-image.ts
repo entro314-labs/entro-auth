@@ -1,11 +1,8 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 
 /**
  * Why `user.imageValidator` refuses a picture, or `null` when it accepts it

@@ -15,7 +15,7 @@ To coś innego niż [wtyczka MCP](/docs/plugins/mcp), która dodaje do twojej ap
 Uruchom [CLI Entro Auth](/docs/concepts/cli) i wybierz swojego klienta:
 
 ```bash title="terminal"
-npx @entro314labs/entro-auth-cli@latest mcp
+npx @entro-auth/cli@latest mcp
 ```
 
 Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też podać bezpośrednio:
@@ -23,7 +23,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
 <Tabs items={["Cursor", "Codex", "Claude Code", "Open Code", "Manual"]}>
   <Tab value="Cursor">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --cursor
+    npx @entro-auth/cli@latest mcp --cursor
     ```
 
     To polecenie otwiera Cursor przez deeplink, dzięki czemu serwer zostaje dodany do twojej konfiguracji MCP.
@@ -35,7 +35,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
 
   <Tab value="Codex">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --codex
+    npx @entro-auth/cli@latest mcp --codex
     ```
 
     To polecenie uruchamia `codex mcp add` z adresem URL Entro Auth. Codex zapisuje serwer w swojej konfiguracji MCP, którą na tym samym komputerze współdzielą aplikacja desktopowa ChatGPT, Codex CLI i rozszerzenie Codex do IDE.
@@ -45,7 +45,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
 
   <Tab value="Claude Code">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --claude-code
+    npx @entro-auth/cli@latest mcp --claude-code
     ```
 
     To polecenie uruchamia `claude mcp add` z adresem URL Entro Auth. Jeśli to się nie uda, CLI wypisze dokładne polecenie, które możesz uruchomić samodzielnie.
@@ -53,7 +53,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
 
   <Tab value="Open Code">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --open-code
+    npx @entro-auth/cli@latest mcp --open-code
     ```
 
     To polecenie dopisuje wpis `entro-auth` do pliku `opencode.json` w bieżącym katalogu (transport zdalny, URL podany wyżej).
@@ -61,7 +61,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
 
   <Tab value="Manual">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --manual
+    npx @entro-auth/cli@latest mcp --manual
     ```
 
     Zapisuje plik `mcp.json` w bieżącym katalogu roboczym albo scala go z istniejącym, z taką zawartością:

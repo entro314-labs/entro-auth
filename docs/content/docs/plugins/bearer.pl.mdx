@@ -16,8 +16,8 @@ Wtyczka Bearer umożliwia uwierzytelnianie tokenami Bearer jako alternatywę dla
 Dodaj wtyczkę Bearer do konfiguracji uwierzytelniania:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { bearer } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { bearer } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [bearer()]
@@ -48,7 +48,7 @@ const { data } = await authClient.signIn.email({
 Możesz też skonfigurować to globalnie w kliencie auth:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 export const authClient = createAuthClient({
     fetchOptions: {
@@ -70,7 +70,7 @@ Możesz też chcieć usuwać token w zależności od kodu statusu odpowiedzi lub
 Skonfiguruj klienta auth tak, aby dołączał token Bearer do wszystkich żądań:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 export const authClient = createAuthClient({
     fetchOptions: {

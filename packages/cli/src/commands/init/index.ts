@@ -415,10 +415,7 @@ export async function initAction(opts: any) {
 
 	// Install Entro Auth
 	await (async () => {
-		const hasEntroAuth = await hasDependency(
-			packageJson,
-			"@entro314labs/entro-auth",
-		);
+		const hasEntroAuth = await hasDependency(packageJson, "entro-auth");
 		if (hasEntroAuth) return;
 		await nextStep("Install Entro Auth");
 
@@ -432,7 +429,7 @@ export async function initAction(opts: any) {
 		}
 
 		if (shouldInstallEntroAuth) {
-			depsToInstall.set("@entro314labs/entro-auth", {
+			depsToInstall.set("entro-auth", {
 				prod: true,
 			});
 		}
@@ -705,7 +702,7 @@ export async function initAction(opts: any) {
 		authConfigFilePath = absoluteFilePath;
 
 		// Generate minimal boilerplate auth config immediately
-		const boilerplateCode = `import { entroAuth } from "@entro314labs/entro-auth";
+		const boilerplateCode = `import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	// Configuration will be added here
@@ -1118,7 +1115,7 @@ export const auth = entroAuth({
 
 				await new Promise<void>((resolve, reject) => {
 					exec(
-						`npx @entro314labs/entro-auth-cli migrate --yes`,
+						`npx @entro-auth/cli migrate --yes`,
 						{ cwd },
 						(error, stdout, stderr) => {
 							if (error) {
@@ -1561,7 +1558,7 @@ export const auth = entroAuth({
 			if (isDrizzle) {
 				command = "npx drizzle-kit push";
 			} else {
-				command = "npx @entro314labs/entro-auth-cli migrate";
+				command = "npx @entro-auth/cli migrate";
 			}
 			logs.push(`  ${nextStepNum}. Run ${chalk.cyan(command)} to apply schema`);
 			nextStepNum++;

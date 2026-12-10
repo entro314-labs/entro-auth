@@ -7,30 +7,24 @@ import {
 import type { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { entroFetch } from "@entro-auth/fetch";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
+import bodyParser from "body-parser";
 import type {
 	Account,
 	DBTransactionAdapter,
 	User,
 	Verification,
-} from "@entro314labs/entro-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
-import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
-import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
-import { APIError } from "@entro314labs/entro-auth/api";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import {
-	parseSetCookieHeader,
-	setCookieToHeader,
-} from "@entro314labs/entro-auth/cookies";
-import { bearer, twoFactor } from "@entro314labs/entro-auth/plugins";
-import {
-	getHttpTestInstance,
-	getTestInstance,
-} from "@entro314labs/entro-auth/test";
-import bodyParser from "body-parser";
+} from "entro-auth";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { APIError } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { parseSetCookieHeader, setCookieToHeader } from "entro-auth/cookies";
+import { bearer, twoFactor } from "entro-auth/plugins";
+import { getHttpTestInstance, getTestInstance } from "entro-auth/test";
 import type {
 	Application as ExpressApp,
 	Request as ExpressRequest,

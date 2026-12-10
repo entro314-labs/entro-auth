@@ -1,13 +1,10 @@
-import type {
-	GenericEndpointContext,
-	StateData,
-} from "@entro314labs/entro-auth";
+import type { GenericEndpointContext, StateData } from "entro-auth";
 import {
 	APIError,
 	generateGenericState,
 	parseGenericState,
-} from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+} from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
 import type { SSOProviderReference } from "./provider-reference";
 import { SSO_PROVIDER_STATE_KEY } from "./provider-reference";
 

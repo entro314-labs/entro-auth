@@ -15,7 +15,7 @@ Wtyczka może działać po stronie serwera, po stronie klienta albo po obu stron
 Aby dodać wtyczkę na serwerze, umieść ją w tablicy `plugins` w konfiguracji auth. Wtyczka zostanie zainicjowana z przekazanymi opcjami.
 
 ```ts title="server.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -25,10 +25,10 @@ export const auth = entroAuth({
 ```
 
 Wtyczki klienckie dodajesz podczas tworzenia klienta. Większość wtyczek do poprawnego działania wymaga zarówno wtyczki serwerowej, jak i klienckiej.
-Klient auth Entro Auth na frontendzie korzysta z funkcji `createAuthClient` udostępnianej przez `@entro314labs/entro-auth/client`.
+Klient auth Entro Auth na frontendzie korzysta z funkcji `createAuthClient` udostępnianej przez `entro-auth/client`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient({
     plugins: [
@@ -53,8 +53,8 @@ Każda wtyczka, która zwraca kody błędów, eksportuje je jako `<PLUGIN>_ERROR
 
 ```ts title="auth-client.ts"
 // From the client entry point: no server code comes with it.
-import { TWO_FACTOR_ERROR_CODES } from "@entro314labs/entro-auth/client/plugins";
-import { PASSKEY_ERROR_CODES } from "@entro314labs/entro-auth-passkey/client";
+import { TWO_FACTOR_ERROR_CODES } from "entro-auth/client/plugins";
+import { PASSKEY_ERROR_CODES } from "@entro-auth/passkey/client";
 
 const { error } = await authClient.twoFactor.verifyTotp({ code });
 if (error?.code === TWO_FACTOR_ERROR_CODES.INVALID_CODE.code) {
@@ -64,11 +64,11 @@ if (error?.code === TWO_FACTOR_ERROR_CODES.INVALID_CODE.code) {
 
 ```ts title="server.ts"
 // The same objects from the server entry points.
-import { ORGANIZATION_ERROR_CODES } from "@entro314labs/entro-auth/plugins/organization";
-import { SSO_ERROR_CODES } from "@entro314labs/entro-auth-sso";
+import { ORGANIZATION_ERROR_CODES } from "entro-auth/plugins/organization";
+import { SSO_ERROR_CODES } from "@entro-auth/sso";
 ```
 
-Wtyczka kliencka zawiera też swoje kody jako `$ERROR_CODES`, a typ `authClient.$ERROR_CODES` wymienia kody wszystkich dodanych przez ciebie wtyczek klienckich razem z kodami rdzenia. Wtyczka, która nie ma wtyczki klienckiej (generic OAuth, Have I Been Pwned), i tak eksportuje swoje kody z `@entro314labs/entro-auth/client/plugins`. Pakiety językowe [wtyczki i18n](/docs/plugins/i18n) tłumaczą te kody. Wyjątkiem są `AGENT_AUTH_ERROR_CODES` wtyczki agent auth: jej błędy zawierają pisane małymi literami pole `error` z protokołu zamiast `code` i nie są tłumaczone.
+Wtyczka kliencka zawiera też swoje kody jako `$ERROR_CODES`, a typ `authClient.$ERROR_CODES` wymienia kody wszystkich dodanych przez ciebie wtyczek klienckich razem z kodami rdzenia. Wtyczka, która nie ma wtyczki klienckiej (generic OAuth, Have I Been Pwned), i tak eksportuje swoje kody z `entro-auth/client/plugins`. Pakiety językowe [wtyczki i18n](/docs/plugins/i18n) tłumaczą te kody. Wyjątkiem są `AGENT_AUTH_ERROR_CODES` wtyczki agent auth: jej błędy zawierają pisane małymi literami pole `error` z protokołu zamiast `code` i nie są tłumaczone.
 
 Kody wtyczki multi-session były eksportowane jako `ERROR_CODES`. Ta nazwa nadal działa, ale jest przestarzała: importuj `MULTI_SESSION_ERROR_CODES`.
 
@@ -99,7 +99,7 @@ Jedyną wymaganą właściwością jest `id`, czyli unikalny identyfikator wtycz
 Wtyczka serwerowa i kliencka mogą używać tego samego `id`.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 export const myPlugin = () => {
     return {
@@ -117,7 +117,7 @@ export const myPlugin = () => {
 Wtyczki wielokrotnego użytku mogą rozszerzać `EntroAuthPluginRegistry`, aby `getPlugin()` zwracało ich dokładny typ. Klucz w rejestrze musi być zgodny z `id` wtyczki:
 
 ```ts title="plugin.ts"
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
   interface EntroAuthPluginRegistry<AuthOptions, Options> {
     "my-plugin": {
       creator: typeof myPlugin;
@@ -129,20 +129,20 @@ declare module "@entro314labs/entro-auth-core" {
 Ma to wpływ tylko na TypeScript. W czasie działania użytkownicy nadal muszą dodać wtyczkę do swojej tablicy `plugins`.
 
 <Callout type="info">
-  Jeśli publikujesz wtyczkę jako osobny pakiet, zadeklaruj `@entro314labs/entro-auth-core` jako peer dependency z tym samym obsługiwanym zakresem wersji co `@entro314labs/entro-auth`.
+  Jeśli publikujesz wtyczkę jako osobny pakiet, zadeklaruj `@entro-auth/core` jako peer dependency z tym samym obsługiwanym zakresem wersji co `entro-auth`.
 </Callout>
 
 ### Endpointy \[#endpoints]
 
 Aby dodać endpointy do serwera, przekaż `endpoints`: obiekt, w którym kluczem jest dowolny `string`, a wartością `AuthEndpoint`.
 
-Aby utworzyć endpoint auth, zaimportuj `createAuthEndpoint` z `@entro314labs/entro-auth`.
+Aby utworzyć endpoint auth, zaimportuj `createAuthEndpoint` z `entro-auth`.
 
-Entro Auth tworzy endpointy za pomocą `@entro314labs/entro-auth-call`, małego frameworka webowego w TypeScripcie do typowanych endpointów, middleware i routerów.
+Entro Auth tworzy endpointy za pomocą `@entro-auth/call`, małego frameworka webowego w TypeScripcie do typowanych endpointów, middleware i routerów.
 
 ```ts title="plugin.ts"
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -160,7 +160,7 @@ const myPlugin = () => {
 }
 ```
 
-`createAuthEndpoint` opakowuje `createEndpoint` z `@entro314labs/entro-auth-call`. W obiekcie `ctx` udostępnia kolejny obiekt o nazwie `context`, który daje dostęp do kontekstów specyficznych dla entro-auth, m.in. `options`, `db`, `baseURL` i innych.
+`createAuthEndpoint` opakowuje `createEndpoint` z `@entro-auth/call`. W obiekcie `ctx` udostępnia kolejny obiekt o nazwie `context`, który daje dostęp do kontekstów specyficznych dla entro-auth, m.in. `options`, `db`, `baseURL` i innych.
 
 **Obiekt kontekstu**
 
@@ -179,7 +179,7 @@ const myPlugin = () => {
 * `trustedOrigins`: lista zaufanych źródeł podanych w `options.trustedOrigins`.
 * `isTrustedOrigin`: funkcja pomocnicza, która pozwala szybko sprawdzić, czy dany URL lub ścieżka są zaufane według konfiguracji zaufanych źródeł.
 
-Pozostałe właściwości opisują pakiet <Link href="https://github.com/entro314-labs/entro-auth/tree/main/packages/call">`@entro314labs/entro-auth-call`</Link> i <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">kod źródłowy</Link>.
+Pozostałe właściwości opisują pakiet <Link href="https://github.com/entro314-labs/entro-auth/tree/main/packages/call">`@entro-auth/call`</Link> i <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">kod źródłowy</Link>.
 
 **Zasady dla endpointów**
 
@@ -195,7 +195,7 @@ Pozostałe właściwości opisują pakiet <Link href="https://github.com/entro31
 Możesz zdefiniować schemat bazy danych dla swojej wtyczki, przekazując obiekt `schema`. Kluczem w tym obiekcie powinna być nazwa tabeli, a wartością definicja schematu.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -229,7 +229,7 @@ Kluczem jest nazwa kolumny, a wartością definicja kolumny. Definicja kolumny m
 Dla indeksów obejmujących wiele pól dodaj do tabeli tablicę `indexes`. Pola indeksu wskazujesz logicznymi kluczami pól z `fields`, nawet gdy pole ma własną nazwę kolumny w bazie danych.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const directoryPlugin = {
   id: "directory",
@@ -269,7 +269,7 @@ Każdy indeks może obejmować do 16 pól. Ustaw `unique: true`, gdy każda krot
 `disableMigration`: czy tabela ma być pominięta w migracjach. (domyślnie: `false`)
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = (opts: PluginOptions) => {
     return {
@@ -291,7 +291,7 @@ const myPlugin = (opts: PluginOptions) => {
 Jeśli dodasz dodatkowe pola do tabeli `user` lub `session`, ich typy zostaną automatycznie wywnioskowane w wywołaniach `getSession` i `signUpEmail`.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -320,7 +320,7 @@ Spowoduje to dodanie pola `age` do tabeli `user`, a wszystkie endpointy zwracaj�
 Hooki służą do uruchamiania kodu przed wykonaniem akcji lub po nim, niezależnie od tego, czy akcję wywołano z klienta, czy bezpośrednio na serwerze. Hooki dodajesz do serwera, przekazując obiekt `hooks`, który powinien zawierać właściwości `before` i `after`.
 
 ```ts title="plugin.ts"
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -355,7 +355,7 @@ const myPlugin = () => {
 Hook before, który rzuci wyjątek, kończy żądanie w tym miejscu: endpoint się nie wykonuje, podobnie jak hooki after. Hook after, który też musi zobaczyć taki błąd, aby go przetłumaczyć albo zapisać, opakuj w `alsoOnRefusal`. Wtedy działa z tym błędem w `ctx.context.returned`, a błąd, który sam rzuci, zostaje odesłany zamiast pierwotnej odmowy. Na tym etapie nie istnieje jeszcze ani sesja, ani odpowiedź.
 
 ```ts title="plugin.ts"
-import { alsoOnRefusal, createAuthMiddleware, isAPIError } from "@entro314labs/entro-auth/api";
+import { alsoOnRefusal, createAuthMiddleware, isAPIError } from "entro-auth/api";
 
 after: [
     alsoOnRefusal({
@@ -373,13 +373,13 @@ after: [
 
 Middleware dodajesz do serwera, przekazując tablicę `middlewares`. Tablica powinna zawierać obiekty middleware, każdy z właściwościami `path` i `middleware`. W przeciwieństwie do hooków middleware działa tylko przy żądaniach `api` wysyłanych z klienta. Jeśli endpoint zostanie wywołany bezpośrednio, middleware się nie uruchomi.
 
-`path` może być ciągiem znaków albo matcherem ścieżek, który korzysta z tego samego systemu dopasowywania ścieżek co `@entro314labs/entro-auth-call`.
+`path` może być ciągiem znaków albo matcherem ścieżek, który korzysta z tego samego systemu dopasowywania ścieżek co `@entro-auth/call`.
 
 Jeśli rzucisz `APIError` z middleware albo zwrócisz obiekt `Response`, żądanie zostanie zatrzymane, a odpowiedź trafi do klienta.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -411,7 +411,7 @@ Oto jak to działa:
 * **Modyfikacja żądania**: możesz też zwrócić zmodyfikowany obiekt `request`, aby zmienić żądanie, zanim zostanie wysłane.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return  {
@@ -433,7 +433,7 @@ Oto jak jej używać:
 * **Normalne działanie**: jeśli nic nie zwrócisz, odpowiedź zostanie wysłana bez zmian.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -452,7 +452,7 @@ Funkcja `onPasswordReset` działa po zresetowaniu hasła użytkownika (konta typ
 Jeśli rzuci wyjątek, hooki pozostałych wtyczek i tak się wykonają, a żądanie zwróci potem pierwszy błąd. Reset jest już wtedy przeprowadzony. Reset, który nie powiedzie się przed zapisaniem hasła, jej nie wywołuje.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -481,7 +481,7 @@ Zwróć `true`, aby zaakceptować sesję. Każdy inny wynik sprawia, że żądan
 Jeśli funkcja rzuci wyjątek, ustalenie sesji kończy się niepowodzeniem: `/get-session` odpowiada błędem, a endpointy wymagające sesji odrzucają żądanie.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 // Sessions created before this moment are treated as signed out.
 const cutoff = new Date("2026-11-01T00:00:00Z");
@@ -502,14 +502,14 @@ Funkcja działa przy każdym ustalaniu sesji. Dbaj o to, aby była szybka, i uni
 * Nie działa dla sesji, którą wtyczka sama umieszcza w `ctx.context.session`.
 * `getSessionCookie` i `getCookieCache` tylko odczytują pliki cookie i jej nie uruchamiają. Użyj `auth.api.getSession`, gdy wynik musi przejść sprawdzenie każdej wtyczki.
 
-Gdy twoja wtyczka wydaje pliki cookie dla sesji, którą sama odczytała, najpierw wywołaj `isSessionAccepted(ctx, { session, user })` z `@entro314labs/entro-auth/api`, aby inne wtyczki mogły ją odrzucić.
+Gdy twoja wtyczka wydaje pliki cookie dla sesji, którą sama odczytała, najpierw wywołaj `isSessionAccepted(ctx, { session, user })` z `entro-auth/api`, aby inne wtyczki mogły ją odrzucić.
 
 ### Limit żądań \[#rate-limit]
 
 Możesz zdefiniować własne reguły limitu żądań (rate limit) dla swojej wtyczki, przekazując tablicę `rateLimit`. Tablica powinna zawierać obiekty reguł limitu żądań.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -533,8 +533,8 @@ Jeśli budujesz własne wtyczki lub endpointy, możesz użyć metody `isTrustedO
 Dzięki temu twoje własne endpointy respektują te same ustawienia bezpieczeństwa co wbudowane endpointy Entro Auth.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthEndpoint, APIError } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, APIError } from "entro-auth/api";
 import * as z from "zod"
 
 const myPlugin = () => {
@@ -577,8 +577,8 @@ Kilka dodatkowych funkcji pomocniczych do tworzenia wtyczek serwerowych.
 Pozwala pobrać dane sesji klienta, gdy przekażesz `context` middleware auth.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthMiddleware, getSessionFromCtx } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 
 const myPlugin = {
     id: "my-plugin",
@@ -605,8 +605,8 @@ const myPlugin = {
 Middleware, które sprawdza, czy klient ma ważną sesję. Jeśli tak, dodaje dane sesji do obiektu kontekstu.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -631,13 +631,13 @@ const myPlugin = () => {
 Middleware, które wczytuje zasób po ID i sprawdza, czy jest on własnością uwierzytelnionego użytkownika. Używaj go po `sessionMiddleware` w endpointach, które operują na modelach należących do użytkownika.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireResourceOwnership,
     sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -671,13 +671,13 @@ Użyj `ownerField`, jeśli twój model przechowuje właściciela w polu o innej 
 Middleware, które sprawdza, czy uwierzytelniony użytkownik jest członkiem określonej organizacji i opcjonalnie czy ma jedną z dozwolonych ról. Używaj go po `sessionMiddleware` w endpointach działających w obrębie organizacji.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireOrgRole,
     sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -711,14 +711,14 @@ Jeśli pominiesz `allowedRoles`, akceptowany jest każdy członek organizacji. C
 Wyprowadza z sekretu Entro Auth klucz szyfrowania przeznaczony do jednego celu. Używaj go, gdy twoja wtyczka szyfruje wartość, która opuszcza serwer, np. plik cookie albo claim tokenu, tak aby szyfrogramu utworzonego do jednego celu nie dało się odszyfrować jako innego. Przekaż etykietę unikalną dla twojej wtyczki i wartość, którą szyfruje.
 
 ```ts title="plugin.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import { createAuthEndpoint } from "entro-auth/api";
 import {
     deriveEncryptionKey,
     symmetricDecrypt,
     symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
+} from "entro-auth/crypto";
 
 const PURPOSE = "my-plugin:session-hint";
 
@@ -769,7 +769,7 @@ Odszyfrowuj za pomocą `symmetricDecrypt` i klucza wyprowadzonego z tą samą et
 Jeśli twoje endpointy mają być wywoływane z klienta, musisz też utworzyć wtyczkę kliencką. Klienty Entro Auth potrafią wywnioskować endpointy z wtyczek serwerowych. Możesz też dodać własną logikę po stronie klienta.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 export const myPluginClient = () => {
     return {
@@ -785,7 +785,7 @@ Endpointy są wnioskowane z wtyczki serwerowej, gdy dodasz do wtyczki klienckiej
 Klient wnioskuje `path` jako obiekt i zamienia kebab-case na camelCase. Na przykład `/my-plugin/hello-world` staje się `myPlugin.helloWorld`.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = () => {
@@ -800,12 +800,12 @@ const myPluginClient = () => {
 
 Jeśli chcesz dodać do klienta dodatkowe metody i tym podobne, możesz użyć funkcji `getActions`. Ta funkcja jest wywoływana z funkcją `fetch` klienta.
 
-Entro Auth wysyła żądania za pomocą `@entro314labs/entro-auth-fetch`, małej typowanej nakładki na `fetch`.
+Entro Auth wysyła żądania za pomocą `@entro-auth/fetch`, małej typowanej nakładki na `fetch`.
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
-import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro-auth/fetch";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -839,11 +839,11 @@ const myPluginClient = {
 
 Przydaje się to tylko wtedy, gdy chcesz udostępnić `hooks` takie jak `useSession`.
 
-`getAtoms` jest wywoływana z funkcją `fetch` z `@entro314labs/entro-auth-fetch` i powinna zwracać obiekt z atomami. Atomy twórz za pomocą <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. Atomy zostaną rozwiązane przez hook `useStore` danego frameworka, udostępniany przez nanostores.
+`getAtoms` jest wywoływana z funkcją `fetch` z `@entro-auth/fetch` i powinna zwracać obiekt z atomami. Atomy twórz za pomocą <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. Atomy zostaną rozwiązane przez hook `useStore` danego frameworka, udostępniany przez nanostores.
 
 ```ts title="client-plugin.ts"
 import { atom } from "nanostores";
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -864,7 +864,7 @@ Przykłady poprawnego używania atomów znajdziesz we wbudowanych wtyczkach.
 Domyślnie wywnioskowane ścieżki używają metody `GET`, jeśli nie wymagają body, i `POST`, jeśli go wymagają. Możesz to zmienić, przekazując obiekt `pathMethods`. Kluczem powinna być ścieżka, a wartością metoda („POST” | „GET”).
 
 ```ts title="client-plugin.ts"
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = {
@@ -878,7 +878,7 @@ const myPluginClient = {
 
 ### Wtyczki fetch \[#fetch-plugins]
 
-Jeśli potrzebujesz wtyczek fetch, przekaż je w tablicy `fetchPlugins`. Wtyczka fetch ma typ `EntroFetchPlugin` z `@entro314labs/entro-auth-fetch`: ma `id` i może ustawiać `hooks` (`onRequest`, `onResponse`, `onSuccess`, `onError`) oraz funkcję `init`, która przepisuje URL i opcje przed wysłaniem żądania.
+Jeśli potrzebujesz wtyczek fetch, przekaż je w tablicy `fetchPlugins`. Wtyczka fetch ma typ `EntroFetchPlugin` z `@entro-auth/fetch`: ma `id` i może ustawiać `hooks` (`onRequest`, `onResponse`, `onSuccess`, `onError`) oraz funkcję `init`, która przepisuje URL i opcje przed wysłaniem żądania.
 
 ### Nasłuchiwanie atomów \[#atom-listeners]
 

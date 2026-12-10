@@ -1,6 +1,6 @@
-import { entroAuth } from "@entro314labs/entro-auth";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthPlugin } from "@entro-auth/core";
 import Database from "better-sqlite3";
+import { entroAuth } from "entro-auth";
 import prompts from "prompts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateAction } from "../src/commands/migrate";

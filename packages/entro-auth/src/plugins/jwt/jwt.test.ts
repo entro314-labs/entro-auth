@@ -2,10 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import type {
 	EntroAuthClientPlugin,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
-import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
+} from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { runWithTransaction } from "@entro-auth/core/context";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
 import type { JSONWebKeySet } from "jose";
 import {
 	createLocalJWKSet,

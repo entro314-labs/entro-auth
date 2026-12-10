@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import type { Awaitable } from "@entro314labs/entro-auth-core";
+import type { Awaitable } from "@entro-auth/core";
 import type { PackageJson } from "type-fest";
 import { hasDependency } from "../../../utils/get-package-info";
 import type { Framework } from "../configs/frameworks.config";

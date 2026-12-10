@@ -304,9 +304,7 @@ describe("Init CLI - framework utility", () => {
 				"from '@tanstack/solid-router'",
 			);
 			expect(framework?.routeHandler?.code).not.toContain("react-router");
-			expect(framework?.authClient?.importPath).toBe(
-				"@entro314labs/entro-auth/solid",
-			);
+			expect(framework?.authClient?.importPath).toBe("entro-auth/solid");
 		});
 
 		testWithTmpDir("should check frameworks in order", async ({ tmp }) => {
@@ -566,9 +564,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe(
-					"@entro314labs/entro-auth/react",
-				);
+				expect(result?.authClient?.importPath).toBe("entro-auth/react");
 			},
 		);
 
@@ -582,9 +578,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe(
-					"@entro314labs/entro-auth/react",
-				);
+				expect(result?.authClient?.importPath).toBe("entro-auth/react");
 			},
 		);
 
@@ -598,9 +592,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe(
-					"@entro314labs/entro-auth/vue",
-				);
+				expect(result?.authClient?.importPath).toBe("entro-auth/vue");
 			},
 		);
 
@@ -614,9 +606,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe(
-					"@entro314labs/entro-auth/svelte",
-				);
+				expect(result?.authClient?.importPath).toBe("entro-auth/svelte");
 			},
 		);
 
@@ -630,9 +620,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe(
-					"@entro314labs/entro-auth/solid",
-				);
+				expect(result?.authClient?.importPath).toBe("entro-auth/solid");
 			},
 		);
 

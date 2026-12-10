@@ -16,8 +16,8 @@ description: Έλεγχος ταυτότητας αιτημάτων API με Bea
 Προσθέστε το plugin Bearer στη ρύθμιση του ελέγχου ταυτότητας:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { bearer } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { bearer } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [bearer()]
@@ -48,7 +48,7 @@ const { data } = await authClient.signIn.email({
 Μπορείτε επίσης να το ρυθμίσετε καθολικά στον auth client σας:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 export const authClient = createAuthClient({
     fetchOptions: {
@@ -70,7 +70,7 @@ export const authClient = createAuthClient({
 Ρυθμίστε τον auth client ώστε να περιλαμβάνει το Bearer token σε όλα τα αιτήματα:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 export const authClient = createAuthClient({
     fetchOptions: {

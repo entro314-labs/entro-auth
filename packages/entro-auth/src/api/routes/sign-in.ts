@@ -1,16 +1,13 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import type { User } from "@entro314labs/entro-auth-core/db";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { User } from "@entro-auth/core/db";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import {
 	additionalAuthorizationParamsSchema,
 	supportsIdTokenSignIn,
 	verifyProviderIdToken,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { SocialProviderListEnum } from "@entro314labs/entro-auth-core/social-providers";
+} from "@entro-auth/core/oauth2";
+import { SocialProviderListEnum } from "@entro-auth/core/social-providers";
 import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";
 import { setSessionCookie } from "../../cookies";

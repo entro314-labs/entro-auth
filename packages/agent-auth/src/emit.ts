@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type { AgentAuthEvent, ResolvedAgentAuthOptions } from "./types";
 
 /** Emit an event via the background task runner. Never throws. */

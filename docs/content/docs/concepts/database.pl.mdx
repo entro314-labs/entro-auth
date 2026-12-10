@@ -23,7 +23,7 @@ Entro Auth zawiera narzędzie CLI do zarządzania migracjami bazy danych i gener
 CLI sprawdza twoją bazę danych i proponuje dodanie brakujących tabel albo uzupełnienie istniejących o nowe kolumny. Działa to tylko z wbudowanym adapterem Kysely. W przypadku innych adapterów możesz użyć polecenia `generate`, aby utworzyć schemat, a migrację przeprowadzić za pomocą swojego ORM-a.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
@@ -35,7 +35,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Entro Auth udostępnia też polecenie `generate`, które generuje schemat wymagany przez Entro Auth. Jeśli używasz adaptera Drizzle, to polecenie wygeneruje schemat odpowiedni dla Drizzle. Jeśli używasz wbudowanego adaptera Kysely, wygeneruje plik SQL, który możesz uruchomić bezpośrednio na swojej bazie danych.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 Więcej informacji o CLI znajdziesz w dokumentacji [CLI](/docs/concepts/cli).
@@ -48,10 +48,10 @@ Więcej informacji o CLI znajdziesz w dokumentacji [CLI](/docs/concepts/cli).
 
 ### Migracje programowe \[#programmatic-migrations]
 
-W środowiskach, w których CLI nie jest dostępne (np. Cloudflare Workers, funkcje serverless), możesz uruchamiać migracje programowo za pomocą `getMigrations` z `@entro314labs/entro-auth/db/migration`.
+W środowiskach, w których CLI nie jest dostępne (np. Cloudflare Workers, funkcje serverless), możesz uruchamiać migracje programowo za pomocą `getMigrations` z `entro-auth/db/migration`.
 
 ```typescript
-import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import { auth } from "./auth";
 
 const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
@@ -69,7 +69,7 @@ await runMigrations();
 
     ```typescript title="auth.ts"
     import { env } from "cloudflare:workers";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       database: env.DB,
@@ -80,7 +80,7 @@ await runMigrations();
     ```typescript title="src/index.ts"
     import { Hono } from "hono";
     import { auth } from "./auth";
-    import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+    import { getMigrations } from "entro-auth/db/migration";
 
     const app = new Hono();
 
@@ -122,14 +122,14 @@ await runMigrations();
 
 ## Walidacja schematu \[#schema-validation]
 
-Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych ma potrzebne tabele i kolumny. Jeśli się nie zgadzają, żądania kończą się błędem, który wyjaśnia, jak to naprawić. Aby sprawdzić to zawczasu, uruchom [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
+Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych ma potrzebne tabele i kolumny. Jeśli się nie zgadzają, żądania kończą się błędem, który wyjaśnia, jak to naprawić. Aby sprawdzić to zawczasu, uruchom [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
 W przypadku Drizzle sprawdzana jest definicja twojego schematu, więc kontrola nie może stwierdzić, czy migracje zostały zastosowane.
 
 Aby wyłączyć walidację w czasie działania, ustaw `advanced.database.validateSchema` na `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	advanced: {
@@ -161,7 +161,7 @@ interface SecondaryStorage {
 Następnie przekaż swoją implementację do funkcji `entroAuth`:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -185,7 +185,7 @@ Aby przechowywać dane pomocnicze w Redisie, zaimplementuj `SecondaryStorage` na
     ```
 
     ```typescript title="auth.ts"
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
     import { createClient } from "redis";
 
     const redis = createClient();
@@ -244,7 +244,7 @@ Aby przechowywać dane pomocnicze w Redisie, zaimplementuj `SecondaryStorage` na
 
     ```typescript title="auth.ts"
     import { Redis } from "@upstash/redis";
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
 
     const redis = Redis.fromEnv();
 
@@ -567,8 +567,8 @@ export const auth = entroAuth({
 Aby dostosować nazwy tabel i kolumn dla wtyczek, możesz użyć właściwości `schema` w konfiguracji wtyczki:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -603,7 +603,7 @@ Aby dodać własne pola, użyj właściwości `additionalFields` w obiekcie `use
 Oto przykład rozszerzenia schematu użytkownika o dodatkowe pola:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   user: {
@@ -662,7 +662,7 @@ Jeśli używasz dostawcy społecznościowego lub OAuth, `mapProfileToUser` może
 **Przykład: mapowanie profilu na użytkownika dla `firstName` i `lastName`**
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -700,7 +700,7 @@ Sposób generowania ID możesz dostosować opcją `advanced.database.generateId`
 Ustawienie `generateId` na `false` pozwala bazie danych obsługiwać całe generowanie ID (z wyjątkiem sytuacji, gdy `generateId` ma wartość `serial`, i niektórych przypadków, gdy `generateId` ma wartość `uuid`):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -718,7 +718,7 @@ export const auth = entroAuth({
 Użyj funkcji do generowania ID. Możesz zwrócić z niej `false` lub `undefined`, aby dla wybranych modeli ID wygenerowała baza danych:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -747,7 +747,7 @@ export const auth = entroAuth({
 Generuj ten sam typ ID dla wszystkich tabel:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -770,7 +770,7 @@ Gdy ta opcja jest włączona, CLI Entro Auth wygeneruje lub zmigruje schemat z p
 z powiązanymi atrybutami autoinkrementacji.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -805,7 +805,7 @@ Jeśli typ `uuid` nie jest obsługiwany, wygenerujemy dla pola `id` zwykły typ 
 Jeśli potrzebujesz różnych typów ID w różnych tabelach (np. liczbowych ID dla użytkowników i UUID w postaci ciągów znaków dla sesji/kont/weryfikacji), użyj funkcji callback `generateId`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -862,8 +862,8 @@ Możesz zdefiniować dwa rodzaje hooków:
 Hook before może też odmówić z własnym błędem. Rzuć `APIError`, a żądanie dostanie go jako odpowiedź i rekord nie zostanie zapisany. W `session.create.before` odmawia to logowania niezależnie od tego, jak dana osoba się loguje (hasło, kod, dostawca), dlatego to właściwe miejsce na regułę, za którą odpowiada twoja aplikacja, na przykład zawieszone konto:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -895,7 +895,7 @@ Hook after uruchamia się, gdy zapis już nastąpił, więc praca, która się w
 **Przykład użycia**
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -950,11 +950,11 @@ export const auth = entroAuth({
 
 #### Rzucanie błędów \[#throwing-errors]
 
-Jeśli chcesz zatrzymać dalsze wykonywanie hooka bazy danych, możesz rzucać błędy za pomocą klasy `APIError` importowanej z `@entro314labs/entro-auth/api`.
+Jeśli chcesz zatrzymać dalsze wykonywanie hooka bazy danych, możesz rzucać błędy za pomocą klasy `APIError` importowanej z `entro-auth/api`.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -983,7 +983,7 @@ export const auth = entroAuth({
 Obiekt kontekstu (`ctx`), przekazywany do hooka jako drugi argument, zawiera przydatne informacje. W hookach `update` obejmuje on bieżącą sesję (`session`), dzięki której masz dostęp do danych zalogowanego użytkownika.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -1053,7 +1053,7 @@ Entro Auth wykonuje kilka zapytań do bazy danych i łączy ich wyniki.
 Aby włączyć złączenia, zaktualizuj konfigurację auth w następujący sposób:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

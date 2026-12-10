@@ -1,13 +1,21 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { parseUserOutput } from "@entro314labs/entro-auth/db";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
+import { base64 } from "@entro-auth/core/utils/base64";
+import type {
+	AuthenticationResponseJSON,
+	AuthenticatorTransport,
+} from "@simplewebauthn/server";
+import {
+	generateAuthenticationOptions,
+	verifyAuthenticationResponse,
+} from "@simplewebauthn/server";
+import { generateRandomString } from "entro-auth/crypto";
+import { parseUserOutput } from "entro-auth/db";
 import type {
 	TwoFactorClaim,
 	TwoFactorTable,
-} from "@entro314labs/entro-auth/plugins/two-factor";
+} from "entro-auth/plugins/two-factor";
 import {
 	assertTwoFactorNotLocked,
 	BACKUP_CODES_ONLY,
@@ -19,16 +27,8 @@ import {
 	twoFactorIsOn,
 	verifyTwoFactor,
 	withTwoFactorClaim,
-} from "@entro314labs/entro-auth/plugins/two-factor";
-import type { Session } from "@entro314labs/entro-auth/types";
-import type {
-	AuthenticationResponseJSON,
-	AuthenticatorTransport,
-} from "@simplewebauthn/server";
-import {
-	generateAuthenticationOptions,
-	verifyAuthenticationResponse,
-} from "@simplewebauthn/server";
+} from "entro-auth/plugins/two-factor";
+import type { Session } from "entro-auth/types";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";

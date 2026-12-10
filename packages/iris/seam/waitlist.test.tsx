@@ -1,6 +1,6 @@
-import { waitlistClient } from "@entro314labs/entro-auth/client/plugins";
-import { waitlist } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { waitlistClient } from "entro-auth/client/plugins";
+import { waitlist } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignupForm } from "@/registry/blocks/signup-form/signup-form";
 import { Waitlist } from "@/registry/blocks/waitlist/waitlist";

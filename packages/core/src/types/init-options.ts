@@ -1,4 +1,4 @@
-import type { CookieOptions } from "@entro314labs/entro-auth-call";
+import type { CookieOptions } from "@entro-auth/call";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type {
 	Dialect,

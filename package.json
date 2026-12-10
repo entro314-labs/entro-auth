@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-root",
+  "name": "@entro-auth/root",
   "private": true,
   "repository": {
     "type": "git",

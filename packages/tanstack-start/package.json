@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-tanstack-start",
+  "name": "@entro-auth/tanstack-start",
   "version": "1.8.0",
   "description": "Entro Auth in a TanStack Start app: the auth route, and a session token for another API during server rendering and in the browser",
   "keywords": [
@@ -56,14 +56,14 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth": "workspace:*",
     "@tanstack/react-start": "^1.170.1",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth": "workspace:^",
-    "@tanstack/react-start": ">=1.132.0 <2"
+    "@tanstack/react-start": ">=1.132.0 <2",
+    "entro-auth": "workspace:^"
   },
   "engines": {
     "node": ">=24.7.0"

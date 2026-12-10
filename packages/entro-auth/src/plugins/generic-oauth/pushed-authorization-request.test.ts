@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth-core/oauth2";
+import { createPrivateKeyJwtClientAssertionGetter } from "@entro-auth/core/oauth2";
 import { decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";

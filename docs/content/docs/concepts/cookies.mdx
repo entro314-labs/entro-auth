@@ -19,7 +19,7 @@ If you use [versioned secrets](/docs/reference/options#secrets) for rotation, se
 By default, Entro Auth cookies follow the format `${prefix}.${cookie_name}`. The default prefix is "entro-auth". You can change the prefix by setting `cookiePrefix` in the `advanced` object of the auth options.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -43,7 +43,7 @@ By default, Entro Auth uses the following cookies:
 Plugins may also use cookies to store data. For example, the Two Factor Authentication plugin uses the `two_factor` cookie to store the two-factor authentication state.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -74,7 +74,7 @@ For example, if you authenticate on `auth.example.com`, you may also want to acc
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -103,7 +103,7 @@ Entro Auth decides whether cookies get the `Secure` attribute and the `__Secure-
 To make cookies always secure, set `useSecureCookies` to `true` in the `advanced` object of the auth options.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -196,7 +196,7 @@ https://api.example.com
 Then, enable cross-subdomain cookies with the domain:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {

@@ -2,11 +2,11 @@ import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
 
-vi.mock("@entro314labs/entro-auth-fetch", () => ({
+vi.mock("@entro-auth/fetch", () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import type {
 	ClientAssertionContext,
 	OAuthProvider,

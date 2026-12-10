@@ -13,7 +13,7 @@ description: Ενσωματώστε το Entro Auth στο Next.js.
 
 ```ts title="api/auth/[...all]/route.ts"
 import { auth } from "@/lib/auth";
-import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+import { toNextJsHandler } from "entro-auth/next-js";
 
 export const { GET, POST } = toNextJsHandler(auth);
 ```
@@ -25,7 +25,7 @@ export const { GET, POST } = toNextJsHandler(auth);
 Για τις διαδρομές του `pages`, πρέπει να χρησιμοποιήσετε το `toNodeHandler` αντί για το `toNextJsHandler` και να ορίσετε το `bodyParser` σε `false` στο αντικείμενο `config`. Ακολουθεί ένα παράδειγμα:
 
 ```ts title="pages/api/auth/[...all].ts"
-import { toNodeHandler } from "@entro314labs/entro-auth/node"
+import { toNodeHandler } from "entro-auth/node"
 import { auth } from "@/lib/auth"
 
 // Disallow body parsing, we will parse it manually
@@ -39,7 +39,7 @@ export default toNodeHandler(auth.handler)
 Δημιουργήστε ένα instance του client. Μπορείτε να δώσετε στο αρχείο όποιο όνομα θέλετε. Εδώ δημιουργούμε το αρχείο `auth-client.ts` μέσα στον φάκελο `lib/`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react" // make sure to import from entro-auth/react
+import { createAuthClient } from "entro-auth/react" // make sure to import from entro-auth/react
 
 export const authClient =  createAuthClient({
     //you can pass client configuration here
@@ -49,7 +49,7 @@ export const authClient =  createAuthClient({
 Αφού δημιουργήσετε τον client, μπορείτε να τον χρησιμοποιήσετε για εγγραφή, σύνδεση και άλλες ενέργειες.
 Ορισμένες από τις ενέργειες είναι reactive. Ο client χρησιμοποιεί το [nano-store](https://github.com/nanostores/nanostores) για να αποθηκεύει την κατάσταση και να αποδίδει ξανά τα components όταν η κατάσταση αλλάζει.
 
-Ο client κάνει τα αιτήματά του με το `@entro314labs/entro-auth-fetch`. Μπορείτε να περάσετε τη ρύθμιση του fetch στον client.
+Ο client κάνει τα αιτήματά του με το `@entro-auth/fetch`. Μπορείτε να περάσετε τη ρύθμιση του fetch στον client.
 
 ## RSC και Server Actions \[#rsc-and-server-actions]
 
@@ -99,8 +99,8 @@ export async function ServerComponent() {
 Για να το απλοποιήσετε, μπορείτε να χρησιμοποιήσετε το plugin `nextCookies`, το οποίο ορίζει αυτόματα τα cookies για εσάς κάθε φορά που η απόκριση περιέχει κεφαλίδα `Set-Cookie`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { nextCookies } from "@entro314labs/entro-auth/next-js";
+import { entroAuth } from "entro-auth";
+import { nextCookies } from "entro-auth/next-js";
 
 export const auth = entroAuth({
     //...your config
@@ -156,7 +156,7 @@ export const config = {
 
 ```ts title="proxy.ts"
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 
 export async function proxy(request: NextRequest) {
 	const sessionCookie = getSessionCookie(request);
@@ -224,11 +224,11 @@ export const config = {
 Αν χρειάζεστε ολόκληρο το αντικείμενο της συνεδρίας, πρέπει να το ανακτήσετε από τη διαδρομή API `/api/auth/get-session`. Επειδή το middleware του Next.js δεν υποστηρίζει την απευθείας εκτέλεση APIs του Node.js, πρέπει να κάνετε ένα αίτημα HTTP.
 
 <Callout>
-  Το παράδειγμα χρησιμοποιεί το `entroFetch` από το `@entro314labs/entro-auth-fetch`, αλλά μπορείτε να χρησιμοποιήσετε οποιαδήποτε βιβλιοθήκη fetch.
+  Το παράδειγμα χρησιμοποιεί το `entroFetch` από το `@entro-auth/fetch`, αλλά μπορείτε να χρησιμοποιήσετε οποιαδήποτε βιβλιοθήκη fetch.
 </Callout>
 
 ```ts title="middleware.ts"
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import type { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -290,7 +290,7 @@ export const config = {
 
 ```ts title="middleware.ts"
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 
 export async function middleware(request: NextRequest) {
 	const sessionCookie = getSessionCookie(request);
@@ -332,7 +332,7 @@ export const config = {
 Εναλλακτικά, μπορείτε να χρησιμοποιήσετε τη βοηθητική συνάρτηση `getCookieCache` για να λάβετε το αντικείμενο της συνεδρίας από το cookie cache.
 
 ```ts title="middleware.ts"
-import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+import { getCookieCache } from "entro-auth/cookies";
 
 export async function middleware(request: NextRequest) {
 	const session = await getCookieCache(request);

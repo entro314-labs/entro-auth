@@ -11,12 +11,12 @@ Entro Auth offers a client library compatible with popular frontend frameworks l
 If you haven't already, install entro-auth.
 
 ```package-install
-npm i @entro314labs/entro-auth
+npm i entro-auth
 ```
 
 ## Create Client Instance
 
-Import `createAuthClient` from the package for your framework (e.g., "@entro314labs/entro-auth/react" for React). Call the function to create your client. Pass the base URL of your auth server. If the auth server is running on the same domain as your client, you can skip this step.
+Import `createAuthClient` from the package for your framework (e.g., "entro-auth/react" for React). Call the function to create your client. Pass the base URL of your auth server. If the auth server is running on the same domain as your client, you can skip this step.
 
 <Callout type="info">
   If your auth server uses a different base path other than `/api/auth`, you can either pass the full URL including the path (e.g., `http://localhost:3000/custom-path/auth`), or use the `basePath` option separately.
@@ -29,7 +29,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 >
   <Tab value="vanilla">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -38,7 +38,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 
   <Tab value="react" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/react" // [!code highlight]
+    import { createAuthClient } from "entro-auth/react" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -47,7 +47,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 
   <Tab value="vue" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/vue" // [!code highlight]
+    import { createAuthClient } from "entro-auth/vue" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -56,7 +56,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 
   <Tab value="svelte" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/svelte" // [!code highlight]
+    import { createAuthClient } from "entro-auth/svelte" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -65,7 +65,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 
   <Tab value="solid" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/solid" // [!code highlight]
+    import { createAuthClient } from "entro-auth/solid" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -80,7 +80,7 @@ Once you've created your client instance, you can use the client to interact wit
 **Example: Sign In**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 await authClient.signIn.email({
@@ -99,7 +99,7 @@ In addition to the standard methods, the client provides hooks to easily access 
   <Tab value="React">
     ```tsx title="user.tsx"
     //make sure you're using the react client
-    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    import { createAuthClient } from "entro-auth/react"
     const { useSession } = createAuthClient() // [!code highlight]
 
     export function User() {
@@ -205,14 +205,14 @@ In addition to the standard methods, the client provides hooks to easily access 
 
 ### Fetch Options
 
-The client makes its requests with `@entro314labs/entro-auth-fetch`.
+The client makes its requests with `@entro-auth/fetch`.
 
-`@entro314labs/entro-auth-fetch` is a wrapper around the native fetch API that provides a more convenient way to make requests.
+`@entro-auth/fetch` is a wrapper around the native fetch API that provides a more convenient way to make requests.
 
 You can pass any default fetch options to the client by passing `fetchOptions` object to the `createAuthClient`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     fetchOptions: {
@@ -226,7 +226,7 @@ const authClient = createAuthClient({
 The auth client includes default fetch plugins that handle browser-specific behaviors like automatic redirects. For non-browser environments (e.g., React Native/Expo), you can disable these by setting `disableDefaultFetchPlugins` to `true`:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     disableDefaultFetchPlugins: true,
@@ -265,7 +265,7 @@ await authClient.signIn.email({
 You can configure how the client handles session fetching and revalidation using the `sessionOptions` option.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     sessionOptions: {
@@ -301,7 +301,7 @@ export const clientSessionOptionsType = {
 The client includes a default redirect plugin that handles authentication redirects. If you need to disable this behavior, you can set `disableDefaultFetchPlugins` to `true`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     disableDefaultFetchPlugins: true
@@ -524,8 +524,8 @@ You can extend the client with plugins to add more functionality. Plugins can ad
 **Example: Magic Link Plugin**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { magicLinkClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [

@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
+import type { AuthContext } from "@entro-auth/core";
 import {
 	createSchemaCheck,
 	registerSchemaCheck,
 	SchemaMismatchError,
 	schemaCheckFor,
-} from "@entro314labs/entro-auth-core/db/internal";
+} from "@entro-auth/core/db/internal";
 import { test as baseTest, describe, expect, vi } from "vitest";
 import { getAuth } from "../utils/get-config";
 import { check } from "./check";

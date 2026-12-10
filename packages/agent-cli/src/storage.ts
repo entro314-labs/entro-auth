@@ -7,7 +7,7 @@ import type {
 	HostIdentity,
 	ProviderConfig,
 	Storage,
-} from "@entro314labs/entro-auth-agent";
+} from "@entro-auth/agent";
 
 const DEFAULT_DIR = path.join(os.homedir(), ".agent-auth");
 

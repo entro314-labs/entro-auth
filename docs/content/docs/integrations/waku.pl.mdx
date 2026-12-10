@@ -31,10 +31,10 @@ Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. J
   <Step>
     ## Utwórz klienta \[#create-a-client]
 
-    Utwórz klienta za pomocą `@entro314labs/entro-auth/react`:
+    Utwórz klienta za pomocą `entro-auth/react`:
 
     ```ts title="src/lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    import { createAuthClient } from "entro-auth/react"
 
     export const authClient = createAuthClient()
     ```
@@ -46,9 +46,9 @@ Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. J
     Server Actions i komponenty serwerowe nie mogą ustawiać plików cookie w odpowiedzi Waku. Dodaj wtyczkę, która zbiera pliki cookie ustawiane przez Entro Auth, oraz funkcję pomocniczą `getSession()`, która je odczytuje, aby strony renderowane później w tym samym żądaniu widziały zmianę:
 
     ```ts title="src/auth.ts"
-    import { entroAuth, type EntroAuthPlugin } from "@entro314labs/entro-auth"
-    import { createAuthMiddleware } from "@entro314labs/entro-auth/api"
-    import { applySetCookies } from "@entro314labs/entro-auth/cookies"
+    import { entroAuth, type EntroAuthPlugin } from "entro-auth"
+    import { createAuthMiddleware } from "entro-auth/api"
+    import { applySetCookies } from "entro-auth/cookies"
     import { getContext } from "hono/context-storage"
 
     export const auth = entroAuth({
@@ -253,7 +253,7 @@ Aby przekierować przed renderowaniem, sprawdź w middleware plik cookie sesji. 
 
 ```ts title="src/middleware/redirect.ts"
 import type { MiddlewareHandler } from "hono"
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies"
+import { getSessionCookie } from "entro-auth/cookies"
 import {
   unstable_formatRouterRequest as formatRouterRequest,
   unstable_parseRouterRequest as parseRouterRequest,

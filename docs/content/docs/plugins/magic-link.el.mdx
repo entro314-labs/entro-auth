@@ -16,8 +16,8 @@ description: Plugin magic link
     Προσθέστε το plugin magic link στον διακομιστή σας:
 
     ```ts title="server.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { magicLink } from "@entro314labs/entro-auth/plugins";  // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { magicLink } from "entro-auth/plugins";  // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -37,8 +37,8 @@ description: Plugin magic link
     Προσθέστε το plugin magic link στον client σας:
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { magicLinkClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

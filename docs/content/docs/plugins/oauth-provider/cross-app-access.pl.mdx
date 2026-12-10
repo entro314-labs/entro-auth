@@ -25,9 +25,9 @@ Obie są domyślnie wyłączone.
 Dodaj opcję `idJag` do `oauthTokenExchange()` i wymień serwery autoryzacji, dla których wydajesz ID-JAG. Podpisują je klucze wtyczki JWT, więc wtyczka JWT jest wymagana.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -124,12 +124,12 @@ Znaczenie zakresów określa docelowy serwer autoryzacji, więc ten serwer nie s
 Dodaj `oauthIdentityAssertionGrant()` po `oauthProvider()` i wymień IdP, którym ufasz:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthIdentityAssertionGrant,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 
 export const auth = entroAuth({
   plugins: [
@@ -154,7 +154,7 @@ Grant `urn:ietf:params:oauth:grant-type:jwt-bearer` jest wtedy ogłaszany w `gra
 Zarejestruj każdego klienta, który przedstawia ID-JAG, jako klienta poufnego z `JWT_BEARER_GRANT_TYPE`, zakresami, które może otrzymać, i jego zasobami:
 
 ```ts title="register-client.ts"
-import { JWT_BEARER_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { JWT_BEARER_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

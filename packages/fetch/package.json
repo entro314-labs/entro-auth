@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-fetch",
+  "name": "@entro-auth/fetch",
   "version": "1.8.0",
   "description": "The fetch client Entro Auth uses: typed requests, plugins, hooks and retries",
   "keywords": [

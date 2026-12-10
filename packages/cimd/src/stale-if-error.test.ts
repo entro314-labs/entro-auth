@@ -1,16 +1,16 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@entro314labs/entro-auth-core/oauth2";
+} from "@entro-auth/core/oauth2";
 import type {
 	ClientMetadataResourceFetch,
 	SchemaClient,
 	Scope,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd, createCimdClientDiscovery } from "./index";
 import type { CimdOwnedResolverOptions } from "./types";

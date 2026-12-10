@@ -1,11 +1,11 @@
+import { getCurrentDBAdapterAsyncLocalStorage } from "@entro-auth/core/context";
 import type {
 	DBAdapter,
 	DBTransactionAdapter,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth";
-import { getCurrentDBAdapterAsyncLocalStorage } from "@entro314labs/entro-auth-core/context";
-import { APIError } from "@entro314labs/entro-auth/api";
-import type { handleOAuthUserInfo } from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth";
+import { APIError } from "entro-auth/api";
+import type { handleOAuthUserInfo } from "entro-auth/oauth2";
 import * as z from "zod";
 import type {
 	SSOMappedUser,

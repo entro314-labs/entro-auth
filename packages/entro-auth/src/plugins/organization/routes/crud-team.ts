@@ -1,9 +1,9 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core/context";
+import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx } from "../../../api";
 import { setSessionCookie } from "../../../cookies";

@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-kysely-adapter",
+  "name": "@entro-auth/kysely-adapter",
   "version": "1.8.0",
   "description": "Kysely adapter for Entro Auth",
   "keywords": [
@@ -50,7 +50,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261209.1",
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@types/pg": "^8.23.1",
     "kysely": "catalog:",
     "pg": "^8.23.1",
@@ -58,7 +58,7 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "kysely": "catalog:"
   },
   "peerDependenciesMeta": {

@@ -1,10 +1,7 @@
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { getJwks } from "@entro314labs/entro-auth/oauth2";
-import type { User } from "@entro314labs/entro-auth/types";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { getJwks } from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import {
 	createLocalJWKSet,

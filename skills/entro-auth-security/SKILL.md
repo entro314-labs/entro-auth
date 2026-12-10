@@ -1,11 +1,11 @@
 ---
 name: entro-auth-security
-description: Harden an Entro Auth (@entro314labs/entro-auth) deployment for production. Covers the secret and its rotation, baseURL, trustedOrigins and the origin and CSRF checks (off under NODE_ENV=test), cookie attributes and cross-subdomain cookies, session expiry, freshAge and the endpoints that need a fresh session, renewing a session (step-up), rate limiting with its storage and client IP header (cloudflare() plugin), encrypted OAuth tokens, account linking and provider sign-up rules, server-only endpoints, and OpenTelemetry instrumentation. Use when the user asks to secure, harden or audit an Entro Auth setup, prepares a production deploy, or mentions ENTRO_AUTH_SECRET, trustedOrigins, INVALID_ORIGIN, CSRF, useSecureCookies, crossSubDomainCookies, SESSION_NOT_FRESH, renewSession, rate limits, X-Forwarded-For, CF-Connecting-IP, encryptOAuthTokens, account_not_linked or trustedProviders.
+description: Harden an Entro Auth (entro-auth) deployment for production. Covers the secret and its rotation, baseURL, trustedOrigins and the origin and CSRF checks (off under NODE_ENV=test), cookie attributes and cross-subdomain cookies, session expiry, freshAge and the endpoints that need a fresh session, renewing a session (step-up), rate limiting with its storage and client IP header (cloudflare() plugin), encrypted OAuth tokens, account linking and provider sign-up rules, server-only endpoints, and OpenTelemetry instrumentation. Use when the user asks to secure, harden or audit an Entro Auth setup, prepares a production deploy, or mentions ENTRO_AUTH_SECRET, trustedOrigins, INVALID_ORIGIN, CSRF, useSecureCookies, crossSubDomainCookies, SESSION_NOT_FRESH, renewSession, rate limits, X-Forwarded-For, CF-Connecting-IP, encryptOAuthTokens, account_not_linked or trustedProviders.
 ---
 
 # Entro Auth: hardening a deployment
 
-Source of truth: `docs/content/docs/reference/security.mdx`, `docs/content/docs/concepts/rate-limit.mdx`, `docs/content/docs/concepts/cookies.mdx`, `docs/content/docs/concepts/session-management.mdx`, `docs/content/docs/concepts/oauth.mdx`, `docs/content/docs/concepts/users-accounts.mdx` and `docs/content/docs/reference/options.mdx` in the Entro Auth repository. Where the docs and the code disagree, this skill follows the code and names the file. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`. This skill describes `1.8`.
+Source of truth: `docs/content/docs/reference/security.mdx`, `docs/content/docs/concepts/rate-limit.mdx`, `docs/content/docs/concepts/cookies.mdx`, `docs/content/docs/concepts/session-management.mdx`, `docs/content/docs/concepts/oauth.mdx`, `docs/content/docs/concepts/users-accounts.mdx` and `docs/content/docs/reference/options.mdx` in the Entro Auth repository. Where the docs and the code disagree, this skill follows the code and names the file. For an installed app, read the types shipped in `node_modules/entro-auth`. This skill describes `1.8`.
 
 Details are in two reference files:
 - [references/rate-limiting.md](references/rate-limiting.md): default rules, storage, the client IP address, Cloudflare.
@@ -22,13 +22,13 @@ Details are in two reference files:
 7. `account.encryptOAuthTokens` left on (the default), unless you encrypt provider tokens yourself. Keep old secrets in `secrets` when you rotate, or stored tokens can't be decrypted.
 8. Account linking left at its defaults unless you have a reason. Never list a provider in `trustedProviders` that does not verify email addresses.
 9. Your own routes that call `auth.api` check the request origin and validate redirect URLs themselves.
-10. Check: `npx @entro314labs/entro-auth-cli@latest info` prints the resolved configuration with secrets redacted.
+10. Check: `npx @entro-auth/cli@latest info` prints the resolved configuration with secrets redacted.
 
 ## The secret
 
 Entro Auth signs cookies and encrypts tokens with the secret. It reads `secret`, then `ENTRO_AUTH_SECRET`, then `AUTH_SECRET`.
 
-1. Generate one per environment: `npx @entro314labs/entro-auth-cli@latest secret` or `openssl rand -base64 32`.
+1. Generate one per environment: `npx @entro-auth/cli@latest secret` or `openssl rand -base64 32`.
 2. On Cloudflare Workers, store it with `npx wrangler secret put ENTRO_AUTH_SECRET` (`docs/content/docs/guides/cloudflare.mdx`).
 3. Never deploy a secret from a development `.env`, a sample or a test. Startup only refuses the built-in default secret, and only when `NODE_ENV` is `production`. A short or low-entropy secret is a warning, not an error. Under `NODE_ENV=test` no check runs (`packages/entro-auth/src/context/create-context.ts`). So a reused secret passes silently.
 
@@ -37,7 +37,7 @@ Entro Auth signs cookies and encrypts tokens with the secret. It reads `secret`,
 Use versioned secrets (`secrets` or `ENTRO_AUTH_SECRETS`):
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	secrets: [
@@ -125,7 +125,7 @@ Handle `SESSION_NOT_FRESH` in one place: ask the user to prove it again with one
 
 - On in production, off elsewhere unless `rateLimit.enabled: true`. Default 100 requests per 10 seconds per IP and path. Sign-in, sign-up, change-password, change-email and `/renew-session` get 3 per 10 seconds. Requests through `auth.api` are never limited.
 - The default `storage` is memory. Serverless and multi-instance deployments need `"database"` (run `migrate` or `generate` for the `rateLimit` table) or `"secondary-storage"`, or a `customStorage` with an atomic `consume`.
-- The client IP comes from `X-Forwarded-For` by default, which clients can set. Configure `advanced.ipAddress` for your network. On Cloudflare, add `cloudflare()` from `@entro314labs/entro-auth-cloudflare`.
+- The client IP comes from `X-Forwarded-For` by default, which clients can set. Configure `advanced.ipAddress` for your network. On Cloudflare, add `cloudflare()` from `@entro-auth/cloudflare`.
 - Don't set `advanced.ipAddress.disableIpTracking: true` to silence a warning: it turns the rate limiter off for every HTTP request.
 
 Details, rules and code: [references/rate-limiting.md](references/rate-limiting.md).
@@ -161,10 +161,10 @@ OpenTelemetry spans are emitted for endpoints, hooks, middleware and database op
 
 ## Testing
 
-Use `getTestInstance()` from `@entro314labs/entro-auth/test`, and pass client plugins in `clientOptions.plugins`. It turns rate limiting off and runs under `NODE_ENV=test`, so switch on what you test. Your options replace its top-level keys:
+Use `getTestInstance()` from `entro-auth/test`, and pass client plugins in `clientOptions.plugins`. It turns rate limiting off and runs under `NODE_ENV=test`, so switch on what you test. Your options replace its top-level keys:
 
 ```ts
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { getTestInstance } from "entro-auth/test";
 
 const { client, testUser } = await getTestInstance({
 	trustedOrigins: ["https://app.example.com"],

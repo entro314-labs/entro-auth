@@ -30,8 +30,8 @@ export type SchemaCheck = (() => Promise<void> | undefined) & {
 type SchemaCheckRegistration = { check: SchemaCheck; runtimeEnabled: boolean };
 
 /**
- * Package managers can resolve several copies of `@entro314labs/entro-auth-core`, such as
- * one per `@entro314labs/entro-auth-call` peer. The adapter registers in one copy and the
+ * Package managers can resolve several copies of `@entro-auth/core`, such as
+ * one per `@entro-auth/call` peer. The adapter registers in one copy and the
  * runtime reads another, so the registry lives on the shared global.
  */
 function schemaRegistry() {

@@ -20,8 +20,8 @@ description: Οι λογαριασμοί ξεκινούν με την απόδε
     ### Ρύθμιση του διακομιστή \[#configure-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { emailOTP } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       emailAndPassword: {
@@ -77,7 +77,7 @@ description: Οι λογαριασμοί ξεκινούν με την απόδε
 Το [plugin Captcha](/docs/plugins/captcha) προστατεύει από προεπιλογή την εγγραφή με κωδικό πρόσβασης, τη σύνδεση με κωδικό πρόσβασης και την επαναφορά κωδικού πρόσβασης, και κανένα από τα endpoints κωδικών. Ονομάστε τα στο `endpoints`, το οποίο αντικαθιστά τις προεπιλογές:
 
 ```ts title="auth.ts"
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { captcha } from "entro-auth/plugins";
 
 captcha({
   provider: "cloudflare-turnstile",

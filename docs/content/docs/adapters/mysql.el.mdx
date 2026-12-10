@@ -13,7 +13,7 @@ description: Ενσωματώστε το Entro Auth με MySQL.
 Στη συνέχεια, μπορείτε να τη συνδέσετε απευθείας στο Entro Auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { createPool } from "mysql2/promise";
 
 export const auth = entroAuth({
@@ -71,13 +71,13 @@ export const auth = entroAuth({
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -92,7 +92,7 @@ Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλ
 Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

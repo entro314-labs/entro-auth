@@ -1,11 +1,8 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
-import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { base32 } from "@entro-auth/core/utils/base32";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthMiddleware } from "../../api";
 import { createAuthClient } from "../../client";

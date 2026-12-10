@@ -11,8 +11,8 @@ Entro Auth Infrastructure automatycznie zbiera logi audytu zdarzeń uwierzytelni
 Wtyczka `dash()` podpina się pod instancję Entro Auth i automatycznie zapisuje zdarzenia w chwili, gdy zachodzą. Nie musisz niczego instrumentować ręcznie — rejestracje, logowania, zmiany hasła i inne zdarzenia są zapisywane same.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -112,8 +112,8 @@ To wszystko. Gdy wtyczka `dash()` jest aktywna, logi audytu są zbierane automat
 Dodaj `dashClient()` do klienta auth:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],

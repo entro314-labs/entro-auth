@@ -99,7 +99,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Στη συνέχεια ρυθμίστε το Entro Auth ώστε να χρησιμοποιεί bcrypt:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -126,7 +126,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Προσθέστε στη διαμόρφωση του auth τους παρόχους κοινωνικών δικτύων που έχετε ενεργοποιήσει στο project σας στο Clerk.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -160,8 +160,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { admin, twoFactor, phoneNumber, username } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { admin, twoFactor, phoneNumber, username } from "entro-auth/plugins";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -196,13 +196,13 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Αν χρησιμοποιείτε δικό σας adapter βάσης δεδομένων, δημιουργήστε το σχήμα:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     ή, αν χρησιμοποιείτε τον προεπιλεγμένο adapter, μπορείτε να χρησιμοποιήσετε την παρακάτω εντολή:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     Συμπεριλάβετε κάθε plugin που θα κυκλοφορήσετε πριν εκτελέσετε το generate ή το migrate, και πριν από οποιαδήποτε εισαγωγή.
@@ -229,8 +229,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="scripts/migrate-clerk.ts"
     import { parse } from "csv-parse/sync";
-    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
-    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
+    import type { SecretConfig } from "entro-auth/crypto";
 
     import { auth } from "@/lib/auth"; // import your auth instance
 
@@ -561,7 +561,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     ```ts title="middleware.ts"
 
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+    import { getSessionCookie } from "entro-auth/cookies";
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);
       const { pathname } = request.nextUrl;
@@ -606,8 +606,8 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Για παράδειγμα, email OTP:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { emailOTP } from "entro-auth/plugins";
 
     export const auth = entroAuth({
         plugins: [
@@ -749,7 +749,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     Ορίστε τις στον host σας, όχι σε αρχείο μέσα στο repository:
 
-    * `ENTRO_AUTH_SECRET`: νέο και τυχαίο, ποτέ η τιμή της ανάπτυξης. Δημιουργήστε ένα με `npx @entro314labs/entro-auth-cli@latest secret`. Ο τρόπος Α κρυπτογραφεί με αυτό τα μυστικά TOTP, γι' αυτό ορίστε το πριν εκτελέσετε το script.
+    * `ENTRO_AUTH_SECRET`: νέο και τυχαίο, ποτέ η τιμή της ανάπτυξης. Δημιουργήστε ένα με `npx @entro-auth/cli@latest secret`. Ο τρόπος Α κρυπτογραφεί με αυτό τα μυστικά TOTP, γι' αυτό ορίστε το πριν εκτελέσετε το script.
     * `ENTRO_AUTH_URL`: το origin της παραγωγής.
     * Τα client IDs και secrets των παρόχων και τα διαπιστευτήρια του αποστολέα email σας.
 
@@ -765,7 +765,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     psql "$DIRECT_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
     ```
 
-    Ή εκτελέστε το `npx @entro314labs/entro-auth-cli@latest migrate` με τις μεταβλητές περιβάλλοντος της παραγωγής, αν έτσι διαχειρίζεται η εφαρμογή σας το σχήμα της. Αν κάνετε πρώτα deploy, θα έχετε σφάλματα μέχρι να εφαρμοστεί το σχήμα.
+    Ή εκτελέστε το `npx @entro-auth/cli@latest migrate` με τις μεταβλητές περιβάλλοντος της παραγωγής, αν έτσι διαχειρίζεται η εφαρμογή σας το σχήμα της. Αν κάνετε πρώτα deploy, θα έχετε σφάλματα μέχρι να εφαρμοστεί το σχήμα.
   </Step>
 
   <Step>

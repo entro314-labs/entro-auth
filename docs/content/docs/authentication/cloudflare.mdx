@@ -33,7 +33,7 @@ description: Cloudflare provider setup and usage.
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -76,7 +76,7 @@ To request additional Cloudflare API scopes, select them on your Cloudflare OAut
 For example:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -100,7 +100,7 @@ export const auth = entroAuth({
 Use `tokenEndpointAuth` to configure the authentication method, which defaults to `client_secret_basic` when `clientSecret` is set.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -116,7 +116,7 @@ export const auth = entroAuth({
 If your Cloudflare OAuth client is configured with `client_secret_post`, set `tokenEndpointAuth` to `{ method: "client_secret_post" }`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -134,7 +134,7 @@ export const auth = entroAuth({
 Cloudflare's [OAuth flow guidance](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) requires clients that cannot securely store a secret, such as browser-based, mobile, desktop, or CLI applications, to use the Authorization Code flow with PKCE (`S256`) and `token_endpoint_auth_method` set to `none`. For one of these clients, omit `clientSecret` and set `tokenEndpointAuth` to `{ method: "none" }`. Entro Auth supplies the PKCE challenge and verifier during the authorization flow.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -161,7 +161,7 @@ Promotion requires a client name, logo, client URL, scopes, and DNS TXT verifica
 The default configuration is sufficient for signing users in. If your application needs long-lived access to the Cloudflare API, configure the OAuth client with both the `authorization_code` and `refresh_token` grant types, then request the `offline_access` scope explicitly:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -183,7 +183,7 @@ The provider reads the user's profile from the Cloudflare API `/user` endpoint. 
 Cloudflare's `/user` endpoint does not expose an email-verification status, so the account email is treated as unverified (`emailVerified: false`) by default. If your application verifies the email through another trusted mechanism, return that result from `mapProfileToUser`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { verifyEmailOwnership } from "@/lib/email-verification"
 
 export const auth = entroAuth({

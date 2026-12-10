@@ -16,15 +16,15 @@ emailAndPassword: {
 },
 ```
 
-The default functions are exported as `hashPassword` and `verifyPassword` from `@entro314labs/entro-auth/crypto`. They use `node:crypto` scrypt on Node, Bun and Deno and a pure-JS scrypt elsewhere (`packages/entro-auth/src/crypto/password.ts`).
+The default functions are exported as `hashPassword` and `verifyPassword` from `entro-auth/crypto`. They use `node:crypto` scrypt on Node, Bun and Deno and a pure-JS scrypt elsewhere (`packages/entro-auth/src/crypto/password.ts`).
 
 ### Accepting imported hashes
 
 When users are imported from another system, keep hashing new passwords with the default and teach `verify` to recognize the old format:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { hashPassword, verifyPassword } from "@entro314labs/entro-auth/crypto";
+import { entroAuth } from "entro-auth";
+import { hashPassword, verifyPassword } from "entro-auth/crypto";
 import { isLegacyHash, verifyLegacyHash } from "./legacy-hash"; // your code for the old format
 
 export const auth = entroAuth({
@@ -55,7 +55,7 @@ export const auth = entroAuth({
 A framework-neutral handler (standard `Request` / `Response`; mount it wherever your framework puts routes, for example at `/api/account/set-password`):
 
 ```ts
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 import { auth } from "./auth";
 
 const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
@@ -99,8 +99,8 @@ export async function setPasswordRoute(request: Request): Promise<Response> {
 ## Have I Been Pwned
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { haveIBeenPwned } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   emailAndPassword: { enabled: true },
@@ -117,7 +117,7 @@ export const auth = entroAuth({
 - It wraps the password hash function and checks only on its paths. The default list, from the source (the docs page does not list it): `/sign-up/email`, `/change-password`, `/reset-password`, `/email-otp/reset-password`, `/phone-number/reset-password`, `/admin/create-user`, `/admin/set-user-password`. The `paths` option replaces the list.
 - Server-only endpoints such as `setPassword` have no path, so the path check should skip them. Not verified: this is read from the source (`createAuthEndpoint.serverOnly` creates a pathless endpoint) and no test covers it. Check manually in your own route either way:
   ```ts
-  import { isPasswordCompromised } from "@entro314labs/entro-auth/plugins/haveibeenpwned";
+  import { isPasswordCompromised } from "entro-auth/plugins/haveibeenpwned";
 
   if (await isPasswordCompromised(newPassword)) {
     return Response.json({ code: "PASSWORD_COMPROMISED" }, { status: 400 });

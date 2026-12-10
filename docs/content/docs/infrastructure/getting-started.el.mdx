@@ -17,10 +17,10 @@ description: Αυτός ο οδηγός σας βοηθά να ενσωματώ�
   <Step>
     ## Εγκατάσταση \[#installation]
 
-    Εγκαταστήστε το πακέτο `@entro314labs/entro-auth-infra`:
+    Εγκαταστήστε το πακέτο `@entro-auth/infra`:
 
     ```package-install
-    @entro314labs/entro-auth-infra
+    @entro-auth/infra
     ```
   </Step>
 
@@ -49,8 +49,8 @@ description: Αυτός ο οδηγός σας βοηθά να ενσωματώ�
 Προσθέστε το plugin `dash()` στη ρύθμιση του Entro Auth:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra"; // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra"; // [!code highlight]
 
 export const auth = entroAuth({
   // ... your existing Entro Auth config
@@ -65,8 +65,8 @@ export const auth = entroAuth({
 Αν έχετε πακέτο **pro** ή ανώτερο, μπορείτε να χρησιμοποιήσετε το plugin `sentinel()` για να ενεργοποιήσετε ελέγχους ασφαλείας, προστασία από κατάχρηση και άλλα:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash, sentinel } from "@entro314labs/entro-auth-infra";  // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { dash, sentinel } from "@entro-auth/infra";  // [!code highlight]
 
 export const auth = entroAuth({
   plugins: [
@@ -85,8 +85,8 @@ export const auth = entroAuth({
 Προσθέστε τα client plugins στον auth client σας:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -100,11 +100,11 @@ export const authClient = createAuthClient({
 
 ### Expo και React Native \[#expo-and-react-native]
 
-Για clients **Expo** ή **React Native**, κάντε import από το `@entro314labs/entro-auth-infra/native` αντί για το `@entro314labs/entro-auth-infra/client`. Το native entry point παρέχει το `dashClient` (με τα ίδια APIs για audit logs όπως ο web client) και το `sentinelNativeClient`.
+Για clients **Expo** ή **React Native**, κάντε import από το `@entro-auth/infra/native` αντί για το `@entro-auth/infra/client`. Το native entry point παρέχει το `dashClient` (με τα ίδια APIs για audit logs όπως ο web client) και το `sentinelNativeClient`.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",

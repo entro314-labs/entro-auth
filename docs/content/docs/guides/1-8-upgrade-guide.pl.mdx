@@ -8,10 +8,10 @@ description: Zaktualizuj Entro Auth z wersji 1.7 do 1.8. Przewodnik obejmuje zmi
 Większość projektów aktualizuje się do Entro Auth 1.8 jednym poleceniem:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
-Zaktualizuj `@entro314labs/entro-auth` i wszystkie pakiety `@entro314labs/entro-auth-*` razem, aby pozostały w wersji 1.8.
+Zaktualizuj `entro-auth` i wszystkie pakiety `@entro-auth/*` razem, aby pozostały w wersji 1.8.
 
 Niektóre obszary zmieniają działanie lub typy. Z tej tabeli wybierzesz sekcje, które dotyczą twojego projektu.
 
@@ -37,7 +37,7 @@ W wersji 1.8 kolumny dodają tylko wtyczki dostawcy OAuth. Każda konfiguracja `
   * `accessTokenFormat` w `oauthResource`
 * `oauthDeviceAuthorization()` dodaje `referenceId`, `authTime`, `acr` i `amr` w `deviceCode`.
 
-Najpierw zastosuj schemat, a potem wdróż pakiety 1.8. Z wbudowanym adapterem Kysely uruchom `npx @entro314labs/entro-auth-cli@latest migrate`. Z Drizzle, CapyDB lub własnym procesem zarządzania schematem uruchom `npx @entro314labs/entro-auth-cli@latest generate`, przejrzyj wynik i zastosuj go swoim narzędziem do migracji.
+Najpierw zastosuj schemat, a potem wdróż pakiety 1.8. Z wbudowanym adapterem Kysely uruchom `npx @entro-auth/cli@latest migrate`. Z Drizzle, CapyDB lub własnym procesem zarządzania schematem uruchom `npx @entro-auth/cli@latest generate`, przejrzyj wynik i zastosuj go swoim narzędziem do migracji.
 
 <Callout type="warn">
   Z adapterem Kysely, Drizzle lub CapyDB domyślne sprawdzanie schematu kończy błędem każde żądanie, dopóki nowe kolumny nie istnieją. Z Drizzle lub CapyDB zregenerowany schemat wdrożony przed migracją kończy błędem każde żądanie, które odczytuje klienta OAuth, token lub kod urządzenia.
@@ -149,7 +149,7 @@ Konto z włączonym uwierzytelnianiem dwuskładnikowym musiało przejść drugi 
 
 * Logowanie, które odpowiada w formacie JSON, zwraca `twoFactorRedirect: true`, tak jak logowanie hasłem: pokaż tam również drugi krok.
 * Logowanie, które kończy się przekierowaniem (callback dostawcy, magic link), trafia pod ten sam adres z dodanymi `twoFactorRedirect=true` i `twoFactorMethods`. Ta strona musi być dostępna bez logowania i musi prosić o kod, gdy zobaczy te parametry. W handlerach Iris odczytuje je `secondFactorFromRedirect`.
-* W aplikacji Expo `signIn.social` zwraca `twoFactorRedirect: true`; zaktualizuj `@entro314labs/entro-auth-expo` razem z serwerem.
+* W aplikacji Expo `signIn.social` zwraca `twoFactorRedirect: true`; zaktualizuj `@entro-auth/expo` razem z serwerem.
 * Jeśli sam blokujesz te ścieżki hookiem, który ponownie uruchamia sprawdzenie dwuskładnikowe, usuń go lub ustaw `twoFactor({ enforceOn: "credentials" })`: inaczej oba mechanizmy wstrzymałyby to samo logowanie dwukrotnie.
 * `enforceOn: "credentials"` zachowuje dotychczasowy zakres.
 
@@ -225,7 +225,7 @@ tokenEndpointAuth: {
 },
 ```
 
-Bezpośrednie wywołania `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken` lub `refreshAccessTokenRequest` z `@entro314labs/entro-auth-core/oauth2`, które przekazują `authorization` w `headers`, zgłaszają teraz błąd.
+Bezpośrednie wywołania `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken` lub `refreshAccessTokenRequest` z `@entro-auth/core/oauth2`, które przekazują `authorization` w `headers`, zgłaszają teraz błąd.
 
 ### Generic OAuth podpisuje asercje dla wystawcy \[#generic-oauth-signs-assertions-for-the-issuer]
 
@@ -261,7 +261,7 @@ Typowy przypadek to wystawca ze ścieżką, taki jak `https://auth.example.com/a
 Te opcje są nowe i nie wymagają żadnych działań:
 
 * Dostawcy generic OAuth używają przy logowaniu pushed authorization requests, gdy dokument discovery dostawcy ustawia `require_pushed_authorization_requests`. Opcja `pushedAuthorizationRequest` ma domyślnie wartość `"auto"`. Ustaw ją na `true`, aby zawsze używać tego mechanizmu, lub na `false`, aby nigdy go nie używać.
-* Aplikacje klienckie mogą wysyłać żądania powiązane z DPoP za pomocą `createDpopFetch` z `@entro314labs/entro-auth/oauth2/dpop-client`.
+* Aplikacje klienckie mogą wysyłać żądania powiązane z DPoP za pomocą `createDpopFetch` z `entro-auth/oauth2/dpop-client`.
 
 ### Typy profili dostawców społecznościowych odpowiadają dostawcy \[#social-provider-profile-types-match-the-provider]
 
@@ -312,7 +312,7 @@ Wtyczka numeru telefonu ustawia teraz numer użytkownika dopiero wtedy, gdy uży
 
 ## Jako dostawca tożsamości \[#as-an-identity-provider]
 
-Ta sekcja dotyczy `@entro314labs/entro-auth-oauth-provider`. Najpierw zastosuj [zmiany schematu](#schema-changes). Pierwsze sześć sekcji dotyczy każdej konfiguracji. Pozostałe dotyczą cię tylko wtedy, gdy używasz funkcji, którą wymieniają.
+Ta sekcja dotyczy `@entro-auth/oauth-provider`. Najpierw zastosuj [zmiany schematu](#schema-changes). Pierwsze sześć sekcji dotyczy każdej konfiguracji. Pozostałe dotyczą cię tylko wtedy, gdy używasz funkcji, którą wymieniają.
 
 ### Nowe claimy tokenu dostępu są zarezerwowane \[#new-access-token-claims-are-reserved]
 
@@ -485,7 +485,7 @@ Jeśli włączysz `requireOpenId`, żądanie autoryzacji, które pomija `scope`,
 
 ### Odrzucone adresy URL dokumentów metadanych odpowiadają 400 \[#refused-metadata-document-urls-answer-400]
 
-Dotyczy to sytuacji, gdy używasz `@entro314labs/entro-auth-cimd`. Adres URL `client_id`, który odrzuca walidacja URL lub `isMetadataDocumentUrlAllowed`, odpowiada teraz `invalid_client` ze statusem 400 i nie zużywa budżetu pobrań. Wcześniej po wyczerpaniu budżetu mógł odpowiadać 429 z `temporarily_unavailable`. `isMetadataDocumentUrlAllowed` uruchamia się teraz raz dla każdego żądania, które wymaga pobrania, w tym dla żądań dołączających do pobierania, które już trwa. Wcześniej takie żądania je pomijały.
+Dotyczy to sytuacji, gdy używasz `@entro-auth/cimd`. Adres URL `client_id`, który odrzuca walidacja URL lub `isMetadataDocumentUrlAllowed`, odpowiada teraz `invalid_client` ze statusem 400 i nie zużywa budżetu pobrań. Wcześniej po wyczerpaniu budżetu mógł odpowiadać 429 z `temporarily_unavailable`. `isMetadataDocumentUrlAllowed` uruchamia się teraz raz dla każdego żądania, które wymaga pobrania, w tym dla żądań dołączających do pobierania, które już trwa. Wcześniej takie żądania je pomijały.
 
 **Co zrobić:** jeśli twoja funkcja `isMetadataDocumentUrlAllowed` odpytuje zewnętrzną usługę, dbaj o to, by była tania, lub zapisuj jej decyzje w pamięci podręcznej. Zobacz [Konfiguracja](/docs/plugins/cimd#configuration).
 
@@ -656,7 +656,7 @@ await auth.api.adminUpdateOAuthResource({
 
 Dotyczy to sytuacji, gdy budujesz na `extendOAuthProvider()`, wywołujesz API dostawcy z własnych endpointów lub sam je implementujesz:
 
-* `provider.requireActiveAccessToken` odrzuca teraz token dostępu powiązany z DPoP z `401 invalid_token` i wyzwaniem `DPoP`, ponieważ sam ciąg tokenu nie dowodzi, że klient posiada klucz tokenu. Psuje to przepis z wersji 1.7, który wywołuje `requireActiveAccessToken`, a potem `enforceDpopBinding` z `@entro314labs/entro-auth/oauth2`: pierwsze wywołanie kończy się błędem dla każdego tokenu powiązanego z DPoP, więc sprawdzenie dowodu nigdy się nie wykonuje. Zastąp oba wywołania przez [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), które sprawdza dowód DPoP z twoimi ustawieniami `dpop`, w tym nonce, a potem `audience` i `scopes`. Gdy odrzuca token lub żądanie, zgłasza błąd 401 lub 403, który zawiera już odpowiednie wyzwanie. Każdy inny błąd, na przykład awarię bazy danych, zgłasza ponownie bez zmian. Tokeny Bearer działają jak dotąd. Aby odczytać claimy tokenu bez względu na jego powiązanie, na przykład tokenu podmiotu (subject token) w wymianie tokenów, użyj `provider.validateAccessToken`.
+* `provider.requireActiveAccessToken` odrzuca teraz token dostępu powiązany z DPoP z `401 invalid_token` i wyzwaniem `DPoP`, ponieważ sam ciąg tokenu nie dowodzi, że klient posiada klucz tokenu. Psuje to przepis z wersji 1.7, który wywołuje `requireActiveAccessToken`, a potem `enforceDpopBinding` z `entro-auth/oauth2`: pierwsze wywołanie kończy się błędem dla każdego tokenu powiązanego z DPoP, więc sprawdzenie dowodu nigdy się nie wykonuje. Zastąp oba wywołania przez [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), które sprawdza dowód DPoP z twoimi ustawieniami `dpop`, w tym nonce, a potem `audience` i `scopes`. Gdy odrzuca token lub żądanie, zgłasza błąd 401 lub 403, który zawiera już odpowiednie wyzwanie. Każdy inny błąd, na przykład awarię bazy danych, zgłasza ponownie bez zmian. Tokeny Bearer działają jak dotąd. Aby odczytać claimy tokenu bez względu na jego powiązanie, na przykład tokenu podmiotu (subject token) w wymianie tokenów, użyj `provider.validateAccessToken`.
 
   ```ts title="reports-plugin.ts"
   // was:
@@ -676,7 +676,7 @@ Dotyczy to sytuacji, gdy budujesz na `extendOAuthProvider()`, wywołujesz API do
 
 * Gdy dwa rozszerzenia ogłaszają w discovery tę samą listę, na przykład `authorization_details_types_supported`, discovery publikuje obie listy połączone, w kolejności rejestracji i bez duplikatów. Wcześniej pojawiała się tylko lista rozszerzenia zarejestrowanego jako pierwsze. Inne kolidujące klucze nadal przyjmują wartość od pierwszego zarejestrowanego rozszerzenia, z ostrzeżeniem.
 
-* `DpopBindingErrorCode` i `DpopProofErrorCode` z `@entro314labs/entro-auth-core/oauth2` zawierają teraz `use_dpop_nonce`. Sprawdzenia DPoP zwracają ten kod tylko wtedy, gdy przekażesz opcję `nonce`, ale wyczerpujące sprawdzenia któregokolwiek z tych typów muszą go obsługiwać, aby przejść sprawdzanie typów:
+* `DpopBindingErrorCode` i `DpopProofErrorCode` z `@entro-auth/core/oauth2` zawierają teraz `use_dpop_nonce`. Sprawdzenia DPoP zwracają ten kod tylko wtedy, gdy przekażesz opcję `nonce`, ale wyczerpujące sprawdzenia któregokolwiek z tych typów muszą go obsługiwać, aby przejść sprawdzanie typów:
 
   ```ts
   function describe(code: DpopBindingErrorCode): string {
@@ -712,7 +712,7 @@ Te funkcje dostawcy są nowe lub opcjonalne i nie wymagają żadnych działań p
 
 ## Serwery zasobów \[#resource-servers]
 
-Ta sekcja dotyczy cię, jeśli weryfikujesz tokeny dostępu za pomocą `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2` lub klienta zasobów, odpowiadasz za pomocą `createResourceServerChallenge` z `@entro314labs/entro-auth-oauth-provider`, używasz handlera MCP albo wywołujesz `getProtectedResourceMetadata`.
+Ta sekcja dotyczy cię, jeśli weryfikujesz tokeny dostępu za pomocą `verifyAccessTokenRequest` z `entro-auth/oauth2` lub klienta zasobów, odpowiadasz za pomocą `createResourceServerChallenge` z `@entro-auth/oauth-provider`, używasz handlera MCP albo wywołujesz `getProtectedResourceMetadata`.
 
 ### `requireMcpAuth` sprawdza tokeny względem rekordów dostawcy \[#requiremcpauth-checks-tokens-against-the-providers-records]
 
@@ -756,9 +756,9 @@ Bez opcji `issuer` `requireMcpAuth` oczekuje teraz wystawcy dostawcy, który wyn
 
 ### Klient zasobów i `requireMcpAuth` wymagają `typ: at+jwt` przy sprawdzaniu podpisu \[#the-resource-client-and-requiremcpauth-require-typ-atjwt-for-signature-checks]
 
-Gdy `oauthProviderResourceClient` sprawdza token dostępu JWT po podpisie, domyślnie ustawia teraz `verifyOptions.typ` na `at+jwt`. Dotyczy to `jwksUrl`, `jwks.remoteUrl` wtyczki JWT, `remoteVerify` bez `force`, dynamicznego `baseURL` oraz klienta utworzonego bez `auth`. `requireMcpAuth` również tego wymaga przy weryfikacji po podpisie. JWT bez tego typu w nagłówku kończy się teraz błędem `401 invalid_token`, nawet gdy jego podpis, `iss` i `aud` się zgadzają. `verifyAccessTokenRequest` i `verifyBearerToken` z `@entro314labs/entro-auth/oauth2` się nie zmieniają i sprawdzają `typ` tylko wtedy, gdy go przekażesz.
+Gdy `oauthProviderResourceClient` sprawdza token dostępu JWT po podpisie, domyślnie ustawia teraz `verifyOptions.typ` na `at+jwt`. Dotyczy to `jwksUrl`, `jwks.remoteUrl` wtyczki JWT, `remoteVerify` bez `force`, dynamicznego `baseURL` oraz klienta utworzonego bez `auth`. `requireMcpAuth` również tego wymaga przy weryfikacji po podpisie. JWT bez tego typu w nagłówku kończy się teraz błędem `401 invalid_token`, nawet gdy jego podpis, `iss` i `aud` się zgadzają. `verifyAccessTokenRequest` i `verifyBearerToken` z `entro-auth/oauth2` się nie zmieniają i sprawdzają `typ` tylko wtedy, gdy go przekażesz.
 
-**Co zrobić:** nic w przypadku tokenów wydawanych przez twojego dostawcę. Jeśli klient zasobów weryfikuje tokeny od innego wystawcy, który nie ustawia `typ: at+jwt`, przekaż wartość tego wystawcy jako `verifyOptions.typ`. `requireMcpAuth` nie ma możliwości nadpisania; takie tokeny weryfikuj zamiast tego za pomocą `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2`.
+**Co zrobić:** nic w przypadku tokenów wydawanych przez twojego dostawcę. Jeśli klient zasobów weryfikuje tokeny od innego wystawcy, który nie ustawia `typ: at+jwt`, przekaż wartość tego wystawcy jako `verifyOptions.typ`. `requireMcpAuth` nie ma możliwości nadpisania; takie tokeny weryfikuj zamiast tego za pomocą `verifyAccessTokenRequest` z `entro-auth/oauth2`.
 
 ### `authorization_details_types_supported` jest listą \[#authorization_details_types_supported-is-a-list]
 

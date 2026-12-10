@@ -16,7 +16,7 @@ Entro Auth ma wbudowany mechanizm ograniczania liczby żądań (rate limiter), k
 Możesz łatwo dostosować te ustawienia, przekazując obiekt rateLimit do funkcji entroAuth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -29,7 +29,7 @@ export const auth = entroAuth({
 W trybie deweloperskim limit żądań jest domyślnie wyłączony. Aby go włączyć, ustaw `enabled` na `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -74,7 +74,7 @@ Podaj tylko nagłówek, który ustawia twoje proxy. Proxy musi zastępować każ
 wysłaną przez klienta. Każdy inny nagłówek z listy klient mógłby ustawić sam.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     advanced: {
@@ -86,7 +86,7 @@ export const auth = entroAuth({
 })
 ```
 
-Za Cloudflare zrobi to za ciebie wtyczka `cloudflare` z pakietu `@entro314labs/entro-auth-cloudflare`. Zobacz [przewodnik po Cloudflare](/docs/guides/cloudflare#client-ip).
+Za Cloudflare zrobi to za ciebie wtyczka `cloudflare` z pakietu `@entro-auth/cloudflare`. Zobacz [przewodnik po Cloudflare](/docs/guides/cloudflare#client-ip).
 
 #### Serwery proxy dopisują do `X-Forwarded-For` \[#proxies-add-to-x-forwarded-for]
 
@@ -114,7 +114,7 @@ klienta:
 
 ```ts title="server.ts"
 import express from "express";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -186,7 +186,7 @@ Akceptowana jest każda całkowita długość prefiksu od `0` do `128`; powyższ
 ### Okno limitu żądań \[#rate-limit-window]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -200,7 +200,7 @@ export const auth = entroAuth({
 Możesz też przekazać własne reguły dla określonych ścieżek.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -227,7 +227,7 @@ export const auth = entroAuth({
 Jeśli chcesz wyłączyć limit żądań dla określonej ścieżki, ustaw dla niej `false` albo zwróć `false` z funkcji własnej reguły.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -246,7 +246,7 @@ Domyślnie dane limitu żądań są przechowywane w pamięci, co w wielu przypad
 **Baza danych**
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -262,11 +262,11 @@ Poza środowiskiem produkcyjnym limit żądań jest wyłączony, chyba że `enab
 Pamiętaj, aby uruchomić `migrate` i utworzyć w bazie danych tabelę limitu żądań:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
-  Polecenie `migrate` działa tylko z wbudowanym adapterem Kysely. Jeśli używasz Drizzle lub innego ORM-a, najpierw uruchom `npx @entro314labs/entro-auth-cli@latest generate`, a potem zastosuj schemat narzędziem do migracji swojego ORM-a. Więcej informacji znajdziesz w opisie [CLI Entro Auth](/docs/concepts/cli).
+  Polecenie `migrate` działa tylko z wbudowanym adapterem Kysely. Jeśli używasz Drizzle lub innego ORM-a, najpierw uruchom `npx @entro-auth/cli@latest generate`, a potem zastosuj schemat narzędziem do migracji swojego ORM-a. Więcej informacji znajdziesz w opisie [CLI Entro Auth](/docs/concepts/cli).
 </Callout>
 
 **Pamięć pomocnicza (secondary storage)**
@@ -274,7 +274,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Jeśli masz skonfigurowaną [pamięć pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage), możesz w niej przechowywać dane limitu żądań.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -289,7 +289,7 @@ export const auth = entroAuth({
 Jeśli żadne z powyższych rozwiązań nie pasuje do twojego przypadku, możesz zaimplementować `customStorage`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -316,12 +316,12 @@ Gdy żądanie przekroczy limit, Entro Auth zwraca następujący nagłówek:
 
 * `X-Retry-After`: liczba sekund, po których użytkownik może wysłać kolejne żądanie.
 
-Błędy limitu żądań po stronie klienta możesz obsługiwać globalnie albo osobno dla każdego żądania. Klienty Entro Auth są zbudowane na `@entro314labs/entro-auth-fetch`, więc do obsługi błędów limitu żądań możesz przekazać `fetchOptions`.
+Błędy limitu żądań po stronie klienta możesz obsługiwać globalnie albo osobno dla każdego żądania. Klienty Entro Auth są zbudowane na `@entro-auth/fetch`, więc do obsługi błędów limitu żądań możesz przekazać `fetchOptions`.
 
 **Obsługa globalna**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 export const authClient = createAuthClient({
     fetchOptions: {

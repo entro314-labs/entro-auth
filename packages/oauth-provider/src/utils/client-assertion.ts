@@ -1,9 +1,9 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { encodeDeterministicId } from "@entro314labs/entro-auth-core/db/internal";
-import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
-import { isPublicRoutableHost } from "@entro314labs/entro-auth-core/utils/host";
+import { APIError } from "@entro-auth/call";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { encodeDeterministicId } from "@entro-auth/core/db/internal";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
+import { createHash } from "@entro-auth/core/utils/hash";
+import { isPublicRoutableHost } from "@entro-auth/core/utils/host";
 import type { JSONWebKeySet } from "jose";
 import {
 	createLocalJWKSet,

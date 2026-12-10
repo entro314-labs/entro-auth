@@ -66,7 +66,7 @@ export const databasesConfig = [
 		adapter: "drizzle-sqlite-better-sqlite3",
 		imports: [
 			{
-				path: "@entro314labs/entro-auth/adapters/drizzle",
+				path: "entro-auth/adapters/drizzle",
 				imports: [createImport({ name: "drizzleAdapter" })],
 				isNamedImport: false,
 			},
@@ -97,7 +97,7 @@ export const databasesConfig = [
 		adapter: "drizzle-sqlite-bun",
 		imports: [
 			{
-				path: "@entro314labs/entro-auth/adapters/drizzle",
+				path: "entro-auth/adapters/drizzle",
 				imports: [createImport({ name: "drizzleAdapter" })],
 				isNamedImport: false,
 			},
@@ -128,7 +128,7 @@ export const databasesConfig = [
 		adapter: "drizzle-postgresql",
 		imports: [
 			{
-				path: "@entro314labs/entro-auth/adapters/drizzle",
+				path: "entro-auth/adapters/drizzle",
 				imports: [createImport({ name: "drizzleAdapter" })],
 				isNamedImport: false,
 			},
@@ -159,7 +159,7 @@ export const databasesConfig = [
 		adapter: "drizzle-mysql",
 		imports: [
 			{
-				path: "@entro314labs/entro-auth/adapters/drizzle",
+				path: "entro-auth/adapters/drizzle",
 				imports: [createImport({ name: "drizzleAdapter" })],
 				isNamedImport: false,
 			},

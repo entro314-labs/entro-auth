@@ -24,8 +24,8 @@ To open sign-up to everyone later, set `signUp: "open"`: the list and its invita
     `sendInvitation` is called with the invited address and a token. Put the token in a link to the page of your application that opens the invitation.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { waitlist } from "@entro314labs/entro-auth/plugins/waitlist"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { waitlist } from "entro-auth/plugins/waitlist"; // [!code highlight]
 
     export const auth = entroAuth({
         // ... other auth config
@@ -52,13 +52,13 @@ To open sign-up to everyone later, set `signUp: "open"`: the list and its invita
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -70,8 +70,8 @@ To open sign-up to everyone later, set `signUp: "open"`: the list and its invita
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { waitlistClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { waitlistClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

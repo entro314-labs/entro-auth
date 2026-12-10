@@ -4,8 +4,8 @@ import type {
 	Awaitable,
 	EntroAuthClientOptions,
 	EntroAuthOptions,
-} from "@entro314labs/entro-auth-core";
-import type { SuccessContext } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import type { SuccessContext } from "@entro-auth/fetch";
 import { sql } from "kysely";
 import { afterAll } from "vitest";
 import { entroAuth } from "../auth/full";

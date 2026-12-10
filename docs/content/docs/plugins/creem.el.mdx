@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για checkout, συνδρομές και
 ---
 
 <Callout type="warn">
-  Το `@creem_io/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@creem_io/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Creem](https://creem.io) είναι Merchant of Record για προγραμματιστές που πωλούν λογισμικό παγκοσμίως. Πληρωμές, συνδρομές, φορολογική συμμόρφωση, αντιλογισμοί χρεώσεων (chargebacks), καταμερισμός εσόδων, εκταμιεύσεις: όλα γίνονται για εσάς. Εσείς εστιάζετε στο προϊόν σας.
@@ -46,7 +46,7 @@ description: Plugin του Entro Auth για checkout, συνδρομές και
     @creem_io/better-auth
     ```
 
-    Το plugin απαιτεί το `@entro314labs/entro-auth` 1.5.6 ή νεότερο και περιλαμβάνει το TypeScript SDK του Creem.
+    Το plugin απαιτεί το `entro-auth` 1.5.6 ή νεότερο και περιλαμβάνει το TypeScript SDK του Creem.
 
     <Callout>
       Αν ο client και ο διακομιστής σας είναι ξεχωριστά, εγκαταστήστε το plugin και στα δύο μέρη του project σας.
@@ -72,7 +72,7 @@ description: Plugin του Entro Auth για checkout, συνδρομές και
     ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { creem } from "@creem_io/better-auth";
 
     export const auth = entroAuth({
@@ -93,7 +93,7 @@ description: Plugin του Entro Auth για checkout, συνδρομές και
     ### Προσθήκη του client plugin \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { creemClient } from "@creem_io/better-auth/client";
 
     export const authClient = createAuthClient({
@@ -112,13 +112,13 @@ description: Plugin του Entro Auth για checkout, συνδρομές και
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>

@@ -18,7 +18,7 @@ Oba sposoby korzystają z przepływu kodu autoryzacji (authorization code) z PKC
     ### Zainstaluj pakiet \[#install-the-package]
 
     ```package-install
-    @entro314labs/entro-auth-opsisid
+    @entro-auth/opsisid
     ```
   </Step>
 
@@ -39,9 +39,9 @@ Oba sposoby korzystają z przepływu kodu autoryzacji (authorization code) z PKC
     Użyj jednej z nich albo obu.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
-    import { opsisid, opsisidSignIn } from "@entro314labs/entro-auth-opsisid"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { genericOAuth } from "entro-auth/plugins/generic-oauth";
+    import { opsisid, opsisidSignIn } from "@entro-auth/opsisid"; // [!code highlight]
 
     const credentials = {
         issuer: "https://opsisid.com",
@@ -66,13 +66,13 @@ Oba sposoby korzystają z przepływu kodu autoryzacji (authorization code) z PKC
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -82,8 +82,8 @@ Oba sposoby korzystają z przepływu kodu autoryzacji (authorization code) z PKC
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { opsisidClient } from "@entro314labs/entro-auth-opsisid/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { opsisidClient } from "@entro-auth/opsisid/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [opsisidClient()], // [!code highlight]

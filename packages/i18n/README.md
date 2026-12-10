@@ -5,7 +5,7 @@ Internationalization plugin for [Entro Auth](https://auth.entro314.com) — tran
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-i18n
+npm install @entro-auth/i18n
 ```
 
 ## Built-in translations
@@ -41,8 +41,8 @@ The package ships with ready-to-use translations for 23 languages:
 ### Use all built-in locales
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { i18n, locales } from "@entro314labs/entro-auth-i18n";
+import { entroAuth } from "entro-auth";
+import { i18n, locales } from "@entro-auth/i18n";
 
 export const auth = entroAuth({
   plugins: [
@@ -54,7 +54,7 @@ export const auth = entroAuth({
 ### Use a subset of locales
 
 ```ts
-import { i18n, locales } from "@entro314labs/entro-auth-i18n";
+import { i18n, locales } from "@entro-auth/i18n";
 
 export const auth = entroAuth({
   plugins: [
@@ -71,7 +71,7 @@ export const auth = entroAuth({
 ### Override specific messages
 
 ```ts
-import { i18n, locales } from "@entro314labs/entro-auth-i18n";
+import { i18n, locales } from "@entro-auth/i18n";
 
 export const auth = entroAuth({
   plugins: [
@@ -91,8 +91,8 @@ export const auth = entroAuth({
 ### Add a custom locale
 
 ```ts
-import { i18n, locales } from "@entro314labs/entro-auth-i18n";
-import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n";
+import { i18n, locales } from "@entro-auth/i18n";
+import type { TranslationDictionary } from "@entro-auth/i18n";
 
 const myLocale: TranslationDictionary = {
   USER_NOT_FOUND: "...",

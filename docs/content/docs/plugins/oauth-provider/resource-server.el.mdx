@@ -9,15 +9,15 @@ description: Επαληθεύστε τα access tokens που εκδίδει ο 
 
 ## Επαλήθευση access tokens \[#verify-access-tokens]
 
-Για να επαληθεύετε access tokens, καλέστε το `verifyAccessTokenRequest` από το `@entro314labs/entro-auth/oauth2` σε κάθε αίτημα. Επαληθεύει το token και, όταν το token είναι δεσμευμένο με DPoP, ελέγχει επίσης το proof έναντι της μεθόδου και του URL του αιτήματος ([RFC 9449 §7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
+Για να επαληθεύετε access tokens, καλέστε το `verifyAccessTokenRequest` από το `entro-auth/oauth2` σε κάθε αίτημα. Επαληθεύει το token και, όταν το token είναι δεσμευμένο με DPoP, ελέγχει επίσης το proof έναντι της μεθόδου και του URL του αιτήματος ([RFC 9449 §7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
 
 ```ts title="api/posts.ts"
-import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { isAPIError } from "entro-auth/api";
 import {
   requestToResourceInput,
   verifyAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 
 export const GET = async (req: Request) => {
   try {
@@ -49,7 +49,7 @@ export const GET = async (req: Request) => {
 
 Το `requestToResourceInput` διαβάζει τις κεφαλίδες `Authorization` και `DPoP`, τη μέθοδο και το URL από ένα τυπικό `Request`. Αν το framework σας δεν έχει `Request`, περάστε αντί γι' αυτό `{ authorizationHeader, dpopProofJwt, method, url }`. Όταν στο token λείπει ένα απαιτούμενο scope, η κλήση προκαλεί σφάλμα 403 `insufficient_scope`. Το `body.scope` του αναφέρει κάθε scope που λείπει ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), ώστε ο client να ξέρει ποια scopes να ζητήσει όταν εξουσιοδοτηθεί ξανά. Πιάστε το `APIError` και επιστρέψτε το `statusCode` του, όπως παραπάνω. Τα περισσότερα frameworks μετατρέπουν ένα σφάλμα που δεν πιάστηκε σε `500`.
 
-Το σφάλμα δεν έχει κεφαλίδα `WWW-Authenticate`, την οποία το [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) απαιτεί όταν ένα αίτημα δεν έχει αξιοποιήσιμο token. Για να την προσθέσετε, περάστε το σφάλμα και το αναγνωριστικό πόρου του API σας στο `createResourceServerChallenge` από το `@entro314labs/entro-auth-oauth-provider` και στείλτε τα `headers` που επιστρέφει. Επιστρέφει ένα challenge για σφάλματα 401 και `insufficient_scope`, και `undefined` για κάθε άλλο σφάλμα. Τα Bearer challenges, μαζί με το `insufficient_scope`, φέρουν σύνδεσμο `resource_metadata` προς τα [μεταδεδομένα προστατευμένου πόρου](#protected-resource-metadata) σας.
+Το σφάλμα δεν έχει κεφαλίδα `WWW-Authenticate`, την οποία το [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) απαιτεί όταν ένα αίτημα δεν έχει αξιοποιήσιμο token. Για να την προσθέσετε, περάστε το σφάλμα και το αναγνωριστικό πόρου του API σας στο `createResourceServerChallenge` από το `@entro-auth/oauth-provider` και στείλτε τα `headers` που επιστρέφει. Επιστρέφει ένα challenge για σφάλματα 401 και `insufficient_scope`, και `undefined` για κάθε άλλο σφάλμα. Τα Bearer challenges, μαζί με το `insufficient_scope`, φέρουν σύνδεσμο `resource_metadata` προς τα [μεταδεδομένα προστατευμένου πόρου](#protected-resource-metadata) σας.
 
 Το challenge εξαρτάται από το αν το αίτημα παρουσίασε token. Όταν έστειλε token που απέτυχε στην επαλήθευση, για παράδειγμα ένα token που έληξε ή ανακλήθηκε, το Bearer challenge φέρει `error="invalid_token"` και ένα `error_description` ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), ώστε ο client να ξέρει ότι πρέπει να αντικαταστήσει αυτό το token. Όταν δεν έστειλε καθόλου διαπιστευτήρια, ή έστειλε την κεφαλίδα `Authorization` χωρίς το scheme `Bearer` ή `DPoP`, για παράδειγμα με `Basic` ή χωρίς scheme, το challenge δεν έχει κωδικό σφάλματος, ώστε ο client να ξέρει ότι πρέπει πρώτα να εξουσιοδοτηθεί. Αυτό το challenge προσφέρει ένα challenge `Bearer` και ένα `DPoP`, ώστε ο client να μπορεί να χρησιμοποιήσει όποιο scheme θέλει ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)). Όταν ο δικός σας κώδικας απορρίπτει ένα token που παρουσιάστηκε, προκαλέστε ένα `APIError` με status `UNAUTHORIZED` και `error: "invalid_token"` για να λάβετε το ίδιο challenge.
 
@@ -70,8 +70,8 @@ export const GET = async (req: Request) => {
 Αν το API εκτελείται στην ίδια διεργασία με τον διακομιστή ελέγχου ταυτότητας, χρησιμοποιήστε αντί γι' αυτό τον resource client. Με στατικό base URL, μπορεί να ελέγχει τα tokens έναντι των εγγραφών του παρόχου ακόμη και για διαδρομές εκτός του `basePath` του router ελέγχου ταυτότητας. Τα σφάλματά του 401 και `insufficient_scope` φέρουν ήδη το challenge στα `headers`.
 
 ```ts title="lib/server-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { oauthProviderResourceClient } from "@entro314labs/entro-auth-oauth-provider/resource-client";
+import { createAuthClient } from "entro-auth/client";
+import { oauthProviderResourceClient } from "@entro-auth/oauth-provider/resource-client";
 import { auth } from "@/lib/auth";
 
 export const serverClient = createAuthClient({
@@ -106,7 +106,7 @@ export const serverClient = createAuthClient({
 </Callout>
 
 ```ts title="api/posts.ts"
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 import { serverClient } from "@/lib/server-client";
 
 export const POST = async (req: Request) => {
@@ -142,7 +142,7 @@ export const POST = async (req: Request) => {
 </Callout>
 
 ```ts title="api/posts.ts"
-import { createDpopReplayStore } from "@entro314labs/entro-auth/oauth2";
+import { createDpopReplayStore } from "entro-auth/oauth2";
 import { auth } from "@/lib/auth";
 
 const replayStore = createDpopReplayStore(await auth.$context);
@@ -170,13 +170,13 @@ const replayStore = createDpopReplayStore(await auth.$context);
 * **Τα DPoP challenges** απαντούν σε αποτυχημένο DPoP proof, μαζί με το `use_dpop_nonce`, με 401. Φέρουν το `algs`, τους αλγορίθμους proof που δέχεται το API σας ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)), και το `resource_metadata`, όπως τα Bearer challenges.
 
 ```ts title="api/posts.ts"
-import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { isAPIError } from "entro-auth/api";
 import {
   createDpopNonce,
   requestToResourceInput,
   verifyAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 
 const nonceSecret = process.env.API_DPOP_NONCE_SECRET!;
 const audience = "https://api.example.com";
@@ -266,9 +266,9 @@ const payload = await verifyAccessTokenRequest(requestToResourceInput(req), {
 Ένα endpoint plugin που εξυπηρετείται από τον ίδιο τον διακομιστή ελέγχου ταυτότητας μπορεί να επαληθεύει το αίτημα εντός της διεργασίας με το `verifyResourceRequest` του API του παρόχου. Δεν χρειάζεται ανάκτηση JWKS, client για introspection ή κλήση δικτύου, και δέχεται εξίσου JWT και αδιαφανή access tokens.
 
 ```ts title="reports-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const reports = () =>
   ({

@@ -13,7 +13,7 @@ Make sure you have PostgreSQL installed and configured.
 Then, you can connect it straight into Entro Auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Pool } from "pg";
 
 export const auth = entroAuth({
@@ -57,13 +57,13 @@ your database schema based on your Entro Auth configuration and plugins.
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -78,7 +78,7 @@ The Kysely PostgreSQL dialect supports joins out of the box since version `1.4.0
 To enable this feature, set `advanced.database.joins` to `true` in your auth configuration.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {
@@ -100,7 +100,7 @@ When both are configured, Entro Auth uses `database.schemaName`. Other unqualifi
 <Tabs items={["Kysely dialect", "Kysely instance"]}>
   <Tab value="Kysely dialect">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { PostgresDialect } from "kysely";
     import { Pool } from "pg";
 
@@ -120,7 +120,7 @@ When both are configured, Entro Auth uses `database.schemaName`. Other unqualifi
 
   <Tab value="Kysely instance">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { db } from "./database";
 
     export const auth = entroAuth({
@@ -134,9 +134,9 @@ When both are configured, Entro Auth uses `database.schemaName`. Other unqualifi
   </Tab>
 </Tabs>
 
-The schema applies to runtime queries and CLI migrations. `npx @entro314labs/entro-auth-cli@latest migrate` creates it when needed and ignores same-named tables in other schemas.
+The schema applies to runtime queries and CLI migrations. `npx @entro-auth/cli@latest migrate` creates it when needed and ignores same-named tables in other schemas.
 
-`npx @entro314labs/entro-auth-cli@latest generate` starts the generated migration by creating the schema:
+`npx @entro-auth/cli@latest generate` starts the generated migration by creating the schema:
 
 ```sql
 create schema if not exists "auth";
@@ -144,18 +144,18 @@ create schema if not exists "auth";
 
 All subsequent statements use schema-qualified table names, such as `"auth"."user"`.
 
-The PostgreSQL role used by Entro Auth must be able to create the schema and its tables. Otherwise, create the schema and grant access to that role before running `npx @entro314labs/entro-auth-cli@latest migrate`.
+The PostgreSQL role used by Entro Auth must be able to create the schema and its tables. Otherwise, create the schema and grant access to that role before running `npx @entro-auth/cli@latest migrate`.
 
 ### Set `search_path`
 
 Use PostgreSQL's `search_path` instead when passing a `pg.Pool` directly, or when every unqualified query on the connection should use the same schema.
 
-When using `search_path`, the Entro Auth CLI expects the schema to already exist. Create it and grant access to the connection role before running `npx @entro314labs/entro-auth-cli@latest migrate`.
+When using `search_path`, the Entro Auth CLI expects the schema to already exist. Create it and grant access to the connection role before running `npx @entro-auth/cli@latest migrate`.
 
 <Tabs items={["Pool options", "Connection string"]}>
   <Tab value="Pool options">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -169,7 +169,7 @@ When using `search_path`, the Entro Auth CLI expects the schema to already exist
 
   <Tab value="Connection string">
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -195,7 +195,7 @@ Reconnect after changing this default. Run `SHOW search_path` to verify the acti
 Entro Auth sends `Date` objects to PostgreSQL and expects them back. A client set up to hand timestamps over as text, such as a postgres-js client with a pass-through `timestamptz` type, throws on a `Date` and returns strings, so sign-up fails with `FAILED_TO_CREATE_USER`. Set `datesAsStrings` to share that client: Entro Auth then sends ISO 8601 strings and turns the strings it reads back into dates.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./database"; // a Kysely instance over your own client
 
 export const auth = entroAuth({

@@ -33,8 +33,8 @@ The **Captcha Plugin** integrates bot protection into your Entro Auth system by 
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { captcha } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { captcha } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -85,8 +85,8 @@ BotID requires a Vercel deployment and client-side setup. Follow [Vercel's setup
 
 ```ts title="auth.ts"
 import { checkBotId } from "botid/server";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { captcha } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -134,7 +134,7 @@ Local development [allows requests by default](https://vercel.com/docs/botid/loc
 A Turnstile token is good for one request, so a form needs one ready before each request the captcha guards, and the next one straight after. `createTurnstileWidget` does that: it loads Cloudflare's script once, renders the widget in an element of yours (out of sight unless the visitor has to do something), and gives the token out as the headers of the request.
 
 ```ts
-import { createTurnstileWidget } from "@entro314labs/entro-auth/client/plugins";
+import { createTurnstileWidget } from "entro-auth/client/plugins";
 import { authClient } from "@/lib/auth-client";
 
 const widget = createTurnstileWidget(document.querySelector("#captcha")!, {
@@ -195,7 +195,7 @@ import {
     CAPTCHA_CHALLENGE_RESET_SCRIPT,
     CAPTCHA_RESPONSE_HEADER,
     readCaptchaChallengeMessage,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 import { useRef, useState } from "react";
 import { WebView } from "react-native-webview";
 

@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth dla Creem do obsługi checkoutów, subskrypcji i
 ---
 
 <Callout type="warn">
-  `@creem_io/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `@creem_io/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 [Creem](https://creem.io) to Merchant of Record dla deweloperów, którzy sprzedają oprogramowanie na całym świecie. Płatności, subskrypcje, zgodność podatkowa, obciążenia zwrotne (chargebacks), podział przychodów, wypłaty. Wszystko obsłużone. Ty skupiasz się na swoim produkcie.
@@ -46,7 +46,7 @@ Wtyczka `@creem_io/better-auth` łączy Creem z użytkownikami Entro Auth. Dodaj
     @creem_io/better-auth
     ```
 
-    Wtyczka wymaga `@entro314labs/entro-auth` w wersji 1.5.6 lub nowszej i zawiera SDK Creem dla TypeScriptu.
+    Wtyczka wymaga `entro-auth` w wersji 1.5.6 lub nowszej i zawiera SDK Creem dla TypeScriptu.
 
     <Callout>
       Jeśli klient i serwer są u ciebie osobnymi częściami, zainstaluj wtyczkę w obu częściach projektu.
@@ -72,7 +72,7 @@ Wtyczka `@creem_io/better-auth` łączy Creem z użytkownikami Entro Auth. Dodaj
     ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { creem } from "@creem_io/better-auth";
 
     export const auth = entroAuth({
@@ -93,7 +93,7 @@ Wtyczka `@creem_io/better-auth` łączy Creem z użytkownikami Entro Auth. Dodaj
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { creemClient } from "@creem_io/better-auth/client";
 
     export const authClient = createAuthClient({
@@ -112,13 +112,13 @@ Wtyczka `@creem_io/better-auth` łączy Creem z użytkownikami Entro Auth. Dodaj
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>

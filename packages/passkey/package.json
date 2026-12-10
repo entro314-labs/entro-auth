@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-passkey",
+  "name": "@entro-auth/passkey",
   "version": "1.8.0",
   "description": "Passkey plugin for Entro Auth",
   "keywords": [
@@ -63,16 +63,16 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth": "workspace:*",
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "nanostores": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-call": "workspace:^",
-    "@entro314labs/entro-auth-core": "workspace:^",
-    "@entro314labs/entro-auth-fetch": "workspace:^",
+    "@entro-auth/call": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "@entro-auth/fetch": "workspace:^",
+    "entro-auth": "workspace:^",
     "nanostores": "catalog:peer"
   },
   "engines": {

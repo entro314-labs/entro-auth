@@ -16,8 +16,8 @@ description: Plugin One Tap για το Entro Auth
     Προσθέστε το plugin One Tap στη ρύθμιση ελέγχου ταυτότητας:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { oneTap } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { oneTap } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -35,8 +35,8 @@ description: Plugin One Tap για το Entro Auth
     Προσθέστε το plugin του client και ορίστε πού θα ανακατευθύνεται ο χρήστης μετά τη σύνδεση ή όταν χρειάζεται πρόσθετη επαλήθευση (όπως 2FA).
 
     ```ts
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { oneTapClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { oneTapClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

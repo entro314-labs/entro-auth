@@ -19,8 +19,8 @@ Once `dash()` is active, the Entro Auth Infrastructure dashboard gives you:
 ## Installation
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -31,17 +31,17 @@ export const auth = entroAuth({
 
 ## Compatibility
 
-`@entro314labs/entro-auth-infra` requires [Entro Auth](/docs/installation) **1.4 or later**. Actively supported `@entro314labs/entro-auth-infra` releases start at **0.3**.
+`@entro-auth/infra` requires [Entro Auth](/docs/installation) **1.4 or later**. Actively supported `@entro-auth/infra` releases start at **0.3**.
 
-| `@entro314labs/entro-auth-infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
-| -------------------------------- | -------------- | --- | --- | --- |
-| **0.3.x**                        | ✓              | ✓   | ✓   | ✓   |
-| **0.4.x**                        | ✓              | ✓   | ✓   | ✓   |
+| `@entro-auth/infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| ------------------- | -------------- | --- | --- | --- |
+| **0.3.x**           | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**           | ✓              | ✓   | ✓   | ✓   |
 
 Use the latest **0.4.x** release with the latest stable Entro Auth **1.7.x**.
 
 <Callout>
-  Managed directory sync (Entro Auth 1.7+) requires `@entro314labs/entro-auth-infra`
+  Managed directory sync (Entro Auth 1.7+) requires `@entro-auth/infra`
   **0.4.x**.
 </Callout>
 
@@ -94,15 +94,15 @@ user: {
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-If your app manages schema generation separately, run `npx @entro314labs/entro-auth-cli@latest generate` and apply the generated migration with your preferred tool.
+If your app manages schema generation separately, run `npx @entro-auth/cli@latest generate` and apply the generated migration with your preferred tool.
 
 ## Managed Directory Sync
 
 <Callout type="warn">
-  This section needs a SCIM plugin. Entro Auth does not ship one, and this repository has no `@entro314labs/entro-auth-scim` package.
+  This section needs a SCIM plugin. Entro Auth does not ship one, and this repository has no `@entro-auth/scim` package.
 </Callout>
 
 Managed directory sync is the dashboard-side companion to the SCIM plugin-managed connections. Use it when each organization (tenant) should get a directory connection from the dashboard — without hard-coding every tenant in application config.
@@ -127,11 +127,11 @@ Once the control plane is on, you can layer optional behaviors: project users in
 You need the [organization](/docs/plugins/organization), SCIM, and `dash` plugins. SCIM must use `managedConnections` so Infrastructure can reserve and issue per-tenant credentials.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sso } from "@entro314labs/entro-auth-sso";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sso } from "@entro-auth/sso";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -158,10 +158,10 @@ export const auth = entroAuth({
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-If your app manages schema generation separately, run `npx @entro314labs/entro-auth-cli@latest generate` and apply the generated migration with your preferred tool.
+If your app manages schema generation separately, run `npx @entro-auth/cli@latest generate` and apply the generated migration with your preferred tool.
 
 After setup, create and manage directories in the Infrastructure dashboard (or via the [directory sync endpoints](#directory-sync)).
 
@@ -238,10 +238,10 @@ Field projection maps SCIM User attributes onto Entro Auth fields during directo
 It is **opt-in** and adds its own tables — enable it, migrate, then configure mappings.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   user: {
@@ -668,15 +668,15 @@ The dash plugin registers numerous admin endpoints for the dashboard:
 The client plugin provides access to audit log queries:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],
 });
 ```
 
-**Note**: For **Expo** or **React Native**, import `dashClient` from `@entro314labs/entro-auth-infra/native` (same API) and pair it with `sentinelNativeClient` as described in [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+**Note**: For **Expo** or **React Native**, import `dashClient` from `@entro-auth/infra/native` (same API) and pair it with `sentinelNativeClient` as described in [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
 
 ### Configuration
 

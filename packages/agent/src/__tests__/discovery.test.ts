@@ -1,11 +1,11 @@
-import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { agentAuth } from "@entro-auth/agent-auth";
+import { getTestInstance } from "entro-auth/test";
 import { describe, it, expect, beforeAll } from "vitest";
 import { discoverProvider } from "../discovery";
 import { AgentAuthSDKError } from "../types";
 import type { FetchFn } from "../types";
 
-// `@entro314labs/entro-auth/test` mounts the handler at this origin by default.
+// `entro-auth/test` mounts the handler at this origin by default.
 const BASE = "http://localhost:3000";
 
 // Build a fetch implementation that routes requests at `BASE` through the

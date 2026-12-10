@@ -2,11 +2,11 @@ import { decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { base64 } from "../utils/base64";
 
-vi.mock("@entro314labs/entro-auth-fetch", () => ({
+vi.mock("@entro-auth/fetch", () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import type { ClientAssertionContext } from "./client-assertion";
 import {
 	CLIENT_ASSERTION_TYPE,

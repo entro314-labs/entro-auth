@@ -1,11 +1,8 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"last-login-method": {
 			creator: typeof lastLoginMethod;

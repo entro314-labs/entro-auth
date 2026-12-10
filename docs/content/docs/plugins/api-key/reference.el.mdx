@@ -170,8 +170,8 @@ description: Αναφορά για τις επιλογές, τα δικαιώμ�
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   secondaryStorage: {
@@ -201,8 +201,8 @@ export const auth = entroAuth({
 Είναι χρήσιμη όταν θέλετε διαφορετικό μέσο αποθήκευσης ειδικά για τα κλειδιά API ή όταν χρειάζεστε προσαρμοσμένη λογική στις λειτουργίες αποθήκευσης. Πρέπει να υλοποιεί πλήρως τη σύμβαση της δευτερεύουσας αποθήκευσης, συμπεριλαμβανομένων των `getAndDelete` και `increment`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -279,8 +279,8 @@ export const auth = entroAuth({
 Μπορείτε να ορίσετε προεπιλεγμένα δικαιώματα που εφαρμόζονται σε όλα τα νέα κλειδιά API:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -299,8 +299,8 @@ export const auth = entroAuth({
 Μπορείτε επίσης να δώσετε μια συνάρτηση που επιστρέφει τα δικαιώματα δυναμικά:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [

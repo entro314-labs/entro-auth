@@ -14,17 +14,17 @@ description: Uruchom Entro Auth na komórce CapyDB, z row-level security i magaz
 ## Instalacja \[#installation]
 
 ```package-install
-@entro314labs/entro-auth-capydb @capydb/drizzle drizzle-orm@rc postgres
+@entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
 ```
 
-Adapter bazy danych i [magazyn K/V](#kv-storage) to dwa punkty wejścia jednego pakietu i żaden z nich nie potrzebuje drugiego. Zainstaluj to, czego potrzebuje ten, którego używasz: trzy powyższe pakiety dla adaptera, `@capydb/kv` i `@upstash/redis` dla magazynu. Projekt, który używa tylko CapyDB K/V obok innej bazy danych, instaluje `@entro314labs/entro-auth-capydb` wyłącznie z tymi dwoma pakietami.
+Adapter bazy danych i [magazyn K/V](#kv-storage) to dwa punkty wejścia jednego pakietu i żaden z nich nie potrzebuje drugiego. Zainstaluj to, czego potrzebuje ten, którego używasz: trzy powyższe pakiety dla adaptera, `@capydb/kv` i `@upstash/redis` dla magazynu. Projekt, który używa tylko CapyDB K/V obok innej bazy danych, instaluje `@entro-auth/capydb` wyłącznie z tymi dwoma pakietami.
 
 ## Przykład użycia \[#example-usage]
 
 ```ts title="auth.ts"
 import { createDb } from "@capydb/drizzle";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { entroAuth } from "entro-auth";
 import * as schema from "./auth-schema";
 
 const db = createDb({ relations: schema.authRelations }); // [!code highlight]
@@ -37,7 +37,7 @@ export const auth = entroAuth({
 
 `createDb()` odczytuje `CAPYDB_DATABASE_URL` lub `DATABASE_URL` i stosuje domyślne ustawienia klienta bezpieczne dla poolera. Adapter przyjmuje opcje adaptera Drizzle z wyjątkiem `provider` i `transaction`, które ustawia sam.
 
-Zaimportuj `entroAuth` z `@entro314labs/entro-auth/minimal`, aby nie dołączać do paczki Kysely, którego ten adapter nie używa.
+Zaimportuj `entroAuth` z `entro-auth/minimal`, aby nie dołączać do paczki Kysely, którego ten adapter nie używa.
 
 <Callout type="warn">
   W Cloudflare Workers nie twórz klienta i instancji auth w zasięgu modułu, jak powyżej: Worker nie może używać połączenia z jednego żądania w innym, więc taka konfiguracja zawodzi, gdy tylko dwa żądania się nałożą. Twórz oba dla każdego żądania za pomocą `perRequest`, jak pokazuje [przewodnik po Cloudflare](/docs/guides/cloudflare#database-connections).
@@ -50,7 +50,7 @@ Wygeneruj schemat Drizzle za pomocą CLI Entro Auth, a następnie utwórz i zast
 Twój `auth.ts` może importować `./auth-schema`, zanim ten plik powstanie: CLI rozpoznaje import pliku, który ma zapisać, i generuje go. Tabele trafiają do schematu `public` pod nazwami `user`, `session`, `account` i `verification`; użyj [`modelName`](/docs/concepts/database#custom-table-names), gdy twoja aplikacja ma własne tabele o tych nazwach.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ## Row-level security \[#row-level-security]
@@ -105,7 +105,7 @@ Połączenie, które było otwarte w chwili wstrzymania komórki, zawodzi przy n
 ```
 
 ```ts title="auth.ts"
-import { capydbKvStorage } from "@entro314labs/entro-auth-capydb/kv";
+import { capydbKvStorage } from "@entro-auth/capydb/kv";
 
 export const auth = entroAuth({
   secondaryStorage: capydbKvStorage(), // [!code highlight]

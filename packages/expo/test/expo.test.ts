@@ -1,19 +1,8 @@
-import { logger } from "@entro314labs/entro-auth-core/env";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth/api";
-import {
-	emailOTPClient,
-	magicLinkClient,
-} from "@entro314labs/entro-auth/client/plugins";
-import {
-	bearer,
-	emailOTP,
-	magicLink,
-	oAuthProxy,
-} from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { logger } from "@entro-auth/core/env";
+import { createAuthEndpoint, createAuthMiddleware } from "entro-auth/api";
+import { emailOTPClient, magicLinkClient } from "entro-auth/client/plugins";
+import { bearer, emailOTP, magicLink, oAuthProxy } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import {
 	afterAll,
 	beforeAll,

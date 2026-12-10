@@ -1,9 +1,6 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import * as z from "zod";
 import { APIError, sessionMiddleware } from "../../api";
@@ -23,7 +20,7 @@ export type * from "./types";
 export { createJwk, generateExportedKeyPair, toExpJWT } from "./utils";
 export { verifyJWT } from "./verify";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		jwt: {
 			creator: typeof jwt;

@@ -1,9 +1,9 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SpotifyProfile } from "./spotify";
 import { spotify } from "./spotify";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 const mockedEntroFetch = vi.mocked(entroFetch);

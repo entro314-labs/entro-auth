@@ -1,10 +1,10 @@
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 
 import type { TwitterProfile } from "./twitter";
 import { twitter } from "./twitter";

@@ -1,18 +1,18 @@
 import { DatabaseSync } from "node:sqlite";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { runWithEndpointContext } from "@entro-auth/core/context";
+import { BASE_ERROR_CODES } from "@entro-auth/core/error";
 import {
 	refreshAccessToken,
 	verifyProviderIdToken,
-} from "@entro314labs/entro-auth-core/oauth2";
+} from "@entro-auth/core/oauth2";
 import type {
 	CloudflareProfile,
 	GoogleProfile,
 	MicrosoftEntraIDProfile,
 	RailwayProfile,
 	VercelProfile,
-} from "@entro314labs/entro-auth-core/social-providers";
+} from "@entro-auth/core/social-providers";
 import {
 	discord,
 	github,
@@ -23,8 +23,8 @@ import {
 	tiktok,
 	vk,
 	zoom,
-} from "@entro314labs/entro-auth-core/social-providers";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core/social-providers";
+import { entroFetch } from "@entro-auth/fetch";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

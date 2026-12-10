@@ -23,7 +23,7 @@ Ty dostarczasz tylko logikę bazy danych, a funkcja `createAdapterFactory` zajmi
     3. Utwórz adapter!
 
     ```ts
-    import { createAdapterFactory, type DBAdapterDebugLogOption } from "@entro314labs/entro-auth/adapters";
+    import { createAdapterFactory, type DBAdapterDebugLogOption } from "entro-auth/adapters";
 
     // Your custom adapter config options
     interface CustomAdapterConfig {
@@ -419,18 +419,18 @@ createSchema: async ({ file, tables }) => {
 
 ## Przetestuj adapter \[#test-your-adapter]
 
-Pakiet `@entro314labs/entro-auth-test-utils` udostępnia zestaw testów, za pomocą którego przetestujesz swój adapter. Wymaga on używania `vitest`.
+Pakiet `@entro-auth/test-utils` udostępnia zestaw testów, za pomocą którego przetestujesz swój adapter. Wymaga on używania `vitest`.
 
 Najpierw zainstaluj narzędzia testowe:
 
 ```bash
-npm install -D @entro314labs/entro-auth-test-utils
+npm install -D @entro-auth/test-utils
 ```
 
 Następnie utwórz plik testowy, używając `testAdapter` i `createTestSuite`:
 
 ```ts title="my-adapter.test.ts"
-import { testAdapter, createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
+import { testAdapter, createTestSuite } from "@entro-auth/test-utils/adapter";
 import { myAdapter } from "./my-adapter";
 
 const normalTestSuite = createTestSuite("Normal", ({ test, adapter }) => [
@@ -460,7 +460,7 @@ execute();
 Funkcja `testAdapter` obsługuje za ciebie cykl życia testów, w tym uruchamianie migracji przed testami i czyszczenie wszystkich tabel po ich zakończeniu.
 
 <Callout type="info">
-  W v1.4 testy adapterów korzystały z `runAdapterTest` i `runNumberIdAdapterTest` z `@entro314labs/entro-auth/adapters/test`. Ten eksport został usunięty w v1.5. Zamiast niego używaj `@entro314labs/entro-auth-test-utils/adapter`.
+  W v1.4 testy adapterów korzystały z `runAdapterTest` i `runNumberIdAdapterTest` z `entro-auth/adapters/test`. Ten eksport został usunięty w v1.5. Zamiast niego używaj `@entro-auth/test-utils/adapter`.
 </Callout>
 
 ## Konfiguracja \[#config]

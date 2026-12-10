@@ -135,9 +135,9 @@ One token cannot be both a JWT and an opaque token. A request for several resour
 By default, the JWT plugin selects the signing key for both JWT access tokens and ID tokens. To use a different key for JWT access tokens, set `signingAlgorithm` or `signingKeyId` in `resourceDefaults`:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -303,9 +303,9 @@ oauthProvider({
 To encrypt the refresh token as a JWE:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { base64url, CompactEncrypt, compactDecrypt } from "jose";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 // A random 256-bit key kept in your secret store, base64url-encoded.
 // Generate one with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
@@ -380,7 +380,7 @@ To verify DPoP-bound tokens in your API, see [Protect your API](/docs/plugins/oa
 
 ### Send DPoP requests from a client
 
-`@entro314labs/entro-auth/oauth2/dpop-client` signs proofs and handles nonces for a client app, such as a single-page app, a native app, a CLI, or an MCP client. It uses only the standard Web Crypto and Fetch APIs, which browsers, Node.js, Bun, Deno, and Cloudflare Workers provide, so it adds no server code to a client bundle. The same module is also available as `@entro314labs/entro-auth-core/oauth2/dpop-client`.
+`entro-auth/oauth2/dpop-client` signs proofs and handles nonces for a client app, such as a single-page app, a native app, a CLI, or an MCP client. It uses only the standard Web Crypto and Fetch APIs, which browsers, Node.js, Bun, Deno, and Cloudflare Workers provide, so it adds no server code to a client bundle. The same module is also available as `@entro-auth/core/oauth2/dpop-client`.
 
 Create a key pair once, then send token and API requests through `createDpopFetch`:
 
@@ -388,7 +388,7 @@ Create a key pair once, then send token and API requests through `createDpopFetc
 import {
   createDpopFetch,
   generateDpopKeyPair,
-} from "@entro314labs/entro-auth/oauth2/dpop-client";
+} from "entro-auth/oauth2/dpop-client";
 
 const keyPair = await generateDpopKeyPair();
 const dpopFetch = createDpopFetch({ keyPair });
@@ -426,7 +426,7 @@ On a redirect to another origin, `fetch` drops the `Authorization` header but st
 To bind the authorization code to the key before the token request, send the key's thumbprint as `dpop_jkt` on the authorization request ([§10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)):
 
 ```ts
-import { deriveDpopKeyJkt } from "@entro314labs/entro-auth/oauth2/dpop-client";
+import { deriveDpopKeyJkt } from "entro-auth/oauth2/dpop-client";
 
 authorizationUrl.searchParams.set("dpop_jkt", await deriveDpopKeyJkt(keyPair));
 ```
@@ -482,9 +482,9 @@ Nonces are not stored. Each nonce holds its issue time and a signature keyed fro
 A plugin endpoint on the auth server can verify DPoP proofs with the same rules as the token endpoint, nonces included. Call `verifyDpopProof` on the provider API:
 
 ```ts title="dpop-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const dpopBinding = () =>
   ({
@@ -519,8 +519,8 @@ An endpoint that only hands out nonces, such as a credential issuer's Nonce Endp
 A plugin endpoint or before hook that stages state before the proof is verified calls `provider.challengeDpopNonce()` first. It sends the token endpoint's nonce challenge, a 400 `use_dpop_nonce` error with a fresh `DPoP-Nonce`, when the proof lacks a current nonce. The client's retry then finds the state untouched. It does nothing when `dpop.nonce.required` is off or the request has no `DPoP` header.
 
 ```ts title="dpop-hook.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const before = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/oauth2/token") return;
@@ -557,7 +557,7 @@ Some deployments must refuse tokens for a grant that is otherwise valid, for exa
 To let the request continue, return. To refuse it, throw an `APIError` with an OAuth error. The token endpoint returns that error unchanged and stores no token:
 
 ```ts title="auth.ts"
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 oauthProvider({
   beforeTokenIssuance: ({ user, acr, scopes }) => {
@@ -884,9 +884,9 @@ Add `oauthTokenExchange()` after `oauthProvider()`. List the scopes the service 
 Disable the JWT plugin's `/token` endpoint and its `set-auth-jwt` header, as [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode) describes. Both give a signed-in user a session JWT, signed with the same keys as access tokens. By default, that JWT carries the auth server's URL as its issuer and audience. If either path stays enabled, a resource server that checks only signature, issuer, and audience can accept the session JWT as an access token. The example disables both:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"], // [!code highlight]
@@ -908,7 +908,7 @@ The grant `urn:ietf:params:oauth:grant-type:token-exchange` is then advertised i
 Register the exchanging service as a confidential client with `TOKEN_EXCHANGE_GRANT_TYPE`. A public client can exchange only its own DPoP-bound tokens, and only after you [enable public clients](#exchange-as-a-public-client).
 
 ```ts title="register-exchanging-client.ts"
-import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

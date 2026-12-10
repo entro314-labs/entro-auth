@@ -3,9 +3,9 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import type { EntroFetch } from "@entro-auth/fetch";
 import type { JSONWebKeySet } from "jose";
 import { onSet } from "nanostores";
 import { PACKAGE_VERSION } from "../../version";

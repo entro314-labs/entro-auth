@@ -19,7 +19,7 @@ description: Kakao provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -38,7 +38,7 @@ description: Kakao provider setup and usage.
     To sign in with Kakao, you can use the `signIn.social` function provided by the client.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {
@@ -60,7 +60,7 @@ If your app signs in with Kakao's native SDKs (Android, iOS, or Flutter), you ca
 2. ID tokens from the SDKs are issued for the app key used to initialize the SDK, so add your native app key to `clientId`. Keep the REST API key first, since the redirect flow uses the first key.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -97,7 +97,7 @@ If OpenID Connect is enabled for your app, add `openid` to `scope` to receive an
 If your app can't configure `account_email`, set `disableDefaultScope` to `true` and list the scopes you still need under `scope`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

@@ -75,7 +75,7 @@ describe("ai: MCP config write", () => {
 		]);
 		expect(config.mcpServers["agent-auth"].args).toEqual([
 			"-y",
-			"@entro314labs/entro-auth-agent-cli",
+			"@entro-auth/agent-cli",
 			"mcp",
 			"--directory-url",
 			"https://directory.example.com",

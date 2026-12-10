@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { generateDrizzleSchema } from "@entro314labs/entro-auth-drizzle-adapter/generate-schema";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { generateDrizzleSchema } from "@entro-auth/drizzle-adapter/generate-schema";
 import {
 	authFlowTestSuite,
 	caseInsensitiveTestSuite,
@@ -13,7 +13,7 @@ import {
 	testAdapter,
 	transactionsTestSuite,
 	uuidTestSuite,
-} from "@entro314labs/entro-auth-test-utils/adapter";
+} from "@entro-auth/test-utils/adapter";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Pool } from "pg";
 import postgres from "postgres";

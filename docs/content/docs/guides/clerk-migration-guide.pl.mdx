@@ -99,7 +99,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Następnie skonfiguruj Entro Auth do używania bcrypt:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -126,7 +126,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Dodaj do konfiguracji auth dostawców społecznościowych, których masz włączonych w projekcie Clerk.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -160,8 +160,8 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { admin, twoFactor, phoneNumber, username } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { admin, twoFactor, phoneNumber, username } from "entro-auth/plugins";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -196,13 +196,13 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Jeśli używasz własnego adaptera bazy danych, wygeneruj schemat:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     a jeśli używasz domyślnego adaptera, możesz użyć następującego polecenia:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     Zanim wygenerujesz schemat lub uruchomisz migrację, a także przed jakimkolwiek importem, dodaj każdą wtyczkę, którą zamierzasz wdrożyć.
@@ -229,8 +229,8 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="scripts/migrate-clerk.ts"
     import { parse } from "csv-parse/sync";
-    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
-    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
+    import type { SecretConfig } from "entro-auth/crypto";
 
     import { auth } from "@/lib/auth"; // import your auth instance
 
@@ -561,7 +561,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     ```ts title="middleware.ts"
 
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+    import { getSessionCookie } from "entro-auth/cookies";
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);
       const { pathname } = request.nextUrl;
@@ -606,8 +606,8 @@ Wybierz tę ścieżkę, gdy twoja aplikacja ma już tabelę z ID z Clerk i adres
     Na przykład Email OTP:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { emailOTP } from "entro-auth/plugins";
 
     export const auth = entroAuth({
         plugins: [
@@ -749,7 +749,7 @@ Przed dniem przełączenia:
 
     Ustaw je w swoim hostingu, a nie w pliku w repozytorium:
 
-    * `ENTRO_AUTH_SECRET`: nowy i losowy, nigdy wartość ze środowiska deweloperskiego. Wygeneruj go za pomocą `npx @entro314labs/entro-auth-cli@latest secret`. Ścieżka A szyfruje nim sekrety TOTP, więc ustaw go przed uruchomieniem skryptu.
+    * `ENTRO_AUTH_SECRET`: nowy i losowy, nigdy wartość ze środowiska deweloperskiego. Wygeneruj go za pomocą `npx @entro-auth/cli@latest secret`. Ścieżka A szyfruje nim sekrety TOTP, więc ustaw go przed uruchomieniem skryptu.
     * `ENTRO_AUTH_URL`: origin produkcyjny.
     * Client ID i client secret dostawców oraz dane uwierzytelniające usługi wysyłającej e-maile.
 
@@ -765,7 +765,7 @@ Przed dniem przełączenia:
     psql "$DIRECT_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
     ```
 
-    Albo uruchom `npx @entro314labs/entro-auth-cli@latest migrate` z produkcyjnymi zmiennymi środowiskowymi, jeśli tak twoja aplikacja zarządza swoim schematem. Jeśli najpierw wdrożysz kod, będzie zgłaszał błędy, dopóki schemat nie zostanie zastosowany.
+    Albo uruchom `npx @entro-auth/cli@latest migrate` z produkcyjnymi zmiennymi środowiskowymi, jeśli tak twoja aplikacja zarządza swoim schematem. Jeśli najpierw wdrożysz kod, będzie zgłaszał błędy, dopóki schemat nie zostanie zastosowany.
   </Step>
 
   <Step>

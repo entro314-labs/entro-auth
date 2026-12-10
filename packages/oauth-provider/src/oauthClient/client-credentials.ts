@@ -1,4 +1,4 @@
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 import type { OAuthOptions, Scope } from "../types";
 import type { GrantType, TokenEndpointAuthMethod } from "../types/oauth";
 

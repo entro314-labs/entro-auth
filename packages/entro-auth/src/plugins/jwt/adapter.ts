@@ -1,9 +1,9 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+} from "@entro-auth/core";
+import { getCurrentAdapter } from "@entro-auth/core/context";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import type { JWK } from "jose";
 import { generateKeyPair } from "jose";
 import type { JWSAlgorithms, Jwk, JwtOptions } from "./types";

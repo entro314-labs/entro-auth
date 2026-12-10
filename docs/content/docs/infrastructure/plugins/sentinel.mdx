@@ -8,8 +8,8 @@ description: The `sentinel()` plugin provides comprehensive security and abuse p
 ## Installation
 
 ```tsx
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -435,8 +435,8 @@ Higher difficulty = more computation required = slower for attackers.
 The client plugin handles device fingerprinting and automatic PoW challenge solving.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { sentinelClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { sentinelClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -474,7 +474,7 @@ When auto-solving is enabled, the retry sends the solution on `X-PoW-Solution`, 
 
 ### Expo and React Native
 
-For **Expo** and **React Native** apps, use `sentinelNativeClient` from `@entro314labs/entro-auth-infra/native` instead of using `@entro314labs/entro-auth-infra/client`.
+For **Expo** and **React Native** apps, use `sentinelNativeClient` from `@entro-auth/infra/native` instead of using `@entro-auth/infra/client`.
 
 For **React Native** apps, install the following peer dependencies:
 
@@ -487,8 +487,8 @@ For **React Native** apps, install the following peer dependencies:
 #### Example
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",
@@ -514,9 +514,9 @@ expo-constants expo-device expo-crypto
 #### Example
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 import * as SecureStore from "expo-secure-store";
 
 export const authClient = createAuthClient({
@@ -563,8 +563,8 @@ These events are visible in the Security dashboard and included in [audit logs](
 ## Complete Example
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -654,7 +654,7 @@ Make sure your API key environment variable is set correctly.
 
 If PoW challenges aren't being solved:
 
-1. Verify the correct client plugin: `sentinelClient()` for web (`@entro314labs/entro-auth-infra/client`), or `sentinelNativeClient()` for Expo / React Native (`@entro314labs/entro-auth-infra/native`)
+1. Verify the correct client plugin: `sentinelClient()` for web (`@entro-auth/infra/client`), or `sentinelNativeClient()` for Expo / React Native (`@entro-auth/infra/native`)
 2. Check that `autoSolveChallenge` is `true`
 3. Ensure the client can reach the server
 4. Cross-origin, expose the challenge headers the server returns (`X-PoW-*`, plus `X-Sentinel-PoW-*` when the server is `"modern"`). Exact names, not `*`. See [Protocol headers](#protocol-headers-sentinelheaders).

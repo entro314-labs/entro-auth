@@ -2,8 +2,8 @@ import type {
 	AuthContext,
 	Awaitable,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+} from "@entro-auth/core";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
 import type { Session, User } from "../../types";
 import type { AccessControl, Role } from "../access";
 import type {

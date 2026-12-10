@@ -1,4 +1,4 @@
-import { generateDrizzleSchema as generateWithAdapter } from "@entro314labs/entro-auth-drizzle-adapter/generate-schema";
+import { generateDrizzleSchema as generateWithAdapter } from "@entro-auth/drizzle-adapter/generate-schema";
 import { formatCode } from "../commands/init/utility/format";
 import type { SchemaGenerator } from "./types";
 

@@ -66,9 +66,9 @@ Gdy nie zostanie znaleziony żaden adres e-mail, logowanie kończy się niepowod
 Aby logować użytkowników od dostawcy, który nie wysyła adresu e-mail, zwróć adres z `mapProfileToUser`. Ta funkcja działa przy każdym logowaniu OIDC i SAML, po zastosowaniu `mapping` i przed wyszukaniem użytkownika:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { sso } from "@entro314labs/entro-auth-sso";
+import { entroAuth } from "entro-auth";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { sso } from "@entro-auth/sso";
 
 export const auth = entroAuth({
     plugins: [
@@ -146,8 +146,8 @@ Adres e-mail z `NameID` jest zapisywany jako niezweryfikowany. `NameID` bez `@` 
 Aby przypisać tożsamość OIDC lub SAML do istniejącego użytkownika Entro Auth zamiast polegać na dopasowaniu adresu e-mail, użyj `resolveUser`. Resolver działa przy każdym logowaniu SSO, po tym jak Entro Auth zweryfikuje tożsamość z protokołu.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sso } from "@entro314labs/entro-auth-sso";
+import { entroAuth } from "entro-auth";
+import { sso } from "@entro-auth/sso";
 import {
     findProvisionedUserByAccountKey,
     validateOIDCClaims,

@@ -15,8 +15,8 @@ for the popup when a top-level redirect is not possible (embedded / iframe).
 Server (`bearer` is required):
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { bearer, oauthPopup } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { bearer, oauthPopup } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   trustedOrigins: ["https://your-app.com"], // the opener app origin(s)
@@ -27,8 +27,8 @@ export const auth = entroAuth({
 Client:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { oauthPopupClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { oauthPopupClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-auth-origin.com",

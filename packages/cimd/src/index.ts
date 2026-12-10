@@ -1,16 +1,16 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
 import type {
 	ClientDiscovery,
 	OAuthProviderExtension,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
+import type { EntroAuthPlugin } from "entro-auth";
 import { CIMD_CLIENT_DISCOVERY_ID } from "./client-store";
 import { createCimdMetadataResolver, createCimdResolver } from "./resolver";
 import type { CimdOptions } from "./types";
 import { isCimdClientIdUrlCandidate } from "./validate-metadata-document";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		cimd: {
 			creator: typeof cimd;

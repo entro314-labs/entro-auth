@@ -1,24 +1,16 @@
-import type { Auth } from "@entro314labs/entro-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type {
-	Account,
-	Session,
-	User,
-	Verification,
-} from "@entro314labs/entro-auth-core/db";
-import { getAuthTables } from "@entro314labs/entro-auth-core/db";
-import type {
-	DBAdapter,
-	Where,
-} from "@entro314labs/entro-auth-core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { Account, Session, User, Verification } from "@entro-auth/core/db";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
 import {
 	createAdapterFactory,
 	deepmerge,
 	initGetDefaultModelName,
-} from "@entro314labs/entro-auth-core/db/adapter";
-import { TTY_COLORS } from "@entro314labs/entro-auth-core/env";
-import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+} from "@entro-auth/core/db/adapter";
+import { TTY_COLORS } from "@entro-auth/core/env";
+import { generateId } from "@entro-auth/core/utils/id";
+import type { Auth } from "entro-auth";
+import { entroAuth } from "entro-auth";
 import { test } from "vitest";
 import type { RowsByModel } from "./cleanup";
 import { cleanupRows } from "./cleanup";

@@ -1,7 +1,4 @@
-import type {
-	Awaitable,
-	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
+import type { Awaitable, EntroAuthClientPlugin } from "@entro-auth/core";
 import { PACKAGE_VERSION } from "../version";
 
 export interface LastLoginMethodClientConfig {

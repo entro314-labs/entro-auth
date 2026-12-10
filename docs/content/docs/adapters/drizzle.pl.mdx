@@ -16,10 +16,10 @@ Zanim zaczniesz, upewnij się, że masz zainstalowany i skonfigurowany Drizzle. 
 
 ## Instalacja \[#installation]
 
-Aby używać adaptera Drizzle, zainstaluj pakiet `@entro314labs/entro-auth-drizzle-adapter`:
+Aby używać adaptera Drizzle, zainstaluj pakiet `@entro-auth/drizzle-adapter`:
 
 ```package-install
-@entro314labs/entro-auth-drizzle-adapter
+@entro-auth/drizzle-adapter
 ```
 
 ## Przykład użycia \[#example-usage]
@@ -27,8 +27,8 @@ Aby używać adaptera Drizzle, zainstaluj pakiet `@entro314labs/entro-auth-drizz
 Adaptera Drizzle możesz użyć do połączenia z bazą danych w następujący sposób.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { db } from "./database.ts";
 import * as schema from "./auth-schema.ts";
 
@@ -63,7 +63,7 @@ schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
 Aby wygenerować schemat wymagany przez Entro Auth, uruchom następujące polecenie:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 Aby wygenerować i zastosować migrację, uruchom następujące polecenia:
@@ -92,7 +92,7 @@ Adapter Drizzle obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
 Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {
@@ -106,7 +106,7 @@ export const auth = entroAuth({
 <Callout type="warn">
   Złączenia korzystają z relacji, z którymi utworzono instancję Drizzle. Upewnij się, że wygenerowane
   `authRelations` są przekazane do `drizzle()`, jak pokazano wyżej. Jeśli twój plik schematu
-  nie eksportuje `authRelations`, uruchom `npx @entro314labs/entro-auth-cli@latest generate`, aby
+  nie eksportuje `authRelations`, uruchom `npx @entro-auth/cli@latest generate`, aby
   wygenerować go ponownie.
 </Callout>
 
@@ -135,9 +135,9 @@ i nie potrafi wywnioskować, której relacji odwrotnej ma użyć złączenie.
 Adapter Drizzle oczekuje, że zdefiniowany przez ciebie schemat będzie zgodny z nazwami tabel. Jeśli na przykład twój schemat Drizzle mapuje tabelę `user` na `users`, musisz ręcznie przekazać schemat i zmapować go na tabelę użytkowników.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./drizzle";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { schema } from "./schema";
 
 export const auth = entroAuth({
@@ -156,7 +156,7 @@ albo bezpośrednio ustawić właściwość `modelName` w konfiguracji auth.
 Na przykład:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -190,7 +190,7 @@ albo bezpośrednio ustawić właściwość `fields` w konfiguracji auth.
 Na przykład:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -216,7 +216,7 @@ W kolumnie tekstowej Entro Auth zapisuje datę w UTC: w formacie ISO 8601 (`2026
 Jeśli wszystkie twoje tabele mają nazwy w liczbie mnogiej, wystarczy przekazać opcję `usePlural`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -243,7 +243,7 @@ export const auth = entroAuth({
 CLI Entro Auth wygeneruje wtedy schemat, który wygląda mniej więcej tak:
 
 ```bash
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ```ts

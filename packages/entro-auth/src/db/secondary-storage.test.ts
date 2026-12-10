@@ -1,9 +1,6 @@
-import type {
-	SecondaryStorage,
-	Session,
-} from "@entro314labs/entro-auth-core/db";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+import type { SecondaryStorage, Session } from "@entro-auth/core/db";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { admin } from "../plugins/admin/admin";
 import { adminClient } from "../plugins/admin/client";

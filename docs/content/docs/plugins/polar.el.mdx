@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για πληρωμές και checkout μ
 ---
 
 <Callout type="warn">
-  Το `@polar-sh/better-auth` είναι πακέτο τρίτου κατασκευαστή που φτιάχτηκε για το Better Auth και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@polar-sh/better-auth` είναι πακέτο τρίτου κατασκευαστή που φτιάχτηκε για το Better Auth και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Polar](https://polar.sh) είναι μια υποδομή πληρωμών σχεδιασμένη για developers. Προσφέρει έτοιμες πολλές ενσωματώσεις για developers για πληρωμές, checkout και άλλα. Αυτό το plugin σας βοηθά να ενσωματώσετε το Polar στο Entro Auth, ώστε ο έλεγχος ταυτότητας και οι πληρωμές να λειτουργούν ως μία ενιαία ροή.
@@ -28,7 +28,7 @@ description: Plugin του Entro Auth για πληρωμές και checkout μ
 ## Εγκατάσταση \[#installation]
 
 ```bash
-pnpm add @entro314labs/entro-auth @polar-sh/better-auth @polar-sh/sdk
+pnpm add entro-auth @polar-sh/better-auth @polar-sh/sdk
 ```
 
 ## Προετοιμασία \[#preparation]
@@ -50,7 +50,7 @@ POLAR_ACCESS_TOKEN=...
 * Webhooks - Ακούει τα σχετικά webhooks του Polar
 
 ```typescript
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth";
 import { Polar } from "@polar-sh/sdk";
 
@@ -99,7 +99,7 @@ const auth = entroAuth({
 Θα χρησιμοποιείτε τον client του Entro Auth για να αλληλεπιδράτε με τις λειτουργίες του Polar.
 
 ```typescript
-import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { polarClient } from "@polar-sh/better-auth/client";
 
 // This is all that is needed
@@ -112,7 +112,7 @@ export const authClient = createAuthClient({
 ## Επιλογές ρύθμισης \[#configuration-options]
 
 ```typescript
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import {
   polar,
   checkout,

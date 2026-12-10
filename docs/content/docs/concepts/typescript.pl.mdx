@@ -47,7 +47,7 @@ Jeśli budowanie kończy się błędem TS2883 (`The inferred type of 'auth' cann
 Zarówno SDK klienta, jak i serwer udostępniają typy, które możesz wywnioskować za pomocą właściwości `$Infer`. Wtyczki mogą rozszerzać typy bazowe, takie jak `User` i `Session`, a `$Infer` pozwala wywnioskować te typy. Wtyczki mogą też dostarczać dodatkowe typy, które również da się wywnioskować przez `$Infer`.
 
 ```ts title="auth-client.ts" 
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient()
 
@@ -59,7 +59,7 @@ Typ `Session` zawiera właściwości `session` i `user`. Właściwość user odp
 Typy możesz też wnioskować po stronie serwera.
 
 ```ts title="auth.ts" 
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -74,7 +74,7 @@ type Session = typeof auth.$Infer.Session
 Entro Auth pozwala dodawać dodatkowe pola do obiektów użytkownika i sesji. Wszystkie dodatkowe pola są poprawnie wnioskowane i dostępne zarówno po stronie serwera, jak i klienta.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -123,8 +123,8 @@ Aby zapewnić poprawne wnioskowanie typów dodatkowych pól po stronie klienta, 
 Jeśli kod serwera i klienta znajduje się w tym samym projekcie, możesz użyć wtyczki `inferAdditionalFields`, aby automatycznie wywnioskować dodatkowe pola z konfiguracji serwera.
 
 ```ts title="auth-client.ts"
-import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { inferAdditionalFields } from "entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 export const authClient = createAuthClient({
@@ -137,8 +137,8 @@ export const authClient = createAuthClient({
 Jeśli klient i serwer są w osobnych projektach, musisz ręcznie wskazać dodatkowe pola przy tworzeniu klienta auth.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { inferAdditionalFields } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [inferAdditionalFields({

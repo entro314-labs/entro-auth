@@ -11,12 +11,12 @@ description: Μάθετε πώς να ρυθμίσετε τον client του En
 Αν δεν το έχετε κάνει ήδη, εγκαταστήστε το entro-auth.
 
 ```package-install
-npm i @entro314labs/entro-auth
+npm i entro-auth
 ```
 
 ## Δημιουργία instance του client \[#create-client-instance]
 
-Κάντε import το `createAuthClient` από το πακέτο του framework σας (π.χ. «@entro314labs/entro-auth/react» για React). Καλέστε τη συνάρτηση για να δημιουργήσετε τον client σας. Περάστε το base URL του διακομιστή ελέγχου ταυτότητας. Αν ο διακομιστής ελέγχου ταυτότητας τρέχει στο ίδιο domain με τον client, μπορείτε να παραλείψετε αυτό το βήμα.
+Κάντε import το `createAuthClient` από το πακέτο του framework σας (π.χ. «entro-auth/react» για React). Καλέστε τη συνάρτηση για να δημιουργήσετε τον client σας. Περάστε το base URL του διακομιστή ελέγχου ταυτότητας. Αν ο διακομιστής ελέγχου ταυτότητας τρέχει στο ίδιο domain με τον client, μπορείτε να παραλείψετε αυτό το βήμα.
 
 <Callout type="info">
   Αν ο διακομιστής ελέγχου ταυτότητας χρησιμοποιεί base path διαφορετικό από το `/api/auth`, μπορείτε είτε να περάσετε ολόκληρο το URL μαζί με το path (π.χ. `http://localhost:3000/custom-path/auth`) είτε να χρησιμοποιήσετε ξεχωριστά την επιλογή `basePath`.
@@ -29,7 +29,7 @@ npm i @entro314labs/entro-auth
 >
   <Tab value="vanilla">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -38,7 +38,7 @@ npm i @entro314labs/entro-auth
 
   <Tab value="react" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/react" // [!code highlight]
+    import { createAuthClient } from "entro-auth/react" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -47,7 +47,7 @@ npm i @entro314labs/entro-auth
 
   <Tab value="vue" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/vue" // [!code highlight]
+    import { createAuthClient } from "entro-auth/vue" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -56,7 +56,7 @@ npm i @entro314labs/entro-auth
 
   <Tab value="svelte" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/svelte" // [!code highlight]
+    import { createAuthClient } from "entro-auth/svelte" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -65,7 +65,7 @@ npm i @entro314labs/entro-auth
 
   <Tab value="solid" title="lib/auth-client.ts">
     ```ts title="lib/auth-client.ts" 
-    import { createAuthClient } from "@entro314labs/entro-auth/solid" // [!code highlight]
+    import { createAuthClient } from "entro-auth/solid" // [!code highlight]
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
     })
@@ -80,7 +80,7 @@ npm i @entro314labs/entro-auth
 **Παράδειγμα: Σύνδεση**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 await authClient.signIn.email({
@@ -99,7 +99,7 @@ await authClient.signIn.email({
   <Tab value="React">
     ```tsx title="user.tsx"
     //make sure you're using the react client
-    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    import { createAuthClient } from "entro-auth/react"
     const { useSession } = createAuthClient() // [!code highlight]
 
     export function User() {
@@ -205,14 +205,14 @@ await authClient.signIn.email({
 
 ### Επιλογές fetch \[#fetch-options]
 
-Ο client στέλνει τα αιτήματά του με το `@entro314labs/entro-auth-fetch`.
+Ο client στέλνει τα αιτήματά του με το `@entro-auth/fetch`.
 
-Το `@entro314labs/entro-auth-fetch` είναι ένα wrapper γύρω από το εγγενές fetch API, που κάνει την αποστολή αιτημάτων πιο εύκολη.
+Το `@entro-auth/fetch` είναι ένα wrapper γύρω από το εγγενές fetch API, που κάνει την αποστολή αιτημάτων πιο εύκολη.
 
 Μπορείτε να ορίσετε προεπιλεγμένες επιλογές fetch για τον client, περνώντας ένα αντικείμενο `fetchOptions` στο `createAuthClient`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     fetchOptions: {
@@ -226,7 +226,7 @@ const authClient = createAuthClient({
 Ο client ελέγχου ταυτότητας περιλαμβάνει προεπιλεγμένα fetch plugins που χειρίζονται συμπεριφορές ειδικές για τον browser, όπως τις αυτόματες ανακατευθύνσεις. Σε περιβάλλοντα εκτός browser (π.χ. React Native/Expo), μπορείτε να τα απενεργοποιήσετε ορίζοντας το `disableDefaultFetchPlugins` σε `true`:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     disableDefaultFetchPlugins: true,
@@ -265,7 +265,7 @@ await authClient.signIn.email({
 Με την επιλογή `sessionOptions` ρυθμίζετε πώς ο client ανακτά και επανεπικυρώνει τη συνεδρία.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     sessionOptions: {
@@ -301,7 +301,7 @@ export const clientSessionOptionsType = {
 Ο client περιλαμβάνει ένα προεπιλεγμένο plugin ανακατεύθυνσης, που χειρίζεται τις ανακατευθύνσεις του ελέγχου ταυτότητας. Αν χρειάζεται να απενεργοποιήσετε αυτή τη συμπεριφορά, ορίστε το `disableDefaultFetchPlugins` σε `true`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient({
     disableDefaultFetchPlugins: true
@@ -524,8 +524,8 @@ export function SessionCard({ initialSession }: Props) {
 **Παράδειγμα: Plugin magic link**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { magicLinkClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [

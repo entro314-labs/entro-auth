@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { getCurrentAuthEndpointContext } from "@entro-auth/core/context";
+import { base64 } from "@entro-auth/core/utils/base64";
 import type { JWTPayload } from "jose";
 import { decodeJwt, errors, importJWK, jwtVerify } from "jose";
 import { getJwksAdapter, getKeyAlg } from "./adapter";

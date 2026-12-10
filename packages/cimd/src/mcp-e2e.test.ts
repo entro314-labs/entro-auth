@@ -1,12 +1,6 @@
-import {
-	createMcpProtectedRequestHandler,
-	mcp,
-} from "@entro314labs/entro-auth-mcp";
-import type { OAuthClientResource } from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { createMcpProtectedRequestHandler, mcp } from "@entro-auth/mcp";
+import type { OAuthClientResource } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
 import type {
 	OAuthClientInformationContext,
 	OAuthClientProvider,
@@ -22,6 +16,9 @@ import {
 } from "@modelcontextprotocol/client";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

@@ -33,7 +33,7 @@ description: Konfiguracja i użycie dostawcy Cloudflare.
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -76,7 +76,7 @@ Aby zażądać dodatkowych zakresów API Cloudflare, wybierz je w swoim kliencie
 Na przykład:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -100,7 +100,7 @@ export const auth = entroAuth({
 Metodę uwierzytelniania skonfigurujesz opcją `tokenEndpointAuth`. Gdy ustawiony jest `clientSecret`, domyślnie jest to `client_secret_basic`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -116,7 +116,7 @@ export const auth = entroAuth({
 Jeśli twój klient OAuth Cloudflare jest skonfigurowany z `client_secret_post`, ustaw `tokenEndpointAuth` na `{ method: "client_secret_post" }`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -134,7 +134,7 @@ export const auth = entroAuth({
 [Wytyczne Cloudflare dotyczące przepływów OAuth](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) wymagają, aby klienci, którzy nie mogą bezpiecznie przechowywać sekretu (np. aplikacje przeglądarkowe, mobilne, desktopowe lub CLI), używali przepływu Authorization Code z PKCE (`S256`) i `token_endpoint_auth_method` ustawionym na `none`. W przypadku takiego klienta pomiń `clientSecret` i ustaw `tokenEndpointAuth` na `{ method: "none" }`. Entro Auth dostarcza challenge i verifier PKCE w trakcie przepływu autoryzacji.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -161,7 +161,7 @@ Zmiana na publicznego wymaga nazwy klienta, logo, adresu URL klienta, zakresów 
 Domyślna konfiguracja wystarcza do logowania użytkowników. Jeśli twoja aplikacja potrzebuje długotrwałego dostępu do API Cloudflare, skonfiguruj klienta OAuth z typami grantów `authorization_code` i `refresh_token`, a następnie jawnie zażądaj zakresu `offline_access`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -183,7 +183,7 @@ Dostawca odczytuje profil użytkownika z endpointu `/user` API Cloudflare. Endpo
 Endpoint `/user` Cloudflare nie udostępnia statusu weryfikacji adresu e-mail, więc adres e-mail konta jest domyślnie traktowany jako niezweryfikowany (`emailVerified: false`). Jeśli twoja aplikacja weryfikuje adres e-mail innym zaufanym mechanizmem, zwróć ten wynik z `mapProfileToUser`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { verifyEmailOwnership } from "@/lib/email-verification"
 
 export const auth = entroAuth({

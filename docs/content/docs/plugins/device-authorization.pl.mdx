@@ -13,7 +13,7 @@ Wtyczka Device Authorization implementuje przepływ wydawania i zatwierdzania ko
 Przepływ autoryzacji urządzenia możesz przetestować od razu za pomocą CLI Entro Auth:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest login
+npx @entro-auth/cli@latest login
 ```
 
 Polecenie pokazuje cały przepływ autoryzacji urządzenia:
@@ -36,8 +36,8 @@ Polecenie pokazuje cały przepływ autoryzacji urządzenia:
     Dodaj wtyczkę autoryzacji urządzenia do konfiguracji serwera.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { deviceAuthorization } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { deviceAuthorization } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
       // ... other config
@@ -58,13 +58,13 @@ Polecenie pokazuje cały przepływ autoryzacji urządzenia:
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ Polecenie pokazuje cały przepływ autoryzacji urządzenia:
     Dodaj wtyczkę autoryzacji urządzenia do swojego klienta.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { deviceAuthorizationClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -133,12 +133,12 @@ CLI może najpierw spróbować przepływu loopback, a gdy nie może otworzyć pr
 Dodaj [JWT](/docs/plugins/jwt), [OAuth Provider](/docs/plugins/oauth-provider) oraz integrację OAuth Device Authorization:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+} from "@entro-auth/oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -159,12 +159,12 @@ export const auth = entroAuth({
 
 `disabledPaths` i `disableSettingJwtHeader` sprawiają, że wtyczka JWT nie przekazuje sesyjnych tokenów JWT do przeglądarki. Sesyjne tokeny JWT są podpisywane tymi samymi kluczami co tokeny dostępu OAuth. Klienty OAuth pobierają swoje tokeny z `/oauth2/token`. Zobacz [Tryb OAuth Provider](/docs/plugins/jwt#oauth-provider-mode).
 
-Aby utworzyć tabelę `deviceCode` z polami OAuth wymienionymi w sekcji [Schemat](#schema), uruchom `npx @entro314labs/entro-auth-cli@latest migrate`. Możesz też uruchomić `npx @entro314labs/entro-auth-cli@latest generate` i zastosować wygenerowany schemat.
+Aby utworzyć tabelę `deviceCode` z polami OAuth wymienionymi w sekcji [Schemat](#schema), uruchom `npx @entro-auth/cli@latest migrate`. Możesz też uruchomić `npx @entro-auth/cli@latest generate` i zastosować wygenerowany schemat.
 
 Zarejestruj CLI jako publicznego klienta natywnego i powiąż go z zasobem API. Klienty publiczne używają `token_endpoint_auth_method: "none"`, ponieważ zainstalowane CLI nie może zachować współdzielonego sekretu w tajemnicy:
 
 ```ts title="register-cli.ts"
-import { DEVICE_CODE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { DEVICE_CODE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers,
@@ -194,8 +194,8 @@ Klienty publiczne używają `token_endpoint_auth_method: "none"` i muszą wysył
 Następnie CLI prosi o kod urządzenia dla API, które zamierza wywoływać:
 
 ```ts title="cli.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
 
 const authBaseURL = "https://auth.example.com/api/auth";
 const clientId = "YOUR_CLIENT_ID";
@@ -671,7 +671,7 @@ export default function DeviceApprovalPage() {
 Użyj `validateClient`, aby stosować własne reguły walidacji identyfikatorów klientów w samodzielnym przepływie sesji. Możesz na przykład sprawdzać identyfikator względem listy znanych klientów:
 
 ```ts title="auth.ts"
-import { deviceAuthorization } from "@entro314labs/entro-auth/plugins";
+import { deviceAuthorization } from "entro-auth/plugins";
 
 const knownClientIds = new Set(["my-cli", "my-tv-app"]);
 
@@ -735,8 +735,8 @@ Oto kompletny przykład aplikacji CLI oparty na rzeczywistym demo:
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
 import open from "open";
 
 const authClient = createAuthClient({

@@ -27,7 +27,7 @@ Domyślnie sesja wygasa po 7 dniach. Za każdym razem, gdy sesja jest używana i
 Obie wartości, `expiresIn` i `updateAge`, możesz zmienić, przekazując obiekt `session` do konfiguracji `auth`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -43,7 +43,7 @@ export const auth = entroAuth({
 Możesz wyłączyć odświeżanie sesji, aby sesja nie była aktualizowana bez względu na opcję `updateAge`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -60,7 +60,7 @@ Domyślnie `GET /get-session` zapisuje dane w bazie, aby odświeżyć sesję. Mo
 Po włączeniu tej opcji GET tylko odczytuje dane i zwraca `needsRefresh: true`, gdy sesję trzeba odświeżyć. Klient sam wywołuje wtedy POST, który wykonuje odświeżenie.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -76,7 +76,7 @@ Niektóre endpointy Entro Auth wymagają, aby sesja była **świeża**. Sesja je
 Wartość `freshAge` możesz dostosować, przekazując obiekt `session` w konfiguracji `auth`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -89,7 +89,7 @@ export const auth = entroAuth({
 Aby **wyłączyć sprawdzanie świeżości**, ustaw `freshAge` na `0`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -264,7 +264,7 @@ Gdy cookie cache jest włączony, serwer może sprawdzić ważność sesji na po
 Aby włączyć cookie cache, wystarczy ustawić `session.cookieCache` w konfiguracji auth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -325,8 +325,8 @@ export const auth = entroAuth({
 Jeśli chcesz, aby plik cookie `session_data` można było weryfikować przez endpoint JWKS wtyczki JWT zamiast współdzielonego sekretu, włącz wtyczkę JWT i jawnie wybierz podpisywanie oparte na JWKS:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { jwt } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { jwt } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [jwt({
@@ -369,7 +369,7 @@ await auth.api.getSession({
 Domyślnie, jeśli w konfiguracji auth podasz [pamięć pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage), sesja będzie przechowywana w pamięci pomocniczej.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -388,7 +388,7 @@ Ustaw `storeSessionInDatabase: true`, aby przechowywać sesje zarówno w bazie d
 Wyszukiwanie po tokenie sesji najpierw sprawdza pamięć pomocniczą, a dla brakujących wpisów sięga do bazy danych, chyba że włączona jest opcja `preserveSessionInDatabase`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -406,7 +406,7 @@ wiersz sesji zostanie zachowany w bazie danych zamiast usunięty. Zachowany wier
 Przydaje się to, jeśli chcesz śledzić unieważnione sesje.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -425,7 +425,7 @@ Entro Auth obsługuje bezstanowe (stateless) zarządzanie sesjami bez żadnej ba
 Jeśli nie przekażesz konfiguracji bazy danych, Entro Auth automatycznie włączy tryb bezstanowy.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     // No database configuration
@@ -441,7 +441,7 @@ export const auth = entroAuth({
 Aby ręcznie włączyć tryb bezstanowy, skonfiguruj `cookieCache` i `account` z następującymi opcjami:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -478,7 +478,7 @@ Opcja `refreshCache` steruje automatycznym odświeżaniem pliku cookie **przed j
 * **`object`**: własna konfiguracja odświeżania z właściwością `updateAge`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -498,8 +498,8 @@ export const auth = entroAuth({
 Cookie cache przenosi sesję i użytkownika. `claims` dodaje to, co z nich wyprowadzasz, na przykład rolę danej osoby w jej aktywnej organizacji, dzięki czemu kod uruchamiany przed twoimi trasami może podejmować decyzje bez bazy danych:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt, organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt, organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     session: {
@@ -528,7 +528,7 @@ export const auth = entroAuth({
 Odczytasz je za pomocą `getCookieCache`, który nie wysyła żadnego żądania ani zapytania. Ze strategią `jwt` i `jwt({ sessionCookieCache: true })` potrzebuje on tylko twoich kluczy publicznych; z `compact` lub `jwe` potrzebuje sekretu.
 
 ```ts title="proxy.ts"
-import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+import { getCookieCache } from "entro-auth/cookies";
 
 const cached = await getCookieCache(request, {
     strategy: "jwt",
@@ -551,7 +551,7 @@ Claimy są obliczane przy każdym zapisie pamięci podręcznej: przy logowaniu, 
 Jedną z największych wad sesji bezstanowych jest to, że nie da się ich łatwo unieważnić. Aby rozwiązać ten problem w Entro Auth, gdy chcesz unieważnić wszystkie sesje, możesz zmienić wersję cookie cache i ponownie wdrożyć aplikację.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -571,7 +571,7 @@ export const auth = entroAuth({
 Możesz połączyć sesje bezstanowe z pamięcią pomocniczą (Redis itp.), aby uzyskać zalety obu podejść:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { redis } from "./redis"
 
 export const auth = entroAuth({
@@ -601,7 +601,7 @@ Ta konfiguracja:
 Gdy wywołujesz `getSession` lub `useSession`, dane sesji są zwracane jako obiekty `user` i `session`. Tę odpowiedź możesz dostosować za pomocą wtyczki `customSession`.
 
 ```ts title="auth.ts"
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -625,7 +625,7 @@ To doda `roles` i `user.newField` do odpowiedzi sesji.
 **Wnioskowanie typów po stronie klienta**
 
 ```ts title="auth-client.ts"
-import { customSessionClient } from "@entro314labs/entro-auth/client/plugins";
+import { customSessionClient } from "entro-auth/client/plugins";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 const authClient = createAuthClient({
@@ -645,7 +645,7 @@ const { data: sessionData } = await authClient.getSession();
 Możesz to jednak obejść, wydzielając opcje auth do osobnej zmiennej i przekazując je do wtyczki, aby pola były wnioskowane.
 
 ```ts
-import { entroAuth, EntroAuthOptions } from "@entro314labs/entro-auth";
+import { entroAuth, EntroAuthOptions } from "entro-auth";
 
 const options = {
   //...config options
@@ -680,8 +680,8 @@ Możesz modyfikować odpowiedź tego endpointu, przekazując opcję `shouldMutat
 Domyślnie nie modyfikujemy odpowiedzi tego endpointu.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

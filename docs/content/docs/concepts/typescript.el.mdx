@@ -47,7 +47,7 @@ description: Μάθετε για τη ρύθμιση του TypeScript στο En
 Τόσο το client SDK όσο και ο διακομιστής προσφέρουν τύπους που μπορείτε να συμπεράνετε με την ιδιότητα `$Infer`. Τα plugins μπορούν να επεκτείνουν βασικούς τύπους όπως οι `User` και `Session`, και με το `$Infer` συμπεραίνετε αυτούς τους τύπους. Επιπλέον, τα plugins μπορούν να παρέχουν πρόσθετους τύπους, που επίσης συμπεραίνονται μέσω του `$Infer`.
 
 ```ts title="auth-client.ts" 
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient()
 
@@ -59,7 +59,7 @@ export type Session = typeof authClient.$Infer.Session
 Μπορείτε επίσης να συμπεράνετε τύπους στην πλευρά του διακομιστή.
 
 ```ts title="auth.ts" 
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -74,7 +74,7 @@ type Session = typeof auth.$Infer.Session
 Το Entro Auth σας επιτρέπει να προσθέσετε επιπλέον πεδία στα αντικείμενα χρήστη και συνεδρίας. Όλα τα επιπλέον πεδία συμπεραίνονται σωστά και είναι διαθέσιμα τόσο στον διακομιστή όσο και στον client.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -123,8 +123,8 @@ additionalFields: {
 Αν ο κώδικας του διακομιστή και του client βρίσκεται στο ίδιο project, μπορείτε να χρησιμοποιήσετε το plugin `inferAdditionalFields` για να συμπεράνετε αυτόματα τα επιπλέον πεδία από τη ρύθμιση του διακομιστή σας.
 
 ```ts title="auth-client.ts"
-import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { inferAdditionalFields } from "entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 export const authClient = createAuthClient({
@@ -137,8 +137,8 @@ export const authClient = createAuthClient({
 Αν ο client και ο διακομιστής σας βρίσκονται σε ξεχωριστά projects, θα χρειαστεί να ορίσετε χειροκίνητα τα επιπλέον πεδία όταν δημιουργείτε τον client.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { inferAdditionalFields } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [inferAdditionalFields({

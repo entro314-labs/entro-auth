@@ -23,7 +23,7 @@ description: Μάθετε για τους adapters βάσεων δεδομένω
 Το CLI ελέγχει τη βάση δεδομένων σας και σας προτείνει να προσθέσετε τους πίνακες που λείπουν ή να ενημερώσετε τους υπάρχοντες με νέες στήλες. Αυτό υποστηρίζεται μόνο για τον ενσωματωμένο adapter Kysely. Για άλλους adapters, μπορείτε να χρησιμοποιήσετε την εντολή `generate` για να δημιουργήσετε το σχήμα και να χειριστείτε το migration μέσω του ORM σας.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
@@ -35,7 +35,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Το Entro Auth παρέχει επίσης την εντολή `generate` για τη δημιουργία του σχήματος που απαιτεί. Αν χρησιμοποιείτε τον adapter Drizzle, η εντολή δημιουργεί το κατάλληλο σχήμα για το Drizzle. Αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely, δημιουργεί ένα αρχείο SQL που μπορείτε να εκτελέσετε απευθείας στη βάση δεδομένων σας.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 Δείτε την τεκμηρίωση του [CLI](/docs/concepts/cli) για περισσότερες πληροφορίες σχετικά με το CLI.
@@ -48,10 +48,10 @@ npx @entro314labs/entro-auth-cli@latest generate
 
 ### Migrations μέσω κώδικα \[#programmatic-migrations]
 
-Σε περιβάλλοντα όπου το CLI δεν είναι διαθέσιμο (π.χ. Cloudflare Workers, serverless functions), μπορείτε να εκτελέσετε τα migrations μέσω κώδικα με τη `getMigrations` από το `@entro314labs/entro-auth/db/migration`.
+Σε περιβάλλοντα όπου το CLI δεν είναι διαθέσιμο (π.χ. Cloudflare Workers, serverless functions), μπορείτε να εκτελέσετε τα migrations μέσω κώδικα με τη `getMigrations` από το `entro-auth/db/migration`.
 
 ```typescript
-import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import { auth } from "./auth";
 
 const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
@@ -69,7 +69,7 @@ await runMigrations();
 
     ```typescript title="auth.ts"
     import { env } from "cloudflare:workers";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       database: env.DB,
@@ -80,7 +80,7 @@ await runMigrations();
     ```typescript title="src/index.ts"
     import { Hono } from "hono";
     import { auth } from "./auth";
-    import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+    import { getMigrations } from "entro-auth/db/migration";
 
     const app = new Hono();
 
@@ -122,14 +122,14 @@ await runMigrations();
 
 ## Επικύρωση σχήματος \[#schema-validation]
 
-Την πρώτη φορά που χρησιμοποιείται το instance ελέγχου ταυτότητας, το Entro Auth ελέγχει ότι η βάση δεδομένων σας έχει τους πίνακες και τις στήλες που χρειάζεται. Αν δεν ταιριάζουν, τα αιτήματα αποτυγχάνουν με ένα σφάλμα που εξηγεί πώς να το διορθώσετε. Για να κάνετε τον έλεγχο εκ των προτέρων, εκτελέστε [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
+Την πρώτη φορά που χρησιμοποιείται το instance ελέγχου ταυτότητας, το Entro Auth ελέγχει ότι η βάση δεδομένων σας έχει τους πίνακες και τις στήλες που χρειάζεται. Αν δεν ταιριάζουν, τα αιτήματα αποτυγχάνουν με ένα σφάλμα που εξηγεί πώς να το διορθώσετε. Για να κάνετε τον έλεγχο εκ των προτέρων, εκτελέστε [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
 Στο Drizzle ο έλεγχος γίνεται με βάση τον ορισμό του σχήματός σας, οπότε δεν μπορεί να διαπιστώσει αν έχουν εφαρμοστεί τα migrations.
 
 Για να απενεργοποιήσετε την επικύρωση κατά την εκτέλεση, ορίστε το `advanced.database.validateSchema` σε `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	advanced: {
@@ -161,7 +161,7 @@ interface SecondaryStorage {
 Έπειτα, περάστε την υλοποίησή σας στη συνάρτηση `entroAuth`:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -185,7 +185,7 @@ entroAuth({
     ```
 
     ```typescript title="auth.ts"
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
     import { createClient } from "redis";
 
     const redis = createClient();
@@ -244,7 +244,7 @@ entroAuth({
 
     ```typescript title="auth.ts"
     import { Redis } from "@upstash/redis";
-    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
 
     const redis = Redis.fromEnv();
 
@@ -567,8 +567,8 @@ export const auth = entroAuth({
 Για να προσαρμόσετε τα ονόματα πινάκων και στηλών των plugins, χρησιμοποιήστε την ιδιότητα `schema` στη ρύθμιση του plugin:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -603,7 +603,7 @@ export const auth = entroAuth({
 Ακολουθεί ένα παράδειγμα επέκτασης του σχήματος χρήστη με επιπλέον πεδία:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   user: {
@@ -663,7 +663,7 @@ res.user.lang; // > "fr"
 **Παράδειγμα: Αντιστοίχιση προφίλ σε χρήστη για τα `firstName` και `lastName`**
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -701,7 +701,7 @@ export const auth = entroAuth({
 Αν ορίσετε το `generateId` σε `false`, όλη η δημιουργία ID γίνεται από τη βάση δεδομένων σας: (εκτός όταν το `generateId` είναι `serial` και σε ορισμένες περιπτώσεις όπου το `generateId` είναι `uuid`)
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -719,7 +719,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε μια συνάρτηση για τη δημιουργία των ID. Μπορείτε να επιστρέψετε `false` ή `undefined` από τη συνάρτηση, ώστε η βάση δεδομένων να δημιουργεί το ID για συγκεκριμένα μοντέλα:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -748,7 +748,7 @@ export const auth = entroAuth({
 Δημιουργήστε τον ίδιο τύπο ID για όλους τους πίνακες:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -771,7 +771,7 @@ export const auth = entroAuth({
 με τα αντίστοιχα χαρακτηριστικά αυτόματης αύξησης.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -806,7 +806,7 @@ export const auth = entroAuth({
 Αν χρειάζεστε διαφορετικούς τύπους ID ανά πίνακα (π.χ. ακέραια ID για τους χρήστες, UUID strings για συνεδρίες/λογαριασμούς/επαληθεύσεις), χρησιμοποιήστε μια συνάρτηση callback `generateId`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
 export const auth = entroAuth({
@@ -863,8 +863,8 @@ export const auth = entroAuth({
 Ένα before hook μπορεί επίσης να απορρίψει τη λειτουργία με δικό του σφάλμα. Κάντε throw ένα `APIError`: το αίτημα απαντάται με αυτό και η εγγραφή δεν αποθηκεύεται. Στο `session.create.before` αυτό απορρίπτει μια σύνδεση με όποιον τρόπο κι αν συνδέθηκε το άτομο (κωδικός πρόσβασης, κωδικός μίας χρήσης, πάροχος), οπότε είναι το κατάλληλο σημείο για έναν κανόνα που ανήκει στην εφαρμογή σας, όπως ένας λογαριασμός σε αναστολή:
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -896,7 +896,7 @@ export const auth = entroAuth({
 **Παράδειγμα χρήσης**
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -951,11 +951,11 @@ export const auth = entroAuth({
 
 #### Ρίψη σφαλμάτων \[#throwing-errors]
 
-Αν θέλετε να σταματήσετε την εκτέλεση του hook βάσης δεδομένων, μπορείτε να κάνετε throw σφάλματα με την κλάση `APIError`, την οποία κάνετε import από το `@entro314labs/entro-auth/api`.
+Αν θέλετε να σταματήσετε την εκτέλεση του hook βάσης δεδομένων, μπορείτε να κάνετε throw σφάλματα με την κλάση `APIError`, την οποία κάνετε import από το `entro-auth/api`.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -984,7 +984,7 @@ export const auth = entroAuth({
 Το αντικείμενο context (`ctx`), που περνά ως δεύτερο όρισμα στο hook, περιέχει χρήσιμες πληροφορίες. Στα hooks `update`, περιλαμβάνει την τρέχουσα `session`, την οποία μπορείτε να χρησιμοποιήσετε για πρόσβαση στα στοιχεία του συνδεδεμένου χρήστη.
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -1054,7 +1054,7 @@ const pending = await adapter.count({
 Για να ενεργοποιήσετε τα joins, ενημερώστε τη ρύθμιση του auth ως εξής:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

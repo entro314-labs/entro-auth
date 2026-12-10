@@ -1,22 +1,19 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import {
-	defineRequestState,
-	hasRequestState,
-} from "@entro314labs/entro-auth-core/context";
-import { assertDpopProofNonce } from "@entro314labs/entro-auth-core/oauth2/internal";
-import { APIError, NO_STORE_HEADERS } from "@entro314labs/entro-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
+import { assertDpopProofNonce } from "@entro-auth/core/oauth2/internal";
+import { APIError, NO_STORE_HEADERS } from "entro-auth/api";
 import type {
 	DpopNonceOptions,
 	DpopReplayStore,
 	VerifiedDpopProof,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 import {
 	createDpopNonce,
 	createDpopReplayStore,
 	DPOP_NONCE_HEADER,
 	isDpopProofError,
 	verifyDpopProof,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 import type { OAuthOptions, Scope } from "./types";
 import { getAuthEndpointUrl } from "./utils";
 

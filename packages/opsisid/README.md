@@ -1,4 +1,4 @@
-# @entro314labs/entro-auth-opsisid
+# @entro-auth/opsisid
 
 [OpsisID](https://opsisid.com) for Entro Auth: sign in with an EU eID, and verify a signed-in user's identity, through OpsisID's OpenID Connect provider.
 

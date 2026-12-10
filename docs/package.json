@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@entro314labs/entro-auth-fetch": "workspace:*",
+    "@entro-auth/fetch": "workspace:*",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/martian-mono": "^5.3.1",
@@ -119,7 +119,7 @@
     "@types/react-dom": "catalog:react19",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
-    "cf": "1.0.0",
+    "cf": "1.1.0",
     "dotenv": "^18.0.10",
     "next-validate-link": "^1.6.7",
     "postcss": "^8.5.34",

@@ -15,8 +15,8 @@ The outbox plugin gives that work somewhere to wait. You record an event, a hand
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { outbox } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { outbox } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         // ... other auth config
@@ -41,13 +41,13 @@ The outbox plugin gives that work somewhere to wait. You record an event, a hand
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>

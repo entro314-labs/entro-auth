@@ -23,7 +23,7 @@ description: Μάθετε πώς να δημιουργήσετε έναν προ
     3. Δημιουργήστε τον adapter!
 
     ```ts
-    import { createAdapterFactory, type DBAdapterDebugLogOption } from "@entro314labs/entro-auth/adapters";
+    import { createAdapterFactory, type DBAdapterDebugLogOption } from "entro-auth/adapters";
 
     // Your custom adapter config options
     interface CustomAdapterConfig {
@@ -419,18 +419,18 @@ createSchema: async ({ file, tables }) => {
 
 ## Δοκιμή του adapter σας \[#test-your-adapter]
 
-Παρέχουμε ένα σύνολο δοκιμών (test suite) στο πακέτο `@entro314labs/entro-auth-test-utils`, με το οποίο μπορείτε να δοκιμάσετε τον adapter σας. Απαιτεί τη χρήση του `vitest`.
+Παρέχουμε ένα σύνολο δοκιμών (test suite) στο πακέτο `@entro-auth/test-utils`, με το οποίο μπορείτε να δοκιμάσετε τον adapter σας. Απαιτεί τη χρήση του `vitest`.
 
 Πρώτα, εγκαταστήστε τα βοηθητικά εργαλεία δοκιμών:
 
 ```bash
-npm install -D @entro314labs/entro-auth-test-utils
+npm install -D @entro-auth/test-utils
 ```
 
 Στη συνέχεια, δημιουργήστε ένα αρχείο δοκιμών με τα `testAdapter` και `createTestSuite`:
 
 ```ts title="my-adapter.test.ts"
-import { testAdapter, createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
+import { testAdapter, createTestSuite } from "@entro-auth/test-utils/adapter";
 import { myAdapter } from "./my-adapter";
 
 const normalTestSuite = createTestSuite("Normal", ({ test, adapter }) => [
@@ -460,7 +460,7 @@ execute();
 Η συνάρτηση `testAdapter` χειρίζεται για εσάς τον κύκλο ζωής των δοκιμών: εκτελεί τα migrations πριν από τις δοκιμές και καθαρίζει όλους τους πίνακες αφού ολοκληρωθούν.
 
 <Callout type="info">
-  Στην v1.4, οι δοκιμές των adapters χρησιμοποιούσαν τα `runAdapterTest` και `runNumberIdAdapterTest` από το `@entro314labs/entro-auth/adapters/test`. Αυτό το export αφαιρέθηκε στην v1.5. Χρησιμοποιήστε αντί γι' αυτό το `@entro314labs/entro-auth-test-utils/adapter`.
+  Στην v1.4, οι δοκιμές των adapters χρησιμοποιούσαν τα `runAdapterTest` και `runNumberIdAdapterTest` από το `entro-auth/adapters/test`. Αυτό το export αφαιρέθηκε στην v1.5. Χρησιμοποιήστε αντί γι' αυτό το `@entro-auth/test-utils/adapter`.
 </Callout>
 
 ## Ρυθμίσεις (config) \[#config]

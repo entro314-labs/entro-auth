@@ -23,7 +23,7 @@ description: Vercel provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts" 
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({ 
         socialProviders: {
@@ -46,7 +46,7 @@ To sign in with Vercel, you can use the `signIn.social` function provided by the
 * `provider`: The provider to use. It should be set to `vercel`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 const signIn = async () => {
@@ -78,7 +78,7 @@ For an application deployed on Vercel, use its workload OIDC token instead of a 
 
 ```ts title="auth.ts"
 import { getVercelOidcToken } from "@vercel/oidc"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 const clientId = process.env.VERCEL_CLIENT_ID as string
 
@@ -124,7 +124,7 @@ For an application running on Vercel, [Vercel KMS](https://vercel.com/docs/kms) 
 
 ```ts title="auth.ts"
 import { signJWT } from "@vercel/kms"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -156,8 +156,8 @@ export const auth = entroAuth({
 If you manage your own signing key, use Entro Auth's `createPrivateKeyJwtClientAssertionGetter` instead. This helper accepts local key material; it does not call KMS. Set `expiresIn: 60` to override its 120-second default, and set `kid` to the matching public key's ID in your JWKS:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth"
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+import { entroAuth } from "entro-auth"
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
 const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
     privateKeyPem: process.env.VERCEL_APP_PRIVATE_KEY as string,
@@ -195,7 +195,7 @@ Scopes are configured on the Vercel App, and so it is not necessary to pass a `s
 If you do pass a `scope` parameter, it has the effect of requesting a subset of the configured scopes:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

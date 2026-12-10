@@ -1,4 +1,4 @@
-import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import type { SchemaGenerator } from "./types";
 
 function commentBanner(unsafeChanges: string[]): string {

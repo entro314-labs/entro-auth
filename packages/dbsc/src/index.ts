@@ -1,29 +1,23 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { defineRequestState } from "@entro314labs/entro-auth-core/context";
-import type { Session } from "@entro314labs/entro-auth-core/db";
-import { APIError, EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { defineRequestState } from "@entro-auth/core/context";
+import type { Session } from "@entro-auth/core/db";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import {
 	createSessionStore,
 	expireCookie,
 	setCookieCache,
-} from "@entro314labs/entro-auth/cookies";
+} from "entro-auth/cookies";
 import {
 	deriveEncryptionKey,
 	generateRandomString,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
-import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
+} from "entro-auth/crypto";
+import { mergeSchema } from "entro-auth/db";
+import type { InferOptionSchema } from "entro-auth/types";
 import { DBSC_ERROR_CODES } from "./error-codes";
 import {
 	CHALLENGE_HEADER,
@@ -42,7 +36,7 @@ import {
 import { schema } from "./schema";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		dbsc: {
 			creator: typeof dbsc;

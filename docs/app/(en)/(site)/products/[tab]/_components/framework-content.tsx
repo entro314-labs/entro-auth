@@ -7,9 +7,9 @@ import type { Dictionary } from "@/lib/dictionaries";
 import { site } from "@/lib/site";
 
 const example = `import { DatabaseSync } from "node:sqlite"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { jwt, organization, twoFactor } from "@entro314labs/entro-auth/plugins"
-import { passkey } from "@entro314labs/entro-auth-passkey"
+import { entroAuth } from "entro-auth"
+import { jwt, organization, twoFactor } from "entro-auth/plugins"
+import { passkey } from "@entro-auth/passkey"
 
 export const auth = entroAuth({
 	database: new DatabaseSync("auth.db"),
@@ -99,7 +99,7 @@ export function FrameworkContent({ t }: { t: FrameworkWords }) {
 						</Button>
 					</div>
 					<PackageCommand
-						command="npm install @entro314labs/entro-auth"
+						command="npm install entro-auth"
 						className="max-w-[460px]"
 					/>
 				</div>

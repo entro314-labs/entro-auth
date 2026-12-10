@@ -13,8 +13,8 @@ description: Plugin αριθμού τηλεφώνου
     ### Προσθήκη του plugin στον διακομιστή \[#add-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { phoneNumber } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { phoneNumber } from "entro-auth/plugins" // [!code highlight]
 
     const auth = entroAuth({
         plugins: [ 
@@ -36,13 +36,13 @@ description: Plugin αριθμού τηλεφώνου
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -54,8 +54,8 @@ description: Plugin αριθμού τηλεφώνου
     ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { phoneNumberClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { phoneNumberClient } from "entro-auth/client/plugins" // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [
@@ -145,8 +145,8 @@ const result = await auth.api.consumePhoneNumberOTP({
 Για να επιτρέψετε στους χρήστες να εγγράφονται με τον αριθμό τηλεφώνου τους, περάστε την επιλογή `signUpOnVerification` στη ρύθμιση του plugin. Απαιτεί μια συνάρτηση `getTempEmail` που δημιουργεί ένα προσωρινό email για τον χρήστη.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -324,8 +324,8 @@ const isVerified = await authClient.phoneNumber.verify({
 Μια συνάρτηση που καλείται μετά την επαλήθευση του αριθμού τηλεφώνου. Δέχεται ως πρώτο όρισμα τον αριθμό τηλεφώνου και το αντικείμενο του χρήστη και ως δεύτερο όρισμα ένα αντικείμενο αιτήματος.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -356,8 +356,8 @@ export const auth = entroAuth({
 Η συνάρτηση ελέγχει τους κωδικούς για την επαλήθευση αριθμού τηλεφώνου, το [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server) και την [επαναφορά κωδικού πρόσβασης](#request-password-reset). Αν το `sendPasswordResetOTP` στέλνει τον κωδικό που δημιουργεί το Entro Auth και όχι κωδικό από τον πάροχό σας, το `verifyOTP` πρέπει να δέχεται κι αυτόν τον κωδικό.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

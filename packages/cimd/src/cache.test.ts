@@ -1,8 +1,8 @@
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

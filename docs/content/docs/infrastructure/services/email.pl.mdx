@@ -19,16 +19,16 @@ Usługa e-mail oferuje:
 
 ## Instalacja \[#installation]
 
-Usługa e-mail jest częścią pakietu `@entro314labs/entro-auth-infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
+Usługa e-mail jest częścią pakietu `@entro-auth/infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 ```
 
 ## Szybki start \[#quick-start]
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 
 const result = await sendEmail({
   template: "verify-email",
@@ -51,7 +51,7 @@ Te funkcje pomocnicze zwracają wynik zamiast rzucać wyjątek, gdy dostarczenie
 Aby używać tych samych danych uwierzytelniających w wielu wywołaniach:
 
 ```ts
-import { createEmailSender } from "@entro314labs/entro-auth-infra";
+import { createEmailSender } from "@entro-auth/infra";
 
 const emailSender = createEmailSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -72,9 +72,9 @@ await emailSender.send({
 `dash()` nie wysyła tych e-maili za ciebie. Przekaż `sendEmail` do callbacków e-mail Entro Auth. Pozostaw callbacki jako `async` i czekaj na wysyłkę przez `await`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sendEmail } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   emailAndPassword: {

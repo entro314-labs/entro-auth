@@ -24,8 +24,8 @@ description: Κλείστε την εγγραφή σε όσους δεν έχο�
     Το `sendInvitation` καλείται με τη διεύθυνση που προσκλήθηκε και ένα token. Βάλτε το token σε έναν σύνδεσμο προς τη σελίδα της εφαρμογής σας που ανοίγει την πρόσκληση.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { waitlist } from "@entro314labs/entro-auth/plugins/waitlist"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { waitlist } from "entro-auth/plugins/waitlist"; // [!code highlight]
 
     export const auth = entroAuth({
         // ... other auth config
@@ -52,13 +52,13 @@ description: Κλείστε την εγγραφή σε όσους δεν έχο�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -70,8 +70,8 @@ description: Κλείστε την εγγραφή σε όσους δεν έχο�
     ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { waitlistClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { waitlistClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

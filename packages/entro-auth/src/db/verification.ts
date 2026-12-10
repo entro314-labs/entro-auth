@@ -1,13 +1,10 @@
-import type {
-	GenericEndpointContext,
-	InternalAdapter,
-} from "@entro314labs/entro-auth-core";
-import type { Verification } from "@entro314labs/entro-auth-core/db";
+import type { GenericEndpointContext, InternalAdapter } from "@entro-auth/core";
+import type { Verification } from "@entro-auth/core/db";
 import {
 	encodeDeterministicId,
 	isUniqueViolation,
-} from "@entro314labs/entro-auth-core/db/internal";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+} from "@entro-auth/core/db/internal";
+import { createHash } from "@entro-auth/core/utils/hash";
 import {
 	getStorageOption,
 	processIdentifier,

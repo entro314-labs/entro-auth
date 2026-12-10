@@ -1,4 +1,4 @@
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { createAuthClient } from "../../../client";
 import { parseSetCookieHeader } from "../../../cookies";

@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "entro-auth-skills",
-      "description": "Set up, configure, secure and migrate to Entro Auth (@entro314labs/entro-auth)",
+      "description": "Set up, configure, secure and migrate to Entro Auth (entro-auth)",
       "source": "./skills",
       "skills": ["./"]
     }

@@ -1,12 +1,12 @@
 // @vitest-environment node
 
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { organizationClient } from "entro-auth/client/plugins";
+import { organization } from "entro-auth/plugins";
 import {
 	createAuthClient as createReactClient,
 	useStore,
-} from "@entro314labs/entro-auth/react";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "entro-auth/react";
+import { getTestInstance } from "entro-auth/test";
 import { Window } from "happy-dom";
 import { atom, cleanStores, computed } from "nanostores";
 import { act, createElement } from "react";

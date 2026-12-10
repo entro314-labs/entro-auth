@@ -20,8 +20,8 @@ With password sign-up open, an account can exist under an address its owner neve
     ### Configure the server
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { emailOTP } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       emailAndPassword: {
@@ -77,7 +77,7 @@ With the [Waitlist plugin](/docs/plugins/waitlist), only invited addresses can c
 The [Captcha plugin](/docs/plugins/captcha) protects password sign-up, password sign-in and password reset by default, and none of the code endpoints. Name them in `endpoints`, which replaces the defaults:
 
 ```ts title="auth.ts"
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { captcha } from "entro-auth/plugins";
 
 captcha({
   provider: "cloudflare-turnstile",

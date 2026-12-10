@@ -32,7 +32,7 @@ description: Konfiguracja i użycie dostawcy Amazon Cognito.
     Skonfiguruj klucz `cognito` w obiekcie `socialProviders` swojej instancji `auth`.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       socialProviders: {
@@ -55,7 +55,7 @@ description: Konfiguracja i użycie dostawcy Amazon Cognito.
     Aby zalogować się przez Cognito, użyj funkcji `signIn.social` klienta.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
 
     const authClient = createAuthClient()
 

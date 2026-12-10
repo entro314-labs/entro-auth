@@ -13,8 +13,8 @@ description: Plugin ονόματος χρήστη
     ### Προσθήκη του plugin στον διακομιστή \[#add-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { username } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { username } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         emailAndPassword: { // [!code highlight]
@@ -35,13 +35,13 @@ description: Plugin ονόματος χρήστη
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -53,8 +53,8 @@ description: Plugin ονόματος χρήστη
     ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { usernameClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { usernameClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [ // [!code highlight]
@@ -169,8 +169,8 @@ description: Plugin ονόματος χρήστη
 Το ελάχιστο μήκος του ονόματος χρήστη. Προεπιλογή: `3`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -189,8 +189,8 @@ const auth = entroAuth({
 Το μέγιστο μήκος του ονόματος χρήστη. Προεπιλογή: `30`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -209,8 +209,8 @@ const auth = entroAuth({
 Μια συνάρτηση που επικυρώνει το όνομα χρήστη. Η συνάρτηση πρέπει να επιστρέφει false αν το όνομα χρήστη δεν είναι έγκυρο. Από προεπιλογή, το όνομα χρήστη πρέπει να περιέχει μόνο αλφαριθμητικούς χαρακτήρες, κάτω παύλες και τελείες.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -234,8 +234,8 @@ const auth = entroAuth({
 Μια συνάρτηση που επικυρώνει το εμφανιζόμενο όνομα χρήστη. Η συνάρτηση πρέπει να επιστρέφει false αν το εμφανιζόμενο όνομα χρήστη δεν είναι έγκυρο. Από προεπιλογή, δεν εφαρμόζεται καμία επικύρωση στο εμφανιζόμενο όνομα χρήστη.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -259,8 +259,8 @@ const auth = entroAuth({
 Από προεπιλογή, τα ονόματα χρήστη κανονικοποιούνται σε πεζά, οπότε για παράδειγμα τα "TestUser" και "testuser" θεωρούνται το ίδιο όνομα χρήστη. Το πεδίο `username` περιέχει το κανονικοποιημένο όνομα χρήστη (σε πεζά), ενώ το `displayUsername` περιέχει το αρχικό `username`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -286,8 +286,8 @@ const auth = entroAuth({
 Από προεπιλογή, τα εμφανιζόμενα ονόματα χρήστη δεν κανονικοποιούνται. Όταν κατά την εγγραφή ή την ενημέρωση δίνεται μόνο το `username`, το `displayUsername` ορίζεται ίσο με την αρχική τιμή του `username` (πριν από την κανονικοποίηση). Μπορείτε επίσης να ορίσετε ρητά ένα `displayUsername`, το οποίο διατηρείται όπως είναι. Για δική σας κανονικοποίηση, δώστε μια συνάρτηση που δέχεται το εμφανιζόμενο όνομα χρήστη και επιστρέφει την κανονικοποιημένη εκδοχή του.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -306,8 +306,8 @@ const auth = entroAuth({
 Από προεπιλογή, το όνομα χρήστη και το εμφανιζόμενο όνομα χρήστη επικυρώνονται πριν από την κανονικοποίηση. Μπορείτε να αλλάξετε αυτή τη συμπεριφορά ορίζοντας το `validationOrder` σε `post-normalization`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -334,8 +334,8 @@ const auth = entroAuth({
 * η κανονικοποίηση του ονόματος χρήστη συνεχίζει να λειτουργεί κανονικά
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -352,8 +352,8 @@ const auth = entroAuth({
 Περάστε την ίδια επιλογή και στο plugin του client, ώστε οι τύποι που συμπεραίνονται στον client να ταιριάζουν με τον διακομιστή:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { usernameClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { usernameClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [
@@ -369,8 +369,8 @@ const authClient = createAuthClient({
 Οι χρήστες μπορούν και πάλι να ορίσουν όνομα χρήστη κατά την εγγραφή ή σε μια μεταγενέστερη ενημέρωση του προφίλ, αν δεν έχουν ήδη επιλέξει όνομα χρήστη. Η ενημέρωση των άλλων πεδίων του προφίλ εξακολουθεί να επιτρέπεται.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -389,8 +389,8 @@ const auth = entroAuth({
 Από προεπιλογή, το plugin εκθέτει το endpoint `/is-username-available` για τον έλεγχο της διαθεσιμότητας ενός ονόματος χρήστη. Μπορείτε να απενεργοποιήσετε αυτό το endpoint με την επιλογή `disabledPaths` στη ρύθμιση του Entro Auth. Αυτό είναι χρήσιμο αν θέλετε να προστατέψετε τα ονόματα χρήστη από απαρίθμηση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {

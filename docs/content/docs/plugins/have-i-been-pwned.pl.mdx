@@ -11,8 +11,8 @@ Wtyczka Have I Been Pwned chroni konta użytkowników, blokując hasła, które 
 ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins" // [!code highlight]
 
 export const auth = entroAuth({
     plugins: [
@@ -37,7 +37,7 @@ Gdy użytkownik próbuje utworzyć konto lub zmienić hasło na hasło, które w
 Użyj `isPasswordCompromised`, aby sprawdzać hasła w przepływach po stronie serwera, które nie korzystają z endpointów Entro Auth.
 
 ```ts
-import { isPasswordCompromised } from "@entro314labs/entro-auth/plugins/haveibeenpwned"
+import { isPasswordCompromised } from "entro-auth/plugins/haveibeenpwned"
 
 const compromised = await isPasswordCompromised(password)
 if (compromised) {
@@ -54,8 +54,8 @@ Funkcja wysyła do Have I Been Pwned tylko pierwsze pięć znaków hasha SHA-1 h
 Włącza lub wyłącza sprawdzanie haseł w bazie HIBP. Przydaje się do pomijania sprawdzeń podczas programowania lub testów bez usuwania wtyczki. Domyślnie `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
 const auth = entroAuth({
     plugins: [
@@ -71,8 +71,8 @@ const auth = entroAuth({
 Dostosowuje komunikat błędu wyświetlany po wykryciu hasła, które wyciekło.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
 const auth = entroAuth({
     plugins: [

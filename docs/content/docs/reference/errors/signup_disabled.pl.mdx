@@ -10,8 +10,8 @@ Ten błąd występuje, gdy wyłączysz rejestrację w konfiguracji dostawcy OAut
 Jeśli używasz opcji `disableSignUp` w trybie bezstanowym (stateless), zobaczysz ten błąd. Rozważ zamiast tego obsłużenie tego przypadku za pomocą hooków bazy danych.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {

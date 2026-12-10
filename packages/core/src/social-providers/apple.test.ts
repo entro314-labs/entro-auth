@@ -12,11 +12,11 @@ import {
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GenericEndpointContext } from "../types";
 
-vi.mock("@entro314labs/entro-auth-fetch", () => ({
+vi.mock("@entro-auth/fetch", () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 
 import { verifyProviderIdToken } from "../oauth2";
 import type { AppleProfile } from "./apple";

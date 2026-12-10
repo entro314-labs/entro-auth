@@ -1,13 +1,13 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { APIError } from "@entro-auth/call";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { User } from "@entro314labs/entro-auth/types";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { User } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";

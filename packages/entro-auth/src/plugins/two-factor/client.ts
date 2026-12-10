@@ -1,5 +1,5 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
-import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
+import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import { isSafeUrlScheme } from "@entro-auth/core/utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import type { twoFactor as twoFa } from ".";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";

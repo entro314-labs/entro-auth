@@ -1,5 +1,5 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
-import type { DBFieldAttribute } from "@entro314labs/entro-auth/db";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
+import type { DBFieldAttribute } from "entro-auth/db";
 import { SSO_ERROR_CODES } from "./error-codes";
 import type { SSOPlugin } from "./index";
 import { SAML_ERROR_CODES } from "./saml/error-codes";

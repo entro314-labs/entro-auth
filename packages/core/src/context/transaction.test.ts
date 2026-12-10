@@ -1,4 +1,4 @@
-import type { AsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
+import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DBAdapter, DBTransactionAdapter } from "../db/adapter";
 import { logger } from "../env";
@@ -439,7 +439,7 @@ describe("runWithTransaction", () => {
 	});
 
 	/**
-	 * Copies of `@entro314labs/entro-auth-core` share one adapter store, so a hook queued
+	 * Copies of `@entro-auth/core` share one adapter store, so a hook queued
 	 * by one copy may run in a transaction started by another.
 	 *
 	 * @see https://github.com/better-auth/better-auth/issues/12869

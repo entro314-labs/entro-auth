@@ -1,12 +1,12 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { generateKeypair } from "@entro314labs/entro-auth-agent";
+import { generateKeypair } from "@entro-auth/agent";
 import type {
 	AgentConnection,
 	HostIdentity,
 	ProviderConfig,
-} from "@entro314labs/entro-auth-agent";
+} from "@entro-auth/agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFileStorage } from "../storage";
 

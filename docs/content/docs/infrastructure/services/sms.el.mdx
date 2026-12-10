@@ -19,16 +19,16 @@ description: Το Entro Auth Infrastructure παρέχει μια διαχειρ
 
 ## Εγκατάσταση \[#installation]
 
-Η υπηρεσία SMS περιλαμβάνεται στο `@entro314labs/entro-auth-infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
+Η υπηρεσία SMS περιλαμβάνεται στο `@entro-auth/infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { sendSMS } from "@entro-auth/infra";
 ```
 
 ## Γρήγορη εκκίνηση \[#quick-start]
 
 ```ts
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { sendSMS } from "@entro-auth/infra";
 
 const result = await sendSMS({
   to: "+1234567890",
@@ -46,7 +46,7 @@ if (!result.success) {
 Για να επαναχρησιμοποιήσετε τα διαπιστευτήρια σε πολλές κλήσεις:
 
 ```ts
-import { createSMSSender } from "@entro314labs/entro-auth-infra";
+import { createSMSSender } from "@entro-auth/infra";
 
 const smsSender = createSMSSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -64,9 +64,9 @@ await smsSender.send({
 Το `dash()` δεν στέλνει SMS για εσάς. Περάστε το `sendSMS` στο callback του plugin που ήδη λαμβάνει τον κωδικό OTP, όπως το [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Κρατήστε το `sendOTP` `async` και κάντε `await` την αποστολή:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins";
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins";
+import { sendSMS } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [

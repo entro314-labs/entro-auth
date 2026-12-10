@@ -1,22 +1,15 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import { APIError } from "@entro314labs/entro-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { APIError } from "entro-auth/api";
 import {
 	generateRandomString,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
-import type { DpopReplayStore } from "@entro314labs/entro-auth/oauth2";
-import {
-	generateCodeChallenge,
-	getConfirmationJkt,
-} from "@entro314labs/entro-auth/oauth2";
-import {
-	resolveSigningKey,
-	signJWT,
-	toExpJWT,
-} from "@entro314labs/entro-auth/plugins";
-import type { Session, User } from "@entro314labs/entro-auth/types";
+} from "entro-auth/crypto";
+import type { DpopReplayStore } from "entro-auth/oauth2";
+import { generateCodeChallenge, getConfirmationJkt } from "entro-auth/oauth2";
+import { resolveSigningKey, signJWT, toExpJWT } from "entro-auth/plugins";
+import type { Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { decodeProtectedHeader, SignJWT } from "jose";
 import type * as z from "zod";

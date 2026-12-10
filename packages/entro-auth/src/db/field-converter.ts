@@ -1,4 +1,4 @@
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
 
 export function convertToDB<T extends Record<string, any>>(
 	fields: Record<string, DBFieldAttribute>,

@@ -29,8 +29,8 @@ description: Ενισχύστε την ασφάλεια της εφαρμογή�
     Προσθέστε το plugin δύο παραγόντων στη ρύθμιση ελέγχου ταυτότητας και ορίστε το όνομα της εφαρμογής σας ως εκδότη (issuer).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { twoFactor } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -50,13 +50,13 @@ description: Ενισχύστε την ασφάλεια της εφαρμογή�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -70,8 +70,8 @@ description: Ενισχύστε την ασφάλεια της εφαρμογή�
     Προσθέστε το plugin στον client. Για να ορίσετε πού πηγαίνουν οι χρήστες όταν χρειάζεται να επαληθεύσουν δεύτερο παράγοντα, δείτε τη [Σύνδεση με 2FA](#sign-in-with-2fa).
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { twoFactorClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -188,8 +188,8 @@ await authClient.signIn.email({
 Με τη ρύθμιση `onTwoFactorRedirect`:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { twoFactorClient } from "entro-auth/client/plugins";
 
 const authClient = createAuthClient({
     plugins: [
@@ -206,8 +206,8 @@ const authClient = createAuthClient({
 Με τη ρύθμιση `twoFactorPage`:
 
 ```ts title="sign-in.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { twoFactorClient } from "entro-auth/client/plugins";
 
 const authClient = createAuthClient({
     plugins: [
@@ -338,7 +338,7 @@ export default function UserCard({ password }: { password: string }){
 Για να εισαγάγετε μυστικά TOTP από άλλον πάροχο, προσθέστε σε κάθε μυστικό Base32 το πρόθεμα `base32:`, κρυπτογραφήστε το με το μυστικό ελέγχου ταυτότητας (auth secret) και αποθηκεύστε το στον πίνακα `twoFactor`. Στη συνέχεια ορίστε `twoFactorEnabled: true` στον χρήστη.
 
 ```ts
-import { symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+import { symmetricEncrypt } from "entro-auth/crypto";
 
 const ctx = await auth.$context;
 const secret = await symmetricEncrypt({
@@ -356,8 +356,8 @@ const secret = await symmetricEncrypt({
 Πριν χρησιμοποιήσετε το OTP για την επαλήθευση του δεύτερου παράγοντα, πρέπει να ρυθμίσετε το `sendOTP` στο instance του Entro Auth. Η συνάρτηση αυτή είναι υπεύθυνη για την αποστολή του OTP στο email, στο τηλέφωνο ή σε οποιοδήποτε άλλο κανάλι υποστηρίζει η εφαρμογή σας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { twoFactor } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { twoFactor } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -792,8 +792,8 @@ export const twoFactorAccountLockoutOptionsType = {
 Για να χρησιμοποιήσετε το plugin δύο παραγόντων στον client, πρέπει να το προσθέσετε στη λίστα των plugins.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { twoFactorClient } from "entro-auth/client/plugins"
 
 const authClient =  createAuthClient({
     plugins: [

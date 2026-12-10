@@ -97,9 +97,9 @@ jwt({
 Επιστρέφετε μόνο ό,τι απέδειξε η συνεδρία. Το Entro Auth δεν καταγράφει με ποιον τρόπο συνδέθηκε μια συνεδρία, οπότε πρέπει να το παρακολουθείτε εσείς. Το παρακάτω παράδειγμα επισημαίνει τις συνεδρίες που δημιουργήθηκαν από ολοκληρωμένη πρόκληση δύο παραγόντων. Οι συνεδρίες που δημιουργούνται μέσω αξιόπιστης συσκευής παρακάμπτουν αυτήν την πρόκληση και μένουν χωρίς επισήμανση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt, twoFactor } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt, twoFactor } from "entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 

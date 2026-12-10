@@ -1,7 +1,4 @@
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import type { JWTPayload } from "jose";
 import { decodeProtectedHeader, generateKeyPair } from "jose";
 import { describe, expect, it, vi } from "vitest";
@@ -564,7 +561,7 @@ describe("pre-1.7 keys keep their own algorithm", () => {
 
 /* -----------------------------------------------------------------------
  * jwks schema persistence (alg, crv) — tripwire for downstream consumers
- * that skipped `npx @entro314labs/entro-auth-cli generate` after the schema bump.
+ * that skipped `npx @entro-auth/cli generate` after the schema bump.
  * --------------------------------------------------------------------- */
 
 describe("jwks.alg / jwks.crv persistence after createJwk", () => {

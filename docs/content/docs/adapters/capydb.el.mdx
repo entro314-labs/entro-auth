@@ -14,17 +14,17 @@ description: Εκτελέστε το Entro Auth σε ένα cell του CapyDB, 
 ## Εγκατάσταση \[#installation]
 
 ```package-install
-@entro314labs/entro-auth-capydb @capydb/drizzle drizzle-orm@rc postgres
+@entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
 ```
 
-Ο adapter βάσης δεδομένων και η [αποθήκευση K/V](#kv-storage) είναι δύο entry points του ίδιου πακέτου, και κανένα δεν χρειάζεται το άλλο. Εγκαταστήστε ό,τι χρειάζεται αυτό που χρησιμοποιείτε: τα τρία παραπάνω πακέτα για τον adapter, τα `@capydb/kv` και `@upstash/redis` για την αποθήκευση. Ένα project που χρησιμοποιεί μόνο το K/V του CapyDB δίπλα σε άλλη βάση δεδομένων εγκαθιστά το `@entro314labs/entro-auth-capydb` μόνο με αυτά τα δύο.
+Ο adapter βάσης δεδομένων και η [αποθήκευση K/V](#kv-storage) είναι δύο entry points του ίδιου πακέτου, και κανένα δεν χρειάζεται το άλλο. Εγκαταστήστε ό,τι χρειάζεται αυτό που χρησιμοποιείτε: τα τρία παραπάνω πακέτα για τον adapter, τα `@capydb/kv` και `@upstash/redis` για την αποθήκευση. Ένα project που χρησιμοποιεί μόνο το K/V του CapyDB δίπλα σε άλλη βάση δεδομένων εγκαθιστά το `@entro-auth/capydb` μόνο με αυτά τα δύο.
 
 ## Παράδειγμα χρήσης \[#example-usage]
 
 ```ts title="auth.ts"
 import { createDb } from "@capydb/drizzle";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { entroAuth } from "entro-auth";
 import * as schema from "./auth-schema";
 
 const db = createDb({ relations: schema.authRelations }); // [!code highlight]
@@ -37,7 +37,7 @@ export const auth = entroAuth({
 
 Το `createDb()` διαβάζει το `CAPYDB_DATABASE_URL` ή το `DATABASE_URL` και εφαρμόζει τις προεπιλογές client που είναι ασφαλείς για τον pooler. Ο adapter δέχεται τις επιλογές του adapter Drizzle εκτός από τα `provider` και `transaction`, τα οποία ορίζει ο ίδιος.
 
-Κάντε import το `entroAuth` από το `@entro314labs/entro-auth/minimal` για να μείνει εκτός bundle το Kysely, που αυτός ο adapter δεν χρησιμοποιεί.
+Κάντε import το `entroAuth` από το `entro-auth/minimal` για να μείνει εκτός bundle το Kysely, που αυτός ο adapter δεν χρησιμοποιεί.
 
 <Callout type="warn">
   Σε Cloudflare Workers, μη δημιουργείτε τον client και το instance ελέγχου ταυτότητας σε επίπεδο module όπως παραπάνω: ένας Worker δεν επιτρέπεται να χρησιμοποιήσει τη σύνδεση ενός αιτήματος σε άλλο, και η ρύθμιση αποτυγχάνει μόλις δύο αιτήματα επικαλυφθούν. Δημιουργήστε και τα δύο ανά αίτημα με το `perRequest`, όπως δείχνει ο [οδηγός για Cloudflare](/docs/guides/cloudflare#database-connections).
@@ -50,7 +50,7 @@ export const auth = entroAuth({
 Το `auth.ts` σας μπορεί να κάνει import το `./auth-schema` πριν υπάρξει το αρχείο: το CLI αναγνωρίζει το import του αρχείου που πρόκειται να γράψει και το δημιουργεί. Οι πίνακες δημιουργούνται στο σχήμα `public` με τα ονόματα `user`, `session`, `account` και `verification`. Χρησιμοποιήστε το [`modelName`](/docs/concepts/database#custom-table-names) όταν η εφαρμογή σας έχει δικούς της πίνακες με αυτά τα ονόματα.
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ## Row-level security \[#row-level-security]
@@ -105,7 +105,7 @@ create policy auth_system on "session"
 ```
 
 ```ts title="auth.ts"
-import { capydbKvStorage } from "@entro314labs/entro-auth-capydb/kv";
+import { capydbKvStorage } from "@entro-auth/capydb/kv";
 
 export const auth = entroAuth({
   secondaryStorage: capydbKvStorage(), // [!code highlight]

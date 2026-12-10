@@ -1,4 +1,4 @@
-import type { SecretConfig } from "@entro314labs/entro-auth-core";
+import type { SecretConfig } from "@entro-auth/core";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt, symmetricEncrypt } from "./index";
 import { deriveEncryptionKey } from "./purpose";

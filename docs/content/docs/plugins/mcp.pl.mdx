@@ -11,7 +11,7 @@ Wtyczka **MCP** pozwala twojej aplikacji działać jako serwer autoryzacji OAuth
 `mcp()` konfiguruje dostawcę OAuth z powiązaniem zasobu MCP i serwuje metadane chronionego zasobu zgodne z [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728). Dla profilu MCP 2026-07-28 połącz ją z [Client ID Metadata Documents](/docs/plugins/cimd) i wybierz profil, który przypina CIMD draft-00. MCP uznaje dynamiczną rejestrację klientów (Dynamic Client Registration, DCR) za przestarzałą, więc Entro Auth nigdy nie włącza DCR niejawnie.
 
 <Callout>
-  Zainstaluj `@entro314labs/entro-auth-mcp`, zalecany pakiet towarzyszący `@entro314labs/entro-auth-cimd` oraz wersję 2 oficjalnego MCP TypeScript SDK.
+  Zainstaluj `@entro-auth/mcp`, zalecany pakiet towarzyszący `@entro-auth/cimd` oraz wersję 2 oficjalnego MCP TypeScript SDK.
 </Callout>
 
 ## Instalacja \[#installation]
@@ -21,7 +21,7 @@ Wtyczka **MCP** pozwala twojej aplikacji działać jako serwer autoryzacji OAuth
     ### Zainstaluj pakiety \[#install-the-packages]
 
     ```package-install
-    @entro314labs/entro-auth-mcp @entro314labs/entro-auth-cimd @modelcontextprotocol/server zod
+    @entro-auth/mcp @entro-auth/cimd @modelcontextprotocol/server zod
     ```
   </Step>
 
@@ -31,11 +31,11 @@ Wtyczka **MCP** pozwala twojej aplikacji działać jako serwer autoryzacji OAuth
     Dodaj wtyczkę MCP do konfiguracji auth obok [wtyczki JWT](/docs/plugins/jwt). Wtyczka JWT jest wymagana: dostarcza stabilny klucz podpisujący używany dla ID tokenów i tokenów dostępu oraz udostępnia endpoint `/jwks`, którego serwery zasobów używają do ich weryfikacji. Wyłącz trasę `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`. JWT sesji współdzielą klucz podpisujący z tokenami dostępu, więc serwer zasobów, który sprawdza tylko wystawcę (issuer) i odbiorcę (audience), mógłby zaakceptować taki token; zobacz [Tryb dostawcy OAuth](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
-    import { cimd } from "@entro314labs/entro-auth-cimd"; // [!code highlight]
-    import { mcp } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
-    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins"; // [!code highlight]
+    import { cimd } from "@entro-auth/cimd"; // [!code highlight]
+    import { mcp } from "@entro-auth/mcp"; // [!code highlight]
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node"; // [!code highlight]
 
     export const auth = entroAuth({
         disabledPaths: ["/token"], // [!code highlight]
@@ -69,13 +69,13 @@ Wtyczka **MCP** pozwala twojej aplikacji działać jako serwer autoryzacji OAuth
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -110,10 +110,10 @@ Klienci MCP zwykle wykrywają serwer autoryzacji z metadanych chronionego zasobu
 Jeśli twój produkt zawiera też aplikację wiersza poleceń, ten sam serwer autoryzacji może pozwolić CLI autoryzować się przez przeglądarkę bez otwierania lokalnego nasłuchu na callback. Dodaj integrację OAuth Device Authorization:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthDeviceAuthorization } from "@entro314labs/entro-auth-oauth-provider";
-import { mcp } from "@entro314labs/entro-auth-mcp";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthDeviceAuthorization } from "@entro-auth/oauth-provider";
+import { mcp } from "@entro-auth/mcp";
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -169,7 +169,7 @@ mcp({
 })
 ```
 
-`resource` musi być adresem URL HTTPS bez zapytania, fragmentu i danych uwierzytelniających; HTTP jest akceptowany tylko na hostach loopback na potrzeby lokalnego developmentu. Zasób, którego URL wymaga części zapytania, nie może używać `mcp()`, `requireMcpAuth` ani `createMcpProtectedRequestHandler`. Weryfikuj jego tokeny przez `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2`, a wyzwania buduj przez `createResourceServerChallenge` z `@entro314labs/entro-auth-oauth-provider`.
+`resource` musi być adresem URL HTTPS bez zapytania, fragmentu i danych uwierzytelniających; HTTP jest akceptowany tylko na hostach loopback na potrzeby lokalnego developmentu. Zasób, którego URL wymaga części zapytania, nie może używać `mcp()`, `requireMcpAuth` ani `createMcpProtectedRequestHandler`. Weryfikuj jego tokeny przez `verifyAccessTokenRequest` z `entro-auth/oauth2`, a wyzwania buduj przez `createResourceServerChallenge` z `@entro-auth/oauth-provider`.
 
 Zasób MCP domyślnie nie ma ograniczenia zakresów. Aby go ograniczyć, dodaj `{ identifier: resource, allowedScopes: [...] }` do `resources`; w przeciwnym razie `mcp()` dodaje go automatycznie.
 
@@ -206,7 +206,7 @@ Poniższa trasa Next.js tworzy nowy serwer MCP dla każdego żądania i odrzuca 
 
 ```ts title="app/api/mcp/route.ts"
 import { auth } from "@/lib/auth";
-import { requireMcpAuth } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { requireMcpAuth } from "@entro-auth/mcp"; // [!code highlight]
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"; // [!code highlight]
 import * as z from "zod";
 
@@ -289,7 +289,7 @@ requireMcpAuth(auth, handler, {
 Gdy wymagane zakresy zależą od żądania (jedno narzędzie potrzebuje więcej niż inne), rzuć `createInsufficientScopeError` z handlera, aby zażądać dokładnie tych zakresów:
 
 ```ts
-import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
+import { createInsufficientScopeError } from "entro-auth/oauth2";
 
 requireMcpAuth(auth, async (request, accessTokenClaims) => {
     if (isAdminTool(request) && !hasScope(accessTokenClaims, "mcp:admin")) {
@@ -379,7 +379,7 @@ export const mcpOauthOptionsType = {
 `requireMcpAuth` sprawdza tokeny w rekordach przekazanej mu instancji auth. Przy `jwksUrl` weryfikuje zamiast tego podpisy JWT kluczami spod tego URL-a. Gdy serwer zasobów działa oddzielnie od serwera autoryzacji albo używa dynamicznego `baseURL`, użyj zamiast `requireMcpAuth` funkcji `createMcpProtectedRequestHandler` z jawnymi opcjami weryfikacji.
 
 ```ts title="mcp-server.ts"
-import { createMcpProtectedRequestHandler } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { createMcpProtectedRequestHandler } from "@entro-auth/mcp"; // [!code highlight]
 
 const handler = createMcpProtectedRequestHandler( // [!code highlight]
     {

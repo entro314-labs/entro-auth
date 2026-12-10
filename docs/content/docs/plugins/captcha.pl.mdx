@@ -33,8 +33,8 @@ description: Wtyczka Captcha
     ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { captcha } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { captcha } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -85,8 +85,8 @@ BotID wymaga wdrożenia na Vercel i konfiguracji po stronie klienta. Reguły prz
 
 ```ts title="auth.ts"
 import { checkBotId } from "botid/server";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { captcha } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { captcha } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -134,7 +134,7 @@ Podczas lokalnego developmentu [żądania są domyślnie przepuszczane](https://
 Token Turnstile jest ważny dla jednego żądania, więc formularz potrzebuje gotowego tokenu przed każdym żądaniem chronionym przez captcha, a zaraz potem następnego. Zajmuje się tym `createTurnstileWidget`: raz ładuje skrypt Cloudflare, renderuje widżet w wskazanym przez ciebie elemencie (niewidoczny, chyba że odwiedzający musi coś zrobić) i wydaje token jako nagłówki żądania.
 
 ```ts
-import { createTurnstileWidget } from "@entro314labs/entro-auth/client/plugins";
+import { createTurnstileWidget } from "entro-auth/client/plugins";
 import { authClient } from "@/lib/auth-client";
 
 const widget = createTurnstileWidget(document.querySelector("#captcha")!, {
@@ -195,7 +195,7 @@ import {
     CAPTCHA_CHALLENGE_RESET_SCRIPT,
     CAPTCHA_RESPONSE_HEADER,
     readCaptchaChallengeMessage,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 import { useRef, useState } from "react";
 import { WebView } from "react-native-webview";
 

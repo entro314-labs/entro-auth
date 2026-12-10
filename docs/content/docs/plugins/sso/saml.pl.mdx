@@ -83,7 +83,7 @@ Na serwerze wywołaj `auth.api.registerSSOProvider({ body, headers })` z tą sam
 Aby samodzielnie przechowywać tożsamość IdP (authority), na przykład żeby przypiąć ją obok połączenia, wyznacz ją tym samym parserem metadanych, którego używa logowanie SAML:
 
 ```ts title="saml-authority.ts"
-import { deriveSAMLIdentityProviderEntityID } from "@entro314labs/entro-auth-sso";
+import { deriveSAMLIdentityProviderEntityID } from "@entro-auth/sso";
 
 const identityProviderEntityID =
     deriveSAMLIdentityProviderEntityID(samlConfig);

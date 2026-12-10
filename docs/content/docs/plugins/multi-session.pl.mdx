@@ -13,8 +13,8 @@ Wtyczka multi-session pozwala użytkownikom utrzymywać w tej samej przeglądarc
     ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { multiSession } from "@entro314labs/entro-auth/plugins"  // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { multiSession } from "entro-auth/plugins"  // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -30,8 +30,8 @@ Wtyczka multi-session pozwala użytkownikom utrzymywać w tej samej przeglądarc
     Dodaj wtyczkę klienta multi-session, aby móc zarządzać wieloma aktywnymi sesjami.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { multiSessionClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { multiSessionClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -96,8 +96,8 @@ Gdy użytkownik się wyloguje, wtyczka unieważnia wszystkie jego aktywne sesje.
 Maksymalną liczbę sesji użytkownika określisz, przekazując do wtyczki opcję `maximumSessions`. Domyślnie wtyczka pozwala na 5 sesji na urządzenie.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { multiSession } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { multiSession } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

@@ -23,7 +23,7 @@ description: Ρύθμιση και χρήση του παρόχου Vercel.
     Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
 
     ```ts title="auth.ts" 
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({ 
         socialProviders: {
@@ -46,7 +46,7 @@ description: Ρύθμιση και χρήση του παρόχου Vercel.
 * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `vercel`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 const signIn = async () => {
@@ -78,7 +78,7 @@ const signIn = async () => {
 
 ```ts title="auth.ts"
 import { getVercelOidcToken } from "@vercel/oidc"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 const clientId = process.env.VERCEL_CLIENT_ID as string
 
@@ -124,7 +124,7 @@ export const auth = entroAuth({
 
 ```ts title="auth.ts"
 import { signJWT } from "@vercel/kms"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -156,8 +156,8 @@ export const auth = entroAuth({
 Αν διαχειρίζεστε το δικό σας κλειδί υπογραφής, χρησιμοποιήστε αντί γι' αυτό το `createPrivateKeyJwtClientAssertionGetter` του Entro Auth. Αυτός ο helper δέχεται τοπικό υλικό κλειδιού· δεν καλεί το KMS. Ορίστε `expiresIn: 60` για να αντικαταστήσετε την προεπιλογή των 120 δευτερολέπτων και ορίστε το `kid` στο ID του αντίστοιχου δημόσιου κλειδιού στο JWKS σας:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth"
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+import { entroAuth } from "entro-auth"
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
 const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
     privateKeyPem: process.env.VERCEL_APP_PRIVATE_KEY as string,
@@ -195,7 +195,7 @@ export const auth = entroAuth({
 Αν περάσετε παράμετρο `scope`, ζητάτε ένα υποσύνολο των ρυθμισμένων scopes:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

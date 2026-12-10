@@ -19,16 +19,16 @@ description: Το Entro Auth Infrastructure παρέχει μια διαχειρ
 
 ## Εγκατάσταση \[#installation]
 
-Η υπηρεσία email περιλαμβάνεται στο `@entro314labs/entro-auth-infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
+Η υπηρεσία email περιλαμβάνεται στο `@entro-auth/infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 ```
 
 ## Γρήγορη εκκίνηση \[#quick-start]
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 
 const result = await sendEmail({
   template: "verify-email",
@@ -51,7 +51,7 @@ if (!result.success) {
 Για να επαναχρησιμοποιήσετε τα διαπιστευτήρια σε πολλές κλήσεις:
 
 ```ts
-import { createEmailSender } from "@entro314labs/entro-auth-infra";
+import { createEmailSender } from "@entro-auth/infra";
 
 const emailSender = createEmailSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -72,9 +72,9 @@ await emailSender.send({
 Το `dash()` δεν στέλνει αυτά τα email για εσάς. Περάστε το `sendEmail` στα callbacks email του Entro Auth. Κρατήστε τα callbacks `async` και κάντε `await` την αποστολή:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sendEmail } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   emailAndPassword: {

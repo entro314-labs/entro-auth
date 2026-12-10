@@ -1,10 +1,7 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
-import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { base32 } from "@entro-auth/core/utils/base32";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import * as z from "zod";
 import { assertFreshSession, sessionMiddleware } from "../../../api";
 import type { SecretConfig, SymmetricDecryptOptions } from "../../../crypto";

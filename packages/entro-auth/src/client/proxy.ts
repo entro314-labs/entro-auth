@@ -2,10 +2,10 @@ import type {
 	ClientAtomListener,
 	ClientFetchOption,
 	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import { toKebabCase } from "@entro314labs/entro-auth-core/utils/string";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
-import { isPayloadMethod } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import { toKebabCase } from "@entro-auth/core/utils/string";
+import type { EntroFetch } from "@entro-auth/fetch";
+import { isPayloadMethod } from "@entro-auth/fetch";
 import type { Atom } from "nanostores";
 import { isAtom } from "../utils/is-atom";
 import type { ProxyRequest } from "./path-to-object";

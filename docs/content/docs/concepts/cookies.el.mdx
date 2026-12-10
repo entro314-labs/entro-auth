@@ -19,7 +19,7 @@ description: Μάθετε πώς χρησιμοποιεί τα cookies το Entr
 Από προεπιλογή, τα cookies του Entro Auth έχουν τη μορφή `${prefix}.${cookie_name}`. Το προεπιλεγμένο πρόθεμα είναι «entro-auth». Μπορείτε να αλλάξετε το πρόθεμα ορίζοντας το `cookiePrefix` στο αντικείμενο `advanced` των επιλογών ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -43,7 +43,7 @@ export const auth = entroAuth({
 Τα plugins μπορούν επίσης να χρησιμοποιούν cookies για την αποθήκευση δεδομένων. Για παράδειγμα, το plugin ελέγχου ταυτότητας δύο παραγόντων χρησιμοποιεί το cookie `two_factor` για να αποθηκεύει την κατάσταση του ελέγχου ταυτότητας δύο παραγόντων.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -74,7 +74,7 @@ export const auth = entroAuth({
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -103,7 +103,7 @@ export const auth = entroAuth({
 Για να είναι τα cookies πάντα ασφαλή, ορίστε το `useSecureCookies` σε `true` στο αντικείμενο `advanced` των επιλογών ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {
@@ -196,7 +196,7 @@ https://api.example.com
 Στη συνέχεια, ενεργοποιήστε τα cookies μεταξύ subdomains με αυτό το domain:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     advanced: {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { generateRandomString } from "entro-auth/crypto";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";

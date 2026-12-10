@@ -1,5 +1,5 @@
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 
 export function deleteAllExpiredApiKeysEndpoint({
 	deleteAllExpiredApiKeys,

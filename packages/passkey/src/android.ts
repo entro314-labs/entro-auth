@@ -1,6 +1,6 @@
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { EntroAuthError } from "@entro-auth/core/error";
 // cspell:ignore creds
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { base64Url } from "@entro-auth/core/utils/base64";
 
 const FINGERPRINT = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 

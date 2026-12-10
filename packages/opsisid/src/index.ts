@@ -1,22 +1,19 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import {
 	pushAuthorizationRequest,
 	validateAuthorizationCode,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+} from "@entro-auth/core/oauth2";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import {
 	APIError,
 	createAuthEndpoint,
 	getSessionFromCtx,
 	originCheck,
 	sessionMiddleware,
-} from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
-import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
+} from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { mergeSchema } from "entro-auth/db";
+import type { InferOptionSchema } from "entro-auth/types";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as z from "zod";
 import { idTokenClaimsSchema, SIGN_IN_PURPOSE } from "./claims";
@@ -34,7 +31,7 @@ export { opsisidSignIn } from "./sign-in";
 export type { OpsisIDSignInOptions } from "./sign-in";
 export { verifyWebhookSignature } from "./webhook";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		opsisid: {
 			creator: typeof opsisid;

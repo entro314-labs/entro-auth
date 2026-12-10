@@ -83,7 +83,7 @@ description: Καταχωρίστε παρόχους ταυτότητας SAML 2
 Για να αποθηκεύσετε μόνοι σας την ταυτότητα του IdP, για παράδειγμα για να τη δεσμεύσετε (pin) δίπλα στη σύνδεση, εξαγάγετέ την με τον ίδιο parser μεταδεδομένων που χρησιμοποιεί η σύνδεση SAML:
 
 ```ts title="saml-authority.ts"
-import { deriveSAMLIdentityProviderEntityID } from "@entro314labs/entro-auth-sso";
+import { deriveSAMLIdentityProviderEntityID } from "@entro-auth/sso";
 
 const identityProviderEntityID =
     deriveSAMLIdentityProviderEntityID(samlConfig);

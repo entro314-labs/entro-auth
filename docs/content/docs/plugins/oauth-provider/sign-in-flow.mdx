@@ -39,7 +39,7 @@ Entro Auth also applies these rules to the authorize request ([OAuth 2.1 §4.1.1
 Some requests need more than a signed-in user before the provider may continue. For example, a client may ask for a stronger sign-in with `acr_values`, which OIDC Core treats as a preference, not a requirement. To enforce your own rules on each authorization request, set `beforeAuthorization`. The provider calls it after it validates the request, on the first visit and on each later visit, such as the one after sign-in:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 
@@ -75,7 +75,7 @@ The hook runs again after the user signs in. Return `{ prompt: "login" }` only w
 To refuse, throw an `APIError` with an `error` and an `error_description`:
 
 ```ts
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 throw new APIError("BAD_REQUEST", {
   error: "interaction_required",
@@ -158,9 +158,9 @@ Your resolver must enforce what the built-in endpoint does: each value expires q
 A plugin endpoint can complete authorization for a signed-in user and return the authorization code itself, instead of sending the user through `/oauth2/authorize`. A native app that signs the user in with its own UI is one example. Call `issueAuthorizationCode` on the provider API with the client's request parameters and the user's session:
 
 ```ts title="code-issuer-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const codeIssuer = () =>
   ({
@@ -227,7 +227,7 @@ A [required PAR policy](#require-pushed-requests) does not apply here, whether y
 
 Your endpoint must authenticate the user before it calls `issueAuthorizationCode`. The method trusts the session you pass.
 
-A client sends `prompt=login` or `max_age=0` to require a new sign-in, even when the user is already signed in ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). To accept these requests, your endpoint checks the user's credentials and creates the session in the same request that calls `issueAuthorizationCode`, for example with `ctx.context.internalAdapter.createSession(user.id)` and then `setSessionCookie(ctx, { session, user })`, imported from `@entro314labs/entro-auth/cookies`. Then it passes `{ session, user }` to `issueAuthorizationCode`, with only the authorization request parameters as `query`. Without such a session, the error description is `the request requires a new sign-in`. The provider records each session created during a request, and accepts the request only for one of those. A session from an earlier request does not count, even when this request refreshes it. A session created inside a database transaction counts once the transaction commits. The code's `auth_time` is the new session's creation time.
+A client sends `prompt=login` or `max_age=0` to require a new sign-in, even when the user is already signed in ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). To accept these requests, your endpoint checks the user's credentials and creates the session in the same request that calls `issueAuthorizationCode`, for example with `ctx.context.internalAdapter.createSession(user.id)` and then `setSessionCookie(ctx, { session, user })`, imported from `entro-auth/cookies`. Then it passes `{ session, user }` to `issueAuthorizationCode`, with only the authorization request parameters as `query`. Without such a session, the error description is `the request requires a new sign-in`. The provider records each session created during a request, and accepts the request only for one of those. A session from an earlier request does not count, even when this request refreshes it. A session created inside a database transaction counts once the transaction commits. The code's `auth_time` is the new session's creation time.
 
 Creating a session is what the provider treats as the new sign-in. Create one only after your endpoint has verified the user's credentials in that request.
 
@@ -359,7 +359,7 @@ oauthProvider({
 To trust the consent query, verify it on the server before you render the page. The query holds `client_id`, `scope`, and, when requested, `claims`. The helper below keeps only the signed parameters, so your page's own parameters do not break the signature. It reads the provider's secret from `auth.$context`, so run it only on the server.
 
 ```ts title="consent-query.ts"
-import { verifyOAuthQueryParams } from "@entro314labs/entro-auth-oauth-provider";
+import { verifyOAuthQueryParams } from "@entro-auth/oauth-provider";
 import { auth } from "@/lib/auth";
 
 export async function getVerifiedConsentQuery(request: Request) {

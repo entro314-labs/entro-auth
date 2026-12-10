@@ -3,12 +3,12 @@ import type { AddressInfo } from "node:net";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth-core/oauth2";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+} from "@entro-auth/core";
+import { runWithEndpointContext } from "@entro-auth/core/context";
+import { APIError } from "@entro-auth/core/error";
+import { createPrivateKeyJwtClientAssertionGetter } from "@entro-auth/core/oauth2";
+import { entroFetch } from "@entro-auth/fetch";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import type { JWK } from "jose";
 import {
 	decodeJwt,

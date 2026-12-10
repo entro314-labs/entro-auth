@@ -10,8 +10,8 @@ description: Σφάλμα απενεργοποιημένης εγγραφής
 Αν χρησιμοποιείτε την επιλογή `disableSignUp` σε stateless mode, θα δείτε αυτό το σφάλμα. Σε αυτή την περίπτωση, χρησιμοποιήστε καλύτερα database hooks για να χειριστείτε την περίπτωση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   databaseHooks: {

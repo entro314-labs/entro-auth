@@ -1,21 +1,18 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { APIError } from "@entro-auth/call";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type {
 	DpopReplayAuthContext,
 	ResourceRequestInput,
 	VerifyAccessTokenRequestOptions,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 import {
 	createDpopReplayStore,
 	DPOP_SIGNING_ALGORITHMS,
 	requestToResourceInput,
 	verifyAccessTokenRequest,
 	verifyBearerToken,
-} from "@entro314labs/entro-auth/oauth2";
-import type {
-	EntroAuthClientPlugin,
-	EntroAuthOptions,
-} from "@entro314labs/entro-auth/types";
+} from "entro-auth/oauth2";
+import type { EntroAuthClientPlugin, EntroAuthOptions } from "entro-auth/types";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 import { getLocalIntrospection } from "./introspect";
 import { getIssuerForms, validateIssuerUrl } from "./issuer";

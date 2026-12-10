@@ -1,4 +1,4 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import type { SecondaryStorage } from "@entro-auth/core/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";
 

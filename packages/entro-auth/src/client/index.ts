@@ -2,7 +2,7 @@ import type {
 	EntroAuthClientPlugin,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
+} from "@entro-auth/core";
 import { PACKAGE_VERSION } from "../version";
 
 export * from "./broadcast-channel";
@@ -35,10 +35,10 @@ export function InferAuth<O extends { options: EntroAuthOptions }>() {
 	return {} as O["options"];
 }
 
-export type * from "@entro314labs/entro-auth-fetch";
+export type * from "@entro-auth/fetch";
 //#region Necessary re-exports
-export type * from "@entro314labs/entro-auth-core/db";
-export type { DBPrimitive } from "@entro314labs/entro-auth-core/db";
+export type * from "@entro-auth/core/db";
+export type { DBPrimitive } from "@entro-auth/core/db";
 export type * from "nanostores";
 export type * from "../plugins/access";
 export type * from "../plugins/organization";

@@ -28,7 +28,7 @@ entro-auth-agent mcp --url https://api.example.com
   "mcpServers": {
     "entro-auth-agent": {
       "command": "npx",
-      "args": ["@entro314labs/entro-auth-agent-cli", "mcp", "--url", "https://api.example.com"]
+      "args": ["@entro-auth/agent-cli", "mcp", "--url", "https://api.example.com"]
     }
   }
 }

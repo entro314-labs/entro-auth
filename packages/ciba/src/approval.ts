@@ -1,20 +1,17 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type {
 	OAuthInteractionRequestHandler,
 	SchemaClient,
 	Scope,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
 import {
 	getAcrValuesSupported,
 	LEVEL_0_ACR,
 	parseScopes,
-} from "@entro314labs/entro-auth-oauth-provider/internal";
-import {
-	createAuthEndpoint,
-	getSessionFromCtx,
-} from "@entro314labs/entro-auth/api";
+} from "@entro-auth/oauth-provider/internal";
+import { createAuthEndpoint, getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
 import {
 	readAuthorizationDetails,

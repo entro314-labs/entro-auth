@@ -15,7 +15,7 @@ description: Κλειδί πρόσβασης (passkey)
     ### Εγκατάσταση του plugin \[#install-the-plugin]
 
     ```package-install
-    npm install @entro314labs/entro-auth-passkey
+    npm install @entro-auth/passkey
     ```
   </Step>
 
@@ -25,8 +25,8 @@ description: Κλειδί πρόσβασης (passkey)
     Για να προσθέσετε το plugin κλειδιών πρόσβασης στη ρύθμιση ελέγχου ταυτότητας, εισαγάγετε το plugin και περάστε το στην επιλογή `plugins` του instance ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { passkey } from "@entro314labs/entro-auth-passkey" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { passkey } from "@entro-auth/passkey" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [ 
@@ -44,13 +44,13 @@ description: Κλειδί πρόσβασης (passkey)
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -62,8 +62,8 @@ description: Κλειδί πρόσβασης (passkey)
     ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { passkeyClient } from "@entro314labs/entro-auth-passkey/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { passkeyClient } from "@entro-auth/passkey/client" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -79,8 +79,8 @@ description: Κλειδί πρόσβασης (passkey)
 Μπορείτε να προσαρμόσετε το plugin κλειδιών πρόσβασης ώστε να υποστηρίζει εγγραφή που ξεκινά με κλειδί πρόσβασης ή επεκτάσεις WebAuthn.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { passkey } from "@entro314labs/entro-auth-passkey"
+import { entroAuth } from "entro-auth"
+import { passkey } from "@entro-auth/passkey"
 
 export const auth = entroAuth({
   plugins: [
@@ -230,7 +230,7 @@ await authClient.signIn.passkey({
 Τα `addPasskey`, `signIn.passkey` και `verifySecondFactor` επιστρέφουν `error` όταν το παράθυρο του browser κλείνει χωρίς απάντηση, ακόμη και όταν δεν απέτυχε τίποτα. Το `getPasskeyCeremonyEnd` διαβάζει ποιο από τα δύο συνέβη:
 
 ```ts
-import { getPasskeyCeremonyEnd } from "@entro314labs/entro-auth-passkey/client";
+import { getPasskeyCeremonyEnd } from "@entro-auth/passkey/client";
 
 const { error } = await authClient.passkey.addPasskey();
 const ended = getPasskeyCeremonyEnd(error);
@@ -285,7 +285,7 @@ console.log(result.webauthn?.clientExtensionResults);
 Το plugin περιλαμβάνει έναν μικρό πίνακα αναζήτησης, χωρίς εγγυήσεις πληρότητας, για τα πιο συνηθισμένα authenticators:
 
 ```ts title="passkey-list.tsx"
-import { getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+import { getAuthenticatorName } from "@entro-auth/passkey";
 
 const passkeys = await authClient.passkey.listUserPasskeys();
 
@@ -299,7 +299,7 @@ for (const passkey of passkeys.data ?? []) {
 * [passkeydeveloper/passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids)
 
 ```ts title="passkey-list.tsx"
-import { commonAuthenticatorNames } from "@entro314labs/entro-auth-passkey";
+import { commonAuthenticatorNames } from "@entro-auth/passkey";
 
 const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
 ```
@@ -307,8 +307,8 @@ const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
 Για να ορίσετε ένα προεπιλεγμένο όνομα στον διακομιστή κατά την εγγραφή, επιστρέψτε ένα `name` από το `registration.afterVerification`. Το AAGUID είναι διαθέσιμο στο `verification.registrationInfo.aaguid`, και ένα όνομα που δίνει ο client έχει πάντα προτεραιότητα:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { passkey, getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { passkey, getAuthenticatorName } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
     plugins: [
@@ -364,9 +364,9 @@ export const auth = entroAuth({
 Ενεργοποιήστε το μαζί με το [plugin ελέγχου ταυτότητας δύο παραγόντων](/docs/plugins/2fa):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
-import { passkey } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
+import { passkey } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
     plugins: [
@@ -662,7 +662,7 @@ passkey({
 Προσθέστε το origin της εφαρμογής στη λίστα `origin` του plugin, δίπλα στο origin του ίδιου του ιστότοπου:
 
 ```ts title="auth.ts"
-import { androidPasskeyOrigin, passkey } from "@entro314labs/entro-auth-passkey";
+import { androidPasskeyOrigin, passkey } from "@entro-auth/passkey";
 
 passkey({
   rpID: "example.com",
@@ -676,7 +676,7 @@ passkey({
 Και σερβίρετε τη δήλωση Digital Asset Links στο `/.well-known/assetlinks.json`, στον host που ορίζει το `rpID`:
 
 ```ts title="app/.well-known/assetlinks.json/route.ts"
-import { androidAssetLinks } from "@entro314labs/entro-auth-passkey";
+import { androidAssetLinks } from "@entro-auth/passkey";
 
 export function GET() {
   return Response.json(
@@ -697,12 +697,12 @@ export function GET() {
 Με Expo και [`react-native-passkeys`](https://github.com/peterferguson/react-native-passkeys):
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import {
   passkeyCeremonyEnded,
   passkeyClient,
-} from "@entro314labs/entro-auth-passkey/client";
+} from "@entro-auth/passkey/client";
 import * as SecureStore from "expo-secure-store";
 import * as Passkeys from "react-native-passkeys";
 

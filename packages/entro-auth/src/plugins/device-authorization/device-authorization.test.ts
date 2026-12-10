@@ -1,12 +1,12 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { getAuthTables } from "@entro314labs/entro-auth-core/db";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import type { MemoryDB } from "@entro314labs/entro-auth-memory-adapter";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+} from "@entro-auth/core";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { APIError } from "@entro-auth/core/error";
+import type { MemoryDB } from "@entro-auth/memory-adapter";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import { DrizzleQueryError } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";

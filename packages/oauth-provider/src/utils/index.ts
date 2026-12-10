@@ -1,21 +1,18 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
-import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
+import { APIError } from "@entro-auth/call";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHash } from "@entro-auth/core/utils/hash";
+import { isLoopbackHost } from "@entro-auth/core/utils/host";
 import {
 	constantTimeEqual,
 	deriveEncryptionKey,
 	makeSignature,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
-import type { jwt } from "@entro314labs/entro-auth/plugins";
-import type { Session } from "@entro314labs/entro-auth/types";
+} from "entro-auth/crypto";
+import type { jwt } from "entro-auth/plugins";
+import type { Session } from "entro-auth/types";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { getClientDiscoveries } from "../extensions";
 import type { oauthProvider } from "../oauth";

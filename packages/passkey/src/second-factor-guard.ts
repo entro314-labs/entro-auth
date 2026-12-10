@@ -1,18 +1,18 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core/context";
+import { APIError } from "@entro-auth/core/error";
 import type {
 	TwoFactorOptions,
 	TwoFactorTable,
-} from "@entro314labs/entro-auth/plugins/two-factor";
+} from "entro-auth/plugins/two-factor";
 import {
 	BACKUP_CODES_ONLY,
 	withTwoFactorClaim,
-} from "@entro314labs/entro-auth/plugins/two-factor";
-import type { User } from "@entro314labs/entro-auth/types";
+} from "entro-auth/plugins/two-factor";
+import type { User } from "entro-auth/types";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { PasskeyOptions } from "./types";
 

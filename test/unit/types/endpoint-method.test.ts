@@ -1,13 +1,10 @@
-import type { Auth } from "@entro314labs/entro-auth";
-import type {
-	EntroAuthOptions,
-	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { createAuthClient, InferPlugin } from "@entro314labs/entro-auth/client";
-import { customSession } from "@entro314labs/entro-auth/plugins/custom-session";
-import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
+import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { Auth } from "entro-auth";
+import { createAuthClient, InferPlugin } from "entro-auth/client";
+import { customSession } from "entro-auth/plugins/custom-session";
+import type { GenericOAuthUserInfo } from "entro-auth/plugins/generic-oauth";
+import { genericOAuth } from "entro-auth/plugins/generic-oauth";
 import { describe, expectTypeOf, test } from "vitest";
 
 describe("Endpoint method types", () => {

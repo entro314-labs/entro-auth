@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import * as z from "zod";
 import { DEFAULTS, TABLE } from "../constants";
 import { emit } from "../emit";

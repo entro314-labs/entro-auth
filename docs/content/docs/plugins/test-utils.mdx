@@ -17,8 +17,8 @@ The Test Utils plugin provides helpers for writing integration and E2E tests aga
     ### Add the plugin to a test-only auth config
 
     ```ts title="auth.test.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { testUtils } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { testUtils } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -54,8 +54,8 @@ Because of that, the recommended setup is to keep `testUtils` out of your produc
 Entro Auth infers plugin helpers best from statically defined plugin arrays. If you conditionally spread `testUtils()` into `plugins`, TypeScript can stop inferring `ctx.test` correctly.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { testUtils } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { testUtils } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -227,8 +227,8 @@ When `captureOTP: true` is set, the plugin passively captures OTPs as they are c
 </Callout>
 
 ```ts title="auth.test.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { testUtils, emailOTP } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { testUtils, emailOTP } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -270,7 +270,7 @@ const otp = test.getOTP("user@example.com")
 ```ts
 import { describe, it, expect, beforeAll } from "vitest"
 import { auth } from "./auth"
-import type { TestHelpers } from "@entro314labs/entro-auth/plugins"
+import type { TestHelpers } from "entro-auth/plugins"
 
 describe("protected route", () => {
     let test: TestHelpers
@@ -338,7 +338,7 @@ test("dashboard shows user name", async ({ context, page }) => {
 ```ts
 import { describe, it, expect, beforeAll, beforeEach } from "vitest"
 import { auth } from "./auth"
-import type { TestHelpers } from "@entro314labs/entro-auth/plugins"
+import type { TestHelpers } from "entro-auth/plugins"
 
 describe("OTP verification", () => {
     let test: TestHelpers

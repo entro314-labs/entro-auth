@@ -44,7 +44,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     To właśnie ją dodamy później do listy wtyczek w pliku `auth.ts`.
 
     ```ts title="index.ts"
-    import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+    import type { EntroAuthPlugin } from "entro-auth";
 
     export const birthdayPlugin = () =>
       ({
@@ -129,7 +129,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     Jako logikę napiszemy poniższy kod, który sprawdza, czy data urodzenia użytkownika oznacza, że ma on więcej niż 5 lat.
 
     ```ts title="Imports"
-    import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+    import { createAuthMiddleware, APIError } from "entro-auth/api";
     ```
 
     ```ts title="Before hook"
@@ -179,7 +179,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     Następnie dodaj poniższy kod:
 
     ```ts title="client.ts"
-    import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+    import type { EntroAuthClientPlugin } from "entro-auth/client";
     import type { birthdayPlugin } from "./index"; // make sure to import the server plugin as a type // [!code highlight]
 
     type BirthdayPlugin = typeof birthdayPlugin;
@@ -205,7 +205,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     ### Inicjalizacja na serwerze \[#server-initiation]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      
     export const auth = entroAuth({
@@ -218,7 +218,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     ### Inicjalizacja na kliencie \[#client-initiation]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { createAuthClient } from "entro-auth/client";
     import { birthdayClientPlugin } from "./birthday-plugin/client";// [!code highlight]
      
     const authClient = createAuthClient({
@@ -235,7 +235,7 @@ W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wt
     Możesz też użyć <Link href="/docs/concepts/cli#generate">polecenia CLI</Link> `generate`:
 
     ```bash
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Step>
 </Steps>

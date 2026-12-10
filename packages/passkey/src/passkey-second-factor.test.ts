@@ -1,6 +1,6 @@
-import { symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
-import { twoFactor } from "@entro314labs/entro-auth/plugins/two-factor";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { symmetricEncrypt } from "entro-auth/crypto";
+import { twoFactor } from "entro-auth/plugins/two-factor";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Passkey, PasskeyOptions } from ".";
 import { passkey } from ".";

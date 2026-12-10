@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";

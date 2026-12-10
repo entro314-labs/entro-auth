@@ -13,8 +13,8 @@ The multi-session plugin allows users to maintain multiple active sessions acros
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { multiSession } from "@entro314labs/entro-auth/plugins"  // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { multiSession } from "entro-auth/plugins"  // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -30,8 +30,8 @@ The multi-session plugin allows users to maintain multiple active sessions acros
     Add the multi-session client plugin to enable managing multiple active sessions.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { multiSessionClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { multiSessionClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -96,8 +96,8 @@ When a user logs out, the plugin will revoke all active sessions for the user. Y
 You can specify the maximum number of sessions a user can have by passing the `maximumSessions` option to the plugin. By default, the plugin allows 5 sessions per device.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { multiSession } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { multiSession } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

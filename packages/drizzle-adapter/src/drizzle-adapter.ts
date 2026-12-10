@@ -1,19 +1,19 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
 	AdapterFactoryOptions,
 	DBAdapter,
 	DBAdapterDebugLogOption,
 	Where,
-} from "@entro314labs/entro-auth-core/db/adapter";
-import { createAdapterFactory } from "@entro314labs/entro-auth-core/db/adapter";
+} from "@entro-auth/core/db/adapter";
+import { createAdapterFactory } from "@entro-auth/core/db/adapter";
 import {
 	checksSchema,
 	createSchemaCheck,
 	registerSchemaCheck,
-} from "@entro314labs/entro-auth-core/db/internal";
-import { logger } from "@entro314labs/entro-auth-core/env";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core/db/internal";
+import { logger } from "@entro-auth/core/env";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type { SQL } from "drizzle-orm";
 import {
 	and,
@@ -715,7 +715,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				for (const key in values) {
 					if (!schema[key]) {
 						throw new EntroAuthError(
-							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx @entro314labs/entro-auth-cli@latest generate".`,
+							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx @entro-auth/cli@latest generate".`,
 						);
 					}
 				}
@@ -742,7 +742,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						const queryModel = getQueryModel(model);
 						if (!db.query || !queryModel) {
 							logger.error(
-								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro314labs/entro-auth-cli@latest generate".`,
+								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro-auth/cli@latest generate".`,
 							);
 							logger.info("Falling back to regular query");
 						} else {
@@ -844,7 +844,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						const queryModel = getQueryModel(model);
 						if (!db.query || !queryModel) {
 							logger.error(
-								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro314labs/entro-auth-cli@latest generate".`,
+								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro-auth/cli@latest generate".`,
 							);
 							logger.info("Falling back to regular query");
 						} else {

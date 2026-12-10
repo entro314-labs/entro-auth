@@ -1,4 +1,4 @@
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
 import type { ZodType } from "zod";
 import * as z from "zod";
 

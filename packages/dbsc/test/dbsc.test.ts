@@ -1,11 +1,7 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth";
-import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
-import {
-	bearer,
-	multiSession,
-	twoFactor,
-} from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { EntroAuthOptions } from "entro-auth";
+import { parseSetCookieHeader } from "entro-auth/cookies";
+import { bearer, multiSession, twoFactor } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import type { CryptoKey, JWK } from "jose";
 import { CompactSign, exportJWK, generateKeyPair } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";

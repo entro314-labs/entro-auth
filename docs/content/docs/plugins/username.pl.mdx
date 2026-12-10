@@ -13,8 +13,8 @@ Wtyczka username to lekka wtyczka, która dodaje obsługę nazw użytkowników d
     ### Dodaj wtyczkę do serwera \[#add-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { username } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { username } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         emailAndPassword: { // [!code highlight]
@@ -35,13 +35,13 @@ Wtyczka username to lekka wtyczka, która dodaje obsługę nazw użytkowników d
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -53,8 +53,8 @@ Wtyczka username to lekka wtyczka, która dodaje obsługę nazw użytkowników d
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { usernameClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { usernameClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [ // [!code highlight]
@@ -169,8 +169,8 @@ Aby sprawdzić, czy nazwa użytkownika jest dostępna, użyj funkcji `isUsername
 Minimalna długość nazwy użytkownika. Domyślnie `3`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -189,8 +189,8 @@ const auth = entroAuth({
 Maksymalna długość nazwy użytkownika. Domyślnie `30`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -209,8 +209,8 @@ const auth = entroAuth({
 Funkcja, która waliduje nazwę użytkownika. Powinna zwrócić false, jeśli nazwa użytkownika jest nieprawidłowa. Domyślnie nazwa użytkownika może zawierać tylko znaki alfanumeryczne, podkreślenia i kropki.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -234,8 +234,8 @@ const auth = entroAuth({
 Funkcja, która waliduje wyświetlaną nazwę użytkownika. Powinna zwrócić false, jeśli wyświetlana nazwa użytkownika jest nieprawidłowa. Domyślnie wyświetlana nazwa użytkownika nie jest walidowana.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -259,8 +259,8 @@ Funkcja, która normalizuje nazwę użytkownika, albo `false`, jeśli chcesz wy�
 Domyślnie nazwy użytkowników są normalizowane do małych liter, więc na przykład „TestUser” i „testuser” są traktowane jako ta sama nazwa użytkownika. Pole `username` zawiera znormalizowaną nazwę (małymi literami), a `displayUsername` oryginalną wartość `username`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -286,8 +286,8 @@ Funkcja, która normalizuje wyświetlaną nazwę użytkownika, albo `false`, aby
 Domyślnie wyświetlane nazwy użytkowników nie są normalizowane. Gdy podczas rejestracji lub aktualizacji podasz tylko `username`, `displayUsername` zostanie ustawione na oryginalną wartość `username` (sprzed normalizacji). Możesz też jawnie ustawić `displayUsername`, które zostanie zachowane bez zmian. Aby użyć własnej normalizacji, podaj funkcję, która przyjmuje wyświetlaną nazwę użytkownika i zwraca jej znormalizowaną wersję.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -306,8 +306,8 @@ const auth = entroAuth({
 Domyślnie nazwa użytkownika i wyświetlana nazwa użytkownika są walidowane przed normalizacją. Możesz to zmienić, ustawiając `validationOrder` na `post-normalization`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -334,8 +334,8 @@ Domyślnie wtyczka dodaje do tabeli użytkowników osobne pole `displayUsername`
 * normalizacja nazwy użytkownika działa jak dotąd
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -352,8 +352,8 @@ const auth = entroAuth({
 Przekaż tę samą opcję do wtyczki klienta, aby typy wyprowadzane po stronie klienta zgadzały się z serwerem:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { usernameClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { usernameClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [
@@ -369,8 +369,8 @@ Domyślnie użytkownicy mogą zmieniać swoją nazwę użytkownika. Ustaw `immut
 Użytkownicy nadal mogą ustawić nazwę użytkownika podczas rejestracji albo przy późniejszej aktualizacji profilu, jeśli jeszcze jej nie wybrali. Aktualizowanie pozostałych pól profilu jest nadal dozwolone.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {
@@ -389,8 +389,8 @@ const auth = entroAuth({
 Domyślnie wtyczka udostępnia endpoint `/is-username-available`, który sprawdza, czy nazwa użytkownika jest dostępna. Możesz go wyłączyć, podając opcję `disabledPaths` w konfiguracji Entro Auth. Przydaje się to, gdy chcesz chronić nazwy użytkowników przed enumeracją.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { username } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { username } from "entro-auth/plugins"
 
 const auth = entroAuth({
     emailAndPassword: {

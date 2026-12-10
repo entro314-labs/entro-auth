@@ -16,8 +16,8 @@ Wtyczka Sign in with Ethereum (SIWE) pozwala użytkownikom uwierzytelniać się 
     Dodaj wtyczkę SIWE do konfiguracji auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { siwe } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { siwe } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -55,13 +55,13 @@ Wtyczka Sign in with Ethereum (SIWE) pozwala użytkownikom uwierzytelniać się 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -73,8 +73,8 @@ Wtyczka Sign in with Ethereum (SIWE) pozwala użytkownikom uwierzytelniać się 
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { siweClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { siweClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
     plugins: [
@@ -166,8 +166,8 @@ Wtyczka SIWE przyjmuje następujące opcje konfiguracji:
 Wtyczka klienta SIWE nie wymaga żadnych opcji konfiguracji:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { siweClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { siweClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -194,9 +194,9 @@ Wtyczka SIWE dodaje tabelę `walletAddress`, w której przechowuje powiązania u
 Oto kompletny przykład implementacji uwierzytelniania SIWE:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { siwe } from "@entro314labs/entro-auth/plugins";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { entroAuth } from "entro-auth";
+import { siwe } from "entro-auth/plugins";
+import { generateRandomString } from "entro-auth/crypto";
 import { verifyMessage, createPublicClient, http } from "viem";
 import { mainnet } from "viem/chains";
 

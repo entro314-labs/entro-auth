@@ -21,8 +21,8 @@ Nie jest to potrzebne, gdy kod działa w tym samym procesie co serwer uwierzytel
     ### Dodaj wtyczkę JWT \[#add-the-jwt-plugin]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       baseURL: "https://auth.example.com",
@@ -55,8 +55,8 @@ Nie jest to potrzebne, gdy kod działa w tym samym procesie co serwer uwierzytel
     `getJwt` trzyma jeden token aż do chwili tuż przed jego wygaśnięciem, więc strona, która wiele razy wywołuje API, pyta serwer uwierzytelniania tylko raz:
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { jwtClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { jwtClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [jwtClient()],

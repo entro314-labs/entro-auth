@@ -16,10 +16,10 @@ Before getting started, make sure you have Drizzle installed and configured. For
 
 ## Installation
 
-To use the Drizzle adapter, you need to install the `@entro314labs/entro-auth-drizzle-adapter` package:
+To use the Drizzle adapter, you need to install the `@entro-auth/drizzle-adapter` package:
 
 ```package-install
-@entro314labs/entro-auth-drizzle-adapter
+@entro-auth/drizzle-adapter
 ```
 
 ## Example Usage
@@ -27,8 +27,8 @@ To use the Drizzle adapter, you need to install the `@entro314labs/entro-auth-dr
 You can use the Drizzle adapter to connect to your database as follows.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { db } from "./database.ts";
 import * as schema from "./auth-schema.ts";
 
@@ -63,7 +63,7 @@ your database schema based on your Entro Auth configuration and plugins.
 To generate the schema required by Entro Auth, run the following command:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 To generate and apply the migration, run the following commands:
@@ -92,7 +92,7 @@ The Drizzle adapter supports joins out of the box since version `1.4.0`.
 To enable this feature, set `advanced.database.joins` to `true` in your auth configuration.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {
@@ -106,7 +106,7 @@ export const auth = entroAuth({
 <Callout type="warn">
   Joins read the relations Drizzle was created with. Make sure the generated
   `authRelations` is passed to `drizzle()` as shown above. If your schema file
-  has no `authRelations` export, run `npx @entro314labs/entro-auth-cli@latest generate` to
+  has no `authRelations` export, run `npx @entro-auth/cli@latest generate` to
   regenerate it.
 </Callout>
 
@@ -135,9 +135,9 @@ and cannot infer which reverse relation a join should use.
 The Drizzle adapter expects the schema you define to match the table names. For example, if your Drizzle schema maps the `user` table to `users`, you need to manually pass the schema and map it to the user table.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./drizzle";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { schema } from "./schema";
 
 export const auth = entroAuth({
@@ -156,7 +156,7 @@ or you can mutate the auth config's `modelName` property directly.
 For example:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -190,7 +190,7 @@ or you can mutate the auth config's `fields` property directly.
 For example:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -216,7 +216,7 @@ For a string column, Entro Auth writes the date in UTC: ISO 8601 (`2026-01-16T16
 If all your tables are using plural form, you can just pass the `usePlural` option:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -243,7 +243,7 @@ export const auth = entroAuth({
 Then when using the Entro Auth CLI, it will generate the schema that looks something like this:
 
 ```bash
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ```ts

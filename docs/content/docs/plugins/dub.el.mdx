@@ -5,7 +5,7 @@ description: Plugin του Entro Auth για παρακολούθηση leads μ
 ---
 
 <Callout type="warn">
-  Το `@dub/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@dub/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το [Dub](https://dub.co/) είναι μια σύγχρονη πλατφόρμα διαχείρισης συνδέσμων ανοιχτού κώδικα για επιχειρηματίες, δημιουργούς περιεχομένου και ομάδες ανάπτυξης (growth teams).
@@ -41,7 +41,7 @@ description: Plugin του Entro Auth για παρακολούθηση leads μ
     Προσθέστε το plugin στις ρυθμίσεις του auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
     import { dubAnalytics } from "@dub/better-auth"
     import { dub } from "dub"
 
@@ -64,7 +64,7 @@ description: Plugin του Entro Auth για παρακολούθηση leads μ
 
 ```ts
 import { dubAnalytics } from "@dub/better-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Dub } from "dub";
 
 const dub = new Dub();
@@ -100,7 +100,7 @@ dubAnalytics({
 Στον client, πρέπει να χρησιμοποιήσετε το plugin `dubAnalyticsClient`.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dubAnalyticsClient } from "@dub/better-auth/client";
 
 const authClient = createAuthClient({

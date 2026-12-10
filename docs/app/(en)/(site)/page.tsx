@@ -37,11 +37,11 @@ import { getAlternates, resolveLang } from "@/lib/i18n";
 import { createMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
 
-const AUTH_TS = `import { entroAuth } from "@entro314labs/entro-auth";
-import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
-import { jwt, organization, twoFactor } from "@entro314labs/entro-auth/plugins";
-import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
-import { passkey } from "@entro314labs/entro-auth-passkey";
+const AUTH_TS = `import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "entro-auth/adapters/drizzle";
+import { jwt, organization, twoFactor } from "entro-auth/plugins";
+import { agentAuth } from "@entro-auth/agent-auth";
+import { passkey } from "@entro-auth/passkey";
 import { db, schema } from "@/db";
 
 export const auth = entroAuth({
@@ -56,7 +56,7 @@ export const auth = entroAuth({
   ],
 });`;
 
-const PROXY_TS = `import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+const PROXY_TS = `import { getCookieCache } from "entro-auth/cookies";
 
 export async function requireOrgAdmin(request: Request) {
   const cached = await getCookieCache(request, {
@@ -69,7 +69,7 @@ export async function requireOrgAdmin(request: Request) {
   }
 }`;
 
-const SIGN_IN_TSX = `import { signInHandlers } from "@entro314labs/entro-auth-iris";
+const SIGN_IN_TSX = `import { signInHandlers } from "@entro-auth/iris";
 import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { authClient } from "@/lib/auth-client";
 
@@ -362,7 +362,7 @@ export default async function HomePage({
 							</Button>
 						</div>
 						<PackageCommand
-							command="npm install @entro314labs/entro-auth"
+							command="npm install entro-auth"
 							className="max-w-[460px]"
 						/>
 					</div>
@@ -459,7 +459,7 @@ export default async function HomePage({
 								<span>
 									{t.code.tables}{" "}
 									<code className="voice rounded-chip border border-line bg-inset px-1.5 py-0.5 text-code-sm text-ink">
-										npx @entro314labs/entro-auth-cli@latest
+										npx @entro-auth/cli@latest
 									</code>
 								</span>
 							</li>
@@ -470,7 +470,7 @@ export default async function HomePage({
 								<span>
 									{t.code.blocks}{" "}
 									<code className="voice rounded-chip border border-line bg-inset px-1.5 py-0.5 text-code-sm text-ink">
-										@entro314labs/entro-auth-iris
+										@entro-auth/iris
 									</code>
 								</span>
 							</li>

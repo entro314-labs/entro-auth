@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { logger } from "@entro314labs/entro-auth-core/env";
-import type { User } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import type { User } from "entro-auth/types";
 import { collectExtensionAccessTokenClaims } from "./extensions";
 import type { OAuthOptions, SchemaClient, Scope } from "./types";
 import type { GrantType } from "./types/oauth";

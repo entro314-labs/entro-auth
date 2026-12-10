@@ -4,7 +4,7 @@ title: Ενσωμάτωση Iris UI
 description: Χρησιμοποιήστε τα blocks σύνδεσης, εγγραφής, λογαριασμού και οργανισμού του Iris UI με έναν client του Entro Auth.
 ---
 
-Το [Iris UI](https://irisui.dev) είναι ένα registry components: αντιγράφετε τα blocks του στην εφαρμογή σας. Τα blocks ελέγχου ταυτότητας δέχονται ασύγχρονους handlers και δεν γνωρίζουν τίποτα για το backend. Το `@entro314labs/entro-auth-iris` είναι το άλλο μισό: οι handlers που καλούν έναν client του Entro Auth.
+Το [Iris UI](https://irisui.dev) είναι ένα registry components: αντιγράφετε τα blocks του στην εφαρμογή σας. Τα blocks ελέγχου ταυτότητας δέχονται ασύγχρονους handlers και δεν γνωρίζουν τίποτα για το backend. Το `@entro-auth/iris` είναι το άλλο μισό: οι handlers που καλούν έναν client του Entro Auth.
 
 | Block                  | Handlers                                                 | Τι καλύπτει                                                                                                                                  |
 | ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/log
 ```
 
 ```package-install
-@entro314labs/entro-auth-iris
+@entro-auth/iris
 ```
 
 ## Σύνδεση \[#sign-in]
@@ -36,7 +36,7 @@ npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/log
 ```tsx title="app/sign-in/page.tsx"
 "use client";
 
-import { signInHandlers } from "@entro314labs/entro-auth-iris";
+import { signInHandlers } from "@entro-auth/iris";
 import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { authClient } from "@/lib/auth-client";
 
@@ -103,7 +103,7 @@ export default function SignInPage() {
 Μια σύνδεση που φεύγει από τη σελίδα δεν μπορεί να απαντήσει στο block: το single sign-on και ο σύνδεσμος σύνδεσης. Για έναν λογαριασμό με ενεργό 2FA, ο διακομιστής στέλνει τον browser πίσω στο `callbackURL` με `twoFactorRedirect=true` και τα βήματα που μπορεί να κάνει ο λογαριασμός, χωρίς συνεδρία. Αυτή η σελίδα πρέπει να είναι προσβάσιμη χωρίς σύνδεση. Το `secondFactorFromRedirect` διαβάζει τη διεύθυνση και επιστρέφει ό,τι θα επέστρεφε ένας handler:
 
 ```tsx
-import { secondFactorFromRedirect } from "@entro314labs/entro-auth-iris";
+import { secondFactorFromRedirect } from "@entro-auth/iris";
 
 const owed = secondFactorFromRedirect(window.location.href);
 // { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
@@ -132,7 +132,7 @@ const owed = secondFactorFromRedirect(window.location.href);
 ```tsx title="app/reset-password/page.tsx"
 "use client";
 
-import { resetPasswordHandlers } from "@entro314labs/entro-auth-iris";
+import { resetPasswordHandlers } from "@entro-auth/iris";
 import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
 import { authClient } from "@/lib/auth-client";
 
@@ -154,7 +154,7 @@ export default function ResetPasswordPage() {
 ```tsx title="app/sign-up/page.tsx"
 "use client";
 
-import { signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { signUpHandlers } from "@entro-auth/iris";
 import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
 import { authClient } from "@/lib/auth-client";
 
@@ -217,7 +217,7 @@ signUpHandlers(authClient, {
 Με το plugin [`waitlist`](/docs/plugins/waitlist) στον διακομιστή και το `waitlistClient` στον client, η εγγραφή είναι κλειστή για όσους δεν έχουν πρόσκληση. Το block `Waitlist` είναι η σελίδα στην οποία στέλνονται αντί γι' αυτό:
 
 ```tsx
-import { waitlistHandlers } from "@entro314labs/entro-auth-iris";
+import { waitlistHandlers } from "@entro-auth/iris";
 import { Waitlist } from "@/components/iris/waitlist";
 
 <Waitlist
@@ -229,7 +229,7 @@ import { Waitlist } from "@/components/iris/waitlist";
 Ο σύνδεσμος που στέλνει με email το `sendInvitation` σας οδηγεί σε μια σελίδα που ανοίγει την πρόσκληση και δείχνει την εγγραφή, ξεκινώντας με τη διεύθυνση που προσκλήθηκε:
 
 ```tsx
-import { openInvitation, signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { openInvitation, signUpHandlers } from "@entro-auth/iris";
 
 const token = new URLSearchParams(location.search).get("token") ?? "";
 const { email } = await openInvitation(authClient, token); // throws for a token that no longer works
@@ -267,8 +267,8 @@ accountProfileHandlers(authClient, {
 ```tsx title="app/account/security/page.tsx"
 "use client";
 
-import type { AccountSecurityData, AccountSecurityOptions } from "@entro314labs/entro-auth-iris";
-import { accountSecurityHandlers, loadAccountSecurity } from "@entro314labs/entro-auth-iris";
+import type { AccountSecurityData, AccountSecurityOptions } from "@entro-auth/iris";
+import { accountSecurityHandlers, loadAccountSecurity } from "@entro-auth/iris";
 import { useCallback, useEffect, useState } from "react";
 import { AccountSecurity } from "@/components/iris/blocks/account-security/account-security";
 import { authClient } from "@/lib/auth-client";
@@ -352,11 +352,11 @@ const options: AccountSecurityOptions = {
 ```tsx title="app/organization/members/page.tsx"
 "use client";
 
-import type { OrganizationMembersData } from "@entro314labs/entro-auth-iris";
+import type { OrganizationMembersData } from "@entro-auth/iris";
 import {
 	loadOrganizationMembers,
 	organizationMembersHandlers,
-} from "@entro314labs/entro-auth-iris";
+} from "@entro-auth/iris";
 import { useCallback, useEffect, useState } from "react";
 import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
 import { authClient } from "@/lib/auth-client";

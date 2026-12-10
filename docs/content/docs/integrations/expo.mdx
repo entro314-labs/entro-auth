@@ -8,7 +8,7 @@ description: Integrate Entro Auth with Expo.
 Expo is a popular framework for building cross-platform apps with React Native. Entro Auth supports both Expo native and web apps.
 
 <Callout type="info">
-  `@entro314labs/entro-auth-expo` is developed and tested against **Expo SDK 58** (React Native 0.88). Its peer ranges are wider, so it installs in an older project: `expo-constants >=17`, `expo-linking >=7`, `expo-network >=8.0.7`, `expo-secure-store >=12.5` and `expo-web-browser >=14`. An SDK older than 58 is not tested here.
+  `@entro-auth/expo` is developed and tested against **Expo SDK 58** (React Native 0.88). Its peer ranges are wider, so it installs in an older project: `expo-constants >=17`, `expo-linking >=7`, `expo-network >=8.0.7`, `expo-secure-store >=12.5` and `expo-web-browser >=14`. An SDK older than 58 is not tested here.
 </Callout>
 
 ## Installation
@@ -37,7 +37,7 @@ Expo is a popular framework for building cross-platform apps with React Native. 
     Install both the Entro Auth package and Expo plugin into your server application.
 
     ```package-install
-    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    entro-auth @entro-auth/expo
     ```
 
     <Callout type="info">
@@ -51,7 +51,7 @@ Expo is a popular framework for building cross-platform apps with React Native. 
     * You also need to install both the Entro Auth package and Expo plugin into your Expo application.
 
     ```package-install
-    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    entro-auth @entro-auth/expo
     ```
 
     * And you need to install `expo-network` for network state detection.
@@ -74,8 +74,8 @@ Expo is a popular framework for building cross-platform apps with React Native. 
     Add the Expo plugin to your Entro Auth server.
 
     ```ts title="lib/auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { expo } from "@entro314labs/entro-auth-expo";
+    import { entroAuth } from "entro-auth";
+    import { expo } from "@entro-auth/expo";
 
     export const auth = entroAuth({
         plugins: [expo()],
@@ -97,7 +97,7 @@ Expo is a popular framework for building cross-platform apps with React Native. 
     expo-secure-store
     ```
 
-    You need to also import client plugin from `@entro314labs/entro-auth-expo/client` and pass it to the `plugins` array when initializing the auth client.
+    You need to also import client plugin from `@entro-auth/expo/client` and pass it to the `plugins` array when initializing the auth client.
 
     This is important because:
 
@@ -105,8 +105,8 @@ Expo is a popular framework for building cross-platform apps with React Native. 
     * **Secure Cookie Management:** stores cookies securely and automatically adds them to the headers of your auth requests.
 
     ```ts title="lib/auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
-    import { expoClient } from "@entro314labs/entro-auth-expo/client";
+    import { createAuthClient } from "entro-auth/react";
+    import { expoClient } from "@entro-auth/expo/client";
     import * as SecureStore from "expo-secure-store";
 
     export const authClient = createAuthClient({
@@ -538,8 +538,8 @@ A browser tells the server which languages its user reads through `Accept-Langua
 Send it with every request by setting it in the client's `fetchOptions`:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import { getLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 
@@ -582,8 +582,8 @@ emailOTP({
 Reuse the same storage instance across clients that access the same stored data.
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 
 const authClient = createAuthClient({
@@ -600,8 +600,8 @@ const authClient = createAuthClient({
 **scheme**: scheme is used to deep link back to your app after a user has authenticated using oAuth providers. By default, Entro Auth tries to read the scheme from the `app.json` file. If you need to override this, you can pass the scheme option to the client.
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 
 const authClient = createAuthClient({
     baseURL: "http://localhost:8081",
@@ -617,8 +617,8 @@ const authClient = createAuthClient({
 **disableCache**: By default, the client will cache the session data in SecureStore. You can disable this behavior by passing the `disableCache` option to the client.
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 
 const authClient = createAuthClient({
     baseURL: "http://localhost:8081",
@@ -634,8 +634,8 @@ const authClient = createAuthClient({
 **cookiePrefix**: Prefix(es) for server cookie names to identify which cookies belong to entro-auth. This prevents infinite refetching when third-party cookies are set. Can be a single string or an array of strings to match multiple prefixes. Defaults to `"entro-auth"`.
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 
 const authClient = createAuthClient({

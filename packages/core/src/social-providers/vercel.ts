@@ -1,4 +1,4 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { EntroAuthError } from "../error";
 import type {
 	OAuthProvider,

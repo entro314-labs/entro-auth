@@ -13,13 +13,13 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     Jeśli używasz klienta auth we froncie w React, musisz go importować z `/react`:
 
     ```ts title="component.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     ```
 
     Natomiast jeśli używasz klienta auth w middleware Next.js, server actions, server components lub czymkolwiek innym po stronie serwera, najpewniej musisz go importować z `/client`:
 
     ```ts title="server.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { createAuthClient } from "entro-auth/client";
     ```
   </Accordion>
 
@@ -53,7 +53,7 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     Jeśli musisz skonfigurować firmowe proxy dla żądań wychodzących z Entro Auth (np. żądań do dostawców OAuth), możesz użyć ProxyAgent z undici, aby ustawić globalne proxy dla fetch.
 
     ```typescript title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { ProxyAgent, setGlobalDispatcher } from "undici";
 
     const proxyAgent = new ProxyAgent("http://your-proxy.example.com:8080");
@@ -135,7 +135,7 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     No request state found. Please make sure you are calling this function within a `runWithRequestState` callback.
     ```
 
-    Zwykle przyczyną jest **dual module hazard**, czyli sytuacja, w której w drzewie zależności istnieje kilka wersji `@entro314labs/entro-auth` lub `@entro314labs/entro-auth-core`. Najczęściej zdarza się to po aktualizacji do v1.4+, zwłaszcza w Cloudflare Workers, Nuxt albo przy korzystaniu z wtyczek takich jak `oauthProvider`.
+    Zwykle przyczyną jest **dual module hazard**, czyli sytuacja, w której w drzewie zależności istnieje kilka wersji `entro-auth` lub `@entro-auth/core`. Najczęściej zdarza się to po aktualizacji do v1.4+, zwłaszcza w Cloudflare Workers, Nuxt albo przy korzystaniu z wtyczek takich jak `oauthProvider`.
 
     ### Jak zdiagnozować \[#how-to-diagnose]
 
@@ -143,16 +143,16 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
 
     ```bash
     # For pnpm users
-    pnpm why @entro314labs/entro-auth-core
-    pnpm why @entro314labs/entro-auth
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
 
     # For npm users
-    npm ls @entro314labs/entro-auth-core
-    npm ls @entro314labs/entro-auth
+    npm ls @entro-auth/core
+    npm ls entro-auth
 
     # For yarn users
-    yarn why @entro314labs/entro-auth-core
-    yarn why @entro314labs/entro-auth
+    yarn why @entro-auth/core
+    yarn why entro-auth
     ```
 
     Jeśli na liście widzisz kilka wersji, masz do czynienia z dual module hazard.
@@ -175,28 +175,28 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
       pnpm install # or npm install or yarn install
       ```
 
-      Sprawdź swój `package.json` i upewnij się, że wszystkie pakiety związane z Entro Auth (`@entro314labs/entro-auth`, `@entro314labs/entro-auth-core`, `@entro314labs/entro-auth-oauth-provider` itd.) używają zgodnych wersji.
+      Sprawdź swój `package.json` i upewnij się, że wszystkie pakiety związane z Entro Auth (`entro-auth`, `@entro-auth/core`, `@entro-auth/oauth-provider` itd.) używają zgodnych wersji.
     </Callout>
 
     #### Problemy z rozwiązywaniem zależności w menedżerze pakietów \[#package-manager-resolution-issues]
 
-    Jeśli używasz Yarn v1 (Classic) lub potencjalnie innych menedżerów pakietów, takich jak pnpm v9, może być konieczne wymuszenie, aby `@entro314labs/entro-auth-call` był rozwiązywany do jednej instancji.
+    Jeśli używasz Yarn v1 (Classic) lub potencjalnie innych menedżerów pakietów, takich jak pnpm v9, może być konieczne wymuszenie, aby `@entro-auth/call` był rozwiązywany do jednej instancji.
 
     <Callout type="warn">
       **Dla użytkowników Yarn v1 / pnpm v9:**
 
-      Zainstaluj ręcznie `@entro314labs/entro-auth-call` i dodaj go zarówno do `dependencies`, jak i do `resolutions`, aby wymusić jego przeniesienie (hoisting) na najwyższy poziom.
+      Zainstaluj ręcznie `@entro-auth/call` i dodaj go zarówno do `dependencies`, jak i do `resolutions`, aby wymusić jego przeniesienie (hoisting) na najwyższy poziom.
 
-      `@entro314labs/entro-auth-call` jest wydawany razem z pozostałymi pakietami Entro Auth, więc użyj dokładnie tej samej wersji co twój `@entro314labs/entro-auth`. Na przykład z `@entro314labs/entro-auth` 1.8.0:
+      `@entro-auth/call` jest wydawany razem z pozostałymi pakietami Entro Auth, więc użyj dokładnie tej samej wersji co twój `entro-auth`. Na przykład z `entro-auth` 1.8.0:
 
       ```json title="package.json"
       {
         "dependencies": {
-          "@entro314labs/entro-auth-call": "1.8.0",
+          "@entro-auth/call": "1.8.0",
           // ... other dependencies
         },
         "resolutions": {
-          "@entro314labs/entro-auth-call": "1.8.0"
+          "@entro-auth/call": "1.8.0"
         }
       }
       ```
@@ -211,7 +211,7 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     </Callout>
 
     <Callout type="error">
-      **Ważne:** Upewnij się, że `@entro314labs/entro-auth` i powiązane pakiety są zainstalowane w `dependencies`, a nie w `devDependencies`.
+      **Ważne:** Upewnij się, że `entro-auth` i powiązane pakiety są zainstalowane w `dependencies`, a nie w `devDependencies`.
     </Callout>
 
     #### Problemy z rozwiązywaniem modułów w bundlerze \[#bundler-resolution-issues]
@@ -221,11 +221,11 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     <Callout type="info">
       **Dla użytkowników Next.js:**
 
-      Dodaj `@entro314labs/entro-auth` do `serverExternalPackages` w swoim `next.config.js`:
+      Dodaj `entro-auth` do `serverExternalPackages` w swoim `next.config.js`:
 
       ```ts title="next.config.js"
       const config = {
-        serverExternalPackages: ['@entro314labs/entro-auth']
+        serverExternalPackages: ['entro-auth']
       };
       ```
     </Callout>
@@ -241,9 +241,9 @@ Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydat
     Uruchom ponownie polecenia diagnostyczne, aby potwierdzić, że każdy pakiet występuje tylko w jednej wersji:
 
     ```bash
-    pnpm why @entro314labs/entro-auth-core
-    pnpm why @entro314labs/entro-auth
-    pnpm why @entro314labs/entro-auth-call
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
+    pnpm why @entro-auth/call
     ```
 
     Dla każdego pakietu powinna być widoczna tylko jedna wersja.

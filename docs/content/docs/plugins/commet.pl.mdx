@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth do rozliczeń i subskrypcji z użyciem Commet
 ---
 
 <Callout type="warn">
-  `@commet/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `@commet/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 [Commet](https://commet.co) to Merchant of Record, który obsługuje subskrypcje, rozliczenia za użycie, ograniczanie dostępu do funkcji, podatki i płatności na całym świecie. Ta wtyczka integruje Commet z Entro Auth i łączy twoją warstwę uwierzytelniania z rozliczeniami i dostępem do funkcji za pomocą zestawu składanych podwtyczek.
@@ -29,7 +29,7 @@ description: Wtyczka Entro Auth do rozliczeń i subskrypcji z użyciem Commet
 ## Instalacja \[#installation]
 
 ```package-install
-@entro314labs/entro-auth @commet/better-auth @commet/node
+entro-auth @commet/better-auth @commet/node
 ```
 
 ## Przygotowanie \[#preparation]
@@ -58,7 +58,7 @@ Wtyczka Commet ma zestaw podwtyczek, które dodają funkcje do twojego stosu. Do
 * Webhooks — obsługuje webhooki Commet z weryfikacją podpisu
 
 ```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import {
   commet,
   portal,
@@ -96,7 +96,7 @@ export const auth = entroAuth({
 Z funkcji Commet korzystasz za pomocą klienta Entro Auth.
 
 ```typescript title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { commetClient } from "@commet/better-auth/client";
 
 export const authClient = createAuthClient({

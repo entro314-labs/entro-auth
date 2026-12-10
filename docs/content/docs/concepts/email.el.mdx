@@ -38,7 +38,7 @@ description: Μάθετε πώς να ρυθμίσετε την επαλήθευ
 Κατά την εγγραφή, το Entro Auth καλεί το `sendVerificationEmail` αφού αποθηκευτεί ο νέος λογαριασμός, οπότε μια εγγραφή που αναιρείται (rollback) δεν στέλνει email. Ένα αίτημα μπορεί ακόμη να αποτύχει μετά την αποστολή του email, αν ο λογαριασμός παραμένει αποθηκευμένος, για παράδειγμα σε adapter χωρίς συναλλαγές (transactions) ή όταν ένα hook `after` του `session` προκαλεί σφάλμα. Αν η συνάρτηση προκαλέσει σφάλμα, η εγγραφή ολοκληρώνεται κανονικά και το σφάλμα καταγράφεται. Για να απορρίψετε μια εγγραφή, χρησιμοποιήστε ένα [hook βάσης δεδομένων](/docs/concepts/database#database-hooks) `user.create.before`.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -67,7 +67,7 @@ export const auth = entroAuth({
 Για να στέλνεται αυτόματα email επαλήθευσης κατά την εγγραφή, ορίστε το `emailVerification.sendOnSignUp` σε `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -91,7 +91,7 @@ export const auth = entroAuth({
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -159,7 +159,7 @@ await authClient.verifyEmail({
 Για να συνδέεται αυτόματα ο χρήστης αφού επαληθεύσει επιτυχώς το email του, ορίστε την επιλογή `autoSignInAfterVerification` σε `true`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 const auth = entroAuth({
     //...your other options
@@ -174,7 +174,7 @@ const auth = entroAuth({
 Με το callback `beforeEmailVerification` μπορείτε να εκτελέσετε δικό σας κώδικα ακριβώς πριν σημειωθεί το email ενός χρήστη ως επαληθευμένο. Είναι χρήσιμο για επικύρωση, προκαταρκτικούς ελέγχους ή προετοιμασία δεδομένων πριν ολοκληρωθεί η επαλήθευση.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -195,7 +195,7 @@ export const auth = entroAuth({
 Δείτε πώς να το ρυθμίσετε:
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailVerification: {
@@ -218,7 +218,7 @@ export const auth = entroAuth({
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -239,7 +239,7 @@ export const auth = entroAuth({
 Για να ενεργοποιήσετε την επαναφορά κωδικού πρόσβασης, περάστε μια συνάρτηση που στέλνει email επαναφοράς κωδικού πρόσβασης με έναν σύνδεσμο.
 
 ```ts title="auth.ts"
-import { entroAuth } from '@entro314labs/entro-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({

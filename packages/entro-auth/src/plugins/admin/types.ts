@@ -1,4 +1,4 @@
-import type { Awaitable } from "@entro314labs/entro-auth-core";
+import type { Awaitable } from "@entro-auth/core";
 import type { InferOptionSchema, Session, User } from "../../types";
 import type { AccessControl, Role } from "../access";
 import type { AdminSchema } from "./schema";

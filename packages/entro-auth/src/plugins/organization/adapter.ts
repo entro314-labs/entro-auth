@@ -1,19 +1,16 @@
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
+} from "@entro-auth/core/context";
 import type {
 	DBTransactionAdapter,
 	WhereOperator,
-} from "@entro314labs/entro-auth-core/db/adapter";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+} from "@entro-auth/core/db/adapter";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { filterOutputFields } from "@entro-auth/core/utils/db";
+import { createHash } from "@entro-auth/core/utils/hash";
 import { parseJSON } from "../../client/parser";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";

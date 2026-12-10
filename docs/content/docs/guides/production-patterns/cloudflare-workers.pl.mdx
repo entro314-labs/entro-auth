@@ -20,7 +20,7 @@ Worker nie pozwala jednemu żądaniu używać gniazda otwartego przez inne żąd
     ### Wybierz, jak instancja łączy się z bazą danych \[#choose-how-the-instance-meets-the-database]
 
     * **Sterownik, który wysyła zapytania przez HTTP**, nie trzyma gniazda, więc wystarczy jedna instancja auth na poziomie modułu.
-    * **Sterownik, który utrzymuje połączenie** (`postgres`, pula `pg` lub `mysql2`, także przez Hyperdrive), potrzebuje jednego połączenia i jednej instancji na żądanie. `perRequest` z `@entro314labs/entro-auth-cloudflare` otwiera połączenie, buduje na nim instancję, wykonuje pracę i zamyka połączenie. Zobacz [Połączenia z bazą danych](/docs/guides/cloudflare#database-connections).
+    * **Sterownik, który utrzymuje połączenie** (`postgres`, pula `pg` lub `mysql2`, także przez Hyperdrive), potrzebuje jednego połączenia i jednej instancji na żądanie. `perRequest` z `@entro-auth/cloudflare` otwiera połączenie, buduje na nim instancję, wykonuje pracę i zamyka połączenie. Zobacz [Połączenia z bazą danych](/docs/guides/cloudflare#database-connections).
 
     `perRequest` nie jest powiązany z adapterem CapyDB. Kysely na postgres.js działał w ten sposób we wdrożonym Workerze, z klientem otwieranym na każde żądanie z `max: 1` i `prepare: false`, połączonym z endpointem z pulą połączeń przez TLS.
 
@@ -64,7 +64,7 @@ Worker nie pozwala jednemu żądaniu używać gniazda otwartego przez inne żąd
 * **Workers KV nie może być pamięcią pomocniczą.** Ma spójność ostateczną (eventual consistency), nie potrafi wygasić klucza szybciej niż po 60 sekundach i nie ma operacji atomowych.
 * **Limit żądań jest włączony tylko w środowisku produkcyjnym, chyba że ustawisz `enabled`.** Przy przechowywaniu w bazie danych i nieustawionym `enabled` brak tabeli `rateLimit` wychodzi na jaw dopiero po wdrożeniu.
 * **Kosztu połączenia z edge nie zmierzono.** Połączenie na żądanie kosztuje około siedmiu wymian (round trip) przed pierwszym zapytaniem (TCP, TLS i logowanie do bazy danych). Ile to wynosi z Workera, z Hyperdrive i bez niego, nie zostało zmierzone.
-* **Rozmiar bundla.** Zmierzono na `1.8.0-rc.9` z adapterem Drizzle (bez wliczania samego `drizzle-orm`): `@entro314labs/entro-auth/minimal` bez wtyczek miał około 161 KB po kompresji; z email OTP, uwierzytelnianiem dwuskładnikowym, organizacjami i JWT około 200 KB; po dodaniu wtyczki passkey około 299 KB, przy czym większość przyrostu to zależności wtyczki passkey. Główny punkt wejścia zamiast `/minimal` dodaje Kysely, około 186 KB po minifikacji.
+* **Rozmiar bundla.** Zmierzono na `1.8.0-rc.9` z adapterem Drizzle (bez wliczania samego `drizzle-orm`): `entro-auth/minimal` bez wtyczek miał około 161 KB po kompresji; z email OTP, uwierzytelnianiem dwuskładnikowym, organizacjami i JWT około 200 KB; po dodaniu wtyczki passkey około 299 KB, przy czym większość przyrostu to zależności wtyczki passkey. Główny punkt wejścia zamiast `/minimal` dodaje Kysely, około 186 KB po minifikacji.
 
 ## Dokumentacja referencyjna \[#reference]
 

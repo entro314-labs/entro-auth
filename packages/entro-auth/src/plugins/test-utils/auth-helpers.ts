@@ -1,5 +1,5 @@
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import { sessionSchema } from "@entro314labs/entro-auth-core/db";
+import type { AuthContext } from "@entro-auth/core";
+import { sessionSchema } from "@entro-auth/core/db";
 import { createCookieHeaders, createTestCookie } from "./cookie-builder";
 import type { LoginResult, TestAuthOptions, TestCookie } from "./types";
 

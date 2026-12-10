@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	baseURL: "https://auth.example.com",

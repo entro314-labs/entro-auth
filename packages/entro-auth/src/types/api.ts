@@ -2,7 +2,7 @@ import type {
 	Endpoint,
 	EndpointOptions,
 	StrictEndpoint,
-} from "@entro314labs/entro-auth-call";
+} from "@entro-auth/call";
 import type { PrettifyDeep, UnionToIntersection } from "../types/helper";
 
 export type FilteredAPI<API> = Omit<

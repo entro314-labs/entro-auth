@@ -1,7 +1,7 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
-import type { ResolvedDBTableIndex } from "@entro314labs/entro-auth-core/db/internal";
-import { getAuthTablesWithResolvedIndexes } from "@entro314labs/entro-auth-core/db/internal";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
+import type { ResolvedDBTableIndex } from "@entro-auth/core/db/internal";
+import { getAuthTablesWithResolvedIndexes } from "@entro-auth/core/db/internal";
 
 export function getSchema(config: EntroAuthOptions) {
 	return buildSchema(config).schema;

@@ -19,7 +19,7 @@ description: Ρύθμιση και χρήση του παρόχου Twitch.
     Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"  
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -41,7 +41,7 @@ description: Ρύθμιση και χρήση του παρόχου Twitch.
     * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `twitch`.
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {

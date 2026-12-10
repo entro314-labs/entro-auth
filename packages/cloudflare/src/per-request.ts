@@ -22,9 +22,9 @@ export interface PerRequestConfig<Db, Auth> {
  * @example
  * ```ts
  * import { createDb } from "@capydb/drizzle";
- * import { entroAuth } from "@entro314labs/entro-auth/minimal";
- * import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
- * import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+ * import { entroAuth } from "entro-auth/minimal";
+ * import { capydbAdapter } from "@entro-auth/capydb";
+ * import { cloudflare, perRequest } from "@entro-auth/cloudflare";
  * import * as schema from "./auth-schema";
  *
  * export const withAuth = perRequest({

@@ -6,14 +6,14 @@ What [Entro Auth](../../README.md) needs code for on Cloudflare Workers.
 - `cloudflare()` is a plugin that reads the visitor's address from `CF-Connecting-IP`. Without an address the rate limit counts all visitors together.
 
 ```bash
-pnpm add @entro314labs/entro-auth-cloudflare
+pnpm add @entro-auth/cloudflare
 ```
 
 ```ts
 import { createDb } from "@capydb/drizzle";
-import { entroAuth } from "@entro314labs/entro-auth/minimal";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth/minimal";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { cloudflare, perRequest } from "@entro-auth/cloudflare";
 import * as schema from "./auth-schema";
 
 export const withAuth = perRequest({

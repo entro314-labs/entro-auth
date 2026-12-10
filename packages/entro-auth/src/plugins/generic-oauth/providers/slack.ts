@@ -1,5 +1,5 @@
-import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
+import { entroFetch } from "@entro-auth/fetch";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -31,7 +31,7 @@ interface SlackProfile {
  *
  * @example
  * ```ts
- * import { genericOAuth, slack } from "@entro314labs/entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, slack } from "entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

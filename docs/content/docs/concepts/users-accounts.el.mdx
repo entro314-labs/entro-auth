@@ -57,7 +57,7 @@ export const auth = entroAuth({
 Για να επιτρέψετε στους χρήστες να αλλάζουν το email τους, ενεργοποιήστε πρώτα τη λειτουργία `changeEmail`, η οποία είναι απενεργοποιημένη από προεπιλογή. Ορίστε το `changeEmail.enabled` σε `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -95,7 +95,7 @@ export const auth = entroAuth({
 Χωρίς αυτήν, η συνεδρία είναι η μόνη απόδειξη ότι το αίτημα προέρχεται από τον κάτοχο, οπότε το `changeEmail` χρειάζεται [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness): μια συνεδρία που συνδέθηκε πριν από περισσότερο χρόνο από το `session.freshAge` απορρίπτεται με `SESSION_NOT_FRESH` (403). Όταν επιβεβαιώνει η τρέχουσα διεύθυνση, το αίτημα μπορεί να το υποβάλει οποιαδήποτε ενεργή συνεδρία.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -120,7 +120,7 @@ export const auth = entroAuth({
 Αν θέλετε να επιτρέψετε στους χρήστες να ενημερώνουν το email τους αμέσως χωρίς επαλήθευση (μόνο αν το τρέχον email τους ΔΕΝ είναι επαληθευμένο), μπορείτε να ενεργοποιήσετε το `updateEmailWithoutVerification`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -234,7 +234,7 @@ await auth.api.verifyPassword({
 Το Entro Auth παρέχει ένα βοηθητικό εργαλείο για την οριστική διαγραφή (hard delete) ενός χρήστη από τη βάση δεδομένων σας. Είναι απενεργοποιημένο από προεπιλογή, αλλά μπορείτε να το ενεργοποιήσετε εύκολα περνώντας `enabled:true`
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other config
@@ -256,7 +256,7 @@ export const auth = entroAuth({
 Δείτε πώς να το ρυθμίσετε:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -367,7 +367,7 @@ await authClient.deleteUser({
 Μην επιστρέψετε τίποτα για να επιτρέψετε τη δημιουργία (provisioning). Επιστρέψτε ένα αντικείμενο με `error` για να την απορρίψετε: οι ροές μέσω προγράμματος περιήγησης/ανακατεύθυνσης στέλνουν την απόρριψη στο ρυθμισμένο URL σφάλματος, ενώ οι προγραμματιστικές ροές επιστρέφουν σφάλμα API `403`. Μη βάζετε ευαίσθητες πληροφορίες στο `errorDescription`, επειδή επιστρέφεται στον client.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -400,7 +400,7 @@ export const auth = entroAuth({
 **beforeDelete**: Αυτό το callback καλείται πριν διαγραφεί ο χρήστης. Μπορείτε να το χρησιμοποιήσετε για να κάνετε οποιονδήποτε καθαρισμό ή πρόσθετους ελέγχους πριν από τη διαγραφή του χρήστη.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -417,8 +417,8 @@ export const auth = entroAuth({
 Μπορείτε επίσης να κάνετε throw ένα `APIError` για να διακόψετε τη διαδικασία διαγραφής.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
     user: {
@@ -439,7 +439,7 @@ export const auth = entroAuth({
 **afterDelete**: Αυτό το callback καλείται αφού διαγραφεί ο χρήστης. Μπορείτε να το χρησιμοποιήσετε για να κάνετε οποιονδήποτε καθαρισμό ή πρόσθετες ενέργειες μετά τη διαγραφή του χρήστη.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -518,7 +518,7 @@ const googleAccount = accounts?.find((account) => account.providerId === "google
 Το Entro Auth κρυπτογραφεί τα OAuth tokens από προεπιλογή. Κρυπτογραφεί τα `accessToken`, `refreshToken` και `idToken` με το μυστικό (secret) σας πριν γράψει έναν λογαριασμό και τα αποκρυπτογραφεί όταν τα διαβάζει ξανά, για παράδειγμα στο `getAccessToken`. Τα tokens που αποθηκεύτηκαν ως απλό κείμενο πριν ενεργοποιηθεί η κρυπτογράφηση εξακολουθούν να διαβάζονται όπως είναι. Το [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) την απενεργοποιεί:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -534,7 +534,7 @@ export const auth = entroAuth({
 Αν χρειάζεστε αντί γι' αυτό το δικό σας σχήμα κρυπτογράφησης, ορίστε το `encryptOAuthTokens` σε `false` και κρυπτογραφήστε τα tokens στα `databaseHooks` πριν αποθηκευτούν στη βάση δεδομένων σας:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     databaseHooks: {
@@ -569,7 +569,7 @@ export const auth = entroAuth({
 Αν η σύνδεση λογαριασμών είναι απενεργοποιημένη, κανένας λογαριασμός δεν μπορεί να συνδεθεί, ανεξάρτητα από τον πάροχο ή την κατάσταση επαλήθευσης του email.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -587,7 +587,7 @@ export const auth = entroAuth({
 Η εμπιστοσύνη σε έναν πάροχο δεν παρακάμπτει τον έλεγχο στον τοπικό λογαριασμό: το `accountLinking.requireLocalEmailVerified` (προεπιλογή `true`) εξακολουθεί να ισχύει, οπότε η σύνδεση μέσω του παρόχου αντιστοιχίζεται μόνο σε υπάρχοντα χρήστη του οποίου το δικό email είναι επαληθευμένο. Διαφορετικά αποτυγχάνει με [`account_not_linked`](/docs/reference/errors/account_not_linked).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -610,7 +610,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε το όταν θέλετε οι χρήστες να επιβεβαιώνουν τη σύνδεση λογαριασμών από μια σελίδα ρυθμίσεων και όχι σιωπηρά κατά τη σύνδεσή τους.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -685,7 +685,7 @@ export const auth = entroAuth({
   Αν θέλετε οι χρήστες σας να μπορούν να συνδέουν έναν λογαριασμό κοινωνικού δικτύου με διεύθυνση email διαφορετική από αυτή του χρήστη, ή αν θέλετε να χρησιμοποιήσετε πάροχο που δεν επιστρέφει διευθύνσεις email, θα πρέπει να το ενεργοποιήσετε στις ρυθμίσεις σύνδεσης λογαριασμών.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -699,7 +699,7 @@ export const auth = entroAuth({
   Από προεπιλογή, η σύνδεση ενός λογαριασμού αφήνει ανέγγιχτο το υπάρχον προφίλ του χρήστη. Ενεργοποιήστε το `updateUserInfoOnLink` για να αντιγράφεται το προφίλ του παρόχου στον χρήστη κάθε φορά που συνδέεται ένας λογαριασμός. Τα πεδία που συγχρονίζονται είναι τα ίδια με αυτά που αποθηκεύονται κατά την εγγραφή (`name`, `image` και όσα πεδία με επιτρεπόμενη είσοδο προσθέτει το `mapProfileToUser` σας). Τα `email` και `emailVerified` του χρήστη δεν αλλάζουν ποτέ κατά τη σύνδεση λογαριασμού, οπότε η σύνδεση ενός παρόχου δεν μπορεί να αλλάξει την ταυτότητα του λογαριασμού.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -752,7 +752,7 @@ if (account) {
 Αν ο λογαριασμός δεν υπάρχει ή δεν ανήκει στον τρέχοντα χρήστη, το Entro Auth επιστρέφει σφάλμα. Το Entro Auth εμποδίζει επίσης έναν χρήστη να καταργήσει τη σύνδεση του μοναδικού του λογαριασμού, εκτός αν το `allowUnlinkingAll` είναι `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {

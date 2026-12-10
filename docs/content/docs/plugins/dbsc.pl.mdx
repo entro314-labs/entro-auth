@@ -38,7 +38,7 @@ Chrome rejestruje klucze tylko przez HTTPS. Sesje utworzone na deweloperskim ser
     ### Zainstaluj wtyczkę \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-dbsc
+    @entro-auth/dbsc
     ```
   </Step>
 
@@ -46,8 +46,8 @@ Chrome rejestruje klucze tylko przez HTTPS. Sesje utworzone na deweloperskim ser
     ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { dbsc } from "@entro314labs/entro-auth-dbsc" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { dbsc } from "@entro-auth/dbsc" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -65,13 +65,13 @@ Chrome rejestruje klucze tylko przez HTTPS. Sesje utworzone na deweloperskim ser
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -85,8 +85,8 @@ Chrome rejestruje klucze tylko przez HTTPS. Sesje utworzone na deweloperskim ser
     Przeglądarka sama rejestruje i odświeża klucze, więc klient nie potrzebuje żadnego kodu. Dodaj wtyczkę klienta tylko po to, aby typ sesji w kliencie zawierał pole `dbscPublicKey`.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { dbscClient } from "@entro314labs/entro-auth-dbsc/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { dbscClient } from "@entro-auth/dbsc/client" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -186,9 +186,9 @@ Niektóre części Entro Auth nie są powiązane:
 **Niepowiązane sesje.** Sesje utworzone przed włączeniem wtyczki pozostają niepowiązane, dopóki się nie zakończą. Tak samo sesje w przeglądarkach bez obsługi oraz sesje, których przeglądarka nie zarejestrowała się na czas. Aby ograniczyć czas trwania niepowiązanej sesji, dodaj własne sprawdzenie:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth"
-import { dbsc } from "@entro314labs/entro-auth-dbsc"
+import { entroAuth } from "entro-auth"
+import type { EntroAuthPlugin } from "entro-auth"
+import { dbsc } from "@entro-auth/dbsc"
 
 const maxUnboundAge = 30 * 24 * 60 * 60 * 1000 // 30 days
 

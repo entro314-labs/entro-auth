@@ -1,5 +1,5 @@
-import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import { base32 } from "@entro-auth/core/utils/base32";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryAdapter } from "../../adapters/memory-adapter";
 import { convertSetCookieToCookie } from "../../test-utils/headers";

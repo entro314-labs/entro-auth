@@ -16,7 +16,7 @@ description: Μάθετε πώς να ρυθμίσετε το όριο αιτη�
 Μπορείτε να προσαρμόσετε εύκολα αυτές τις ρυθμίσεις, περνώντας το αντικείμενο rateLimit στη συνάρτηση entroAuth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -29,7 +29,7 @@ export const auth = entroAuth({
 Σε λειτουργία ανάπτυξης, το όριο αιτημάτων είναι απενεργοποιημένο από προεπιλογή. Για να το ενεργοποιήσετε, ορίστε το `enabled` σε `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -70,7 +70,7 @@ export const auth = entroAuth({
 Δηλώστε μόνο την κεφαλίδα που ορίζει το proxy σας. Το proxy πρέπει να αντικαθιστά κάθε τιμή που έστειλε ο client. Οποιαδήποτε άλλη κεφαλίδα της λίστας μπορεί να την ορίσει ο client.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     advanced: {
@@ -82,7 +82,7 @@ export const auth = entroAuth({
 })
 ```
 
-Πίσω από το Cloudflare, το plugin `cloudflare` του `@entro314labs/entro-auth-cloudflare` το ρυθμίζει αυτό για εσάς. Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare#client-ip).
+Πίσω από το Cloudflare, το plugin `cloudflare` του `@entro-auth/cloudflare` το ρυθμίζει αυτό για εσάς. Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare#client-ip).
 
 #### Τα proxies προσθέτουν στο `X-Forwarded-For` \[#proxies-add-to-x-forwarded-for]
 
@@ -106,7 +106,7 @@ export const auth = entroAuth({
 
 ```ts title="server.ts"
 import express from "express";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -174,7 +174,7 @@ export const auth = entroAuth({
 ### Χρονικό παράθυρο ορίου αιτημάτων \[#rate-limit-window]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -188,7 +188,7 @@ export const auth = entroAuth({
 Μπορείτε επίσης να περάσετε προσαρμοσμένους κανόνες για συγκεκριμένες διαδρομές.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -215,7 +215,7 @@ export const auth = entroAuth({
 Αν θέλετε να απενεργοποιήσετε το όριο αιτημάτων για μια συγκεκριμένη διαδρομή, ορίστε την σε `false` ή επιστρέψτε `false` από τη συνάρτηση του προσαρμοσμένου κανόνα.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -234,7 +234,7 @@ export const auth = entroAuth({
 **Με βάση δεδομένων**
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -250,11 +250,11 @@ export const auth = entroAuth({
 Εκτελέστε το `migrate` για να δημιουργήσετε τον πίνακα του ορίου αιτημάτων στη βάση δεδομένων σας:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
-  Η εντολή `migrate` λειτουργεί μόνο αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely. Αν χρησιμοποιείτε Drizzle ή άλλο ORM, εκτελέστε πρώτα το `npx @entro314labs/entro-auth-cli@latest generate` και στη συνέχεια εφαρμόστε το σχήμα με το εργαλείο migrations του ORM σας. Για περισσότερες πληροφορίες, δείτε το [Entro Auth CLI](/docs/concepts/cli).
+  Η εντολή `migrate` λειτουργεί μόνο αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely. Αν χρησιμοποιείτε Drizzle ή άλλο ORM, εκτελέστε πρώτα το `npx @entro-auth/cli@latest generate` και στη συνέχεια εφαρμόστε το σχήμα με το εργαλείο migrations του ORM σας. Για περισσότερες πληροφορίες, δείτε το [Entro Auth CLI](/docs/concepts/cli).
 </Callout>
 
 **Με δευτερεύουσα αποθήκευση**
@@ -262,7 +262,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Αν έχετε ρυθμίσει [δευτερεύουσα αποθήκευση (secondary storage)](/docs/concepts/database#secondary-storage), μπορείτε να τη χρησιμοποιήσετε για τα δεδομένα του ορίου αιτημάτων.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -277,7 +277,7 @@ export const auth = entroAuth({
 Αν καμία από τις παραπάνω λύσεις δεν ταιριάζει στην περίπτωσή σας, μπορείτε να υλοποιήσετε ένα `customStorage`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -304,12 +304,12 @@ export const auth = entroAuth({
 
 * `X-Retry-After`: Ο αριθμός των δευτερολέπτων μέχρι ο χρήστης να μπορεί να στείλει νέο αίτημα.
 
-Μπορείτε να χειριστείτε τα σφάλματα ορίου αιτημάτων στην πλευρά του client είτε καθολικά είτε ανά αίτημα. Επειδή οι clients του Entro Auth βασίζονται στο `@entro314labs/entro-auth-fetch`, μπορείτε να περάσετε `fetchOptions` για να χειριστείτε τα σφάλματα ορίου αιτημάτων.
+Μπορείτε να χειριστείτε τα σφάλματα ορίου αιτημάτων στην πλευρά του client είτε καθολικά είτε ανά αίτημα. Επειδή οι clients του Entro Auth βασίζονται στο `@entro-auth/fetch`, μπορείτε να περάσετε `fetchOptions` για να χειριστείτε τα σφάλματα ορίου αιτημάτων.
 
 **Καθολικός χειρισμός**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 export const authClient = createAuthClient({
     fetchOptions: {

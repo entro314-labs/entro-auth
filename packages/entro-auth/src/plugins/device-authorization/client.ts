@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthClientPlugin } from "@entro-auth/core";
 import { PACKAGE_VERSION } from "../../version";
 import type { DeviceAuthorizationGrant, deviceAuthorization } from ".";
 import { DEVICE_AUTHORIZATION_ERROR_CODES } from "./error-codes";

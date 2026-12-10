@@ -1,6 +1,6 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { base32 } from "@entro-auth/core/utils/base32";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { getTestInstance } from "../../test-utils/test-instance";

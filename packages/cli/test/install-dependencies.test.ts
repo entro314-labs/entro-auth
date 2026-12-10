@@ -29,14 +29,14 @@ describe("installDependencies", () => {
 		"should run npm install with single dependency",
 		async ({ tmp }) => {
 			const result = await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "npm",
 				cwd: tmp,
 			});
 
 			expect(result).toBe(true);
 			expect(mockExec).toHaveBeenCalledWith(
-				"npm install --force @entro314labs/entro-auth",
+				"npm install --force entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -47,13 +47,13 @@ describe("installDependencies", () => {
 		"should run npm install with multiple dependencies",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: ["@entro314labs/entro-auth", "drizzle-orm"],
+				dependencies: ["entro-auth", "drizzle-orm"],
 				packageManager: "npm",
 				cwd: tmp,
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npm install --force @entro314labs/entro-auth drizzle-orm",
+				"npm install --force entro-auth drizzle-orm",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -64,14 +64,14 @@ describe("installDependencies", () => {
 		"should run npm install with --save-dev for dev dependencies",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "npm",
 				cwd: tmp,
 				type: "dev",
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npm install --force --save-dev @entro314labs/entro-auth",
+				"npm install --force --save-dev entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -82,14 +82,14 @@ describe("installDependencies", () => {
 		"should run npm install with --save-optional for optional dependencies",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "npm",
 				cwd: tmp,
 				type: "optional",
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npm install --force --save-optional @entro314labs/entro-auth",
+				"npm install --force --save-optional entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -100,13 +100,13 @@ describe("installDependencies", () => {
 		"should run pnpm add with single dependency",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "pnpm",
 				cwd: tmp,
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"pnpm add @entro314labs/entro-auth",
+				"pnpm add entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -198,13 +198,13 @@ describe("installDependencies", () => {
 		"should run bun install with single dependency",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "bun",
 				cwd: tmp,
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"bun install @entro314labs/entro-auth",
+				"bun install entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -269,13 +269,13 @@ describe("installDependencies", () => {
 		"should run yarn install with single dependency",
 		async ({ tmp }) => {
 			await installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "yarn",
 				cwd: tmp,
 			});
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"yarn install @entro314labs/entro-auth",
+				"yarn install entro-auth",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -285,7 +285,7 @@ describe("installDependencies", () => {
 	testWithTmpDir("should throw for invalid package manager", ({ tmp }) => {
 		expect(() =>
 			installDependencies({
-				dependencies: "@entro314labs/entro-auth",
+				dependencies: "entro-auth",
 				packageManager: "invalid" as "npm",
 				cwd: tmp,
 			}),
@@ -299,7 +299,7 @@ describe("installDependencies", () => {
 		});
 
 		const result = await installDependencies({
-			dependencies: "@entro314labs/entro-auth",
+			dependencies: "entro-auth",
 			packageManager: "npm",
 			cwd: tmp,
 		});
@@ -355,7 +355,7 @@ describe("installDependencies", () => {
 
 	testWithTmpDir("should pass cwd to exec", async ({ tmp }) => {
 		await installDependencies({
-			dependencies: "@entro314labs/entro-auth",
+			dependencies: "entro-auth",
 			packageManager: "npm",
 			cwd: tmp,
 		});

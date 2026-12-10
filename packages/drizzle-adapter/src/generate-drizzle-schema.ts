@@ -1,21 +1,18 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type {
-	DBFieldAttribute,
-	EntroAuthDBSchema,
-} from "@entro314labs/entro-auth-core/db";
-import { getAuthTables } from "@entro314labs/entro-auth-core/db";
-import type { DBAdapterSchemaCreation } from "@entro314labs/entro-auth-core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBFieldAttribute, EntroAuthDBSchema } from "@entro-auth/core/db";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapterSchemaCreation } from "@entro-auth/core/db/adapter";
 import {
 	initGetFieldName,
 	initGetModelName,
-} from "@entro314labs/entro-auth-core/db/adapter";
+} from "@entro-auth/core/db/adapter";
 import {
 	getDatabaseFieldIndexName,
 	getDatabaseIndexStringLength,
 	resolveDatabaseSchemaIndexes,
-} from "@entro314labs/entro-auth-core/db/internal";
+} from "@entro-auth/core/db/internal";
 import type { DrizzleAdapterConfig } from ".";
 
 interface SchemaGenerator {

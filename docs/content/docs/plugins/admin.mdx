@@ -15,8 +15,8 @@ The Admin plugin provides a set of administrative functions for user management 
     To use the Admin plugin, add it to your auth config.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { admin } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ The Admin plugin provides a set of administrative functions for user management 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ The Admin plugin provides a set of administrative functions for user management 
     Next, include the admin client plugin in your authentication client instance.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -74,7 +74,7 @@ Before performing any admin operations, the user must be authenticated with an a
 To create the first admin user, run the CLI after adding the Admin plugin and applying the schema:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 If users already exist, the CLI asks for confirmation before creating another admin. Use `--force` or `--yes` to skip that prompt. The CLI marks the admin email as verified by default; pass `--no-email-verified` to disable that.
@@ -476,7 +476,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     You first need to create an access controller by calling the `createAccessControl` function and passing the statement object. The statement object should have the resource name as the key and the array of actions as the value.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     /**
      * make sure to use `as const` so typescript can infer the type correctly
@@ -489,7 +489,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     ```
 
     <Callout type="warn">
-      To keep bundle sizes small, make sure to import from `@entro314labs/entro-auth/plugins/access` instead of `@entro314labs/entro-auth/plugins`.
+      To keep bundle sizes small, make sure to import from `entro-auth/plugins/access` instead of `entro-auth/plugins`.
     </Callout>
   </Step>
 
@@ -499,7 +499,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     Once you have created the access controller you can create roles with the permissions you have defined.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     export const statement = {
         project: ["create", "share", "update", "delete"], // <-- Permissions available for created roles
@@ -524,8 +524,8 @@ The plugin provides an easy way to define your own set of permissions for each r
     When you create custom roles for existing roles, the predefined permissions for those roles will be overridden. To add the existing permissions to the custom role, you need to import `defaultStatements` and merge it with your new statement, plus merge the roles' permissions set with the default roles.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
-    import { defaultStatements, adminAc } from "@entro314labs/entro-auth/plugins/admin/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from "entro-auth/plugins/admin/access";
 
     const statement = {
         ...defaultStatements, // [!code highlight]
@@ -547,8 +547,8 @@ The plugin provides an easy way to define your own set of permissions for each r
     Once you have created the roles you can pass them to the admin plugin both on the client and the server.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { admin as adminPlugin } from "entro-auth/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
@@ -568,8 +568,8 @@ The plugin provides an easy way to define your own set of permissions for each r
     You also need to pass the access controller and the roles to the client plugin.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const client = createAuthClient({

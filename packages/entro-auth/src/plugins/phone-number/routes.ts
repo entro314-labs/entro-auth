@@ -1,13 +1,10 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+} from "@entro-auth/core/context";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";

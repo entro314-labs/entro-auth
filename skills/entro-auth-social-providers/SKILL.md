@@ -1,11 +1,11 @@
 ---
 name: entro-auth-social-providers
-description: Add, configure, verify and debug OAuth/social sign-in in an app that uses Entro Auth (@entro314labs/entro-auth). Covers socialProviders config, the callback URL and baseURL, sign-up control (disableImplicitSignUp, requestSignUp), account linking rules and linkSocial, providers on accounts with two-factor on (PROVIDER_NOT_LINKED), ID-token sign-in for native apps and Expo, error URLs and codes, a verify ladder, secret handling, and full operator setup for Google and Sign in with Apple. Use when the user mentions social login, OAuth, "Sign in with Google", "Sign in with Apple", signIn.social, linkSocial, redirect_uri_mismatch, invalid_client, account_not_linked, a .p8 key, a Services ID, or a Google OAuth client with Entro Auth.
+description: Add, configure, verify and debug OAuth/social sign-in in an app that uses Entro Auth (entro-auth). Covers socialProviders config, the callback URL and baseURL, sign-up control (disableImplicitSignUp, requestSignUp), account linking rules and linkSocial, providers on accounts with two-factor on (PROVIDER_NOT_LINKED), ID-token sign-in for native apps and Expo, error URLs and codes, a verify ladder, secret handling, and full operator setup for Google and Sign in with Apple. Use when the user mentions social login, OAuth, "Sign in with Google", "Sign in with Apple", signIn.social, linkSocial, redirect_uri_mismatch, invalid_client, account_not_linked, a .p8 key, a Services ID, or a Google OAuth client with Entro Auth.
 ---
 
 # Entro Auth: social providers
 
-Source of truth: `docs/content/docs/concepts/oauth.mdx`, `docs/content/docs/concepts/users-accounts.mdx` (account linking), the provider pages under `docs/content/docs/authentication/`, and the code in `packages/entro-auth/src/oauth2/`, `packages/entro-auth/src/api/routes/sign-in.ts` and `packages/core/src/social-providers/`. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`. This skill describes `1.8`.
+Source of truth: `docs/content/docs/concepts/oauth.mdx`, `docs/content/docs/concepts/users-accounts.mdx` (account linking), the provider pages under `docs/content/docs/authentication/`, and the code in `packages/entro-auth/src/oauth2/`, `packages/entro-auth/src/api/routes/sign-in.ts` and `packages/core/src/social-providers/`. For an installed app, read the types shipped in `node_modules/entro-auth`. This skill describes `1.8`.
 
 Operator recipes:
 - Google: [references/google.md](references/google.md) (web client), and [references/google-native-and-fastlane.md](references/google-native-and-fastlane.md) (Android and iOS clients, and where fastlane fits).
@@ -17,7 +17,7 @@ Operator recipes:
 1. Set the base URL. Pass `baseURL` or set `ENTRO_AUTH_URL`. Without it the origin is inferred from the request, and the callback URL sent to the provider can come out wrong (for example `localhost` in production). The callback URL is `<baseURL>/api/auth/callback/<id>`, for example `https://example.com/api/auth/callback/google`. A different `basePath`, a path inside `baseURL`, or a provider's `redirectURI` option changes it; register exactly what the server sends.
 2. Server config:
    ```ts
-   import { entroAuth } from "@entro314labs/entro-auth";
+   import { entroAuth } from "entro-auth";
 
    export const auth = entroAuth({
      baseURL: process.env.ENTRO_AUTH_URL,
@@ -41,7 +41,7 @@ Operator recipes:
    With `signingKey`, Entro Auth signs Apple's client secret itself and signs a new one before the old one ends; no `clientSecret` is needed. A key whose line breaks are stored as `\n` is accepted (`packages/core/src/social-providers/apple.ts`).
 3. Client:
    ```ts
-   import { createAuthClient } from "@entro314labs/entro-auth/client";
+   import { createAuthClient } from "entro-auth/client";
 
    export const authClient = createAuthClient();
 
@@ -98,8 +98,8 @@ await authClient.signIn.social({
 - `linkSocial` accepts `idToken` too, for linking from a native session.
 
 ## Expo
-- Server: `expo()` from `@entro314labs/entro-auth-expo` in `plugins`, and the app scheme in `trustedOrigins` (for example `"myapp://"`; `exp://` patterns in development only).
-- Client: `expoClient({ scheme, storage })` from `@entro314labs/entro-auth-expo/client`, in `createAuthClient` from `@entro314labs/entro-auth/react`.
+- Server: `expo()` from `@entro-auth/expo` in `plugins`, and the app scheme in `trustedOrigins` (for example `"myapp://"`; `exp://` patterns in development only).
+- Client: `expoClient({ scheme, storage })` from `@entro-auth/expo/client`, in `createAuthClient` from `entro-auth/react`.
 - A relative `callbackURL` or `errorCallbackURL` is turned into a deep link. On native, `signIn.social` does not navigate; handle navigation after it resolves.
 - With two-factor on, `signIn.social` resolves with `twoFactorRedirect: true` in `data`.
 - For the native sheets, use ID-token sign-in as above. Details: `docs/content/docs/integrations/expo.mdx`.
@@ -160,7 +160,7 @@ Each has a page at `docs/content/docs/authentication/<id>.mdx`: atlassian, cloud
 - Disabling `/link-social` in an app with two-factor on.
 
 ## Testing
-Use `getTestInstance()` from `@entro314labs/entro-auth/test`, and pass client plugins in `clientOptions.plugins`.
+Use `getTestInstance()` from `entro-auth/test`, and pass client plugins in `clientOptions.plugins`.
 - URL shape: configure a provider with test values, call `client.signIn.social({ provider, disableRedirect: true })`, and assert `client_id` and `redirect_uri` in the returned `url`.
 - Callback flow: mock the provider's token endpoint (the repo uses `msw`), then request the callback route with the `state` from the authorize URL and the state cookie. `packages/entro-auth/src/api/routes/account.test.ts` does this for Google.
 - For a linking or two-factor regression, assert something only that path produces: the provider's `account` row, or the `error` code on the redirect.

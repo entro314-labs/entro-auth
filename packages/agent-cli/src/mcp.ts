@@ -3,8 +3,8 @@ import {
 	filterTools,
 	SERVER_INSTRUCTIONS,
 	AGENT_AUTH_SKILL,
-} from "@entro314labs/entro-auth-agent";
-import type { ToolParameters } from "@entro314labs/entro-auth-agent";
+} from "@entro-auth/agent";
+import type { ToolParameters } from "@entro-auth/agent";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import * as z from "zod";

@@ -1,4 +1,4 @@
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { passkey } from "../../passkey/src";
 import type { PasskeyCeremony } from "../../passkey/src/client";

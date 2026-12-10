@@ -1,25 +1,22 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import {
-	isLoopbackHost,
-	isLoopbackIP,
-} from "@entro314labs/entro-auth-core/utils/host";
+} from "@entro-auth/core/context";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { isLoopbackHost, isLoopbackIP } from "@entro-auth/core/utils/host";
 import {
 	INSECURE_REDIRECT_URI_MESSAGE,
 	isNativePrivateUseRedirectUri,
-} from "@entro314labs/entro-auth-core/utils/redirect-uri";
+} from "@entro-auth/core/utils/redirect-uri";
 import {
 	APIError,
 	getSessionFromCtx,
 	isAPIError,
 	NO_STORE_HEADERS,
-} from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { toExpJWT } from "@entro314labs/entro-auth/plugins";
+} from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { toExpJWT } from "entro-auth/plugins";
 import { assertValidClientJwks } from "./client-jwks";
 import { stripReservedOAuthClientMetadataExtensions } from "./client-metadata";
 import {

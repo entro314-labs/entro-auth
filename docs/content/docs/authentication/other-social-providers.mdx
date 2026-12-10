@@ -15,8 +15,8 @@ Entro Auth supports any social provider that implements OAuth 2.0 or OpenID Conn
     To use the Generic OAuth plugin, add it to your auth config.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -42,7 +42,7 @@ Entro Auth supports any social provider that implements OAuth 2.0 or OpenID Conn
     ### Create your auth client
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
 
     const authClient = createAuthClient()
     ```
@@ -59,8 +59,8 @@ Entro Auth supports any social provider that implements OAuth 2.0 or OpenID Conn
 Here's a basic example of configuring a generic OAuth provider:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -100,8 +100,8 @@ Entro Auth includes helpers for these providers:
 Here's an example using Slack:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth, slack } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth, slack } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -172,7 +172,7 @@ A provider helper accepts credentials and provider-specific options, then return
 import type {
   BaseOAuthProviderOptions,
   GenericOAuthConfig,
-} from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/plugins/generic-oauth";
 
 export interface ExampleOptions extends BaseOAuthProviderOptions {}
 
@@ -195,8 +195,8 @@ Users install the helper from its author and pass it to Generic OAuth.
 
 ```ts title="auth.ts"
 import { example } from "@example/better-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -221,8 +221,8 @@ If you need to configure a provider that doesn't have a provider helper, you can
 ### Instagram Example
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options
@@ -253,8 +253,8 @@ const response = await authClient.signIn.social({
 ### Coinbase Example
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options

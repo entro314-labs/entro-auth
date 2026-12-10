@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import { createAuthEndpoint } from "entro-auth/api";
 import * as z from "zod";
 import {
 	ACCESS_TOKEN_FORMATS,

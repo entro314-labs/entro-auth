@@ -5,7 +5,7 @@ import type {
 	AdapterFactoryOptions,
 	AdapterTestDebugLogs,
 	CustomAdapter,
-} from "@entro314labs/entro-auth-core/db/adapter";
+} from "@entro-auth/core/db/adapter";
 import {
 	createAdapterFactory,
 	initGetDefaultFieldName,
@@ -14,9 +14,9 @@ import {
 	initGetFieldName,
 	initGetIdField,
 	initGetModelName,
-} from "@entro314labs/entro-auth-core/db/adapter";
+} from "@entro-auth/core/db/adapter";
 
-export * from "@entro314labs/entro-auth-core/db/adapter";
+export * from "@entro-auth/core/db/adapter";
 
 export type {
 	AdapterFactory,

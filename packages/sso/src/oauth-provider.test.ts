@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { entroFetch } from "@entro-auth/fetch";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { jwt } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { OAuth2Server } from "oauth2-mock-server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sso } from ".";

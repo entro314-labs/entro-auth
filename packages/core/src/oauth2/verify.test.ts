@@ -1,4 +1,4 @@
-import { APIError } from "@entro314labs/entro-auth-call";
+import { APIError } from "@entro-auth/call";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import {

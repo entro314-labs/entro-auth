@@ -1,5 +1,5 @@
 import { exec } from "node:child_process";
-import type { LiteralString } from "@entro314labs/entro-auth-core";
+import type { LiteralString } from "@entro-auth/core";
 
 const flagsMap = {
 	npm: {

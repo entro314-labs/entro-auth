@@ -21,8 +21,8 @@ description: Αποτρέψτε τους ανώνυμους επισκέπτες
     ### Προσθήκη και των δύο plugins \[#add-both-plugins]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { sessionHint } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { sessionHint } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       plugins: [sessionHint()],
@@ -30,8 +30,8 @@ description: Αποτρέψτε τους ανώνυμους επισκέπτες
     ```
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { sessionHintClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [sessionHintClient()],
@@ -53,7 +53,7 @@ description: Αποτρέψτε τους ανώνυμους επισκέπτες
 Μια σελίδα ή διαδρομή που αποδίδεται ανά αίτημα μπορεί να κάνει το ίδιο με το ίδιο το cookie της συνεδρίας. Το `getSessionCookie` διαβάζει το cookie με βάση το όνομά του, με ή χωρίς το πρόθεμα `__Secure-`, και δεν το επικυρώνει:
 
 ```ts title="session.ts"
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 import { auth } from "./auth";
 
 export async function getViewer(request: Request) {

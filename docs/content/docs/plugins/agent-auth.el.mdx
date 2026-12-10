@@ -33,13 +33,13 @@ description: Ταυτότητα, εγγραφή, ανακάλυψη και εξ�
     ### Εγκατάσταση των πακέτων \[#install-the-packages]
 
     ```package-install
-    @entro314labs/entro-auth-agent-auth
+    @entro-auth/agent-auth
     ```
 
     Πακέτα client και CLI (προαιρετικά):
 
     ```bash
-    npm install @entro314labs/entro-auth-agent @entro314labs/entro-auth-agent-cli
+    npm install @entro-auth/agent @entro-auth/agent-cli
     ```
   </Step>
 
@@ -49,8 +49,8 @@ description: Ταυτότητα, εγγραφή, ανακάλυψη και εξ�
     Ξεκινήστε ορίζοντας τις δυνατότητες που εκθέτει η υπηρεσία σας και έναν handler `onExecute` που εκτελεί την ενέργεια για έναν agent με επαληθευμένη ταυτότητα.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { agentAuth } from "@entro314labs/entro-auth-agent-auth"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { agentAuth } from "@entro-auth/agent-auth"; // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [
@@ -119,13 +119,13 @@ description: Ταυτότητα, εγγραφή, ανακάλυψη και εξ�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -137,8 +137,8 @@ description: Ταυτότητα, εγγραφή, ανακάλυψη και εξ�
     Αν θέλετε πρόσβαση με ασφάλεια τύπων στα endpoints του plugin από έναν client του Entro Auth, προσθέστε και το client plugin.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { agentAuthClient } from "@entro314labs/entro-auth-agent-auth/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { agentAuthClient } from "@entro-auth/agent-auth/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -190,9 +190,9 @@ export async function GET() {
 Αν η υπηρεσία σας έχει ήδη προδιαγραφή OpenAPI, μπορείτε να μετατρέψετε ολόκληρο το API σε πάροχο Agent Auth με λίγες γραμμές κώδικα. Το **`createFromOpenAPI`** διαβάζει την προδιαγραφή και παράγει όλα όσα χρειάζεται το plugin: δυνατότητες (μία ανά `operationId`), JSON Schemas εισόδου/εξόδου, έναν handler **`onExecute`** τύπου proxy και, προαιρετικά, τα **`providerName`** / **`providerDescription`** από το `info`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
-import { createFromOpenAPI } from "@entro314labs/entro-auth-agent-auth/openapi";
+import { entroAuth } from "entro-auth";
+import { agentAuth } from "@entro-auth/agent-auth";
+import { createFromOpenAPI } from "@entro-auth/agent-auth/openapi";
 
 const spec = await fetch("https://api.example.com/openapi.json").then((r) =>
   r.json(),
@@ -274,7 +274,7 @@ createFromOpenAPI(spec, {
 import {
   fromOpenAPI,
   createOpenAPIHandler,
-} from "@entro314labs/entro-auth-agent-auth/openapi";
+} from "@entro-auth/agent-auth/openapi";
 
 const capabilities = fromOpenAPI(spec);
 const onExecute = createOpenAPIHandler(spec, {
@@ -350,7 +350,7 @@ export async function POST(request: Request) {
 
 ```ts
 // Equivalent when you already have `Request` + `auth` and prefer a helper:
-import { verifyAgentRequest } from "@entro314labs/entro-auth-agent-auth";
+import { verifyAgentRequest } from "@entro-auth/agent-auth";
 const agentSession = await verifyAgentRequest(request, auth);
 ```
 
@@ -376,7 +376,7 @@ if (!allowed) {
 * **`agentSession.agent`**: Id, όνομα, λειτουργία, **`capabilityGrants`**, id του host, μεταδεδομένα.
 * **`agentSession.host`**: Η εγγραφή του host, όταν ο agent είναι συνδεδεμένος με host.
 
-Οι τύποι εξάγονται από το **`@entro314labs/entro-auth-agent-auth`** (για παράδειγμα το **`AgentSession`**).
+Οι τύποι εξάγονται από το **`@entro-auth/agent-auth`** (για παράδειγμα το **`AgentSession`**).
 
 ### Audience του JWT (`aud`) \[#jwt-audience-aud]
 

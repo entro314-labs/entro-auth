@@ -13,8 +13,8 @@ Organizacje upraszczają zarządzanie dostępem i uprawnieniami użytkowników. 
     ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { organization } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { organization } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -32,13 +32,13 @@ Organizacje upraszczają zarządzanie dostępem i uprawnieniami użytkowników. 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -50,8 +50,8 @@ Organizacje upraszczają zarządzanie dostępem i uprawnieniami użytkowników. 
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { organizationClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { organizationClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -122,8 +122,8 @@ Slugi są unikalne. Jeśli slug jest już zajęty, utworzenie organizacji kończ
 Domyślnie każdy użytkownik może utworzyć organizację. Aby to ograniczyć, ustaw opcję `allowUserToCreateOrganization` na funkcję zwracającą wartość logiczną albo bezpośrednio na `true` lub `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   //...
@@ -162,8 +162,8 @@ Operacje na organizacjach możesz dostosować za pomocą `organizationHooks`, kt
 Kontroluj operacje w cyklu życia organizacji:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -219,8 +219,8 @@ Kontroluj operacje na członkach w organizacjach.
 `beforeAddMember` i `afterAddMember` są uruchamiane, gdy członek zostaje dodany przez `addMember` oraz gdy twórca zostaje dodany do nowej organizacji. **Nie** są uruchamiane, gdy użytkownik dołącza, akceptując zaproszenie; w tej ścieżce użyj `beforeAcceptInvitation` i `afterAcceptInvitation` (zobacz [Hooki zaproszeń](#invitation-hooks)).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -297,8 +297,8 @@ export const auth = entroAuth({
 Kontroluj cykl życia zaproszeń:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -386,8 +386,8 @@ export const auth = entroAuth({
 Kontroluj operacje na zespołach (gdy zespoły są włączone):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -490,9 +490,9 @@ export const auth = entroAuth({
 Wszystkie hooki obsługują błędy. Rzucenie błędu w hooku `before` uniemożliwi wykonanie operacji:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   plugins: [
@@ -645,7 +645,7 @@ Aktywną organizację ustawisz, wywołując funkcję `organization.setActive`. U
 Aby automatycznie ustawiać aktywną organizację przy tworzeniu sesji, możesz użyć [hooków bazy danych](/docs/concepts/database#database-hooks). Musisz zaimplementować logikę, która ustali, którą organizację ustawić jako początkową aktywną organizację.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -835,8 +835,8 @@ Jeśli użytkownik ma w danej organizacji wymagane uprawnienia (domyślnie: rola
 Usuwanie organizacji możesz wyłączyć opcją `disableOrganizationDeletion`, a kod przed usunięciem i po nim uruchomisz hookami `beforeDeleteOrganization` i `afterDeleteOrganization` w `organizationHooks`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -862,7 +862,7 @@ Aby dodać członka do organizacji, najpierw trzeba wysłać użytkownikowi zapr
 
 ### Konfiguracja e-maila z zaproszeniem \[#setup-invitation-email]
 
-Aby zaproszenia członków działały, najpierw przekaż `sendInvitationEmail` do instancji `@entro314labs/entro-auth`. Ta funkcja odpowiada za wysłanie użytkownikowi e-maila z zaproszeniem.
+Aby zaproszenia członków działały, najpierw przekaż `sendInvitationEmail` do instancji `entro-auth`. Ta funkcja odpowiada za wysłanie użytkownikowi e-maila z zaproszeniem.
 
 Musisz zbudować link zaproszenia i wysłać go użytkownikowi. Link powinien zawierać ID zaproszenia, które zostanie użyte w funkcji acceptInvitation, gdy użytkownik go kliknie.
 
@@ -871,8 +871,8 @@ Musisz zbudować link zaproszenia i wysłać go użytkownikowi. Link powinien za
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 import { sendOrganizationInvitation } from "./email";
 
 export const auth = entroAuth({
@@ -962,8 +962,8 @@ Domyślnie akceptacja zaproszenia wymaga ID zaproszenia z linku w e-mailu oraz s
 Ustaw `requireEmailVerificationOnInvitation` na `true`, aby przyjąć bardziej rygorystyczne podejście. Jest to zalecane, gdy ID zaproszeń mogą być widoczne poza skrzynką zaproszonego użytkownika, gdy twoja aplikacja udostępnia członkom listy zaproszeń organizacji, gdy używasz własnego sposobu dostarczania zaproszeń albo gdy dozwolone są sesje e-mail/hasło bez weryfikacji, a członkostwo w organizacji jest wrażliwe. Wymaganie zweryfikowanego adresu e-mail przed logowaniem daje ten sam dowód własności wcześniej w przepływie.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -1335,7 +1335,7 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     Najpierw utwórz kontroler dostępu, wywołując funkcję `createAccessControl` i przekazując jej obiekt deklaracji (statement). Obiekt deklaracji powinien mieć nazwę zasobu jako klucz i tablicę akcji jako wartość.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     /**
      * make sure to use `as const` so typescript can infer the type correctly
@@ -1348,7 +1348,7 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     ```
 
     <Callout type="warn">
-      Aby utrzymać mały rozmiar paczki (bundle), importuj z `@entro314labs/entro-auth/plugins/access` zamiast z `@entro314labs/entro-auth/plugins`.
+      Aby utrzymać mały rozmiar paczki (bundle), importuj z `entro-auth/plugins/access` zamiast z `entro-auth/plugins`.
     </Callout>
   </Step>
 
@@ -1358,7 +1358,7 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     Po utworzeniu kontrolera dostępu możesz tworzyć role ze zdefiniowanymi uprawnieniami.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     const statement = {
         project: ["create", "share", "update", "delete"],
@@ -1387,8 +1387,8 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     Gdy tworzysz niestandardowe role dla istniejących ról, predefiniowane uprawnienia tych ról zostaną nadpisane. Aby dodać istniejące uprawnienia do niestandardowej roli, zaimportuj `defaultStatements` i scal je z nową deklaracją, a zestawy uprawnień ról scal z rolami domyślnymi.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
-    import { defaultStatements, adminAc } from '@entro314labs/entro-auth/plugins/organization/access'
+    import { createAccessControl } from "entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from 'entro-auth/plugins/organization/access'
 
     const statement = {
         ...defaultStatements, // [!code highlight]
@@ -1414,8 +1414,8 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { organization } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { organization } from "entro-auth/plugins"
     import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
@@ -1436,8 +1436,8 @@ Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla ka
     Kontroler dostępu i role musisz też przekazać do wtyczki klienta.
 
     ```ts title="auth-client"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+    import { createAuthClient } from "entro-auth/client"
+    import { organizationClient } from "entro-auth/client/plugins"
     import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const authClient = createAuthClient({
@@ -1551,8 +1551,8 @@ Upewnij się, że we wtyczce auth na serwerze masz wcześniej zdefiniowaną inst
 To ważne, ponieważ na jej podstawie wnioskowane są uprawnienia dostępne do użycia.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 import { ac } from "@/auth/permissions";
 
 export const auth = entroAuth({
@@ -1568,8 +1568,8 @@ export const auth = entroAuth({
 ```
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { organizationClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
     plugins: [
@@ -1793,8 +1793,8 @@ organization({
 Następnie, jeśli jeszcze nie używasz `inferOrgAdditionalFields` do wnioskowania dodatkowych pól, możesz go do tego użyć.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { organizationClient, inferOrgAdditionalFields } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { organizationClient, inferOrgAdditionalFields } from "entro-auth/client/plugins"
 import type { auth } from "@/lib/auth" // import the auth object type only
 
 export const authClient = createAuthClient({
@@ -1809,8 +1809,8 @@ export const authClient = createAuthClient({
 W przeciwnym razie możesz przekazać wartości schematu bezpośrednio, tak samo jak we wtyczce organization na serwerze.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { organizationClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
@@ -1841,8 +1841,8 @@ Zespoły pozwalają grupować członków w ramach organizacji. Funkcja zespołó
 Aby włączyć zespoły, przekaż opcję konfiguracji `teams` do wtyczek serwera i klienta:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -1858,8 +1858,8 @@ export const auth = entroAuth({
 ```
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { organizationClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -2534,8 +2534,8 @@ export const teamsFeatureTeamTableFields1 = [
 Aby zmienić nazwę tabeli lub pola schematu, możesz przekazać opcję `schema` do wtyczki organization.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -2568,8 +2568,8 @@ Możesz dodawać własne pola do tabel `organization`, `invitation`, `member` i 
 Gdy dodasz do modelu dodatkowe pola, odpowiednie endpointy API automatycznie zaczną przyjmować i zwracać te nowe właściwości. Jeśli na przykład dodasz własne pole do tabeli `organization`, endpoint `createOrganization` w razie potrzeby uwzględni to pole w payloadach żądania i odpowiedzi.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -2594,11 +2594,11 @@ const auth = entroAuth({
 Do wnioskowania dodatkowych pól możesz użyć funkcji `inferOrgAdditionalFields`. Wnioskuje ona dodatkowe pola na podstawie typu obiektu auth.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import {
   inferOrgAdditionalFields,
   organizationClient,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 import type { auth } from "@/lib/auth" // import the auth object type only
 
 const client = createAuthClient({
@@ -2613,11 +2613,11 @@ const client = createAuthClient({
 Jeśli nie możesz zaimportować typu obiektu auth, możesz użyć funkcji `inferOrgAdditionalFields` bez parametru generycznego. Wnioskuje ona wtedy dodatkowe pola na podstawie obiektu schematu.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import {
   inferOrgAdditionalFields,
   organizationClient,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 
 const client = createAuthClient({
   plugins: [

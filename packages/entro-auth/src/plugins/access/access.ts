@@ -1,4 +1,4 @@
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type {
 	ExactRoleStatements,
 	Role,

@@ -13,8 +13,8 @@ Wtyczka last login method śledzi metodę uwierzytelniania, której użytkownik 
     ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { lastLoginMethod } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { lastLoginMethod } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -29,8 +29,8 @@ Wtyczka last login method śledzi metodę uwierzytelniania, której użytkownik 
     ### Dodaj wtyczkę klienta do klienta auth \[#add-the-client-plugin-to-your-auth-client]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { lastLoginMethodClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -135,8 +135,8 @@ Domyślnie ostatnia metoda logowania jest przechowywana tylko w plikach cookie. 
     Ustaw `storeInDatabase` na `true` w konfiguracji wtyczki:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { lastLoginMethod } from "entro-auth/plugins"
 
     export const auth = entroAuth({
         plugins: [
@@ -156,13 +156,13 @@ Domyślnie ostatnia metoda logowania jest przechowywana tylko w plikach cookie. 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -209,8 +209,8 @@ export const lastLoginMethodUserTableFields = [
 Możesz dostosować nazwę pola w bazie danych:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -233,8 +233,8 @@ Wtyczka last login method przyjmuje następujące opcje:
 ### Opcje serwera \[#server-options]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -315,8 +315,8 @@ lastLoginMethod({
 * **Przykład**: sprawdzenie zgody użytkownika przed zapisaniem pliku cookie
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -340,8 +340,8 @@ export const auth = entroAuth({
 ### Opcje klienta \[#client-options]
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { lastLoginMethodClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
@@ -399,8 +399,8 @@ Gdy włączysz `crossSubDomainCookies` lub `crossOriginCookies` w konfiguracji E
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { lastLoginMethodClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
@@ -419,8 +419,8 @@ Aby zachować zgodność z RODO i podobnymi przepisami o ochronie prywatności, 
 Hook `beforeStoreCookie` pozwala zaimplementować sprawdzanie zgody przed zapisaniem pliku cookie:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -456,8 +456,8 @@ export const auth = entroAuth({
 Jeśli masz własnych dostawców OAuth lub metody uwierzytelniania, możesz użyć opcji `customResolveMethod`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -483,12 +483,12 @@ export const auth = entroAuth({
 
 ### Użycie z Expo \[#usage-with-expo]
 
-Gdy używasz Entro Auth z Expo, importuj wtyczkę klienta z `@entro314labs/entro-auth-expo/plugins`, a nie z `@entro314labs/entro-auth/client/plugins`. Dzięki temu ostatnia metoda logowania jest poprawnie zapisywana w skonfigurowanym magazynie.
+Gdy używasz Entro Auth z Expo, importuj wtyczkę klienta z `@entro-auth/expo/plugins`, a nie z `entro-auth/client/plugins`. Dzięki temu ostatnia metoda logowania jest poprawnie zapisywana w skonfigurowanym magazynie.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/react"
-import { expoClient } from "@entro314labs/entro-auth-expo"
-import { lastLoginMethodClient } from "@entro314labs/entro-auth-expo/plugins" // [!code highlight]
+import { createAuthClient } from "entro-auth/react"
+import { expoClient } from "@entro-auth/expo"
+import { lastLoginMethodClient } from "@entro-auth/expo/plugins" // [!code highlight]
 import * as SecureStore from "expo-secure-store"
 
 export const authClient = createAuthClient({

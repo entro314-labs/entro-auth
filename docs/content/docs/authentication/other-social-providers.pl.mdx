@@ -15,8 +15,8 @@ Dzięki [wtyczce Generic OAuth](/docs/plugins/generic-oauth) Entro Auth obsługu
     Aby używać wtyczki Generic OAuth, dodaj ją do konfiguracji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -42,7 +42,7 @@ Dzięki [wtyczce Generic OAuth](/docs/plugins/generic-oauth) Entro Auth obsługu
     ### Utwórz klienta auth \[#create-your-auth-client]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
 
     const authClient = createAuthClient()
     ```
@@ -59,8 +59,8 @@ Dzięki [wtyczce Generic OAuth](/docs/plugins/generic-oauth) Entro Auth obsługu
 Oto podstawowy przykład konfiguracji ogólnego dostawcy OAuth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -100,8 +100,8 @@ Entro Auth zawiera funkcje pomocnicze dla następujących dostawców:
 Oto przykład dla Slacka:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth, slack } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth, slack } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -172,7 +172,7 @@ Funkcja pomocnicza dostawcy przyjmuje dane uwierzytelniające i opcje specyficzn
 import type {
   BaseOAuthProviderOptions,
   GenericOAuthConfig,
-} from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/plugins/generic-oauth";
 
 export interface ExampleOptions extends BaseOAuthProviderOptions {}
 
@@ -195,8 +195,8 @@ Użytkownicy instalują funkcję pomocniczą od jej autora i przekazują ją do 
 
 ```ts title="auth.ts"
 import { example } from "@example/better-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -221,8 +221,8 @@ Jeśli musisz skonfigurować dostawcę, który nie ma funkcji pomocniczej, może
 ### Przykład: Instagram \[#instagram-example]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options
@@ -253,8 +253,8 @@ const response = await authClient.signIn.social({
 ### Przykład: Coinbase \[#coinbase-example]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options

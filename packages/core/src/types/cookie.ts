@@ -1,4 +1,4 @@
-import type { CookieOptions } from "@entro314labs/entro-auth-call";
+import type { CookieOptions } from "@entro-auth/call";
 import type { Session, User } from "../db";
 
 export type EntroAuthCookie = { name: string; attributes: CookieOptions };

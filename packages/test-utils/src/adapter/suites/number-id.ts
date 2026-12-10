@@ -1,4 +1,4 @@
-import type { User } from "@entro314labs/entro-auth/types";
+import type { User } from "entro-auth/types";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 import { getNormalTestSuiteTests } from "./basic";

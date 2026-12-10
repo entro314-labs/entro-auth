@@ -19,16 +19,16 @@ The email service offers:
 
 ## Installation
 
-The email service is included in `@entro314labs/entro-auth-infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
+The email service is included in `@entro-auth/infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 ```
 
 ## Quick Start
 
 ```ts
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { sendEmail } from "@entro-auth/infra";
 
 const result = await sendEmail({
   template: "verify-email",
@@ -51,7 +51,7 @@ These helpers return a result instead of throwing when delivery fails. Check `re
 To reuse credentials across calls:
 
 ```ts
-import { createEmailSender } from "@entro314labs/entro-auth-infra";
+import { createEmailSender } from "@entro-auth/infra";
 
 const emailSender = createEmailSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -72,9 +72,9 @@ await emailSender.send({
 `dash()` does not send these emails for you. Pass `sendEmail` into Entro Auth's email callbacks. Keep the callbacks `async` and `await` the send:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sendEmail } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sendEmail } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   emailAndPassword: {

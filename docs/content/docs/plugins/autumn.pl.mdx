@@ -5,7 +5,7 @@ description: Wtyczka Entro Auth dla Autumn Billing
 ---
 
 <Callout type="warn">
-  `autumn-js` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+  `autumn-js` to pakiet zewnętrzny stworzony dla Better Auth. Entro Auth go nie testowało i może się on nie zainstalować razem z `entro-auth`.
 </Callout>
 
 [Autumn](https://useautumn.com) to infrastruktura open source do obsługi planów cenowych SaaS. Działa pomiędzy twoją aplikacją a Stripe i pełni rolę bazy danych ze statusem subskrypcji twoich klientów, pomiarem zużycia oraz uprawnieniami do funkcji.
@@ -74,7 +74,7 @@ description: Wtyczka Entro Auth dla Autumn Billing
       <Tab value="Organization">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...
@@ -86,7 +86,7 @@ description: Wtyczka Entro Auth dla Autumn Billing
       <Tab value="User & Organization">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...
@@ -101,7 +101,7 @@ description: Wtyczka Entro Auth dla Autumn Billing
       <Tab value="Custom">
         ```ts title="auth.ts"
         import { autumn } from "autumn-js/better-auth";
-        import { organization } from "@entro314labs/entro-auth/plugins";
+        import { organization } from "entro-auth/plugins";
 
         export const auth = entroAuth({
           // ...

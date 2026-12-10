@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { createFetch } from "@entro314labs/entro-auth-fetch";
+import { createFetch } from "@entro-auth/fetch";
 import { atom, STORE_UNMOUNT_DELAY } from "nanostores";
 import { act, createElement, Suspense } from "react";
 import { createRoot } from "react-dom/client";

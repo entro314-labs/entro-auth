@@ -1,10 +1,7 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { Where } from "@entro-auth/core/db/adapter";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { parseUserInput, parseUserOutput } from "../../db/schema";
 

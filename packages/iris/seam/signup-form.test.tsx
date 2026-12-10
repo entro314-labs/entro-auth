@@ -1,9 +1,9 @@
-import { passkey } from "@entro314labs/entro-auth-passkey";
-import type { PasskeyCeremony } from "@entro314labs/entro-auth-passkey/client";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
-import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { passkey } from "@entro-auth/passkey";
+import type { PasskeyCeremony } from "@entro-auth/passkey/client";
+import { passkeyClient } from "@entro-auth/passkey/client";
+import { emailOTPClient } from "entro-auth/client/plugins";
+import { emailOTP } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignupForm } from "@/registry/blocks/signup-form/signup-form";
 import { createAuthenticator } from "../../passkey/test/webauthn";

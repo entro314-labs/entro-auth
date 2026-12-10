@@ -1,5 +1,5 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailOTP } from ".";
 import { emailOTPClient } from "./client";

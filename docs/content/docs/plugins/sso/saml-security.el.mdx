@@ -103,10 +103,10 @@ sso({
 
 Σε παραγωγή, ορίστε `onDeprecated: "reject"` μόλις οι IdPs σας χρησιμοποιούν μόνο τους παραπάνω αποδεκτούς αλγορίθμους.
 
-Για να δέχεστε μόνο συγκεκριμένους αλγορίθμους, ορίστε τα `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms` ή `allowedDataEncryptionAlgorithms` σε μια λίστα με URIs αλγορίθμων. Οι σταθερές `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm` και `DataEncryptionAlgorithm` που εξάγει το `@entro314labs/entro-auth-sso` περιέχουν αυτά τα URIs.
+Για να δέχεστε μόνο συγκεκριμένους αλγορίθμους, ορίστε τα `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms` ή `allowedDataEncryptionAlgorithms` σε μια λίστα με URIs αλγορίθμων. Οι σταθερές `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm` και `DataEncryptionAlgorithm` που εξάγει το `@entro-auth/sso` περιέχουν αυτά τα URIs.
 
 ```ts title="auth.ts"
-import { sso, SignatureAlgorithm } from "@entro314labs/entro-auth-sso";
+import { sso, SignatureAlgorithm } from "@entro-auth/sso";
 
 sso({
   saml: {

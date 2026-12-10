@@ -1,4 +1,4 @@
-import type { LiteralString } from "@entro314labs/entro-auth-core";
+import type { LiteralString } from "@entro-auth/core";
 import type { AuthorizeResponse, createAccessControl } from "./access";
 
 export type ArrayElement<T> = T extends readonly (infer E)[] ? E : never;

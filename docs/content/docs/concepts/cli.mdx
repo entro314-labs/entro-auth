@@ -11,7 +11,7 @@ Entro Auth comes with a built-in CLI to help you manage and check database schem
 The `generate` command creates the schema required by Entro Auth. If you're using the Drizzle adapter, this command generates a Drizzle schema file. If you're using the built-in Kysely adapter, it generates an SQL file you can run directly on your database. That file holds only what your database is missing: the command reads the database to compare it with your schema, so the database in your auth config has to be reachable when you run it.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ### Options
@@ -29,7 +29,7 @@ npx @entro314labs/entro-auth-cli@latest generate
 Drizzle can generate a schema without using the configured database adapter. The CLI still loads your config to include plugins and schema customizations.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate --adapter drizzle --dialect postgresql
+npx @entro-auth/cli@latest generate --adapter drizzle --dialect postgresql
 ```
 
 export const schemaGeneratorOptions = {
@@ -58,7 +58,7 @@ If `--adapter` is omitted, the CLI uses the adapter configured in your Entro Aut
 The migrate command applies the Entro Auth schema directly to your database. This is available if you're using the built-in Kysely adapter. For other adapters, you'll need to apply the schema using your ORM's migration tool.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 ### Options
@@ -77,7 +77,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 The `check` command runs all available checks. Run it whenever you want to verify your Entro Auth setup, manually or in automation:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
+npx @entro-auth/cli@latest check --config ./src/auth.ts
 ```
 
 ### Schema
@@ -85,7 +85,7 @@ npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
 The `check schema` command verifies that your configured schema can hold what Entro Auth writes. It does not create schema files or apply migrations.
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
+npx @entro-auth/cli@latest check schema --config ./src/auth.ts
 ```
 
 The schema check reads the live database for Kysely and the configured schema object for Drizzle. The Drizzle check does not confirm that migrations have been applied to the database. If validation is unavailable for your adapter, the command fails instead of silently skipping it. It also runs when runtime validation is disabled with `advanced.database.validateSchema: false`.
@@ -102,7 +102,7 @@ Both `check` and `check schema` accept:
 The `create-admin` command creates an initial admin user through your configured Entro Auth instance. It requires the Admin plugin and a persistent database, and it uses the same server-side `auth.api.createUser` path as the Admin plugin so passwords are hashed and database hooks still run.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 If users already exist, the command asks for confirmation. Use `--force` or `--yes` to skip that prompt.
@@ -126,7 +126,7 @@ The `init` command sets up Entro Auth in your project.
 If the project already has an auth config file in one of the usual locations, `init` leaves that file as it is and skips the database, email & password and social provider steps, since those only feed a new config. Add a database, sign-in methods and providers to your existing config by hand.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest init
+npx @entro-auth/cli@latest init
 ```
 
 ### Options
@@ -137,10 +137,10 @@ npx @entro314labs/entro-auth-cli@latest init
 
 ## Upgrade
 
-The `upgrade` command updates older `@entro314labs/entro-auth` dependencies and official `@entro314labs/entro-auth-*` packages that participate in the synchronized release train to the version of the CLI being run. It compares the minimum version allowed by each `package.json` specifier; specifiers whose minimum is the same or newer are left unchanged. Packages outside the release train are not changed.
+The `upgrade` command updates older `entro-auth` dependencies and official `@entro-auth/*` packages that participate in the synchronized release train to the version of the CLI being run. It compares the minimum version allowed by each `package.json` specifier; specifiers whose minimum is the same or newer are left unchanged. Packages outside the release train are not changed.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
 ### Options
@@ -153,7 +153,7 @@ npx @entro314labs/entro-auth-cli@latest upgrade
 The `info` command provides diagnostic information about your Entro Auth setup and environment. Useful for debugging and sharing when seeking support.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 ```
 
 ### Output
@@ -175,13 +175,13 @@ The command displays:
 
 ```bash
 # Basic usage
-npx @entro314labs/entro-auth-cli@latest info
+npx @entro-auth/cli@latest info
 
 # Custom config path
-npx @entro314labs/entro-auth-cli@latest info --config ./config/auth.ts
+npx @entro-auth/cli@latest info --config ./config/auth.ts
 
 # JSON output
-npx @entro314labs/entro-auth-cli@latest info --json > auth-info.json
+npx @entro-auth/cli@latest info --json > auth-info.json
 ```
 
 Sensitive data like secrets, API keys, and database URLs are automatically replaced with `[REDACTED]` for safe sharing.
@@ -191,7 +191,7 @@ Sensitive data like secrets, API keys, and database URLs are automatically repla
 The CLI also provides a way to generate a secret key for your Entro Auth instance.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest secret
+npx @entro-auth/cli@latest secret
 ```
 
 ## Scripts and CI
@@ -199,7 +199,7 @@ npx @entro314labs/entro-auth-cli@latest secret
 Without an interactive terminal, such as in CI, the CLI can't prompt. Pass the answers as flags instead, such as `--yes` to confirm:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate --yes
+npx @entro-auth/cli@latest migrate --yes
 ```
 
 When a command can't continue, it fails and names what it needs, such as a flag or a terminal.

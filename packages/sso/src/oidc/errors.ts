@@ -5,7 +5,7 @@
  * Used at the boundary between the discovery pipeline and HTTP handlers.
  */
 
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 import type { DiscoveryError } from "./types";
 
 /**

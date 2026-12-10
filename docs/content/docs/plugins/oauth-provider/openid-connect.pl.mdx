@@ -97,9 +97,9 @@ Aby potwierdzać w `acr` silniejszą klasę uwierzytelniania, a w `amr` metody, 
 Zwracaj tylko to, co sesja udowodniła. Entro Auth nie zapisuje, w jaki sposób sesja się zalogowała, więc śledź to samodzielnie. Poniższy przykład oznacza sesje utworzone po ukończonym wyzwaniu uwierzytelniania dwuskładnikowego. Sesje utworzone przez zaufane urządzenie pomijają to wyzwanie i pozostają nieoznaczone.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt, twoFactor } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt, twoFactor } from "entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 

@@ -16,7 +16,7 @@ Source: `docs/content/docs/concepts/rate-limit.mdx`, `docs/content/docs/guides/c
 ## Custom rules
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	rateLimit: {
@@ -37,7 +37,7 @@ export const auth = entroAuth({
 
 The default is memory: each instance counts alone, and a serverless function forgets between requests.
 
-1. `storage: "database"` with the `rateLimit` table (`modelName` changes its name). Create it with `npx @entro314labs/entro-auth-cli@latest migrate` (built-in Kysely adapter) or `generate` then your ORM's migration. Set `enabled: true` once outside production to see that the table exists, or the missing table shows up only after the deploy.
+1. `storage: "database"` with the `rateLimit` table (`modelName` changes its name). Create it with `npx @entro-auth/cli@latest migrate` (built-in Kysely adapter) or `generate` then your ORM's migration. Set `enabled: true` once outside production to see that the table exists, or the missing table shows up only after the deploy.
 2. `storage: "secondary-storage"` when `secondaryStorage` is configured.
 3. `customStorage: { consume(key, rule) }`. It must check and increment in one atomic operation and return `{ allowed, retryAfter }`. Separate `get` and `set` are no longer accepted, because concurrent requests could pass on the same stale count.
 
@@ -63,7 +63,7 @@ Example for a Node (Express) server where clients connect directly, from `docs/c
 
 ```ts
 import express from "express";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -82,8 +82,8 @@ app.all("/api/auth/*", (req, res) => {
 Requests to a Worker carry no client address in `X-Forwarded-For`. Without configuration every visitor shares one counter, so three wrong passwords from one person lock everyone out of sign-in for the window. Cloudflare sets `CF-Connecting-IP` and overwrites any client value:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { cloudflare } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth";
+import { cloudflare } from "@entro-auth/cloudflare";
 
 export const auth = entroAuth({
 	rateLimit: {
@@ -102,7 +102,7 @@ export const auth = entroAuth({
 ## Client handling
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 export const authClient = createAuthClient({
 	fetchOptions: {

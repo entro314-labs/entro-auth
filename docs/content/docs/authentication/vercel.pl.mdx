@@ -23,7 +23,7 @@ description: Konfiguracja i użycie dostawcy Vercel.
     Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
 
     ```ts title="auth.ts" 
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({ 
         socialProviders: {
@@ -46,7 +46,7 @@ Aby zalogować się przez Vercel, użyj funkcji `signIn.social` udostępnianej p
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `vercel`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 const signIn = async () => {
@@ -78,7 +78,7 @@ W aplikacji wdrożonej na Vercel używaj jej tokenu OIDC workloadu zamiast dług
 
 ```ts title="auth.ts"
 import { getVercelOidcToken } from "@vercel/oidc"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 const clientId = process.env.VERCEL_CLIENT_ID as string
 
@@ -124,7 +124,7 @@ W aplikacji działającej na Vercel [Vercel KMS](https://vercel.com/docs/kms) mo
 
 ```ts title="auth.ts"
 import { signJWT } from "@vercel/kms"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -156,8 +156,8 @@ export const auth = entroAuth({
 Jeśli zarządzasz własnym kluczem podpisującym, użyj zamiast tego funkcji `createPrivateKeyJwtClientAssertionGetter` z Entro Auth. Ta funkcja pomocnicza przyjmuje lokalny materiał klucza; nie wywołuje KMS. Ustaw `expiresIn: 60`, aby nadpisać domyślne 120 sekund, i ustaw `kid` na identyfikator odpowiadającego klucza publicznego w twoim JWKS:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth"
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+import { entroAuth } from "entro-auth"
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
 const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
     privateKeyPem: process.env.VERCEL_APP_PRIVATE_KEY as string,
@@ -195,7 +195,7 @@ Zakresy konfiguruje się w aplikacji Vercel, więc nie musisz przekazywać dosta
 Jeśli jednak przekażesz parametr `scope`, zażądasz podzbioru skonfigurowanych zakresów:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

@@ -29,7 +29,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -46,7 +46,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -73,7 +73,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -109,8 +109,8 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { admin, twoFactor, username } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { admin, twoFactor, username } from "entro-auth/plugins";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -145,13 +145,13 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Jeśli używasz własnego adaptera bazy danych, wygeneruj schemat:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     a jeśli używasz domyślnego adaptera, możesz użyć następującego polecenia:
 
     ```sh
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Step>
 
@@ -200,8 +200,8 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="scripts/migrate-auth0.ts"
     import { ManagementClient } from 'auth0';
-    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
-    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
+    import type { SecretConfig } from "entro-auth/crypto";
     import { auth } from '@/lib/auth';
 
     const auth0Client = new ManagementClient({
@@ -616,7 +616,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
     Następnie zaktualizuj konfigurację auth:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -684,7 +684,7 @@ Zanim rozpoczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na pocz�
 
     ```ts title="middleware.ts"
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+    import { getSessionCookie } from "entro-auth/cookies";
 
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);

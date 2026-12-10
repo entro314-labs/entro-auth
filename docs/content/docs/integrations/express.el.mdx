@@ -25,7 +25,7 @@ description: Ενσωματώστε το Entro Auth στο Express.
 
 ```ts title="server.ts"
 import express from "express";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -51,7 +51,7 @@ app.listen(port, () => {
 ```ts
 import express from "express";
 import cors from "cors"; // Import the CORS middleware
-import { toNodeHandler, fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { toNodeHandler, fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -74,7 +74,7 @@ app.use(
 Ακολουθεί ένα παράδειγμα χρήσης του `getSession` σε μια διαδρομή του Express:
 
 ```ts title="server.ts"
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 app.get("/api/me", async (req, res) => {

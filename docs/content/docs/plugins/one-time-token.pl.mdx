@@ -16,8 +16,8 @@ Wtyczka One-Time Token (OTT) generuje i weryfikuje bezpieczne, jednorazowe token
     Aby używać wtyczki jednorazowego tokenu, dodaj ją do konfiguracji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { oneTimeToken } from "@entro314labs/entro-auth/plugins/one-time-token"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { oneTimeToken } from "entro-auth/plugins/one-time-token"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -34,8 +34,8 @@ Wtyczka One-Time Token (OTT) generuje i weryfikuje bezpieczne, jednorazowe token
     Następnie dodaj wtyczkę klienta one-time-token do instancji klienta uwierzytelniania.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { oneTimeTokenClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { oneTimeTokenClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

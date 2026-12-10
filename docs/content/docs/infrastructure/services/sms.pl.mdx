@@ -19,16 +19,16 @@ Usługa SMS oferuje:
 
 ## Instalacja \[#installation]
 
-Usługa SMS jest częścią pakietu `@entro314labs/entro-auth-infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
+Usługa SMS jest częścią pakietu `@entro-auth/infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { sendSMS } from "@entro-auth/infra";
 ```
 
 ## Szybki start \[#quick-start]
 
 ```ts
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { sendSMS } from "@entro-auth/infra";
 
 const result = await sendSMS({
   to: "+1234567890",
@@ -46,7 +46,7 @@ Te funkcje pomocnicze zwracają wynik zamiast rzucać wyjątek, gdy dostarczenie
 Aby używać tych samych danych uwierzytelniających w wielu wywołaniach:
 
 ```ts
-import { createSMSSender } from "@entro314labs/entro-auth-infra";
+import { createSMSSender } from "@entro-auth/infra";
 
 const smsSender = createSMSSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -64,9 +64,9 @@ await smsSender.send({
 `dash()` nie wysyła SMS-ów za ciebie. Przekaż `sendSMS` do callbacku wtyczki, który już otrzymuje kod OTP, np. [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Pozostaw `sendOTP` jako `async` i czekaj na wysyłkę przez `await`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins";
-import { sendSMS } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins";
+import { sendSMS } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [

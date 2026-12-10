@@ -1,17 +1,17 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import type { DBTransactionAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
-import { hex } from "@entro314labs/entro-auth-core/utils/hex";
-import type { MemoryDB } from "@entro314labs/entro-auth-memory-adapter";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/core";
+import type { DBTransactionAdapter } from "@entro-auth/core/db/adapter";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
+import { hex } from "@entro-auth/core/utils/hex";
+import type { MemoryDB } from "@entro-auth/memory-adapter";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import { createAuthorizationURL } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";

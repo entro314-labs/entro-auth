@@ -1,12 +1,12 @@
-import { serializeSignedCookie } from "@entro314labs/entro-auth-call";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
+import { serializeSignedCookie } from "@entro-auth/call";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		bearer: {
 			creator: typeof bearer;

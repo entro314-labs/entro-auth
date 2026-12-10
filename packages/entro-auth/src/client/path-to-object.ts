@@ -2,13 +2,13 @@ import type {
 	Endpoint,
 	InputContext,
 	StandardSchemaV1,
-} from "@entro314labs/entro-auth-call";
+} from "@entro-auth/call";
 import type {
 	ClientFetchOption,
 	EntroAuthClientOptions,
-} from "@entro314labs/entro-auth-core";
-import type { SocialProviderList } from "@entro314labs/entro-auth-core/social-providers";
-import type { EntroFetchResponse } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import type { SocialProviderList } from "@entro-auth/core/social-providers";
+import type { EntroFetchResponse } from "@entro-auth/fetch";
 import type {
 	HasRequiredKeys,
 	IsAny,

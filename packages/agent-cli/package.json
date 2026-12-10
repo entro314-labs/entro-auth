@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-agent-cli",
+  "name": "@entro-auth/agent-cli",
   "version": "1.8.0",
   "description": "CLI and MCP server for the Agent Auth Protocol: discover providers, connect agents and run capabilities from a terminal or an MCP client",
   "keywords": [
@@ -34,7 +34,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@entro314labs/entro-auth-agent": "workspace:*",
+    "@entro-auth/agent": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "commander": "^15.1.0",
     "zod": "catalog:"

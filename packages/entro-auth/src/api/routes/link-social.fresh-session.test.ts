@@ -1,4 +1,4 @@
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { describe, expect, it } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
 import type { Session } from "../../types";

@@ -5,7 +5,7 @@ Kysely adapter for [Entro Auth](https://auth.entro314.com).
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-kysely-adapter
+npm install @entro-auth/kysely-adapter
 ```
 
 ## Documentation

@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { parseCookies } from "@entro314labs/entro-auth/cookies";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { parseCookies } from "entro-auth/cookies";
+import { getTestInstance } from "entro-auth/test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { jwt } from ".";

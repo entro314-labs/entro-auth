@@ -16,10 +16,10 @@ description: Ενσωματώστε το Entro Auth με το Drizzle ORM.
 
 ## Εγκατάσταση \[#installation]
 
-Για να χρησιμοποιήσετε τον adapter Drizzle, εγκαταστήστε το πακέτο `@entro314labs/entro-auth-drizzle-adapter`:
+Για να χρησιμοποιήσετε τον adapter Drizzle, εγκαταστήστε το πακέτο `@entro-auth/drizzle-adapter`:
 
 ```package-install
-@entro314labs/entro-auth-drizzle-adapter
+@entro-auth/drizzle-adapter
 ```
 
 ## Παράδειγμα χρήσης \[#example-usage]
@@ -27,8 +27,8 @@ description: Ενσωματώστε το Entro Auth με το Drizzle ORM.
 Μπορείτε να χρησιμοποιήσετε τον adapter Drizzle για να συνδεθείτε στη βάση δεδομένων σας ως εξής.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { db } from "./database.ts";
 import * as schema from "./auth-schema.ts";
 
@@ -63,7 +63,7 @@ export const db = drizzle({
 Για να δημιουργήσετε το σχήμα που απαιτεί το Entro Auth, εκτελέστε την παρακάτω εντολή:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 Για να δημιουργήσετε και να εφαρμόσετε το migration, εκτελέστε τις παρακάτω εντολές:
@@ -92,7 +92,7 @@ Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλ
 Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {
@@ -106,7 +106,7 @@ export const auth = entroAuth({
 <Callout type="warn">
   Τα joins διαβάζουν τα relations με τα οποία δημιουργήθηκε το Drizzle. Βεβαιωθείτε ότι το
   `authRelations` που δημιουργήθηκε περνά στο `drizzle()` όπως φαίνεται παραπάνω. Αν το αρχείο του σχήματός σας
-  δεν κάνει export το `authRelations`, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` για να
+  δεν κάνει export το `authRelations`, εκτελέστε `npx @entro-auth/cli@latest generate` για να
   το δημιουργήσετε ξανά.
 </Callout>
 
@@ -135,9 +135,9 @@ export const authRelations = defineRelationsPart({ users, tests }, (r) => ({
 Ο adapter Drizzle περιμένει το σχήμα που ορίζετε να ταιριάζει με τα ονόματα των πινάκων. Για παράδειγμα, αν το σχήμα Drizzle σας αντιστοιχίζει τον πίνακα `user` στο `users`, πρέπει να περάσετε χειροκίνητα το σχήμα και να το αντιστοιχίσετε στον πίνακα user.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./drizzle";
-import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { schema } from "./schema";
 
 export const auth = entroAuth({
@@ -156,7 +156,7 @@ export const auth = entroAuth({
 Για παράδειγμα:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -190,7 +190,7 @@ export const user = mysqlTable("user", {
 Για παράδειγμα:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -216,7 +216,7 @@ export const auth = entroAuth({
 Αν όλοι οι πίνακές σας έχουν όνομα στον πληθυντικό, αρκεί να περάσετε την επιλογή `usePlural`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, {
@@ -243,7 +243,7 @@ export const auth = entroAuth({
 Στη συνέχεια, το CLI του Entro Auth θα δημιουργήσει ένα σχήμα που μοιάζει περίπου έτσι:
 
 ```bash
-npx @entro314labs/entro-auth-cli@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 ```ts

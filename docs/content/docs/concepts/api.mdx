@@ -13,7 +13,7 @@ Any endpoint added to Entro Auth, whether from plugins or the core, will be acce
 To call an API endpoint on the server, import your `auth` instance and call the endpoint using the `api` object.
 
 ```ts title="server.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { headers } from "next/headers";
 
 export const auth = entroAuth({
@@ -53,7 +53,7 @@ await auth.api.verifyEmail({
 ```
 
 <Callout>
-  Entro Auth API endpoints are built on top of `@entro314labs/entro-auth-call`: a tiny web framework that lets you call REST API endpoints as if they were regular functions and allows us to easily infer client types from the server.
+  Entro Auth API endpoints are built on top of `@entro-auth/call`: a tiny web framework that lets you call REST API endpoints as if they were regular functions and allows us to easily infer client types from the server.
 </Callout>
 
 ### Getting `headers` and `Response` Object
@@ -128,11 +128,11 @@ You can still pass `headers`, for example to forward the client's IP address and
 
 ### Error Handling
 
-When you call an API endpoint on the server, it throws an `APIError` if the request fails. Check for it with `isAPIError` rather than `instanceof APIError`: when an app resolves more than one copy of `@entro314labs/entro-auth-call`, an `APIError` from one copy fails `instanceof` against the other.
+When you call an API endpoint on the server, it throws an `APIError` if the request fails. Check for it with `isAPIError` rather than `instanceof APIError`: when an app resolves more than one copy of `@entro-auth/call`, an `APIError` from one copy fails `instanceof` against the other.
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 
 try {
     await auth.api.signInEmail({

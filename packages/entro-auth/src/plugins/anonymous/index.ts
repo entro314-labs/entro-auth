@@ -1,13 +1,7 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { generateId } from "@entro-auth/core/utils/id";
 import * as z from "zod";
 import {
 	APIError,
@@ -80,7 +74,7 @@ async function resolveAnonymousSession(ctx: GenericEndpointContext): Promise<{
 	};
 }
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		anonymous: {
 			creator: typeof anonymous;

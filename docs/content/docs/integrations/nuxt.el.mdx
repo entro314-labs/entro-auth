@@ -25,10 +25,10 @@ export default defineEventHandler((event) => {
 
 ## Δημιουργία client \[#create-a-client]
 
-Δημιουργήστε έναν client ελέγχου ταυτότητας με το `@entro314labs/entro-auth/vue`, ώστε το `useSession` να επιστρέφει Vue refs:
+Δημιουργήστε έναν client ελέγχου ταυτότητας με το `entro-auth/vue`, ώστε το `useSession` να επιστρέφει Vue refs:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export const authClient = createAuthClient();
 export const { signIn, signUp, signOut, useSession } = authClient;
@@ -121,7 +121,7 @@ onMounted(async () => {
 **Προσέγγιση Β: δημιουργήστε έναν client ανά αίτημα που προωθεί τα cookies κατά το SSR.** Προσθέστε ένα composable `useAuth` και συνδυάστε το με το `useAsyncData`:
 
 ```ts title="app/composables/useAuth.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export function useAuth() {
 	const url = useRequestURL();

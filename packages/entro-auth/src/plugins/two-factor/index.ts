@@ -1,22 +1,13 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import {
 	getImplicitAccountLink,
 	setPendingSecondFactorUser,
-} from "@entro314labs/entro-auth-core/utils/auth-completion";
-import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+} from "@entro-auth/core/utils/auth-completion";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { createOTP } from "@entro-auth/core/utils/otp";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import * as z from "zod";
 import {
 	assertFreshSession,
@@ -81,7 +72,7 @@ export {
 	verifyTwoFactor,
 } from "./verify-two-factor";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"two-factor": {
 			creator: typeof twoFactor;

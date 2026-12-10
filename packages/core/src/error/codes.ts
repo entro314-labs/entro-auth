@@ -1,8 +1,8 @@
 // oxlint-disable-next-line import/no-empty-named-blocks -- keeps the module referenced for the augmentation below
-import type {} from "@entro314labs/entro-auth-core";
+import type {} from "@entro-auth/core";
 import { defineErrorCodes } from "../utils/error-codes";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		/**
 		 * This plugin does not exist, do not use it in runtime.

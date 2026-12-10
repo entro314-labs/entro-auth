@@ -1,5 +1,5 @@
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 
 /**
  * Middleware that verifies the authenticated user owns a resource.

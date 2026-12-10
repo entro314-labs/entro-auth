@@ -1,15 +1,12 @@
-import type {
-	EntroAuthPlugin,
-	HookEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
-import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
-import { APIError } from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
+import type { EntroAuthPlugin, HookEndpointContext } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHash } from "@entro-auth/core/utils/hash";
+import { getIP } from "@entro-auth/core/utils/ip";
+import { APIError } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { mergeSchema } from "entro-auth/db";
 import { API_KEY_ERROR_CODES } from "./error-codes";
 import type { PredefinedApiKeyOptions } from "./routes";
 import { createApiKeyRoutes, deleteAllExpiredApiKeys } from "./routes";
@@ -19,7 +16,7 @@ import type { ApiKeyConfigurationOptions, ApiKeyOptions } from "./types";
 import { getDate } from "./utils";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"api-key": {
 			creator: typeof apiKey;

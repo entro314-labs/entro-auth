@@ -1,8 +1,5 @@
-import type {
-	FocusListener,
-	FocusManager,
-} from "@entro314labs/entro-auth/client";
-import { kFocusManager } from "@entro314labs/entro-auth/client";
+import type { FocusListener, FocusManager } from "entro-auth/client";
+import { kFocusManager } from "entro-auth/client";
 import type { AppStateStatus } from "react-native";
 import { AppState } from "react-native";
 

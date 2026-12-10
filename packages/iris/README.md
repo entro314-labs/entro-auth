@@ -1,4 +1,4 @@
-# @entro314labs/entro-auth-iris
+# @entro-auth/iris
 
 Handlers that connect an Entro Auth client to the [Iris UI](https://irisui.dev) auth blocks. Iris UI is a component registry: you copy its blocks into your app, and they take async handlers without knowing the backend. This package supplies those handlers for `SignIn`, `LoginCentered`, `SignupForm`, `ResetPassword`, `AccountProfile`, `AccountSecurity`, `OrganizationMembers` and `OrganizationSwitcher`.
 
@@ -17,7 +17,7 @@ Add the blocks you use with the shadcn CLI, then the handlers from npm:
 
 ```bash
 npx shadcn@latest add https://irisui.dev/r/sign-in.json
-npm install @entro314labs/entro-auth-iris
+npm install @entro-auth/iris
 ```
 
 ## Example
@@ -28,7 +28,7 @@ Name the sign-in methods your server has set up. The block offers those and no o
 // app/sign-in/page.tsx
 "use client";
 
-import { signInHandlers } from "@entro314labs/entro-auth-iris";
+import { signInHandlers } from "@entro-auth/iris";
 import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { authClient } from "@/lib/auth-client";
 

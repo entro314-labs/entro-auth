@@ -135,9 +135,9 @@ Jeden token nie może być jednocześnie JWT i tokenem nieprzezroczystym. Żąda
 Domyślnie wtyczka JWT wybiera klucz podpisujący zarówno dla tokenów dostępu JWT, jak i dla ID tokenów. Aby używać innego klucza dla tokenów dostępu JWT, ustaw `signingAlgorithm` lub `signingKeyId` w `resourceDefaults`:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -303,9 +303,9 @@ oauthProvider({
 Aby zaszyfrować refresh token jako JWE:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { base64url, CompactEncrypt, compactDecrypt } from "jose";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 // A random 256-bit key kept in your secret store, base64url-encoded.
 // Generate one with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
@@ -380,7 +380,7 @@ Aby weryfikować tokeny powiązane z DPoP w swoim API, zobacz [Zabezpiecz swoje 
 
 ### Wysyłanie żądań DPoP z klienta \[#send-dpop-requests-from-a-client]
 
-`@entro314labs/entro-auth/oauth2/dpop-client` podpisuje dowody i obsługuje nonce w aplikacji klienckiej, takiej jak aplikacja jednostronicowa, aplikacja natywna, CLI lub klient MCP. Używa wyłącznie standardowych API Web Crypto i Fetch, które udostępniają przeglądarki, Node.js, Bun, Deno i Cloudflare Workers, więc nie dodaje kodu serwerowego do paczki klienta. Ten sam moduł jest też dostępny jako `@entro314labs/entro-auth-core/oauth2/dpop-client`.
+`entro-auth/oauth2/dpop-client` podpisuje dowody i obsługuje nonce w aplikacji klienckiej, takiej jak aplikacja jednostronicowa, aplikacja natywna, CLI lub klient MCP. Używa wyłącznie standardowych API Web Crypto i Fetch, które udostępniają przeglądarki, Node.js, Bun, Deno i Cloudflare Workers, więc nie dodaje kodu serwerowego do paczki klienta. Ten sam moduł jest też dostępny jako `@entro-auth/core/oauth2/dpop-client`.
 
 Utwórz parę kluczy raz, a potem wysyłaj żądania tokenu i żądania do API przez `createDpopFetch`:
 
@@ -388,7 +388,7 @@ Utwórz parę kluczy raz, a potem wysyłaj żądania tokenu i żądania do API p
 import {
   createDpopFetch,
   generateDpopKeyPair,
-} from "@entro314labs/entro-auth/oauth2/dpop-client";
+} from "entro-auth/oauth2/dpop-client";
 
 const keyPair = await generateDpopKeyPair();
 const dpopFetch = createDpopFetch({ keyPair });
@@ -426,7 +426,7 @@ Przy przekierowaniu na inny origin `fetch` pomija nagłówek `Authorization`, al
 Aby powiązać kod autoryzacji z kluczem przed żądaniem tokenu, wyślij odcisk (thumbprint) klucza jako `dpop_jkt` w żądaniu autoryzacji ([§10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)):
 
 ```ts
-import { deriveDpopKeyJkt } from "@entro314labs/entro-auth/oauth2/dpop-client";
+import { deriveDpopKeyJkt } from "entro-auth/oauth2/dpop-client";
 
 authorizationUrl.searchParams.set("dpop_jkt", await deriveDpopKeyJkt(keyPair));
 ```
@@ -482,9 +482,9 @@ Nonce nie są zapisywane. Każdy nonce zawiera czas wydania i podpis z kluczem w
 Endpoint wtyczki na serwerze auth może weryfikować dowody DPoP według tych samych zasad co endpoint tokenu, łącznie z nonce. Wywołaj `verifyDpopProof` w API dostawcy:
 
 ```ts title="dpop-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const dpopBinding = () =>
   ({
@@ -519,8 +519,8 @@ Endpoint, który tylko wydaje nonce, taki jak Nonce Endpoint wystawcy poświadcz
 Endpoint wtyczki lub hook before, który zapisuje stan przed weryfikacją dowodu, najpierw wywołuje `provider.challengeDpopNonce()`. Gdy dowodowi brakuje aktualnego nonce, wysyła ona wyzwanie nonce endpointu tokenu, czyli błąd 400 `use_dpop_nonce` ze świeżym `DPoP-Nonce`. Ponowienie klienta zastaje wtedy stan nietknięty. Nic nie robi, gdy `dpop.nonce.required` jest wyłączone albo żądanie nie ma nagłówka `DPoP`.
 
 ```ts title="dpop-hook.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const before = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/oauth2/token") return;
@@ -557,7 +557,7 @@ Niektóre wdrożenia muszą odmawiać tokenów dla grantu, który poza tym jest 
 Aby żądanie mogło kontynuować, po prostu zakończ funkcję. Aby mu odmówić, rzuć `APIError` z błędem OAuth. Endpoint tokenu zwraca ten błąd bez zmian i nie zapisuje żadnego tokenu:
 
 ```ts title="auth.ts"
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 oauthProvider({
   beforeTokenIssuance: ({ user, acr, scopes }) => {
@@ -884,9 +884,9 @@ Dodaj `oauthTokenExchange()` po `oauthProvider()`. Wymień zakresy, których uż
 Wyłącz endpoint `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`, jak opisuje [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode). Oba dają zalogowanemu użytkownikowi sesyjny JWT podpisany tymi samymi kluczami co tokeny dostępu. Domyślnie ten JWT niesie adres URL serwera auth jako wystawcę i odbiorcę. Jeśli któraś z tych ścieżek pozostanie włączona, serwer zasobów, który sprawdza tylko podpis, wystawcę i odbiorcę, może zaakceptować sesyjny JWT jako token dostępu. Przykład wyłącza obie:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro-auth/oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"], // [!code highlight]
@@ -908,7 +908,7 @@ Grant `urn:ietf:params:oauth:grant-type:token-exchange` jest wtedy ogłaszany w 
 Zarejestruj wymieniającą usługę jako klienta poufnego z `TOKEN_EXCHANGE_GRANT_TYPE`. Klient publiczny może wymieniać tylko własne tokeny powiązane z DPoP i tylko wtedy, gdy [włączysz klienty publiczne](#exchange-as-a-public-client).
 
 ```ts title="register-exchanging-client.ts"
-import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,

@@ -1,9 +1,9 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { PolarProfile } from "./polar";
 import { polar } from "./polar";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 

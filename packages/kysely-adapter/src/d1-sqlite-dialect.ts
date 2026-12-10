@@ -1,4 +1,4 @@
-import type { D1Database } from "@entro314labs/entro-auth-core";
+import type { D1Database } from "@entro-auth/core";
 import type {
 	CompiledQuery,
 	DatabaseConnection,

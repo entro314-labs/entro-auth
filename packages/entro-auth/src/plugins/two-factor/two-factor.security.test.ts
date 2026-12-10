@@ -1,7 +1,7 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it, vi } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";

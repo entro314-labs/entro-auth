@@ -1,12 +1,12 @@
-import { isAPIError } from "@entro314labs/entro-auth/api";
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { getRequest } from "@tanstack/react-start/server";
+import { isAPIError } from "entro-auth/api";
+import { getSessionCookie } from "entro-auth/cookies";
 import { DEFAULT_TOKEN_COOKIE, tokenFromCookies } from "./token";
 
 /**
  * Runs work with an auth instance. With one instance for the whole server it
  * is `(run) => run(auth)`; on Cloudflare Workers it is what `perRequest` from
- * `@entro314labs/entro-auth-cloudflare` returns.
+ * `@entro-auth/cloudflare` returns.
  */
 export type WithAuth<Auth> = <T>(run: (auth: Auth) => Promise<T>) => Promise<T>;
 
@@ -15,7 +15,7 @@ export type WithAuth<Auth> = <T>(run: (auth: Auth) => Promise<T>) => Promise<T>;
  *
  * @example
  * ```ts title="src/routes/api/auth/$.ts"
- * import { authHandlers } from "@entro314labs/entro-auth-tanstack-start/server";
+ * import { authHandlers } from "@entro-auth/tanstack-start/server";
  * import { createFileRoute } from "@tanstack/react-router";
  * import { withAuth } from "#/server/auth";
  *

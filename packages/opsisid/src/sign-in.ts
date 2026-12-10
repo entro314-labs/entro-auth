@@ -1,8 +1,8 @@
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
 import type {
 	GenericOAuthConfig,
 	GenericOAuthUserInfo,
-} from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/plugins/generic-oauth";
 import { decodeJwt } from "jose";
 import { idTokenClaimsSchema, SIGN_IN_PURPOSE } from "./claims";
 
@@ -50,8 +50,8 @@ async function emailIdentifier(sub: string) {
  *
  * @example
  * ```ts
- * import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
- * import { opsisidSignIn } from "@entro314labs/entro-auth-opsisid";
+ * import { genericOAuth } from "entro-auth/plugins/generic-oauth";
+ * import { opsisidSignIn } from "@entro-auth/opsisid";
  *
  * export const auth = entroAuth({
  *   plugins: [

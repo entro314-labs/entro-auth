@@ -1,5 +1,5 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { APIError } from "@entro-auth/call";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchClientMetadataDocument } from "./client-store";
 

@@ -1,7 +1,7 @@
 import type {
 	McpProtectedRequestHandlerOptions,
 	RequireMcpAuthOptions,
-} from "@entro314labs/entro-auth-mcp";
+} from "@entro-auth/mcp";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import mcpPackage from "../package.json";
 import * as mcpExports from "./index";

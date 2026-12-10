@@ -29,12 +29,12 @@ This is the Entro Auth repository - a comprehensive authentication framework for
 - Use `import type` for type-only imports
 - Use `node:` protocol for Node.js built-ins (e.g. `node:crypto`)
 - JSDoc comments for public APIs
-- The CLI package is `@entro314labs/entro-auth-cli` (upstream publishes its own as `auth`). Use `npx @entro314labs/entro-auth-cli@latest` in docs and user-facing messages; leave historical references in changelogs as they are.
+- The CLI package is `@entro-auth/cli` (upstream publishes its own as `auth`). Use `npx @entro-auth/cli@latest` in docs and user-facing messages; leave historical references in changelogs as they are.
 - Plugins should be as independent as possible. When working on a plugin, prefer modifying the plugin over changing core.
 
 ### URL Composition
 
-- When appending query parameters to callback or redirect URLs, use `appendQueryParams` from `@entro314labs/entro-auth-core/utils/url`. Keep origin and trust validation separate.
+- When appending query parameters to callback or redirect URLs, use `appendQueryParams` from `@entro-auth/core/utils/url`. Keep origin and trust validation separate.
 
 ```ts
 const params = new URLSearchParams({ error });
@@ -63,7 +63,7 @@ When a flow must synthesize an email, use `createPlaceholderEmail` with a stable
 ## Testing
 
 - Tests use Vitest
-- Use `getTestInstance()` from `@entro314labs/entro-auth/test`. It returns `{ client, auth, sessionSetter, ... }`
+- Use `getTestInstance()` from `entro-auth/test`. It returns `{ client, auth, sessionSetter, ... }`
 - Pass client plugins via `clientOptions.plugins`
 - NEVER create separate clients with `createAuthClient()` in tests
 - Default test DB is SQLite in-memory; use `testWith` for other databases

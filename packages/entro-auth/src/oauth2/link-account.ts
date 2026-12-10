@@ -1,18 +1,15 @@
 import type {
 	GenericEndpointContext,
 	UserProvisioningSource,
-} from "@entro314labs/entro-auth-core";
+} from "@entro-auth/core";
 import {
 	queueAfterTransactionHook,
 	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import { isDevelopment } from "@entro314labs/entro-auth-core/env";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import {
-	mergeScopes,
-	parseStringBoolean,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { setImplicitAccountLink } from "@entro314labs/entro-auth-core/utils/auth-completion";
+} from "@entro-auth/core/context";
+import { isDevelopment } from "@entro-auth/core/env";
+import { APIError } from "@entro-auth/core/error";
+import { mergeScopes, parseStringBoolean } from "@entro-auth/core/oauth2";
+import { setImplicitAccountLink } from "@entro-auth/core/utils/auth-completion";
 import { createEmailVerificationToken } from "../api";
 import { isStateful } from "../api/routes/session";
 import { setAccountCookie } from "../cookies/session-store";

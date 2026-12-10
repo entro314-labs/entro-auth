@@ -103,10 +103,10 @@ To control what happens when a deprecated algorithm appears, set `algorithms.onD
 
 In production, set `onDeprecated: "reject"` once your IdPs use only the accepted algorithms above.
 
-To accept only specific algorithms, set `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms`, or `allowedDataEncryptionAlgorithms` to a list of algorithm URIs. The `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm`, and `DataEncryptionAlgorithm` constants exported from `@entro314labs/entro-auth-sso` hold these URIs.
+To accept only specific algorithms, set `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms`, or `allowedDataEncryptionAlgorithms` to a list of algorithm URIs. The `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm`, and `DataEncryptionAlgorithm` constants exported from `@entro-auth/sso` hold these URIs.
 
 ```ts title="auth.ts"
-import { sso, SignatureAlgorithm } from "@entro314labs/entro-auth-sso";
+import { sso, SignatureAlgorithm } from "@entro-auth/sso";
 
 sso({
   saml: {

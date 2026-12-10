@@ -1,21 +1,21 @@
-import type { Endpoint, Middleware } from "@entro314labs/entro-auth-call";
-import { createRouter } from "@entro314labs/entro-auth-call";
+import type { Endpoint, Middleware } from "@entro-auth/call";
+import { createRouter } from "@entro-auth/call";
 import type {
 	AuthContext,
 	Awaitable,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
-import type { InternalLogger } from "@entro314labs/entro-auth-core/env";
-import { logger } from "@entro314labs/entro-auth-core/env";
+} from "@entro-auth/core";
+import type { InternalLogger } from "@entro-auth/core/env";
+import { logger } from "@entro-auth/core/env";
 import {
 	ATTR_CONTEXT,
 	ATTR_HOOK_TYPE,
 	ATTR_HTTP_RESPONSE_STATUS_CODE,
 	ATTR_HTTP_ROUTE,
 	createWithSpan,
-} from "@entro314labs/entro-auth-core/instrumentation";
-import { normalizePathname } from "@entro314labs/entro-auth-core/utils/url";
+} from "@entro-auth/core/instrumentation";
+import { normalizePathname } from "@entro-auth/core/utils/url";
 import type { OverrideMerge, UnionToIntersection } from "../types";
 import { isAPIError } from "../utils/is-api-error";
 import { originCheckMiddleware } from "./middlewares";
@@ -439,9 +439,9 @@ export {
 	createAuthMiddleware,
 	NO_STORE_HEADERS,
 	optionsMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-export { APIError } from "@entro314labs/entro-auth-core/error";
-export { getIP } from "@entro314labs/entro-auth-core/utils/ip";
+} from "@entro-auth/core/api";
+export { APIError } from "@entro-auth/core/error";
+export { getIP } from "@entro-auth/core/utils/ip";
 export { generateGenericState, parseGenericState } from "../state";
 export { isAPIError } from "../utils/is-api-error";
 export {

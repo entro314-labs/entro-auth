@@ -23,13 +23,13 @@ Reading organization data (list members, get the organization) needs membership,
 1. Define statements and roles in a module shared by server and client. Spread the defaults if you keep the built-in resources:
    ```ts
    // permissions.ts
-   import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+   import { createAccessControl } from "entro-auth/plugins/access";
    import {
      adminAc,
      defaultStatements,
      memberAc,
      ownerAc,
-   } from "@entro314labs/entro-auth/plugins/organization/access";
+   } from "entro-auth/plugins/organization/access";
 
    const statement = {
      ...defaultStatements,
@@ -43,7 +43,7 @@ Reading organization data (list members, get the organization) needs membership,
    export const member = ac.newRole({ ...memberAc.statements, project: ["create"] });
    export const billing = ac.newRole({ organization: ["update"] });
    ```
-   `as const` is required for the action types. Import `createAccessControl` from `@entro314labs/entro-auth/plugins/access`, not from the `@entro314labs/entro-auth/plugins` barrel, to keep client bundles small. `newRole` rejects, at type level, resources not in the statement.
+   `as const` is required for the action types. Import `createAccessControl` from `entro-auth/plugins/access`, not from the `entro-auth/plugins` barrel, to keep client bundles small. `newRole` rejects, at type level, resources not in the statement.
 2. Pass them to both plugins:
    ```ts
    organization({ ac, roles: { owner, admin, member, billing } });

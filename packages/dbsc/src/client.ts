@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthClientPlugin } from "@entro-auth/core";
 import type { dbsc } from ".";
 import { DBSC_ERROR_CODES } from "./error-codes";
 import { PACKAGE_VERSION } from "./version";

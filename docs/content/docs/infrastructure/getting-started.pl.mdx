@@ -17,10 +17,10 @@ description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z 
   <Step>
     ## Instalacja \[#installation]
 
-    Zainstaluj pakiet `@entro314labs/entro-auth-infra`:
+    Zainstaluj pakiet `@entro-auth/infra`:
 
     ```package-install
-    @entro314labs/entro-auth-infra
+    @entro-auth/infra
     ```
   </Step>
 
@@ -49,8 +49,8 @@ description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z 
 Dodaj wtyczkę `dash()` do konfiguracji Entro Auth:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra"; // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra"; // [!code highlight]
 
 export const auth = entroAuth({
   // ... your existing Entro Auth config
@@ -65,8 +65,8 @@ export const auth = entroAuth({
 Jeśli masz plan **pro** lub wyższy, możesz użyć wtyczki `sentinel()`, aby włączyć kontrole bezpieczeństwa, ochronę przed nadużyciami i inne funkcje:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash, sentinel } from "@entro314labs/entro-auth-infra";  // [!code highlight]
+import { entroAuth } from "entro-auth";
+import { dash, sentinel } from "@entro-auth/infra";  // [!code highlight]
 
 export const auth = entroAuth({
   plugins: [
@@ -85,8 +85,8 @@ export const auth = entroAuth({
 Dodaj wtyczki klienckie do klienta auth:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -100,11 +100,11 @@ export const authClient = createAuthClient({
 
 ### Expo i React Native \[#expo-and-react-native]
 
-W przypadku klientów **Expo** lub **React Native** importuj z `@entro314labs/entro-auth-infra/native` zamiast z `@entro314labs/entro-auth-infra/client`. Wejście native udostępnia `dashClient` (te same API logów audytu co klient webowy) oraz `sentinelNativeClient`.
+W przypadku klientów **Expo** lub **React Native** importuj z `@entro-auth/infra/native` zamiast z `@entro-auth/infra/client`. Wejście native udostępnia `dashClient` (te same API logów audytu co klient webowy) oraz `sentinelNativeClient`.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",

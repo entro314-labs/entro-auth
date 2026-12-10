@@ -1,16 +1,12 @@
-import { passkey } from "@entro314labs/entro-auth-passkey";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
+import { passkey } from "@entro-auth/passkey";
+import { passkeyClient } from "@entro-auth/passkey/client";
 import {
 	emailOTPClient,
 	organizationClient,
 	twoFactorClient,
-} from "@entro314labs/entro-auth/client/plugins";
-import {
-	emailOTP,
-	organization,
-	twoFactor,
-} from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "entro-auth/client/plugins";
+import { emailOTP, organization, twoFactor } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccountSecurity } from "@/registry/blocks/account-security/account-security";

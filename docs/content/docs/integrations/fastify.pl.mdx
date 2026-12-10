@@ -32,7 +32,7 @@ Skonfiguruj Entro Auth do przetwarzania żądań uwierzytelniania, tworząc tras
 
 ```ts title="server.ts"
 import Fastify from "fastify";
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your configured Entro Auth instance
 
 const fastify = Fastify({ logger: true });
@@ -124,7 +124,7 @@ fastify.register(fastifyCors, {
 Aby pobrać sesję użytkownika w trasach Fastify, użyj metody `auth.api.getSession`. Entro Auth udostępnia funkcję pomocniczą `fromNodeHeaders`, która konwertuje nagłówki żądania Node.js do formatu oczekiwanego przez Entro Auth.
 
 ```ts title="server.ts"
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 fastify.get("/api/me", async (request, reply) => {

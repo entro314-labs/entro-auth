@@ -1,14 +1,8 @@
-import type {
-	Awaitable,
-	EntroAuthOptions,
-} from "@entro314labs/entro-auth-core";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import {
-	deepmerge,
-	initGetModelName,
-} from "@entro314labs/entro-auth-core/db/adapter";
-import { TTY_COLORS } from "@entro314labs/entro-auth-core/env";
-import { getAuthTables } from "@entro314labs/entro-auth/db";
+import type { Awaitable, EntroAuthOptions } from "@entro-auth/core";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { deepmerge, initGetModelName } from "@entro-auth/core/db/adapter";
+import { TTY_COLORS } from "@entro-auth/core/env";
+import { getAuthTables } from "entro-auth/db";
 import { afterAll, beforeAll, describe } from "vitest";
 import type { createTestSuite, TestSuiteStats } from "./create-test-suite";
 

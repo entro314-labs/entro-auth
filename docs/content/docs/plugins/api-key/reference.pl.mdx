@@ -170,8 +170,8 @@ Domyślnie `false`.
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   secondaryStorage: {
@@ -201,8 +201,8 @@ Własna pamięć pomocnicza dla kluczy API. Jeśli ją podasz, jest używana zam
 Przydaje się, gdy chcesz używać dla kluczy API innego magazynu danych albo potrzebujesz własnej logiki operacji zapisu i odczytu. Musi implementować pełny kontrakt pamięci pomocniczej, łącznie z `getAndDelete` i `increment`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -279,8 +279,8 @@ Klucze API mogą mieć przypisane uprawnienia, dzięki którym możesz precyzyjn
 Możesz skonfigurować domyślne uprawnienia, które zostaną nadane wszystkim nowo tworzonym kluczom API:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -299,8 +299,8 @@ export const auth = entroAuth({
 Możesz też podać funkcję, która dynamicznie zwraca uprawnienia:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [

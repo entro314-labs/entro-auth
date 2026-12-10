@@ -29,8 +29,8 @@
  * Made this fork's own by `own` (see OWNED_PACKAGES and OWN_SITE):
  * - better-call, @better-fetch/fetch and @better-auth/utils, which upstream
  *   publishes from other repositories, are vendored here as
- *   @entro314labs/entro-auth-call, @entro314labs/entro-auth-fetch and
- *   @entro314labs/entro-auth-core/utils/*; imports and dependencies follow
+ *   @entro-auth/call, @entro-auth/fetch and
+ *   @entro-auth/core/utils/*; imports and dependencies follow
  * - addresses on better-auth.com and its service hosts point at this fork's
  *   site, auth.entro314.com, and its hosts under it
  *
@@ -246,178 +246,16 @@ const RENAMES = [
 ];
 
 /**
- * The packages are published under the npm organization `entro314labs`:
- * the main one as `@entro314labs/entro-auth`, the others as
- * `@entro314labs/entro-auth-<name>`. `rename` leaves them as `entro-auth`
- * and `@entro-auth/<name>`; `scope` gives them their published names.
- *
- * Only names of packages change. `entro-auth` is also the cookie prefix, the
- * name in logs and user agents and the CLI's command, and stays as it is
- * there, so a bare `entro-auth` is rewritten only where it stands for the
- * package: in an import, as a dependency, in an install command.
+ * The packages are published under the names `rename` gives them: the main
+ * one as `entro-auth`, the others as `@entro-auth/<name>` (npm organization
+ * `entro-auth`, since 1.9). What is left to change is where this repository
+ * lives, which is not upstream's.
  */
-const NPM_SCOPE = "@entro314labs";
-const MAIN_PACKAGE = NPM_SCOPE + "/entro-auth";
-
-/** What can follow `entro-auth/` in an import: the main package's exports. */
-const SUBPATHS = [
-	"adapters",
-	"api",
-	"client",
-	"cookies",
-	"crypto",
-	"db",
-	"dist",
-	"lynx",
-	"minimal",
-	"next-js",
-	"node",
-	"oauth2",
-	"package\\.json",
-	"plugins",
-	"react",
-	"social-providers",
-	"solid",
-	"solid-start",
-	"svelte",
-	"svelte-kit",
-	"tanstack-start",
-	"test",
-	"types",
-	"vue",
-].join("|");
-
-/** Files where a quoted `entro-auth` is the package's name and nothing else. */
-const NAME_ONLY_FILES = [
-	/^\.changeset\/config\.json$/,
-	/^packages\/cli\/src\/commands\/(info|upgrade)\.ts$/,
-	/^packages\/entro-auth\/src\/context\/init-minimal\.ts$/,
-	/^packages\/cli\/src\/commands\/init\//,
-	/^packages\/cli\/test\/(info|init|install-dependencies|upgrade)\.test\.ts$/,
-];
-/** Lines in those files where it is something else. */
-const NOT_A_PACKAGE = /parseGitHubRepository\(|new Command\(/;
-
-/**
- * Where `entro-auth` in backticks, or as a key, names something else: the
- * entry of the documentation's MCP server in an editor's configuration.
- */
-const OTHER_MEANING =
-	/^docs\/content\/docs\/ai-resources\/|^packages\/cli\/src\/commands\/mcp\.ts$/;
-
-/** Tests that link the main package into a made-up project, and the variable holding that project's directory. */
-const SCOPE_DIRECTORIES = {
-	"packages/entro-auth/src/plugins/organization/organization-client-declaration.test.ts":
-		["dir"],
-	"packages/entro-auth/src/client/client-declaration.test.ts": [
-		"authPackageDir",
-	],
-};
-
-const INSTALL_COMMAND =
-	/\b(?:npm|pnpm|yarn|bun)\b[^\n]*?\b(?:add|install|i|why|ls|remove|update|up|upgrade)\b/;
-/** A bare package name among the words of a command. */
-const AS_A_WORD = /(?<![\w@/.-])entro-auth(?![\w./-])/g;
-
-export function scope(text, file) {
-	let out = text
-		// @entro-auth/<name>, also with the slash escaped in a regex literal.
-		.replace(
-			/@entro-auth(\\?\/)(\*|[a-z0-9][a-z0-9-]*)?/g,
-			(_, slash, name) => NPM_SCOPE + slash + "entro-auth-" + (name ?? ""),
-		)
-		// "entro-auth/<export>", in code and in prose.
-		.replace(
-			new RegExp("([\"'`])entro-auth/(" + SUBPATHS + ")(?=[/\"'`])", "g"),
-			(_, quote, subpath) => quote + MAIN_PACKAGE + "/" + subpath,
-		)
-		// The package itself as a module.
-		.replace(
-			/(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire(?:\.resolve)?\s*\(\s*|\bdeclare\s+module\s+|\bvi\.(?:mock|doMock|importActual|importMock|unmock|doUnmock)\s*(?:<[^>]*>)?\(\s*|\bimport\.meta\.resolve\(\s*)(["'`])entro-auth\2/g,
-			(_, before, quote) => before + quote + MAIN_PACKAGE + quote,
-		)
-		// As a key: a dependency, a path mapping, an alias, a changeset entry.
-		.replace(/(["'])entro-auth(\/\*)?\1:/g, (match, quote, star) =>
-			OTHER_MEANING.test(file)
-				? match
-				: quote + MAIN_PACKAGE + (star ?? "") + quote + ":",
-		)
-		// A command is not a package: the keys of a `bin` map keep their names.
-		.replace(/"bin":\s*\{[^}]*\}/g, (block) =>
-			block.replaceAll('"' + MAIN_PACKAGE + '":', '"entro-auth":'),
-		)
-		.replace(/"name": "entro-auth"/g, '"name": "' + MAIN_PACKAGE + '"')
-		// Lists of packages in a bundler's or a framework's configuration.
-		.replace(
-			/\b(serverExternalPackages|transpilePackages|external|noExternal)(\s*:\s*\[[^\]]*\])/g,
-			(_, option, list) =>
-				option +
-				list.replace(
-					/(["'])entro-auth\1/g,
-					(__, quote) => quote + MAIN_PACKAGE + quote,
-				),
-		)
-		// A test that lays the package out on disk, one path segment at a time.
-		.replace(
-			/"node_modules", "entro-auth"/g,
-			'"node_modules", "' + NPM_SCOPE + '", "entro-auth"',
-		)
-		.replace(/node_modules\/entro-auth\b/g, "node_modules/" + MAIN_PACKAGE)
-		.replace(
-			/(--filter[= ]|(?<![\w-])-F )entro-auth(?![\w./-])/g,
-			(_, flag) => flag + MAIN_PACKAGE,
-		);
-	if (NAME_ONLY_FILES.some((pattern) => pattern.test(file))) {
-		out = out
-			.split("\n")
-			.map((line) =>
-				NOT_A_PACKAGE.test(line)
-					? line
-					: line
-							.replace(
-								/(["'`])entro-auth\1/g,
-								(_, quote) => quote + MAIN_PACKAGE + quote,
-							)
-							// With a version after it, as an install command takes it.
-							.replace(
-								/(["'`])entro-auth@/g,
-								(_, quote) => quote + MAIN_PACKAGE + "@",
-							),
-			)
-			.join("\n");
-	}
-	if (file.startsWith("docs/content/") && !OTHER_MEANING.test(file)) {
-		out = out.replace(/`entro-auth`/g, "`" + MAIN_PACKAGE + "`");
-	}
-	// Commands that install or look up packages, and the docs' install blocks.
-	let installBlock = false;
-	out = out
-		.split("\n")
-		.map((line) => {
-			if (/^\s*```/.test(line)) {
-				installBlock = /^\s*```package-install\b/.test(line);
-				return line;
-			}
-			return installBlock || INSTALL_COMMAND.test(line)
-				? line.replace(AS_A_WORD, MAIN_PACKAGE)
-				: line;
-		})
-		.join("\n");
+export function repository(text, file) {
+	let out = text;
 	if (file === "docs/app/docs/[[...slug]]/page.tsx") {
 		// The "edit on GitHub" link: the repository is under our organization.
 		out = out.replace('owner: "entro-auth",', 'owner: "entro314-labs",');
-	}
-	// Tests that lay the package out on disk have to create the scope's
-	// directory before they link the package into it.
-	for (const variable of SCOPE_DIRECTORIES[file] ?? []) {
-		out = out.replace(
-			"fs.mkdirSync(path.join(" + variable + ', "node_modules"), {',
-			"fs.mkdirSync(path.join(" +
-				variable +
-				', "node_modules", "' +
-				NPM_SCOPE +
-				'"), {',
-		);
 	}
 	if (/(^|\/)package\.json$/.test(file)) {
 		// Where this fork's packages come from, which is not upstream's repository.
@@ -444,14 +282,14 @@ export function scope(text, file) {
 
 /**
  * Packages upstream publishes from repositories of its own, vendored here.
- * `@better-auth/utils/<name>` became `@entro314labs/entro-auth-core/utils/<name>`,
- * its root entry `@entro314labs/entro-auth-core/utils/webcrypto`.
+ * `@better-auth/utils/<name>` became `@entro-auth/core/utils/<name>`,
+ * its root entry `@entro-auth/core/utils/webcrypto`.
  */
 const OWNED_PACKAGES = {
-	"better-call": NPM_SCOPE + "/entro-auth-call",
-	"@better-fetch/fetch": NPM_SCOPE + "/entro-auth-fetch",
+	"better-call": "@entro-auth/call",
+	"@better-fetch/fetch": "@entro-auth/fetch",
 };
-const CORE_UTILS = NPM_SCOPE + "/entro-auth-core/utils/";
+const CORE_UTILS = "@entro-auth/core/utils/";
 const OWNED_SPECIFIER =
 	/(["'`])(better-call|@better-fetch\/fetch|@better-auth\/utils)(\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)?\1/g;
 /** Lines of pnpm-workspace.yaml that pin the vendored packages. */
@@ -463,8 +301,8 @@ const OWNED_WORKSPACE_LINE =
  * and the hosts of its protocol site and agent directory.
  */
 const OWNED_AGENT_NAMES = [
-	[/@auth\/agent-cli/g, NPM_SCOPE + "/entro-auth-agent-cli"],
-	[/(?<![\w-])@auth\/agent(?![\w-])/g, NPM_SCOPE + "/entro-auth-agent"],
+	[/@auth\/agent-cli/g, "@entro-auth/agent-cli"],
+	[/(?<![\w-])@auth\/agent(?![\w-])/g, "@entro-auth/agent"],
 	[/https:\/\/agent-auth\.directory/g, "https://directory.auth.entro314.com"],
 	[
 		/https:\/\/agent-auth-protocol\.com(?:\/docs\/[a-z#-]+)?/g,
@@ -640,7 +478,7 @@ export function rename(text, inDocs) {
 	const kept = [];
 	const patterns = inDocs ? [...PROTECTED, ...PROTECTED_IN_DOCS] : PROTECTED;
 	let out = text
-		.replace(NPM_FIGURES, "$1@entro314labs/entro-auth")
+		.replace(NPM_FIGURES, "$1entro-auth")
 		.replace(ADDRESS, (match, host) => {
 			if (OWN_HOST.test(host)) return match;
 			kept.push(match);
@@ -751,9 +589,6 @@ function main() {
 		if (file === ".cspell/custom-words.txt" && !/^entro$/m.test(after)) {
 			after = after.replace(/\n*$/, "\nentro\n");
 		}
-		if (file === ".cspell/custom-words.txt" && !/^entro314labs$/m.test(after)) {
-			after = after.replace(/\n*$/, "\nentro314labs\n");
-		}
 		if (file === "packages/drizzle-adapter/src/drizzle-adapter.ts") {
 			// Moved up one directory by MOVED_FILES.
 			after = after.replaceAll(' from "../', ' from "./');
@@ -787,7 +622,10 @@ function main() {
 				after = after.replace(new RegExp('^\\s*"' + name + '",?\\n', "m"), "");
 			}
 		}
-		after = own(scope(rename(after, file.startsWith("docs/")), file), file);
+		after = own(
+			repository(rename(after, file.startsWith("docs/")), file),
+			file,
+		);
 		if (after !== before) {
 			writeFileSync(file, after);
 			changed++;

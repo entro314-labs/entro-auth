@@ -1,7 +1,4 @@
-import type {
-	CookieOptions,
-	EndpointContext,
-} from "@entro314labs/entro-auth-call";
+import type { CookieOptions, EndpointContext } from "@entro-auth/call";
 import type {
 	Account,
 	EntroAuthDBSchema,
@@ -72,7 +69,7 @@ type InferPluginOptions<
  *   options,
  * } satisfies EntroAuthPlugin);
  *
- * declare module "@entro314labs/entro-auth-core" {
+ * declare module "@entro-auth/core" {
  *  interface EntroAuthPluginRegistry<AuthOptions, Options> {
  *    'my-plugin': {
  *      creator: Options extends MyPluginOptions ? typeof createMyPlugin<Options>: typeof createMyPlugin

@@ -1,7 +1,4 @@
-import type {
-	DBTransactionAdapter,
-	EntroAuthOptions,
-} from "@entro314labs/entro-auth";
+import type { DBTransactionAdapter, EntroAuthOptions } from "entro-auth";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SSOProviderUserProfile, SSOUserResolutionInput } from "./types";
 import {

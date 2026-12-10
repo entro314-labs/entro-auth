@@ -1,7 +1,4 @@
-import type {
-	Awaitable,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
+import type { Awaitable, GenericEndpointContext } from "@entro-auth/core";
 import type { JWTPayload } from "jose";
 import type { InferOptionSchema, Session, User } from "../../types";
 import type { schema } from "./schema";

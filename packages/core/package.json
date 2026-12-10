@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-core",
+  "name": "@entro-auth/core",
   "version": "1.8.0",
   "description": "The most comprehensive authentication framework for TypeScript.",
   "keywords": [
@@ -203,8 +203,8 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261209.1",
-    "@entro314labs/entro-auth-call": "workspace:*",
-    "@entro314labs/entro-auth-fetch": "workspace:*",
+    "@entro-auth/call": "workspace:*",
+    "@entro-auth/fetch": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.1",
     "@opentelemetry/sdk-trace-node": "^2.12.1",
@@ -215,8 +215,8 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-call": "workspace:^",
-    "@entro314labs/entro-auth-fetch": "workspace:^",
+    "@entro-auth/call": "workspace:^",
+    "@entro-auth/fetch": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
     "jose": "^6.3.1",
     "kysely": "catalog:peer",

@@ -88,7 +88,7 @@ description: Konfiguracja i użycie dostawcy Apple.
     Musisz też dodać `https://appleid.apple.com` do tablicy `trustedOrigins` w konfiguracji instancji auth, aby umożliwić komunikację z serwerami uwierzytelniania Apple.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -165,7 +165,7 @@ Aby zalogować się przez Apple, użyj funkcji `signIn.social` udostępnianej pr
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `apple`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient =  createAuthClient()
 
 const signIn = async () => {

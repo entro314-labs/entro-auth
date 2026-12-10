@@ -1,12 +1,12 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import { parseStringBoolean } from "@entro314labs/entro-auth-core/oauth2";
-import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { parseStringBoolean } from "@entro-auth/core/oauth2";
+import type { GoogleProfile } from "@entro-auth/core/social-providers";
 import {
 	isGoogleHostedDomainAllowed,
 	verifyGoogleIdToken,
-} from "@entro314labs/entro-auth-core/social-providers";
+} from "@entro-auth/core/social-providers";
 import * as z from "zod";
 import { APIError } from "../../api";
 import {
@@ -22,7 +22,7 @@ import { OAUTH_CALLBACK_ERROR_CODES } from "../../oauth2/errors";
 import { handleOAuthUserInfo } from "../../oauth2/link-account";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"one-tap": {
 			creator: typeof oneTap;

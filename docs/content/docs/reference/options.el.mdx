@@ -13,7 +13,7 @@ description: Αναφορά των επιλογών ρύθμισης του Entr
 Χρησιμοποιείται ως εμφανιζόμενο όνομα όπου η εφαρμογή σας πρέπει να αναγνωρίζεται, για παράδειγμα όταν οι χρήστες ρυθμίζουν έλεγχο ταυτότητας δύο παραγόντων με μια εφαρμογή authenticator (όπως το Google Authenticator): το `appName` εμφανίζεται ως όνομα εκδότη (issuer) στην καταχώριση TOTP. Μπορείτε να το αντικαταστήσετε ανά plugin (π.χ. με την [επιλογή `issuer` του plugin 2FA](/docs/plugins/2fa#issuer)).
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	appName: "My App",
 })
@@ -29,7 +29,7 @@ export const auth = entroAuth({
 Αν το string του baseURL περιέχει path, αυτό υπερισχύει του προεπιλεγμένου path.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	baseURL: "https://example.com",
 })
@@ -46,7 +46,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε τη μορφή αντικειμένου όταν η εφαρμογή σας είναι προσβάσιμη από πολλά domains, όπως preview deployments, περιβάλλοντα ανά branch ή πολλούς hosts παραγωγής. Το Entro Auth παίρνει τον host από το header `Host` και έπειτα από το URL του αιτήματος, τον ελέγχει έναντι του `allowedHosts` και σχηματίζει από αυτή την αντιστοίχιση το base URL του συγκεκριμένου αιτήματος. Τα forwarded headers για host και πρωτόκολλο αγνοούνται, εκτός αν ορίσετε ρητά `advanced.trustedProxyHeaders: true`.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	baseURL: {
@@ -78,7 +78,7 @@ export const auth = entroAuth({
 Το base path του Entro Auth. Συνήθως είναι το path στο οποίο προσαρτώνται οι διαδρομές του Entro Auth. Αντικαθίσταται αν το `baseURL` περιέχει path.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	basePath: "/api/auth",
 })
@@ -95,7 +95,7 @@ export const auth = entroAuth({
 Μπορείτε να δώσετε έναν στατικό πίνακα origins:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	trustedOrigins: ["http://localhost:3000", "https://example.com"],
 })
@@ -177,7 +177,7 @@ export const auth = entroAuth({
 Το μυστικό που χρησιμοποιείται για κρυπτογράφηση, υπογραφή και hashing.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	secret: "your-secret-key",
 })
@@ -201,7 +201,7 @@ openssl rand -base64 32
 Μυστικά με εκδόσεις, για εναλλαγή του μυστικού χωρίς απώλεια δεδομένων εντός της ίδιας μορφής και του ίδιου σκοπού κρυπτογράφησης. Όταν ορίζονται, τα κρυπτογραφημένα δεδομένα χρησιμοποιούν μια μορφή envelope που ενσωματώνει την έκδοση του κλειδιού, ώστε να μπορείτε να αλλάζετε μυστικά χωρίς να ακυρώνονται τα δεδομένα που κρυπτογραφήθηκαν για αυτόν τον σκοπό, όσο το κλειδί τους παραμένει στις ρυθμίσεις.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	secrets: [
 		{ version: 2, value: "new-secret-key" },
@@ -227,7 +227,7 @@ ENTRO_AUTH_SECRETS=2:new-secret-base64,1:old-secret-base64
 Οι ρυθμίσεις βάσης δεδομένων του Entro Auth.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	database: {
 		dialect: "postgres",
@@ -246,7 +246,7 @@ export const auth = entroAuth({
 Ρυθμίσεις της δευτερεύουσας αποθήκευσης (secondary storage), που χρησιμοποιείται για την αποθήκευση δεδομένων συνεδριών, εγγραφών επαλήθευσης και ορίων αιτημάτων.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	// ... other options
@@ -263,7 +263,7 @@ export const auth = entroAuth({
 Ρυθμίσεις επαλήθευσης email.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	emailVerification: {
 		sendVerificationEmail: async ({ user, url, token }) => {
@@ -287,7 +287,7 @@ export const auth = entroAuth({
 Ρυθμίσεις ελέγχου ταυτότητας με email και κωδικό πρόσβασης.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	emailAndPassword: {
 		enabled: true,
@@ -334,7 +334,7 @@ export const auth = entroAuth({
 Ρύθμιση των παρόχων σύνδεσης μέσω κοινωνικών δικτύων.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	socialProviders: {
 		google: {
@@ -380,8 +380,8 @@ export const auth = entroAuth({
 Λίστα με τα plugins του Entro Auth.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { emailOTP } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { emailOTP } from "entro-auth/plugins";
 
 export const auth = entroAuth({
 	plugins: [
@@ -399,7 +399,7 @@ export const auth = entroAuth({
 Επιλογές ρύθμισης για τους χρήστες.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	user: {
 		modelName: "users",
@@ -447,7 +447,7 @@ export const auth = entroAuth({
 Επιλογές ρύθμισης για τις συνεδρίες.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	session: {
 		modelName: "sessions",
@@ -487,7 +487,7 @@ export const auth = entroAuth({
 Επιλογές ρύθμισης για τους λογαριασμούς.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	account: {
 		modelName: "accounts",
@@ -542,11 +542,11 @@ export const auth = entroAuth({
 
 Το Entro Auth χωρίζει σε τμήματα (chunks) τα cookies λογαριασμού που είναι πολύ μεγάλα, αλλά οι browsers και τα proxies μπορεί να επιβάλλουν όρια στο συνολικό μέγεθος των cookies ή των headers. Προτιμήστε αποθήκευση λογαριασμών στη βάση δεδομένων για παρόχους που εκδίδουν μεγάλα JWT ή για ροές παραγωγής που χρειάζονται μόνιμη αποθήκευση tokens.
 
-Όταν αυτή η επιλογή είναι ενεργή, μπορείτε να διαβάσετε το αποκρυπτογραφημένο cookie λογαριασμού σε hooks ή middleware με τη συνάρτηση `getAccountCookie` από το `@entro314labs/entro-auth/cookies`:
+Όταν αυτή η επιλογή είναι ενεργή, μπορείτε να διαβάσετε το αποκρυπτογραφημένο cookie λογαριασμού σε hooks ή middleware με τη συνάρτηση `getAccountCookie` από το `entro-auth/cookies`:
 
 ```ts
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
-import { getAccountCookie } from "@entro314labs/entro-auth/cookies";
+import { createAuthMiddleware } from "entro-auth/api";
+import { getAccountCookie } from "entro-auth/cookies";
 
 const hook = createAuthMiddleware(async (ctx) => {
 	const account = await getAccountCookie(ctx);
@@ -569,7 +569,7 @@ const hook = createAuthMiddleware(async (ctx) => {
 Επιλογές ρύθμισης για τις επαληθεύσεις.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	secondaryStorage: {
 		// your Redis or KV implementation
@@ -601,7 +601,7 @@ export const auth = entroAuth({
 Ρυθμίσεις του ορίου αιτημάτων (rate limit).
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	rateLimit: {
 		enabled: true,
@@ -631,7 +631,7 @@ export const auth = entroAuth({
 Προχωρημένες επιλογές ρύθμισης.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	advanced: {
 		ipAddress: {
@@ -710,7 +710,7 @@ export const auth = entroAuth({
 * `validateSchema`: Συγκρίνει το σχήμα με τους πίνακες στους οποίους γράφει το Entro Auth πριν από το πρώτο αίτημα και αναφέρει κάθε διαφορά μαζί με τη διόρθωσή της. Δείτε την [τεκμηρίωση για τη βάση δεδομένων](/docs/concepts/database#schema-validation) για περισσότερες πληροφορίες. (προεπιλογή: `true` εκτός παραγωγής)
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	advanced: {
@@ -736,7 +736,7 @@ export const auth = entroAuth({
 <Tabs items={["Vercel", "Cloudflare Workers"]}>
   <Tab value="Vercel">
     ```ts
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { waitUntil } from "@vercel/functions";
 
     export const auth = entroAuth({
@@ -751,7 +751,7 @@ export const auth = entroAuth({
 
   <Tab value="Cloudflare Workers">
     ```ts
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { waitUntil } from "cloudflare:workers";
 
     export const auth = entroAuth({
@@ -770,7 +770,7 @@ export const auth = entroAuth({
 Ρυθμίσεις του logger του Entro Auth.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	logger: {
 		disabled: false,
@@ -801,7 +801,7 @@ export const auth = entroAuth({
 Παράδειγμα με προσαρμοσμένη καταγραφή:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	logger: {
 		level: "info",
@@ -823,7 +823,7 @@ export const auth = entroAuth({
 Hooks κύκλου ζωής της βάσης δεδομένων για τις βασικές λειτουργίες.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	databaseHooks: {
 		user: {
@@ -864,7 +864,7 @@ export const auth = entroAuth({
 Ρυθμίσεις χειρισμού σφαλμάτων του API.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	onAPIError: {
 		throw: true,
@@ -946,8 +946,8 @@ export const auth = entroAuth({
 Hooks κύκλου ζωής των αιτημάτων.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
 	hooks: {
@@ -970,7 +970,7 @@ export const auth = entroAuth({
 Απενεργοποίηση συγκεκριμένων paths ελέγχου ταυτότητας.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 export const auth = entroAuth({
 	disabledPaths: ["/sign-up/email", "/sign-in/email"],
 })

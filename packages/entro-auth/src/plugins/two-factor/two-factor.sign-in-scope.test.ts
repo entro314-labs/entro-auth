@@ -1,4 +1,4 @@
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

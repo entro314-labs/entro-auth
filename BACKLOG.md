@@ -8,12 +8,12 @@ Three packages upstream publishes from repositories of its own are part of this 
 
 | Here | From | Vendored at |
 |---|---|---|
-| `packages/call` (`@entro314labs/entro-auth-call`) | [better-auth/better-call](https://github.com/better-auth/better-call) | `v1.4.6`, `40896bdf0` |
-| `packages/fetch` (`@entro314labs/entro-auth-fetch`) | [better-auth/better-fetch](https://github.com/better-auth/better-fetch), `packages/better-fetch` | `v1.3.3`, `0782fdc4f` |
+| `packages/call` (`@entro-auth/call`) | [better-auth/better-call](https://github.com/better-auth/better-call) | `v1.4.6`, `40896bdf0` |
+| `packages/fetch` (`@entro-auth/fetch`) | [better-auth/better-fetch](https://github.com/better-auth/better-fetch), `packages/better-fetch` | `v1.3.3`, `0782fdc4f` |
 | `packages/core/src/utils/{base32,base64,binary,bytes,compare,ecdsa,hash,hex,hmac,ml-dsa,ml-kem,otp,password,password.node,random,rsa,type,webcrypto}.ts` | [better-auth/utils](https://github.com/better-auth/utils) | `v0.5.3`, `1cdf3b6da` |
 | `skills/agent-auth-{cli,mcp,connectors}` | [better-auth/agent-auth](https://github.com/better-auth/agent-auth), `skills/` | `e89bd038d` |
-| `packages/agent` (`@entro314labs/entro-auth-agent`) | better-auth/agent-auth, `packages/sdk` (`@auth/agent`) | `0.6.2`, `e89bd038d` |
-| `packages/agent-cli` (`@entro314labs/entro-auth-agent-cli`) | better-auth/agent-auth, `packages/cli` (`@auth/agent-cli`) | `0.6.2`, `e89bd038d` |
+| `packages/agent` (`@entro-auth/agent`) | better-auth/agent-auth, `packages/sdk` (`@auth/agent`) | `0.6.2`, `e89bd038d` |
+| `packages/agent-cli` (`@entro-auth/agent-cli`) | better-auth/agent-auth, `packages/cli` (`@auth/agent-cli`) | `0.6.2`, `e89bd038d` |
 
 **Reminder: check these repositories for new commits now and then, at least at every upstream sync, and cherry-pick what fixes something.** Upstream's monorepo sync does not bring them: they live elsewhere. To see what is new:
 
@@ -32,7 +32,7 @@ What differs from the vendored commit, so a pick may conflict there:
 - `core/src/utils/password.node.ts` encodes hex with `hex.encode` where upstream uses `Buffer`; same output, so `timingSafeEqual` compares the same bytes.
 - utils' tests: `otp.test.ts` builds its RFC 6238 vectors with a check, and the `rsa`, `ml-kem` and `ml-dsa` tests flip a byte as `x[0] = (x[0] ?? 0) ^ 1` (`noUncheckedIndexedAccess`).
 - utils' `rsa.ts`, `otp.ts`, `ml-kem.ts` and `ml-dsa.ts` carry JSDoc that upstream keeps in its README: runtime support, the RSA-OAEP size limit, PS384/PS512 salt lengths, the JWK `alg` and hash, authenticator apps and `algorithm`.
-- `core/src/utils/compare.ts` is `@internal` upstream but importable as `@entro314labs/entro-auth-core/utils/compare`, as every utils file is through the `./utils/*` export.
+- `core/src/utils/compare.ts` is `@internal` upstream but importable as `@entro-auth/core/utils/compare`, as every utils file is through the `./utils/*` export.
 - The agent SDK and CLI: the command is `entro-auth-agent`; no default directory (owner, 2026-12-03: none until `https://directory.auth.entro314.com` runs; upstream's `apps/directory` in better-auth/agent-auth is that service's source), so providers are found by URL; the `ai` command's directory prompt starts empty and passes `--directory-url`; protocol links go to `https://auth.entro314.com/docs/plugins/agent-auth`; `noUncheckedIndexedAccess` guards, a `FetchFn` type where upstream says `typeof globalThis.fetch` (Bun's `fetch` type has `preconnect`), `directoryUrl` typed `string | null`, no `delete` on the anonymous retry's headers, the CLI's storage encrypts without `Buffer` (same bytes, same base64url), zod 4 in the MCP server. Its tests: fixtures completed to the `ProviderConfig` type, two invalid `filterTools` calls marked `@ts-expect-error`. The client and the storages are factory functions (`createAgentAuthClient`, `createMemoryStorage`, `createKVStorage`, the CLI's `createFileStorage`) returning plain objects; `AgentAuthClient` is an interface, and the error class `AgentAuthSDKError` stays a class.
 - `fetch/src/index.ts` also exports the types `Auth` and `StringLiteralUnion`, which inferred client types name.
 - `call/src/openapi.ts` titles the document it generates "Entro Auth", where upstream writes "Better Auth".
@@ -42,7 +42,7 @@ What differs from the vendored commit, so a pick may conflict there:
   - Error classes: `APIError` (built by `makeErrorForHideStackFrame`), `EntroCallError`, `ValidationError` (call and fetch) and `EntroFetchError`. `new APIError(...)` is thrown all over this repository and the applications, core's `APIError` extends it, and errors keep `instanceof` and stack traces; core's own `EntroAuthError` is a class for the same reason.
   - What applications see (owner, 2026-12-03: change them to `unknown` in a release of its own): the generic defaults (`Body`, `Query`, `Params`, `Res` = `any`), `data` of a response, `ctx.body`/`ctx.query` of an endpoint without a schema, `EntroFetchError.error`, `MiddlewareResponse`, `returned`. Turning them into `unknown` is a breaking change for every plugin and application; it waits for the owner's decision.
 
-`scripts/entro-rename.mjs` maps the three names (`own`, `OWNED_PACKAGES`) in what upstream's monorepo still writes, so a sync brings `better-call` imports in as `@entro314labs/entro-auth-call`. Run on `upstream-base` on 2026-12-03, it left no import of the three packages and no better-call, better-fetch, utils or better-auth.com address in any of the 349 files that have one, except in CHANGELOGs, which are history, and the lockfile, which the sync regenerates. `upstream-renamed` was not regenerated with the new script: the next sync regenerates it anyway, and its "before" tree has to come from the new script too.
+`scripts/entro-rename.mjs` maps the three names (`own`, `OWNED_PACKAGES`) in what upstream's monorepo still writes, so a sync brings `better-call` imports in as `@entro-auth/call`. Run on `upstream-base` on 2026-12-03, it left no import of the three packages and no better-call, better-fetch, utils or better-auth.com address in any of the 349 files that have one, except in CHANGELOGs, which are history, and the lockfile, which the sync regenerates. `upstream-renamed` was not regenerated with the new script: the next sync regenerates it anyway, and its "before" tree has to come from the new script too.
 
 ## Upstream sync (2026-12-08)
 
@@ -159,7 +159,7 @@ What was the old name in the wrong place is changed: the title of the OpenAPI do
 
 Open, each for the owner:
 
-- **None of the hosts the code now names resolves**: `auth.entro314.com` (194 places), `mcp.`, `demo.`, `dash.` and `kv.auth.entro314.com`. The CLI's `mcp` and `login` commands, every error message's docs link and the site's sign-in button lead nowhere until the DNS and the services exist. `@entro314labs/entro-auth-infra`, which the infrastructure docs install, is not on npm.
+- **None of the hosts the code now names resolves**: `auth.entro314.com` (194 places), `mcp.`, `demo.`, `dash.` and `kv.auth.entro314.com`. The CLI's `mcp` and `login` commands, every error message's docs link and the site's sign-in button lead nowhere until the DNS and the services exist. `@entro-auth/infra`, which the infrastructure docs install, is not on npm.
 - **The repository is private**, so the issue, advisory, source and edit links, the changelog page (it reads this repository's releases, and there are none) and `npx skills add entro314-labs/entro-auth` work only for people with access.
 - **The legal pages** name Entro314 SINGLE MEMBER P.C., Greek law and the published address, and are otherwise upstream's text about hosted services that are not offered yet. No lawyer has read them.
 - **The sales pages** (`/pricing`, `/enterprise`, `/products`, the infrastructure docs) are kept as the owner plans a service. Their prices, plans and feature claims are upstream's. The enterprise form now writes from `labs@entro314.com`, which has to be a sender Resend accepts.
@@ -558,8 +558,8 @@ Unreleased until the next version is published; each has a changeset.
 
 - `verify-totp` answered a stale user and the token of the session it had just replaced when it finished a setup. Inherited from upstream.
 - The CLI could not be run with `pnpm dlx`: the rename had scoped the command's name. Commands are `entro-auth`, `entro-auth-cli` and `auth`.
-- New package `@entro314labs/entro-auth-cloudflare`: `perRequest` (one connection and auth instance per request; the module-level setup fails under parallel requests on Workers) and the `cloudflare()` plugin (the visitor's address from `CF-Connecting-IP`; without it every visitor shared one rate limit).
-- New package `@entro314labs/entro-auth-tanstack-start`: `authHandlers`, and `sessionToken` / `tokenStore`, which keep one JWT between the browser and the server instead of signing one per rendered page.
+- New package `@entro-auth/cloudflare`: `perRequest` (one connection and auth instance per request; the module-level setup fails under parallel requests on Workers) and the `cloudflare()` plugin (the visitor's address from `CF-Connecting-IP`; without it every visitor shared one rate limit).
+- New package `@entro-auth/tanstack-start`: `authHandlers`, and `sessionToken` / `tokenStore`, which keep one JWT between the browser and the server instead of signing one per rendered page.
 - Docs: the Cloudflare guide says what a request costs and how to keep page views off the database (cookie cache, the JWT header on `/get-session`, rate-limit rules, `enabled: true` with database storage) and how to give the schema generator a config of its own; the CapyDB page warns about module scope on Workers; the JWT page says a token outlives its session and user; the Iris page says the blocks show the server's messages.
 - A Greek locale (`el`), and `formatDevice` for the session names of the Iris handlers.
 

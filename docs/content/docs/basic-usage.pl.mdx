@@ -16,7 +16,7 @@ Możesz go też łatwo rozszerzyć wtyczkami, takimi jak: [nazwa użytkownika](/
 Aby włączyć uwierzytelnianie e-mailem i hasłem:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {    // [!code highlight]
@@ -55,7 +55,7 @@ const { data, error } = await authClient.signUp.email({
 Domyślnie użytkownicy są automatycznie logowani po udanej rejestracji. Aby to wyłączyć, ustaw `autoSignIn` na `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -122,7 +122,7 @@ const response = await auth.api.signInEmail({
 Entro Auth obsługuje wielu dostawców społecznościowych, m.in. Google, GitHub, Apple i Discord. Aby korzystać z dostawcy społecznościowego, skonfiguruj potrzebnych dostawców w opcji `socialProviders` obiektu `auth`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     socialProviders: { // [!code highlight]
@@ -412,8 +412,8 @@ Poniżej znajdziesz przykład dodania uwierzytelniania dwuskładnikowego za pomo
     Aby dodać wtyczkę, zaimportuj ją i przekaż do opcji `plugins` instancji auth. Na przykład uwierzytelnianie dwuskładnikowe dodasz takim kodem:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { twoFactor } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         //...rest of the options
@@ -434,13 +434,13 @@ Poniżej znajdziesz przykład dodania uwierzytelniania dwuskładnikowego za pomo
     Generowanie schematu:
 
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     Polecenie `migrate`:
 
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     <Callout>
@@ -454,8 +454,8 @@ Poniżej znajdziesz przykład dodania uwierzytelniania dwuskładnikowego za pomo
     Gdy serwer jest gotowy, dodaj wtyczkę do klienta. W tym celu zaimportuj wtyczkę i przekaż ją do opcji `plugins` klienta auth. Na przykład uwierzytelnianie dwuskładnikowe dodasz takim kodem:
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { twoFactorClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [ // [!code highlight]

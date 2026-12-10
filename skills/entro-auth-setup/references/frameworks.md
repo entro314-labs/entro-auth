@@ -10,23 +10,23 @@ Source: `docs/content/docs/integrations/next.mdx`.
 App Router, file `app/api/auth/[...all]/route.ts`:
 ```ts
 import { auth } from "@/lib/auth";
-import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+import { toNextJsHandler } from "entro-auth/next-js";
 
 export const { GET, POST } = toNextJsHandler(auth);
 ```
 
 Pages Router, file `pages/api/auth/[...all].ts`:
 ```ts
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "@/lib/auth";
 
 export const config = { api: { bodyParser: false } };
 export default toNodeHandler(auth.handler);
 ```
 
-- Client: `createAuthClient` from `@entro314labs/entro-auth/react`.
+- Client: `createAuthClient` from `entro-auth/react`.
 - Server components and actions: `await auth.api.getSession({ headers: await headers() })` with `headers` from `next/headers`.
-- Server actions that sign in or out: add `nextCookies()` from `@entro314labs/entro-auth/next-js` as the last plugin.
+- Server actions that sign in or out: add `nextCookies()` from `entro-auth/next-js` as the last plugin.
 - Server components cannot set cookies, so the cookie cache is refreshed only through a server action or route handler.
 - Route protection:
   - Next.js 16 uses `proxy.ts` with a `proxy` function, where a full check with `auth.api.getSession` works.
@@ -36,7 +36,7 @@ export default toNodeHandler(auth.handler);
 Cookie check in Next.js 16 (`proxy.ts`):
 ```ts
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 
 export async function proxy(request: NextRequest) {
   // Presence check only: a forged cookie passes. Check the session in the page as well.
@@ -72,12 +72,12 @@ export const Route = createFileRoute("/api/auth/$")({
 });
 ```
 
-- Server functions that set cookies: add `tanstackStartCookies()` as the last plugin. Import it from `@entro314labs/entro-auth/tanstack-start` (React) or `@entro314labs/entro-auth/tanstack-start/solid` (Solid).
+- Server functions that set cookies: add `tanstackStartCookies()` as the last plugin. Import it from `entro-auth/tanstack-start` (React) or `entro-auth/tanstack-start/solid` (Solid).
 - Protection:
   - Write a `createServerFn` that calls `auth.api.getSession({ headers: getRequestHeaders() })`, with `getRequestHeaders` from `@tanstack/react-start/server`.
   - Call it in `beforeLoad` and `throw redirect({ to: "/login" })` when it returns `null`.
   - A pathless layout route (`_protected.tsx`) covers several routes.
-- One auth instance per request (Cloudflare Workers): `authHandlers(withAuth)` from `@entro314labs/entro-auth-tanstack-start/server` gives the route handlers.
+- One auth instance per request (Cloudflare Workers): `authHandlers(withAuth)` from `@entro-auth/tanstack-start/server` gives the route handlers.
 
 ## SvelteKit
 Source: `docs/content/docs/integrations/svelte-kit.mdx`.
@@ -86,7 +86,7 @@ File `src/hooks.server.ts`, with SvelteKit 3 imports:
 ```ts
 import type { Handle } from "@sveltejs/kit";
 import { auth } from "#lib/auth.js";
-import { svelteKitHandler } from "@entro314labs/entro-auth/svelte-kit";
+import { svelteKitHandler } from "entro-auth/svelte-kit";
 import { building } from "$app/env";
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -102,7 +102,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 - On SvelteKit 2, import from `$lib/auth` and take `building` from `$app/environment`. For the CLI to resolve `$lib`, run `svelte-kit sync` first.
 - `svelteKitHandler` does not fill `event.locals`. The `getSession` call above does that. Declare `session` and `user` on `App.Locals` in `src/app.d.ts`.
 - Server actions that set cookies: add `sveltekitCookies(getRequestEvent)` as the last plugin, with `getRequestEvent` from `$app/server` (SvelteKit 2.20 or later).
-- Client: `createAuthClient` from `@entro314labs/entro-auth/svelte`.
+- Client: `createAuthClient` from `entro-auth/svelte`.
 
 ## Nuxt
 Source: `docs/content/docs/integrations/nuxt.mdx`.
@@ -116,7 +116,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-- Client: `createAuthClient` from `@entro314labs/entro-auth/vue`. In a page, `await authClient.useSession(useFetch)` loads the session during SSR with the incoming cookies.
+- Client: `createAuthClient` from `entro-auth/vue`. In a page, `await authClient.useSession(useFetch)` loads the session during SSR with the incoming cookies.
 - Pages: a route middleware (`app/middleware/auth.ts`) that reads `useSession(useFetch)` and does `return navigateTo("/login")`. The `return` is required.
 - Server routes: `await auth.api.getSession({ headers: event.headers })`, then `throw createError({ statusCode: 401 })` when it is `null`.
 - Other client calls during SSR do not forward cookies. Call them on the client, or build a request-scoped client with `useRequestHeaders(["cookie"])`.
@@ -145,7 +145,7 @@ Source: `docs/content/docs/integrations/express.mdx`. Node only, and the project
 
 ```ts
 import express from "express";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -159,7 +159,7 @@ app.use(express.json());
 app.listen(3005);
 ```
 
-- Session in routes: `await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`, with `fromNodeHeaders` from `@entro314labs/entro-auth/node`.
+- Session in routes: `await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`, with `fromNodeHeaders` from `entro-auth/node`.
 - Cross-origin frontend: the `cors` middleware with `credentials: true` and an explicit origin, plus the same origin in `trustedOrigins`.
 
 ## Expo
@@ -173,11 +173,11 @@ const handler = auth.handler;
 export { handler as GET, handler as POST };
 ```
 
-- Install `@entro314labs/entro-auth` and `@entro314labs/entro-auth-expo` in the server and in the app. In the app, also install `expo-secure-store` and `expo-network`. For social sign-in, add `expo-linking`, `expo-web-browser` and `expo-constants`.
+- Install `entro-auth` and `@entro-auth/expo` in the server and in the app. In the app, also install `expo-secure-store` and `expo-network`. For social sign-in, add `expo-linking`, `expo-web-browser` and `expo-constants`.
 - Server plugin and the app scheme:
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { expo } from "@entro314labs/entro-auth-expo";
+import { entroAuth } from "entro-auth";
+import { expo } from "@entro-auth/expo";
 
 export const auth = entroAuth({
   plugins: [expo()],
@@ -187,8 +187,8 @@ export const auth = entroAuth({
 ```
 - Client in the app:
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 
 export const authClient = createAuthClient({
@@ -220,14 +220,14 @@ export default {
 
 - **Node.js compatibility**: it is on by default from compatibility date `2026-08-04`. For an earlier date, add `"compatibility_flags": ["nodejs_compat"]` to `wrangler.jsonc`.
 - **Secret**: `npx wrangler secret put ENTRO_AUTH_SECRET`, with local values in `.dev.vars` or `.env`. From compatibility date `2025-04-01`, secrets appear in `process.env`. Before that, pass `secret: env.ENTRO_AUTH_SECRET` with `env` from `cloudflare:workers`.
-- **Client IP**: add `cloudflare()` from `@entro314labs/entro-auth-cloudflare`, so rate limiting reads `CF-Connecting-IP`. Without it, every visitor shares one bucket. Use it only behind Cloudflare.
+- **Client IP**: add `cloudflare()` from `@entro-auth/cloudflare`, so rate limiting reads `CF-Connecting-IP`. Without it, every visitor shares one bucket. Use it only behind Cloudflare.
 - **Database connections**: a module-scope instance on a socket client (`postgres`, a `pg` or `mysql2` pool, also through Hyperdrive) fails once two requests overlap. Use an HTTP driver at module scope, or one instance per request:
 ```ts
 import { createDb } from "@capydb/drizzle";
-import { entroAuth } from "@entro314labs/entro-auth/minimal";
-import type { CapydbDatabase } from "@entro314labs/entro-auth-capydb";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth/minimal";
+import type { CapydbDatabase } from "@entro-auth/capydb";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { cloudflare, perRequest } from "@entro-auth/cloudflare";
 import * as schema from "./auth-schema";
 
 export const build = (db: CapydbDatabase) =>

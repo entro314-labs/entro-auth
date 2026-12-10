@@ -1,1 +1,1 @@
-export * from "@entro314labs/entro-auth-drizzle-adapter";
+export * from "@entro-auth/drizzle-adapter";

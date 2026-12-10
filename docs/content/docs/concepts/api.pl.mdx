@@ -13,7 +13,7 @@ Każdy endpoint dodany do Entro Auth, czy to przez wtyczki, czy przez rdzeń, je
 Aby wywołać endpoint API na serwerze, zaimportuj swoją instancję `auth` i wywołaj endpoint przez obiekt `api`.
 
 ```ts title="server.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { headers } from "next/headers";
 
 export const auth = entroAuth({
@@ -53,7 +53,7 @@ await auth.api.verifyEmail({
 ```
 
 <Callout>
-  Endpointy API Entro Auth są zbudowane na `@entro314labs/entro-auth-call`: niewielkim frameworku webowym, który pozwala wywoływać endpointy REST API tak, jakby były zwykłymi funkcjami, a nam ułatwia wnioskowanie typów klienta z serwera.
+  Endpointy API Entro Auth są zbudowane na `@entro-auth/call`: niewielkim frameworku webowym, który pozwala wywoływać endpointy REST API tak, jakby były zwykłymi funkcjami, a nam ułatwia wnioskowanie typów klienta z serwera.
 </Callout>
 
 ### Pobieranie `headers` i obiektu `Response` \[#getting-headers-and-response-object]
@@ -128,11 +128,11 @@ Nadal możesz przekazać `headers`, na przykład aby przekazać dalej adres IP i
 
 ### Obsługa błędów \[#error-handling]
 
-Gdy wywołujesz endpoint API na serwerze, w razie niepowodzenia żądania rzuca on `APIError`. Sprawdzaj go przez `isAPIError` zamiast `instanceof APIError`: gdy aplikacja rozwiązuje więcej niż jedną kopię `@entro314labs/entro-auth-call`, `APIError` z jednej kopii nie przechodzi testu `instanceof` względem drugiej.
+Gdy wywołujesz endpoint API na serwerze, w razie niepowodzenia żądania rzuca on `APIError`. Sprawdzaj go przez `isAPIError` zamiast `instanceof APIError`: gdy aplikacja rozwiązuje więcej niż jedną kopię `@entro-auth/call`, `APIError` z jednej kopii nie przechodzi testu `instanceof` względem drugiej.
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 
 try {
     await auth.api.signInEmail({

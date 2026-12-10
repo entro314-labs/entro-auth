@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 export const ANONYMOUS_ERROR_CODES = defineErrorCodes({
 	INVALID_EMAIL_FORMAT: "Email was not generated in a valid format",

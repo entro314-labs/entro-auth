@@ -1,5 +1,5 @@
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import { decodeJwt } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";

@@ -1,4 +1,4 @@
-import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro-auth/fetch";
 import type { JWTPayload } from "jose";
 import type { AwaitableFunction } from "../types";
 import type { ProviderOptions } from "./index";

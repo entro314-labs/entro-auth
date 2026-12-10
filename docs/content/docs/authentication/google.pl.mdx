@@ -53,7 +53,7 @@ description: Konfiguracja i użycie dostawcy Google.
     Aby skonfigurować dostawcę, przekaż `clientId` i `clientSecret` do `socialProviders.google` w konfiguracji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         baseURL: process.env.ENTRO_AUTH_URL, // [!code highlight]
@@ -96,7 +96,7 @@ Aby zalogować się przez Google, użyj funkcji `signIn.social` udostępnianej p
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `google`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 const authClient = createAuthClient();
 
 const signIn = async () => {

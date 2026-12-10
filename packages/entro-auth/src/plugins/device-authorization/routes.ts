@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api/routes/session";
 import { generateRandomString } from "../../crypto";
@@ -318,7 +318,7 @@ export const deviceCode = <Grant extends DeviceAuthorizationGrant | undefined>(
 			body: requestSchema,
 			error: requestErrorSchema,
 			// The issues are typed in place. Inferred, they would be
-			// `StandardSchemaV1.Issue` of `@entro314labs/entro-auth-call`: this endpoint's type is
+			// `StandardSchemaV1.Issue` of `@entro-auth/call`: this endpoint's type is
 			// part of the type of an auth instance, and an application that
 			// exports its instance cannot name a member of that namespace.
 			onValidationError: ({

@@ -1,17 +1,17 @@
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+} from "@entro-auth/core/oauth2";
+import { createAuthClient } from "entro-auth/client";
 import {
 	applySetCookies,
 	parseCookies,
 	parseSetCookieHeader,
-} from "@entro314labs/entro-auth/cookies";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "entro-auth/cookies";
+import { generateRandomString } from "entro-auth/crypto";
+import { toNodeHandler } from "entro-auth/node";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, UnsecuredJWT } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

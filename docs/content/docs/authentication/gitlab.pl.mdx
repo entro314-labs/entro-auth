@@ -19,7 +19,7 @@ description: Konfiguracja i użycie dostawcy GitLab.
     Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -67,7 +67,7 @@ description: Konfiguracja i użycie dostawcy GitLab.
     * `provider`: dostawca, którego chcesz użyć. Ustaw go na `gitlab`.
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {

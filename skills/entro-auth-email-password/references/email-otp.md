@@ -8,8 +8,8 @@ The plugin sends a short numeric code instead of a link. It can sign users in wi
 
 1. Server:
    ```ts
-   import { entroAuth } from "@entro314labs/entro-auth";
-   import { emailOTP } from "@entro314labs/entro-auth/plugins";
+   import { entroAuth } from "entro-auth";
+   import { emailOTP } from "entro-auth/plugins";
    import { sendEmail } from "./email";
 
    export const auth = entroAuth({
@@ -25,8 +25,8 @@ The plugin sends a short numeric code instead of a link. It can sign users in wi
    ```
 2. Client:
    ```ts
-   import { createAuthClient } from "@entro314labs/entro-auth/client";
-   import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
+   import { createAuthClient } from "entro-auth/client";
+   import { emailOTPClient } from "entro-auth/client/plugins";
 
    export const authClient = createAuthClient({ plugins: [emailOTPClient()] });
    ```

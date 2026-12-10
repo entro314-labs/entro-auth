@@ -13,8 +13,8 @@ Wtyczka numeru telefonu rozszerza system uwierzytelniania o logowanie i rejestra
     ### Dodaj wtyczkę do serwera \[#add-plugin-to-the-server]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { phoneNumber } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { phoneNumber } from "entro-auth/plugins" // [!code highlight]
 
     const auth = entroAuth({
         plugins: [ 
@@ -36,13 +36,13 @@ Wtyczka numeru telefonu rozszerza system uwierzytelniania o logowanie i rejestra
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -54,8 +54,8 @@ Wtyczka numeru telefonu rozszerza system uwierzytelniania o logowanie i rejestra
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { phoneNumberClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { phoneNumberClient } from "entro-auth/client/plugins" // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [
@@ -145,8 +145,8 @@ i odpowiednią ochronę przed nadużyciami.
 Aby pozwolić użytkownikom rejestrować się numerem telefonu, przekaż opcję `signUpOnVerification` w konfiguracji wtyczki. Wymaga ona przekazania funkcji `getTempEmail`, która generuje tymczasowy adres e-mail dla użytkownika.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -324,8 +324,8 @@ Czas w sekundach, po którym kod OTP wygasa. Domyślnie `300` sekund.
 Funkcja wywoływana po weryfikacji numeru telefonu. Jako pierwszy argument przyjmuje numer telefonu i obiekt użytkownika, a jako drugi obiekt żądania.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -356,8 +356,8 @@ Własna funkcja weryfikująca kod OTP. Gdy ją podasz, zostanie użyta zamiast d
 Funkcja sprawdza kody przy weryfikacji numeru telefonu, w [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server) i przy [resetowaniu hasła](#request-password-reset). Jeśli `sendPasswordResetOTP` wysyła kod wygenerowany przez Entro Auth, a nie kod od twojego dostawcy, `verifyOTP` musi akceptować także ten kod.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

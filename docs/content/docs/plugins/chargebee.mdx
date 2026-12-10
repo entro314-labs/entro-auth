@@ -5,7 +5,7 @@ description: Chargebee plugin for Entro Auth to manage subscriptions and payment
 ---
 
 <Callout type="warn">
-  `@chargebee/better-auth` is a third-party package built for Better Auth, and it names `better-auth` as a peer dependency. Entro Auth has not tested it, and it may not install against `@entro314labs/entro-auth`.
+  `@chargebee/better-auth` is a third-party package built for Better Auth, and it names `better-auth` as a peer dependency. Entro Auth has not tested it, and it may not install against `entro-auth`.
 </Callout>
 
 The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscription management and billing functionality with Entro Auth. Since payment and authentication are often tightly coupled, this plugin simplifies the integration of Chargebee into your application, handling customer creation, subscription management, and webhook processing.
@@ -64,7 +64,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
     import { chargebee } from "@chargebee/better-auth"
     import Chargebee from "chargebee"
 
@@ -91,7 +91,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     import { chargebeeClient } from "@chargebee/better-auth/client"
 
     export const authClient = createAuthClient({
@@ -113,13 +113,13 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -1093,8 +1093,8 @@ If you see errors like `no such column: "chargebee_customer_id"` or `no such col
 
 **Solution:**
 
-1. Run `npx @entro314labs/entro-auth-cli@latest generate` to regenerate your schema with the Chargebee plugin fields.
-2. Run `npx @entro314labs/entro-auth-cli@latest migrate` to apply the migration to your database, or use your ORM's migration tool.
+1. Run `npx @entro-auth/cli@latest generate` to regenerate your schema with the Chargebee plugin fields.
+2. Run `npx @entro-auth/cli@latest migrate` to apply the migration to your database, or use your ORM's migration tool.
 3. If manually migrating from another adapter, ensure your column names match your database adapter's conventions.
 4. Refer to the [Database documentation](/docs/concepts/database) for field name mapping specific to your adapter (Drizzle, Kysely, etc.).
 

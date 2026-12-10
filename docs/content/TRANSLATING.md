@@ -40,7 +40,7 @@ enough.
   Comments inside code blocks also stay in English, so the code matches the English page and the packages.
 * API names: `entroAuth()`, `authClient.signIn.email()`, plugin functions (`twoFactor()`, `organization()`),
   option keys (`emailAndPassword`, `trustedOrigins`), types, endpoint paths (`/api/auth/sign-in/email`), hook names.
-* Package names and CLI commands: `@entro314labs/entro-auth`, `npx @entro314labs/entro-auth-cli@latest migrate`.
+* Package names and CLI commands: `entro-auth`, `npx @entro-auth/cli@latest migrate`.
 * Error codes (`INVALID_EMAIL_OR_PASSWORD`), HTTP methods and status codes, environment variable names
   (`ENTRO_AUTH_SECRET`).
 * Product and brand names: Entro Auth, Entro Auth Infrastructure, Iris UI, OpsisID, CapyDB, Drizzle, Prisma, Next.js,

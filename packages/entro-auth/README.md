@@ -4,8 +4,8 @@
 
   <p><b>Auth for people and agents.</b></p>
 
-  [![npm](https://img.shields.io/npm/dm/@entro314labs/entro-auth?style=flat&colorA=000000&colorB=000000)](https://npm.chart.dev/@entro314labs/entro-auth?primary=neutral&gray=neutral&theme=dark)
-  [![npm version](https://img.shields.io/npm/v/@entro314labs/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/@entro314labs/entro-auth)
+  [![npm](https://img.shields.io/npm/dm/entro-auth?style=flat&colorA=000000&colorB=000000)](https://npm.chart.dev/entro-auth?primary=neutral&gray=neutral&theme=dark)
+  [![npm version](https://img.shields.io/npm/v/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/entro-auth)
 
   <p>
     <a href="https://auth.entro314.com">Website</a>
@@ -36,7 +36,7 @@ It's built to be safe when you change nothing. A password reset signs out every 
 Node.js 24.7 or later, Bun, Deno or Cloudflare Workers.
 
 ```bash
-npm install @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+npm install entro-auth @entro-auth/passkey
 ```
 
 Set a secret of at least 32 characters (`openssl rand -base64 32`) and the base URL of your app:
@@ -51,8 +51,8 @@ Create the auth instance. This one uses the SQLite module built into Node.js:
 ```ts
 // lib/auth.ts
 import { DatabaseSync } from "node:sqlite";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { passkey } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { passkey } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
   database: new DatabaseSync("database.sqlite"),
@@ -64,14 +64,14 @@ export const auth = entroAuth({
 Create the tables:
 
 ```bash
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 Mount the handler. Next.js App Router shown; the [installation guide](https://auth.entro314.com/docs/installation) covers the other frameworks:
 
 ```ts
 // app/api/auth/[...all]/route.ts
-import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+import { toNextJsHandler } from "entro-auth/next-js";
 import { auth } from "@/lib/auth";
 
 export const { POST, GET } = toNextJsHandler(auth);
@@ -81,8 +81,8 @@ Create the client:
 
 ```ts
 // lib/auth-client.ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
+import { createAuthClient } from "entro-auth/react";
+import { passkeyClient } from "@entro-auth/passkey/client";
 
 export const authClient = createAuthClient({
   plugins: [passkeyClient()],

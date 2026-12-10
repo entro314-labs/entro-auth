@@ -38,7 +38,7 @@ better-sqlite3
 Στη συνέχεια, δημιουργήστε το instance του Entro Auth στο αρχείο `server/utils/auth.ts`.
 
 ```ts title="server/utils/auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
 export default entroAuth({
@@ -52,7 +52,7 @@ export default entroAuth({
 Χρησιμοποιήστε το CLI του Entro Auth για να δημιουργήσετε τους πίνακες που χρειάζεται το Entro Auth:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate --config server/utils/auth.ts
+npx @entro-auth/cli@latest migrate --config server/utils/auth.ts
 ```
 
 <Callout>

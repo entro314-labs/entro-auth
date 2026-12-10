@@ -1,10 +1,7 @@
 import { exec } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type {
-	AgentAuthClient,
-	ProviderConfig,
-} from "@entro314labs/entro-auth-agent";
-import { createAgentAuthClient } from "@entro314labs/entro-auth-agent";
+import type { AgentAuthClient, ProviderConfig } from "@entro-auth/agent";
+import { createAgentAuthClient } from "@entro-auth/agent";
 import * as z from "zod";
 import { createFileStorage } from "./storage.js";
 

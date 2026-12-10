@@ -227,14 +227,11 @@ describe("initAction", () => {
 			});
 
 			// Assertions
-			expect(mockHasDependency).toHaveBeenCalledWith(
-				packageJson,
-				"@entro314labs/entro-auth",
-			);
+			expect(mockHasDependency).toHaveBeenCalledWith(packageJson, "entro-auth");
 			expect(mockInstallDependencies).toHaveBeenCalledWith(
 				expect.objectContaining({
 					cwd: path.resolve(tmp),
-					dependencies: expect.arrayContaining(["@entro314labs/entro-auth"]),
+					dependencies: expect.arrayContaining(["entro-auth"]),
 				}),
 			);
 
@@ -595,7 +592,7 @@ describe("initAction", () => {
 				"utf-8",
 			);
 			expect(handler).toContain(
-				'import { toNodeHandler } from "@entro314labs/entro-auth/node"',
+				'import { toNodeHandler } from "entro-auth/node"',
 			);
 			expect(handler).toContain(
 				"export const config = { api: { bodyParser: false } }",
@@ -1319,7 +1316,7 @@ describe("initAction", () => {
 			await initAction({ cwd: tmp });
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npx @entro314labs/entro-auth-cli migrate --yes",
+				"npx @entro-auth/cli migrate --yes",
 				{ cwd: tmp },
 				expect.any(Function),
 			);

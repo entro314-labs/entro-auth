@@ -15,8 +15,8 @@ description: Το plugin Anonymous για το Entro Auth.
     Για να ενεργοποιήσετε τον ανώνυμο έλεγχο ταυτότητας, προσθέστε το plugin anonymous στις ρυθμίσεις ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { anonymous } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { anonymous } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ description: Το plugin Anonymous για το Entro Auth.
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ description: Το plugin Anonymous για το Entro Auth.
     Στη συνέχεια, προσθέστε το plugin anonymous του client στο instance του client ελέγχου ταυτότητας.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { anonymousClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { anonymousClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -95,8 +95,8 @@ description: Το plugin Anonymous για το Entro Auth.
 Για να γίνει αυτό, πρέπει πρώτα να δώσετε στο plugin το callback `onLinkAccount`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -143,8 +143,8 @@ const user = await authClient.signIn.email({
 Το όνομα τομέα (domain) που χρησιμοποιείται για τη δημιουργία διεύθυνσης email για ανώνυμους χρήστες. Αν δεν οριστεί, χρησιμοποιείται η προεπιλεγμένη μορφή `{id}@anonymous.placeholder.invalid`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -160,8 +160,8 @@ export const auth = entroAuth({
 Μια προσαρμοσμένη συνάρτηση που δημιουργεί διευθύνσεις email για ανώνυμους χρήστες. Σας επιτρέπει να ορίσετε τη δική σας μορφή email. Η συνάρτηση μπορεί να είναι σύγχρονη ή ασύγχρονη.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { anonymous } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { anonymous } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

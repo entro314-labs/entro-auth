@@ -2,11 +2,8 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import type {
-	EntroFetch,
-	EntroFetchPlugin,
-} from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import type { EntroFetch, EntroFetchPlugin } from "@entro-auth/fetch";
 import { getBaseURL } from "../../utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import type { oauthPopup } from ".";

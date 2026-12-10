@@ -1,10 +1,7 @@
-import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
-import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
-import type {
-	EntroFetchError,
-	EntroFetchResponse,
-} from "@entro314labs/entro-auth-fetch";
+import type { EntroAuthClientOptions } from "@entro-auth/core";
+import type { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
+import type { EntroFetchError, EntroFetchResponse } from "@entro-auth/fetch";
 import type { Accessor } from "solid-js";
 import type { PrettifyDeep, UnionToIntersection } from "../../types/helper";
 import { getClientConfig } from "../config";
@@ -116,7 +113,7 @@ export function createAuthClient<Option extends EntroAuthClientOptions>(
 	return proxy as SolidAuthClient<Option>;
 }
 
-export type * from "@entro314labs/entro-auth-fetch";
+export type * from "@entro-auth/fetch";
 export type * from "nanostores";
 export type * from "../../types/helper";
 export type { UnionToIntersection } from "../../types/helper";

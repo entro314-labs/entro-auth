@@ -1,15 +1,9 @@
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
-import type { Session } from "@entro314labs/entro-auth-core/db";
-import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
-import { whereOperators } from "@entro314labs/entro-auth-core/db/adapter";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { runWithTransaction } from "@entro-auth/core/context";
+import type { Session } from "@entro-auth/core/db";
+import type { Where } from "@entro-auth/core/db/adapter";
+import { whereOperators } from "@entro-auth/core/db/adapter";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import {
 	getAuthoritativeSessionFromCtx,

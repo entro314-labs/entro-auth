@@ -1,5 +1,5 @@
 import { createKv } from "@capydb/kv";
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import type { SecondaryStorage } from "@entro-auth/core/db";
 import type { Redis } from "@upstash/redis";
 
 export interface CapydbKvStorageConfig {
@@ -22,7 +22,7 @@ export interface CapydbKvStorageConfig {
  *
  * @example
  * ```ts
- * import { capydbKvStorage } from "@entro314labs/entro-auth-capydb/kv";
+ * import { capydbKvStorage } from "@entro-auth/capydb/kv";
  *
  * export const auth = entroAuth({
  *   secondaryStorage: capydbKvStorage(),

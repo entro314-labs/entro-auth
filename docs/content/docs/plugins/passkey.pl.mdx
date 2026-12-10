@@ -15,7 +15,7 @@ Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simple
     ### Zainstaluj wtyczkę \[#install-the-plugin]
 
     ```package-install
-    npm install @entro314labs/entro-auth-passkey
+    npm install @entro-auth/passkey
     ```
   </Step>
 
@@ -25,8 +25,8 @@ Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simple
     Aby dodać wtyczkę passkey do konfiguracji auth, zaimportuj ją i przekaż do opcji `plugins` instancji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { passkey } from "@entro314labs/entro-auth-passkey" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { passkey } from "@entro-auth/passkey" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [ 
@@ -44,13 +44,13 @@ Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simple
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -62,8 +62,8 @@ Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simple
     ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { passkeyClient } from "@entro314labs/entro-auth-passkey/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { passkeyClient } from "@entro-auth/passkey/client" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -79,8 +79,8 @@ Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simple
 Wtyczkę passkey możesz dostosować tak, aby obsługiwała onboarding zaczynający się od klucza dostępu lub rozszerzenia WebAuthn.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { passkey } from "@entro314labs/entro-auth-passkey"
+import { entroAuth } from "entro-auth"
+import { passkey } from "@entro-auth/passkey"
 
 export const auth = entroAuth({
   plugins: [
@@ -230,7 +230,7 @@ await authClient.signIn.passkey({
 `addPasskey`, `signIn.passkey` i `verifySecondFactor` zwracają `error`, gdy okno przeglądarki zamyka się bez odpowiedzi, także wtedy, gdy nic się nie powiodło. `getPasskeyCeremonyEnd` odczytuje, który to był przypadek:
 
 ```ts
-import { getPasskeyCeremonyEnd } from "@entro314labs/entro-auth-passkey/client";
+import { getPasskeyCeremonyEnd } from "@entro-auth/passkey/client";
 
 const { error } = await authClient.passkey.addPasskey();
 const ended = getPasskeyCeremonyEnd(error);
@@ -285,7 +285,7 @@ Każdy wiersz klucza dostępu ma `aaguid`, identyfikator *modelu* uwierzytelniac
 Wtyczka zawiera małą, orientacyjną tabelę najpopularniejszych uwierzytelniaczy:
 
 ```ts title="passkey-list.tsx"
-import { getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+import { getAuthenticatorName } from "@entro-auth/passkey";
 
 const passkeys = await authClient.passkey.listUserPasskeys();
 
@@ -299,7 +299,7 @@ Wbudowana lista jest celowo mała i nie jest wiarygodnym źródłem. Brakuje w n
 * [passkeydeveloper/passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids)
 
 ```ts title="passkey-list.tsx"
-import { commonAuthenticatorNames } from "@entro314labs/entro-auth-passkey";
+import { commonAuthenticatorNames } from "@entro-auth/passkey";
 
 const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
 ```
@@ -307,8 +307,8 @@ const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
 Aby ustawić domyślną etykietę na serwerze w chwili rejestracji, zwróć `name` z `registration.afterVerification`. AAGUID jest dostępny w `verification.registrationInfo.aaguid`, a nazwa podana przez klienta zawsze ma pierwszeństwo:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { passkey, getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { passkey, getAuthenticatorName } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
     plugins: [
@@ -364,9 +364,9 @@ Klucz dostępu może być drugim krokiem po haśle: kluczem bezpieczeństwa albo
 Włącz go obok [wtyczki uwierzytelniania dwuskładnikowego](/docs/plugins/2fa):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
-import { passkey } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
+import { passkey } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
     plugins: [
@@ -662,7 +662,7 @@ Aplikacja na Androida nie ma originu webowego. Android identyfikuje ją po certy
 Dodaj origin aplikacji do listy `origin` wtyczki, obok originu samej strony:
 
 ```ts title="auth.ts"
-import { androidPasskeyOrigin, passkey } from "@entro314labs/entro-auth-passkey";
+import { androidPasskeyOrigin, passkey } from "@entro-auth/passkey";
 
 passkey({
   rpID: "example.com",
@@ -676,7 +676,7 @@ passkey({
 Udostępnij też deklarację Digital Asset Links pod `/.well-known/assetlinks.json` na hoście wskazanym przez `rpID`:
 
 ```ts title="app/.well-known/assetlinks.json/route.ts"
-import { androidAssetLinks } from "@entro314labs/entro-auth-passkey";
+import { androidAssetLinks } from "@entro-auth/passkey";
 
 export function GET() {
   return Response.json(
@@ -697,12 +697,12 @@ Aplikacja natywna nie ma `navigator.credentials`, więc `passkeyClient()` w domy
 Z Expo i [`react-native-passkeys`](https://github.com/peterferguson/react-native-passkeys):
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import {
   passkeyCeremonyEnded,
   passkeyClient,
-} from "@entro314labs/entro-auth-passkey/client";
+} from "@entro-auth/passkey/client";
 import * as SecureStore from "expo-secure-store";
 import * as Passkeys from "react-native-passkeys";
 

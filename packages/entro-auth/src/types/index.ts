@@ -12,8 +12,8 @@ export type {
 	ValidateUserInfoResult,
 	ValidateUserInfoSource,
 	ValidateUserInfoSSOInfo,
-} from "@entro314labs/entro-auth-core";
-export type * from "@entro314labs/entro-auth-core/social-providers";
+} from "@entro-auth/core";
+export type * from "@entro-auth/core/social-providers";
 export * from "../client/types";
 export type * from "./adapter";
 export * from "./api";

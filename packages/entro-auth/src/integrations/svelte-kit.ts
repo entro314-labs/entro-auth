@@ -1,4 +1,4 @@
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import { createAuthMiddleware } from "@entro-auth/core/api";
 import type { RequestEvent } from "@sveltejs/kit";
 import { parseSetCookieHeader, toCookieOptions } from "../cookies";
 import type { EntroAuthOptions, EntroAuthPlugin } from "../types";

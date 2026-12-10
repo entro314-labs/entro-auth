@@ -1,9 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { Where } from "@entro-auth/core/db/adapter";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { generateRandomString } from "../../crypto/random";
 import type { User } from "../../types";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";

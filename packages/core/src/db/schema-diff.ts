@@ -125,11 +125,11 @@ export function diffSchema(
 }
 
 const applyHint: Record<SchemaSource, string> = {
-	database: "Run `npx @entro314labs/entro-auth-cli migrate` to add it.",
+	database: "Run `npx @entro-auth/cli migrate` to add it.",
 	drizzle:
-		"Run `npx @entro314labs/entro-auth-cli generate` to refresh the Drizzle schema, then apply it with your migration tool.",
+		"Run `npx @entro-auth/cli generate` to refresh the Drizzle schema, then apply it with your migration tool.",
 	prisma:
-		"Run `npx @entro314labs/entro-auth-cli generate` to refresh the Prisma schema, then run `prisma migrate`.",
+		"Run `npx @entro-auth/cli generate` to refresh the Prisma schema, then run `prisma migrate`.",
 };
 
 const relaxHint: Record<SchemaSource, string> = {
@@ -180,7 +180,7 @@ const repairHint: Record<SchemaSource, string> = {
 const migrationHint: Record<SchemaSource, string> = {
 	...applyHint,
 	database:
-		"Run `npx @entro314labs/entro-auth-cli migrate` to add the missing tables and columns.",
+		"Run `npx @entro-auth/cli migrate` to add the missing tables and columns.",
 };
 
 function formatSchemaMismatch(

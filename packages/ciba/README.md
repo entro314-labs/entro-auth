@@ -1,13 +1,13 @@
-# @entro314labs/entro-auth-ciba
+# @entro-auth/ciba
 
 Client-Initiated Backchannel Authentication (CIBA) for Entro Auth. A client names a user, your server sends that user a link, the user approves on their own device, and the client collects tokens. The client never redirects the user and never sees their credentials. Use it for an agent or backend job that needs a person's approval, a support tool, or a terminal that should not collect credentials.
 
-The plugin extends [`@entro314labs/entro-auth-oauth-provider`](https://auth.entro314.com/docs/plugins/oauth-provider) and requires `oauthProvider()` and `jwt()`. It supports the poll and ping delivery modes.
+The plugin extends [`@entro-auth/oauth-provider`](https://auth.entro314.com/docs/plugins/oauth-provider) and requires `oauthProvider()` and `jwt()`. It supports the poll and ping delivery modes.
 
 ## Install
 
 ```bash
-npm install @entro314labs/entro-auth @entro314labs/entro-auth-oauth-provider @entro314labs/entro-auth-ciba
+npm install entro-auth @entro-auth/oauth-provider @entro-auth/ciba
 ```
 
 ## Example
@@ -16,10 +16,10 @@ Add `ciba()` after `oauthProvider()` and `jwt()`. `sendNotification` sends the u
 
 ```ts
 // auth.ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { ciba } from "@entro314labs/entro-auth-ciba";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { ciba } from "@entro-auth/ciba";
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -46,7 +46,7 @@ export const auth = entroAuth({
 });
 ```
 
-The plugin adds a `cibaRequest` model. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `generate` and apply the schema with your ORM.
+The plugin adds a `cibaRequest` model. Run `npx @entro-auth/cli@latest migrate`, or `generate` and apply the schema with your ORM.
 
 ## Documentation
 

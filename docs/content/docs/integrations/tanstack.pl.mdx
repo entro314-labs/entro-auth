@@ -53,8 +53,8 @@ export const Route = createFileRoute('/api/auth/$')({
 <Tabs items={["React", "Solid"]}>
   <Tab value="React">
     ```ts title="src/lib/auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start";
+    import { entroAuth } from "entro-auth";
+    import { tanstackStartCookies } from "entro-auth/tanstack-start";
 
     export const auth = entroAuth({
         //...your config
@@ -79,8 +79,8 @@ export const Route = createFileRoute('/api/auth/$')({
 
   <Tab value="Solid">
     ```ts title="src/lib/auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start/solid";
+    import { entroAuth } from "entro-auth";
+    import { tanstackStartCookies } from "entro-auth/tanstack-start/solid";
 
     export const auth = entroAuth({
         //...your config
@@ -228,10 +228,10 @@ export const createPost = createServerFn({ method: "POST" })
 
 ## Pakiet integracyjny \[#the-integration-package]
 
-`@entro314labs/entro-auth-tanstack-start` dodaje do powyższego dwie rzeczy: handlery trasy auth dla serwera, który tworzy instancję auth dla każdego żądania, oraz token sesji do wywoływania innego API, zarówno podczas renderowania strony na serwerze, jak i w przeglądarce.
+`@entro-auth/tanstack-start` dodaje do powyższego dwie rzeczy: handlery trasy auth dla serwera, który tworzy instancję auth dla każdego żądania, oraz token sesji do wywoływania innego API, zarówno podczas renderowania strony na serwerze, jak i w przeglądarce.
 
 ```package-install
-@entro314labs/entro-auth-tanstack-start
+@entro-auth/tanstack-start
 ```
 
 Oba przyjmują funkcję `withAuth`, która wykonuje pracę z instancją auth. Przy jednej instancji dla całego serwera jest to `(run) => run(auth)`. W Cloudflare Workers jest to wartość zwracana przez [`perRequest`](/docs/guides/cloudflare#database-connections).
@@ -239,7 +239,7 @@ Oba przyjmują funkcję `withAuth`, która wykonuje pracę z instancją auth. Pr
 ### Trasa auth \[#the-auth-route]
 
 ```ts title="src/routes/api/auth/$.ts"
-import { authHandlers } from "@entro314labs/entro-auth-tanstack-start/server";
+import { authHandlers } from "@entro-auth/tanstack-start/server";
 import { createFileRoute } from "@tanstack/react-router";
 import { withAuth } from "@/lib/auth";
 
@@ -255,8 +255,8 @@ Gdy twoje dane pochodzą z osobnej usługi, ta usługa nie widzi pliku cookie se
 `tokenStore` pyta `/token` raz w przeglądarce i przechowuje odpowiedź, w pamięci i w pliku cookie, aż do chwili tuż przed jej wygaśnięciem. `sessionToken` odczytuje token z tego pliku cookie podczas renderowania strony i podpisuje nowy tylko wtedy, gdy żądanie go nie zawiera. Odwiedzający bez pliku cookie sesji nie generuje kosztów po żadnej stronie.
 
 ```ts title="src/lib/session-token.ts"
-import { tokenStore } from "@entro314labs/entro-auth-tanstack-start/client";
-import { sessionToken } from "@entro314labs/entro-auth-tanstack-start/server";
+import { tokenStore } from "@entro-auth/tanstack-start/client";
+import { sessionToken } from "@entro-auth/tanstack-start/server";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { withAuth } from "@/lib/auth";
 import { authClient } from "@/lib/auth-client";

@@ -8,7 +8,7 @@
  * verifyAudience location model, and startup URL validation.
  */
 
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, importJWK, SignJWT } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { agentAuth as _agentAuth } from "../index";

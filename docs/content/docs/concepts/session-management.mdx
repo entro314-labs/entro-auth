@@ -27,7 +27,7 @@ The session expires after 7 days by default. But whenever the session is used an
 You can change both the `expiresIn` and `updateAge` values by passing the `session` object to the `auth` configuration.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -43,7 +43,7 @@ export const auth = entroAuth({
 You can disable session refresh so that the session is not updated regardless of the `updateAge` option.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -60,7 +60,7 @@ By default, `GET /get-session` performs database writes to refresh the session. 
 When enabled, GET becomes read-only and returns `needsRefresh: true` when refresh is needed. The client automatically calls POST to perform the refresh.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -76,7 +76,7 @@ Some endpoints in Entro Auth require the session to be **fresh**. A session is c
 You can customize the `freshAge` value by passing a `session` object in the `auth` configuration:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -89,7 +89,7 @@ export const auth = entroAuth({
 To **disable the freshness check**, set `freshAge` to `0`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -264,7 +264,7 @@ When cookie caching is enabled, the server can check session validity from the c
 To turn on cookie caching, just set `session.cookieCache` in your auth config:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -325,8 +325,8 @@ export const auth = entroAuth({
 If you want the `session_data` cookie to be verifiable with the JWT plugin's JWKS endpoint instead of a shared secret, enable the JWT plugin and opt into JWKS-backed signing explicitly:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { jwt } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { jwt } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [jwt({
@@ -369,7 +369,7 @@ await auth.api.getSession({
 By default, if you provide a [secondary storage](/docs/concepts/database#secondary-storage) in your auth configuration, the session will be stored in the secondary storage.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -388,7 +388,7 @@ Set `storeSessionInDatabase: true` to store sessions in both the database and se
 Session token lookups check secondary storage first, then fall back to the database for missing entries unless `preserveSessionInDatabase` is enabled.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -406,7 +406,7 @@ the session row will be kept in the database instead of deleted. The preserved r
 This is useful if you want to keep track of the sessions that have been revoked.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -425,7 +425,7 @@ Entro Auth supports stateless session management without any database. This mean
 If you don't pass a database configuration, Entro Auth will automatically enable stateless mode.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     // No database configuration
@@ -441,7 +441,7 @@ export const auth = entroAuth({
 To manually enable stateless mode, you need to configure `cookieCache` and `account` with the following options:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -478,7 +478,7 @@ The `refreshCache` option controls automatic cookie refresh **before expiry** wi
 * **`object`**: Custom refresh configuration with `updateAge` property.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -498,8 +498,8 @@ export const auth = entroAuth({
 The cookie cache carries the session and the user. `claims` adds what you derive from them, such as the person's role in their active organization, so code that runs before your routes can decide without a database:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt, organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt, organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     session: {
@@ -528,7 +528,7 @@ export const auth = entroAuth({
 Read them with `getCookieCache`, which makes no request and no query. With the `jwt` strategy and `jwt({ sessionCookieCache: true })` it needs only your public keys; with `compact` or `jwe` it needs the secret.
 
 ```ts title="proxy.ts"
-import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+import { getCookieCache } from "entro-auth/cookies";
 
 const cached = await getCookieCache(request, {
     strategy: "jwt",
@@ -551,7 +551,7 @@ The claims are computed each time the cache is written: at sign in, when the ses
 One of the biggest drawbacks of stateless sessions is that you can't invalidate session easily. To solve this with entro auth, if you would like to invalidate all sessions, you can change the version of the cookie cache and re-deploy your application.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -571,7 +571,7 @@ export const auth = entroAuth({
 You can combine stateless sessions with secondary storage (Redis, etc.) for the best of both worlds:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { redis } from "./redis"
 
 export const auth = entroAuth({
@@ -601,7 +601,7 @@ This setup:
 When you call `getSession` or `useSession`, the session data is returned as a `user` and `session` object. You can customize this response using the `customSession` plugin.
 
 ```ts title="auth.ts"
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -625,7 +625,7 @@ This will add `roles` and `user.newField` to the session response.
 **Infer on the Client**
 
 ```ts title="auth-client.ts"
-import { customSessionClient } from "@entro314labs/entro-auth/client/plugins";
+import { customSessionClient } from "entro-auth/client/plugins";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 const authClient = createAuthClient({
@@ -645,7 +645,7 @@ const { data: sessionData } = await authClient.getSession();
 However, as a workaround, you can pull up your auth options and pass it to the plugin to infer the fields.
 
 ```ts
-import { entroAuth, EntroAuthOptions } from "@entro314labs/entro-auth";
+import { entroAuth, EntroAuthOptions } from "entro-auth";
 
 const options = {
   //...config options
@@ -680,8 +680,8 @@ You can mutate the response of this endpoint by passing the `shouldMutateListDev
 By default, we do not mutate the response of this endpoint.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

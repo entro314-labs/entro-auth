@@ -32,7 +32,7 @@ description: Μάθετε πώς να ενσωματώσετε ομαλά το E
 
 ```ts title="server.ts"
 import Fastify from "fastify";
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your configured Entro Auth instance
 
 const fastify = Fastify({ logger: true });
@@ -124,7 +124,7 @@ fastify.register(fastifyCors, {
 Για να πάρετε τη συνεδρία του χρήστη στις διαδρομές του Fastify, χρησιμοποιήστε τη μέθοδο `auth.api.getSession`. Το Entro Auth παρέχει τη βοηθητική συνάρτηση `fromNodeHeaders`, η οποία μετατρέπει τα headers ενός αιτήματος Node.js στη μορφή που περιμένει το Entro Auth.
 
 ```ts title="server.ts"
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 fastify.get("/api/me", async (request, reply) => {

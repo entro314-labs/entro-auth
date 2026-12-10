@@ -15,8 +15,8 @@ description: Εργασίες που ακολουθούν μια ενέργει�
     ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { outbox } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { outbox } from "entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         // ... other auth config
@@ -41,13 +41,13 @@ description: Εργασίες που ακολουθούν μια ενέργει�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>

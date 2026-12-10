@@ -19,7 +19,7 @@ Aby włączyć dostawcę społecznościowego, musisz podać `clientId` i `client
 Oto przykład konfiguracji Google jako dostawcy:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -82,7 +82,7 @@ Użyj [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks), aby od
 Uruchamia się, gdy tożsamość OAuth jest zakładana po raz pierwszy (`create-user` ze zwykłego callbacku, logowania tokenem ID, One Tap lub OAuth Proxy), gdy łączone jest nowe konto (`link-account`), i ponownie przy każdym logowaniu istniejącego użytkownika OAuth (`sign-in`). Przy akcji `sign-in` obiekt `user` zawiera *aktualny* adres e-mail od dostawcy, więc sprawdzenie domeny odrzuci użytkownika, którego adres e-mail u dostawcy przeniesiono później do niedozwolonej domeny. Działa to także w konfiguracjach bezstanowych (stateless), bo callback uruchamia się w tych samych miejscach niezależnie od bazy danych.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   user: {
@@ -294,8 +294,8 @@ Dodatkowe dane są dostępne w twoich hookach podczas callbacku OAuth przez `get
 Przykład z hookiem after:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware, getOAuthState } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware, getOAuthState } from "entro-auth/api";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -382,12 +382,12 @@ Przykład z hookiem bazy danych:
 `additionalData` pochodzi od klienta, więc przed użyciem w callbacku trzeba je zwalidować. Gdy wtyczka (lub twój własny hook `before`) musi przenieść przez przekierowanie dane wyznaczone na serwerze, użyj `addOAuthServerContext`. Funkcja zapisuje je w miejscu dostępnym tylko dla serwera, którego klient nie może wypełnić, a wartości można odczytać w callbacku pod `serverContext`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import {
   addOAuthServerContext,
   createAuthMiddleware,
   getOAuthState,
-} from "@entro314labs/entro-auth/api";
+} from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {
@@ -430,7 +430,7 @@ Poniższa tabela pokazuje dla każdego z tych dostawców, kiedy może brakować 
 Gdy pole `email` ma wartość null lub go brakuje, użyj zastępczo stabilnego identyfikatora dostawcy:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -481,7 +481,7 @@ Client ID OAuth 2.0 wydany przez dostawcę.
 W przypadku dostawców, którzy weryfikują tokeny ID na podstawie odbiorcy (audience) (Google, Apple, Microsoft Entra, Facebook, Cognito), możesz przekazać tablicę, aby akceptować tokeny wydane dla dowolnego ze skonfigurowanych klientów. Pierwszy element jest używany, gdy Entro Auth prowadzi przepływ kodu autoryzacji; przy weryfikacji claimu `aud` tokenu ID akceptowane są wszystkie elementy. Umożliwia to logowanie na wielu platformach (Web, iOS, Android) z jedną konfiguracją backendu, w której natywne SDK każdej platformy wydaje tokeny pod własnym Client ID.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -505,7 +505,7 @@ Wszystkie Client ID muszą należeć do tego samego projektu u dostawcy, aby zgo
 Zakres żądania dostępu. Na przykład `email` lub `profile`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -524,7 +524,7 @@ export const auth = entroAuth({
 Własny adres URI przekierowania dla dostawcy. Domyślnie używany jest `/api/auth/callback/${providerName}`
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -543,7 +543,7 @@ export const auth = entroAuth({
 Skieruj wbudowanego dostawcę na inny serwer, na przykład lokalny emulator OAuth, serwer mock lub środowisko sandbox. Bez tych opcji każdy dostawca używa własnych endpointów produkcyjnych.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -591,7 +591,7 @@ Microsoft Entra ID tworzy wystawcę z `authority` i `tenantId`. Aby akceptować 
 * **WeChat:** WeChat odświeża tokeny pod innym adresem URL niż ten do wymiany kodu. Ustaw `refreshTokenEndpoint` dla żądania odświeżenia, a `tokenEndpoint` dla wymiany kodu.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -624,7 +624,7 @@ Własna funkcja do weryfikacji tokenu ID. Otrzymuje token, opcjonalny nonce oraz
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const appleJwks = createRemoteJWKSet(
@@ -711,7 +711,7 @@ Gdy dostawca zgłasza adres e-mail jako niezweryfikowany, Entro Auth nadal tworz
 Ta blokada sprawdza stan weryfikacji lokalnego użytkownika, a nie claim dostawcy przy każdym żądaniu. Użytkownik zweryfikowany już inną metodą (np. e-mailem i hasłem) zachowuje dostęp, nawet jeśli dostawca później zgłosi adres e-mail jako niezweryfikowany.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -739,7 +739,7 @@ Entro Auth traktuje wartość zwracaną przez tę funkcję jako dane wejściowe 
 Mapowanie profilu nie może zmienić tożsamości konta u dostawcy. Wbudowani dostawcy wyznaczają tożsamość na podstawie udokumentowanego, niezmiennego pola profilu. Dostawcy Generic OAuth używają `accountSubject`, gdy domyślne pole `sub` lub `id` nie jest właściwym identyfikatorem.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -788,10 +788,10 @@ Jeśli musisz też zapisać zweryfikowany claim, zostaw pole z `input: false` i 
 
 ### getAccountFields \[#getaccountfields]
 
-Użyj `getAccountFields`, aby zapisać własne wartości na koncie dostawcy, na przykład adres e-mail zgłaszany przez dostawcę albo dzierżawę (tenant), z której zalogował się użytkownik. Dodaj do `account.additionalFields` kolumnę dla każdej wartości, a następnie zwróć wartości z hooka. Po dodaniu pola uruchom `npx @entro314labs/entro-auth-cli@latest migrate`.
+Użyj `getAccountFields`, aby zapisać własne wartości na koncie dostawcy, na przykład adres e-mail zgłaszany przez dostawcę albo dzierżawę (tenant), z której zalogował się użytkownik. Dodaj do `account.additionalFields` kolumnę dla każdej wartości, a następnie zwróć wartości z hooka. Po dodaniu pola uruchom `npx @entro-auth/cli@latest migrate`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -845,7 +845,7 @@ Entro Auth traktuje zwrócone wartości jako dane wejściowe od dostawcy, tak ja
 Własna funkcja do odświeżania tokenu. Ta możliwość jest obsługiwana tylko dla wbudowanych dostawców społecznościowych (Google, Facebook, GitHub itd.) i obecnie nie jest obsługiwana dla własnych dostawców OAuth skonfigurowanych przez wtyczkę Generic OAuth. Dla wbudowanych dostawców możesz w razie potrzeby podać własną funkcję odświeżania tokenu.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -869,7 +869,7 @@ export const auth = entroAuth({
 Klucz klienta twojej aplikacji. Używa go dostawca społecznościowy TikTok zamiast `clientId`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -887,7 +887,7 @@ export const auth = entroAuth({
 Własna funkcja do pobierania informacji o użytkowniku od dostawcy. Pozwala zastąpić domyślny proces pobierania tych informacji.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -923,7 +923,7 @@ export const auth = entroAuth({
 Wyłącza niejawną rejestrację nowych użytkowników. Gdy ta opcja ma dla dostawcy wartość true, logowanie trzeba wywołać z `requestSignUp` ustawionym na true, aby utworzyć nowych użytkowników.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -942,7 +942,7 @@ export const auth = entroAuth({
 Wartość prompt używana w żądaniu kodu autoryzacji. Steruje zachowaniem przepływu uwierzytelniania.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -961,7 +961,7 @@ export const auth = entroAuth({
 Tryb odpowiedzi (response mode) używany w żądaniu kodu autoryzacji. Określa, w jaki sposób zwracana jest odpowiedź autoryzacji.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -980,7 +980,7 @@ export const auth = entroAuth({
 Usuwa domyślne zakresy dostawcy. Domyślnie dostawcy dołączają pewne zakresy, takie jak `email` i `profile`. Ustaw tę opcję na `true`, aby usunąć te domyślne zakresy i używać tylko zakresów, które podasz.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...

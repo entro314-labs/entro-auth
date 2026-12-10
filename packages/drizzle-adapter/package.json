@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-drizzle-adapter",
+  "name": "@entro-auth/drizzle-adapter",
   "version": "1.8.0",
   "description": "Drizzle adapter for Entro Auth",
   "keywords": [
@@ -52,13 +52,13 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "drizzle-orm": ">=1.0.0-rc.6 <2.0.0"
   },
   "peerDependenciesMeta": {

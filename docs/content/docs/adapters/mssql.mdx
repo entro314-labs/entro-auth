@@ -13,7 +13,7 @@ Make sure you have MS SQL installed and configured.
 Then, you can connect it straight into Entro Auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { MssqlDialect } from "kysely";
 import * as Tedious from 'tedious'
 import * as Tarn from 'tarn'
@@ -93,13 +93,13 @@ your database schema based on your Entro Auth configuration and plugins.
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -114,7 +114,7 @@ The Kysely MS SQL dialect supports joins out of the box since version `1.4.0`.
 To enable this feature, set `advanced.database.joins` to `true` in your auth configuration.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

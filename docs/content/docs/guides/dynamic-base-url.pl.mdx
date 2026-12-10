@@ -17,7 +17,7 @@ Sama konfiguracja znajduje się w [opcji `baseURL`](/docs/reference/options#base
 Skonfiguruj `baseURL` jako obiekt z listą dozwolonych hostów `allowedHosts`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -101,7 +101,7 @@ Używaj jej tylko wtedy, gdy powrót do kanonicznej domeny jest wyraźnie lepszy
 Jeśli chcesz współdzielić pliki cookie między subdomenami, możesz włączyć `crossSubDomainCookies`, nadal korzystając z dynamicznego base URL. Entro Auth wyznaczy domenę plików cookie na podstawie ustalonego hosta, chyba że jawnie ustawisz `domain`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -122,7 +122,7 @@ export const auth = entroAuth({
 Jeśli zamiast tego chcesz wymusić wspólną domenę nadrzędną, ustaw ją bezpośrednio:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {

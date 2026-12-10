@@ -1,12 +1,9 @@
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import {
-	getHttpTestInstance,
-	getTestInstance,
-} from "@entro314labs/entro-auth/test";
+import { createAuthClient } from "entro-auth/client";
+import { toNodeHandler } from "entro-auth/node";
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2";
+import { genericOAuth } from "entro-auth/plugins/generic-oauth";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getHttpTestInstance, getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

@@ -1,6 +1,6 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { describe, expect, it } from "vitest";
 import { extendOAuthProvider } from "./extensions";
 import { oauthProvider } from "./oauth";

@@ -87,7 +87,7 @@ export default app;
 Dodaj ten sam origin do konfiguracji `trustedOrigins` w Entro Auth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	trustedOrigins: ["http://localhost:3001"], // [!code highlight]

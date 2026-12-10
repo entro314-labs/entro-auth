@@ -1,11 +1,11 @@
 ---
 name: entro-auth-organization
-description: Add, configure and debug multi-tenant organizations in an app that uses Entro Auth (@entro314labs/entro-auth). Covers the organization plugin on server and client, its schema, creating organizations, the active organization and active team in the session, members and the creator role, invitations (sendInvitationEmail, accepting, expiry, email verification), teams, custom roles with createAccessControl, hasPermission and checkRolePermission, dynamic roles stored per organization, organization hooks and limits, and how it sits next to the admin plugin. Use when the user mentions organizations, workspaces, tenants, members, invitations, teams, org roles or permissions, activeOrganizationId, or organizationClient with Entro Auth.
+description: Add, configure and debug multi-tenant organizations in an app that uses Entro Auth (entro-auth). Covers the organization plugin on server and client, its schema, creating organizations, the active organization and active team in the session, members and the creator role, invitations (sendInvitationEmail, accepting, expiry, email verification), teams, custom roles with createAccessControl, hasPermission and checkRolePermission, dynamic roles stored per organization, organization hooks and limits, and how it sits next to the admin plugin. Use when the user mentions organizations, workspaces, tenants, members, invitations, teams, org roles or permissions, activeOrganizationId, or organizationClient with Entro Auth.
 ---
 
 # Entro Auth: organizations
 
-Source of truth: `docs/content/docs/plugins/organization.mdx`, the plugin at `packages/entro-auth/src/plugins/organization/` and the access-control helpers at `packages/entro-auth/src/plugins/access/` in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`; this skill describes `1.8`. Where the docs page and the source disagree, this skill follows the source and says so.
+Source of truth: `docs/content/docs/plugins/organization.mdx`, the plugin at `packages/entro-auth/src/plugins/organization/` and the access-control helpers at `packages/entro-auth/src/plugins/access/` in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/entro-auth`; this skill describes `1.8`. Where the docs page and the source disagree, this skill follows the source and says so.
 
 Longer material:
 - [references/access-control.md](references/access-control.md): default roles, custom roles, permission checks, dynamic roles.
@@ -15,8 +15,8 @@ Longer material:
 
 1. Server plugin:
    ```ts
-   import { entroAuth } from "@entro314labs/entro-auth";
-   import { organization } from "@entro314labs/entro-auth/plugins";
+   import { entroAuth } from "entro-auth";
+   import { organization } from "entro-auth/plugins";
 
    export const auth = entroAuth({
      plugins: [
@@ -30,7 +30,7 @@ Longer material:
    });
    ```
    The mailer call stands for your own email code.
-2. Schema. Run `npx @entro314labs/entro-auth-cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others). The plugin adds:
+2. Schema. Run `npx @entro-auth/cli@latest migrate` (built-in Kysely adapter) or `generate` (Drizzle and others). The plugin adds:
    - tables `organization` (`slug` unique), `member` and `invitation`;
    - `session.activeOrganizationId` and `session.activeTeamId`;
    - with `teams.enabled`: tables `team` and `teamMember`, and `invitation.teamId`;
@@ -39,8 +39,8 @@ Longer material:
    Turning on teams or dynamic roles later means migrating again.
 3. Client plugin. Mirror the server's `ac`, `roles`, `teams` and `dynamicAccessControl`, or the client types and `checkRolePermission` drift from the server:
    ```ts
-   import { createAuthClient } from "@entro314labs/entro-auth/client";
-   import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+   import { createAuthClient } from "entro-auth/client";
+   import { organizationClient } from "entro-auth/client/plugins";
 
    export const authClient = createAuthClient({
      plugins: [organizationClient()],
@@ -101,7 +101,7 @@ Checks on accept, reject and get:
 
 ## Roles and permissions (summary)
 - Built-in roles: `owner`, `admin`, `member`. Built-in resources in `packages/entro-auth/src/plugins/organization/access/statement.ts`: `organization`, `member`, `invitation`, `team` and `ac`.
-- Define your own with `createAccessControl` from `@entro314labs/entro-auth/plugins/access` and pass `ac` and `roles` to **both** plugins.
+- Define your own with `createAccessControl` from `entro-auth/plugins/access` and pass `ac` and `roles` to **both** plugins.
 - Check on the server with `auth.api.hasPermission({ headers, body: { permissions, organizationId } })` → `{ success }`. Check a role offline with `authClient.organization.checkRolePermission({ role, permissions })`; it does not see dynamic roles.
 - Details, merging defaults, and dynamic roles: [references/access-control.md](references/access-control.md).
 
@@ -109,7 +109,7 @@ Checks on accept, reject and get:
 The docs and source do not describe any interaction between the two plugins. What holds:
 - They are separate role systems. The admin plugin's role is `user.role`, app-wide, checked with `auth.api.userHasPermission` / `authClient.admin.hasPermission`. An organization role is `member.role` in one organization, checked with `auth.api.hasPermission` / `authClient.organization.hasPermission`.
 - A user with admin role `admin` is **not** an admin of any organization; organization checks read only the `member` row.
-- Both `@entro314labs/entro-auth/plugins/admin/access` and `@entro314labs/entro-auth/plugins/organization/access` export `defaultStatements` and `adminAc`. Alias one set on import and keep the two `ac` instances apart.
+- Both `entro-auth/plugins/admin/access` and `entro-auth/plugins/organization/access` export `defaultStatements` and `adminAc`. Alias one set on import and keep the two `ac` instances apart.
 - For support tooling, call `auth.api.createOrganization` / `addMember` server-side behind your own `userHasPermission` check.
 
 ## Common mistakes
@@ -122,11 +122,11 @@ The docs and source do not describe any interaction between the two plugins. Wha
 - Copying organization-creation hooks from older examples. In 1.8 they are `organizationHooks`.
 
 ## Testing
-Use `getTestInstance()` from `@entro314labs/entro-auth/test` with `organization()` in `plugins` and `organizationClient()` in `clientOptions.plugins` (with the same `teams`, `ac` and `roles`):
+Use `getTestInstance()` from `entro-auth/test` with `organization()` in `plugins` and `organizationClient()` in `clientOptions.plugins` (with the same `teams`, `ac` and `roles`):
 ```ts
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { getTestInstance } from "entro-auth/test";
+import { organization } from "entro-auth/plugins";
+import { organizationClient } from "entro-auth/client/plugins";
 
 const { client, signInWithTestUser } = await getTestInstance(
   { plugins: [organization({ async sendInvitationEmail() {} })] },

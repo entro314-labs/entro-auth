@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { getAdapter } from "@entro314labs/entro-auth/db/adapter";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import chalk from "chalk";
 import { Command } from "commander";
+import { getAdapter } from "entro-auth/db/adapter";
 import yoctoSpinner from "yocto-spinner";
 import * as z from "zod";
 import { generateSchema } from "../generators";

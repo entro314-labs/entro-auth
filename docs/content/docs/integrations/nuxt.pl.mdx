@@ -25,10 +25,10 @@ export default defineEventHandler((event) => {
 
 ## Utwórz klienta \[#create-a-client]
 
-Utwórz klienta auth z `@entro314labs/entro-auth/vue`, aby `useSession` zwracał refy Vue:
+Utwórz klienta auth z `entro-auth/vue`, aby `useSession` zwracał refy Vue:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export const authClient = createAuthClient();
 export const { signIn, signUp, signOut, useSession } = authClient;
@@ -121,7 +121,7 @@ onMounted(async () => {
 **Sposób B: utwórz klienta o zasięgu żądania, który przekazuje pliki cookie podczas SSR.** Dodaj composable `useAuth` i połącz go z `useAsyncData`:
 
 ```ts title="app/composables/useAuth.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export function useAuth() {
 	const url = useRequestURL();

@@ -18,7 +18,7 @@ description: Οδηγός για τη βελτιστοποίηση της από
 Για να ενεργοποιήσετε το cookie cache, ορίστε απλώς το `session.cookieCache` στη διαμόρφωση του auth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   session: {
@@ -124,8 +124,8 @@ export const auth = entroAuth({
 Σε πλατφόρμες serverless (Vercel, Cloudflare Workers), μπορείτε να βελτιώσετε τους χρόνους απόκρισης αναβάλλοντας τη μη κρίσιμη δουλειά (καθαρισμό, αναλυτικά στοιχεία, ενημερώσεις του ορίου αιτημάτων, αποστολή email) ώστε να εκτελείται αφού σταλεί η απόκριση. Ρυθμίστε το [`advanced.backgroundTasks`](/docs/reference/options#backgroundtasks) και χρησιμοποιήστε το `ctx.context.runInBackground` ή το `ctx.context.runInBackgroundOrAwait` στα hooks.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 import { waitUntil } from "@vercel/functions";
 
 export const auth = entroAuth({
@@ -179,15 +179,15 @@ const session = await auth.api.getSession({
 
 ## Βελτιστοποίηση του μεγέθους του bundle \[#bundle-size-optimization]
 
-Αν χρησιμοποιείτε adapter ORM όπως το Drizzle, μπορείτε να μειώσετε το μέγεθος του bundle χρησιμοποιώντας το `@entro314labs/entro-auth/minimal` αντί για το `@entro314labs/entro-auth`. Αυτή η έκδοση δεν περιλαμβάνει το Kysely, που χρειάζεται μόνο όταν χρησιμοποιείτε άμεσες συνδέσεις με τη βάση δεδομένων.
+Αν χρησιμοποιείτε adapter ORM όπως το Drizzle, μπορείτε να μειώσετε το μέγεθος του bundle χρησιμοποιώντας το `entro-auth/minimal` αντί για το `entro-auth`. Αυτή η έκδοση δεν περιλαμβάνει το Kysely, που χρειάζεται μόνο όταν χρησιμοποιείτε άμεσες συνδέσεις με τη βάση δεδομένων.
 
 ### Χρήση \[#usage]
 
-Απλώς κάντε import από το `@entro314labs/entro-auth/minimal` αντί για το `@entro314labs/entro-auth`:
+Απλώς κάντε import από το `entro-auth/minimal` αντί για το `entro-auth`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
-import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { entroAuth } from "entro-auth/minimal"; // [!code highlight]
+import { drizzleAdapter } from "entro-auth/adapters/drizzle";
 import { db } from "./database";
 
 export const auth = entroAuth({
@@ -201,5 +201,5 @@ export const auth = entroAuth({
   **Περιορισμοί:**
 
   * Οι άμεσες συνδέσεις με τη βάση δεδομένων δεν υποστηρίζονται (πρέπει να χρησιμοποιήσετε adapter)
-  * Τα ενσωματωμένα migrations δεν υποστηρίζονται. Χρησιμοποιήστε εξωτερικά εργαλεία migration (ή το `@entro314labs/entro-auth`, αν χρειάζεστε ενσωματωμένη υποστήριξη migrations)
+  * Τα ενσωματωμένα migrations δεν υποστηρίζονται. Χρησιμοποιήστε εξωτερικά εργαλεία migration (ή το `entro-auth`, αν χρειάζεστε ενσωματωμένη υποστήριξη migrations)
 </Callout>

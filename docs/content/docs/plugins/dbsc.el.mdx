@@ -38,7 +38,7 @@ description: Δέστε τις συνεδρίες με τη συσκευή απ�
     ### Εγκαταστήστε το plugin \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-dbsc
+    @entro-auth/dbsc
     ```
   </Step>
 
@@ -46,8 +46,8 @@ description: Δέστε τις συνεδρίες με τη συσκευή απ�
     ### Προσθέστε το plugin στις ρυθμίσεις του auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { dbsc } from "@entro314labs/entro-auth-dbsc" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { dbsc } from "@entro-auth/dbsc" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -65,13 +65,13 @@ description: Δέστε τις συνεδρίες με τη συσκευή απ�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -85,8 +85,8 @@ description: Δέστε τις συνεδρίες με τη συσκευή απ�
     Ο browser καταχωρίζει και ανανεώνει τα κλειδιά μόνος του, οπότε ο client δεν χρειάζεται κώδικα. Προσθέστε το plugin του client μόνο για να συμπεριλάβετε το πεδίο `dbscPublicKey` στον τύπο συνεδρίας του client.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { dbscClient } from "@entro314labs/entro-auth-dbsc/client" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { dbscClient } from "@entro-auth/dbsc/client" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -186,9 +186,9 @@ const isBound = data?.session.dbscPublicKey != null
 **Αδέσμευτες συνεδρίες.** Οι συνεδρίες που δημιουργήθηκαν πριν ενεργοποιήσετε το plugin μένουν αδέσμευτες μέχρι να λήξουν. Το ίδιο ισχύει για τις συνεδρίες σε browsers χωρίς υποστήριξη και για τις συνεδρίες των οποίων ο browser δεν καταχωρίστηκε εγκαίρως. Για να περιορίσετε πόσο διαρκεί μια αδέσμευτη συνεδρία, προσθέστε δικό σας έλεγχο:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth"
-import { dbsc } from "@entro314labs/entro-auth-dbsc"
+import { entroAuth } from "entro-auth"
+import type { EntroAuthPlugin } from "entro-auth"
+import { dbsc } from "@entro-auth/dbsc"
 
 const maxUnboundAge = 30 * 24 * 60 * 60 * 1000 // 30 days
 

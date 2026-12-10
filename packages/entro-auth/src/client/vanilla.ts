@@ -1,10 +1,7 @@
-import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
-import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
-import type {
-	EntroFetchError,
-	EntroFetchResponse,
-} from "@entro314labs/entro-auth-fetch";
+import type { EntroAuthClientOptions } from "@entro-auth/core";
+import type { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
+import type { EntroFetchError, EntroFetchResponse } from "@entro-auth/fetch";
 import type { Atom } from "nanostores";
 import type { PrettifyDeep, UnionToIntersection } from "../types/helper";
 import { getClientConfig } from "./config";

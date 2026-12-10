@@ -39,7 +39,7 @@ export interface KVStorageOptions {
  * making it compatible with every KV backend.
  *
  * ```ts
- * import { createAgentAuthClient, createKVStorage } from "@entro314labs/entro-auth-agent";
+ * import { createAgentAuthClient, createKVStorage } from "@entro-auth/agent";
  * import Redis from "ioredis";
  *
  * const redis = new Redis();

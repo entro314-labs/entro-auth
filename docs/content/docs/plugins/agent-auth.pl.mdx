@@ -33,13 +33,13 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
     ### Zainstaluj pakiety \[#install-the-packages]
 
     ```package-install
-    @entro314labs/entro-auth-agent-auth
+    @entro-auth/agent-auth
     ```
 
     Pakiety klienta i CLI (opcjonalnie):
 
     ```bash
-    npm install @entro314labs/entro-auth-agent @entro314labs/entro-auth-agent-cli
+    npm install @entro-auth/agent @entro-auth/agent-cli
     ```
   </Step>
 
@@ -49,8 +49,8 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
     Zacznij od zdefiniowania uprawnień, które udostępnia twoja usługa, oraz handlera `onExecute`, który wykonuje działanie dla uwierzytelnionego agenta.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { agentAuth } from "@entro314labs/entro-auth-agent-auth"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { agentAuth } from "@entro-auth/agent-auth"; // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [
@@ -119,13 +119,13 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -137,8 +137,8 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
     Jeśli chcesz mieć bezpieczny typowo dostęp do endpointów wtyczki z klienta Entro Auth, dodaj również wtyczkę klienta.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { agentAuthClient } from "@entro314labs/entro-auth-agent-auth/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { agentAuthClient } from "@entro-auth/agent-auth/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -190,9 +190,9 @@ export async function GET() {
 Jeśli twoja usługa ma już specyfikację OpenAPI, w kilku linijkach zamienisz całe API w dostawcę Agent Auth. **`createFromOpenAPI`** odczytuje specyfikację i tworzy wszystko, czego potrzebuje wtyczka: uprawnienia (jedno na każde `operationId`), schematy JSON wejścia i wyjścia, pośredniczący handler **`onExecute`** oraz opcjonalnie **`providerName`** / **`providerDescription`** z `info`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
-import { createFromOpenAPI } from "@entro314labs/entro-auth-agent-auth/openapi";
+import { entroAuth } from "entro-auth";
+import { agentAuth } from "@entro-auth/agent-auth";
+import { createFromOpenAPI } from "@entro-auth/agent-auth/openapi";
 
 const spec = await fetch("https://api.example.com/openapi.json").then((r) =>
   r.json(),
@@ -274,7 +274,7 @@ Jeśli potrzebujesz tylko części tego procesu, adapter eksportuje też funkcje
 import {
   fromOpenAPI,
   createOpenAPIHandler,
-} from "@entro314labs/entro-auth-agent-auth/openapi";
+} from "@entro-auth/agent-auth/openapi";
 
 const capabilities = fromOpenAPI(spec);
 const onExecute = createOpenAPIHandler(spec, {
@@ -350,7 +350,7 @@ export async function POST(request: Request) {
 
 ```ts
 // Equivalent when you already have `Request` + `auth` and prefer a helper:
-import { verifyAgentRequest } from "@entro314labs/entro-auth-agent-auth";
+import { verifyAgentRequest } from "@entro-auth/agent-auth";
 const agentSession = await verifyAgentRequest(request, auth);
 ```
 
@@ -376,7 +376,7 @@ Jeśli ten grant ma **`constraints`**, zweryfikuj treść żądania lub zapytani
 * **`agentSession.agent`**: identyfikator, nazwa, tryb, **`capabilityGrants`**, identyfikator hosta, metadane.
 * **`agentSession.host`**: rekord hosta, gdy agent jest powiązany z hostem.
 
-Typy są eksportowane z **`@entro314labs/entro-auth-agent-auth`** (na przykład **`AgentSession`**).
+Typy są eksportowane z **`@entro-auth/agent-auth`** (na przykład **`AgentSession`**).
 
 ### Odbiorca (audience) JWT (`aud`) \[#jwt-audience-aud]
 

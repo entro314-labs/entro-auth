@@ -21,8 +21,8 @@ Not needed when the code runs in the same process as the auth server. There, rea
     ### Add the JWT plugin
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       baseURL: "https://auth.example.com",
@@ -55,8 +55,8 @@ Not needed when the code runs in the same process as the auth server. There, rea
     `getJwt` keeps one token until shortly before it runs out, so a page that calls the API many times asks the auth server once:
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { jwtClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { jwtClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [jwtClient()],

@@ -23,9 +23,9 @@ abuse protection, transactional messaging, and enterprise features - all without
 You're one plugin away from getting started:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [dash()],

@@ -22,8 +22,8 @@ description: Προχωρημένες λειτουργίες των κλειδι
 </Callout>
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -51,8 +51,8 @@ export const auth = entroAuth({
 Η προεπιλεγμένη κεφαλίδα είναι η `x-api-key`, αλλά μπορείτε να την αλλάξετε με την επιλογή `apiKeyHeaders` στις επιλογές του plugin.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -66,8 +66,8 @@ export const auth = entroAuth({
 Εναλλακτικά, μπορείτε να περάσετε στις επιλογές του plugin μια συνάρτηση `customAPIKeyGetter`, η οποία καλείται με το `HookEndpointContext` και πρέπει να επιστρέφει το κλειδί API ή `null` αν το αίτημα δεν είναι έγκυρο.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -97,8 +97,8 @@ export const auth = entroAuth({
 Περάστε στο plugin `apiKey` έναν πίνακα (array) με αντικείμενα διαμόρφωσης:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -222,8 +222,8 @@ const secretKeys = await authClient.apiKey.list({
 Μπορείτε επίσης να περάσετε καθολικές επιλογές (όπως το `schema`) ως δεύτερο όρισμα:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -251,8 +251,8 @@ export const auth = entroAuth({
 Ορίστε `references: "organization"` στη διαμόρφωσή σας:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -317,10 +317,10 @@ const orgKey = await auth.api.createApiKey({
 Δείτε πώς ορίζετε ρόλους με δικαιώματα κλειδιών API:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { organization } from "@entro314labs/entro-auth/plugins"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
-import { createAccessControl } from "@entro314labs/entro-auth/plugins/access"
+import { entroAuth } from "entro-auth"
+import { organization } from "entro-auth/plugins"
+import { apiKey } from "@entro-auth/api-key"
+import { createAccessControl } from "entro-auth/plugins/access"
 
 // Define your access control statements including apiKey
 const statements = {
@@ -436,8 +436,8 @@ console.log(`Key owned by: ${apiKey.referenceId}`);
 Τα κλειδιά API αποθηκεύονται μόνο μέσω του adapter της βάσης δεδομένων. Αυτός είναι ο προεπιλεγμένος τρόπος και δεν απαιτεί επιπλέον ρύθμιση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -455,8 +455,8 @@ export const auth = entroAuth({
 
 ```ts title="auth.ts"
 import { createClient } from "redis";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key";
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key";
 
 const redis = createClient();
 await redis.connect();
@@ -504,8 +504,8 @@ export const auth = entroAuth({
 * Διατηρεί τη συνέπεια μεταξύ των δύο επιπέδων αποθήκευσης
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 import { createClient } from "redis";
 
 const redis = createClient();
@@ -543,8 +543,8 @@ export const auth = entroAuth({
 Μπορείτε να ορίσετε προσαρμοσμένες μεθόδους αποθήκευσης ειδικά για τα κλειδιά API, οι οποίες υπερισχύουν της καθολικής ρύθμισης `secondaryStorage`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -598,8 +598,8 @@ export const auth = entroAuth({
 Ένα παράδειγμα με τις προεπιλεγμένες τιμές:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -691,8 +691,8 @@ const apiKey = await auth.api.createApiKey({
 Ένα παράδειγμα:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -720,8 +720,8 @@ export const auth = entroAuth({
   Αν **δεν** χρησιμοποιείτε την ιδιότητα `length` που παρέχει το `customKeyGenerator`, **πρέπει** να ορίσετε στην ιδιότητα `defaultKeyLength` το μήκος των κλειδιών που δημιουργούνται.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth"
-  import { apiKey } from "@entro314labs/entro-auth-api-key"
+  import { entroAuth } from "entro-auth"
+  import { apiKey } from "@entro-auth/api-key"
 
   export const auth = entroAuth({
     plugins: [
@@ -747,8 +747,8 @@ export const auth = entroAuth({
 Για να αποθηκεύσετε μεταδεδομένα, βεβαιωθείτε ότι δεν έχετε απενεργοποιήσει τη λειτουργία μεταδεδομένων στις επιλογές του plugin.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [

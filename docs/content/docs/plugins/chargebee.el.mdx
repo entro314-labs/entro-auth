@@ -5,7 +5,7 @@ description: Plugin Chargebee για το Entro Auth για τη διαχείρ�
 ---
 
 <Callout type="warn">
-  Το `@chargebee/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+  Το `@chargebee/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `entro-auth`.
 </Callout>
 
 Το plugin Chargebee ενσωματώνει στο Entro Auth τις λειτουργίες διαχείρισης συνδρομών και χρέωσης του [Chargebee](https://www.chargebee.com). Επειδή οι πληρωμές και ο έλεγχος ταυτότητας είναι συχνά στενά συνδεδεμένα, το plugin απλοποιεί την ενσωμάτωση του Chargebee στην εφαρμογή σας: αναλαμβάνει τη δημιουργία πελατών, τη διαχείριση συνδρομών και την επεξεργασία των webhooks.
@@ -64,7 +64,7 @@ description: Plugin Chargebee για το Entro Auth για τη διαχείρ�
     ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
     import { chargebee } from "@chargebee/better-auth"
     import Chargebee from "chargebee"
 
@@ -91,7 +91,7 @@ description: Plugin Chargebee για το Entro Auth για τη διαχείρ�
     ### Προσθήκη του client plugin \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     import { chargebeeClient } from "@chargebee/better-auth/client"
 
     export const authClient = createAuthClient({
@@ -113,13 +113,13 @@ description: Plugin Chargebee για το Entro Auth για τη διαχείρ�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -1093,8 +1093,8 @@ getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx)
 
 **Λύση:**
 
-1. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` για να δημιουργήσετε ξανά το σχήμα σας με τα πεδία του plugin Chargebee.
-2. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate` για να εφαρμόσετε το migration στη βάση δεδομένων σας ή χρησιμοποιήστε το εργαλείο migrations του ORM σας.
+1. Εκτελέστε `npx @entro-auth/cli@latest generate` για να δημιουργήσετε ξανά το σχήμα σας με τα πεδία του plugin Chargebee.
+2. Εκτελέστε `npx @entro-auth/cli@latest migrate` για να εφαρμόσετε το migration στη βάση δεδομένων σας ή χρησιμοποιήστε το εργαλείο migrations του ORM σας.
 3. Αν κάνετε χειροκίνητη μετάβαση από άλλον adapter, βεβαιωθείτε ότι τα ονόματα των στηλών ακολουθούν τις συμβάσεις του adapter της βάσης δεδομένων σας.
 4. Ανατρέξτε στην [τεκμηρίωση για τη βάση δεδομένων](/docs/concepts/database) για την αντιστοίχιση ονομάτων πεδίων που αφορά τον adapter σας (Drizzle, Kysely κ.λπ.).
 

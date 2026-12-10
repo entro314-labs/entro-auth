@@ -1,1 +1,1 @@
-export * from "@entro314labs/entro-auth-kysely-adapter";
+export * from "@entro-auth/kysely-adapter";

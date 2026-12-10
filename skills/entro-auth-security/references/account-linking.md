@@ -35,7 +35,7 @@ Only add a provider to `trustedProviders` when it verifies email addresses itsel
 ## Options that tighten provider sign-in
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
 	account: {

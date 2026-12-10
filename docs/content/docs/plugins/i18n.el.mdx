@@ -15,7 +15,7 @@ description: Plugin διεθνοποίησης για τη μετάφραση τ
     ### Εγκαταστήστε το plugin \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-i18n
+    @entro-auth/i18n
     ```
   </Step>
 
@@ -23,8 +23,8 @@ description: Plugin διεθνοποίησης για τη μετάφραση τ
     ### Προσθέστε το plugin στις ρυθμίσεις του **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { i18n } from "@entro314labs/entro-auth-i18n"
+    import { entroAuth } from "entro-auth"
+    import { i18n } from "@entro-auth/i18n"
 
     export const auth = entroAuth({
         plugins: [
@@ -50,7 +50,7 @@ description: Plugin διεθνοποίησης για τη μετάφραση τ
 
 ## Ενσωματωμένες μεταφράσεις \[#built-in-translations]
 
-Το πακέτο περιλαμβάνει έτοιμες μεταφράσεις για 23 γλώσσες, ώστε να μη χρειάζεται να γράψετε μεταφράσεις από την αρχή. Για να τις χρησιμοποιήσετε, εισαγάγετε το `locales` από το `@entro314labs/entro-auth-i18n`.
+Το πακέτο περιλαμβάνει έτοιμες μεταφράσεις για 23 γλώσσες, ώστε να μη χρειάζεται να γράψετε μεταφράσεις από την αρχή. Για να τις χρησιμοποιήσετε, εισαγάγετε το `locales` από το `@entro-auth/i18n`.
 
 Καλύπτουν κάθε κωδικό που δηλώνουν ο πυρήνας και τα εξής plugins: όσα βρίσκονται στο κύριο πακέτο (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned, Sign-In With Ethereum), καθώς και τα plugins [passkey](/docs/plugins/passkey), [API key](/docs/plugins/api-key), [CIBA](/docs/plugins/ciba), [DBSC](/docs/plugins/dbsc) και [OpsisID](/docs/plugins/opsisid): κάθε `<PLUGIN>_ERROR_CODES` που εξάγει ένα plugin, εκτός από εκείνο του plugin agent auth, του οποίου τα σφάλματα δεν φέρουν `code` (δείτε [τους κωδικούς σφάλματος ενός plugin](/docs/concepts/plugins#a-plugins-error-codes)). Πρόκειται για 334 μηνύματα ανά γλώσσα, μαζί με τους κωδικούς του [SSO](/docs/plugins/sso) που περιγράφονται παρακάτω. Οι μεταφράσεις δεν έχουν ελεγχθεί από φυσικούς ομιλητές· αντικαταστήστε όποιο μήνυμα θα διατυπώνατε διαφορετικά.
 
@@ -88,8 +88,8 @@ description: Plugin διεθνοποίησης για τη μετάφραση τ
 ### Χρήση όλων των ενσωματωμένων locales \[#use-all-built-in-locales]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -103,8 +103,8 @@ export const auth = entroAuth({
 Για να διατηρήσετε μικρό το bundle σας, μπορείτε να εισαγάγετε μόνο τα locales που χρειάζεστε:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -123,8 +123,8 @@ export const auth = entroAuth({
 Μπορείτε να αναπτύξετε (spread) ένα ενσωματωμένο locale και να αντικαταστήσετε μόνο τα μηνύματα που θέλετε να προσαρμόσετε:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -146,9 +146,9 @@ export const auth = entroAuth({
 Μπορείτε να συνδυάσετε ενσωματωμένα locales με δικά σας:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { i18n, locales } from "@entro314labs/entro-auth-i18n"
-import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n"
+import { entroAuth } from "entro-auth"
+import { i18n, locales } from "@entro-auth/i18n"
+import type { TranslationDictionary } from "@entro-auth/i18n"
 
 const myLocale: TranslationDictionary = {
     USER_NOT_FOUND: "...",
@@ -273,8 +273,8 @@ i18n({
 Η κεφαλίδα `Accept-Language` ενός browser αντιστοιχεί στη ρύθμιση του browser, που συχνά δεν είναι η γλώσσα που επέλεξε ο χρήστης στον ιστότοπό σας. Δώστε στο client plugin τη γλώσσα της σελίδας και θα αποστέλλεται με κάθε αίτημα ως `Accept-Language`, όπου τη διαβάζει η προεπιλεγμένη στρατηγική `"header"`:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
+import { createAuthClient } from "entro-auth/client";
+import { i18nClient } from "@entro-auth/i18n/client";
 
 export const authClient = createAuthClient({
     plugins: [
@@ -290,7 +290,7 @@ export const authClient = createAuthClient({
 Τα email αποστέλλονται από δικά σας callbacks και πρέπει να είναι στη γλώσσα των σφαλμάτων. Το `currentLocale()` επιστρέφει το locale που προσδιόρισε το plugin για το αίτημα που εξυπηρετείται, με τις ίδιες στρατηγικές:
 
 ```ts title="auth.ts"
-import { currentLocale, i18n } from "@entro314labs/entro-auth-i18n";
+import { currentLocale, i18n } from "@entro-auth/i18n";
 
 export const auth = entroAuth({
     plugins: [

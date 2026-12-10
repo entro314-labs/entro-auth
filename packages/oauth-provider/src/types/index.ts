@@ -1,15 +1,8 @@
-import type {
-	GenericEndpointContext,
-	LiteralString,
-} from "@entro314labs/entro-auth-core";
-import type { DpopSigningAlgorithm } from "@entro314labs/entro-auth-core/oauth2";
-import type { VerifiedDpopProof } from "@entro314labs/entro-auth/oauth2";
-import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
-import type {
-	InferOptionSchema,
-	Session,
-	User,
-} from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext, LiteralString } from "@entro-auth/core";
+import type { DpopSigningAlgorithm } from "@entro-auth/core/oauth2";
+import type { VerifiedDpopProof } from "entro-auth/oauth2";
+import type { JWSAlgorithms } from "entro-auth/plugins";
+import type { InferOptionSchema, Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import type { OAuthClientRegistrationMetadata } from "../register";
 import type { schema } from "../schema";
@@ -745,7 +738,7 @@ export interface OAuthProviderApi {
 		/**
 		 * The DPoP key thumbprint (RFC 7638) the tokens must stay bound to, such
 		 * as the `cnf.jkt` of a token the client is exchanging or refreshing. Get
-		 * it with `getConfirmationJkt` from `@entro314labs/entro-auth/oauth2`.
+		 * it with `getConfirmationJkt` from `entro-auth/oauth2`.
 		 *
 		 * A `confirmation` replaces the proof and must carry the same `jkt`. One
 		 * with another key, or with another binding such as mTLS `x5t#S256`, is
@@ -1144,7 +1137,7 @@ export type OAuthBeforeAuthorizationResult = {
  * RFC 8693 token exchange, which adds a grant, advertises metadata, and emits
  * claims) registers atomically and the host validates the combined surface in
  * one place. Every field is independently optional, so a single-concern plugin
- * (such as `@entro314labs/entro-auth-cimd`, which contributes only `clientDiscovery`) sets
+ * (such as `@entro-auth/cimd`, which contributes only `clientDiscovery`) sets
  * just the one it needs. This is the shape every future OAuth RFC plugin copies.
  *
  * Two contribution disciplines:
@@ -1981,7 +1974,7 @@ export interface OAuthOptions<
 	 * one-time `client_secret` in the registration response.
 	 *
 	 * For verified client discovery (MCP), consider installing the
-	 * `@entro314labs/entro-auth-cimd` plugin, which verifies client identity through
+	 * `@entro-auth/cimd` plugin, which verifies client identity through
 	 * domain ownership via Client ID Metadata Documents.
 	 *
 	 * @default false
@@ -2039,7 +2032,7 @@ export interface OAuthOptions<
 	 *
 	 * Extension plugins should prefer `extendOAuthProvider(ctx, extension)` in
 	 * their `init()` hook so users can compose plugins declaratively. Plugins
-	 * such as `@entro314labs/entro-auth-cimd` contribute their client discovery this way.
+	 * such as `@entro-auth/cimd` contribute their client discovery this way.
 	 */
 	extensions?: OAuthProviderExtension[];
 	/**

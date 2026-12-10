@@ -21,8 +21,8 @@ description: Επιτρέψτε σε ένα API σε άλλη διεργασία
     ### Προσθήκη του plugin JWT \[#add-the-jwt-plugin]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       baseURL: "https://auth.example.com",
@@ -55,8 +55,8 @@ description: Επιτρέψτε σε ένα API σε άλλη διεργασία
     Το `getJwt` κρατά ένα token μέχρι λίγο πριν λήξει, οπότε μια σελίδα που καλεί το API πολλές φορές ρωτά τον διακομιστή auth μία φορά:
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { jwtClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { jwtClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [jwtClient()],

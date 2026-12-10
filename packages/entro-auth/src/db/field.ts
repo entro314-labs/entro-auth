@@ -1,7 +1,4 @@
-import type {
-	DBFieldAttribute,
-	InferDBValueType,
-} from "@entro314labs/entro-auth-core/db";
+import type { DBFieldAttribute, InferDBValueType } from "@entro-auth/core/db";
 
 export type InferFieldsOutput<Fields extends Record<string, DBFieldAttribute>> =
 	Fields extends Record<infer Key, DBFieldAttribute>

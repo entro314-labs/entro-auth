@@ -1,13 +1,10 @@
 // cspell:ignore AQAB
 
-import type {
-	ClientStore,
-	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
-import { entroFetch, createFetch } from "@entro314labs/entro-auth-fetch";
-import type { oneTap as oneTapFromSubpath } from "@entro314labs/entro-auth/plugins/one-tap";
+import type { ClientStore, EntroAuthClientPlugin } from "@entro-auth/core";
+import type { GoogleProfile } from "@entro-auth/core/social-providers";
+import type { EntroFetch } from "@entro-auth/fetch";
+import { entroFetch, createFetch } from "@entro-auth/fetch";
+import type { oneTap as oneTapFromSubpath } from "entro-auth/plugins/one-tap";
 import { jwtVerify } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import * as z from "zod";
@@ -18,9 +15,8 @@ import { twoFactor } from "../two-factor";
 import { oneTapClient } from "./client";
 import { oneTap } from "./index";
 
-vi.mock("@entro314labs/entro-auth-fetch", async (importOriginal) => {
-	const actual =
-		await importOriginal<typeof import("@entro314labs/entro-auth-fetch")>();
+vi.mock("@entro-auth/fetch", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@entro-auth/fetch")>();
 	return {
 		...actual,
 		entroFetch: vi.fn(async () => ({
@@ -1168,7 +1164,7 @@ describe("one-tap Google profile mapping", () => {
 /**
  * Declaration emit previously left `getActions`'s `$fetch` parameter
  * un-annotated. With no import of `EntroFetch` in the file, emit had no
- * name to reference and inlined `import("@entro314labs/entro-auth-fetch").EntroFetch`
+ * name to reference and inlined `import("@entro-auth/fetch").EntroFetch`
  * instead, which is not assignable to `EntroAuthClientPlugin`'s
  * `getActions`. As a result, the client lost the `oneTap` action.
  *

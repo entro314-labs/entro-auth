@@ -5,7 +5,7 @@ description: Entro Auth plugin for Creem checkouts, subscriptions, and access co
 ---
 
 <Callout type="warn">
-  `@creem_io/better-auth` is a third-party package built for Better Auth, and it names `better-auth` as a peer dependency. Entro Auth has not tested it, and it may not install against `@entro314labs/entro-auth`.
+  `@creem_io/better-auth` is a third-party package built for Better Auth, and it names `better-auth` as a peer dependency. Entro Auth has not tested it, and it may not install against `entro-auth`.
 </Callout>
 
 [Creem](https://creem.io) is a Merchant of Record for developers who sell software globally. Payments, subscriptions, tax compliance, chargebacks, revenue splits, payouts. All handled. You focus on your product.
@@ -46,7 +46,7 @@ The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It a
     @creem_io/better-auth
     ```
 
-    The plugin requires `@entro314labs/entro-auth` 1.5.6 or later and includes the Creem TypeScript SDK.
+    The plugin requires `entro-auth` 1.5.6 or later and includes the Creem TypeScript SDK.
 
     <Callout>
       If you're using a separate client and server setup, make sure to install the plugin in both parts of your project.
@@ -72,7 +72,7 @@ The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It a
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { creem } from "@creem_io/better-auth";
 
     export const auth = entroAuth({
@@ -93,7 +93,7 @@ The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It a
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { creemClient } from "@creem_io/better-auth/client";
 
     export const authClient = createAuthClient({
@@ -112,13 +112,13 @@ The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It a
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>

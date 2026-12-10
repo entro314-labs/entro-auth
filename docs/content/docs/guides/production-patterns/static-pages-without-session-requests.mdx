@@ -21,8 +21,8 @@ The [Session Hint plugin](/docs/plugins/session-hint) keeps a second, script-rea
     ### Add both plugins
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { sessionHint } from "@entro314labs/entro-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { sessionHint } from "entro-auth/plugins";
 
     export const auth = entroAuth({
       plugins: [sessionHint()],
@@ -30,8 +30,8 @@ The [Session Hint plugin](/docs/plugins/session-hint) keeps a second, script-rea
     ```
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins";
+    import { createAuthClient } from "entro-auth/client";
+    import { sessionHintClient } from "entro-auth/client/plugins";
 
     export const authClient = createAuthClient({
       plugins: [sessionHintClient()],
@@ -53,7 +53,7 @@ A visitor without the hint makes no request to the auth server. A visitor with a
 A page or route rendered per request can do the same with the session cookie itself. `getSessionCookie` reads the cookie by name, with or without the `__Secure-` prefix, and does not validate it:
 
 ```ts title="session.ts"
-import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { getSessionCookie } from "entro-auth/cookies";
 import { auth } from "./auth";
 
 export async function getViewer(request: Request) {

@@ -1,20 +1,20 @@
-import * as apiKeyEntry from "@entro314labs/entro-auth-api-key";
-import * as cibaEntry from "@entro314labs/entro-auth-ciba";
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import * as dbscEntry from "@entro314labs/entro-auth-dbsc";
-import * as opsisidEntry from "@entro314labs/entro-auth-opsisid";
-import * as passkeyEntry from "@entro314labs/entro-auth-passkey";
-import * as ssoEntry from "@entro314labs/entro-auth-sso";
-import * as clientPluginsEntry from "@entro314labs/entro-auth/client/plugins";
-import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
-import * as pluginsEntry from "@entro314labs/entro-auth/plugins";
+import * as apiKeyEntry from "@entro-auth/api-key";
+import * as cibaEntry from "@entro-auth/ciba";
+import { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import * as dbscEntry from "@entro-auth/dbsc";
+import * as opsisidEntry from "@entro-auth/opsisid";
+import * as passkeyEntry from "@entro-auth/passkey";
+import * as ssoEntry from "@entro-auth/sso";
+import * as clientPluginsEntry from "entro-auth/client/plugins";
+import { emailOTPClient } from "entro-auth/client/plugins";
+import * as pluginsEntry from "entro-auth/plugins";
 import {
 	emailOTP,
 	organization,
 	twoFactor,
 	waitlist,
-} from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { currentLocale, i18n } from ".";
 import { i18nClient } from "./client";

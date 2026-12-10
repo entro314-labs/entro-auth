@@ -13,7 +13,7 @@ We need to mount the handler to SolidStart server. Put the following code in you
 
 ```ts title="[...auth].ts"
 import { auth } from "~/lib/auth";
-import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+import { toSolidStartHandler } from "entro-auth/solid-start";
 
 export const { GET, POST } = toSolidStartHandler(auth);
 ```

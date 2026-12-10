@@ -1,9 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import type {
-	OAuth2Tokens,
-	OAuthProvider,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { OAuth2Tokens, OAuthProvider } from "@entro-auth/core/oauth2";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import { resolveOAuthAccountKey, toOAuthProfileRecord } from "./account-key";
 import { OAUTH_CALLBACK_ERROR_CODES } from "./errors";
 import { getOAuthCallbackPath } from "./utils";

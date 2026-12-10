@@ -11,8 +11,8 @@ Entro Auth Infrastructure automatically collects audit logs for authentication e
 The `dash()` plugin hooks into your Entro Auth instance and automatically records events as they happen. No manual instrumentation is needed — sign-ups, sign-ins, password changes, and more are all captured.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -112,8 +112,8 @@ That's it. Once `dash()` is active, audit logs are collected automatically.
 Add `dashClient()` to your auth client:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],

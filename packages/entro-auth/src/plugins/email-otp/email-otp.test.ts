@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../client";
 import { getCookieCache } from "../../cookies";

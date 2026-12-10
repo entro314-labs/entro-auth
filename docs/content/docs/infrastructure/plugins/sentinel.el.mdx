@@ -8,8 +8,8 @@ description: Το plugin `sentinel()` παρέχει ολοκληρωμένη α
 ## Εγκατάσταση \[#installation]
 
 ```tsx
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -435,8 +435,8 @@ sentinel({
 Το plugin του client χειρίζεται τη λήψη αποτυπώματος (fingerprint) της συσκευής και την αυτόματη επίλυση των προκλήσεων PoW.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { sentinelClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { sentinelClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -474,7 +474,7 @@ export const authClient = createAuthClient({
 
 ### Expo και React Native \[#expo-and-react-native]
 
-Για εφαρμογές **Expo** και **React Native**, χρησιμοποιήστε το `sentinelNativeClient` από το `@entro314labs/entro-auth-infra/native` αντί για το `@entro314labs/entro-auth-infra/client`.
+Για εφαρμογές **Expo** και **React Native**, χρησιμοποιήστε το `sentinelNativeClient` από το `@entro-auth/infra/native` αντί για το `@entro-auth/infra/client`.
 
 Για εφαρμογές **React Native**, εγκαταστήστε τις παρακάτω peer dependencies:
 
@@ -487,8 +487,8 @@ export const authClient = createAuthClient({
 #### Παράδειγμα \[#example]
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",
@@ -514,9 +514,9 @@ expo-constants expo-device expo-crypto
 #### Παράδειγμα \[#example-1]
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 import * as SecureStore from "expo-secure-store";
 
 export const authClient = createAuthClient({
@@ -563,8 +563,8 @@ export const authClient = createAuthClient({
 ## Πλήρες παράδειγμα \[#complete-example]
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -654,7 +654,7 @@ export const auth = entroAuth({
 
 Αν οι προκλήσεις PoW δεν λύνονται:
 
-1. Επαληθεύστε ότι χρησιμοποιείτε το σωστό plugin client: `sentinelClient()` για web (`@entro314labs/entro-auth-infra/client`) ή `sentinelNativeClient()` για Expo / React Native (`@entro314labs/entro-auth-infra/native`)
+1. Επαληθεύστε ότι χρησιμοποιείτε το σωστό plugin client: `sentinelClient()` για web (`@entro-auth/infra/client`) ή `sentinelNativeClient()` για Expo / React Native (`@entro-auth/infra/native`)
 2. Ελέγξτε ότι το `autoSolveChallenge` είναι `true`
 3. Βεβαιωθείτε ότι ο client μπορεί να φτάσει τον διακομιστή
 4. Σε σενάρια cross-origin, εκθέστε τις κεφαλίδες πρόκλησης που επιστρέφει ο διακομιστής (`X-PoW-*`, καθώς και `X-Sentinel-PoW-*` όταν ο διακομιστής είναι `"modern"`). Ακριβή ονόματα, όχι `*`. Δείτε τις [Κεφαλίδες πρωτοκόλλου](#protocol-headers-sentinelheaders).

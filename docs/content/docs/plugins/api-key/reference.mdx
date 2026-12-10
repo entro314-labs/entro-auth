@@ -170,8 +170,8 @@ Default is `false`.
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   secondaryStorage: {
@@ -201,8 +201,8 @@ Custom secondary storage for API keys. If provided, it is used instead of `ctx.c
 Useful when you want to use a different storage backend specifically for API keys, or when you need custom logic for storage operations. It must implement the full secondary-storage contract, including `getAndDelete` and `increment`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -279,8 +279,8 @@ API keys can have permissions associated with them, allowing you to control acce
 You can configure default permissions that will be applied to all newly created API keys:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -299,8 +299,8 @@ export const auth = entroAuth({
 You can also provide a function that returns permissions dynamically:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [

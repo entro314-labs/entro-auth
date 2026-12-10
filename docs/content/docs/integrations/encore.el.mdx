@@ -17,7 +17,7 @@ description: Ενσωματώστε το Entro Auth στο Encore.
 brew install encoredev/tap/encore # if you don't have Encore installed
 encore app create my-app --example=ts/hello-world
 cd my-app
-npm install @entro314labs/entro-auth
+npm install entro-auth
 ```
 
 ### Προσάρτηση του handler \[#mount-the-handler]
@@ -26,7 +26,7 @@ npm install @entro314labs/entro-auth
 
 ```ts title="auth/handler.ts"
 import { api } from "encore.dev/api";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 export const authHandler = api.raw(
@@ -36,7 +36,7 @@ export const authHandler = api.raw(
 ```
 
 <Callout>
-  Το `api.raw()` του Encore παρέχει τύπους αιτήματος/απόκρισης του Node.js. Χρησιμοποιούμε το `toNodeHandler` από το `@entro314labs/entro-auth/node` για να τους συνδέσουμε με τον Web API handler του Entro Auth.
+  Το `api.raw()` του Encore παρέχει τύπους αιτήματος/απόκρισης του Node.js. Χρησιμοποιούμε το `toNodeHandler` από το `entro-auth/node` για να τους συνδέσουμε με τον Web API handler του Entro Auth.
 </Callout>
 
 ### CORS \[#cors]

@@ -1,10 +1,7 @@
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { logger } from "@entro314labs/entro-auth-core/env";
-import { APIError } from "@entro314labs/entro-auth/api";
-import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { APIError } from "entro-auth/api";
+import type { JWSAlgorithms } from "entro-auth/plugins";
 import type {
 	AccessTokenFormat,
 	OAuthClientResource,

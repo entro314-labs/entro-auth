@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-i18n",
+  "name": "@entro-auth/i18n",
   "version": "1.8.0",
   "description": "i18n plugin for Entro Auth - translate error messages",
   "keywords": [
@@ -67,21 +67,21 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth": "workspace:*",
-    "@entro314labs/entro-auth-api-key": "workspace:*",
-    "@entro314labs/entro-auth-call": "workspace:*",
-    "@entro314labs/entro-auth-ciba": "workspace:*",
-    "@entro314labs/entro-auth-core": "workspace:*",
-    "@entro314labs/entro-auth-dbsc": "workspace:*",
-    "@entro314labs/entro-auth-opsisid": "workspace:*",
-    "@entro314labs/entro-auth-passkey": "workspace:*",
-    "@entro314labs/entro-auth-sso": "workspace:*",
+    "@entro-auth/api-key": "workspace:*",
+    "@entro-auth/call": "workspace:*",
+    "@entro-auth/ciba": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/dbsc": "workspace:*",
+    "@entro-auth/opsisid": "workspace:*",
+    "@entro-auth/passkey": "workspace:*",
+    "@entro-auth/sso": "workspace:*",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-call": "workspace:^",
-    "@entro314labs/entro-auth-core": "workspace:^"
+    "@entro-auth/call": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^"
   },
   "engines": {
     "node": ">=24.7.0"

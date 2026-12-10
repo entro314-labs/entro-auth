@@ -23,7 +23,7 @@ Włączenie OAuth z Microsoft Azure Entra ID (dawniej Active Directory) pozwala 
     Aby skonfigurować dostawcę, przekaż do `socialProviders.microsoft` w konfiguracji auth `clientId` oraz, w przypadku klientów poufnych, `clientSecret` albo `clientAssertion`.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -45,7 +45,7 @@ Włączenie OAuth z Microsoft Azure Entra ID (dawniej Active Directory) pozwala 
 
     ```ts title="auth.ts"
     import { getVercelOidcToken } from "@vercel/oidc"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -61,8 +61,8 @@ Włączenie OAuth z Microsoft Azure Entra ID (dawniej Active Directory) pozwala 
     Możesz też podpisywać asercje RFC 7523 kluczem prywatnym za pomocą wbudowanej funkcji pomocniczej:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+    import { entroAuth } from "entro-auth"
+    import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -100,7 +100,7 @@ Microsoft zwraca zdjęcia profilowe jako ciągi zakodowane w base64, które mog�
 Aby to obejść, użyj funkcji `mapProfileToUser` i prześlij zdjęcie do własnego magazynu albo całkowicie je usuń:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -124,7 +124,7 @@ Aby zalogować się przez Microsoft, użyj funkcji `signIn.social` udostępniane
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `microsoft`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient();
 

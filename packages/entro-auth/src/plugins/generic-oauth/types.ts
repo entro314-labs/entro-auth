@@ -1,4 +1,4 @@
-import type { Awaitable } from "@entro314labs/entro-auth-core";
+import type { Awaitable } from "@entro-auth/core";
 import type {
 	OAuth2Tokens,
 	OAuth2UserInfo,
@@ -6,8 +6,8 @@ import type {
 	OAuthMappedUser,
 	OAuthRefreshContext,
 	TokenEndpointAuth,
-} from "@entro314labs/entro-auth-core/oauth2";
-import type { DpopKeyPair } from "@entro314labs/entro-auth-core/oauth2/dpop-client";
+} from "@entro-auth/core/oauth2";
+import type { DpopKeyPair } from "@entro-auth/core/oauth2/dpop-client";
 
 /** Raw profile returned by a Generic OAuth provider. */
 export type GenericOAuthUserInfo = Omit<OAuth2UserInfo, "id"> & {

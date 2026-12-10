@@ -1,13 +1,10 @@
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { generateCodeChallenge } from "@entro314labs/entro-auth/oauth2";
-import type { JWKOptions, Jwk } from "@entro314labs/entro-auth/plugins/jwt";
-import {
-	generateExportedKeyPair,
-	jwt,
-} from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { createAuthEndpoint } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import type { JWKOptions, Jwk } from "entro-auth/plugins/jwt";
+import { generateExportedKeyPair, jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { base64url, decodeJwt, decodeProtectedHeader } from "jose";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";

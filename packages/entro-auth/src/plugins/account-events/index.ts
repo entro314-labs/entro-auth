@@ -1,12 +1,12 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
-import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { base64 } from "@entro-auth/core/utils/base64";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { generateId } from "@entro-auth/core/utils/id";
 import { PACKAGE_VERSION } from "../../version";
 import { outboxOf } from "../outbox";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"account-events": {
 			creator: typeof accountEvents;

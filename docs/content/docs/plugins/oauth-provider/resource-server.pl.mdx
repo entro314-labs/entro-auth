@@ -9,15 +9,15 @@ Serwer zasobów (resource server) to API, które otrzymuje tokeny dostępu od tw
 
 ## Weryfikacja tokenów dostępu \[#verify-access-tokens]
 
-Aby weryfikować tokeny dostępu, wywołuj `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2` przy każdym żądaniu. Funkcja weryfikuje token, a gdy token jest powiązany z DPoP, sprawdza też dowód (proof) względem metody i adresu URL żądania ([RFC 9449 §7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
+Aby weryfikować tokeny dostępu, wywołuj `verifyAccessTokenRequest` z `entro-auth/oauth2` przy każdym żądaniu. Funkcja weryfikuje token, a gdy token jest powiązany z DPoP, sprawdza też dowód (proof) względem metody i adresu URL żądania ([RFC 9449 §7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
 
 ```ts title="api/posts.ts"
-import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { isAPIError } from "entro-auth/api";
 import {
   requestToResourceInput,
   verifyAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 
 export const GET = async (req: Request) => {
   try {
@@ -49,7 +49,7 @@ export const GET = async (req: Request) => {
 
 `requestToResourceInput` odczytuje nagłówki `Authorization` i `DPoP`, metodę i adres URL ze standardowego obiektu `Request`. Jeśli twój framework nie ma `Request`, przekaż zamiast tego `{ authorizationHeader, dpopProofJwt, method, url }`. Gdy tokenowi brakuje wymaganego zakresu, wywołanie rzuca błąd 403 `insufficient_scope`. Jego `body.scope` wymienia wszystkie brakujące zakresy ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), więc klient wie, o które zakresy poprosić przy ponownej autoryzacji. Przechwyć rzucony `APIError` i zwróć jego `statusCode`, jak powyżej. Większość frameworków zamienia nieprzechwycony błąd na `500`.
 
-Rzucony błąd nie ma nagłówka `WWW-Authenticate`, którego [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) wymaga, gdy żądanie nie zawiera użytecznego tokenu. Aby go dodać, przekaż błąd i identyfikator zasobu swojego API do `createResourceServerChallenge` z `@entro314labs/entro-auth-oauth-provider` i wyślij zwrócone `headers`. Funkcja zwraca wyzwanie (challenge) dla błędów 401 i `insufficient_scope`, a `undefined` dla każdego innego błędu. Wyzwania Bearer, łącznie z `insufficient_scope`, zawierają link `resource_metadata` do [metadanych chronionego zasobu](#protected-resource-metadata).
+Rzucony błąd nie ma nagłówka `WWW-Authenticate`, którego [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) wymaga, gdy żądanie nie zawiera użytecznego tokenu. Aby go dodać, przekaż błąd i identyfikator zasobu swojego API do `createResourceServerChallenge` z `@entro-auth/oauth-provider` i wyślij zwrócone `headers`. Funkcja zwraca wyzwanie (challenge) dla błędów 401 i `insufficient_scope`, a `undefined` dla każdego innego błędu. Wyzwania Bearer, łącznie z `insufficient_scope`, zawierają link `resource_metadata` do [metadanych chronionego zasobu](#protected-resource-metadata).
 
 Wyzwanie zależy od tego, czy żądanie przedstawiło token. Gdy wysłało token, który nie przeszedł weryfikacji, na przykład wygasły lub unieważniony, wyzwanie Bearer zawiera `error="invalid_token"` i `error_description` ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), więc klient wie, że musi wymienić ten token. Gdy nie wysłało żadnych danych uwierzytelniających albo wysłało nagłówek `Authorization` bez schematu `Bearer` lub `DPoP`, na przykład ze schematem `Basic` lub bez schematu, wyzwanie nie ma kodu błędu, więc klient wie, że najpierw musi przejść autoryzację. Taka odpowiedź oferuje jednocześnie wyzwanie `Bearer` i `DPoP`, więc klient może użyć dowolnego z tych schematów ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)). Gdy twój własny kod odrzuca przedstawiony token, rzuć `APIError` ze statusem `UNAUTHORIZED` i `error: "invalid_token"`, aby otrzymać to samo wyzwanie.
 
@@ -70,8 +70,8 @@ RFC 6750 ogranicza `error_description` do drukowalnych znaków ASCII bez `"` i `
 Jeśli API działa w tym samym procesie co twój serwer auth, użyj zamiast tego klienta zasobów (resource client). Ze statycznym base URL może on sprawdzać tokeny względem rekordów dostawcy nawet dla tras spoza `basePath` routera auth. Jego błędy 401 i `insufficient_scope` już zawierają wyzwanie w `headers`.
 
 ```ts title="lib/server-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { oauthProviderResourceClient } from "@entro314labs/entro-auth-oauth-provider/resource-client";
+import { createAuthClient } from "entro-auth/client";
+import { oauthProviderResourceClient } from "@entro-auth/oauth-provider/resource-client";
 import { auth } from "@/lib/auth";
 
 export const serverClient = createAuthClient({
@@ -106,7 +106,7 @@ Przy dynamicznym `baseURL` base URL jest znany dopiero dla konkretnego żądania
 </Callout>
 
 ```ts title="api/posts.ts"
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "entro-auth/api";
 import { serverClient } from "@/lib/server-client";
 
 export const POST = async (req: Request) => {
@@ -142,7 +142,7 @@ Klucze podpisujące są przechowywane w pamięci podręcznej przez pięć minut.
 </Callout>
 
 ```ts title="api/posts.ts"
-import { createDpopReplayStore } from "@entro314labs/entro-auth/oauth2";
+import { createDpopReplayStore } from "entro-auth/oauth2";
 import { auth } from "@/lib/auth";
 
 const replayStore = createDpopReplayStore(await auth.$context);
@@ -170,13 +170,13 @@ Aby wysłać kolejny nonce w udanej odpowiedzi, wywołaj `createDpopNonce` z tym
 * **Wyzwania DPoP** odpowiadają na nieudany dowód DPoP, w tym `use_dpop_nonce`, błędem 401. Zawierają `algs`, czyli algorytmy dowodów akceptowane przez twoje API ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)), oraz `resource_metadata`, tak jak wyzwania Bearer.
 
 ```ts title="api/posts.ts"
-import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { isAPIError } from "entro-auth/api";
 import {
   createDpopNonce,
   requestToResourceInput,
   verifyAccessTokenRequest,
-} from "@entro314labs/entro-auth/oauth2";
+} from "entro-auth/oauth2";
 
 const nonceSecret = process.env.API_DPOP_NONCE_SECRET!;
 const audience = "https://api.example.com";
@@ -266,9 +266,9 @@ const payload = await verifyAccessTokenRequest(requestToResourceInput(req), {
 Endpoint wtyczki obsługiwany przez sam serwer auth może zweryfikować żądanie w tym samym procesie za pomocą `verifyResourceRequest` z API dostawcy. Nie potrzebuje pobierania JWKS, klienta introspekcji ani wywołań sieciowych i akceptuje zarówno tokeny dostępu JWT, jak i nieprzezroczyste.
 
 ```ts title="reports-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const reports = () =>
   ({

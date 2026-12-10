@@ -7,8 +7,8 @@ import { Readable } from "node:stream";
 import {
 	classifyHost,
 	isPublicRoutableHost,
-} from "@entro314labs/entro-auth-core/utils/host";
-import type { ClientMetadataResourceFetch } from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/core/utils/host";
+import type { ClientMetadataResourceFetch } from "@entro-auth/oauth-provider";
 
 const BODY_FORBIDDEN_RESPONSE_STATUSES = new Set([204, 205, 304]);
 // `dns.lookup` runs on Node's shared thread pool and cannot be cancelled. Keep

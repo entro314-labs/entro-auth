@@ -39,7 +39,7 @@ description: Δημιουργήστε τις οθόνες σύνδεσης, συ
 Ορισμένα αιτήματα χρειάζονται κάτι περισσότερο από έναν συνδεδεμένο χρήστη για να μπορέσει να συνεχίσει ο πάροχος. Για παράδειγμα, ένας client μπορεί να ζητήσει ισχυρότερη σύνδεση με το `acr_values`, το οποίο το OIDC Core αντιμετωπίζει ως προτίμηση και όχι ως απαίτηση. Για να επιβάλετε τους δικούς σας κανόνες σε κάθε αίτημα εξουσιοδότησης, ορίστε το `beforeAuthorization`. Ο πάροχος το καλεί αφού επικυρώσει το αίτημα, στην πρώτη επίσκεψη και σε κάθε επόμενη, όπως αυτή μετά τη σύνδεση:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 
@@ -75,7 +75,7 @@ oauthProvider({
 Για απόρριψη, πετάξτε ένα `APIError` με `error` και `error_description`:
 
 ```ts
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 throw new APIError("BAD_REQUEST", {
   error: "interaction_required",
@@ -158,9 +158,9 @@ oauthProvider({
 Ένα endpoint ενός plugin μπορεί να ολοκληρώσει την εξουσιοδότηση για έναν συνδεδεμένο χρήστη και να επιστρέψει το ίδιο το authorization code, αντί να στείλει τον χρήστη μέσω του `/oauth2/authorize`. Ένα παράδειγμα είναι μια native εφαρμογή που συνδέει τον χρήστη με το δικό της UI. Καλέστε το `issueAuthorizationCode` στο API του παρόχου με τις παραμέτρους αιτήματος του client και τη συνεδρία του χρήστη:
 
 ```ts title="code-issuer-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const codeIssuer = () =>
   ({
@@ -227,7 +227,7 @@ const { code } = await provider.issueAuthorizationCode({
 
 Το endpoint σας πρέπει να ελέγξει την ταυτότητα του χρήστη πριν καλέσει το `issueAuthorizationCode`. Η μέθοδος εμπιστεύεται τη συνεδρία που περνάτε.
 
-Ένας client στέλνει `prompt=login` ή `max_age=0` για να απαιτήσει νέα σύνδεση, ακόμη κι όταν ο χρήστης είναι ήδη συνδεδεμένος ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Για να δέχεται αυτά τα αιτήματα, το endpoint σας ελέγχει τα διαπιστευτήρια του χρήστη και δημιουργεί τη συνεδρία στο ίδιο αίτημα που καλεί το `issueAuthorizationCode`, για παράδειγμα με το `ctx.context.internalAdapter.createSession(user.id)` και μετά το `setSessionCookie(ctx, { session, user })`, που εισάγεται από το `@entro314labs/entro-auth/cookies`. Έπειτα περνά το `{ session, user }` στο `issueAuthorizationCode`, με μόνο τις παραμέτρους του αιτήματος εξουσιοδότησης ως `query`. Χωρίς τέτοια συνεδρία, η περιγραφή του σφάλματος είναι `the request requires a new sign-in`. Ο πάροχος καταγράφει κάθε συνεδρία που δημιουργείται κατά τη διάρκεια ενός αιτήματος και δέχεται το αίτημα μόνο για μία από αυτές. Μια συνεδρία από προηγούμενο αίτημα δεν μετρά, ακόμη κι όταν αυτό το αίτημα την ανανεώνει. Μια συνεδρία που δημιουργείται μέσα σε συναλλαγή (transaction) της βάσης δεδομένων μετρά μόλις ολοκληρωθεί (commit) η συναλλαγή. Το `auth_time` του κωδικού είναι η ώρα δημιουργίας της νέας συνεδρίας.
+Ένας client στέλνει `prompt=login` ή `max_age=0` για να απαιτήσει νέα σύνδεση, ακόμη κι όταν ο χρήστης είναι ήδη συνδεδεμένος ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Για να δέχεται αυτά τα αιτήματα, το endpoint σας ελέγχει τα διαπιστευτήρια του χρήστη και δημιουργεί τη συνεδρία στο ίδιο αίτημα που καλεί το `issueAuthorizationCode`, για παράδειγμα με το `ctx.context.internalAdapter.createSession(user.id)` και μετά το `setSessionCookie(ctx, { session, user })`, που εισάγεται από το `entro-auth/cookies`. Έπειτα περνά το `{ session, user }` στο `issueAuthorizationCode`, με μόνο τις παραμέτρους του αιτήματος εξουσιοδότησης ως `query`. Χωρίς τέτοια συνεδρία, η περιγραφή του σφάλματος είναι `the request requires a new sign-in`. Ο πάροχος καταγράφει κάθε συνεδρία που δημιουργείται κατά τη διάρκεια ενός αιτήματος και δέχεται το αίτημα μόνο για μία από αυτές. Μια συνεδρία από προηγούμενο αίτημα δεν μετρά, ακόμη κι όταν αυτό το αίτημα την ανανεώνει. Μια συνεδρία που δημιουργείται μέσα σε συναλλαγή (transaction) της βάσης δεδομένων μετρά μόλις ολοκληρωθεί (commit) η συναλλαγή. Το `auth_time` του κωδικού είναι η ώρα δημιουργίας της νέας συνεδρίας.
 
 Η δημιουργία συνεδρίας είναι αυτό που ο πάροχος θεωρεί νέα σύνδεση. Δημιουργήστε μία μόνο αφού το endpoint σας επαληθεύσει τα διαπιστευτήρια του χρήστη σε αυτό το αίτημα.
 
@@ -359,7 +359,7 @@ oauthProvider({
 Για να μπορείτε να εμπιστευτείτε το query συγκατάθεσης, επαληθεύστε το στον διακομιστή πριν αποδώσετε τη σελίδα. Το query περιέχει τα `client_id`, `scope` και, όταν ζητούνται, `claims`. Η παρακάτω βοηθητική συνάρτηση κρατά μόνο τις υπογεγραμμένες παραμέτρους, ώστε οι δικές σας παράμετροι σελίδας να μη χαλούν την υπογραφή. Διαβάζει το μυστικό του παρόχου από το `auth.$context`, οπότε εκτελείτε την μόνο στον διακομιστή.
 
 ```ts title="consent-query.ts"
-import { verifyOAuthQueryParams } from "@entro314labs/entro-auth-oauth-provider";
+import { verifyOAuthQueryParams } from "@entro-auth/oauth-provider";
 import { auth } from "@/lib/auth";
 
 export async function getVerifiedConsentQuery(request: Request) {

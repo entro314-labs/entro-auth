@@ -1,4 +1,4 @@
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import {
 	agentAuth,

@@ -84,8 +84,8 @@ On Cloudflare Workers set secrets with `npx wrangler secret put ENTRO_AUTH_SECRE
 
 ## Hooks
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError, createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError, createAuthMiddleware } from "entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {

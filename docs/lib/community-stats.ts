@@ -31,7 +31,7 @@ const githubRepoSchema = z.object({ stargazers_count: z.number() });
 async function fetchNpmDownloads(): Promise<number> {
 	try {
 		const response = await fetch(
-			"https://api.npmjs.org/downloads/point/last-week/@entro314labs/entro-auth",
+			"https://api.npmjs.org/downloads/point/last-week/entro-auth",
 			{ next: { revalidate: 3600 } }, // Cache for 1 hour
 		);
 
@@ -60,7 +60,7 @@ async function fetchNpmWeeklyHistory(): Promise<number[]> {
 		start.setMonth(start.getMonth() - 6);
 		const fmt = (d: Date) => d.toISOString().slice(0, 10);
 		const response = await fetch(
-			`https://api.npmjs.org/downloads/range/${fmt(start)}:${fmt(end)}/@entro314labs/entro-auth`,
+			`https://api.npmjs.org/downloads/range/${fmt(start)}:${fmt(end)}/entro-auth`,
 			{ next: { revalidate: 3600 } },
 		);
 		if (!response.ok) return [];

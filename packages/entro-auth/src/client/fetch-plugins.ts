@@ -1,5 +1,5 @@
-import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
-import type { EntroFetchPlugin } from "@entro314labs/entro-auth-fetch";
+import { isSafeUrlScheme } from "@entro-auth/core/utils/url";
+import type { EntroFetchPlugin } from "@entro-auth/fetch";
 
 export const redirectPlugin = {
 	id: "redirect",

@@ -16,7 +16,7 @@ Entro Auth obsługuje kilka sterowników SQLite. Wybierz ten, który najlepiej p
 Najpopularniejszy i najstabilniejszy sterownik SQLite dla Node.js:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
 export const auth = entroAuth({
@@ -38,7 +38,7 @@ export const auth = entroAuth({
 Od Node.js 22.5.0 możesz korzystać z wbudowanego modułu [SQLite](https://nodejs.org/api/sqlite.html):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { DatabaseSync } from "node:sqlite";
 
 export const auth = entroAuth({
@@ -55,13 +55,13 @@ node your-app.js
 ### Wbudowane SQLite w Bun \[#bun-built-in-sqlite]
 
 <Callout type="warn">
-  Uruchamiaj polecenia CLI przez `bunx` z flagą `--bun`, aby uniknąć błędów typów związanych z rozpoznawaniem modułu `bun:sqlite`, np.: `bunx --bun @entro314labs/entro-auth-cli@latest generate`
+  Uruchamiaj polecenia CLI przez `bunx` z flagą `--bun`, aby uniknąć błędów typów związanych z rozpoznawaniem modułu `bun:sqlite`, np.: `bunx --bun @entro-auth/cli@latest generate`
 </Callout>
 
 W Bun możesz też użyć wbudowanego modułu [SQLite](https://bun.com/docs/api/sqlite), który działa podobnie jak wersja z Node.js:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Database } from "bun:sqlite";
 
 export const auth = entroAuth({
@@ -98,13 +98,13 @@ schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -119,7 +119,7 @@ Dialekt SQLite w Kysely obsługuje złączenia od razu, począwszy od wersji `1.
 Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

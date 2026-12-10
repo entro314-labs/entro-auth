@@ -1,4 +1,4 @@
-import { APIError as BaseAPIError } from "@entro314labs/entro-auth-call/error";
+import { APIError as BaseAPIError } from "@entro-auth/call/error";
 import type { RawError } from "../utils/error-codes";
 
 export class EntroAuthError extends Error {

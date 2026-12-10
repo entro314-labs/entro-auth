@@ -22,7 +22,7 @@ description: Ρύθμιση και χρήση του παρόχου LINE.
     Προσθέστε τα διαπιστευτήρια LINE στο `socialProviders.line` της ρύθμισης ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       socialProviders: {
@@ -46,7 +46,7 @@ description: Ρύθμιση και χρήση του παρόχου LINE.
 Χρησιμοποιήστε το `signIn.social` του client με `provider: "line"`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 const authClient = createAuthClient();
 
 async function signInWithLINE() {
@@ -83,8 +83,8 @@ await authClient.signIn.social({
 Για να υποστηρίξετε πολλές χώρες ή channels, χρησιμοποιήστε το [plugin Generic OAuth](/docs/plugins/generic-oauth) με τη συνάρτηση helper `line()`. Έτσι μπορείτε να ρυθμίσετε πολλούς παρόχους LINE με διαφορετικά `providerId`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth, line } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth, line } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -117,7 +117,7 @@ export const auth = entroAuth({
 Κατά τη σύνδεση, χρησιμοποιήστε το κατάλληλο `providerId` (π.χ. `"line-jp"`, `"line-th"`, `"line-tw"`) για να ορίσετε ποιο channel θα χρησιμοποιηθεί:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient();
 

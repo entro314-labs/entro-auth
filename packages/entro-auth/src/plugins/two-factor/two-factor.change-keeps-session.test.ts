@@ -1,5 +1,5 @@
-import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { getTestInstance } from "../../test-utils/test-instance";

@@ -1,5 +1,5 @@
 /**
- * `@entro314labs/entro-auth-core/utils/password` uses the "node" export condition in package.json
+ * `@entro-auth/core/utils/password` uses the "node" export condition in package.json
  * to automatically pick the right implementation:
  *   - Node.js / Bun / Deno → `node:crypto scrypt` (libuv thread pool, non-blocking)
  *   - Unsupported runtimes → `@noble/hashes scrypt` (pure JS fallback)
@@ -8,7 +8,7 @@
 import {
 	hashPassword as _hashPassword,
 	verifyPassword as _verifyPassword,
-} from "@entro314labs/entro-auth-core/utils/password";
+} from "@entro-auth/core/utils/password";
 
 export const hashPassword = _hashPassword;
 

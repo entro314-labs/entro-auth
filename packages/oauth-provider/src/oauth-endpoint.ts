@@ -2,13 +2,10 @@ import type {
 	EndpointContext,
 	EndpointOptions,
 	StrictEndpoint,
-} from "@entro314labs/entro-auth-call";
-import { APIError } from "@entro314labs/entro-auth-call";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	NO_STORE_HEADERS,
-} from "@entro314labs/entro-auth/api";
+} from "@entro-auth/call";
+import { APIError } from "@entro-auth/call";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthEndpoint, NO_STORE_HEADERS } from "entro-auth/api";
 import * as z from "zod";
 import { applyFormParams, readFormParams } from "./utils";
 
@@ -100,7 +97,7 @@ export interface OAuthEndpointExtras<
 	 */
 	redirectOnError?: OAuthRedirectOnError<Ctx>;
 	/**
-	 * Forwarded to `@entro314labs/entro-auth-call` and awaited before the RFC envelope is
+	 * Forwarded to `@entro-auth/call` and awaited before the RFC envelope is
 	 * synthesized, so callers can observe or transform issues.
 	 */
 	onValidationError?: ValidationErrorHook;

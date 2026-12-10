@@ -1,22 +1,16 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import {
-	defineRequestState,
-	hasRequestState,
-} from "@entro314labs/entro-auth-core/context";
-import { isBrowserFetchRequest } from "@entro314labs/entro-auth-core/utils/fetch-metadata";
-import { isLoopbackIP } from "@entro314labs/entro-auth-core/utils/host";
-import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro314labs/entro-auth-core/utils/redirect-uri";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+import { APIError } from "@entro-auth/call";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
+import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
+import { isLoopbackIP } from "@entro-auth/core/utils/host";
+import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import {
 	getAuthoritativeSessionFromCtx,
 	getSessionFromCtx,
 	isAPIError,
-} from "@entro314labs/entro-auth/api";
-import {
-	generateRandomString,
-	makeSignature,
-} from "@entro314labs/entro-auth/crypto";
+} from "entro-auth/api";
+import { generateRandomString, makeSignature } from "entro-auth/crypto";
 import {
 	getAcrValuesSupported,
 	LEVEL_0_ACR,

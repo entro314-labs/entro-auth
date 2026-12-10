@@ -16,7 +16,7 @@ description: Πρώτα βήματα με το Entro Auth
 Για να ενεργοποιήσετε τον έλεγχο ταυτότητας με email και κωδικό πρόσβασης:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {    // [!code highlight]
@@ -55,7 +55,7 @@ const { data, error } = await authClient.signUp.email({
 Από προεπιλογή, οι χρήστες συνδέονται αυτόματα μετά από μια επιτυχημένη εγγραφή. Για να απενεργοποιήσετε αυτή τη συμπεριφορά, ορίστε το `autoSignIn` σε `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -122,7 +122,7 @@ const response = await auth.api.signInEmail({
 Το Entro Auth υποστηρίζει πολλούς παρόχους κοινωνικών δικτύων, όπως Google, GitHub, Apple, Discord και άλλους. Για να χρησιμοποιήσετε έναν πάροχο, ρυθμίστε όσους χρειάζεστε στην επιλογή `socialProviders` του αντικειμένου `auth`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     socialProviders: { // [!code highlight]
@@ -412,8 +412,8 @@ const { data: session, error } = await authClient.getSession()
     Για να προσθέσετε ένα plugin, κάντε το import και περάστε το στην επιλογή `plugins` του instance ελέγχου ταυτότητας. Για παράδειγμα, για να προσθέσετε έλεγχο ταυτότητας δύο παραγόντων, μπορείτε να χρησιμοποιήσετε τον παρακάτω κώδικα:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { twoFactor } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         //...rest of the options
@@ -434,13 +434,13 @@ const { data: session, error } = await authClient.getSession()
     Δημιουργία του σχήματος:
 
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     Με την εντολή `migrate`:
 
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
 
     <Callout>
@@ -454,8 +454,8 @@ const { data: session, error } = await authClient.getSession()
     Αφού τελειώσετε με τον διακομιστή, προσθέστε το plugin και στον client. Για να το κάνετε, κάντε import το plugin και περάστε το στην επιλογή `plugins` του auth client. Για παράδειγμα, για να προσθέσετε έλεγχο ταυτότητας δύο παραγόντων, μπορείτε να χρησιμοποιήσετε τον παρακάτω κώδικα:
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
-    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { twoFactorClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [ // [!code highlight]

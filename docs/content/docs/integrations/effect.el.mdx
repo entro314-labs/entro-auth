@@ -58,7 +58,7 @@ Layer.launch(server).pipe(NodeRuntime.runMain);
 Αν το frontend σας τρέχει σε διαφορετικό origin, επιτρέψτε το τόσο στο CORS middleware του διακομιστή Effect όσο και στα `trustedOrigins` του Entro Auth. Το middleware εφαρμόζεται σε κάθε διαδρομή, οπότε αναφέρετε μόνο τα origins που χρειάζονται πρόσβαση στα cookies.
 
 ```ts title="src/auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   trustedOrigins: ["http://localhost:5173"], // [!code highlight]

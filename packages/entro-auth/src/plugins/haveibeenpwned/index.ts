@@ -1,7 +1,7 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { tryGetCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { tryGetCurrentAuthEndpointContext } from "@entro-auth/core/context";
+import { createHash } from "@entro-auth/core/utils/hash";
+import { entroFetch } from "@entro-auth/fetch";
 import { APIError } from "../../api";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
@@ -9,7 +9,7 @@ import { HAVE_I_BEEN_PWNED_ERROR_CODES } from "./error-codes";
 
 export { HAVE_I_BEEN_PWNED_ERROR_CODES } from "./error-codes";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"have-i-been-pwned": {
 			creator: typeof haveIBeenPwned;

@@ -13,7 +13,7 @@ const noInstanceofApiError = {
 		type: "problem",
 		messages: {
 			useIsAPIError:
-				"Use isAPIError() from entro-auth/api or @entro314labs/entro-auth-core/utils/is-api-error. instanceof misses an APIError from another copy of @entro314labs/entro-auth-call.",
+				"Use isAPIError() from entro-auth/api or @entro-auth/core/utils/is-api-error. instanceof misses an APIError from another copy of @entro-auth/call.",
 		},
 		schema: [],
 	},

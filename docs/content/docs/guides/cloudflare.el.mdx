@@ -6,10 +6,10 @@ description: Ρυθμίστε το Entro Auth για το Cloudflare.
 
 Αυτός ο οδηγός καλύπτει ό,τι χρειάζεται το Entro Auth στο Cloudflare. Πρώτα ρυθμίστε το Entro Auth με τον [οδηγό εγκατάστασης](/docs/installation).
 
-Το `@entro314labs/entro-auth-cloudflare` περιέχει τα δύο κομμάτια για τα οποία ένα Worker χρειάζεται κώδικα: τη [διεύθυνση του client](#client-ip) και [ένα instance του auth ανά αίτημα](#database-connections).
+Το `@entro-auth/cloudflare` περιέχει τα δύο κομμάτια για τα οποία ένα Worker χρειάζεται κώδικα: τη [διεύθυνση του client](#client-ip) και [ένα instance του auth ανά αίτημα](#database-connections).
 
 ```package-install
-@entro314labs/entro-auth-cloudflare
+@entro-auth/cloudflare
 ```
 
 ## Συμβατότητα με το Node.js \[#nodejs-compatibility]
@@ -34,7 +34,7 @@ npx wrangler secret put ENTRO_AUTH_SECRET
 
 ```ts title="auth.ts"
 import { env } from "cloudflare:workers";
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   secret: env.ENTRO_AUTH_SECRET,
@@ -73,8 +73,8 @@ export default defineConfig({
 Τα αιτήματα προς ένα Worker δεν φέρουν τη διεύθυνση του client στην κεφαλίδα `X-Forwarded-For`, την οποία διαβάζει το Entro Auth από προεπιλογή. Χωρίς διεύθυνση, το [όριο αιτημάτων (rate limit)](/docs/concepts/rate-limit) δεν μπορεί να ξεχωρίσει τους επισκέπτες: μετρά όλους μαζί σε έναν κάδο ανά διαδρομή, οπότε τρεις λάθος κωδικοί πρόσβασης από ένα άτομο εμποδίζουν τη σύνδεση σε όλους μέχρι να περάσει το χρονικό παράθυρο. Το Cloudflare βάζει τη διεύθυνση στην κεφαλίδα `CF-Connecting-IP` και αντικαθιστά ό,τι έστειλε εκεί ο client. Το plugin `cloudflare` τη διαβάζει:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { cloudflare } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth";
+import { cloudflare } from "@entro-auth/cloudflare";
 
 export const auth = entroAuth({
   plugins: [cloudflare()], // [!code highlight]
@@ -97,10 +97,10 @@ export const auth = entroAuth({
 
 ```ts title="auth.ts"
 import { createDb } from "@capydb/drizzle";
-import { entroAuth } from "@entro314labs/entro-auth/minimal";
-import type { CapydbDatabase } from "@entro314labs/entro-auth-capydb";
-import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
-import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import { entroAuth } from "entro-auth/minimal";
+import type { CapydbDatabase } from "@entro-auth/capydb";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { cloudflare, perRequest } from "@entro-auth/cloudflare";
 import * as schema from "./auth-schema";
 
 export const build = (db: CapydbDatabase) =>

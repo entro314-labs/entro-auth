@@ -1,11 +1,11 @@
-import type { OAuthExtensionGrantHandler } from "@entro314labs/entro-auth-oauth-provider";
+import type { OAuthExtensionGrantHandler } from "@entro-auth/oauth-provider";
 import {
 	assertConsentStillCovers,
 	parseScopes,
 	resolveResourcePolicy,
 	toResourceList,
 	validateClientScopes,
-} from "@entro314labs/entro-auth-oauth-provider/internal";
+} from "@entro-auth/oauth-provider/internal";
 import { parseActor } from "./actor";
 import { readAuthorizationDetails } from "./authorization-details";
 import { CIBA_ERROR_CODES, oauthError } from "./error-codes";

@@ -1,4 +1,4 @@
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { base64Url } from "@entro-auth/core/utils/base64";
 import { importJWK, errors as joseErrors, jwtVerify } from "jose";
 import type { AgentJWK } from "../types";
 

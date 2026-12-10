@@ -53,7 +53,7 @@ description: Ρύθμιση και χρήση του παρόχου Google.
     Για να ρυθμίσετε τον πάροχο, περάστε το `clientId` και το `clientSecret` στο `socialProviders.google` των ρυθμίσεων ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         baseURL: process.env.ENTRO_AUTH_URL, // [!code highlight]
@@ -96,7 +96,7 @@ description: Ρύθμιση και χρήση του παρόχου Google.
 * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `google`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 const authClient = createAuthClient();
 
 const signIn = async () => {

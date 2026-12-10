@@ -1,6 +1,6 @@
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import type { CibaNotification } from "./index";
 import { CIBA_GRANT_TYPE, ciba } from "./index";

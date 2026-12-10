@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 export const OPSISID_ERROR_CODES = defineErrorCodes({
 	OPSISID_UNAVAILABLE: "OpsisID could not be reached or refused the request",

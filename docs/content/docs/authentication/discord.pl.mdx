@@ -19,7 +19,7 @@ description: Konfiguracja i użycie dostawcy Discord.
     Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
 
     ```ts title="auth.ts" 
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({ 
         socialProviders: {
@@ -46,7 +46,7 @@ Aby zalogować się przez Discord, użyj funkcji `signIn.social` udostępnianej 
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `discord`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { createAuthClient } from "entro-auth/client"
 
 const authClient = createAuthClient()
 
@@ -66,7 +66,7 @@ Pełną listę opcji obsługiwanych przez wszystkich dostawców społecznościow
 Jeśli używasz zakresu `bot` w Discord OAuth, możesz określić uprawnienia bota za pomocą opcji `permissions`. Może to być wartość bitowa (np. `2048 | 16384` dla Send Messages i Embed Links) albo wartość pojedynczego uprawnienia (np. `16384` dla Embed Links).
 
 ```ts title="auth.ts" 
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({ 
     socialProviders: {

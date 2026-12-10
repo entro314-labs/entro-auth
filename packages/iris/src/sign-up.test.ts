@@ -1,13 +1,10 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { passkey } from "@entro314labs/entro-auth-passkey";
-import type { PasskeyCeremony } from "@entro314labs/entro-auth-passkey/client";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
-import {
-	emailOTPClient,
-	twoFactorClient,
-} from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { passkey } from "@entro-auth/passkey";
+import type { PasskeyCeremony } from "@entro-auth/passkey/client";
+import { passkeyClient } from "@entro-auth/passkey/client";
+import { emailOTPClient, twoFactorClient } from "entro-auth/client/plugins";
+import { emailOTP, twoFactor } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { createAuthenticator } from "../../passkey/test/webauthn";
 import { cookieJar } from "./cookie-jar";

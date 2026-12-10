@@ -39,7 +39,7 @@ Entro Auth stosuje też do żądania autoryzacji te zasady ([OAuth 2.1 §4.1.1](
 Niektóre żądania wymagają czegoś więcej niż zalogowanego użytkownika, zanim dostawca będzie mógł kontynuować. Na przykład klient może poprosić o silniejsze logowanie przez `acr_values`, które OIDC Core traktuje jako preferencję, a nie wymóg. Aby egzekwować własne zasady dla każdego żądania autoryzacji, ustaw `beforeAuthorization`. Dostawca wywołuje go po zwalidowaniu żądania, przy pierwszej wizycie i przy każdej kolejnej, na przykład tej po zalogowaniu:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 
@@ -75,7 +75,7 @@ Hook działa ponownie po zalogowaniu użytkownika. Zwracaj `{ prompt: "login" }`
 Aby odrzucić żądanie, rzuć `APIError` z `error` i `error_description`:
 
 ```ts
-import { APIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "entro-auth/api";
 
 throw new APIError("BAD_REQUEST", {
   error: "interaction_required",
@@ -158,9 +158,9 @@ Twój resolver musi egzekwować to samo co wbudowany endpoint: każda wartość 
 Endpoint wtyczki może dokończyć autoryzację zalogowanego użytkownika i sam zwrócić kod autoryzacji, zamiast wysyłać użytkownika przez `/oauth2/authorize`. Przykładem jest aplikacja natywna, która loguje użytkownika własnym interfejsem. Wywołaj `issueAuthorizationCode` w API dostawcy z parametrami żądania klienta i sesją użytkownika:
 
 ```ts title="code-issuer-plugin.ts"
-import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
-import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const codeIssuer = () =>
   ({
@@ -227,7 +227,7 @@ Przekaż same parametry żądania. `request_uri` kończy się błędem `invalid_
 
 Twój endpoint musi uwierzytelnić użytkownika, zanim wywoła `issueAuthorizationCode`. Metoda ufa przekazanej sesji.
 
-Klient wysyła `prompt=login` lub `max_age=0`, aby wymagać ponownego logowania, nawet gdy użytkownik jest już zalogowany ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Aby przyjmować takie żądania, twój endpoint sprawdza dane uwierzytelniające użytkownika i tworzy sesję w tym samym żądaniu, które wywołuje `issueAuthorizationCode`, na przykład przez `ctx.context.internalAdapter.createSession(user.id)`, a potem `setSessionCookie(ctx, { session, user })` zaimportowane z `@entro314labs/entro-auth/cookies`. Następnie przekazuje `{ session, user }` do `issueAuthorizationCode`, a jako `query` tylko parametry żądania autoryzacji. Bez takiej sesji opis błędu to `the request requires a new sign-in`. Dostawca zapisuje każdą sesję utworzoną podczas żądania i przyjmuje żądanie tylko dla jednej z nich. Sesja z wcześniejszego żądania się nie liczy, nawet gdy to żądanie ją odświeża. Sesja utworzona wewnątrz transakcji bazy danych liczy się po zatwierdzeniu transakcji. `auth_time` kodu to czas utworzenia nowej sesji.
+Klient wysyła `prompt=login` lub `max_age=0`, aby wymagać ponownego logowania, nawet gdy użytkownik jest już zalogowany ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Aby przyjmować takie żądania, twój endpoint sprawdza dane uwierzytelniające użytkownika i tworzy sesję w tym samym żądaniu, które wywołuje `issueAuthorizationCode`, na przykład przez `ctx.context.internalAdapter.createSession(user.id)`, a potem `setSessionCookie(ctx, { session, user })` zaimportowane z `entro-auth/cookies`. Następnie przekazuje `{ session, user }` do `issueAuthorizationCode`, a jako `query` tylko parametry żądania autoryzacji. Bez takiej sesji opis błędu to `the request requires a new sign-in`. Dostawca zapisuje każdą sesję utworzoną podczas żądania i przyjmuje żądanie tylko dla jednej z nich. Sesja z wcześniejszego żądania się nie liczy, nawet gdy to żądanie ją odświeża. Sesja utworzona wewnątrz transakcji bazy danych liczy się po zatwierdzeniu transakcji. `auth_time` kodu to czas utworzenia nowej sesji.
 
 Utworzenie sesji jest tym, co dostawca traktuje jako ponowne logowanie. Twórz ją dopiero wtedy, gdy twój endpoint zweryfikował w tym żądaniu dane uwierzytelniające użytkownika.
 
@@ -359,7 +359,7 @@ oauthProvider({
 Aby móc ufać zapytaniu zgody, zweryfikuj je na serwerze, zanim wyrenderujesz stronę. Zapytanie zawiera `client_id`, `scope` oraz, jeśli zażądano, `claims`. Poniższa funkcja pomocnicza zachowuje tylko podpisane parametry, więc własne parametry twojej strony nie psują podpisu. Odczytuje sekret dostawcy z `auth.$context`, więc uruchamiaj ją tylko na serwerze.
 
 ```ts title="consent-query.ts"
-import { verifyOAuthQueryParams } from "@entro314labs/entro-auth-oauth-provider";
+import { verifyOAuthQueryParams } from "@entro-auth/oauth-provider";
 import { auth } from "@/lib/auth";
 
 export async function getVerifiedConsentQuery(request: Request) {

@@ -14,15 +14,15 @@ description: Ενσωματώστε το Entro Auth στο cross-platform framew
 Εγκαταστήστε το Entro Auth και την εξάρτηση Lynx React:
 
 ```package-install
-@entro314labs/entro-auth @lynx-js/react
+entro-auth @lynx-js/react
 ```
 
 ## Δημιουργία instance του client \[#create-client-instance]
 
-Κάντε import το `createAuthClient` από το `@entro314labs/entro-auth/lynx` για να δημιουργήσετε το instance του client σας:
+Κάντε import το `createAuthClient` από το `entro-auth/lynx` για να δημιουργήσετε το instance του client σας:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/lynx"
+import { createAuthClient } from "entro-auth/lynx"
 
 export const authClient = createAuthClient({
     baseURL: "http://localhost:3000" // The base URL of your auth server
@@ -100,7 +100,7 @@ export function User() {
 Ο client του Lynx χρησιμοποιεί τα [nanostores](https://github.com/nanostores/nanostores) για τη διαχείριση κατάστασης και παρέχει το hook `useStore` για πρόσβαση στην reactive κατάσταση:
 
 ```tsx title="components/session-info.tsx"
-import { useStore } from "@entro314labs/entro-auth/lynx"
+import { useStore } from "entro-auth/lynx"
 import { authClient } from "../lib/auth-client"
 
 export function SessionInfo() {
@@ -122,7 +122,7 @@ export function SessionInfo() {
 Μπορείτε να χρησιμοποιήσετε το store παρακολουθώντας μόνο συγκεκριμένα κλειδιά, ώστε να βελτιστοποιήσετε τα re-renders:
 
 ```tsx title="components/optimized-user.tsx"
-import { useStore } from "@entro314labs/entro-auth/lynx"
+import { useStore } from "entro-auth/lynx"
 import { authClient } from "../lib/auth-client"
 
 export function OptimizedUser() {
@@ -149,8 +149,8 @@ export function OptimizedUser() {
 Ο client του Lynx υποστηρίζει όλα τα plugins του Entro Auth:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/lynx"
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/lynx"
+import { magicLinkClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [

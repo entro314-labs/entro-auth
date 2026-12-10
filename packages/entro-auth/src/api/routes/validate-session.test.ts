@@ -1,4 +1,4 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthPlugin } from "@entro-auth/core";
 import { describe, expect, it, vi } from "vitest";
 import { parseSetCookieHeader } from "../../cookies";
 import { admin } from "../../plugins/admin";

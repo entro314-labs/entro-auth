@@ -1,8 +1,5 @@
-import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
-import type {
-	EntroFetch,
-	EntroFetchError,
-} from "@entro314labs/entro-auth-fetch";
+import type { EntroAuthClientOptions } from "@entro-auth/core";
+import type { EntroFetch, EntroFetchError } from "@entro-auth/fetch";
 import { atom, onMount, STORE_UNMOUNT_DELAY } from "nanostores";
 import type { Session, User } from "../types";
 import { isJsonEqual, withEquality } from "./equality";

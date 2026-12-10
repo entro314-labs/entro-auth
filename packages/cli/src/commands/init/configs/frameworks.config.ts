@@ -4,7 +4,7 @@ export const FRAMEWORKS = [
 		id: "astro",
 		dependencies: ["astro"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/react", // assume react is used for astro
+			importPath: "entro-auth/react", // assume react is used for astro
 		},
 		routeHandler: {
 			path: "pages/api/auth/[...all].ts",
@@ -30,7 +30,7 @@ export const ALL: APIRoute = async (ctx) => {
 		id: "remix",
 		dependencies: ["@remix-run/server-runtime"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/react",
+			importPath: "entro-auth/react",
 		},
 		routeHandler: {
 			path: "app/routes/api.auth.$.ts",
@@ -52,7 +52,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		id: "react-router-v7",
 		dependencies: ["react-router"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/react",
+			importPath: "entro-auth/react",
 		},
 		routeHandler: {
 			path: "app/routes/api.auth.$.ts",
@@ -75,12 +75,12 @@ export async function action({ request }: ActionFunctionArgs) {
 		id: "next",
 		dependencies: ["next"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/react",
+			importPath: "entro-auth/react",
 		},
 		routeHandler: {
 			path: "api/auth/[...all]/route.ts",
 			code: `import { auth } from "@/lib/auth";
-import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+import { toNextJsHandler } from "entro-auth/next-js";
 export const { GET, POST } = toNextJsHandler(auth.handler);`,
 		},
 		configPaths: [
@@ -97,7 +97,7 @@ export const { GET, POST } = toNextJsHandler(auth.handler);`,
 		id: "nuxt",
 		dependencies: ["nuxt"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/vue",
+			importPath: "entro-auth/vue",
 		},
 		routeHandler: {
 			path: "server/api/auth/[...all].ts",
@@ -119,12 +119,12 @@ export default defineEventHandler((event) => {
 		id: "sveltekit",
 		dependencies: ["@sveltejs/kit"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/svelte",
+			importPath: "entro-auth/svelte",
 		},
 		routeHandler: {
 			path: `hooks.server.ts`,
 			code: `import { auth } from "$lib/auth";
-import { svelteKitHandler } from "@entro314labs/entro-auth/svelte-kit";
+import { svelteKitHandler } from "entro-auth/svelte-kit";
 import { building } from "$app/environment";
 
 export async function handle({ event, resolve }) {
@@ -143,12 +143,12 @@ export async function handle({ event, resolve }) {
 		id: "solid-start",
 		dependencies: ["@solidjs/start", "solid-start"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/solid",
+			importPath: "entro-auth/solid",
 		},
 		routeHandler: {
 			path: `src/routes/api/auth/[...auth].ts`,
 			code: `import { auth } from "~/lib/auth";
-import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+import { toSolidStartHandler } from "entro-auth/solid-start";
 
 export const { GET, POST } = toSolidStartHandler(auth);`,
 		},
@@ -159,7 +159,7 @@ export const { GET, POST } = toSolidStartHandler(auth);`,
 		id: "tanstack-start",
 		dependencies: ["@tanstack/react-start", "tanstack-start"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/react", // assume react is used for tanstack start
+			importPath: "entro-auth/react", // assume react is used for tanstack start
 		},
 		routeHandler: {
 			path: `src/routes/api/auth/$.ts`,
@@ -186,7 +186,7 @@ export const Route = createFileRoute('/api/auth/$')({
 		id: "tanstack-start-solid",
 		dependencies: ["@tanstack/solid-start"],
 		authClient: {
-			importPath: "@entro314labs/entro-auth/solid",
+			importPath: "entro-auth/solid",
 		},
 		routeHandler: {
 			path: `src/routes/api/auth/$.ts`,
@@ -272,7 +272,7 @@ export type Framework = (typeof FRAMEWORKS)[number];
  * off because the handler reads the body itself.
  */
 export const NEXT_PAGES_ROUTE_HANDLER_CODE = `import { auth } from "@/lib/auth";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { toNodeHandler } from "entro-auth/node";
 
 // Disallow body parsing, the handler parses the body itself
 export const config = { api: { bodyParser: false } };

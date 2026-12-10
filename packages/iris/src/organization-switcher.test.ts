@@ -1,6 +1,6 @@
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { organizationClient } from "entro-auth/client/plugins";
+import { organization } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { cookieJar } from "./cookie-jar";
 import { loadOrganizationMembers } from "./organization-members";

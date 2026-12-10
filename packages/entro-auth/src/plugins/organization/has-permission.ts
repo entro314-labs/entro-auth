@@ -1,8 +1,5 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import {
-	defineRequestState,
-	hasRequestState,
-} from "@entro314labs/entro-auth-core/context";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
 import * as z from "zod";
 import { APIError } from "../../api";
 import { defaultRoles } from "./access";

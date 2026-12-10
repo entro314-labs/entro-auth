@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHash } from "@entro-auth/core/utils/hash";
 import { setSessionCookie } from "../../cookies";
 import type { Session, User } from "../../types";
 

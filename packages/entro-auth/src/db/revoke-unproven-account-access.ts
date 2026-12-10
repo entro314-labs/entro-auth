@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type { User } from "../types";
 
 const cleanupLockExpiresInMs = 5000;

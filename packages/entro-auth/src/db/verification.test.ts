@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { createPool } from "mysql2/promise";
 import { describe, expect, it } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";

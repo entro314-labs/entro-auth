@@ -19,8 +19,8 @@ description: Το plugin `dash()` συνδέει το instance του Entro Auth
 ## Εγκατάσταση \[#installation]
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -31,17 +31,17 @@ export const auth = entroAuth({
 
 ## Συμβατότητα \[#compatibility]
 
-Το `@entro314labs/entro-auth-infra` απαιτεί [Entro Auth](/docs/installation) **1.4 ή νεότερο**. Οι εκδόσεις του `@entro314labs/entro-auth-infra` που υποστηρίζονται ενεργά ξεκινούν από την **0.3**.
+Το `@entro-auth/infra` απαιτεί [Entro Auth](/docs/installation) **1.4 ή νεότερο**. Οι εκδόσεις του `@entro-auth/infra` που υποστηρίζονται ενεργά ξεκινούν από την **0.3**.
 
-| `@entro314labs/entro-auth-infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
-| -------------------------------- | -------------- | --- | --- | --- |
-| **0.3.x**                        | ✓              | ✓   | ✓   | ✓   |
-| **0.4.x**                        | ✓              | ✓   | ✓   | ✓   |
+| `@entro-auth/infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| ------------------- | -------------- | --- | --- | --- |
+| **0.3.x**           | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**           | ✓              | ✓   | ✓   | ✓   |
 
 Χρησιμοποιήστε την τελευταία έκδοση **0.4.x** με την τελευταία σταθερή έκδοση **1.7.x** του Entro Auth.
 
 <Callout>
-  Ο διαχειριζόμενος συγχρονισμός καταλόγων (Entro Auth 1.7+) απαιτεί `@entro314labs/entro-auth-infra`
+  Ο διαχειριζόμενος συγχρονισμός καταλόγων (Entro Auth 1.7+) απαιτεί `@entro-auth/infra`
   **0.4.x**.
 </Callout>
 
@@ -94,15 +94,15 @@ user: {
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-Αν η εφαρμογή σας διαχειρίζεται ξεχωριστά τη δημιουργία του σχήματος, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το migration που δημιουργήθηκε με το εργαλείο της προτίμησής σας.
+Αν η εφαρμογή σας διαχειρίζεται ξεχωριστά τη δημιουργία του σχήματος, εκτελέστε `npx @entro-auth/cli@latest generate` και εφαρμόστε το migration που δημιουργήθηκε με το εργαλείο της προτίμησής σας.
 
 ## Διαχειριζόμενος συγχρονισμός καταλόγων \[#managed-directory-sync]
 
 <Callout type="warn">
-  Αυτή η ενότητα χρειάζεται ένα plugin SCIM. Το Entro Auth δεν περιλαμβάνει τέτοιο plugin και αυτό το αποθετήριο δεν έχει πακέτο `@entro314labs/entro-auth-scim`.
+  Αυτή η ενότητα χρειάζεται ένα plugin SCIM. Το Entro Auth δεν περιλαμβάνει τέτοιο plugin και αυτό το αποθετήριο δεν έχει πακέτο `@entro-auth/scim`.
 </Callout>
 
 Ο διαχειριζόμενος συγχρονισμός καταλόγων είναι το συμπλήρωμα, στην πλευρά του dashboard, των συνδέσεων που διαχειρίζεται το plugin SCIM. Χρησιμοποιήστε τον όταν κάθε οργανισμός (tenant) πρέπει να αποκτά σύνδεση καταλόγου από το dashboard, χωρίς να ορίζετε κάθε tenant στατικά στη ρύθμιση της εφαρμογής.
@@ -127,11 +127,11 @@ npx @entro314labs/entro-auth-cli@latest migrate
 Χρειάζεστε τα plugins [organization](/docs/plugins/organization), SCIM και `dash`. Το SCIM πρέπει να χρησιμοποιεί το `managedConnections`, ώστε το Infrastructure να μπορεί να δεσμεύει και να εκδίδει διαπιστευτήρια ανά tenant.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { sso } from "@entro314labs/entro-auth-sso";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sso } from "@entro-auth/sso";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -158,10 +158,10 @@ export const auth = entroAuth({
 </Callout>
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-Αν η εφαρμογή σας διαχειρίζεται ξεχωριστά τη δημιουργία του σχήματος, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το migration που δημιουργήθηκε με το εργαλείο της προτίμησής σας.
+Αν η εφαρμογή σας διαχειρίζεται ξεχωριστά τη δημιουργία του σχήματος, εκτελέστε `npx @entro-auth/cli@latest generate` και εφαρμόστε το migration που δημιουργήθηκε με το εργαλείο της προτίμησής σας.
 
 Μετά τη ρύθμιση, δημιουργήστε και διαχειριστείτε καταλόγους στο dashboard του Infrastructure (ή μέσω των [endpoints συγχρονισμού καταλόγων](#directory-sync)).
 
@@ -238,10 +238,10 @@ plugins: [
 Είναι **προαιρετική (opt-in)** και προσθέτει τους δικούς της πίνακες: ενεργοποιήστε την, εκτελέστε τα migrations και, στη συνέχεια, ρυθμίστε τις αντιστοιχίσεις.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scim } from "@entro-auth/scim";
+import { dash } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   user: {
@@ -668,15 +668,15 @@ export const auth = entroAuth({
 Το client plugin παρέχει πρόσβαση σε ερωτήματα στα audit logs:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],
 });
 ```
 
-**Σημείωση**: Για **Expo** ή **React Native**, κάντε import το `dashClient` από το `@entro314labs/entro-auth-infra/native` (ίδιο API) και συνδυάστε το με το `sentinelNativeClient`, όπως περιγράφεται στο [Sentinel: Expo και React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+**Σημείωση**: Για **Expo** ή **React Native**, κάντε import το `dashClient` από το `@entro-auth/infra/native` (ίδιο API) και συνδυάστε το με το `sentinelNativeClient`, όπως περιγράφεται στο [Sentinel: Expo και React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
 
 ### Ρύθμιση \[#configuration]
 

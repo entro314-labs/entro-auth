@@ -1,11 +1,11 @@
 ---
 name: entro-auth-email-password
-description: Set up, configure and debug email and password sign-in in an app that uses Entro Auth (@entro314labs/entro-auth). Covers emailAndPassword, sending email, email verification (sendVerificationEmail, sendOnSignUp, sendOnSignIn, requireEmailVerification, autoSignInAfterVerification), sign-up enumeration protection, a second sign-up for an unverified address, password reset (sendResetPassword, token expiry, revoking sessions), change password, the server-only setPassword and the route an app writes around it, password length rules, custom hashing and hash migration, the emailOTP plugin for code-first sign-in and session renewal, the haveIBeenPwned plugin, and the rate limits on these endpoints. Use when the user mentions email/password sign-up or sign-in, verification emails, EMAIL_NOT_VERIFIED, forgot or reset password, change or set password, password hashing, email OTP codes, compromised passwords, or renewing a session that is not fresh (SESSION_NOT_FRESH) with Entro Auth.
+description: Set up, configure and debug email and password sign-in in an app that uses Entro Auth (entro-auth). Covers emailAndPassword, sending email, email verification (sendVerificationEmail, sendOnSignUp, sendOnSignIn, requireEmailVerification, autoSignInAfterVerification), sign-up enumeration protection, a second sign-up for an unverified address, password reset (sendResetPassword, token expiry, revoking sessions), change password, the server-only setPassword and the route an app writes around it, password length rules, custom hashing and hash migration, the emailOTP plugin for code-first sign-in and session renewal, the haveIBeenPwned plugin, and the rate limits on these endpoints. Use when the user mentions email/password sign-up or sign-in, verification emails, EMAIL_NOT_VERIFIED, forgot or reset password, change or set password, password hashing, email OTP codes, compromised passwords, or renewing a session that is not fresh (SESSION_NOT_FRESH) with Entro Auth.
 ---
 
 # Entro Auth: email and password
 
-Source of truth: `docs/content/docs/authentication/email-password.mdx`, `docs/content/docs/concepts/email.mdx` and the routes in `packages/entro-auth/src/api/routes/` (`sign-up.ts`, `sign-in.ts`, `password.ts`, `update-user.ts`, `email-verification.ts`) in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/@entro314labs/entro-auth`. They match the installed version; this skill describes `1.8`. Where the docs and the source disagree, this skill follows the source and says so.
+Source of truth: `docs/content/docs/authentication/email-password.mdx`, `docs/content/docs/concepts/email.mdx` and the routes in `packages/entro-auth/src/api/routes/` (`sign-up.ts`, `sign-in.ts`, `password.ts`, `update-user.ts`, `email-verification.ts`) in the Entro Auth repository. For an installed app, read the types shipped in `node_modules/entro-auth`. They match the installed version; this skill describes `1.8`. Where the docs and the source disagree, this skill follows the source and says so.
 
 More detail:
 - [references/passwords.md](references/passwords.md): custom hashing and migrating hashes, the set-password route, Have I Been Pwned.
@@ -16,7 +16,7 @@ More detail:
 
 1. Server. Email and password is off until `enabled: true`:
    ```ts
-   import { entroAuth } from "@entro314labs/entro-auth";
+   import { entroAuth } from "entro-auth";
 
    export const auth = entroAuth({
      emailAndPassword: {
@@ -32,7 +32,7 @@ More detail:
    - without a handler, your function is awaited. Start the send with `void` (as the docs examples do) on a long-lived server. On serverless, a `void` send can be cut off when the response ends.
 3. Client:
    ```ts
-   import { createAuthClient } from "@entro314labs/entro-auth/client";
+   import { createAuthClient } from "entro-auth/client";
 
    export const authClient = createAuthClient();
    await authClient.signUp.email({ name: "Ada", email: "ada@example.com", password: "a-long-password" });
@@ -114,7 +114,7 @@ What the reset does:
 ## Password policy and hashing
 
 - Length is the only built-in rule: `minPasswordLength` (default 8) and `maxPasswordLength` (default 128), checked on sign-up, change, set and reset (400 `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG`). Sign-in checks only the maximum. Anything else (character classes, blocklists) goes in a `before` hook or your own route.
-- Breached passwords: the `haveIBeenPwned()` plugin from `@entro314labs/entro-auth/plugins` refuses them with `PASSWORD_COMPROMISED` on sign-up, change and reset. See [references/passwords.md](references/passwords.md#have-i-been-pwned).
+- Breached passwords: the `haveIBeenPwned()` plugin from `entro-auth/plugins` refuses them with `PASSWORD_COMPROMISED` on sign-up, change and reset. See [references/passwords.md](references/passwords.md#have-i-been-pwned).
 - Hashing defaults to scrypt. `emailAndPassword.password: { hash, verify }` replaces it, for example to accept hashes imported from another system. See [references/passwords.md](references/passwords.md#custom-hashing-and-migrating-hashes).
 
 ## Rate limits
@@ -140,4 +140,4 @@ A plugin rule wins over the built-in one for the same path, and `rateLimit.custo
 - Showing "this email is already registered" while relying on enumeration protection: in generic mode the API never says so.
 
 ## Testing
-Use `getTestInstance()` from `@entro314labs/entro-auth/test`; pass client plugins (such as `emailOTPClient()`) in `clientOptions.plugins`, never a separate `createAuthClient`. Capture emails by pushing `token` or `url` from `sendVerificationEmail` / `sendResetPassword` into an array, then call `auth.api.verifyEmail({ query: { token } })` or `auth.api.resetPassword({ body: { token, newPassword } })`. Pass `{ disableTestUser: true }` when the test owns every account. Unless the options set `emailAndPassword.password`, the test instance swaps scrypt for a fast test hash, so don't assert hash formats. The test instance turns the rate limiter off (`rateLimit: { enabled: true }` to test limits) and, under `NODE_ENV=test`, the origin check. Disable Have I Been Pwned (`enabled: false`) unless the test is about it, since it calls a network API. For a regression test, assert something only the stage under test produces: after a reset, that the new password signs in and the old one answers `INVALID_EMAIL_OR_PASSWORD`. The existing pattern for the unverified second sign-up is in `packages/entro-auth/src/api/routes/sign-up.test.ts` ("a repeated sign-up for an unverified address").
+Use `getTestInstance()` from `entro-auth/test`; pass client plugins (such as `emailOTPClient()`) in `clientOptions.plugins`, never a separate `createAuthClient`. Capture emails by pushing `token` or `url` from `sendVerificationEmail` / `sendResetPassword` into an array, then call `auth.api.verifyEmail({ query: { token } })` or `auth.api.resetPassword({ body: { token, newPassword } })`. Pass `{ disableTestUser: true }` when the test owns every account. Unless the options set `emailAndPassword.password`, the test instance swaps scrypt for a fast test hash, so don't assert hash formats. The test instance turns the rate limiter off (`rateLimit: { enabled: true }` to test limits) and, under `NODE_ENV=test`, the origin check. Disable Have I Been Pwned (`enabled: false`) unless the test is about it, since it calls a network API. For a regression test, assert something only the stage under test produces: after a reset, that the new password signs in and the old one answers `INVALID_EMAIL_OR_PASSWORD`. The existing pattern for the unverified second sign-up is in `packages/entro-auth/src/api/routes/sign-up.test.ts` ("a repeated sign-up for an unverified address").

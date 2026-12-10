@@ -32,7 +32,7 @@ Configure Entro Auth to process authentication requests by creating a catch-all 
 
 ```ts title="server.ts"
 import Fastify from "fastify";
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your configured Entro Auth instance
 
 const fastify = Fastify({ logger: true });
@@ -124,7 +124,7 @@ fastify.register(fastifyCors, {
 To retrieve the user's session in your Fastify routes, use the `auth.api.getSession` method. Entro Auth provides a `fromNodeHeaders` helper function that converts Node.js request headers to the format expected by Entro Auth.
 
 ```ts title="server.ts"
-import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { fromNodeHeaders } from "entro-auth/node";
 import { auth } from "./auth"; // Your Entro Auth instance
 
 fastify.get("/api/me", async (request, reply) => {

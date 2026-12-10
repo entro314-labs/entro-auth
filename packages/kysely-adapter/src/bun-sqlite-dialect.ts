@@ -2,7 +2,7 @@
  * @see {@link https://github.com/dylanblokhuis/kysely-bun-sqlite} - Fork of the original kysely-bun-sqlite package by @dylanblokhuis
  */
 
-import type { BunSqliteDatabase } from "@entro314labs/entro-auth-core";
+import type { BunSqliteDatabase } from "@entro-auth/core";
 import type {
 	DatabaseConnection,
 	DatabaseIntrospector,

@@ -13,7 +13,7 @@ description: Ενσωματώστε το Entro Auth στο SolidStart.
 
 ```ts title="[...auth].ts"
 import { auth } from "~/lib/auth";
-import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+import { toSolidStartHandler } from "entro-auth/solid-start";
 
 export const { GET, POST } = toSolidStartHandler(auth);
 ```

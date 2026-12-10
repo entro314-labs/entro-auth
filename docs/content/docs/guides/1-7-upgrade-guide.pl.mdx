@@ -9,10 +9,10 @@ description: Zaktualizuj Entro Auth z wersji 1.6 do 1.7, w tym zmiany dotyczące
 Większość zmian w Entro Auth 1.7 tylko dodaje nowe możliwości. W większości projektów zaczniesz od jednego polecenia:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
-Zaktualizuj `@entro314labs/entro-auth` i wszystkie pakiety `@entro314labs/entro-auth-*` jednocześnie, aby CLI i biblioteka pozostały w wersji 1.7.
+Zaktualizuj `entro-auth` i wszystkie pakiety `@entro-auth/*` jednocześnie, aby CLI i biblioteka pozostały w wersji 1.7.
 
 Niektóre obszary wymagają więcej uwagi: OAuth, OpenID Connect, SAML, SCIM, uwierzytelnianie dwuskładnikowe, MCP, własne magazyny danych i konfiguracje z proxy. Z tej tabeli wybierzesz sekcje, które dotyczą twojego projektu.
 
@@ -32,7 +32,7 @@ Niektóre obszary wymagają więcej uwagi: OAuth, OpenID Connect, SAML, SCIM, uw
 
 ## Zanim zaktualizujesz \[#before-you-upgrade]
 
-Polecenie upgrade aktualizuje pakiety. Baza danych wymaga więcej uwagi, ponieważ niektóre funkcje 1.7 zmieniają tabele lub wymagają ręcznego kroku na danych. CLI `@entro314labs/entro-auth-cli` wymaga Node.js 24.7 lub nowszego.
+Polecenie upgrade aktualizuje pakiety. Baza danych wymaga więcej uwagi, ponieważ niektóre funkcje 1.7 zmieniają tabele lub wymagają ręcznego kroku na danych. CLI `@entro-auth/cli` wymaga Node.js 24.7 lub nowszego.
 
 Te funkcje zmieniają schemat:
 
@@ -57,7 +57,7 @@ Te funkcje zmieniają schemat:
 Postępuj w tej kolejności:
 
 1. Sprawdź, czy nie ma [zduplikowanych kluczy kont](#check-for-duplicate-account-keys), i wykonaj ręczne przygotowanie opisane w sekcjach [Rekordy klientów OAuth](#migrate-oauth-client-records), [SCIM](#scim-requires-full-reprovisioning) i [Autoryzacja urządzenia](#device-authorization), jeśli cię dotyczą.
-2. Zastosuj schemat 1.7. Z wbudowanym adapterem Kysely uruchom `npx @entro314labs/entro-auth-cli@latest migrate`. Z Drizzle, Prisma lub własnym procesem zarządzania schematem uruchom `npx @entro314labs/entro-auth-cli@latest generate`, przejrzyj wynik i zastosuj go swoimi narzędziami do migracji.
+2. Zastosuj schemat 1.7. Z wbudowanym adapterem Kysely uruchom `npx @entro-auth/cli@latest migrate`. Z Drizzle, Prisma lub własnym procesem zarządzania schematem uruchom `npx @entro-auth/cli@latest generate`, przejrzyj wynik i zastosuj go swoimi narzędziami do migracji.
 3. Wdróż pakiety 1.7 razem ze zmianami konfiguracji.
 4. Dokończ prace po wdrożeniu, w tym ponowną aprowizację SCIM.
 
@@ -153,7 +153,7 @@ Entro Auth w wersjach od 1.7.0 do 1.7.2 dodawał do tabeli `account` wymaganą k
         Wygeneruj schemat 1.7.3, przejrzyj usunięcie `issuer` i jej indeksu, a następnie zastosuj zmiany narzędziami do migracji swojego ORM:
 
         ```bash
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
 
         Tam, gdzie to dotyczy, wygeneruj ponownie klienta Prisma i wdróż zaktualizowany schemat razem z klientem. Drizzle sprawdza skonfigurowany obiekt schematu, a Prisma wygenerowanego klienta; żadna z tych kontroli nie dowodzi, że migracja została zastosowana w bazie danych.
@@ -228,7 +228,7 @@ Wcześniej każdy dostawca sam weryfikował swoje tokeny tożsamości. Teraz jes
 
 Przepływ logowania w Electronie wymaga teraz PKCE S256, nie ufa już własnemu nagłówkowi origin i bezpieczniej dopasowuje własne schematy URL.
 
-**Co zrobić:** zaktualizuj klienta i serwer `@entro314labs/entro-auth-electron` jednocześnie. Upewnij się, że schemat URL twojej aplikacji jest w `trustedOrigins`. Usuń starą opcję `disableOriginOverride`. Przejrzyj zaufane wpisy z hostem, takie jak `myapp://callback`, ponieważ nie pasują już do hostów, które tylko wyglądają podobnie.
+**Co zrobić:** zaktualizuj klienta i serwer `@entro-auth/electron` jednocześnie. Upewnij się, że schemat URL twojej aplikacji jest w `trustedOrigins`. Usuń starą opcję `disableOriginOverride`. Przejrzyj zaufane wpisy z hostem, takie jak `myapp://callback`, ponieważ nie pasują już do hostów, które tylko wyglądają podobnie.
 
 ### Zmieniła się sygnatura `generateState()` \[#generatestate-signature-changed]
 
@@ -292,13 +292,13 @@ Bezpośrednie przekazanie `expo-secure-store` nadal działa bez opakowania. Wła
 
 ## Jako dostawca tożsamości \[#as-an-identity-provider]
 
-Ta sekcja dotyczy `@entro314labs/entro-auth-oauth-provider`.
+Ta sekcja dotyczy `@entro-auth/oauth-provider`.
 
 ### Zmigruj rekordy klientów OAuth \[#migrate-oauth-client-records]
 
 Jeśli używasz wbudowanej w rdzeń wtyczki `oidcProvider` lub wtyczki MCP z wersji 1.6, skopiuj lub zarejestruj ponownie każdą `oauthApplication` jako `oauthClient`. Zmapuj `redirectUrls` na `redirectUris`, przekonwertuj `metadata` na JSON i ustaw typy grantów klienta oraz jego metodę uwierzytelniania na endpoincie tokenów. Doprowadź do wygaśnięcia starych tokenów dostępu, a następnie usuń dotychczasową tabelę `oauthAccessToken` lub zmień jej nazwę, zanim utworzysz tabele tokenów 1.7. CLI nie kopiuje tych rekordów ani nie zmienia nazwy `oauthAccessToken.accessToken` na `token`.
 
-Jeśli już używasz `@entro314labs/entro-auth-oauth-provider`, zmigruj istniejące wiersze `oauthClient` w ten sposób:
+Jeśli już używasz `@entro-auth/oauth-provider`, zmigruj istniejące wiersze `oauthClient` w ten sposób:
 
 1. Dodaj kolumny `applicationType`, `clientDiscoveryId` i `clientCredentialsScopes` dopuszczające NULL. Pozostaw w `clientDiscoveryId` wartość NULL, chyba że masz zaufane informacje o pochodzeniu klienta z discovery.
 2. Zmapuj istniejące typy klientów `web` i `native` na `applicationType`. Klienty `user-agent-based` przejrzyj indywidualnie. Ustaw `tokenEndpointAuthMethod` na `none` tylko dla klientów publicznych; każda inna metoda oznacza klienta poufnego.
@@ -470,7 +470,7 @@ Rozszerzenie napisane w starszym lub ręcznie zbudowanym kształcie może tu zaw
 
 ### Stara wtyczka `oidcProvider` została usunięta \[#the-old-oidcprovider-plugin-is-removed]
 
-**Co zrobić:** zastąp `oidcProvider` z `@entro314labs/entro-auth/plugins` przez `oauthProvider` z `@entro314labs/entro-auth-oauth-provider` i przenieś swoją konfigurację.
+**Co zrobić:** zastąp `oidcProvider` z `entro-auth/plugins` przez `oauthProvider` z `@entro-auth/oauth-provider` i przenieś swoją konfigurację.
 
 ***
 
@@ -478,11 +478,11 @@ Rozszerzenie napisane w starszym lub ręcznie zbudowanym kształcie może tu zaw
 
 ### MCP przenosi się do własnego pakietu \[#mcp-moves-to-its-own-package]
 
-Wtyczka MCP przenosi się z `@entro314labs/entro-auth` do `@entro314labs/entro-auth-mcp` i korzysta z `@entro314labs/entro-auth-oauth-provider`.
+Wtyczka MCP przenosi się z `entro-auth` do `@entro-auth/mcp` i korzysta z `@entro-auth/oauth-provider`.
 
 **Co zrobić:**
 
-1. Zainstaluj `@entro314labs/entro-auth-mcp`, `@entro314labs/entro-auth-cimd` oraz oficjalny pakiet klienta lub serwera MCP w wersji 2, którego potrzebuje twoja aplikacja. Importuj funkcje pomocnicze autoryzacji MCP i chronionych żądań z `@entro314labs/entro-auth-mcp`. Usunięty klient i adaptery z rdzenia zastąp przez `@modelcontextprotocol/client` lub `@modelcontextprotocol/server`.
+1. Zainstaluj `@entro-auth/mcp`, `@entro-auth/cimd` oraz oficjalny pakiet klienta lub serwera MCP w wersji 2, którego potrzebuje twoja aplikacja. Importuj funkcje pomocnicze autoryzacji MCP i chronionych żądań z `@entro-auth/mcp`. Usunięty klient i adaptery z rdzenia zastąp przez `@modelcontextprotocol/client` lub `@modelcontextprotocol/server`.
 2. Dodaj wymaganą wtyczkę `jwt()`. Do rejestracji klientów połącz `mcp()` z `cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" })`.
 3. Przenieś opcje z `oidcConfig` na najwyższy poziom `mcp({ ... })`. Ustaw jeden kanoniczny `resource` HTTPS, na przykład `https://api.example.com/mcp`, i zastąp nim `resourceMetadataMappings`.
 4. Zmień nazwę `withMcpAuth` na `requireMcpAuth`, a `mcpHandler` na `createMcpProtectedRequestHandler`. Zastosuj [zmiany opcji zakresów chronionych zasobów](#protected-resource-scope-options-are-renamed).
@@ -706,9 +706,9 @@ Aby zarejestrowane CLI, aplikacja na telewizor lub inny klient z ograniczonymi m
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+} from "@entro-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -729,8 +729,8 @@ Ta integracja dodaje do `deviceCode` pola `oauthClientId` i `resources` dopuszcz
 Typ klienta udostępnia pole żądania `resource` z RFC 8707 tylko wtedy, gdy serwer używa grantu OAuth:
 
 ```ts title="auth-client.ts"
-import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
 
 export const authClient = createAuthClient({
   plugins: [oauthDeviceAuthorizationClient()],

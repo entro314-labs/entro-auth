@@ -3,13 +3,13 @@ import type {
 	DBTransactionAdapter,
 	OAuth2Tokens,
 	User,
-} from "@entro314labs/entro-auth";
+} from "entro-auth";
 import type {
 	DBFieldAttribute,
 	FieldAttributeToObject,
 	InferAdditionalFieldsFromPluginOptions,
 	RemoveFieldsWithReturnedFalse,
-} from "@entro314labs/entro-auth/db";
+} from "entro-auth/db";
 import type { AlgorithmValidationOptions } from "./saml/algorithms";
 
 export interface OIDCMapping {
@@ -493,7 +493,7 @@ export interface SSOOptions {
 	 * decide whether the provider's verified domain trusts it. An email that
 	 * differs from the provider's is stored unverified. Return only addresses
 	 * the provider vouches for, or a placeholder built with
-	 * `createPlaceholderEmail` from `@entro314labs/entro-auth-core/utils/email`.
+	 * `createPlaceholderEmail` from `@entro-auth/core/utils/email`.
 	 */
 	mapProfileToUser?:
 		| ((input: SSOProfileMappingInput) => Awaitable<SSOMappedUser>)

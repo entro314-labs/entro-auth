@@ -1,5 +1,5 @@
-import { classifyResolvedHost } from "@entro314labs/entro-auth-core/oauth2/internal";
-import { classifyHost } from "@entro314labs/entro-auth-core/utils/host";
+import { classifyResolvedHost } from "@entro-auth/core/oauth2/internal";
+import { classifyHost } from "@entro-auth/core/utils/host";
 
 const PRIVATE_HOST_REJECTION = "points to a private or reserved address";
 

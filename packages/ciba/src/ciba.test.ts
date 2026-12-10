@@ -1,19 +1,19 @@
-import { getAuthTables } from "@entro314labs/entro-auth-core/db";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHash } from "@entro-auth/core/utils/hash";
 import type {
 	OAuthActorClaim,
 	OAuthAuthenticationContext,
 	OAuthBeforeTokenIssuanceInput,
 	OAuthClient,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
-import { APIError } from "@entro314labs/entro-auth/api";
-import { deriveDpopJkt } from "@entro314labs/entro-auth/oauth2";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { APIError } from "entro-auth/api";
+import { deriveDpopJkt } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWK } from "jose";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

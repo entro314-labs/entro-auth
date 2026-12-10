@@ -179,7 +179,7 @@ nie udało się zapisać rekordu weryfikacji w bazie danych.
 
 ### Jak naprawić \[#how-to-fix-5]
 
-* Uruchom `npx @entro314labs/entro-auth-cli@latest migrate`, aby upewnić się, że wszystkie tabele istnieją.
+* Uruchom `npx @entro-auth/cli@latest migrate`, aby upewnić się, że wszystkie tabele istnieją.
 * Sprawdź połączenie z bazą danych i dane uwierzytelniające.
 * Przejrzyj `databaseHooks` na modelu `verification`, które mogą blokować zapis.
 
@@ -202,7 +202,7 @@ wywołuje i co z nią zrobić.
 | **Średnie**        | Podpisany plik cookie wygasł (5 min), gdy rekord w bazie jest nadal ważny (10 min)  | `state_security_mismatch`                                         | Plik cookie ma krótszy TTL niż rekord w bazie danych; użytkownicy między 5. a 10. minutą trafią na ten błąd                           |
 | **Niskie**         | Sekret podpisywania lub szyfrowania plików cookie zmieniony w trakcie przepływu     | `state_invalid` (cookie) lub `state_security_mismatch` (database) | Utrzymuj spójne klucze plików cookie w trakcie aktywnych przepływów; rozpocznij przerwane logowania od nowa                           |
 | **Niskie**         | Dostawca OAuth zmienił parametr state                                               | `state_mismatch` (DB)                                             | Sprawdź, czy dostawca zachowuje `state` bez zmian; poszukaj problemów z kodowaniem URL                                                |
-| **Niskie**         | Brak tabeli weryfikacji / nieuruchomiona migracja                                   | `state_generation_error`                                          | Uruchom `npx @entro314labs/entro-auth-cli@latest migrate`                                                                             |
+| **Niskie**         | Brak tabeli weryfikacji / nieuruchomiona migracja                                   | `state_generation_error`                                          | Uruchom `npx @entro-auth/cli@latest migrate`                                                                                          |
 | **Bardzo niskie**  | Rozbieżność zegarów między instancjami serwera                                      | request expired                                                   | Włącz NTP na wszystkich serwerach                                                                                                     |
 
 ***

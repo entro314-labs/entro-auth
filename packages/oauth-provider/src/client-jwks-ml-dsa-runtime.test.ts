@@ -1,5 +1,5 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { validatePublicClientJwks } from "./client-jwks";
 import { oauthProvider } from "./oauth";

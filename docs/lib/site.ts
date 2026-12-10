@@ -2,7 +2,7 @@
 export const site = {
 	name: "Entro Auth",
 	github: "https://github.com/entro314-labs/entro-auth",
-	npm: "https://www.npmjs.com/package/@entro314labs/entro-auth",
+	npm: "https://www.npmjs.com/package/entro-auth",
 	company: "Entro314",
 	companyUrl: "https://entro314.com",
 } as const;

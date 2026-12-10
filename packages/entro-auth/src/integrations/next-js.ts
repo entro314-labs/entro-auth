@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
 import { setShouldSkipSessionRefresh } from "../api/state/should-session-refresh";
 import { parseSetCookieHeader, toCookieOptions } from "../cookies";
 import { PACKAGE_VERSION } from "../version";

@@ -22,7 +22,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const RELEASES = "RELEASES.md";
 const HEADER =
-	"# Releases\n\nWhat each release of the `@entro314labs/entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Upstream's history and this fork's differences are in each package's `CHANGELOG.md` and in `CHANGELOG.md`.\n";
+	"# Releases\n\nWhat each release of the `entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Upstream's history and this fork's differences are in each package's `CHANGELOG.md` and in `CHANGELOG.md`.\n";
 const KINDS = ["Major Changes", "Minor Changes", "Patch Changes"];
 
 const packages = readdirSync("packages")
@@ -72,9 +72,9 @@ function entriesOf(section) {
 }
 
 function shortName(name) {
-	return name === "@entro314labs/entro-auth"
+	return name === "entro-auth"
 		? "entro-auth"
-		: name.replace("@entro314labs/entro-auth-", "");
+		: name.replace("@entro-auth/", "");
 }
 
 function notesFor(version) {

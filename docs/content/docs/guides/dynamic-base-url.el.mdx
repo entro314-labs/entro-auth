@@ -17,7 +17,7 @@ description: Ρυθμίστε το Entro Auth για preview deployments, πολ
 Ορίστε το `baseURL` ως αντικείμενο με μια λίστα επιτρεπόμενων `allowedHosts`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -101,7 +101,7 @@ export const auth = entroAuth({
 Αν πρέπει να μοιράζεστε cookies ανάμεσα σε υποτομείς (subdomains), μπορείτε να ενεργοποιήσετε το `crossSubDomainCookies` και να συνεχίσετε να χρησιμοποιείτε δυναμικό base URL. Το Entro Auth παράγει το domain του cookie από τον host που επιλύθηκε, εκτός αν ορίσετε ρητά το `domain`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -122,7 +122,7 @@ export const auth = entroAuth({
 Αν θέλετε αντί γι' αυτό να επιβάλετε ένα κοινό γονικό domain, ορίστε το απευθείας:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {

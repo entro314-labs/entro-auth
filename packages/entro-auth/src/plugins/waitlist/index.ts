@@ -1,18 +1,9 @@
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
-import {
-	APIError,
-	BASE_ERROR_CODES,
-} from "@entro314labs/entro-auth-core/error";
-import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { getCurrentAdapter } from "@entro-auth/core/context";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHash } from "@entro-auth/core/utils/hash";
 import * as z from "zod";
 import {
 	addOAuthServerContext,
@@ -33,7 +24,7 @@ export * from "./client";
 export * from "./error-codes";
 export type { WaitlistEntry, WaitlistStatus } from "./schema";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		waitlist: {
 			creator: typeof waitlist;

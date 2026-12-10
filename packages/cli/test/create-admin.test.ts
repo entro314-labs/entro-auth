@@ -1,6 +1,6 @@
-import { entroAuth } from "@entro314labs/entro-auth";
-import { admin } from "@entro314labs/entro-auth/plugins";
 import Database from "better-sqlite3";
+import { entroAuth } from "entro-auth";
+import { admin } from "entro-auth/plugins";
 import prompts from "prompts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminAction } from "../src/commands/create-admin";

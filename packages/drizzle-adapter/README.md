@@ -5,7 +5,7 @@ Drizzle ORM adapter for [Entro Auth](https://auth.entro314.com).
 ## Installation
 
 ```bash
-npm install @entro314labs/entro-auth-drizzle-adapter
+npm install @entro-auth/drizzle-adapter
 ```
 
 ## Documentation

@@ -1,9 +1,9 @@
 // cspell:ignore COSEALG isPQCCOSEAlg
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
 import { SettingsService } from "@simplewebauthn/server";
 import { COSEALG, cose } from "@simplewebauthn/server/helpers";
+import { mergeSchema } from "entro-auth/db";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
 	deletePasskey,
@@ -23,7 +23,7 @@ import type { Passkey, PasskeyOptions } from "./types";
 import { wildcardHostCoversRpID } from "./utils";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		passkey: {
 			creator: typeof passkey;

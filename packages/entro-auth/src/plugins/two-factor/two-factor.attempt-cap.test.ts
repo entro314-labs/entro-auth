@@ -1,4 +1,4 @@
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";

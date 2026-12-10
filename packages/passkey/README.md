@@ -4,16 +4,16 @@
 
 ```bash
 # Using npm
-npm install @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+npm install entro-auth @entro-auth/passkey
 
 # Using yarn
-yarn add @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+yarn add entro-auth @entro-auth/passkey
 
 # Using pnpm
-pnpm add @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+pnpm add entro-auth @entro-auth/passkey
 
 # Using bun
-bun add @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+bun add entro-auth @entro-auth/passkey
 ```
 
 ## Usage
@@ -21,8 +21,8 @@ bun add @entro314labs/entro-auth @entro314labs/entro-auth-passkey
 ### Server
 
 ```typescript
-import { entroAuth } from '@entro314labs/entro-auth';
-import { passkey } from '@entro314labs/entro-auth-passkey';
+import { entroAuth } from 'entro-auth';
+import { passkey } from '@entro-auth/passkey';
 
 export const auth = entroAuth({
   plugins: [
@@ -37,8 +37,8 @@ export const auth = entroAuth({
 ### Client
 
 ```typescript
-import { createAuthClient } from '@entro314labs/entro-auth/client';
-import { passkeyClient } from '@entro314labs/entro-auth-passkey/client';
+import { createAuthClient } from 'entro-auth/client';
+import { passkeyClient } from '@entro-auth/passkey/client';
 
 export const authClient = createAuthClient({
   plugins: [passkeyClient()],

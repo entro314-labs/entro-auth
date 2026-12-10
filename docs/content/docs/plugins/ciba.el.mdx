@@ -17,7 +17,7 @@ description: Επιτρέψτε σε έναν client να ζητήσει από 
 
 Αν ο client μπορεί να δείξει έναν κωδικό ή έναν κωδικό QR σε ένα άτομο που βρίσκεται μπροστά του, χρησιμοποιήστε αντί γι' αυτό το [device authorization grant](./device-authorization).
 
-Το plugin επεκτείνει το [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) και απαιτεί τα `oauthProvider()` και `jwt()`. Υποστηρίζει τους τρόπους παράδοσης (delivery modes) poll και ping του CIBA.
+Το plugin επεκτείνει το [`@entro-auth/oauth-provider`](./oauth-provider) και απαιτεί τα `oauthProvider()` και `jwt()`. Υποστηρίζει τους τρόπους παράδοσης (delivery modes) poll και ping του CIBA.
 
 ## Πώς λειτουργεί η ροή \[#how-the-flow-works]
 
@@ -33,7 +33,7 @@ description: Επιτρέψτε σε έναν client να ζητήσει από 
     ### Εγκατάσταση του plugin \[#install-the-plugin]
 
     ```package-install
-    @entro314labs/entro-auth-ciba
+    @entro-auth/ciba
     ```
   </Step>
 
@@ -43,10 +43,10 @@ description: Επιτρέψτε σε έναν client να ζητήσει από 
     Προσθέστε το `ciba()` μετά τα `oauthProvider()` και `jwt()`. Το `sendNotification` στέλνει στον χρήστη τον σύνδεσμο και το `resultPage` είναι η σελίδα όπου καταλήγει αφού αποφασίσει. Απενεργοποιήστε τη διαδρομή `/token` του plugin JWT και την κεφαλίδα `set-auth-jwt`, όπως περιγράφει η ενότητα [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins";
-    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-    import { ciba } from "@entro314labs/entro-auth-ciba"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider";
+    import { ciba } from "@entro-auth/ciba"; // [!code highlight]
 
     export const auth = entroAuth({
       disabledPaths: ["/token"],
@@ -76,7 +76,7 @@ description: Επιτρέψτε σε έναν client να ζητήσει από 
   <Step>
     ### Migration της βάσης δεδομένων \[#migrate-the-database]
 
-    Το plugin προσθέτει ένα μοντέλο `cibaRequest`. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate` με τον ενσωματωμένο adapter Kysely ή εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το σχήμα με το ORM σας.
+    Το plugin προσθέτει ένα μοντέλο `cibaRequest`. Εκτελέστε `npx @entro-auth/cli@latest migrate` με τον ενσωματωμένο adapter Kysely ή εκτελέστε `npx @entro-auth/cli@latest generate` και εφαρμόστε το σχήμα με το ORM σας.
   </Step>
 
   <Step>
@@ -108,7 +108,7 @@ description: Επιτρέψτε σε έναν client να ζητήσει από 
 Ένας client CIBA εγγράφεται για τον τύπο grant του CIBA και δηλώνει το `backchannel_token_delivery_mode` του (CIBA §4) και, στη λειτουργία ping, το `backchannel_client_notification_endpoint` του. Η δυναμική εγγραφή και τα Client ID Metadata Documents δέχονται και τα δύο ως πεδία ανώτατου επιπέδου, ενώ οι clients που δημιουργεί ένας διαχειριστής τα τοποθετούν στο `metadata`. Η εγγραφή απορρίπτει με `invalid_client_metadata` έναν τρόπο παράδοσης που δεν υπάρχει στο `deliveryModes`, καθώς και ένα endpoint ping που δεν είναι απόλυτο `https` σε δημόσιο host. Η εγγραφή ελέγχει το όνομα host όπως είναι γραμμένο. Ο διακομιστής ελέγχει ξανά το endpoint, και επιλύει τον host του, πριν από κάθε ping. Δείτε την ενότητα [Λειτουργία ping](#ping-mode).
 
 ```ts title="register-client.ts"
-import { CIBA_GRANT_TYPE } from "@entro314labs/entro-auth-ciba";
+import { CIBA_GRANT_TYPE } from "@entro-auth/ciba";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers, // an authenticated admin session

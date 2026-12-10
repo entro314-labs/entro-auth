@@ -44,7 +44,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Αυτήν θα προσθέσουμε αργότερα στη λίστα των plugins στο αρχείο `auth.ts`.
 
     ```ts title="index.ts"
-    import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+    import type { EntroAuthPlugin } from "entro-auth";
 
     export const birthdayPlugin = () =>
       ({
@@ -129,7 +129,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Για τη λογική μας, θα γράψουμε τον παρακάτω κώδικα, που ελέγχει αν τα γενέθλια του χρήστη δείχνουν ότι είναι μεγαλύτερος από 5 ετών.
 
     ```ts title="Imports"
-    import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+    import { createAuthMiddleware, APIError } from "entro-auth/api";
     ```
 
     ```ts title="Before hook"
@@ -179,7 +179,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Στη συνέχεια, προσθέστε τον παρακάτω κώδικα:
 
     ```ts title="client.ts"
-    import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+    import type { EntroAuthClientPlugin } from "entro-auth/client";
     import type { birthdayPlugin } from "./index"; // make sure to import the server plugin as a type // [!code highlight]
 
     type BirthdayPlugin = typeof birthdayPlugin;
@@ -205,7 +205,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     ### Ενεργοποίηση στον διακομιστή \[#server-initiation]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      
     export const auth = entroAuth({
@@ -218,7 +218,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     ### Ενεργοποίηση στον client \[#client-initiation]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { createAuthClient } from "entro-auth/client";
     import { birthdayClientPlugin } from "./birthday-plugin/client";// [!code highlight]
      
     const authClient = createAuthClient({
@@ -235,7 +235,7 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Ή χρησιμοποιήστε την <Link href="/docs/concepts/cli#generate">εντολή CLI</Link> `generate`:
 
     ```bash
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Step>
 </Steps>

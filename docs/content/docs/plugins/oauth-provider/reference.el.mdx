@@ -649,8 +649,8 @@ oauthProvider({
 * Ένα client metadata document διατηρεί το grant και το token endpoint το απορρίπτει με `unsupported_grant_type`. Το έγγραφο αποτυγχάνει με `invalid_client_metadata` μόνο όταν δεν παραθέτει κανένα υποστηριζόμενο grant.
 
 ```ts title="custom-oauth-extension.ts"
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import type { EntroAuthPlugin } from "entro-auth";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
 
 export const customOAuthExtension = () =>
   ({
@@ -763,7 +763,7 @@ return provider.issueTokens({
 Για να μην επανεκδοθεί ένα κλεμμένο token δεσμευμένο σε DPoP με άλλο κλειδί, ένα grant που επανεκδίδει ένα υπάρχον token μπορεί να απαιτεί το κλειδί αυτού του token. Επαληθεύστε πρώτα το υπάρχον token. Όταν ο καλών είναι ο client για τον οποίο εκδόθηκε το token, περάστε το thumbprint του κλειδιού του token ως `expectedJkt`, όπως κάνουν τα ενσωματωμένα grants refresh και token exchange. Ένα άλλο μέρος, όπως ένας διακομιστής πόρων, δεν μπορεί να έχει αυτό το κλειδί.
 
 ```ts
-import { getConfirmationJkt } from "@entro314labs/entro-auth/oauth2";
+import { getConfirmationJkt } from "entro-auth/oauth2";
 
 const confirmation = await provider.resolveConfirmation({
   client,
@@ -809,7 +809,7 @@ extendOAuthProvider(ctx, {
 Μια στρατηγική `clientAuthentication` αποδεικνύει ποιος client έστειλε το assertion και επιστρέφει το `clientId` του. Ο πάροχος φορτώνει και εξουσιοδοτεί ο ίδιος την εγγραφή του client. Αφού επαληθεύσει την υπογραφή, η στρατηγική πρέπει να δεσμεύσει το audience, να περιορίσει τη διάρκεια ζωής και να απορρίψει επαναλαμβανόμενες τιμές `jti` ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3)). Το `consumeClientAssertion` κάνει και τα τρία:
 
 ```ts
-import { consumeClientAssertion } from "@entro314labs/entro-auth-oauth-provider";
+import { consumeClientAssertion } from "@entro-auth/oauth-provider";
 
 authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
   const payload = await verifyAssertionSignature(assertion); // your key source
@@ -861,7 +861,7 @@ authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
 
 ## Σχήμα \[#schema]
 
-Το plugin προσθέτει τους παρακάτω πίνακες. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` για το ακριβές σχήμα του adapter σας.
+Το plugin προσθέτει τους παρακάτω πίνακες. Εκτελέστε `npx @entro-auth/cli@latest generate` για το ακριβές σχήμα του adapter σας.
 
 ### Client του OAuth \[#oauth-client]
 

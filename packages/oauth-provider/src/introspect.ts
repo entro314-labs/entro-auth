@@ -1,15 +1,12 @@
-import { APIError } from "@entro314labs/entro-auth-call";
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { logger } from "@entro314labs/entro-auth-core/env";
-import { isAPIError } from "@entro314labs/entro-auth/api";
+import { APIError } from "@entro-auth/call";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { isAPIError } from "entro-auth/api";
 import {
 	getDpopJktFromPayload,
 	stripAccessTokenAuthorizationScheme,
-} from "@entro314labs/entro-auth/oauth2";
-import type { User } from "@entro314labs/entro-auth/types";
+} from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { resolveAccessTokenClaims } from "./claims";
 import {

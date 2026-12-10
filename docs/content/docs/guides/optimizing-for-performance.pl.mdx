@@ -18,7 +18,7 @@ Odpytywanie bazy danych przy każdym wywołaniu `useSession` lub `getSession` ni
 Aby włączyć cookie cache, wystarczy ustawić `session.cookieCache` w konfiguracji auth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   session: {
@@ -124,8 +124,8 @@ Oto przykłady buforowania w różnych frameworkach i środowiskach:
 Na platformach serverless (Vercel, Cloudflare Workers) możesz skrócić czas odpowiedzi, odkładając mniej istotną pracę (czyszczenie, analitykę, aktualizacje limitów żądań, wysyłkę e-maili) na moment po wysłaniu odpowiedzi. Skonfiguruj [`advanced.backgroundTasks`](/docs/reference/options#backgroundtasks) i używaj w hookach `ctx.context.runInBackground` lub `ctx.context.runInBackgroundOrAwait`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 import { waitUntil } from "@vercel/functions";
 
 export const auth = entroAuth({
@@ -179,15 +179,15 @@ Optymalizacja wydajności bazy danych jest kluczowa, aby w pełni wykorzystać E
 
 ## Optymalizacja rozmiaru bundla \[#bundle-size-optimization]
 
-Jeśli używasz adaptera ORM, takiego jak Drizzle, możesz zmniejszyć rozmiar bundla, importując `@entro314labs/entro-auth/minimal` zamiast `@entro314labs/entro-auth`. Ta wersja nie zawiera Kysely, który jest potrzebny tylko przy bezpośrednich połączeniach z bazą danych.
+Jeśli używasz adaptera ORM, takiego jak Drizzle, możesz zmniejszyć rozmiar bundla, importując `entro-auth/minimal` zamiast `entro-auth`. Ta wersja nie zawiera Kysely, który jest potrzebny tylko przy bezpośrednich połączeniach z bazą danych.
 
 ### Użycie \[#usage]
 
-Po prostu importuj z `@entro314labs/entro-auth/minimal` zamiast z `@entro314labs/entro-auth`:
+Po prostu importuj z `entro-auth/minimal` zamiast z `entro-auth`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
-import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { entroAuth } from "entro-auth/minimal"; // [!code highlight]
+import { drizzleAdapter } from "entro-auth/adapters/drizzle";
 import { db } from "./database";
 
 export const auth = entroAuth({
@@ -201,5 +201,5 @@ export const auth = entroAuth({
   **Ograniczenia:**
 
   * Bezpośrednie połączenia z bazą danych nie są obsługiwane (musisz użyć adaptera)
-  * Wbudowane migracje nie są obsługiwane. Użyj zewnętrznych narzędzi do migracji (albo `@entro314labs/entro-auth`, jeśli potrzebujesz wbudowanej obsługi migracji)
+  * Wbudowane migracje nie są obsługiwane. Użyj zewnętrznych narzędzi do migracji (albo `entro-auth`, jeśli potrzebujesz wbudowanej obsługi migracji)
 </Callout>

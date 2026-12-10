@@ -11,8 +11,8 @@ description: Ένα plugin που ελέγχει αν ένας κωδικός π
 ### Προσθέστε το plugin στις ρυθμίσεις του **auth** \[#add-the-plugin-to-your-auth-config]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins" // [!code highlight]
 
 export const auth = entroAuth({
     plugins: [
@@ -37,7 +37,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε τη `isPasswordCompromised` για να ελέγχετε κωδικούς πρόσβασης σε ροές του διακομιστή που δεν χρησιμοποιούν τα endpoints του Entro Auth.
 
 ```ts
-import { isPasswordCompromised } from "@entro314labs/entro-auth/plugins/haveibeenpwned"
+import { isPasswordCompromised } from "entro-auth/plugins/haveibeenpwned"
 
 const compromised = await isPasswordCompromised(password)
 if (compromised) {
@@ -54,8 +54,8 @@ if (compromised) {
 Ενεργοποιεί ή απενεργοποιεί τον έλεγχο των κωδικών πρόσβασης στη βάση δεδομένων του HIBP. Είναι χρήσιμο για να παρακάμπτετε τους ελέγχους κατά την ανάπτυξη ή τις δοκιμές χωρίς να αφαιρέσετε το plugin. Προεπιλογή: `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
 const auth = entroAuth({
     plugins: [
@@ -71,8 +71,8 @@ const auth = entroAuth({
 Προσαρμόζει το μήνυμα σφάλματος που εμφανίζεται όταν εντοπίζεται κωδικός πρόσβασης που έχει διαρρεύσει.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
 const auth = entroAuth({
     plugins: [

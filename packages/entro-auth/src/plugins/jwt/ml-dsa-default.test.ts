@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { jwt } from ".";
 import { createJwk } from "./utils";

@@ -1,7 +1,7 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { passkey } from "@entro314labs/entro-auth-passkey";
-import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
-import { twoFactor, username } from "@entro314labs/entro-auth/plugins";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { passkey } from "@entro-auth/passkey";
+import { drizzleAdapter } from "entro-auth/adapters/drizzle";
+import { twoFactor, username } from "entro-auth/plugins";
 import { describe, expect, it } from "vitest";
 import { generateDrizzleSchema } from "../src/generators/drizzle";
 

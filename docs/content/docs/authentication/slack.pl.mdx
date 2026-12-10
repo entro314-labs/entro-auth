@@ -29,7 +29,7 @@ description: Konfiguracja i użycie dostawcy Slack.
     Aby skonfigurować dostawcę, przekaż `clientId` i `clientSecret` do `socialProviders.slack` w konfiguracji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -52,7 +52,7 @@ Aby zalogować się przez Slack, użyj funkcji `signIn.social` udostępnianej pr
 * `provider`: dostawca, którego chcesz użyć. Ustaw go na `slack`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 const authClient = createAuthClient();
 
 const signIn = async () => {

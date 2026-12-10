@@ -4,7 +4,7 @@
 
 <br><br>
 
-<a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-install-dark.svg"><img src=".github/readme/pill-install-light.svg" height="40" alt="Install"></picture></a>&nbsp;<a href="https://auth.entro314.com/docs/introduction"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-docs-dark.svg"><img src=".github/readme/pill-docs-light.svg" height="40" alt="Docs"></picture></a>&nbsp;<a href="https://www.npmjs.com/package/@entro314labs/entro-auth"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-npm-dark.svg"><img src=".github/readme/pill-npm-light.svg" height="40" alt="npm"></picture></a>&nbsp;<a href="https://github.com/entro314-labs/entro-auth/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-releases-dark.svg"><img src=".github/readme/pill-releases-light.svg" height="40" alt="Releases"></picture></a>
+<a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-install-dark.svg"><img src=".github/readme/pill-install-light.svg" height="40" alt="Install"></picture></a>&nbsp;<a href="https://auth.entro314.com/docs/introduction"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-docs-dark.svg"><img src=".github/readme/pill-docs-light.svg" height="40" alt="Docs"></picture></a>&nbsp;<a href="https://www.npmjs.com/package/entro-auth"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-npm-dark.svg"><img src=".github/readme/pill-npm-light.svg" height="40" alt="npm"></picture></a>&nbsp;<a href="https://github.com/entro314-labs/entro-auth/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-releases-dark.svg"><img src=".github/readme/pill-releases-light.svg" height="40" alt="Releases"></picture></a>
 
 </div>
 
@@ -90,9 +90,9 @@ result is kept in your database, and a reviewer's later decision arrives through
 
 ```ts
 // lib/auth.ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
-import { opsisid, opsisidSignIn } from "@entro314labs/entro-auth-opsisid";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
+import { opsisid, opsisidSignIn } from "@entro-auth/opsisid";
 
 const credentials = {
   issuer: "https://opsisid.com",
@@ -182,7 +182,7 @@ to your host.
 Node.js 24.7 or later, Bun, Deno or Cloudflare Workers.
 
 ```sh
-npm install @entro314labs/entro-auth @entro314labs/entro-auth-passkey
+npm install entro-auth @entro-auth/passkey
 ```
 
 Set a secret of at least 32 characters (`openssl rand -base64 32`) and your app's address:
@@ -197,9 +197,9 @@ ENTRO_AUTH_URL=http://localhost:3000
 ```ts
 // lib/auth.ts
 import { DatabaseSync } from "node:sqlite";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization, twoFactor } from "@entro314labs/entro-auth/plugins";
-import { passkey } from "@entro314labs/entro-auth-passkey";
+import { entroAuth } from "entro-auth";
+import { organization, twoFactor } from "entro-auth/plugins";
+import { passkey } from "@entro-auth/passkey";
 
 export const auth = entroAuth({
   database: new DatabaseSync("auth.db"),
@@ -218,7 +218,7 @@ export const auth = entroAuth({
 migrations, `generate` writes the schema instead.
 
 ```sh
-npx @entro314labs/entro-auth-cli@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 **3 · Mount the handler.** Next.js shown; [the integration guides](https://auth.entro314.com/docs/integrations/next) cover Hono,
@@ -226,7 +226,7 @@ Express, Fastify, Elysia, SvelteKit, Nuxt, Astro, TanStack Start, Expo and more.
 
 ```ts
 // app/api/auth/[...all]/route.ts
-import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+import { toNextJsHandler } from "entro-auth/next-js";
 import { auth } from "@/lib/auth";
 
 export const { GET, POST } = toNextJsHandler(auth);
@@ -236,12 +236,12 @@ export const { GET, POST } = toNextJsHandler(auth);
 
 ```ts
 // lib/auth-client.ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import {
   organizationClient,
   twoFactorClient,
-} from "@entro314labs/entro-auth/client/plugins";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
+} from "entro-auth/client/plugins";
+import { passkeyClient } from "@entro-auth/passkey/client";
 
 export const authClient = createAuthClient({
   plugins: [twoFactorClient(), organizationClient(), passkeyClient()],
@@ -255,46 +255,44 @@ the [docs](https://auth.entro314.com/docs/introduction) cover each plugin.
 
 ## Packages
 
-Every package is released at the same version, together.
+Each package is on npm under the name shown, and all of them are released together at one version.
 
 | Package | What it is |
 |---|---|
 | **Core** | |
-| [`@entro314labs/entro-auth`](packages/entro-auth) | The server, the clients for React, Vue, Svelte, Solid and Lynx, and built-in plugins such as two-factor, organization, admin, magic link and email OTP |
-| [`entro-auth-core`](packages/core) | Shared types, the adapter factory, OAuth 2.0 helpers, 36 social providers and Web Crypto utilities |
-| [`entro-auth-cli`](packages/cli) | `init`, `generate`, `migrate`, `check`, `secret`, `upgrade`, `info` and `create-admin` |
+| [`entro-auth`](packages/entro-auth) | The server, the clients for React, Vue, Svelte, Solid and Lynx, and built-in plugins such as two-factor, organization, admin, magic link and email OTP |
+| [`@entro-auth/core`](packages/core) | Shared types, the adapter factory, OAuth 2.0 helpers, 36 social providers and Web Crypto utilities |
+| [`@entro-auth/cli`](packages/cli) | `init`, `generate`, `migrate`, `check`, `secret`, `upgrade`, `info` and `create-admin` |
 | **Plugins** | |
-| [`entro-auth-passkey`](packages/passkey) | Passkeys for sign-in or as the second step, ML-DSA where the runtime verifies it |
-| [`entro-auth-api-key`](packages/api-key) | API keys with permissions, rate limits and expiry |
-| [`entro-auth-i18n`](packages/i18n) | Error messages in the user's language |
+| [`@entro-auth/passkey`](packages/passkey) | Passkeys for sign-in or as the second step, ML-DSA where the runtime verifies it |
+| [`@entro-auth/api-key`](packages/api-key) | API keys with permissions, rate limits and expiry |
+| [`@entro-auth/i18n`](packages/i18n) | Error messages in the user's language |
 | **Identity provider** | |
-| [`entro-auth-oauth-provider`](packages/oauth-provider) | OAuth 2.0 and OpenID Connect provider: DPoP, pushed requests, token exchange, ML-DSA client keys |
-| [`entro-auth-ciba`](packages/ciba) | Client-Initiated Backchannel Authentication |
-| [`entro-auth-cimd`](packages/cimd) | Client ID Metadata Documents |
-| [`entro-auth-mcp`](packages/mcp) | Authorization for Model Context Protocol servers |
+| [`@entro-auth/oauth-provider`](packages/oauth-provider) | OAuth 2.0 and OpenID Connect provider: DPoP, pushed requests, token exchange, ML-DSA client keys |
+| [`@entro-auth/ciba`](packages/ciba) | Client-Initiated Backchannel Authentication |
+| [`@entro-auth/cimd`](packages/cimd) | Client ID Metadata Documents |
+| [`@entro-auth/mcp`](packages/mcp) | Authorization for Model Context Protocol servers |
 | **Enterprise** | |
-| [`entro-auth-sso`](packages/sso) | SAML and OIDC single sign-on, provisioning and domain verification |
-| [`entro-auth-opsisid`](packages/opsisid) | Sign in with an EU eID and verify identities through OpsisID |
+| [`@entro-auth/sso`](packages/sso) | SAML and OIDC single sign-on, provisioning and domain verification |
+| [`@entro-auth/opsisid`](packages/opsisid) | Sign in with an EU eID and verify identities through OpsisID |
 | **Agents** | |
-| [`entro-auth-agent-auth`](packages/agent-auth) | Agent Auth Protocol server: agent identity, capabilities and approvals |
-| [`entro-auth-agent`](packages/agent) | The client SDK an agent uses, with tool definitions for LLMs |
-| [`entro-auth-agent-cli`](packages/agent-cli) | `entro-auth-agent`: connect agents and run capabilities from a terminal or an MCP client |
+| [`@entro-auth/agent-auth`](packages/agent-auth) | Agent Auth Protocol server: agent identity, capabilities and approvals |
+| [`@entro-auth/agent`](packages/agent) | The client SDK an agent uses, with tool definitions for LLMs |
+| [`@entro-auth/agent-cli`](packages/agent-cli) | `entro-auth-agent`: connect agents and run capabilities from a terminal or an MCP client |
 | **Databases** | |
-| [`entro-auth-kysely-adapter`](packages/kysely-adapter) | Built in: PostgreSQL, MySQL, SQLite, MSSQL, Cloudflare D1, Bun and Node SQLite |
-| [`entro-auth-drizzle-adapter`](packages/drizzle-adapter) | Drizzle ORM v1 with Relations v2 |
-| [`entro-auth-capydb`](packages/capydb) | CapyDB with row-level security, and K/V secondary storage |
-| [`entro-auth-memory-adapter`](packages/memory-adapter) | In memory, for tests and prototypes |
+| [`@entro-auth/kysely-adapter`](packages/kysely-adapter) | Built in: PostgreSQL, MySQL, SQLite, MSSQL, Cloudflare D1, Bun and Node SQLite |
+| [`@entro-auth/drizzle-adapter`](packages/drizzle-adapter) | Drizzle ORM v1 with Relations v2 |
+| [`@entro-auth/capydb`](packages/capydb) | CapyDB with row-level security, and K/V secondary storage |
+| [`@entro-auth/memory-adapter`](packages/memory-adapter) | In memory, for tests and prototypes |
 | **Frameworks and UI** | |
-| [`entro-auth-expo`](packages/expo) | Expo and React Native |
-| [`entro-auth-tanstack-start`](packages/tanstack-start) | TanStack Start: the auth route, and a session token for another API |
-| [`entro-auth-cloudflare`](packages/cloudflare) | Cloudflare Workers: one instance per request, and the client address Cloudflare reports |
-| [`entro-auth-iris`](packages/iris) | Handlers that run the Iris UI sign-in, account and organization blocks |
+| [`@entro-auth/expo`](packages/expo) | Expo and React Native |
+| [`@entro-auth/tanstack-start`](packages/tanstack-start) | TanStack Start: the auth route, and a session token for another API |
+| [`@entro-auth/cloudflare`](packages/cloudflare) | Cloudflare Workers: one instance per request, and the client address Cloudflare reports |
+| [`@entro-auth/iris`](packages/iris) | Handlers that run the Iris UI sign-in, account and organization blocks |
 | **Foundation** | |
-| [`entro-auth-call`](packages/call) | Typed endpoints, middleware, router and cookies |
-| [`entro-auth-fetch`](packages/fetch) | The typed fetch client under every Entro Auth client |
-| [`entro-auth-test-utils`](packages/test-utils) | Test suites for writing a database adapter |
-
-All published as `@entro314labs/<name>`.
+| [`@entro-auth/call`](packages/call) | Typed endpoints, middleware, router and cookies |
+| [`@entro-auth/fetch`](packages/fetch) | The typed fetch client under every Entro Auth client |
+| [`@entro-auth/test-utils`](packages/test-utils) | Test suites for writing a database adapter |
 
 ## How it's built
 
@@ -313,7 +311,7 @@ All published as `@entro314labs/<name>`.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/stats-dark.svg"><img src=".github/readme/stats-light.svg" width="100%" alt="Measured December 2026: 206,268 lines of TypeScript, 11,723 passing tests, 18 regression-tested advisories, 26 packages released at one version. MIT licensed."></picture>
 
-Upgrading from 1.7: [the 1.8 upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide). Moving from
+Upgrading from 1.8, where the packages had other names: [the 1.9 upgrade guide](https://auth.entro314.com/docs/guides/1-9-upgrade-guide). From 1.7: [the 1.8 upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide). Moving from
 another provider: guides for [Clerk](https://auth.entro314.com/docs/guides/clerk-migration-guide),
 [Auth0](https://auth.entro314.com/docs/guides/auth0-migration-guide),
 [Supabase](https://auth.entro314.com/docs/guides/supabase-migration-guide),

@@ -14,15 +14,15 @@ Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. J
 Zainstaluj Entro Auth i zależność Lynx React:
 
 ```package-install
-@entro314labs/entro-auth @lynx-js/react
+entro-auth @lynx-js/react
 ```
 
 ## Utwórz instancję klienta \[#create-client-instance]
 
-Zaimportuj `createAuthClient` z `@entro314labs/entro-auth/lynx`, aby utworzyć instancję klienta:
+Zaimportuj `createAuthClient` z `entro-auth/lynx`, aby utworzyć instancję klienta:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/lynx"
+import { createAuthClient } from "entro-auth/lynx"
 
 export const authClient = createAuthClient({
     baseURL: "http://localhost:3000" // The base URL of your auth server
@@ -100,7 +100,7 @@ export function User() {
 Klient Lynx używa [nanostores](https://github.com/nanostores/nanostores) do zarządzania stanem i udostępnia hook `useStore` do odczytu reaktywnego stanu:
 
 ```tsx title="components/session-info.tsx"
-import { useStore } from "@entro314labs/entro-auth/lynx"
+import { useStore } from "entro-auth/lynx"
 import { authClient } from "../lib/auth-client"
 
 export function SessionInfo() {
@@ -122,7 +122,7 @@ export function SessionInfo() {
 Możesz używać store z obserwowaniem wybranych kluczy, aby ograniczyć ponowne renderowanie:
 
 ```tsx title="components/optimized-user.tsx"
-import { useStore } from "@entro314labs/entro-auth/lynx"
+import { useStore } from "entro-auth/lynx"
 import { authClient } from "../lib/auth-client"
 
 export function OptimizedUser() {
@@ -149,8 +149,8 @@ export function OptimizedUser() {
 Klient Lynx obsługuje wszystkie wtyczki Entro Auth:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/lynx"
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/lynx"
+import { magicLinkClient } from "entro-auth/client/plugins"
 
 const authClient = createAuthClient({
     plugins: [

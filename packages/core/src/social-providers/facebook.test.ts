@@ -1,11 +1,11 @@
 import { UnsecuredJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@entro314labs/entro-auth-fetch", () => ({
+vi.mock("@entro-auth/fetch", () => ({
 	entroFetch: vi.fn(),
 }));
 
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 
 import { verifyProviderIdToken } from "../oauth2/verify-id-token";
 import type { FacebookLimitedLoginProfile } from "./facebook";

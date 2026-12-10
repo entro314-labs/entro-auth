@@ -13,8 +13,8 @@ description: Μάθετε πώς να χρησιμοποιείτε το plugin m
     ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { multiSession } from "@entro314labs/entro-auth/plugins"  // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { multiSession } from "entro-auth/plugins"  // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -30,8 +30,8 @@ description: Μάθετε πώς να χρησιμοποιείτε το plugin m
     Προσθέστε το plugin multi-session στον client, για να μπορείτε να διαχειρίζεστε πολλές ενεργές συνεδρίες.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { multiSessionClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { multiSessionClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -96,8 +96,8 @@ description: Μάθετε πώς να χρησιμοποιείτε το plugin m
 Μπορείτε να ορίσετε τον μέγιστο αριθμό συνεδριών που μπορεί να έχει ένας χρήστης, περνώντας την επιλογή `maximumSessions` στο plugin. Από προεπιλογή, το plugin επιτρέπει 5 συνεδρίες ανά συσκευή.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { multiSession } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { multiSession } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

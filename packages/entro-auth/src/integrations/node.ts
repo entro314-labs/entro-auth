@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from "node:http";
-import { toNodeHandler as toNode } from "@entro314labs/entro-auth-call/node";
+import { toNodeHandler as toNode } from "@entro-auth/call/node";
 import type { Auth } from "../types";
 
 export const toNodeHandler = (

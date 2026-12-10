@@ -2,13 +2,13 @@ import { createHash, randomBytes } from "node:crypto";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { APIError, EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth/oauth2";
-import type { JwtOptions } from "@entro314labs/entro-auth/plugins/jwt";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/core";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import { createAuthClient } from "entro-auth/client";
+import { DPOP_SIGNING_ALGORITHMS } from "entro-auth/oauth2";
+import type { JwtOptions } from "entro-auth/plugins/jwt";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProviderResourceClient } from "./client-resource";

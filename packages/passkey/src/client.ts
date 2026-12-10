@@ -2,10 +2,8 @@ import type {
 	ClientFetchOption,
 	ClientStore,
 	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
-import { useAuthQuery } from "@entro314labs/entro-auth/client";
-import type { Session, User } from "@entro314labs/entro-auth/types";
+} from "@entro-auth/core";
+import type { EntroFetch } from "@entro-auth/fetch";
 import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialHint,
@@ -22,6 +20,8 @@ import type {
 	AuthenticationResponseJSON,
 	RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { useAuthQuery } from "entro-auth/client";
+import type { Session, User } from "entro-auth/types";
 import { atom } from "nanostores";
 import type { passkey } from ".";
 import type { PasskeyCeremony } from "./ceremony";

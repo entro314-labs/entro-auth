@@ -19,7 +19,7 @@ description: Konfiguracja i użycie dostawcy Kakao.
     Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -38,7 +38,7 @@ description: Konfiguracja i użycie dostawcy Kakao.
     Aby zalogować się przez Kakao, użyj funkcji `signIn.social` udostępnianej przez klienta.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {
@@ -60,7 +60,7 @@ Jeśli twoja aplikacja loguje użytkowników przez natywne SDK Kakao (Android, i
 2. ID tokeny z SDK są wydawane dla klucza aplikacji, którym zainicjowano SDK, więc dodaj natywny klucz aplikacji (native app key) do `clientId`. Klucz REST API zostaw na pierwszym miejscu, ponieważ przepływ z przekierowaniem używa pierwszego klucza.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -97,7 +97,7 @@ Jeśli twoja aplikacja ma włączone OpenID Connect, dodaj `openid` do `scope`, 
 Jeśli twoja aplikacja nie może skonfigurować `account_email`, ustaw `disableDefaultScope` na `true` i wymień w `scope` zakresy, których nadal potrzebujesz.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {

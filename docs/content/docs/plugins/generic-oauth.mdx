@@ -41,8 +41,8 @@ Every aspect of the OAuth flow can be overridden:
 Add the plugin to your auth config.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
 export const auth = entroAuth({
     // ... other config options
@@ -115,8 +115,8 @@ Unlike built-in providers, the `:providerId` parameter is required and must matc
 Use [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks) to reject Generic OAuth users before Entro Auth creates a user (`create-user`), links a new account (`link-account`), or signs an existing user back in (`sign-in`). On the `sign-in` action it receives the fresh provider email and profile, so a domain or org check can reject a user whose provider identity later moved out of bounds. Check `source.oauth?.providerId` to scope validation to a specific Generic OAuth provider, and use `source.oauth?.profile` for provider-specific profile fields.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   user: {
@@ -213,9 +213,9 @@ import type {
   OAuthRefreshContext,
   OAuth2Tokens,
   TokenEndpointAuth,
-} from "@entro314labs/entro-auth/oauth2";
-import type { DpopKeyPair } from "@entro314labs/entro-auth/oauth2/dpop-client";
-import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/oauth2";
+import type { DpopKeyPair } from "entro-auth/oauth2/dpop-client";
+import type { GenericOAuthUserInfo } from "entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
@@ -405,7 +405,7 @@ genericOAuth({
 For `private_key_jwt`, set `tokenEndpointAuth.method` to `"private_key_jwt"`. You can provide your own `getClientAssertion` function, or use `createPrivateKeyJwtClientAssertionGetter` to sign an RFC 7523 JWT assertion from a private key:
 
 ```ts
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2";
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2";
 
 genericOAuth({
     config: [
@@ -624,8 +624,8 @@ Some providers require pushed authorization requests (PAR, RFC 9126). High-secur
 By default, Entro Auth uses PAR when the provider's discovery document sets `require_pushed_authorization_requests: true`. Providers that do not require PAR keep the browser redirect they use today. Some providers require PAR only for specific clients and do not say so in discovery. To push every request to such a provider, or to any provider that supports PAR, set `pushedAuthorizationRequest: true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -657,8 +657,8 @@ Set `pushedAuthorizationRequest: false` only for a provider whose discovery docu
 Some providers issue sender-constrained tokens with DPoP (RFC 9449). A DPoP-bound access token only works together with a proof signed by your key, so a token that leaks from your database or logs cannot be used on its own. To request DPoP-bound tokens, set `dpop` with a key pair:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 const keyPair = await loadDpopKeyPair();
 
@@ -706,7 +706,7 @@ export async function loadDpopKeyPair() {
 To call the provider's APIs with a DPoP-bound access token from `getAccessToken`, send the request through `createDpopFetch` with the same key pair, and use the `DPoP` scheme:
 
 ```ts
-import { createDpopFetch } from "@entro314labs/entro-auth/oauth2/dpop-client";
+import { createDpopFetch } from "entro-auth/oauth2/dpop-client";
 
 const accounts = await auth.api.listUserAccounts({ headers });
 const account = accounts.find((account) => account.providerId === "example");
@@ -731,8 +731,8 @@ Some OAuth providers (e.g., [Clever](https://dev.clever.com/docs/oauth-implement
 Set `allowIdpInitiated: true` on the provider to accept these flows safely:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

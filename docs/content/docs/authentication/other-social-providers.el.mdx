@@ -15,8 +15,8 @@ description: Ρύθμιση και χρήση άλλων παρόχων κοιν
     Για να χρησιμοποιήσετε το plugin Generic OAuth, προσθέστε το στη ρύθμιση ελέγχου ταυτότητας.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -42,7 +42,7 @@ description: Ρύθμιση και χρήση άλλων παρόχων κοιν
     ### Δημιουργία του auth client \[#create-your-auth-client]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
 
     const authClient = createAuthClient()
     ```
@@ -59,8 +59,8 @@ description: Ρύθμιση και χρήση άλλων παρόχων κοιν
 Ακολουθεί ένα βασικό παράδειγμα ρύθμισης ενός γενικού παρόχου OAuth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -100,8 +100,8 @@ export const auth = entroAuth({
 Ακολουθεί ένα παράδειγμα με το Slack:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { genericOAuth, slack } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { genericOAuth, slack } from "entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -172,7 +172,7 @@ const response = await authClient.signIn.social({
 import type {
   BaseOAuthProviderOptions,
   GenericOAuthConfig,
-} from "@entro314labs/entro-auth/plugins/generic-oauth";
+} from "entro-auth/plugins/generic-oauth";
 
 export interface ExampleOptions extends BaseOAuthProviderOptions {}
 
@@ -195,8 +195,8 @@ export function example(
 
 ```ts title="auth.ts"
 import { example } from "@example/better-auth";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -221,8 +221,8 @@ export const auth = entroAuth({
 ### Παράδειγμα Instagram \[#instagram-example]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options
@@ -253,8 +253,8 @@ const response = await authClient.signIn.social({
 ### Παράδειγμα Coinbase \[#coinbase-example]
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   // ... other config options

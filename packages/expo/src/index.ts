@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
 import * as z from "zod";
 import { expoAuthorizationProxy, getIssuedOriginIdentifier } from "./routes";
 import { PACKAGE_VERSION } from "./version";
@@ -17,7 +17,7 @@ export interface ExpoOptions {
 	disableOriginOverride?: boolean | undefined;
 }
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		expo: {
 			creator: typeof expo;

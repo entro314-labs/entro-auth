@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import { APIError, getSessionFromCtx } from "@entro314labs/entro-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { APIError, getSessionFromCtx } from "entro-auth/api";
 import { assertIdentifierValid, invalidateResourceCache } from "../resources";
 import type {
 	OAuthOptions,

@@ -25,7 +25,7 @@ Instrukcje konfiguracji znajdziesz w oficjalnej dokumentacji OpenTelemetry:
 Aby Entro Auth nie tworzył spanów OpenTelemetry, ustaw `experimental.instrumentation.enabled` na `false`:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   experimental: {

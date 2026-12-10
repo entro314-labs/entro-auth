@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 
 /**
  * Error codes used in OAuth callback redirects (`?error=<code>`). These are

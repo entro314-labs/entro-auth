@@ -96,7 +96,7 @@ describe("exit codes", () => {
 	 */
 	it("migrate prints the cause of a refused connection without a stack", async () => {
 		const cwd = createProject({
-			"auth.ts": `import { entroAuth } from "@entro314labs/entro-auth";
+			"auth.ts": `import { entroAuth } from "entro-auth";
 
 // What a pool rejects with when localhost refuses on both IPv4 and IPv6.
 const refused = Object.assign(new AggregateError([], ""), {
@@ -121,7 +121,7 @@ export const auth = entroAuth({
 		["SIGTERM", 143],
 	] as const)("exits %s with %i", async (signal, expected) => {
 		const cwd = createProject({
-			"auth.ts": `import { entroAuth } from "@entro314labs/entro-auth";
+			"auth.ts": `import { entroAuth } from "entro-auth";
 
 console.log("loading config");
 await new Promise((resolve) => setTimeout(resolve, 60_000));
@@ -146,7 +146,7 @@ describe("non-interactive runs", () => {
 		const database = path.join(cwd, "app.db");
 		fs.writeFileSync(
 			path.join(cwd, "auth.ts"),
-			`import { entroAuth } from "@entro314labs/entro-auth";
+			`import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
 export const auth = entroAuth({

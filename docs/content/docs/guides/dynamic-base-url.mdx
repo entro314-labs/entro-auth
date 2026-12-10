@@ -17,7 +17,7 @@ The configuration itself lives on the [`baseURL` option](/docs/reference/options
 Configure `baseURL` as an object with an `allowedHosts` allowlist:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -101,7 +101,7 @@ Use this only when falling back to a canonical domain is clearly preferable to f
 If you need to share cookies across subdomains, you can enable `crossSubDomainCookies` while still using dynamic base URL. Entro Auth will derive the cookie domain from the resolved host unless you set `domain` explicitly.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {
@@ -122,7 +122,7 @@ export const auth = entroAuth({
 If you want to force a shared parent domain instead, set it directly:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
 	baseURL: {

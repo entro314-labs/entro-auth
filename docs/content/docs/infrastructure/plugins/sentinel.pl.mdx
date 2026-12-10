@@ -8,8 +8,8 @@ description: Wtyczka `sentinel()` zapewnia kompleksowe bezpieczeństwo i ochron�
 ## Instalacja \[#installation]
 
 ```tsx
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -435,8 +435,8 @@ Wyższa trudność = więcej obliczeń = wolniej dla atakujących.
 Wtyczka klienta obsługuje odcisk urządzenia (fingerprinting) i automatyczne rozwiązywanie wyzwań PoW.
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { sentinelClient } from "@entro314labs/entro-auth-infra/client";
+import { createAuthClient } from "entro-auth/client";
+import { sentinelClient } from "@entro-auth/infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -474,7 +474,7 @@ Gdy automatyczne rozwiązywanie jest włączone, ponowione żądanie wysyła roz
 
 ### Expo i React Native \[#expo-and-react-native]
 
-W aplikacjach **Expo** i **React Native** używaj `sentinelNativeClient` z `@entro314labs/entro-auth-infra/native` zamiast `@entro314labs/entro-auth-infra/client`.
+W aplikacjach **Expo** i **React Native** używaj `sentinelNativeClient` z `@entro-auth/infra/native` zamiast `@entro-auth/infra/client`.
 
 W aplikacjach **React Native** zainstaluj następujące zależności peer:
 
@@ -487,8 +487,8 @@ W aplikacjach **React Native** zainstaluj następujące zależności peer:
 #### Przykład \[#example]
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",
@@ -514,9 +514,9 @@ expo-constants expo-device expo-crypto
 #### Przykład \[#example-1]
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/react";
-import { expoClient } from "@entro314labs/entro-auth-expo/client";
-import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
+import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
 import * as SecureStore from "expo-secure-store";
 
 export const authClient = createAuthClient({
@@ -563,8 +563,8 @@ Te zdarzenia są widoczne w panelu Security i trafiają do [logów audytu](/docs
 ## Kompletny przykład \[#complete-example]
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@entro314labs/entro-auth-infra";
+import { entroAuth } from "entro-auth";
+import { sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -654,7 +654,7 @@ Upewnij się, że zmienna środowiskowa z kluczem API jest poprawnie ustawiona.
 
 Jeśli wyzwania PoW nie są rozwiązywane:
 
-1. Sprawdź, czy używasz właściwej wtyczki klienta: `sentinelClient()` w aplikacjach webowych (`@entro314labs/entro-auth-infra/client`) albo `sentinelNativeClient()` w Expo / React Native (`@entro314labs/entro-auth-infra/native`)
+1. Sprawdź, czy używasz właściwej wtyczki klienta: `sentinelClient()` w aplikacjach webowych (`@entro-auth/infra/client`) albo `sentinelNativeClient()` w Expo / React Native (`@entro-auth/infra/native`)
 2. Sprawdź, czy `autoSolveChallenge` ma wartość `true`
 3. Upewnij się, że klient może połączyć się z serwerem
 4. Przy żądaniach z innego originu udostępnij nagłówki wyzwań zwracane przez serwer (`X-PoW-*`, a także `X-Sentinel-PoW-*`, gdy serwer działa w trybie `"modern"`). Dokładne nazwy, nie `*`. Zobacz [Nagłówki protokołu](#protocol-headers-sentinelheaders).

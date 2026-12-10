@@ -22,8 +22,8 @@ Gdy włączysz opcję `enableSessionForAPIKeys`, każde wywołanie endpointu Ent
 </Callout>
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -51,8 +51,8 @@ export const auth = entroAuth({
 Domyślny nagłówek to `x-api-key`, ale możesz go zmienić opcją `apiKeyHeaders` w opcjach wtyczki.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -66,8 +66,8 @@ export const auth = entroAuth({
 Możesz też przekazać w opcjach wtyczki funkcję `customAPIKeyGetter`, która jest wywoływana z `HookEndpointContext` i powinna zwrócić klucz API albo `null`, jeśli żądanie jest nieprawidłowe.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -97,8 +97,8 @@ Przydaje się to, gdy potrzebujesz różnych typów kluczy API do różnych cel�
 Przekaż do wtyczki `apiKey` tablicę obiektów konfiguracji:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -222,8 +222,8 @@ const secretKeys = await authClient.apiKey.list({
 Opcje globalne (takie jak `schema`) możesz też przekazać jako drugi argument:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -251,8 +251,8 @@ Domyślnie klucze API należą do użytkowników. Możesz jednak skonfigurować 
 Ustaw `references: "organization"` w konfiguracji:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -317,10 +317,10 @@ Domyślnie **właściciele organizacji mają pełny dostęp** do wszystkich oper
 Tak skonfigurujesz role z uprawnieniami do kluczy API:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { organization } from "@entro314labs/entro-auth/plugins"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
-import { createAccessControl } from "@entro314labs/entro-auth/plugins/access"
+import { entroAuth } from "entro-auth"
+import { organization } from "entro-auth/plugins"
+import { apiKey } from "@entro-auth/api-key"
+import { createAccessControl } from "entro-auth/plugins/access"
 
 // Define your access control statements including apiKey
 const statements = {
@@ -436,8 +436,8 @@ Wtyczka API Key obsługuje kilka trybów przechowywania, dzięki czemu możesz w
 Przechowuje klucze API wyłącznie w adapterze bazy danych. To tryb domyślny, który nie wymaga dodatkowej konfiguracji.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -455,8 +455,8 @@ Bez awaryjnego przejścia na bazę danych. Najlepszy w scenariuszach wymagający
 
 ```ts title="auth.ts"
 import { createClient } from "redis";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { apiKey } from "@entro314labs/entro-auth-api-key";
+import { entroAuth } from "entro-auth";
+import { apiKey } from "@entro-auth/api-key";
 
 const redis = createClient();
 await redis.connect();
@@ -504,8 +504,8 @@ Najpierw sprawdza pamięć pomocniczą, a jeśli klucza tam nie ma, sięga do ba
 * zapewnia spójność obu warstw przechowywania
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 import { createClient } from "redis";
 
 const redis = createClient();
@@ -543,8 +543,8 @@ export const auth = entroAuth({
 Możesz podać własne metody przechowywania przeznaczone wyłącznie dla kluczy API, które nadpisują globalną konfigurację `secondaryStorage`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -598,8 +598,8 @@ Domyślne ustawienia limitu żądań znajdziesz w [opcjach wtyczki API Key](/doc
 Przykładowa wartość domyślna:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -691,8 +691,8 @@ Proces generowania i weryfikacji kluczy możesz dostosować bezpośrednio w opcj
 Oto przykład:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [
@@ -720,8 +720,8 @@ export const auth = entroAuth({
   Jeśli **nie** używasz właściwości `length` przekazywanej do `customKeyGenerator`, **musisz** ustawić właściwość `defaultKeyLength` na długość generowanych kluczy.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth"
-  import { apiKey } from "@entro314labs/entro-auth-api-key"
+  import { entroAuth } from "entro-auth"
+  import { apiKey } from "@entro-auth/api-key"
 
   export const auth = entroAuth({
     plugins: [
@@ -747,8 +747,8 @@ Razem z kluczami API możesz przechowywać metadane. Przydaje się to do zapisyw
 Aby przechowywać metadane, upewnij się, że funkcja metadanych nie jest wyłączona w opcjach wtyczki.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { apiKey } from "@entro314labs/entro-auth-api-key"
+import { entroAuth } from "entro-auth"
+import { apiKey } from "@entro-auth/api-key"
 
 export const auth = entroAuth({
   plugins: [

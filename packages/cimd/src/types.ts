@@ -1,10 +1,10 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	ClientMetadataResourceFetch,
 	OAuthClientMetadata,
 	SchemaClient,
 	Scope,
-} from "@entro314labs/entro-auth-oauth-provider";
+} from "@entro-auth/oauth-provider";
 
 export type CimdMetadataProfile = "mcp-2026-07-28";
 

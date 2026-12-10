@@ -1,4 +1,4 @@
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro-auth/fetch";
 import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import {
 	assertType,
@@ -13,7 +13,7 @@ import { verifyProviderIdToken } from "../oauth2";
 import type { CognitoProfile } from "./cognito";
 import { cognito } from "./cognito";
 
-vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+vi.mock(import("@entro-auth/fetch"), () => ({
 	entroFetch: vi.fn(),
 }));
 

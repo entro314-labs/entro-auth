@@ -1,15 +1,12 @@
-import type {
-	EntroAuthPlugin,
-	LiteralString,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPlugin, LiteralString } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError } from "../../api";
 import { HIDE_METADATA } from "../../utils";
 import { PACKAGE_VERSION } from "../../version";
 import { generator } from "./generator";
 import { logo } from "./logo";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"open-api": {
 			creator: typeof openAPI;

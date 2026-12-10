@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { genericOAuth } from "entro-auth/plugins/generic-oauth";
+import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { opsisid, opsisidSignIn } from ".";

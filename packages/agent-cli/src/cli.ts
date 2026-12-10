@@ -1,7 +1,7 @@
 import type {
 	CapabilityConstraints,
 	CapabilityRequestItem,
-} from "@entro314labs/entro-auth-agent";
+} from "@entro-auth/agent";
 import { Command } from "commander";
 import { createClient, getClientConfig } from "./client.js";
 import { PACKAGE_VERSION } from "./version.js";

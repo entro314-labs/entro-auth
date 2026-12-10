@@ -5,7 +5,7 @@
  *
  * The compiler has to write the instance's type down, and it can name only
  * what the application's own dependencies export. A type that reaches the
- * instance from a dependency of ours (`zod`, `@entro314labs/entro-auth-call`,
+ * instance from a dependency of ours (`zod`, `@entro-auth/call`,
  * `@simplewebauthn/server`) under a name our packages do not export fails
  * there with TS2883 or TS4023. Inside this workspace every package is one
  * symlink away, so nothing here fails: it shows only against the packed
@@ -43,7 +43,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const keep = process.argv.includes("--keep");
-const scope = "@entro314labs/";
 const work = mkdtempSync(join(tmpdir(), "entro-consumer-"));
 
 function run(command, args, options = {}) {
@@ -81,7 +80,7 @@ for (const dir of readdirSync("packages")) {
 const plugins = {
 	main: {
 		imports: [
-			`import { accountEvents, additionalEmails, admin, anonymous, bearer, captcha, customSession, deviceAuthorization, emailOTP, genericOAuth, haveIBeenPwned, jwt, magicLink, multiSession, oneTimeToken, openAPI, organization, outbox, phoneNumber, twoFactor, username, waitlist } from "${scope}entro-auth/plugins";`,
+			`import { accountEvents, additionalEmails, admin, anonymous, bearer, captcha, customSession, deviceAuthorization, emailOTP, genericOAuth, haveIBeenPwned, jwt, magicLink, multiSession, oneTimeToken, openAPI, organization, outbox, phoneNumber, twoFactor, username, waitlist } from "entro-auth/plugins";`,
 		],
 		list: [
 			"organization({ teams: { enabled: true } })",
@@ -128,24 +127,24 @@ const plugins = {
 };
 
 const dependencies = [
-	`${scope}entro-auth`,
-	`${scope}entro-auth-drizzle-adapter`,
+	"entro-auth",
+	"@entro-auth/drizzle-adapter",
 	...Object.keys(plugins)
 		.filter((key) => key !== "main")
-		.map((key) => `${scope}entro-auth-${key}`),
+		.map((key) => `@entro-auth/${key}`),
 ];
 
 const app = join(work, "app");
 mkdirSync(join(app, "src"), { recursive: true });
 for (const [key, plugin] of Object.entries(plugins)) {
 	const imports = plugin.imports ?? [
-		`import { ${plugin.name} } from "${scope}entro-auth-${key}";`,
+		`import { ${plugin.name} } from "@entro-auth/${key}";`,
 	];
 	const list = plugin.list ?? [plugin.call];
 	writeFileSync(
 		join(app, "src", `${key}.ts`),
-		`import { entroAuth } from "${scope}entro-auth";
-import { drizzleAdapter } from "${scope}entro-auth-drizzle-adapter";
+		`import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 ${imports.join("\n")}
 
 export const auth = entroAuth({
@@ -161,7 +160,7 @@ export const auth = entroAuth({
 }
 writeFileSync(
 	join(app, "src", "options.ts"),
-	`import type { EntroAuthOptions } from "${scope}entro-auth";
+	`import type { EntroAuthOptions } from "entro-auth";
 
 // @ts-expect-error a number is not a database
 export const database: EntroAuthOptions = { database: 42 };
@@ -172,12 +171,12 @@ export const plugins: EntroAuthOptions = { plugins: 42 };
 mkdirSync(join(app, "minimal"), { recursive: true });
 writeFileSync(
 	join(app, "minimal", "auth.ts"),
-	`import { entroAuth } from "${scope}entro-auth/minimal";
-import { drizzleAdapter } from "${scope}entro-auth-drizzle-adapter";
-import { emailOTP } from "${scope}entro-auth/plugins/email-otp";
-import { jwt } from "${scope}entro-auth/plugins/jwt";
-import { organization } from "${scope}entro-auth/plugins/organization";
-import { twoFactor } from "${scope}entro-auth/plugins/two-factor";
+	`import { entroAuth } from "entro-auth/minimal";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { emailOTP } from "entro-auth/plugins/email-otp";
+import { jwt } from "entro-auth/plugins/jwt";
+import { organization } from "entro-auth/plugins/organization";
+import { twoFactor } from "entro-auth/plugins/two-factor";
 
 export const auth = entroAuth({
 	baseURL: "http://localhost:3000",

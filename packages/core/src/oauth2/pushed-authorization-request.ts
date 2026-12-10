@@ -1,4 +1,4 @@
-import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro-auth/fetch";
 import { EntroAuthError } from "../error";
 import type { AwaitableFunction } from "../types";
 import { appendQueryParams } from "../utils/url";

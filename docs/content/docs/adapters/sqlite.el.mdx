@@ -16,7 +16,7 @@ description: Ενσωματώστε το Entro Auth με SQLite.
 Ο πιο δημοφιλής και σταθερός driver SQLite για Node.js:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
 export const auth = entroAuth({
@@ -38,7 +38,7 @@ export const auth = entroAuth({
 Από το Node.js 22.5.0 και μετά, μπορείτε να χρησιμοποιήσετε το ενσωματωμένο module [SQLite](https://nodejs.org/api/sqlite.html):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { DatabaseSync } from "node:sqlite";
 
 export const auth = entroAuth({
@@ -55,13 +55,13 @@ node your-app.js
 ### Ενσωματωμένη SQLite του Bun \[#bun-built-in-sqlite]
 
 <Callout type="warn">
-  Εκτελείτε τις εντολές του CLI με το `bunx` και το flag `--bun`, ώστε να μην εμφανίζονται σφάλματα τύπων σχετικά με την αναγνώριση του module `bun:sqlite`, π.χ.: `bunx --bun @entro314labs/entro-auth-cli@latest generate`
+  Εκτελείτε τις εντολές του CLI με το `bunx` και το flag `--bun`, ώστε να μην εμφανίζονται σφάλματα τύπων σχετικά με την αναγνώριση του module `bun:sqlite`, π.χ.: `bunx --bun @entro-auth/cli@latest generate`
 </Callout>
 
 Μπορείτε επίσης να χρησιμοποιήσετε το ενσωματωμένο module [SQLite](https://bun.com/docs/api/sqlite) του Bun, που μοιάζει με την έκδοση του Node.js:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { Database } from "bun:sqlite";
 
 export const auth = entroAuth({
@@ -98,13 +98,13 @@ export const auth = entroAuth({
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
@@ -119,7 +119,7 @@ Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλ
 Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   advanced: {

@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
+import type { EntroAuthClientPlugin } from "@entro-auth/core";
 import { PACKAGE_VERSION } from "../../version";
 import type { multiSession } from ".";
 import { MULTI_SESSION_ERROR_CODES } from "./error-codes";

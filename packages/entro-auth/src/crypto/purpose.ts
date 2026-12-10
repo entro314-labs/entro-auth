@@ -1,4 +1,4 @@
-import type { SecretConfig } from "@entro314labs/entro-auth-core";
+import type { SecretConfig } from "@entro-auth/core";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";

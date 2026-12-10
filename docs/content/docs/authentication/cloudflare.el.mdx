@@ -33,7 +33,7 @@ description: Ρύθμιση και χρήση του παρόχου Cloudflare.
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
+    import { entroAuth } from "entro-auth"
 
     export const auth = entroAuth({
         socialProviders: {
@@ -76,7 +76,7 @@ const { data, error } = await authClient.signIn.social({
 Για παράδειγμα:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -100,7 +100,7 @@ export const auth = entroAuth({
 Χρησιμοποιήστε το `tokenEndpointAuth` για να ρυθμίσετε τη μέθοδο ελέγχου ταυτότητας, η οποία από προεπιλογή είναι `client_secret_basic` όταν έχει οριστεί `clientSecret`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -116,7 +116,7 @@ export const auth = entroAuth({
 Αν ο OAuth client σας στο Cloudflare είναι ρυθμισμένος με `client_secret_post`, ορίστε το `tokenEndpointAuth` σε `{ method: "client_secret_post" }`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -134,7 +134,7 @@ export const auth = entroAuth({
 Οι [οδηγίες του Cloudflare για τις ροές OAuth](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) απαιτούν από clients που δεν μπορούν να αποθηκεύσουν με ασφάλεια ένα μυστικό (secret), όπως εφαρμογές browser, κινητές εφαρμογές, εφαρμογές desktop ή CLI, να χρησιμοποιούν τη ροή Authorization Code με PKCE (`S256`) και `token_endpoint_auth_method` με τιμή `none`. Για έναν τέτοιο client, παραλείψτε το `clientSecret` και ορίστε το `tokenEndpointAuth` σε `{ method: "none" }`. Το Entro Auth παρέχει το PKCE challenge και τον verifier κατά τη ροή εξουσιοδότησης.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -161,7 +161,7 @@ export const auth = entroAuth({
 Η προεπιλεγμένη ρύθμιση αρκεί για τη σύνδεση των χρηστών. Αν η εφαρμογή σας χρειάζεται μακροχρόνια πρόσβαση στο Cloudflare API, ρυθμίστε τον OAuth client με τους grant types `authorization_code` και `refresh_token` και, στη συνέχεια, ζητήστε ρητά το scope `offline_access`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     socialProviders: {
@@ -183,7 +183,7 @@ export const auth = entroAuth({
 Το endpoint `/user` του Cloudflare δεν δίνει την κατάσταση επαλήθευσης του email, γι' αυτό το email του λογαριασμού θεωρείται από προεπιλογή μη επαληθευμένο (`emailVerified: false`). Αν η εφαρμογή σας επαληθεύει το email με άλλον αξιόπιστο μηχανισμό, επιστρέψτε το αποτέλεσμα από το `mapProfileToUser`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { verifyEmailOwnership } from "@/lib/email-verification"
 
 export const auth = entroAuth({

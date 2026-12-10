@@ -23,8 +23,8 @@ description: Έλεγχος ταυτότητας χρηστών με JWT tokens 
     ### Προσθήκη του plugin στη διαμόρφωση του **auth** \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { jwt } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { jwt } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -42,13 +42,13 @@ description: Έλεγχος ταυτότητας χρηστών με JWT tokens 
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -60,8 +60,8 @@ description: Έλεγχος ταυτότητας χρηστών με JWT tokens 
     ### Προσθήκη του client plugin στον auth client \[#add-the-client-plugin-to-your-auth-client]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { jwtClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { jwtClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -102,8 +102,8 @@ if (data) {
 Μια εφαρμογή που στέλνει το token σε κάθε αίτημα προς το δικό της API δεν πρέπει να ζητά νέο token κάθε φορά. Το `getJwt` κρατά το token μέχρι λίγο πριν λήξει (`renewBefore`, 30 δευτερόλεπτα από προεπιλογή), και οι κλήσεις που γίνονται ταυτόχρονα μοιράζονται ένα αίτημα:
 
 ```ts
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { jwtClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [jwtClient({ renewBefore: 30 })],
@@ -334,8 +334,8 @@ const payload = await validateToken(token)
 Τα JWTs συνεδρίας υπογράφονται με τα ίδια κλειδιά με τα OAuth access tokens και από προεπιλογή φέρουν το URL του διακομιστή auth και ως `iss` και ως `aud`. Έτσι, ένας resource server που ελέγχει μόνο υπογραφή, issuer και audience μπορεί να δεχτεί το JWT συνεδρίας ενός συνδεδεμένου χρήστη ως access token, χωρίς client, συναίνεση ή scope. Η απενεργοποίηση και των δύο διαδρομών απομακρύνει αυτό το token από τον browser. Οι resource servers πρέπει επίσης να απορρίπτουν tokens που δεν είναι OAuth access tokens· δείτε την ενότητα [Προστασία του API σας](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 entroAuth({
   disabledPaths: [
@@ -347,7 +347,7 @@ entroAuth({
 })
 ```
 
-Ο πάροχος OAuth απαιτεί στα JWT access tokens τόσο το `typ: "at+jwt"` όσο και το claim `azp`. Αυτό ισχύει και όταν το `requireMcpAuth` ή το `oauthProviderResourceClient(auth)` ελέγχουν tokens με βάση τον πάροχο στην ίδια διεργασία, και τα δύο απαιτούν `typ: "at+jwt"` όταν επαληθεύουν μέσω υπογραφής. Ένας resource server που καλεί απευθείας το `verifyAccessTokenRequest` από το `@entro314labs/entro-auth/oauth2` πρέπει να περνά `typ: "at+jwt"` στις επιλογές επαλήθευσης. Δείτε την ενότητα [JWT ή αδιαφανή tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+Ο πάροχος OAuth απαιτεί στα JWT access tokens τόσο το `typ: "at+jwt"` όσο και το claim `azp`. Αυτό ισχύει και όταν το `requireMcpAuth` ή το `oauthProviderResourceClient(auth)` ελέγχουν tokens με βάση τον πάροχο στην ίδια διεργασία, και τα δύο απαιτούν `typ: "at+jwt"` όταν επαληθεύουν μέσω υπογραφής. Ένας resource server που καλεί απευθείας το `verifyAccessTokenRequest` από το `entro-auth/oauth2` πρέπει να περνά `typ: "at+jwt"` στις επιλογές επαλήθευσης. Δείτε την ενότητα [JWT ή αδιαφανή tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
 
 ### Απομακρυσμένο URL του JWKS \[#remote-jwks-url]
 
@@ -393,8 +393,8 @@ jwt({
 Όταν χρησιμοποιείτε προσαρμοσμένο `jwksPath` στον διακομιστή, **ΠΡΕΠΕΙ** να διαμορφώσετε τον client με την ίδια διαδρομή:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { jwtClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [

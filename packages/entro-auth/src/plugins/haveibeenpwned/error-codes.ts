@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 /** The codes the Have I Been Pwned plugin answers a request with. */
 export const HAVE_I_BEEN_PWNED_ERROR_CODES = defineErrorCodes({

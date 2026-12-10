@@ -15,7 +15,7 @@ description: Συνδέστε την τεκμηρίωση του Entro Auth σε
 Εκτελέστε το [CLI του Entro Auth](/docs/concepts/cli) και επιλέξτε τον client σας:
 
 ```bash title="terminal"
-npx @entro314labs/entro-auth-cli@latest mcp
+npx @entro-auth/cli@latest mcp
 ```
 
 Χωρίς flags, η εντολή εμφανίζει τους υποστηριζόμενους στόχους. Μπορείτε να περάσετε έναν στόχο απευθείας:
@@ -23,7 +23,7 @@ npx @entro314labs/entro-auth-cli@latest mcp
 <Tabs items={["Cursor", "Codex", "Claude Code", "Open Code", "Manual"]}>
   <Tab value="Cursor">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --cursor
+    npx @entro-auth/cli@latest mcp --cursor
     ```
 
     Ανοίγει το Cursor με ένα deeplink, ώστε ο διακομιστής να προστεθεί στη διαμόρφωση MCP σας.
@@ -35,7 +35,7 @@ npx @entro314labs/entro-auth-cli@latest mcp
 
   <Tab value="Codex">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --codex
+    npx @entro-auth/cli@latest mcp --codex
     ```
 
     Εκτελεί το `codex mcp add` με το URL του Entro Auth. Το Codex αποθηκεύει τον διακομιστή στη διαμόρφωση MCP του, την οποία μοιράζονται το ChatGPT desktop, το Codex CLI και η επέκταση Codex IDE στον ίδιο υπολογιστή.
@@ -45,7 +45,7 @@ npx @entro314labs/entro-auth-cli@latest mcp
 
   <Tab value="Claude Code">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --claude-code
+    npx @entro-auth/cli@latest mcp --claude-code
     ```
 
     Εκτελεί το `claude mcp add` με το URL του Entro Auth. Αν αποτύχει, το CLI εμφανίζει την ακριβή εντολή, για να την εκτελέσετε μόνοι σας.
@@ -53,7 +53,7 @@ npx @entro314labs/entro-auth-cli@latest mcp
 
   <Tab value="Open Code">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --open-code
+    npx @entro-auth/cli@latest mcp --open-code
     ```
 
     Προσθέτει μια καταχώριση `entro-auth` στο `opencode.json` του τρέχοντος καταλόγου (απομακρυσμένο transport, το παραπάνω URL).
@@ -61,7 +61,7 @@ npx @entro314labs/entro-auth-cli@latest mcp
 
   <Tab value="Manual">
     ```bash title="terminal"
-    npx @entro314labs/entro-auth-cli@latest mcp --manual
+    npx @entro-auth/cli@latest mcp --manual
     ```
 
     Γράφει ή συμπληρώνει το `mcp.json` στον τρέχοντα κατάλογο εργασίας με:

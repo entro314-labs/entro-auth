@@ -1,5 +1,5 @@
-import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
-import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import type { GoogleProfile } from "@entro-auth/core/social-providers";
+import { entroFetch } from "@entro-auth/fetch";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { OAuth2Server } from "oauth2-mock-server";

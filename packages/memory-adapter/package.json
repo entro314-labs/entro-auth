@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-memory-adapter",
+  "name": "@entro-auth/memory-adapter",
   "version": "1.8.0",
   "description": "Memory adapter for Entro Auth",
   "keywords": [
@@ -44,12 +44,12 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^"
+    "@entro-auth/core": "workspace:^"
   },
   "engines": {
     "node": ">=24.7.0"

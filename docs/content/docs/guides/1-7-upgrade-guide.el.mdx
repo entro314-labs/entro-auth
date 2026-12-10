@@ -9,10 +9,10 @@ description: Αναβαθμίστε το Entro Auth από την 1.6 στην 1
 Οι περισσότερες αλλαγές του Entro Auth 1.7 είναι προσθήκες. Στα περισσότερα projects η αναβάθμιση ξεκινά με μία εντολή:
 
 ```package-install
-npx @entro314labs/entro-auth-cli@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
-Αναβαθμίστε το `@entro314labs/entro-auth` και κάθε πακέτο `@entro314labs/entro-auth-*` μαζί, ώστε το CLI και η βιβλιοθήκη να μένουν στην 1.7.
+Αναβαθμίστε το `entro-auth` και κάθε πακέτο `@entro-auth/*` μαζί, ώστε το CLI και η βιβλιοθήκη να μένουν στην 1.7.
 
 Ορισμένοι τομείς χρειάζονται περισσότερη προσοχή: OAuth, OpenID Connect, SAML, SCIM, έλεγχος ταυτότητας δύο παραγόντων, MCP, προσαρμοσμένη αποθήκευση και διατάξεις με proxy. Με τον παρακάτω πίνακα θα βρείτε τις ενότητες που αφορούν το project σας.
 
@@ -32,7 +32,7 @@ npx @entro314labs/entro-auth-cli@latest upgrade
 
 ## Πριν από την αναβάθμιση \[#before-you-upgrade]
 
-Η εντολή αναβάθμισης φροντίζει τις ενημερώσεις των πακέτων. Η βάση δεδομένων χρειάζεται περισσότερη προσοχή, επειδή ορισμένες λειτουργίες της 1.7 αλλάζουν πίνακες ή απαιτούν ένα χειροκίνητο βήμα στα δεδομένα. Το CLI `@entro314labs/entro-auth-cli` απαιτεί Node.js 24.7 ή νεότερη έκδοση.
+Η εντολή αναβάθμισης φροντίζει τις ενημερώσεις των πακέτων. Η βάση δεδομένων χρειάζεται περισσότερη προσοχή, επειδή ορισμένες λειτουργίες της 1.7 αλλάζουν πίνακες ή απαιτούν ένα χειροκίνητο βήμα στα δεδομένα. Το CLI `@entro-auth/cli` απαιτεί Node.js 24.7 ή νεότερη έκδοση.
 
 Οι παρακάτω λειτουργίες αλλάζουν το σχήμα:
 
@@ -57,7 +57,7 @@ npx @entro314labs/entro-auth-cli@latest upgrade
 Ακολουθήστε αυτή τη σειρά:
 
 1. Ελέγξτε για [διπλά κλειδιά λογαριασμών](#check-for-duplicate-account-keys) και ολοκληρώστε τη χειροκίνητη προετοιμασία στις ενότητες [Εγγραφές OAuth clients](#migrate-oauth-client-records), [SCIM](#scim-requires-full-reprovisioning) και [Εξουσιοδότηση συσκευής](#device-authorization), όταν σας αφορούν.
-2. Εφαρμόστε το σχήμα της 1.7. Με τον ενσωματωμένο adapter Kysely, εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate`. Με Drizzle, Prisma ή δική σας ροή για το σχήμα, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate`, ελέγξτε το αποτέλεσμα και εφαρμόστε το με τα εργαλεία migration που χρησιμοποιείτε.
+2. Εφαρμόστε το σχήμα της 1.7. Με τον ενσωματωμένο adapter Kysely, εκτελέστε `npx @entro-auth/cli@latest migrate`. Με Drizzle, Prisma ή δική σας ροή για το σχήμα, εκτελέστε `npx @entro-auth/cli@latest generate`, ελέγξτε το αποτέλεσμα και εφαρμόστε το με τα εργαλεία migration που χρησιμοποιείτε.
 3. Κάντε deploy τα πακέτα της 1.7 μαζί με τις αλλαγές στη διαμόρφωση.
 4. Ολοκληρώστε όσες εργασίες απομένουν μετά το deployment, όπως το εκ νέου provisioning του SCIM.
 
@@ -153,7 +153,7 @@ SELECT "providerId", "accountId", count(*) FROM account GROUP BY 1, 2 HAVING cou
         Δημιουργήστε το σχήμα της 1.7.3, ελέγξτε την αφαίρεση του `issuer` και του ευρετηρίου του και εφαρμόστε τις αλλαγές με τα εργαλεία migration του ORM σας:
 
         ```bash
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
 
         Δημιουργήστε ξανά τον Prisma client όπου χρειάζεται και κάντε deploy το ενημερωμένο σχήμα μαζί με τον client. Το Drizzle ελέγχει το αντικείμενο σχήματος που έχει διαμορφωθεί και το Prisma ελέγχει τον παραγόμενο client του· κανένας από τους δύο ελέγχους δεν αποδεικνύει ότι το migration εφαρμόστηκε στη βάση δεδομένων.
@@ -228,7 +228,7 @@ SELECT "providerId", "accountId", count(*) FROM account GROUP BY 1, 2 HAVING cou
 
 Η ροή σύνδεσης του Electron απαιτεί πλέον PKCE με S256, δεν εμπιστεύεται πια μια προσαρμοσμένη κεφαλίδα origin και ταιριάζει τα προσαρμοσμένα URL schemes με ασφαλέστερο τρόπο.
 
-**Τι πρέπει να κάνετε:** αναβαθμίστε μαζί τον client και τον διακομιστή του `@entro314labs/entro-auth-electron`. Βεβαιωθείτε ότι το URL scheme της εφαρμογής σας βρίσκεται στο `trustedOrigins`. Αφαιρέστε την παλιά επιλογή `disableOriginOverride`. Ελέγξτε τις αξιόπιστες καταχωρίσεις που περιέχουν host, όπως το `myapp://callback`, επειδή δεν ταιριάζουν πλέον με hosts που απλώς μοιάζουν.
+**Τι πρέπει να κάνετε:** αναβαθμίστε μαζί τον client και τον διακομιστή του `@entro-auth/electron`. Βεβαιωθείτε ότι το URL scheme της εφαρμογής σας βρίσκεται στο `trustedOrigins`. Αφαιρέστε την παλιά επιλογή `disableOriginOverride`. Ελέγξτε τις αξιόπιστες καταχωρίσεις που περιέχουν host, όπως το `myapp://callback`, επειδή δεν ταιριάζουν πλέον με hosts που απλώς μοιάζουν.
 
 ### Η υπογραφή του `generateState()` άλλαξε \[#generatestate-signature-changed]
 
@@ -292,13 +292,13 @@ const cookie = await authClient.getCookie();
 
 ## Ως πάροχος ταυτότητας \[#as-an-identity-provider]
 
-Η ενότητα καλύπτει το `@entro314labs/entro-auth-oauth-provider`.
+Η ενότητα καλύπτει το `@entro-auth/oauth-provider`.
 
 ### Μετάβαση των εγγραφών OAuth clients \[#migrate-oauth-client-records]
 
 Αν χρησιμοποιείτε το `oidcProvider` του πυρήνα της 1.6 ή το plugin MCP, αντιγράψτε ή καταχωρίστε ξανά κάθε `oauthApplication` ως `oauthClient`. Αντιστοιχίστε το `redirectUrls` στο `redirectUris`, μετατρέψτε το `metadata` σε JSON και ορίστε τους τύπους grant και τη μέθοδο ελέγχου ταυτότητας στο token endpoint για κάθε client. Τερματίστε τη διάρκεια ισχύος των παλιών access tokens και μετά αφαιρέστε ή μετονομάστε τον παλιό πίνακα `oauthAccessToken` πριν δημιουργήσετε τους πίνακες tokens της 1.7. Το CLI δεν αντιγράφει αυτές τις εγγραφές ούτε μετονομάζει το `oauthAccessToken.accessToken` σε `token`.
 
-Αν χρησιμοποιείτε ήδη το `@entro314labs/entro-auth-oauth-provider`, κάντε τη μετάβαση των υπαρχουσών γραμμών `oauthClient` ως εξής:
+Αν χρησιμοποιείτε ήδη το `@entro-auth/oauth-provider`, κάντε τη μετάβαση των υπαρχουσών γραμμών `oauthClient` ως εξής:
 
 1. Προσθέστε τις nullable στήλες `applicationType`, `clientDiscoveryId` και `clientCredentialsScopes`. Αφήστε το `clientDiscoveryId` null, εκτός αν γνωρίζετε με αξιόπιστο τρόπο την προέλευση του client από discovery.
 2. Αντιστοιχίστε τους υπάρχοντες τύπους client `web` και `native` στο `applicationType`. Εξετάστε τους clients `user-agent-based` έναν προς έναν. Ορίστε `tokenEndpointAuthMethod` σε `none` μόνο για δημόσιους clients· κάθε άλλη μέθοδος αντιστοιχεί σε εμπιστευτικό (confidential) client.
@@ -470,7 +470,7 @@ const cookie = await authClient.getCookie();
 
 ### Το παλιό plugin `oidcProvider` καταργήθηκε \[#the-old-oidcprovider-plugin-is-removed]
 
-**Τι πρέπει να κάνετε:** αντικαταστήστε το `oidcProvider` από το `@entro314labs/entro-auth/plugins` με το `oauthProvider` από το `@entro314labs/entro-auth-oauth-provider` και μεταφέρετε τη διαμόρφωσή σας.
+**Τι πρέπει να κάνετε:** αντικαταστήστε το `oidcProvider` από το `entro-auth/plugins` με το `oauthProvider` από το `@entro-auth/oauth-provider` και μεταφέρετε τη διαμόρφωσή σας.
 
 ***
 
@@ -478,11 +478,11 @@ const cookie = await authClient.getCookie();
 
 ### Το MCP μεταφέρεται σε δικό του πακέτο \[#mcp-moves-to-its-own-package]
 
-Το plugin MCP μεταφέρεται από το `@entro314labs/entro-auth` στο `@entro314labs/entro-auth-mcp` και χρησιμοποιεί το `@entro314labs/entro-auth-oauth-provider`.
+Το plugin MCP μεταφέρεται από το `entro-auth` στο `@entro-auth/mcp` και χρησιμοποιεί το `@entro-auth/oauth-provider`.
 
 **Τι πρέπει να κάνετε:**
 
-1. Εγκαταστήστε τα `@entro314labs/entro-auth-mcp`, `@entro314labs/entro-auth-cimd` και το επίσημο πακέτο client ή διακομιστή MCP της έκδοσης 2 που χρειάζεται η εφαρμογή σας. Κάντε import τις βοηθητικές συναρτήσεις εξουσιοδότησης MCP και προστατευμένων αιτημάτων από το `@entro314labs/entro-auth-mcp`. Αντικαταστήστε τον client και τους adapters του πυρήνα, που καταργήθηκαν, με το `@modelcontextprotocol/client` ή το `@modelcontextprotocol/server`.
+1. Εγκαταστήστε τα `@entro-auth/mcp`, `@entro-auth/cimd` και το επίσημο πακέτο client ή διακομιστή MCP της έκδοσης 2 που χρειάζεται η εφαρμογή σας. Κάντε import τις βοηθητικές συναρτήσεις εξουσιοδότησης MCP και προστατευμένων αιτημάτων από το `@entro-auth/mcp`. Αντικαταστήστε τον client και τους adapters του πυρήνα, που καταργήθηκαν, με το `@modelcontextprotocol/client` ή το `@modelcontextprotocol/server`.
 2. Προσθέστε το απαιτούμενο plugin `jwt()`. Συνδυάστε το `mcp()` με το `cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" })` για την καταχώριση των clients.
 3. Μεταφέρετε τις επιλογές από το `oidcConfig` στο ανώτερο επίπεδο του `mcp({ ... })`. Ορίστε ένα κανονικό (canonical) HTTPS `resource`, όπως `https://api.example.com/mcp`, και αντικαταστήστε το `resourceMetadataMappings` με αυτή την τιμή.
 4. Μετονομάστε το `withMcpAuth` σε `requireMcpAuth` και το `mcpHandler` σε `createMcpProtectedRequestHandler`. Εφαρμόστε τις [αλλαγές στις επιλογές scopes των προστατευμένων πόρων](#protected-resource-scope-options-are-renamed).
@@ -706,9 +706,9 @@ entroAuth({
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
+} from "@entro-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -729,8 +729,8 @@ export const auth = entroAuth({
 Ο τύπος του client εκθέτει το πεδίο αιτήματος `resource` του RFC 8707 μόνο όταν ο διακομιστής χρησιμοποιεί το OAuth grant:
 
 ```ts title="auth-client.ts"
-import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
 
 export const authClient = createAuthClient({
   plugins: [oauthDeviceAuthorizationClient()],

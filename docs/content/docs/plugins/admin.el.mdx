@@ -15,8 +15,8 @@ description: Το plugin Admin για το Entro Auth
     Για να χρησιμοποιήσετε το plugin Admin, προσθέστε το στη διαμόρφωση του auth.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { admin } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ description: Το plugin Admin για το Entro Auth
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ description: Το plugin Admin για το Entro Auth
     Στη συνέχεια, προσθέστε το client plugin του admin στο instance του client ελέγχου ταυτότητας.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -74,7 +74,7 @@ description: Το plugin Admin για το Entro Auth
 Για να δημιουργήσετε τον πρώτο χρήστη-διαχειριστή, εκτελέστε το CLI αφού προσθέσετε το plugin Admin και εφαρμόσετε το σχήμα:
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 Αν υπάρχουν ήδη χρήστες, το CLI ζητά επιβεβαίωση πριν δημιουργήσει άλλον διαχειριστή. Χρησιμοποιήστε `--force` ή `--yes` για να παραλείψετε αυτή την ερώτηση. Από προεπιλογή, το CLI σημειώνει το email του διαχειριστή ως επαληθευμένο· περάστε `--no-email-verified` για να το απενεργοποιήσετε.
@@ -476,7 +476,7 @@ const superAdmin = ac.newRole({
     Πρώτα πρέπει να δημιουργήσετε έναν access controller καλώντας τη συνάρτηση `createAccessControl` και περνώντας της το αντικείμενο statement. Το αντικείμενο statement πρέπει να έχει ως κλειδί το όνομα του πόρου και ως τιμή τον πίνακα των ενεργειών.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     /**
      * make sure to use `as const` so typescript can infer the type correctly
@@ -489,7 +489,7 @@ const superAdmin = ac.newRole({
     ```
 
     <Callout type="warn">
-      Για να παραμένει μικρό το μέγεθος του bundle, φροντίστε να κάνετε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
+      Για να παραμένει μικρό το μέγεθος του bundle, φροντίστε να κάνετε import από το `entro-auth/plugins/access` αντί για το `entro-auth/plugins`.
     </Callout>
   </Step>
 
@@ -499,7 +499,7 @@ const superAdmin = ac.newRole({
     Αφού δημιουργήσετε τον access controller, μπορείτε να δημιουργήσετε ρόλους με τα δικαιώματα που έχετε ορίσει.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     export const statement = {
         project: ["create", "share", "update", "delete"], // <-- Permissions available for created roles
@@ -524,8 +524,8 @@ const superAdmin = ac.newRole({
     Όταν δημιουργείτε προσαρμοσμένους ρόλους για υπάρχοντες ρόλους, τα προκαθορισμένα δικαιώματα αυτών των ρόλων αντικαθίστανται. Για να προσθέσετε τα υπάρχοντα δικαιώματα στον προσαρμοσμένο ρόλο, πρέπει να κάνετε import το `defaultStatements` και να το συγχωνεύσετε με το νέο σας statement, καθώς και να συγχωνεύσετε το σύνολο δικαιωμάτων των ρόλων με τους προεπιλεγμένους ρόλους.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
-    import { defaultStatements, adminAc } from "@entro314labs/entro-auth/plugins/admin/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from "entro-auth/plugins/admin/access";
 
     const statement = {
         ...defaultStatements, // [!code highlight]
@@ -547,8 +547,8 @@ const superAdmin = ac.newRole({
     Αφού δημιουργήσετε τους ρόλους, μπορείτε να τους περάσετε στο plugin admin τόσο στον client όσο και στον διακομιστή.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { admin as adminPlugin } from "entro-auth/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
@@ -568,8 +568,8 @@ const superAdmin = ac.newRole({
     Πρέπει επίσης να περάσετε τον access controller και τους ρόλους στο client plugin.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { adminClient } from "@entro314labs/entro-auth/client/plugins"
+    import { createAuthClient } from "entro-auth/client"
+    import { adminClient } from "entro-auth/client/plugins"
     import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const client = createAuthClient({

@@ -5,9 +5,9 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro314labs/entro-auth-core";
-import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
-import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
+} from "@entro-auth/core";
+import { isSafeUrlScheme } from "@entro-auth/core/utils/url";
+import type { EntroFetch } from "@entro-auth/fetch";
 import { PACKAGE_VERSION } from "../../version";
 
 declare global {

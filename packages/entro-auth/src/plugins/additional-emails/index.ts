@@ -2,11 +2,11 @@ import type {
 	AuthContext,
 	EntroAuthPlugin,
 	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+} from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
+import { APIError } from "@entro-auth/core/error";
+import { createHash } from "@entro-auth/core/utils/hash";
 import * as z from "zod";
 import { freshSessionMiddleware, sensitiveSessionMiddleware } from "../../api";
 import { constantTimeEqual } from "../../crypto/buffer";
@@ -20,7 +20,7 @@ import { schema } from "./schema";
 
 export type { UserEmail } from "./schema";
 
-declare module "@entro314labs/entro-auth-core" {
+declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"additional-emails": {
 			creator: typeof additionalEmails;

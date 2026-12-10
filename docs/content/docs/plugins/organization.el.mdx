@@ -13,8 +13,8 @@ description: Το plugin organization σάς επιτρέπει να διαχε�
     ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { organization } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { organization } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -32,13 +32,13 @@ description: Το plugin organization σάς επιτρέπει να διαχε�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -50,8 +50,8 @@ description: Το plugin organization σάς επιτρέπει να διαχε�
     ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { organizationClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { organizationClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -122,8 +122,8 @@ description: Το plugin organization σάς επιτρέπει να διαχε�
 Από προεπιλογή, οποιοσδήποτε χρήστης μπορεί να δημιουργήσει οργανισμό. Για να το περιορίσετε, ορίστε την επιλογή `allowUserToCreateOrganization` σε μια συνάρτηση που επιστρέφει boolean ή απευθείας σε `true` ή `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   //...
@@ -162,8 +162,8 @@ const auth = entroAuth({
 Ελέγξτε τις λειτουργίες του κύκλου ζωής ενός οργανισμού:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -219,8 +219,8 @@ export const auth = entroAuth({
 Τα `beforeAddMember` και `afterAddMember` εκτελούνται όταν προστίθεται ένα μέλος με το `addMember` και όταν ο δημιουργός προστίθεται σε έναν νέο οργανισμό. **Δεν** εκτελούνται όταν ένας χρήστης γίνεται μέλος αποδεχόμενος μια πρόσκληση· για αυτή τη διαδρομή χρησιμοποιήστε τα `beforeAcceptInvitation` και `afterAcceptInvitation` (δείτε τα [Hooks προσκλήσεων](#invitation-hooks)).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -297,8 +297,8 @@ export const auth = entroAuth({
 Ελέγξτε τον κύκλο ζωής των προσκλήσεων:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -386,8 +386,8 @@ export const auth = entroAuth({
 Ελέγξτε τις λειτουργίες των ομάδων (όταν οι ομάδες είναι ενεργές):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -490,9 +490,9 @@ export const auth = entroAuth({
 Όλα τα hooks υποστηρίζουν χειρισμό σφαλμάτων. Αν ένα hook `before` πετάξει σφάλμα, η λειτουργία δεν συνεχίζεται:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
   plugins: [
@@ -645,7 +645,7 @@ export const auth = entroAuth({
 Για να ορίζεται αυτόματα ενεργός οργανισμός όταν δημιουργείται μια συνεδρία, μπορείτε να χρησιμοποιήσετε τα [database hooks](/docs/concepts/database#database-hooks). Θα χρειαστεί να υλοποιήσετε λογική που αποφασίζει ποιος οργανισμός ορίζεται ως αρχικός ενεργός οργανισμός.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
   databaseHooks: {
@@ -835,8 +835,8 @@ export const auth = entroAuth({
 Μπορείτε να απενεργοποιήσετε τη διαγραφή οργανισμών με την επιλογή `disableOrganizationDeletion` ή να εκτελέσετε κώδικα πριν και μετά από μια διαγραφή με τα hooks `beforeDeleteOrganization` και `afterDeleteOrganization` στο `organizationHooks`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -862,7 +862,7 @@ const auth = entroAuth({
 
 ### Ρύθμιση του email πρόσκλησης \[#setup-invitation-email]
 
-Για να λειτουργούν οι προσκλήσεις μελών, πρέπει πρώτα να δώσετε τη συνάρτηση `sendInvitationEmail` στο instance του `@entro314labs/entro-auth`. Η συνάρτηση αυτή στέλνει το email της πρόσκλησης στον χρήστη.
+Για να λειτουργούν οι προσκλήσεις μελών, πρέπει πρώτα να δώσετε τη συνάρτηση `sendInvitationEmail` στο instance του `entro-auth`. Η συνάρτηση αυτή στέλνει το email της πρόσκλησης στον χρήστη.
 
 Θα χρειαστεί να δημιουργήσετε και να στείλετε στον χρήστη τον σύνδεσμο της πρόσκλησης. Ο σύνδεσμος πρέπει να περιέχει το ID της πρόσκλησης, το οποίο χρησιμοποιείται με τη συνάρτηση acceptInvitation όταν ο χρήστης κάνει κλικ σε αυτόν.
 
@@ -871,8 +871,8 @@ const auth = entroAuth({
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 import { sendOrganizationInvitation } from "./email";
 
 export const auth = entroAuth({
@@ -962,8 +962,8 @@ export const auth = entroAuth({
 Ορίστε το `requireEmailVerificationOnInvitation` σε `true` για αυστηρότερη πολιτική. Συνιστάται όταν τα IDs των προσκλήσεων μπορεί να είναι ορατά εκτός του γραμματοκιβωτίου του προσκεκλημένου χρήστη, όταν η εφαρμογή σας εμφανίζει τις λίστες προσκλήσεων του οργανισμού στα μέλη, όταν χρησιμοποιείτε δικό σας τρόπο παράδοσης προσκλήσεων ή όταν επιτρέπονται συνεδρίες email/κωδικού πρόσβασης χωρίς επαλήθευση και η ιδιότητα μέλους στον οργανισμό είναι ευαίσθητη. Αν απαιτείτε επαληθευμένο email πριν από τη σύνδεση, έχετε την ίδια απόδειξη κατοχής νωρίτερα στη ροή.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -1335,7 +1335,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     Πρώτα πρέπει να δημιουργήσετε έναν access controller καλώντας τη συνάρτηση `createAccessControl` και περνώντας της το αντικείμενο statement. Το αντικείμενο statement πρέπει να έχει ως κλειδί το όνομα του πόρου και ως τιμή ένα array με τις ενέργειες.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     /**
      * make sure to use `as const` so typescript can infer the type correctly
@@ -1348,7 +1348,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     ```
 
     <Callout type="warn">
-      Για να διατηρείτε μικρό το μέγεθος του bundle, κάντε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
+      Για να διατηρείτε μικρό το μέγεθος του bundle, κάντε import από το `entro-auth/plugins/access` αντί για το `entro-auth/plugins`.
     </Callout>
   </Step>
 
@@ -1358,7 +1358,7 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     Αφού δημιουργήσετε τον access controller, μπορείτε να δημιουργήσετε ρόλους με τα δικαιώματα που έχετε ορίσει.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { createAccessControl } from "entro-auth/plugins/access";
 
     const statement = {
         project: ["create", "share", "update", "delete"],
@@ -1387,8 +1387,8 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     Όταν δημιουργείτε προσαρμοσμένους ρόλους για ρόλους που ήδη υπάρχουν, τα προκαθορισμένα δικαιώματα αυτών των ρόλων αντικαθίστανται. Για να προσθέσετε τα υπάρχοντα δικαιώματα στον προσαρμοσμένο ρόλο, πρέπει να κάνετε import το `defaultStatements` και να το συγχωνεύσετε με το νέο σας statement, καθώς και να συγχωνεύσετε το σύνολο δικαιωμάτων των ρόλων με τους προεπιλεγμένους ρόλους.
 
     ```ts title="permissions.ts"
-    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
-    import { defaultStatements, adminAc } from '@entro314labs/entro-auth/plugins/organization/access'
+    import { createAccessControl } from "entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from 'entro-auth/plugins/organization/access'
 
     const statement = {
         ...defaultStatements, // [!code highlight]
@@ -1414,8 +1414,8 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { organization } from "@entro314labs/entro-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { organization } from "entro-auth/plugins"
     import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
@@ -1436,8 +1436,8 @@ if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
     Πρέπει επίσης να περάσετε τον access controller και τους ρόλους στο plugin του client.
 
     ```ts title="auth-client"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
-    import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+    import { createAuthClient } from "entro-auth/client"
+    import { organizationClient } from "entro-auth/client/plugins"
     import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
 
     export const authClient = createAuthClient({
@@ -1551,8 +1551,8 @@ const canCreateProjectAndCreateSale =
 Αυτό είναι σημαντικό, γιατί από αυτό συμπεραίνονται τα δικαιώματα που είναι διαθέσιμα προς χρήση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 import { ac } from "@/auth/permissions";
 
 export const auth = entroAuth({
@@ -1568,8 +1568,8 @@ export const auth = entroAuth({
 ```
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { organizationClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
     plugins: [
@@ -1793,8 +1793,8 @@ organization({
 Έπειτα, αν δεν χρησιμοποιείτε ήδη το `inferOrgAdditionalFields` για τον συμπερασμό των επιπλέον πεδίων, μπορείτε να το χρησιμοποιήσετε για αυτόν τον σκοπό.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { organizationClient, inferOrgAdditionalFields } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { organizationClient, inferOrgAdditionalFields } from "entro-auth/client/plugins"
 import type { auth } from "@/lib/auth" // import the auth object type only
 
 export const authClient = createAuthClient({
@@ -1809,8 +1809,8 @@ export const authClient = createAuthClient({
 Διαφορετικά, μπορείτε να περάσετε απευθείας τις τιμές του σχήματος, με τον ίδιο τρόπο που το κάνετε στο plugin organization στον διακομιστή.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client"
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { organizationClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
@@ -1841,8 +1841,8 @@ export const authClient = createAuthClient({
 Για να ενεργοποιήσετε τις ομάδες, περάστε την επιλογή ρύθμισης `teams` και στο plugin του διακομιστή και στο plugin του client:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -1858,8 +1858,8 @@ export const auth = entroAuth({
 ```
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { organizationClient } from "entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -2534,8 +2534,8 @@ export const teamsFeatureTeamTableFields1 = [
 Για να αλλάξετε το όνομα ενός πίνακα ή τα πεδία του σχήματος, περάστε την επιλογή `schema` στο plugin organization.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -2568,8 +2568,8 @@ const auth = entroAuth({
 Όταν προσθέτετε επιπλέον πεδία σε ένα μοντέλο, τα σχετικά endpoints του API δέχονται και επιστρέφουν αυτόματα τις νέες ιδιότητες. Για παράδειγμα, αν προσθέσετε ένα δικό σας πεδίο στον πίνακα `organization`, το endpoint `createOrganization` συμπεριλαμβάνει αυτό το πεδίο στα payloads του αιτήματος και της απόκρισης, όπου χρειάζεται.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 
 const auth = entroAuth({
   plugins: [
@@ -2594,11 +2594,11 @@ const auth = entroAuth({
 Για τον συμπερασμό των επιπλέον πεδίων, χρησιμοποιήστε τη συνάρτηση `inferOrgAdditionalFields`. Η συνάρτηση συμπεραίνει τα επιπλέον πεδία από τον τύπο του αντικειμένου auth.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import {
   inferOrgAdditionalFields,
   organizationClient,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 import type { auth } from "@/lib/auth" // import the auth object type only
 
 const client = createAuthClient({
@@ -2613,11 +2613,11 @@ const client = createAuthClient({
 Αν δεν μπορείτε να κάνετε import τον τύπο του αντικειμένου auth, χρησιμοποιήστε τη συνάρτηση `inferOrgAdditionalFields` χωρίς το generic. Τότε η συνάρτηση συμπεραίνει τα επιπλέον πεδία από το αντικείμενο του σχήματος.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import {
   inferOrgAdditionalFields,
   organizationClient,
-} from "@entro314labs/entro-auth/client/plugins";
+} from "entro-auth/client/plugins";
 
 const client = createAuthClient({
   plugins: [

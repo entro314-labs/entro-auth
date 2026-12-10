@@ -6,7 +6,7 @@ description: Zintegruj Entro Auth z Convex.
 ---
 
 <Callout type="warn">
-  `@convex-dev/better-auth` to pakiet zewnętrzny zbudowany dla Better Auth, który wskazuje `better-auth` jako zależność peer. Nie był testowany z Entro Auth i może nie dać się zainstalować razem z `@entro314labs/entro-auth`.
+  `@convex-dev/better-auth` to pakiet zewnętrzny zbudowany dla Better Auth, który wskazuje `better-auth` jako zależność peer. Nie był testowany z Entro Auth i może nie dać się zainstalować razem z `entro-auth`.
 </Callout>
 
 W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Convex](https://www.convex.dev).
@@ -42,7 +42,7 @@ W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Conv
     Zainstaluj Entro Auth i komponent Convex dla Entro Auth oraz upewnij się, że używasz najnowszej wersji Convex.
 
     ```package-install
-    npm install @entro314labs/entro-auth @convex-dev/better-auth
+    npm install entro-auth @convex-dev/better-auth
     ```
 
     <Callout type="info">
@@ -53,7 +53,7 @@ W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Conv
   <Step>
     ## Ustaw zmienne środowiskowe \[#set-environment-variables]
 
-    Wygeneruj sekret do szyfrowania i generowania skrótów. Jeśli masz zainstalowany openssl, użyj poniższego polecenia, a w przeciwnym razie wygeneruj go za pomocą `npx @entro314labs/entro-auth-cli@latest secret`.
+    Wygeneruj sekret do szyfrowania i generowania skrótów. Jeśli masz zainstalowany openssl, użyj poniższego polecenia, a w przeciwnym razie wygeneruj go za pomocą `npx @entro-auth/cli@latest secret`.
 
     ```package-install
     npx convex env set ENTRO_AUTH_SECRET=$(openssl rand -base64 32)
@@ -162,8 +162,8 @@ W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Conv
     import { createClient } from "@convex-dev/better-auth";
     import { convex } from "@convex-dev/better-auth/plugins";
     import type { GenericCtx } from "@convex-dev/better-auth/utils";
-    import type { EntroAuthOptions } from "@entro314labs/entro-auth";
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import type { EntroAuthOptions } from "entro-auth";
+    import { entroAuth } from "entro-auth";
     import { components } from "../_generated/api";
     import type { DataModel } from "../_generated/dataModel";
     import authConfig from "../auth.config";
@@ -206,7 +206,7 @@ W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Conv
     Po skonfigurowaniu instancji Entro Auth uruchom poniższe polecenie, aby wygenerować `convex/entroAuth/schema.ts`.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli@latest generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
+    npx @entro-auth/cli@latest generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
     ```
 
     <Callout type="info">
@@ -241,7 +241,7 @@ W tym przewodniku przejdziemy krok po kroku przez integrację Entro Auth z [Conv
 
     ```ts title="lib/auth-client.ts"
     import { convexClient } from "@convex-dev/better-auth/client/plugins";
-    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { createAuthClient } from "entro-auth/react";
 
     export const authClient = createAuthClient({
       plugins: [convexClient()],

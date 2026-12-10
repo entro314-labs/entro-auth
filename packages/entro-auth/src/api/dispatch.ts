@@ -1,28 +1,18 @@
-import type {
-	Endpoint,
-	EndpointContext,
-	InputContext,
-} from "@entro314labs/entro-auth-call";
-import {
-	kAPIErrorHeaderSymbol,
-	toResponse,
-} from "@entro314labs/entro-auth-call";
-import type {
-	AuthContext,
-	HookEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import type { AuthMiddleware } from "@entro314labs/entro-auth-core/api";
-import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { shouldPublishLog } from "@entro314labs/entro-auth-core/env";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import type { Endpoint, EndpointContext, InputContext } from "@entro-auth/call";
+import { kAPIErrorHeaderSymbol, toResponse } from "@entro-auth/call";
+import type { AuthContext, HookEndpointContext } from "@entro-auth/core";
+import type { AuthMiddleware } from "@entro-auth/core/api";
+import { runWithEndpointContext } from "@entro-auth/core/context";
+import { shouldPublishLog } from "@entro-auth/core/env";
+import { APIError } from "@entro-auth/core/error";
 import {
 	ATTR_CONTEXT,
 	ATTR_HOOK_TYPE,
 	ATTR_HTTP_ROUTE,
 	ATTR_OPERATION_ID,
 	createWithSpan,
-} from "@entro314labs/entro-auth-core/instrumentation";
-import { getInternalAuthCompletion } from "@entro314labs/entro-auth-core/utils/auth-completion";
+} from "@entro-auth/core/instrumentation";
+import { getInternalAuthCompletion } from "@entro-auth/core/utils/auth-completion";
 import { createDefu } from "defu";
 import { isAPIError } from "../utils/is-api-error";
 import { isRequestLike } from "../utils/url";

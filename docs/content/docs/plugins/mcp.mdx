@@ -11,7 +11,7 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
 `mcp()` configures the OAuth provider with MCP resource binding and serves the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) protected resource metadata. For the MCP 2026-07-28 profile, compose it with [Client ID Metadata Documents](/docs/plugins/cimd) and select the profile that pins CIMD draft-00. MCP deprecates Dynamic Client Registration (DCR), so Entro Auth never enables DCR implicitly.
 
 <Callout>
-  Install `@entro314labs/entro-auth-mcp`, the recommended `@entro314labs/entro-auth-cimd` companion package, and version 2 of the official MCP TypeScript SDK.
+  Install `@entro-auth/mcp`, the recommended `@entro-auth/cimd` companion package, and version 2 of the official MCP TypeScript SDK.
 </Callout>
 
 ## Installation
@@ -21,7 +21,7 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     ### Install the packages
 
     ```package-install
-    @entro314labs/entro-auth-mcp @entro314labs/entro-auth-cimd @modelcontextprotocol/server zod
+    @entro-auth/mcp @entro-auth/cimd @modelcontextprotocol/server zod
     ```
   </Step>
 
@@ -31,11 +31,11 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     Add the MCP plugin to your auth configuration alongside the [JWT plugin](/docs/plugins/jwt). The JWT plugin is required: it provides the stable signing key used for ID tokens and access tokens, and exposes the `/jwks` endpoint that resource servers use to verify them. Disable the JWT plugin's `/token` route and its `set-auth-jwt` header. Session JWTs share the access tokens' signing key, so a resource server that checks only issuer and audience could accept one; see [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
-    import { cimd } from "@entro314labs/entro-auth-cimd"; // [!code highlight]
-    import { mcp } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
-    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins"; // [!code highlight]
+    import { cimd } from "@entro-auth/cimd"; // [!code highlight]
+    import { mcp } from "@entro-auth/mcp"; // [!code highlight]
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node"; // [!code highlight]
 
     export const auth = entroAuth({
         disabledPaths: ["/token"], // [!code highlight]
@@ -69,13 +69,13 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -110,10 +110,10 @@ MCP clients normally discover the authorization server from protected resource m
 If your product also ships a command-line application, the same authorization server can let the CLI authorize through a browser without opening a local callback listener. Add the OAuth Device Authorization integration:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthDeviceAuthorization } from "@entro314labs/entro-auth-oauth-provider";
-import { mcp } from "@entro314labs/entro-auth-mcp";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthDeviceAuthorization } from "@entro-auth/oauth-provider";
+import { mcp } from "@entro-auth/mcp";
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -169,7 +169,7 @@ mcp({
 })
 ```
 
-`resource` must be an HTTPS URL with no query, fragment, or credentials; HTTP is accepted only on loopback hosts for local development. A resource whose URL requires a query component cannot use `mcp()`, `requireMcpAuth`, or `createMcpProtectedRequestHandler`. Verify its tokens with `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2`, and build challenges with `createResourceServerChallenge` from `@entro314labs/entro-auth-oauth-provider`.
+`resource` must be an HTTPS URL with no query, fragment, or credentials; HTTP is accepted only on loopback hosts for local development. A resource whose URL requires a query component cannot use `mcp()`, `requireMcpAuth`, or `createMcpProtectedRequestHandler`. Verify its tokens with `verifyAccessTokenRequest` from `entro-auth/oauth2`, and build challenges with `createResourceServerChallenge` from `@entro-auth/oauth-provider`.
 
 The MCP resource has no scope restriction by default. To restrict it, add `{ identifier: resource, allowedScopes: [...] }` to `resources`; otherwise `mcp()` adds it automatically.
 
@@ -206,7 +206,7 @@ The following Next.js route creates a fresh MCP server for each request and reje
 
 ```ts title="app/api/mcp/route.ts"
 import { auth } from "@/lib/auth";
-import { requireMcpAuth } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { requireMcpAuth } from "@entro-auth/mcp"; // [!code highlight]
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"; // [!code highlight]
 import * as z from "zod";
 
@@ -289,7 +289,7 @@ requireMcpAuth(auth, handler, {
 When the required scopes depend on the request (one tool needs more than another), throw `createInsufficientScopeError` from the handler to challenge for exactly those scopes:
 
 ```ts
-import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
+import { createInsufficientScopeError } from "entro-auth/oauth2";
 
 requireMcpAuth(auth, async (request, accessTokenClaims) => {
     if (isAdminTool(request) && !hasScope(accessTokenClaims, "mcp:admin")) {
@@ -379,7 +379,7 @@ export const mcpOauthOptionsType = {
 `requireMcpAuth` checks tokens against the records of the auth instance you pass it. With `jwksUrl`, it verifies JWT signatures against that URL instead. When the resource server runs separately from the authorization server, or uses a dynamic `baseURL`, use `createMcpProtectedRequestHandler` with explicit verification options instead of `requireMcpAuth`.
 
 ```ts title="mcp-server.ts"
-import { createMcpProtectedRequestHandler } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { createMcpProtectedRequestHandler } from "@entro-auth/mcp"; // [!code highlight]
 
 const handler = createMcpProtectedRequestHandler( // [!code highlight]
     {

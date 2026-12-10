@@ -32,7 +32,7 @@ description: Ρύθμιση και χρήση του παρόχου Amazon Cogni
     Ρυθμίστε το κλειδί `cognito` μέσα στο κλειδί `socialProviders` του instance `auth`.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
+    import { entroAuth } from "entro-auth";
 
     export const auth = entroAuth({
       socialProviders: {
@@ -55,7 +55,7 @@ description: Ρύθμιση και χρήση του παρόχου Amazon Cogni
     Για να συνδεθείτε μέσω Cognito, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { createAuthClient } from "entro-auth/client"
 
     const authClient = createAuthClient()
 

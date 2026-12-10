@@ -19,7 +19,7 @@ export const generateAuthClientConfigCode = async ({
 			? ([
 					{
 						imports: [createImport({ name: "createAuthClient" })],
-						path: "@entro314labs/entro-auth/client",
+						path: "entro-auth/client",
 						isNamedImport: false,
 					},
 				] satisfies ImportGroup[])

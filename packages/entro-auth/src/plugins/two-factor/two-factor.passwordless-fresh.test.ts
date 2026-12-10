@@ -1,5 +1,5 @@
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
+import { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { getTestInstance } from "../../test-utils/test-instance";

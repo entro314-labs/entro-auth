@@ -1,9 +1,6 @@
-import type {
-	GenericEndpointContext,
-	InternalAdapter,
-} from "@entro314labs/entro-auth-core";
-import { getCurrentRequestState } from "@entro314labs/entro-auth-core/context";
-import type { VerifiedDpopProof } from "@entro314labs/entro-auth/oauth2";
+import type { GenericEndpointContext, InternalAdapter } from "@entro-auth/core";
+import { getCurrentRequestState } from "@entro-auth/core/context";
+import type { VerifiedDpopProof } from "entro-auth/oauth2";
 import type { OAuthAuthenticatedClient } from "./types";
 
 interface RequestChecks {

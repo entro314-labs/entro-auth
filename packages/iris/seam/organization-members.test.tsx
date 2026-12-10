@@ -1,6 +1,6 @@
-import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
-import { organization } from "@entro314labs/entro-auth/plugins";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { organizationClient } from "entro-auth/client/plugins";
+import { organization } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { OrganizationMembers } from "@/registry/blocks/organization-members/organization-members";

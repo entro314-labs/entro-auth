@@ -57,7 +57,7 @@ Biblioteka przechowuje tylko adres: nie hostuje zdjęć. Zdjęcie od dostawcy pr
 Aby pozwolić użytkownikom zmieniać adres e-mail, najpierw włącz funkcję `changeEmail`, która domyślnie jest wyłączona. Ustaw `changeEmail.enabled` na `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -95,7 +95,7 @@ wiadomość weryfikacyjna zostanie wysłana na nowy adres. W tym celu przekaż f
 Bez niej jedynym dowodem na to, że prosi właściciel, jest sesja, więc `changeEmail` wymaga [świeżej sesji](/docs/concepts/session-management#session-freshness): sesja, w której zalogowano się wcześniej niż `session.freshAge` temu, jest odrzucana z `SESSION_NOT_FRESH` (403). Gdy zmianę potwierdza obecny adres, może o nią poprosić każda aktywna sesja.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
 export const auth = entroAuth({
@@ -120,7 +120,7 @@ export const auth = entroAuth({
 Jeśli chcesz pozwolić użytkownikom zmienić adres e-mail od razu, bez weryfikacji (tylko wtedy, gdy ich obecny adres NIE jest zweryfikowany), możesz włączyć `updateEmailWithoutVerification`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -234,7 +234,7 @@ await auth.api.verifyPassword({
 Entro Auth udostępnia narzędzie do trwałego usunięcia (hard delete) użytkownika z bazy danych. Domyślnie jest wyłączone, ale możesz je łatwo włączyć, przekazując `enabled:true`
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     //...other config
@@ -256,7 +256,7 @@ Jest to szczególnie potrzebne, jeśli korzystasz z OAuth i chcesz, aby użytkow
 Oto jak to skonfigurować:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -367,7 +367,7 @@ Uruchamia się też, gdy istniejący użytkownik **OAuth lub SSO** loguje się p
 Aby zezwolić na zakładanie konta (provisioning), nie zwracaj nic. Aby je odrzucić, zwróć obiekt z `error`: przepływy w przeglądarce i z przekierowaniem kierują odrzucenie na skonfigurowany URL błędu, a przepływy programowe zwracają błąd API `403`. Nie umieszczaj wrażliwych szczegółów w `errorDescription`, bo to pole jest zwracane do klienta.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -400,7 +400,7 @@ export const auth = entroAuth({
 **beforeDelete**: ten callback jest wywoływany przed usunięciem użytkownika. Możesz w nim wykonać dowolne sprzątanie lub dodatkowe sprawdzenia przed usunięciem użytkownika.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -417,8 +417,8 @@ export const auth = entroAuth({
 Możesz też rzucić `APIError`, aby przerwać usuwanie.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { APIError } from "@entro314labs/entro-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
 export const auth = entroAuth({
     user: {
@@ -439,7 +439,7 @@ export const auth = entroAuth({
 **afterDelete**: ten callback jest wywoływany po usunięciu użytkownika. Możesz w nim wykonać dowolne sprzątanie lub dodatkowe działania po usunięciu użytkownika.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     user: {
@@ -518,7 +518,7 @@ const googleAccount = accounts?.find((account) => account.providerId === "google
 Entro Auth domyślnie szyfruje tokeny OAuth. Przed zapisaniem konta szyfruje `accessToken`, `refreshToken` i `idToken` twoim sekretem, a odszyfrowuje je przy odczycie, na przykład w `getAccessToken`. Tokeny zapisane otwartym tekstem, zanim szyfrowanie zostało włączone, są nadal odczytywane w niezmienionej postaci. Szyfrowanie wyłączasz opcją [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens):
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -534,7 +534,7 @@ export const auth = entroAuth({
 Jeśli zamiast tego potrzebujesz własnego schematu szyfrowania, ustaw `encryptOAuthTokens` na `false` i szyfruj tokeny w `databaseHooks`, zanim zostaną zapisane w bazie danych:
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     databaseHooks: {
@@ -569,7 +569,7 @@ Potem, za każdym razem gdy odczytujesz konto, pamiętaj, aby odszyfrować token
 Gdy łączenie kont jest wyłączone, nie można połączyć żadnych kont, niezależnie od dostawcy i stanu weryfikacji adresu e-mail.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -587,7 +587,7 @@ Możesz podać listę „zaufanych dostawców”. Gdy użytkownik loguje się pr
 Zaufanie do dostawcy nie pomija sprawdzenia lokalnego konta: nadal obowiązuje `accountLinking.requireLocalEmailVerified` (domyślnie `true`), więc logowanie zostaje połączone tylko z istniejącym użytkownikiem, którego własny adres e-mail jest zweryfikowany. W przeciwnym razie kończy się błędem [`account_not_linked`](/docs/reference/errors/account_not_linked).
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -610,7 +610,7 @@ Domyślnie, gdy użytkownik loguje się przez dostawcę OAuth, a jego adres e-ma
 Użyj tego, gdy chcesz, aby użytkownicy potwierdzali połączenie na stronie ustawień, a nie niejawnie przy logowaniu.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {
@@ -685,7 +685,7 @@ Jeden przypadek jest przepuszczany z sesji w dowolnym wieku: powrót do dostawcy
   Jeśli chcesz, aby użytkownicy mogli łączyć konto społecznościowe z innym adresem e-mail niż adres użytkownika, albo chcesz używać dostawcy, który nie zwraca adresów e-mail, musisz włączyć to w ustawieniach łączenia kont.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -699,7 +699,7 @@ Jeden przypadek jest przepuszczany z sesji w dowolnym wieku: powrót do dostawcy
   Domyślnie połączenie konta nie zmienia istniejącego profilu użytkownika. Włącz `updateUserInfoOnLink`, aby przy każdym połączeniu konta kopiować profil od dostawcy do użytkownika. Synchronizowane są te same pola, które są zapisywane przy rejestracji (`name`, `image` i wszystkie pola dozwolone na wejściu, które dodaje twoja funkcja `mapProfileToUser`). `email` i `emailVerified` użytkownika nigdy nie są zmieniane przy łączeniu, więc połączenie dostawcy nie może przepiąć tożsamości konta.
 
   ```ts title="auth.ts"
-  import { entroAuth } from "@entro314labs/entro-auth";
+  import { entroAuth } from "entro-auth";
 
   export const auth = entroAuth({
       account: {
@@ -752,7 +752,7 @@ if (account) {
 Jeśli konto nie istnieje lub nie należy do bieżącego użytkownika, Entro Auth zwraca błąd. Entro Auth nie pozwala też użytkownikowi odłączyć jedynego konta, chyba że `allowUnlinkingAll` ma wartość `true`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     account: {

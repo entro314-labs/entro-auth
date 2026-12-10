@@ -27,7 +27,7 @@ description: Μάθετε για τη διαχείριση συνεδριών σ
 Μπορείτε να αλλάξετε τις τιμές `expiresIn` και `updateAge` περνώντας το αντικείμενο `session` στη διαμόρφωση του `auth`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -43,7 +43,7 @@ export const auth = entroAuth({
 Μπορείτε να απενεργοποιήσετε την ανανέωση της συνεδρίας, ώστε η συνεδρία να μην ενημερώνεται, ανεξάρτητα από την επιλογή `updateAge`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -60,7 +60,7 @@ export const auth = entroAuth({
 Όταν η επιλογή είναι ενεργή, το GET γίνεται μόνο για ανάγνωση και επιστρέφει `needsRefresh: true` όταν χρειάζεται ανανέωση. Ο client καλεί τότε αυτόματα το POST για να κάνει την ανανέωση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -76,7 +76,7 @@ export const auth = entroAuth({
 Μπορείτε να προσαρμόσετε την τιμή `freshAge` περνώντας ένα αντικείμενο `session` στη διαμόρφωση του `auth`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -89,7 +89,7 @@ export const auth = entroAuth({
 Για να **απενεργοποιήσετε τον έλεγχο πρόσφατης συνεδρίας**, ορίστε το `freshAge` σε `0`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     //... other config options
@@ -264,7 +264,7 @@ await authClient.changePassword({
 Για να ενεργοποιήσετε το cookie cache, ορίστε απλώς το `session.cookieCache` στη διαμόρφωση του auth:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -325,8 +325,8 @@ export const auth = entroAuth({
 Αν θέλετε το cookie `session_data` να μπορεί να επαληθευτεί με το endpoint JWKS του plugin JWT αντί για ένα κοινόχρηστο μυστικό, ενεργοποιήστε το plugin JWT και επιλέξτε ρητά την υπογραφή μέσω JWKS:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
-import { jwt } from "@entro314labs/entro-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { jwt } from "entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [jwt({
@@ -369,7 +369,7 @@ await auth.api.getSession({
 Από προεπιλογή, αν ορίσετε [δευτερεύουσα αποθήκευση (secondary storage)](/docs/concepts/database#secondary-storage) στη διαμόρφωση του auth, η συνεδρία αποθηκεύεται στη δευτερεύουσα αποθήκευση.
 
 ```ts
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 entroAuth({
   // ... other options
@@ -388,7 +388,7 @@ entroAuth({
 Η αναζήτηση με βάση το token της συνεδρίας ελέγχει πρώτα τη δευτερεύουσα αποθήκευση και, για όσες εγγραφές λείπουν, καταφεύγει στη βάση δεδομένων, εκτός αν είναι ενεργό το `preserveSessionInDatabase`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -406,7 +406,7 @@ export const auth = entroAuth({
 Αυτό είναι χρήσιμο αν θέλετε να παρακολουθείτε τις συνεδρίες που έχουν ανακληθεί.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     secondaryStorage: { /** your secondary storage implementation here */ },
@@ -425,7 +425,7 @@ export const auth = entroAuth({
 Αν δεν περάσετε διαμόρφωση βάσης δεδομένων, το Entro Auth ενεργοποιεί αυτόματα τη λειτουργία χωρίς κατάσταση.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     // No database configuration
@@ -441,7 +441,7 @@ export const auth = entroAuth({
 Για να ενεργοποιήσετε χειροκίνητα τη λειτουργία χωρίς κατάσταση, ρυθμίστε τα `cookieCache` και `account` με τις εξής επιλογές:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 
 export const auth = entroAuth({
     session: {
@@ -478,7 +478,7 @@ export const auth = entroAuth({
 * **`object`**: Προσαρμοσμένη διαμόρφωση ανανέωσης με την ιδιότητα `updateAge`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -498,8 +498,8 @@ export const auth = entroAuth({
 Το cookie cache μεταφέρει τη συνεδρία και τον χρήστη. Το `claims` προσθέτει ό,τι παράγετε από αυτά, όπως τον ρόλο του προσώπου στον ενεργό οργανισμό του, ώστε ο κώδικας που εκτελείται πριν από τις διαδρομές σας να αποφασίζει χωρίς βάση δεδομένων:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt, organization } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt, organization } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     session: {
@@ -528,7 +528,7 @@ export const auth = entroAuth({
 Διαβάστε τα με το `getCookieCache`, που δεν κάνει ούτε αίτημα ούτε ερώτημα. Με τη στρατηγική `jwt` και το `jwt({ sessionCookieCache: true })` χρειάζεται μόνο τα δημόσια κλειδιά σας· με `compact` ή `jwe` χρειάζεται το μυστικό (secret).
 
 ```ts title="proxy.ts"
-import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+import { getCookieCache } from "entro-auth/cookies";
 
 const cached = await getCookieCache(request, {
     strategy: "jwt",
@@ -551,7 +551,7 @@ if (cached?.claims?.org) {
 Ένα από τα μεγαλύτερα μειονεκτήματα των συνεδριών χωρίς κατάσταση είναι ότι δεν μπορείτε να ακυρώσετε εύκολα μια συνεδρία. Για να το λύσετε αυτό με το Entro Auth, αν θέλετε να ακυρώσετε όλες τις συνεδρίες, μπορείτε να αλλάξετε την έκδοση (version) του cookie cache και να αναπτύξετε ξανά την εφαρμογή σας.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 
 export const auth = entroAuth({
     session: {
@@ -571,7 +571,7 @@ export const auth = entroAuth({
 Μπορείτε να συνδυάσετε τις συνεδρίες χωρίς κατάσταση με δευτερεύουσα αποθήκευση (Redis κ.λπ.) για να έχετε τα πλεονεκτήματα και των δύο:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth"
+import { entroAuth } from "entro-auth"
 import { redis } from "./redis"
 
 export const auth = entroAuth({
@@ -601,7 +601,7 @@ export const auth = entroAuth({
 Όταν καλείτε το `getSession` ή το `useSession`, τα δεδομένα της συνεδρίας επιστρέφονται ως αντικείμενο `user` και `session`. Μπορείτε να προσαρμόσετε αυτή την απόκριση με το plugin `customSession`.
 
 ```ts title="auth.ts"
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [
@@ -625,7 +625,7 @@ export const auth = entroAuth({
 **Συμπερασμός στον client**
 
 ```ts title="auth-client.ts"
-import { customSessionClient } from "@entro314labs/entro-auth/client/plugins";
+import { customSessionClient } from "entro-auth/client/plugins";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 const authClient = createAuthClient({
@@ -645,7 +645,7 @@ const { data: sessionData } = await authClient.getSession();
 Ως λύση, ωστόσο, μπορείτε να ορίσετε τις επιλογές του auth χωριστά και να τις περάσετε στο plugin, ώστε να συμπεραίνονται τα πεδία.
 
 ```ts
-import { entroAuth, EntroAuthOptions } from "@entro314labs/entro-auth";
+import { entroAuth, EntroAuthOptions } from "entro-auth";
 
 const options = {
   //...config options
@@ -680,8 +680,8 @@ export const auth = entroAuth({
 Από προεπιλογή, δεν τροποποιούμε την απόκριση αυτού του endpoint.
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { customSession } from "@entro314labs/entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { customSession } from "entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

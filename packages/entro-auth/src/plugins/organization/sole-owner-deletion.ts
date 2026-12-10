@@ -1,9 +1,6 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import {
-	createAuthEndpoint,
-	createAuthMiddleware,
-} from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx, sensitiveSessionMiddleware } from "../../api";
 import { ORGANIZATION_ERROR_CODES } from "./error-codes";

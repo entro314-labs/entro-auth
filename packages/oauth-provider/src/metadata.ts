@@ -1,10 +1,7 @@
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth-core/oauth2";
-import type {
-	JWSAlgorithms,
-	JwtOptions,
-} from "@entro314labs/entro-auth/plugins";
-import { getSigningAlgorithms } from "@entro314labs/entro-auth/plugins/jwt";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { DPOP_SIGNING_ALGORITHMS } from "@entro-auth/core/oauth2";
+import type { JWSAlgorithms, JwtOptions } from "entro-auth/plugins";
+import { getSigningAlgorithms } from "entro-auth/plugins/jwt";
 import { getAcrValuesSupported } from "./authentication-context";
 import { getClientAssertionSigningAlgorithms } from "./client-jwks";
 import {

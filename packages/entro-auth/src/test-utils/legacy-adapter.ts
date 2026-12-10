@@ -1,6 +1,6 @@
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { createAdapterFactory } from "@entro314labs/entro-auth-core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { createAdapterFactory } from "@entro-auth/core/db/adapter";
 import { memoryAdapter } from "../adapters/memory-adapter";
 
 /**

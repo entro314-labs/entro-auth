@@ -23,8 +23,8 @@ description: Σύνδεση μέσω OAuth για deployments ανάπτυξης
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth"
-    import { oAuthProxy } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { oAuthProxy } from "entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [

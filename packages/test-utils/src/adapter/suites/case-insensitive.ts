@@ -1,5 +1,5 @@
-import type { User } from "@entro314labs/entro-auth-core/db";
-import { createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
+import type { User } from "@entro-auth/core/db";
+import { createTestSuite } from "@entro-auth/test-utils/adapter";
 import { expect } from "vitest";
 
 /**

@@ -38,7 +38,7 @@ Wykonaj kroki 1 i 2 z [przewodnika instalacji](/docs/installation), aby zainstal
 Następnie utwórz instancję Entro Auth w pliku `server/utils/auth.ts`.
 
 ```ts title="server/utils/auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
+import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
 export default entroAuth({
@@ -52,7 +52,7 @@ export default entroAuth({
 Użyj CLI Entro Auth, aby utworzyć tabele, których potrzebuje Entro Auth:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli@latest migrate --config server/utils/auth.ts
+npx @entro-auth/cli@latest migrate --config server/utils/auth.ts
 ```
 
 <Callout>

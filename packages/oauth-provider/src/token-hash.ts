@@ -1,5 +1,5 @@
-import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import { shake256 } from "@noble/hashes/sha3.js";
+import type { JWSAlgorithms } from "entro-auth/plugins";
 import { base64url } from "jose";
 
 /**

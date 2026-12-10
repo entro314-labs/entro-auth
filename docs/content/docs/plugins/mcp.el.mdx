@@ -11,7 +11,7 @@ description: Μετατρέψτε τον διακομιστή Entro Auth σε π
 Το `mcp()` ρυθμίζει τον πάροχο OAuth με δέσμευση σε πόρο MCP και σερβίρει τα μεταδεδομένα προστατευμένου πόρου του [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728). Για το προφίλ MCP 2026-07-28, συνδυάστε το με τα [Client ID Metadata Documents](/docs/plugins/cimd) και επιλέξτε το προφίλ που καθηλώνει το CIMD draft-00. Το MCP έχει χαρακτηρίσει παρωχημένο το Dynamic Client Registration (DCR), οπότε το Entro Auth δεν ενεργοποιεί ποτέ σιωπηρά το DCR.
 
 <Callout>
-  Εγκαταστήστε το `@entro314labs/entro-auth-mcp`, το συνοδευτικό πακέτο `@entro314labs/entro-auth-cimd` που συνιστάται, και την έκδοση 2 του επίσημου MCP TypeScript SDK.
+  Εγκαταστήστε το `@entro-auth/mcp`, το συνοδευτικό πακέτο `@entro-auth/cimd` που συνιστάται, και την έκδοση 2 του επίσημου MCP TypeScript SDK.
 </Callout>
 
 ## Εγκατάσταση \[#installation]
@@ -21,7 +21,7 @@ description: Μετατρέψτε τον διακομιστή Entro Auth σε π
     ### Εγκατάσταση των πακέτων \[#install-the-packages]
 
     ```package-install
-    @entro314labs/entro-auth-mcp @entro314labs/entro-auth-cimd @modelcontextprotocol/server zod
+    @entro-auth/mcp @entro-auth/cimd @modelcontextprotocol/server zod
     ```
   </Step>
 
@@ -31,11 +31,11 @@ description: Μετατρέψτε τον διακομιστή Entro Auth σε π
     Προσθέστε το plugin MCP στη ρύθμιση ελέγχου ταυτότητας, μαζί με το [plugin JWT](/docs/plugins/jwt). Το plugin JWT είναι απαραίτητο: παρέχει το σταθερό κλειδί υπογραφής για τα ID tokens και τα access tokens, και εκθέτει το endpoint `/jwks` που χρησιμοποιούν οι διακομιστές πόρων για να τα επαληθεύουν. Απενεργοποιήστε τη διαδρομή `/token` του plugin JWT και την κεφαλίδα του `set-auth-jwt`. Τα JWT συνεδρίας μοιράζονται το κλειδί υπογραφής των access tokens, οπότε ένας διακομιστής πόρων που ελέγχει μόνο issuer και audience θα μπορούσε να δεχτεί ένα από αυτά· δείτε [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { entroAuth } from "@entro314labs/entro-auth";
-    import { jwt } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
-    import { cimd } from "@entro314labs/entro-auth-cimd"; // [!code highlight]
-    import { mcp } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
-    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins"; // [!code highlight]
+    import { cimd } from "@entro-auth/cimd"; // [!code highlight]
+    import { mcp } from "@entro-auth/mcp"; // [!code highlight]
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node"; // [!code highlight]
 
     export const auth = entroAuth({
         disabledPaths: ["/token"], // [!code highlight]
@@ -69,13 +69,13 @@ description: Μετατρέψτε τον διακομιστή Entro Auth σε π
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -110,10 +110,10 @@ description: Μετατρέψτε τον διακομιστή Entro Auth σε π
 Αν το προϊόν σας διαθέτει και εφαρμογή γραμμής εντολών, ο ίδιος διακομιστής εξουσιοδότησης μπορεί να επιτρέψει στο CLI να εξουσιοδοτηθεί μέσω browser, χωρίς να ανοίξει τοπικό listener για callback. Προσθέστε την ενσωμάτωση OAuth Device Authorization:
 
 ```ts title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { jwt } from "@entro314labs/entro-auth/plugins";
-import { oauthDeviceAuthorization } from "@entro314labs/entro-auth-oauth-provider";
-import { mcp } from "@entro314labs/entro-auth-mcp";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthDeviceAuthorization } from "@entro-auth/oauth-provider";
+import { mcp } from "@entro-auth/mcp";
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -169,7 +169,7 @@ mcp({
 })
 ```
 
-Το `resource` πρέπει να είναι HTTPS URL χωρίς query, fragment ή διαπιστευτήρια· το HTTP γίνεται δεκτό μόνο σε loopback hosts για τοπική ανάπτυξη. Ένας πόρος του οποίου το URL απαιτεί query δεν μπορεί να χρησιμοποιήσει τα `mcp()`, `requireMcpAuth` ή `createMcpProtectedRequestHandler`. Επαληθεύστε τα tokens του με το `verifyAccessTokenRequest` από το `@entro314labs/entro-auth/oauth2` και δημιουργήστε τις προκλήσεις με το `createResourceServerChallenge` από το `@entro314labs/entro-auth-oauth-provider`.
+Το `resource` πρέπει να είναι HTTPS URL χωρίς query, fragment ή διαπιστευτήρια· το HTTP γίνεται δεκτό μόνο σε loopback hosts για τοπική ανάπτυξη. Ένας πόρος του οποίου το URL απαιτεί query δεν μπορεί να χρησιμοποιήσει τα `mcp()`, `requireMcpAuth` ή `createMcpProtectedRequestHandler`. Επαληθεύστε τα tokens του με το `verifyAccessTokenRequest` από το `entro-auth/oauth2` και δημιουργήστε τις προκλήσεις με το `createResourceServerChallenge` από το `@entro-auth/oauth-provider`.
 
 Ο πόρος MCP δεν έχει περιορισμό scopes από προεπιλογή. Για να τον περιορίσετε, προσθέστε `{ identifier: resource, allowedScopes: [...] }` στα `resources`· διαφορετικά, το `mcp()` τον προσθέτει αυτόματα.
 
@@ -206,7 +206,7 @@ mcp({
 
 ```ts title="app/api/mcp/route.ts"
 import { auth } from "@/lib/auth";
-import { requireMcpAuth } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { requireMcpAuth } from "@entro-auth/mcp"; // [!code highlight]
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"; // [!code highlight]
 import * as z from "zod";
 
@@ -289,7 +289,7 @@ requireMcpAuth(auth, handler, {
 Όταν τα απαιτούμενα scopes εξαρτώνται από το αίτημα (ένα εργαλείο χρειάζεται περισσότερα από ένα άλλο), κάντε throw το `createInsufficientScopeError` από τον handler για να ζητήσετε ακριβώς αυτά τα scopes:
 
 ```ts
-import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
+import { createInsufficientScopeError } from "entro-auth/oauth2";
 
 requireMcpAuth(auth, async (request, accessTokenClaims) => {
     if (isAdminTool(request) && !hasScope(accessTokenClaims, "mcp:admin")) {
@@ -379,7 +379,7 @@ export const mcpOauthOptionsType = {
 Το `requireMcpAuth` ελέγχει τα tokens έναντι των εγγραφών του instance ελέγχου ταυτότητας που του περνάτε. Με το `jwksUrl`, επαληθεύει αντ' αυτού τις υπογραφές JWT με βάση εκείνο το URL. Όταν ο διακομιστής πόρων εκτελείται ξεχωριστά από τον διακομιστή εξουσιοδότησης ή χρησιμοποιεί δυναμικό `baseURL`, χρησιμοποιήστε το `createMcpProtectedRequestHandler` με ρητές επιλογές επαλήθευσης αντί για το `requireMcpAuth`.
 
 ```ts title="mcp-server.ts"
-import { createMcpProtectedRequestHandler } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { createMcpProtectedRequestHandler } from "@entro-auth/mcp"; // [!code highlight]
 
 const handler = createMcpProtectedRequestHandler( // [!code highlight]
     {

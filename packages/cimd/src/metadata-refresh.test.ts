@@ -1,15 +1,12 @@
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@entro314labs/entro-auth-core/oauth2";
-import type {
-	SchemaClient,
-	Scope,
-} from "@entro314labs/entro-auth-oauth-provider";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
-import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
+} from "@entro-auth/core/oauth2";
+import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { parseSetCookieHeader } from "entro-auth/cookies";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

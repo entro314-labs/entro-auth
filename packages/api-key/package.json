@@ -1,5 +1,5 @@
 {
-  "name": "@entro314labs/entro-auth-api-key",
+  "name": "@entro-auth/api-key",
   "version": "1.8.0",
   "description": "API Key plugin for Entro Auth.",
   "keywords": [
@@ -69,14 +69,14 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth": "workspace:*",
-    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-call": "workspace:^",
-    "@entro314labs/entro-auth-core": "workspace:^"
+    "@entro-auth/call": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^"
   },
   "engines": {
     "node": ">=24.7.0"
