@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/iris",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Handlers that connect an Entro Auth client to the Iris UI sign-in blocks",
   "keywords": [
     "auth",

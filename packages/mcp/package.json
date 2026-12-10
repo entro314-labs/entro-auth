@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/mcp",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Model Context Protocol (MCP) plugin for Entro Auth",
   "keywords": [
     "auth",

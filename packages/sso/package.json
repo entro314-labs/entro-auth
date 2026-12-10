@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/sso",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "SSO plugin for Entro Auth",
   "keywords": [
     "auth",

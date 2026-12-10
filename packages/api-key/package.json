@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/api-key",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "API Key plugin for Entro Auth.",
   "keywords": [
     "api-key",

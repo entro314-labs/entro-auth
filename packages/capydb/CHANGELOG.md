@@ -1,5 +1,24 @@
 # @entro314labs/entro-auth-capydb
 
+## 1.9.0
+
+### Minor Changes
+
+- 53d8120: The packages are published under new names: the main package is `entro-auth`, and every other package moves from `@entro314labs/entro-auth-<name>` to `@entro-auth/<name>`, for example `@entro-auth/passkey` and `@entro-auth/cli`. The code is unchanged; only the names you install and import change, and the old packages are deprecated.
+  
+  - `npx @entro-auth/cli@latest upgrade` moves a project: it installs the packages under their new names at the CLI's version, removes the old names from `package.json` (putting it back if the install fails), and rewrites import paths in the project's source files.
+  - Subpaths keep their names: `@entro314labs/entro-auth/client` becomes `entro-auth/client`.
+  - Commands, `ENTRO_AUTH_*` variables, cookie names and the database schema are unchanged.
+  - The minimal entry (`entro-auth/minimal`) also re-exports the error-code types, so an application that imports only that entry can export its auth instance with `declaration: true`.
+  
+  See the [1.9 upgrade guide](https://auth.entro314.com/docs/guides/1-9-upgrade-guide).
+
+### Patch Changes
+
+- 691ec24: The CapyDB adapter now asks for `@capydb/drizzle` 1.11.2 or later and `@capydb/kv` 2.1.0 or later, still below their next major versions. Projects on older CapyDB releases need to upgrade them.
+- Updated dependencies [53d8120]
+  - @entro-auth/drizzle-adapter@1.9.0
+
 ## 1.8.0
 
 ### Minor Changes

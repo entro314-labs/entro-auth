@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/opsisid",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "OpsisID for Entro Auth: sign in with an EU eID, and verify a signed-in user's identity, through OpsisID's OpenID Connect provider",
   "keywords": [
     "auth",
