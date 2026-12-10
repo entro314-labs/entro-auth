@@ -167,8 +167,7 @@ export const en = {
 		themeLabel: "Switch the colour theme",
 	},
 	footer: {
-		tagline:
-			"Authentication for TypeScript that runs in your app and keeps its records in your database.",
+		tagline: "Auth for people and agents.",
 		columns: {
 			product: "Product",
 			resources: "Resources",
@@ -250,7 +249,7 @@ export const en = {
 	},
 	home: {
 		eyebrow: "Open source · TypeScript · MIT",
-		title: "Auth that lives in your app.",
+		title: "Auth for people and agents.",
 		lead: "Sign-in, sessions, organizations, EU eID and agent access in your TypeScript app, on your database. Safe when you change nothing: OAuth tokens encrypted at rest, sessions revoked on password reset, and post-quantum ML-DSA-65 JWTs by default.",
 		getStarted: "Get started",
 		seeCode: "See the code",

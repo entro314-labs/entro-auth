@@ -347,7 +347,7 @@ export default async function HomePage({
 							</span>
 							{t.eyebrow}
 						</p>
-						<h1 className="display text-[76px] max-[900px]:text-[48px]">
+						<h1 className="display text-[58px] max-[900px]:text-[40px]">
 							{t.title}
 						</h1>
 						<p className="max-w-[48ch] text-[17px] leading-[1.6] text-ink-2">

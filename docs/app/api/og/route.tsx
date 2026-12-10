@@ -31,9 +31,9 @@ const specks: Array<{ top: string; left: string; size: number }> = [
 
 const ZERO_WIDTH_SPACE = "\u200b";
 
-/** The padlock mark in its dark-mode colours, for the black share image. */
+/** The padlock mark in its dark-mode colours, for the black share image (shapes as in entro-mark.tsx). */
 const markUri = `data:image/svg+xml;base64,${btoa(
-	'<svg xmlns="http://www.w3.org/2000/svg" width="288" height="336" viewBox="112 100 288 336"><path fill="#f7f4ec" d="M168 244V196a88 88 0 0 1 176 0v48h-40v-48a48 48 0 0 0-96 0v48z"/><path fill="#f7f4ec" d="M128 272A36 36 0 0 1 164 236H250V308.83A22 22 0 0 0 234.83 324H128Z"/><path fill="#e09a2c" d="M384 272A36 36 0 0 0 348 236H262V308.83A22 22 0 0 1 277.17 324H384Z"/><path fill="#1d6d9e" d="M128 388A36 36 0 0 0 164 424H250V351.17A22 22 0 0 1 234.83 336H128Z"/><path fill="#3b93cc" d="M384 388A36 36 0 0 1 348 424H262V351.17A22 22 0 0 0 277.17 336H384Z"/></svg>',
+	'<svg xmlns="http://www.w3.org/2000/svg" width="78" height="95.5" viewBox="21 13.5 78 95.5"><path d="M42 54V40a18 18 0 0 1 36 0v14" fill="none" stroke="#f7f4ec" stroke-width="11" stroke-linecap="round"/><rect x="24" y="56" width="34" height="23" rx="5" fill="#f7f4ec"/><rect x="62" y="56" width="34" height="23" rx="5" fill="#e09a2c"/><rect x="24" y="83" width="34" height="23" rx="5" fill="#f7f4ec"/><rect x="62" y="83" width="34" height="23" rx="5" fill="#3b93cc"/></svg>',
 )}`;
 
 /**
@@ -63,6 +63,11 @@ export async function GET(req: Request) {
 		const geist = await fetch(new URL("./Geist.ttf", import.meta.url)).then(
 			(res) => res.arrayBuffer(),
 		);
+		// The wordmark's face, a Latin-only static cut that scripts/readme-art.py writes.
+		const unbounded = await fetch(
+			// oxlint-disable-next-line unicorn/relative-url-style -- vinext only embeds paths that start with "."
+			new URL("./Unbounded-SemiBold.ttf", import.meta.url),
+		).then((res) => res.arrayBuffer());
 
 		const trimmedHeading = allowBreakAfterUnderscore(
 			heading.length > 140 ? `${heading.substring(0, 137)}...` : heading,
@@ -109,17 +114,18 @@ export async function GET(req: Request) {
 					<div tw="flex items-center">
 						<img
 							src={markUri}
-							width={41}
-							height={48}
+							width={46}
+							height={56}
 							alt=""
 							style={{ marginRight: "18px" }}
 						/>
 						<div
 							tw="flex"
 							style={{
-								fontSize: "38px",
+								fontFamily: "Unbounded",
+								fontSize: "34px",
 								fontWeight: 600,
-								letterSpacing: "0.02em",
+								letterSpacing: "-0.01em",
 								color: colors.logo,
 							}}
 						>
@@ -189,7 +195,10 @@ export async function GET(req: Request) {
 			{
 				width: 1200,
 				height: 630,
-				fonts: [{ name: "Geist", data: geist, weight: 400, style: "normal" }],
+				fonts: [
+					{ name: "Geist", data: geist, weight: 400, style: "normal" },
+					{ name: "Unbounded", data: unbounded, weight: 600, style: "normal" },
+				],
 				headers: {
 					"Cache-Control":
 						"public, max-age=86400, s-maxage=31536000, immutable",

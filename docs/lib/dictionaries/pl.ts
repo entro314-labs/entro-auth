@@ -177,8 +177,7 @@ export const pl: Dictionary = {
 		themeLabel: "Zmień motyw kolorystyczny",
 	},
 	footer: {
-		tagline:
-			"Uwierzytelnianie dla TypeScriptu, które działa w twojej aplikacji i trzyma dane w twojej bazie.",
+		tagline: "Uwierzytelnianie dla ludzi i agentów.",
 		columns: {
 			product: "Produkt",
 			resources: "Zasoby",
@@ -260,7 +259,7 @@ export const pl: Dictionary = {
 	},
 	home: {
 		eyebrow: "Open source · TypeScript · MIT",
-		title: "Uwierzytelnianie, które żyje w twojej aplikacji.",
+		title: "Uwierzytelnianie dla ludzi i agentów.",
 		lead: "Logowanie, sesje, organizacje, EU eID i dostęp dla agentów w twojej aplikacji TypeScript, na twojej bazie danych. Bezpieczne bez żadnych zmian: tokeny OAuth szyfrowane w spoczynku, sesje unieważniane po resecie hasła i domyślnie postkwantowe tokeny JWT z ML-DSA-65.",
 		getStarted: "Zacznij",
 		seeCode: "Zobacz kod",

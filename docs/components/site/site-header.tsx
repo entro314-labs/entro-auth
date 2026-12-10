@@ -20,7 +20,12 @@ export function SiteHeader({ extra }: { extra?: ReactNode }) {
 	return (
 		<IrisSiteHeader
 			variant="simple"
-			brand={{ name: site.name, href: "/", mark: <EntroMark size={20} /> }}
+			brand={{
+				name: site.name,
+				href: "/",
+				mark: <EntroMark size={22} />,
+				className: "font-display font-semibold tracking-[-0.01em]",
+			}}
 			items={mainNav.map((item) => ({
 				value: item.value,
 				href: item.href,

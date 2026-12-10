@@ -171,39 +171,41 @@ function Ring({ lit }: { lit: boolean }) {
 
 /** The padlock at the centre: grey while locked, the mark's colours and a lifted shackle once verified. */
 function Core({ verified }: { verified: boolean }) {
-	const body = [
-		{
-			d: "M128 272A36 36 0 0 1 164 236H250V308.83A22 22 0 0 0 234.83 324H128Z",
-			fill: "var(--mark-ink)",
-		},
-		{
-			d: "M384 272A36 36 0 0 0 348 236H262V308.83A22 22 0 0 1 277.17 324H384Z",
-			fill: "var(--mark-amber)",
-		},
-		{
-			d: "M128 388A36 36 0 0 0 164 424H250V351.17A22 22 0 0 1 234.83 336H128Z",
-			fill: "var(--mark-deep)",
-		},
-		{
-			d: "M384 388A36 36 0 0 1 348 424H262V351.17A22 22 0 0 0 277.17 336H384Z",
-			fill: "var(--mark-blue)",
-		},
+	const tiles = [
+		{ x: 24, y: 56, fill: "var(--mark-ink)" },
+		{ x: 62, y: 56, fill: "var(--mark-amber)" },
+		{ x: 24, y: 83, fill: "var(--mark-ink)" },
+		{ x: 62, y: 83, fill: "var(--mark-blue)" },
 	];
 	return (
-		<svg viewBox="112 60 288 376" width={34} height={44}>
+		<svg viewBox="21 3 78 106" width={32} height={44}>
 			<motion.path
-				d="M168 244V196a88 88 0 0 1 176 0v48h-40v-48a48 48 0 0 0-96 0v48z"
-				fill={verified ? "var(--ink)" : "var(--ink-3)"}
+				d="M42 54V40a18 18 0 0 1 36 0v14"
+				fill="none"
+				stroke={verified ? "var(--ink)" : "var(--ink-3)"}
+				strokeWidth={11}
+				strokeLinecap="round"
 				initial={false}
-				animate={{ y: verified ? -34 : 0 }}
+				animate={{ y: verified ? -10 : 0 }}
 				transition={{ duration: 0.32, ease: motionTokens.ease.standard }}
 			/>
-			{body.map((q) => (
-				<g key={q.d}>
-					<path d={q.d} fill="var(--ink-3)" />
-					<motion.path
-						d={q.d}
-						fill={q.fill}
+			{tiles.map((tile) => (
+				<g key={`${tile.x},${tile.y}`}>
+					<rect
+						x={tile.x}
+						y={tile.y}
+						width={34}
+						height={23}
+						rx={5}
+						fill="var(--ink-3)"
+					/>
+					<motion.rect
+						x={tile.x}
+						y={tile.y}
+						width={34}
+						height={23}
+						rx={5}
+						fill={tile.fill}
 						initial={false}
 						animate={{ opacity: verified ? 1 : 0 }}
 						transition={{ duration: 0.28 }}

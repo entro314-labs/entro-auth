@@ -14,7 +14,12 @@ export function SiteFooter() {
 			<LanguageList />
 			<IrisSiteFooter
 				variant="logo"
-				brand={{ name: site.name, href: "/", mark: <EntroMark size={20} /> }}
+				brand={{
+					name: site.name,
+					href: "/",
+					mark: <EntroMark size={22} />,
+					className: "font-display font-semibold tracking-[-0.01em]",
+				}}
 				tagline={footer.tagline}
 				columns={[
 					{

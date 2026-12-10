@@ -80,7 +80,8 @@ export interface SiteFooterProps {
 	 * large fading brand wordmark.
 	 */
 	variant?: SiteFooterVariant;
-	brand?: { name: string; href?: string; mark?: ReactNode };
+	/** `className` styles the brand name, e.g. to set it in a wordmark face. */
+	brand?: { name: string; href?: string; mark?: ReactNode; className?: string };
 	/** One short line under the brand. */
 	tagline?: string;
 	columns?: SiteFooterColumn[];
@@ -411,7 +412,10 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(
 			<FooterLink
 				link={{ label: brand.name, href: brand.href }}
 				onNavigate={onNavigate}
-				className="cursor-pointer bg-transparent text-base/[inherit] font-medium text-ink no-underline"
+				className={cn(
+					"cursor-pointer bg-transparent text-base/[inherit] font-medium text-ink no-underline",
+					brand.className,
+				)}
 			/>
 		);
 		const brandWithMark = (
@@ -574,8 +578,8 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(
 						transition={{ duration: reduced ? 0 : 0.9, ease: enter }}
 					>
 						{/* The brand name, oversized and set low, fading toward the bottom edge. */}
-						{/* tokens-allow: the oversized wordmark is set tighter than display text so it fills the width */}
-						<div className="block w-full overflow-hidden text-center font-display text-[clamp(96px,24vw,300px)]/[.78] font-semibold tracking-[-.055em] whitespace-nowrap text-[color-mix(in_oklab,var(--ink)_9%,transparent)]">
+						{/* tokens-allow: the oversized wordmark is set tighter than display text and sized so a wide display face still fits the width */}
+						<div className="block w-full overflow-hidden text-center font-display text-[clamp(64px,17.5vw,224px)]/[.78] font-semibold tracking-[-.055em] whitespace-nowrap text-[color-mix(in_oklab,var(--ink)_9%,transparent)]">
 							{brand.name}
 						</div>
 					</motion.div>

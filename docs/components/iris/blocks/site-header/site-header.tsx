@@ -55,7 +55,8 @@ export interface SiteHeaderProps {
 	 * panels for items with links.
 	 */
 	variant?: SiteHeaderVariant;
-	brand?: { name: string; href?: string; mark?: ReactNode };
+	/** `className` styles the brand name, e.g. to set it in a wordmark face. */
+	brand?: { name: string; href?: string; mark?: ReactNode; className?: string };
 	items?: NavigationMenuItem[];
 	/** Value of the item that holds the current page (controlled). */
 	current?: string;
@@ -372,7 +373,7 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(
 				}}
 			>
 				{brand.mark}
-				<span>{brand.name}</span>
+				<span className={brand.className}>{brand.name}</span>
 			</NavigationLink>
 		);
 

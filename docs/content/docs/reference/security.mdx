@@ -315,6 +315,42 @@ How Entro Auth's cryptography stands against a future quantum computer able to b
 * **SAML encrypted assertions** use RSA key transport, as chosen by the identity provider.
 * **Transport.** Data in transit is protected by TLS, which your host or proxy terminates. Choose one that offers hybrid post-quantum key exchange (X25519MLKEM768): it protects traffic recorded today from being decrypted later.
 
+### Post-quantum badge
+
+A site that runs Entro Auth with ML-DSA signatures can say so with a badge. Show it only when your tokens are signed with ML-DSA: decode the header of a token from `/api/auth/token` and check that its `alg` is `ML-DSA-44`, `ML-DSA-65` or `ML-DSA-87`. A runtime without ML-DSA falls back to EdDSA, and a deployment that already holds an EdDSA key keeps signing with it until that key expires.
+
+There are two wordings, "Post-quantum signatures" and "Post-quantum ready", each as a 44-pixel badge and a 96-pixel banner, for light and dark backgrounds:
+
+![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-light.svg) ![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-dark.svg)
+
+![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-banner-light.svg)
+
+| File                                                              | Size     |
+| ----------------------------------------------------------------- | -------- |
+| `pq-signatures-light.svg`, `pq-signatures-dark.svg`               | 235 × 44 |
+| `pq-ready-light.svg`, `pq-ready-dark.svg`                         | 200 × 44 |
+| `pq-signatures-banner-light.svg`, `pq-signatures-banner-dark.svg` | 395 × 96 |
+| `pq-ready-banner-light.svg`, `pq-ready-banner-dark.svg`           | 339 × 96 |
+
+Every file is under `https://auth.entro314.com/badges/`. You can also download a file and serve it yourself. Place the badge where it describes what the visitor is using: next to your sign-in form, or on your security page. Link it to this section, as the snippets below do, so readers can see what it means.
+
+In HTML, with the dark version when the visitor's system uses a dark theme:
+
+```html
+<a href="https://auth.entro314.com/docs/reference/security#post-quantum-cryptography">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://auth.entro314.com/badges/pq-signatures-dark.svg">
+    <img src="https://auth.entro314.com/badges/pq-signatures-light.svg" width="235" height="44" alt="Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).">
+  </picture>
+</a>
+```
+
+In Markdown:
+
+```md
+[![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](https://auth.entro314.com/badges/pq-signatures-light.svg)](https://auth.entro314.com/docs/reference/security#post-quantum-cryptography)
+```
+
 ## Reporting Vulnerabilities
 
 If you discover a security vulnerability in Entro Auth, please report it via [GitHub Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new). We address all reports promptly, and credits will be given for validated discoveries.

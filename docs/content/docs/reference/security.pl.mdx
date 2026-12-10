@@ -315,6 +315,42 @@ Jak kryptografia Entro Auth wypada wobec przyszłego komputera kwantowego, zdoln
 * **Zaszyfrowane asercje SAML** używają transportu klucza RSA, zgodnie z wyborem dostawcy tożsamości.
 * **Transport.** Dane przesyłane przez sieć chroni TLS, który terminuje twój hosting lub proxy. Wybierz taki, który oferuje hybrydową postkwantową wymianę kluczy (X25519MLKEM768): chroni ona ruch nagrany dziś przed odszyfrowaniem w przyszłości.
 
+### Odznaka podpisów postkwantowych \[#post-quantum-badge]
+
+Strona, która używa Entro Auth z podpisami ML-DSA, może to pokazać odznaką. Pokazuj ją tylko wtedy, gdy twoje tokeny są podpisywane ML-DSA: zdekoduj nagłówek tokenu z `/api/auth/token` i sprawdź, czy jego `alg` to `ML-DSA-44`, `ML-DSA-65` lub `ML-DSA-87`. Środowisko uruchomieniowe bez ML-DSA przechodzi na EdDSA, a wdrożenie, które ma już klucz EdDSA, podpisuje nim dalej, dopóki ten klucz nie wygaśnie.
+
+Są dwa warianty tekstu, „Post-quantum signatures” i „Post-quantum ready”, każdy jako odznaka o wysokości 44 pikseli i baner o wysokości 96 pikseli, na jasne i ciemne tło:
+
+![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-light.svg) ![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-dark.svg)
+
+![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](/badges/pq-signatures-banner-light.svg)
+
+| Plik                                                              | Rozmiar  |
+| ----------------------------------------------------------------- | -------- |
+| `pq-signatures-light.svg`, `pq-signatures-dark.svg`               | 235 × 44 |
+| `pq-ready-light.svg`, `pq-ready-dark.svg`                         | 200 × 44 |
+| `pq-signatures-banner-light.svg`, `pq-signatures-banner-dark.svg` | 395 × 96 |
+| `pq-ready-banner-light.svg`, `pq-ready-banner-dark.svg`           | 339 × 96 |
+
+Wszystkie pliki są pod adresem `https://auth.entro314.com/badges/`. Możesz też pobrać plik i serwować go ze swojego serwera. Umieść odznakę tam, gdzie opisuje to, czego używa odwiedzający: obok formularza logowania albo na stronie o bezpieczeństwie. Podlinkuj ją do tej sekcji, tak jak w przykładach poniżej, żeby czytelnicy mogli sprawdzić, co oznacza.
+
+W HTML, z ciemną wersją, gdy system odwiedzającego używa ciemnego motywu:
+
+```html
+<a href="https://auth.entro314.com/docs/reference/security#post-quantum-cryptography">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://auth.entro314.com/badges/pq-signatures-dark.svg">
+    <img src="https://auth.entro314.com/badges/pq-signatures-light.svg" width="235" height="44" alt="Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).">
+  </picture>
+</a>
+```
+
+W Markdown:
+
+```md
+[![Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204).](https://auth.entro314.com/badges/pq-signatures-light.svg)](https://auth.entro314.com/docs/reference/security#post-quantum-cryptography)
+```
+
 ## Zgłaszanie podatności \[#reporting-vulnerabilities]
 
 Jeśli odkryjesz podatność bezpieczeństwa w Entro Auth, zgłoś ją przez [GitHub Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new). Odpowiadamy na wszystkie zgłoszenia niezwłocznie, a za potwierdzone odkrycia przyznajemy uznanie.
