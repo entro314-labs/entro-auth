@@ -1,5 +1,9 @@
 <div align="center">
 
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://auth.entro314.com/brand/entro-auth-dark.svg"><img src="https://auth.entro314.com/brand/entro-auth-light.svg" height="64" alt="Entro Auth"></picture>
+
+  <p><b>Auth for people and agents.</b></p>
+
   [![npm](https://img.shields.io/npm/dm/@entro314labs/entro-auth?style=flat&colorA=000000&colorB=000000)](https://npm.chart.dev/@entro314labs/entro-auth?primary=neutral&gray=neutral&theme=dark)
   [![npm version](https://img.shields.io/npm/v/@entro314labs/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/@entro314labs/entro-auth)
 

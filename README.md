@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/readme/hero.svg" width="100%" alt="Entro Auth. Authentication for TypeScript: hardened auth with post-quantum signatures and EU eID, running in your app on your database. Node.js 24.7 or later, Bun, Deno and Cloudflare Workers.">
+<img src=".github/readme/hero.svg" width="100%" alt="Entro Auth. Auth for people and agents. Hardened authentication for TypeScript with post-quantum signatures and EU eID, running in your app on your database. Node.js 24.7 or later, Bun, Deno and Cloudflare Workers.">
 
 <br><br>
 
@@ -52,7 +52,10 @@ jwt({ jwks: { keyPairConfig: { alg: "EdDSA" } } });
 
 [The security reference](https://auth.entro314.com/docs/reference/security) and
 [the 1.8 upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide)
-cover verifiers, token size and moving an existing key.
+cover verifiers, token size and moving an existing key. A site that signs with ML-DSA can show
+[the post-quantum badge](https://auth.entro314.com/docs/reference/security#post-quantum-badge).
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/badges/pq-signatures-dark.svg"><img src="docs/public/badges/pq-signatures-light.svg" height="44" alt="Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204)."></picture>
 
 ## Hardened by default
 
@@ -327,7 +330,9 @@ pnpm lint                   # oxlint; pnpm format runs oxfmt
 pnpm vitest run packages/passkey
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers changesets, branches and the release steps. Report a
+[CONTRIBUTING.md](CONTRIBUTING.md) covers changesets, branches and the release steps. The mark, the
+README images, the badges and the icons are drawn by `uv run scripts/readme-art.py`; the brand kit (mark,
+wordmark lockups, avatar and social preview) is in [docs/public/brand](docs/public/brand). Report a
 vulnerability through [a security advisory](https://github.com/entro314-labs/entro-auth/security/advisories/new),
 not an issue.
 
