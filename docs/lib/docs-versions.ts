@@ -27,8 +27,8 @@ export interface DocsVersionConfig {
  */
 export const docsVersions = [
 	{
-		label: "v1.8",
-		releaseLine: "1.8",
+		label: "v1.9",
+		releaseLine: "1.9",
 		id: "latest",
 		badge: null,
 	},

@@ -12,7 +12,7 @@ import {
 describe("documentation versions", () => {
 	it("documents one release line, served without a version prefix", () => {
 		expect(docsVersions.map((version) => version.id)).toEqual(["latest"]);
-		expect(latestVersion.releaseLine).toBe("1.8");
+		expect(latestVersion.releaseLine).toBe("1.9");
 		expect(getVersionFromPathname("/docs/introduction")).toBe(latestVersion);
 		expect(resolveVersionFromSlug([])).toEqual({
 			version: latestVersion,
