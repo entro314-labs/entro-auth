@@ -1,10 +1,6 @@
 {
-  "steps": ["tag", "push", "publish", "release"],
+  "steps": ["tag", "push", "release"],
   "versionFile": "packages/entro-auth/package.json",
   "changelog": "RELEASES.md",
-  "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm typecheck:packed",
-  "hooks": {
-    "beforePublish": ["node scripts/entro-license.mjs"]
-  },
-  "publish": "node scripts/entro-publish.mjs --tag %d"
+  "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm typecheck:packed"
 }

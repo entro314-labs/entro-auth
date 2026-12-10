@@ -28,6 +28,12 @@
  * package that depends on it is out, so `latest` never names a version that
  * cannot be installed.
  *
+ * In GitHub Actions with an OpenID Connect token (`permissions: id-token:
+ * write`, the release workflow in .github/workflows/publish.yml), npm
+ * publishes through each package's trusted publisher: no npm login, no
+ * second factor, provenance attached. There nothing is staged, and a refused
+ * publish fails the run.
+ *
  * Run it again after a failure: versions already on npm or already staged
  * are skipped. `--dry-run` packs and shows what would be staged.
  */
@@ -60,10 +66,16 @@ function read(command, args) {
 	return status === 0 ? stdout : null;
 }
 
-// Fails here, with npm's own message, when nobody is logged in.
-run("npm", ["whoami"]);
+/** Publishing from GitHub Actions through npm's trusted publishers. */
+const trusted =
+	process.env.GITHUB_ACTIONS === "true" &&
+	Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
 
-const listed = read("npm", ["stage", "list", "--json"]);
+// Fails here, with npm's own message, when nobody is logged in. A trusted
+// publisher has no login: npm exchanges the workflow's token per publish.
+if (!trusted) run("npm", ["whoami"]);
+
+const listed = trusted ? null : read("npm", ["stage", "list", "--json"]);
 const staged = new Set(
 	(listed ? JSON.parse(listed) : []).map(
 		(stage) => `${stage.packageName}@${stage.version}`,
@@ -133,6 +145,13 @@ for (const dir of packageDirs) {
 		if (status === 0) {
 			published.push(target);
 			continue;
+		}
+		if (trusted) {
+			console.error(
+				`\n${target} was not published. Check its trusted publisher on npmjs.com ` +
+					"(the repository and .github/workflows/publish.yml).",
+			);
+			process.exit(status ?? 1);
 		}
 		console.log(
 			`\n${target} was not published directly (npm's reason is above). ` +

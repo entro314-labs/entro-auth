@@ -1,0 +1,32 @@
+# Publishes a release to npm when its tag is pushed (`pnpm release` tags and
+# pushes it). npm trusts this workflow as each package's publisher, so no npm
+# token is stored anywhere and every version carries a provenance statement.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node scripts/entro-license.mjs
+      - run: node scripts/entro-publish.mjs --tag latest
