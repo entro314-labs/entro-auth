@@ -12,7 +12,7 @@ Outputs:
 - docs/public/badges/      the post-quantum badges sites can embed
 - docs/public/favicon/     icon.svg and the PNG icons the site's manifest lists
 - docs/public/brand/       the mark, the lockups, an avatar and the GitHub social preview
-- docs/app/api/og/Unbounded-SemiBold.ttf      a static Unbounded for the share images
+- docs/app/api/og/Unbounded.ttf               a static Unbounded SemiBold for the share images
 
 GitHub shows README images through <img>, where only the reader's installed
 fonts exist. To keep Entro Auth's typefaces, every piece of text is converted to
@@ -49,7 +49,7 @@ OUT = ROOT / ".github" / "readme"
 BADGES = ROOT / "docs" / "public" / "badges"
 FAVICON = ROOT / "docs" / "public" / "favicon"
 BRAND = ROOT / "docs" / "public" / "brand"
-OG_FONT = ROOT / "docs" / "app" / "api" / "og" / "Unbounded-SemiBold.ttf"
+OG_FONT = ROOT / "docs" / "app" / "api" / "og" / "Unbounded.ttf"
 FONT_CACHE = ROOT / ".nope" / "readme-fonts"
 
 FONT_SOURCES = {

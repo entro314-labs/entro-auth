@@ -63,11 +63,12 @@ export async function GET(req: Request) {
 		const geist = await fetch(new URL("./Geist.ttf", import.meta.url)).then(
 			(res) => res.arrayBuffer(),
 		);
-		// The wordmark's face, a Latin-only static cut that scripts/readme-art.py writes.
-		const unbounded = await fetch(
-			// oxlint-disable-next-line unicorn/relative-url-style -- vinext only embeds paths that start with "."
-			new URL("./Unbounded-SemiBold.ttf", import.meta.url),
-		).then((res) => res.arrayBuffer());
+		// The wordmark's face: a Latin-only static cut that scripts/readme-art.py writes. Keep this call on one
+		// line like Geist's above: vinext only embeds the font when it matches that exact form.
+		// oxlint-disable-next-line unicorn/relative-url-style -- vinext only embeds paths that start with "."
+		const brand = await fetch(new URL("./Unbounded.ttf", import.meta.url)).then(
+			(res) => res.arrayBuffer(),
+		);
 
 		const trimmedHeading = allowBreakAfterUnderscore(
 			heading.length > 140 ? `${heading.substring(0, 137)}...` : heading,
@@ -197,7 +198,7 @@ export async function GET(req: Request) {
 				height: 630,
 				fonts: [
 					{ name: "Geist", data: geist, weight: 400, style: "normal" },
-					{ name: "Unbounded", data: unbounded, weight: 600, style: "normal" },
+					{ name: "Unbounded", data: brand, weight: 600, style: "normal" },
 				],
 				headers: {
 					"Cache-Control":
