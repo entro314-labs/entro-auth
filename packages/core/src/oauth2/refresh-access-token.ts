@@ -186,6 +186,7 @@ export async function refreshAccessToken({
 		body,
 		headers,
 		customFetchImpl: fetch,
+		timeout: options.timeout,
 	});
 	if (error) {
 		throw error;

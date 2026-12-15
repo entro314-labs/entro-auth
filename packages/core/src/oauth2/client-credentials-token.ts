@@ -116,8 +116,10 @@ export async function clientCredentialsToken({
 	resource,
 	fetch,
 }: ClientCredentialsTokenInput): Promise<OAuth2Tokens> {
+	const resolvedOptions =
+		typeof options === "function" ? await options() : options;
 	const { body, headers } = await clientCredentialsTokenRequest({
-		options,
+		options: resolvedOptions,
 		scope,
 		authentication,
 		tokenEndpointAuth,
@@ -136,6 +138,7 @@ export async function clientCredentialsToken({
 		body,
 		headers,
 		customFetchImpl: fetch,
+		timeout: resolvedOptions.timeout,
 	});
 	if (error) {
 		throw error;

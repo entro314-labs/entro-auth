@@ -366,6 +366,14 @@ export type ProviderOptions<Profile extends object = object> = {
 	 */
 	disableIdTokenSignIn?: boolean | undefined;
 	/**
+	 * Deadline in milliseconds for this provider's server-side requests that
+	 * go through the library's OAuth fetch: the code exchange, token refresh,
+	 * client credentials and pushed authorization requests. `0` sets none.
+	 *
+	 * @default 10000
+	 */
+	timeout?: number | undefined;
+	/**
 	 * Require a nonce issued by `POST /id-token/nonce` when a client signs in or
 	 * links an account with an ID token from this provider. The nonce is single
 	 * use, expires after five minutes, and must equal the token's `nonce` claim

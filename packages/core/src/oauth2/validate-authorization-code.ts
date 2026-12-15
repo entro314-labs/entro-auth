@@ -178,6 +178,7 @@ export async function validateAuthorizationCode({
 			body: body,
 			headers: requestHeaders,
 			customFetchImpl: fetch,
+			timeout: options.timeout,
 		},
 	);
 	if (error) {

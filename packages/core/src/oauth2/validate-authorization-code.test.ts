@@ -1,5 +1,9 @@
+import http from "node:http";
 import { describe, expect, it } from "vitest";
-import { authorizationCodeRequest } from "./validate-authorization-code";
+import {
+	authorizationCodeRequest,
+	validateAuthorizationCode,
+} from "./validate-authorization-code";
 
 describe("authorizationCodeRequest", () => {
 	it("sends caller headers next to client authentication", async () => {
@@ -66,5 +70,75 @@ describe("authorizationCodeRequest", () => {
 		});
 
 		expect(new Headers(headers).get("authorization")).toBe("Custom hook");
+	});
+});
+
+/**
+ * @see https://github.com/better-auth/better-auth/issues/13086
+ */
+describe("validateAuthorizationCode timeout", () => {
+	async function stalledTokenEndpoint(
+		handler: http.RequestListener,
+		run: (tokenEndpoint: string) => Promise<void>,
+	) {
+		const server = http.createServer(handler);
+		await new Promise<void>((resolve) =>
+			server.listen(0, "127.0.0.1", () => resolve()),
+		);
+		const address = server.address();
+		if (!address || typeof address === "string") {
+			throw new Error("Expected numeric server port");
+		}
+		try {
+			await run(`http://127.0.0.1:${address.port}/token`);
+		} finally {
+			server.closeAllConnections();
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+		}
+	}
+
+	function exchange(tokenEndpoint: string) {
+		return Promise.race([
+			validateAuthorizationCode({
+				code: "auth-code",
+				redirectURI: "http://localhost:3000/api/auth/callback/test",
+				options: {
+					clientId: "test-client",
+					clientSecret: "test-secret",
+					timeout: 50,
+				},
+				tokenEndpoint,
+			}),
+			new Promise((_, reject) =>
+				setTimeout(
+					() => reject(new Error("validateAuthorizationCode hung")),
+					1_000,
+				),
+			),
+		]);
+	}
+
+	it("aborts when the token endpoint never answers within ProviderOptions.timeout", async () => {
+		await stalledTokenEndpoint(
+			() => {
+				// Accept the connection and never reply.
+			},
+			async (tokenEndpoint) => {
+				await expect(exchange(tokenEndpoint)).rejects.toThrow(/timed out/i);
+			},
+		);
+	});
+
+	it("aborts when the token endpoint sends headers and stalls the body", async () => {
+		await stalledTokenEndpoint(
+			(_req, res) => {
+				res.writeHead(200, { "content-type": "application/json" });
+				res.flushHeaders();
+				// Never end the body.
+			},
+			async (tokenEndpoint) => {
+				await expect(exchange(tokenEndpoint)).rejects.toThrow(/timed out/i);
+			},
+		);
 	});
 });

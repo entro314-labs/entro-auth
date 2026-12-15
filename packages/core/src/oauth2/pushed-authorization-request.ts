@@ -107,6 +107,7 @@ export async function pushAuthorizationRequest({
 		body,
 		headers: requestHeaders,
 		customFetchImpl: fetch,
+		timeout: options.timeout,
 	});
 	if (error) {
 		const code = "error" in error ? ` (${String(error.error)})` : "";

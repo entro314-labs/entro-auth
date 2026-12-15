@@ -6,6 +6,14 @@ import { EntroAuthError } from "../error";
 const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 /**
+ * Default deadline (ms) for a server-side OAuth fetch: token exchange and
+ * refresh, client credentials, pushed authorization requests and key sets.
+ */
+export const DEFAULT_OAUTH_FETCH_TIMEOUT_MS = 10_000;
+// setTimeout fires at once for a delay above a signed 32-bit integer.
+const MAX_SET_TIMEOUT_MS = 2_147_483_647;
+
+/**
  * Whether a response from a `redirect: "manual"` fetch is a redirect.
  *
  * Node/undici exposes the real 3xx status. Spec-compliant runtimes (Cloudflare
@@ -26,6 +34,53 @@ function redirectRefused(endpoint: string): EntroAuthError {
 }
 
 /**
+ * Runs `run` under a deadline that covers the response headers and the whole
+ * body. `timeoutMs` of 0 sets no deadline; a missing, negative or NaN value
+ * means {@link DEFAULT_OAUTH_FETCH_TIMEOUT_MS}. A caller's signal still aborts.
+ */
+async function withOAuthTimeout<T>(
+	timeoutMs: number | undefined,
+	callerSignal: AbortSignal | null | undefined,
+	run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+	const effectiveTimeout =
+		timeoutMs === undefined || Number.isNaN(timeoutMs) || timeoutMs < 0
+			? DEFAULT_OAUTH_FETCH_TIMEOUT_MS
+			: Math.min(timeoutMs, MAX_SET_TIMEOUT_MS);
+	const controller = new AbortController();
+	const timer =
+		effectiveTimeout > 0
+			? setTimeout(() => {
+					controller.abort(
+						new DOMException(
+							`OAuth request timed out after ${effectiveTimeout}ms`,
+							"TimeoutError",
+						),
+					);
+				}, effectiveTimeout)
+			: undefined;
+
+	let onCallerAbort: (() => void) | undefined;
+	if (callerSignal) {
+		if (callerSignal.aborted) {
+			controller.abort(callerSignal.reason);
+		} else {
+			onCallerAbort = () => controller.abort(callerSignal.reason);
+			callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+		}
+	}
+
+	try {
+		return await run(controller.signal);
+	} finally {
+		if (timer !== undefined) clearTimeout(timer);
+		if (callerSignal && onCallerAbort) {
+			callerSignal.removeEventListener("abort", onCallerAbort);
+		}
+	}
+}
+
+/**
  * entroFetch that refuses HTTP redirects on a server-side OAuth fetch.
  *
  * Returns the entroFetch result and throws if the endpoint redirected, on both
@@ -38,14 +93,22 @@ export async function fetchRefusingRedirects<T>(
 ) {
 	let redirected = false;
 	const onError = options?.onError;
-	const result = await entroFetch<T>(url, {
-		...options,
-		redirect: "manual",
-		async onError(context) {
-			if (isRedirectResponse(context.response)) redirected = true;
-			await onError?.(context);
-		},
-	}).catch((error) => {
+	const {
+		timeout: timeoutMs,
+		signal: callerSignal,
+		...restOptions
+	} = options ?? {};
+	const result = await withOAuthTimeout(timeoutMs, callerSignal, (signal) =>
+		entroFetch<T>(url, {
+			...restOptions,
+			signal,
+			redirect: "manual",
+			async onError(context) {
+				if (isRedirectResponse(context.response)) redirected = true;
+				await onError?.(context);
+			},
+		}),
+	).catch((error) => {
 		if (redirected) throw redirectRefused(url);
 		throw error;
 	});

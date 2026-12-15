@@ -615,6 +615,22 @@ Disables sign-up for new users.
 
 Disables the use of the ID token for sign-in. By default, it's enabled for some providers like Google and Apple.
 
+### timeout
+
+How long, in milliseconds, the server waits for the provider on the code exchange, a token refresh, a client credentials request and a pushed authorization request. The default is `10000` (10 seconds); a provider that has not finished answering by then fails that sign-in or refresh. Raise it for a provider that is slower than that, or set `0` for no limit. Fetches of the provider's signing keys always stop after 10 seconds.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  socialProviders: {
+    microsoft: {
+      clientId: process.env.MICROSOFT_CLIENT_ID as string,
+      clientSecret: process.env.MICROSOFT_CLIENT_SECRET as string,
+      timeout: 30_000,
+    },
+  },
+});
+```
+
 ### verifyIdToken
 
 A custom function to verify the ID token. Receives the token, an optional nonce, and the request endpoint context so you can branch on headers or other request data.

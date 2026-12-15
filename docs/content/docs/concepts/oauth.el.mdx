@@ -615,6 +615,22 @@ export const auth = entroAuth({
 
 Απενεργοποιεί τη χρήση του ID token για σύνδεση. Από προεπιλογή είναι ενεργοποιημένη για ορισμένους παρόχους, όπως το Google και η Apple.
 
+### timeout \[#timeout]
+
+Πόσο χρόνο, σε χιλιοστά του δευτερολέπτου, περιμένει ο server τον πάροχο στην ανταλλαγή του κωδικού, στην ανανέωση ενός token, σε ένα αίτημα client credentials και σε ένα pushed authorization request. Η προεπιλογή είναι `10000` (10 δευτερόλεπτα)· αν ο πάροχος δεν έχει ολοκληρώσει την απάντησή του ως τότε, η σύνδεση ή η ανανέωση αποτυγχάνει. Αυξήστε την για έναν πάροχο πιο αργό από αυτό ή ορίστε `0` για να μην υπάρχει όριο. Η λήψη των κλειδιών υπογραφής του παρόχου σταματά πάντα μετά από 10 δευτερόλεπτα.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  socialProviders: {
+    microsoft: {
+      clientId: process.env.MICROSOFT_CLIENT_ID as string,
+      clientSecret: process.env.MICROSOFT_CLIENT_SECRET as string,
+      timeout: 30_000,
+    },
+  },
+});
+```
+
 ### verifyIdToken \[#verifyidtoken]
 
 Μια προσαρμοσμένη συνάρτηση για την επαλήθευση του ID token. Λαμβάνει το token, ένα προαιρετικό nonce και το context του endpoint του αιτήματος, ώστε να μπορείτε να διακλαδώσετε τη λογική βάσει κεφαλίδων ή άλλων δεδομένων του αιτήματος.
