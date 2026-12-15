@@ -699,6 +699,8 @@ jwt({
 * `rotationInterval`: odstęp czasu w sekundach, co który para kluczy jest wymieniana.
 * `gracePeriod`: okres w sekundach, przez który stara para kluczy pozostaje ważna po rotacji. Pozwala to klientom weryfikować tokeny podpisane starą parą kluczy. Wartość domyślna to 30 dni.
 
+Gdy włączysz `rotationInterval` we wdrożeniu, które już działa, klucz starszy niż ten okres zostaje zrotowany przy następnym podpisie, a stary klucz pozostaje w JWKS przez okres karencji. Przy własnym `adapter` klucze bez daty wygaśnięcia nie są rotowane. Jeśli zasób OAuth przypina stary klucz przez `signingKeyId`, po rotacji przypnij go do nowego klucza.
+
 ### Modyfikowanie payloadu JWT \[#modify-jwt-payload]
 
 Domyślnie do payloadu JWT dodawany jest cały obiekt użytkownika. Payload możesz zmienić, przekazując funkcję w opcji `definePayload`.
