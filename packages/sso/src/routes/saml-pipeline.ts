@@ -534,48 +534,50 @@ export async function processSAMLResponse(
 	const issuer = idp.entityMeta.getEntityID();
 	const { assertionId, bearerNotOnOrAfter } = boundAssertion;
 
-	if (assertionId) {
-		const conditions = (extract as SAMLAssertionExtract).conditions as
-			| SAMLConditions
-			| undefined;
-		const acceptedUntil = conditions?.notOnOrAfter
-			? Math.min(
-					bearerNotOnOrAfter,
-					new Date(conditions.notOnOrAfter).getTime(),
-				)
-			: bearerNotOnOrAfter;
-		const expiresAt = acceptedUntil + clockSkew;
-
-		const reserved = await ctx.context.internalAdapter.reserveVerificationValue(
-			{
-				identifier: `${constants.USED_ASSERTION_KEY_PREFIX}${assertionId}`,
-				value: JSON.stringify({
-					assertionId,
-					issuer,
-					providerId,
-					usedAt: Date.now(),
-					expiresAt,
-				}),
-				expiresAt: new Date(expiresAt),
-			},
+	// SAML Core §2.3.3 requires an ID on every assertion, and replay protection
+	// keys on it: an assertion without one could be submitted again and again.
+	if (!assertionId) {
+		ctx.context.logger.error(
+			"SAML assertion rejected: missing assertion ID for replay protection",
+			{ issuer, providerId },
 		);
+		throw ctx.redirect(
+			buildSAMLRedirectUrl(samlErrorRedirectUrl, {
+				error: "invalid_saml_response",
+				error_description: "SAML assertion is missing an ID",
+			}),
+		);
+	}
+	const conditions = (extract as SAMLAssertionExtract).conditions as
+		| SAMLConditions
+		| undefined;
+	const acceptedUntil = conditions?.notOnOrAfter
+		? Math.min(bearerNotOnOrAfter, new Date(conditions.notOnOrAfter).getTime())
+		: bearerNotOnOrAfter;
+	const expiresAt = acceptedUntil + clockSkew;
 
-		if (!reserved) {
-			ctx.context.logger.error(
-				"SAML assertion replay detected: assertion ID already used",
-				{ assertionId, issuer, providerId },
-			);
-			throw ctx.redirect(
-				buildSAMLRedirectUrl(samlErrorRedirectUrl, {
-					error: "replay_detected",
-					error_description: "SAML assertion has already been used",
-				}),
-			);
-		}
-	} else {
-		ctx.context.logger.warn(
-			"Could not extract assertion ID for replay protection",
-			{ providerId },
+	const reserved = await ctx.context.internalAdapter.reserveVerificationValue({
+		identifier: `${constants.USED_ASSERTION_KEY_PREFIX}${assertionId}`,
+		value: JSON.stringify({
+			assertionId,
+			issuer,
+			providerId,
+			usedAt: Date.now(),
+			expiresAt,
+		}),
+		expiresAt: new Date(expiresAt),
+	});
+
+	if (!reserved) {
+		ctx.context.logger.error(
+			"SAML assertion replay detected: assertion ID already used",
+			{ assertionId, issuer, providerId },
+		);
+		throw ctx.redirect(
+			buildSAMLRedirectUrl(samlErrorRedirectUrl, {
+				error: "replay_detected",
+				error_description: "SAML assertion has already been used",
+			}),
 		);
 	}
 

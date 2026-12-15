@@ -5518,6 +5518,66 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		);
 	});
 
+	it("refuses an assertion without an ID, which replay protection keys on", async () => {
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [sso({ saml: { enableInResponseToValidation: false } })],
+		});
+		const { headers } = await signInWithTestUser();
+		await auth.api.registerSSOProvider({
+			body: {
+				providerId: "missing-assertion-id-provider",
+				issuer: "http://localhost:8081",
+				domain: "http://localhost:8081",
+				samlConfig: {
+					entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+					cert: certificate,
+					wantAssertionsSigned: false,
+					signatureAlgorithm: "sha256",
+					digestAlgorithm: "sha256",
+					idpMetadata: { metadata: idpMetadata },
+					spMetadata: { metadata: spMetadata },
+					identifierFormat:
+						"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+				},
+			},
+			headers,
+		});
+
+		const { data } = await entroFetch<{ samlResponse: string }>(
+			"http://localhost:8081/api/sso/saml2/idp/post",
+		);
+		if (!data) throw new Error("mock IdP returned no SAML response");
+		const xml = Buffer.from(data.samlResponse, "base64").toString();
+		const withoutId = xml.replace(/(<saml:Assertion) ID="[^"]*"/, "$1");
+		expect(withoutId).not.toBe(xml);
+
+		const submit = (body: string) =>
+			auth.handler(
+				new Request(
+					"http://localhost:3000/api/auth/sso/saml2/sp/acs/missing-assertion-id-provider",
+					{
+						method: "POST",
+						headers: { "Content-Type": "application/x-www-form-urlencoded" },
+						body: new URLSearchParams({
+							SAMLResponse: Buffer.from(body).toString("base64"),
+						}),
+					},
+				),
+			);
+
+		const response = await submit(withoutId);
+		// samlify refuses it first; the pipeline's own check is a second guard.
+		const location = response.headers.get("location") || "";
+		expect(
+			new URL(location, "http://localhost:3000").searchParams.get("error"),
+		).toBeTruthy();
+		expect(
+			parseSetCookieHeader(response.headers.get("set-cookie") ?? "").get(
+				"entro-auth.session_token",
+			)?.value,
+		).toBeUndefined();
+	});
+
 	it("should reject replayed SAML assertion on ACS endpoint", async () => {
 		const { auth, signInWithTestUser } = await getTestInstance({
 			plugins: [sso({ saml: { enableInResponseToValidation: false } })],
