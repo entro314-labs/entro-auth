@@ -21,6 +21,9 @@ description: Μάθετε πώς να χρησιμοποιείτε before και
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
 import { createAuthMiddleware, APIError } from "entro-auth/api";
+import * as z from "zod";
+
+const signUpBody = z.object({ email: z.string() });
 
 export const auth = entroAuth({
     hooks: {
@@ -28,7 +31,8 @@ export const auth = entroAuth({
             if (ctx.path !== "/sign-up/email") {
                 return;
             }
-            if (!ctx.body?.email.endsWith("@example.com")) {
+            const { data } = signUpBody.safeParse(ctx.body);
+            if (!data?.email.endsWith("@example.com")) {
                 throw new APIError("BAD_REQUEST", {
                     message: "Email must end with @example.com",
                 });
@@ -50,11 +54,13 @@ export const auth = entroAuth({
     hooks: {
         before: createAuthMiddleware(async (ctx) => {
             if (ctx.path === "/sign-up/email") {
+                const body =
+                    typeof ctx.body === "object" && ctx.body !== null ? ctx.body : {};
                 return {
                     context: {
                         ...ctx,
                         body: {
-                            ...ctx.body,
+                            ...body,
                             name: "John Doe",
                         },
                     }
@@ -127,7 +133,7 @@ export const auth = entroAuth({
 Όταν καλείτε το `createAuthMiddleware`, η συνάρτησή σας λαμβάνει ένα αντικείμενο `ctx` που παρέχει πολλές χρήσιμες ιδιότητες, όπως:
 
 * **Διαδρομή:** `ctx.path` για τη διαδρομή του τρέχοντος endpoint.
-* **Σώμα:** `ctx.body` για το αναλυμένο σώμα του αιτήματος (διαθέσιμο σε αιτήματα POST).
+* **Σώμα:** `ctx.body` για το αναλυμένο σώμα του αιτήματος (διαθέσιμο σε αιτήματα POST). Ένα hook βλέπει το ακατέργαστο σώμα, με τύπο `unknown`: ελέγξτε το πριν διαβάσετε ένα πεδίο.
 * **Κεφαλίδες:** `ctx.headers` για πρόσβαση στις κεφαλίδες του αιτήματος.
 * **Αίτημα:** `ctx.request` για πρόσβαση στο αντικείμενο του αιτήματος (μπορεί να μην υπάρχει σε endpoints μόνο για τον διακομιστή).
 * **Παράμετροι query:** `ctx.query` για πρόσβαση στις παραμέτρους query.

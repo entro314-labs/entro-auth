@@ -1,0 +1,109 @@
+---
+icon: guidesV20UpgradeGuide
+sidebarTitle: "Przewodnik aktualizacji 2.0"
+title: Aktualizacja do Entro Auth 2.0
+description: Entro Auth 2.0 nadaje typ unknown zamiast any treściom żądań, parametrom query i danym odpowiedzi, których nie opisuje żaden schemat. Zawęź ich typ, zanim odczytasz pole.
+---
+
+Entro Auth 2.0 zmienia typy, nie zachowanie. Treści żądań, parametry query i dane odpowiedzi, których nie opisuje żaden schemat, mają typ `unknown` zamiast `any`, więc TypeScript wymaga sprawdzenia wartości, zanim odczytasz jej pole. Kod, który kompilował się w 1.10 i odczytuje taką wartość, nie przechodzi teraz sprawdzania typów, dopóki nie zawęzisz jej typu.
+
+Zaktualizuj `entro-auth` i wszystkie pakiety `@entro-auth/*` razem, żeby wszystkie były w wersji 2.0:
+
+```package-install
+npx @entro-auth/cli@latest upgrade
+```
+
+Potem uruchom sprawdzanie typów i popraw to, co zgłosi, tak jak pokazują poniższe sekcje. Endpointy ze schematem `body` lub `query` oraz wywołania fetch, które deklarują typ odpowiedzi, mają takie same typy jak wcześniej.
+
+## Treści żądań i parametry query \[#request-bodies-and-queries]
+
+`ctx.body` endpointu lub middleware bez schematu `body` ma typ `unknown`, a `ctx.query` bez schematu `query` ma typ `Record<string, unknown> | undefined`. Dotyczy to `ctx` każdego handlera `createAuthMiddleware`, a więc `hooks.before` i `hooks.after` w twojej konfiguracji i w twoich pluginach: hook działa dla wielu endpointów, a treść, którą widzi, to surowe żądanie.
+
+Zawęź wartość schematem, funkcją `isRecord` z `@entro-auth/core/utils/is-record` albo sprawdzeniem `typeof`:
+
+```ts title="auth.ts"
+import { createAuthMiddleware, APIError } from "entro-auth/api";
+import * as z from "zod";
+
+// Before
+before: createAuthMiddleware(async (ctx) => {
+    if (!ctx.body?.email.endsWith("@example.com")) {
+        throw new APIError("BAD_REQUEST");
+    }
+});
+
+// After
+const signUpBody = z.object({ email: z.string() });
+
+before: createAuthMiddleware(async (ctx) => {
+    const { data } = signUpBody.safeParse(ctx.body);
+    if (!data?.email.endsWith("@example.com")) {
+        throw new APIError("BAD_REQUEST");
+    }
+});
+```
+
+Żeby zmienić treść, którą hook przekazuje dalej, najpierw zawęź jej typ. Zawężone `ctx.body` to ten sam obiekt, więc zapis do niego zmienia żądanie:
+
+```ts
+const body = ctx.body;
+if (isRecord(body) && typeof body.name !== "string") {
+    body.name = "Anonymous";
+}
+```
+
+We własnych endpointach wybieraj schemat `body` lub `query`: nadaje typ `ctx.body` i waliduje żądanie.
+
+`ctx.returned` w hookach after też ma typ `unknown`.
+
+## Przekazywanie kontekstu do innego endpointu \[#passing-a-context-to-another-endpoint]
+
+Endpoint bez schematu `body` nie przyjmuje treści, więc kontekstu, którego `body` ma typ `unknown`, nie można już przekazać do niego w całości. Pomiń treść:
+
+```ts
+// Before
+await getSession()({ ...ctx, returnHeaders: true });
+
+// After
+await getSession()({ ...ctx, body: undefined, returnHeaders: true });
+```
+
+## Hooki fetch i dane odpowiedzi \[#fetch-hooks-and-response-data]
+
+W `@entro-auth/fetch` `SuccessContext` i `FetchHooks` mają domyślnie typ odpowiedzi `unknown`. `context.data` w hooku `onSuccess` ma typ `unknown`, chyba że wywołanie deklaruje typ odpowiedzi przez `$fetch<User>(...)` albo schemat `output`. Plugin fetch widzi każdą odpowiedź, więc jego hooki zawsze dostają `unknown`:
+
+```ts title="fetch-plugin.ts"
+import type { EntroFetchPlugin } from "@entro-auth/fetch";
+import { isRecord } from "@entro-auth/core/utils/is-record";
+
+export const redirectPlugin = {
+    id: "redirect",
+    name: "Redirect",
+    hooks: {
+        onSuccess(context) {
+            // Before: if (context.data?.redirect) window.location.href = context.data.url;
+            const { data } = context;
+            if (isRecord(data) && data.redirect && typeof data.url === "string") {
+                window.location.href = data.url;
+            }
+        },
+    },
+} satisfies EntroFetchPlugin;
+```
+
+Z tego samego powodu `body` w opcjach `init` pluginu ma typ `unknown`.
+
+## Inne typy \[#other-types]
+
+| Typ                                                   | 1.10                  | 2.0                                                      |
+| ----------------------------------------------------- | --------------------- | -------------------------------------------------------- |
+| Parametry typu `Body`, `Res` w `EntroFetchOption`     | `any`                 | `unknown`                                                |
+| Parametry typu `Query`, `Params` w `EntroFetchOption` | `any`                 | `object` (obiekt o dowolnym kształcie, także interfejsy) |
+| `EntroFetchError.error`                               | `any`                 | `unknown`                                                |
+| `MiddlewareResponse`                                  | `Record<string, any>` | `Record<string, unknown>`                                |
+| Treść trasy `createSchema` bez schematu `input`       | `any`                 | `unknown`                                                |
+| Wejście `parseStandardSchema`                         | wejście schematu      | `unknown`                                                |
+
+## Co się nie zmienia \[#what-stays-the-same]
+
+Żądania, odpowiedzi, walidacja, schemat bazy danych, ciasteczka i każdy endpoint działają tak jak w 1.10. W wersji 2.0 nie ma zmiany schematu.
