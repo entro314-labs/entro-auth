@@ -2,6 +2,13 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Drizzle adapter suites (2026-12-15)
+
+`test/adapter/drizzle` runs the shared suites of `@entro-auth/test-utils` (basic, transactions, auth flow, number ids, joins, UUIDs, case-insensitive) through `drizzleAdapter` on `node:sqlite`, Postgres and MySQL: 468 tests each, all green. Two are skipped on purpose; the list follows.
+
+- **`transaction: true` on a synchronous SQLite driver does not roll back.** Drizzle's `node:sqlite` driver (and `better-sqlite3`, `bun:sqlite` and Durable Object SQLite, which work the same way) runs `db.transaction(cb)` synchronously: it sends `begin`, calls `cb`, and sends `commit` without waiting for the promise `cb` returns. The adapter's callback is async, so its statements run after the commit and a rejection rolls nothing back. The transactions suite shows it: with `transaction: true` on `node:sqlite`, "should rollback failing transaction" finds the row still there. The adapter's own internal transactions are MySQL-only and not affected. The suite runs SQLite with `transaction` off, which skips that test. To lift: either refuse `transaction: true` at start-up when the Drizzle instance is synchronous SQLite, or run `begin`/`commit`/`rollback` by hand around the awaited callback and queue every other statement on that connection behind it (the one connection is shared by all requests, so without the queue other requests' writes would land inside the transaction).
+- MySQL's default collation compares without case, so "eq with mode sensitive (default) should not match different case" is skipped there.
+
 ## Vendored upstream packages (from 2026-12-03)
 
 Three packages upstream publishes from repositories of its own are part of this one, so nothing installs them from npm any more:

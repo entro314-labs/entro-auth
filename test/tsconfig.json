@@ -4,10 +4,16 @@
     "lib": ["esnext"],
     "types": ["node"]
   },
-  "include": ["./unit"],
+  "include": ["./unit", "./adapter"],
   "references": [
     {
       "path": "../packages/entro-auth/tsconfig.json"
+    },
+    {
+      "path": "../packages/drizzle-adapter/tsconfig.json"
+    },
+    {
+      "path": "../packages/test-utils/tsconfig.json"
     }
   ]
 }

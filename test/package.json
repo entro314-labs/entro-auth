@@ -10,8 +10,15 @@
   },
   "devDependencies": {
     "@entro-auth/core": "workspace:*",
+    "@entro-auth/drizzle-adapter": "workspace:*",
     "@entro-auth/fetch": "workspace:*",
+    "@entro-auth/test-utils": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
     "entro-auth": "workspace:*",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1",
     "undici": "^8.14.1",
     "vitest": "catalog:vitest"
   }

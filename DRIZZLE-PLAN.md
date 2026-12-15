@@ -1,6 +1,6 @@
 # Plan: Drizzle v1 as the main database layer
 
-Draft, 2026-12-03. Kysely stays. Each phase is optional, ships alone, and leaves the Kysely paths as they are, so upstream syncs stay cheap: upstream still ships Kysely and a Drizzle 0.x adapter, and the Drizzle v1 adapter here is this fork's own.
+Draft, 2026-12-03; decisions 2026-12-08 at the end. Kysely stays for now. Each phase is optional, ships alone, and leaves the Kysely paths as they are, so upstream syncs stay cheap: upstream still ships Kysely and a Drizzle 0.x adapter, and the Drizzle v1 adapter here is this fork's own.
 
 ## Where things stand
 
@@ -10,12 +10,15 @@ Draft, 2026-12-03. Kysely stays. Each phase is optional, ships alone, and leaves
   2. **Migrations.** `getMigrations` (`packages/entro-auth/src/db/get-migration.ts`) diffs the database against the tables, refuses unsafe changes (`UnsafeMigrationError`), and runs the SQL. `auth.$context.runMigrations()` and the CLI's `migrate` use it; `migrate` tells Drizzle users to run drizzle-kit themselves.
   3. **Tests.** `getTestInstance` runs on Kysely over `node:sqlite`, or Postgres and MySQL with `testWith`.
   4. **Types.** `core/types/init-options.ts` (the `database` option) and `core/types/plugin.ts` (`migrations?: Record<string, Migration>`) name Kysely types.
-- What Drizzle v1 rc.6 offers: drivers for node-postgres, postgres-js, mysql2, `node:sqlite`, `bun:sqlite`, D1, Durable Object SQLite, PGlite, node-mssql and more; `drizzle-kit/api-postgres`, `api-mysql` and `api-sqlite` export `generateDrizzleJson`, `generateMigration`, `pushSchema` and `up`. drizzle-kit has no MSSQL API, so MSSQL stays on Kysely.
-- Gap: the adapter suites in `packages/test-utils` (basic, joins, transactions, uuid, number ids, case-insensitive, auth flow) were run by upstream's `e2e/adapter`, which this fork strips. Only the CapyDB live contract test runs a suite here; the Drizzle adapter is tested by its own unit tests.
+- What Drizzle v1 rc.6 offers: drivers for node-postgres, postgres-js, mysql2, `node:sqlite`, `bun:sqlite`, D1, Durable Object SQLite, PGlite, node-mssql and more; `drizzle-kit/api-postgres` exports `generateDrizzleJson`, `generateMigration`, `pushSchema` and `up`; in rc.6 (the newest on 2026-12-15) `api-mysql` and `api-sqlite` export only `startStudioServer`, so MySQL and SQLite migrations go through the `drizzle-kit` CLI, which a Worker cannot run. drizzle-kit has no MSSQL API, so MSSQL stays on Kysely.
+- The adapter suites in `packages/test-utils` run against the Drizzle adapter in `test/adapter/drizzle` (phase 1), and against CapyDB in its live contract test.
 
 ## Phases
 
-### 1. Run the adapter suites against Drizzle
+### 1. Run the adapter suites against Drizzle (done 2026-12-15)
+
+`test/adapter/drizzle/{sqlite,pg,mysql}.test.ts`, 468 tests each, green; the two skips and the one failure found (`transaction: true` on synchronous SQLite drivers) are in BACKLOG.md under "Drizzle adapter suites". They import the built packages: run `pnpm turbo run build --filter=@entro-auth/test-utils... --filter=@entro-auth/drizzle-adapter...` first, then `pnpm vitest run --project @entro-auth-test/test test/adapter/drizzle` from the root with `docker compose up -d postgres mysql`.
+
 
 Run `packages/test-utils`' suites against `drizzleAdapter` on `node:sqlite`, Postgres and MySQL (Docker), next to the Kysely runs. Nothing else should move to Drizzle before this is green. Done when each suite passes on the three databases, or each failure is a backlog item.
 
@@ -46,8 +49,8 @@ Add `drizzleAdapter.fromClient(client, { provider })` (name to settle), which wr
 
 Make `/minimal` the default entry, Kysely an optional peer, and point direct connections at phase 4. This is the only phase that breaks existing applications (the four above), and it makes syncs more expensive because upstream keeps Kysely in the main package. MSSQL would remain Kysely-only.
 
-## For the owner to decide
+## Owner's decisions (2026-12-08)
 
-- Phase 3: `push`-style migrations from `migrate`, or generated migration files the application keeps (drizzle-kit's `generateMigration`)? Push matches what `migrate` does with Kysely today; files suit applications that review SQL.
-- Phase 4: move the four Kysely applications, or leave them where they are?
-- Phase 7: is dropping Kysely a goal, given the sync cost and MSSQL?
+- Phase 3: both. `migrate` pushes by default; generated migration files the application keeps are the other choice.
+- Phase 4: move the four Kysely applications to Drizzle.
+- Phase 7: dropping Kysely is a goal, eventually.

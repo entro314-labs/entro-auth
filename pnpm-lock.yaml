@@ -1546,12 +1546,33 @@ importers:
       '@entro-auth/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@entro-auth/drizzle-adapter':
+        specifier: workspace:*
+        version: link:../packages/drizzle-adapter
       '@entro-auth/fetch':
         specifier: workspace:*
         version: link:../packages/fetch
+      '@entro-auth/test-utils':
+        specifier: workspace:*
+        version: link:../packages/test-utils
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      drizzle-kit:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1))
+      drizzle-orm:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)
       entro-auth:
         specifier: workspace:*
         version: link:../packages/entro-auth
+      mysql2:
+        specifier: ^3.26.6
+        version: 3.26.6(@types/node@26.6.12)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       undici:
         specifier: ^8.14.1
         version: 8.14.1
@@ -18347,6 +18368,10 @@ snapshots:
     optionalDependencies:
       drizzle-orm: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(bun-types@1.4.5)(mysql2@3.26.7(@types/node@26.6.12))(pg@8.23.1)(zod@4.6.7)
 
+  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)):
+    optionalDependencies:
+      drizzle-orm: 1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)
+
   drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(postgres@4.3.0)):
     optionalDependencies:
       drizzle-orm: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(postgres@4.3.0)
@@ -18361,6 +18386,12 @@ snapshots:
       mysql2: 3.26.7(@types/node@26.6.12)
       pg: 8.23.1
       zod: 4.6.7
+
+  drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1):
+    optionalDependencies:
+      '@types/pg': 8.23.1
+      mysql2: 3.26.6(@types/node@26.6.12)
+      pg: 8.23.1
 
   drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(postgres@4.3.0):
     optionalDependencies:
