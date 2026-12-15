@@ -641,39 +641,19 @@ export const en = {
 			capabilities: {
 				dashboard: {
 					title: "Dashboard",
-					details: [
-						"User and session management",
-						"Organization overview",
-						"Real-time analytics",
-						"Team seats and RBAC",
-					],
+					details: ["Planned scope: to be announced"],
 				},
 				auditLogs: {
 					title: "Audit logs",
-					details: [
-						"Automatic event capture",
-						"Filterable log explorer",
-						"Configurable retention",
-						"Log drain to your SIEM",
-					],
+					details: ["Planned scope: to be announced"],
 				},
 				security: {
 					title: "Security detection",
-					details: [
-						"Bot and abuse detection",
-						"IP reputation scoring",
-						"Email validation",
-						"Behavioral analysis",
-					],
+					details: ["Planned scope: to be announced"],
 				},
 				enterprise: {
 					title: "Enterprise",
-					details: [
-						"Self-service SSO",
-						"SCIM provisioning",
-						"Directory sync",
-						"Role-based access",
-					],
+					details: ["Planned scope: to be announced"],
 				},
 			},
 			howTitle: "How it will work",

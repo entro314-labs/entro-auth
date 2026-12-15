@@ -645,39 +645,19 @@ export const pl: Dictionary = {
 			capabilities: {
 				dashboard: {
 					title: "Panel",
-					details: [
-						"Zarządzanie użytkownikami i sesjami",
-						"Przegląd organizacji",
-						"Analityka w czasie rzeczywistym",
-						"Miejsca w zespole i RBAC",
-					],
+					details: ["Planowany zakres: do ogłoszenia"],
 				},
 				auditLogs: {
 					title: "Logi audytu",
-					details: [
-						"Automatyczne rejestrowanie zdarzeń",
-						"Przeglądarka logów z filtrami",
-						"Konfigurowalny okres przechowywania",
-						"Przekazywanie logów do SIEM",
-					],
+					details: ["Planowany zakres: do ogłoszenia"],
 				},
 				security: {
 					title: "Wykrywanie zagrożeń",
-					details: [
-						"Wykrywanie botów i nadużyć",
-						"Ocena reputacji adresów IP",
-						"Walidacja adresów e-mail",
-						"Analiza behawioralna",
-					],
+					details: ["Planowany zakres: do ogłoszenia"],
 				},
 				enterprise: {
 					title: "Enterprise",
-					details: [
-						"Samoobsługowe SSO",
-						"Provisioning SCIM",
-						"Synchronizacja katalogów",
-						"Dostęp oparty na rolach",
-					],
+					details: ["Planowany zakres: do ogłoszenia"],
 				},
 			},
 			howTitle: "Jak to będzie działać",
