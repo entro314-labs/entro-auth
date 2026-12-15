@@ -192,7 +192,7 @@ What was the old name in the wrong place is changed: the title of the OpenAPI do
 Open, each for the owner:
 
 - **None of the hosts the code now names resolves**: `auth.entro314.com` (194 places), `mcp.`, `demo.`, `dash.` and `kv.auth.entro314.com`. The CLI's `mcp` and `login` commands, every error message's docs link and the site's sign-in button lead nowhere until the DNS and the services exist. `@entro-auth/infra`, which the infrastructure docs install, is not on npm.
-- **The repository is private**, so the issue, advisory, source and edit links, the changelog page (it reads this repository's releases, and there are none) and `npx skills add entro314-labs/entro-auth` work only for people with access.
+- **The repository is private**, so the issue, advisory, source and edit links, the changelog page (it reads this repository's releases, and there are none) and `npx skills add entro314-labs/entro-auth` work only for people with access. Since then the repository went public, so these links work for everyone; the changelog page still has no releases of this repository to read until one is published on GitHub.
 - **The legal pages** name Entro314 SINGLE MEMBER P.C., Greek law and the published address, and are otherwise upstream's text about hosted services that are not offered yet. No lawyer has read them.
 - **The sales pages** (`/pricing`, `/enterprise`, `/products`, the infrastructure docs) are kept as the owner plans a service. Their prices, plans and feature claims are upstream's. The enterprise form now writes from `labs@entro314.com`, which has to be a sender Resend accepts.
 - **The landing page's claims** are upstream's: "the most comprehensive authentication framework", "powering … the biggest consumer and enterprise apps on the planet". The demo videos and feature art are upstream's too.
@@ -274,7 +274,7 @@ Fixed since:
 
 Still open:
 
-- **GitHub sign-in with a GitHub App's credentials** (user tokens that run out after eight hours, with a refresh token) is configured and unit-tested against a stored token, and has not met GitHub: the application's client secret was not available.
+- **GitHub sign-in with a GitHub App's credentials** (user tokens that run out after eight hours, with a refresh token) is configured and unit-tested against a stored token, and has not met GitHub: the application's client secret was not available. Tested by the owner against real GitHub, 2026-12-15.
 
 Not the library's, worth knowing for the next one:
 
@@ -304,7 +304,7 @@ Fixed since:
 
 Still open:
 
-- **GitHub as a connection only** (`disableImplicitSignUp`, `allowDifferentEmails`, a token read back with `getAccessToken({ accountId, userId })`) is configured and has not met GitHub.
+- **GitHub as a connection only** (`disableImplicitSignUp`, `allowDifferentEmails`, a token read back with `getAccessToken({ accountId, userId })`) is configured and has not met GitHub. Tested by the owner against real GitHub, 2026-12-15.
 
 Not the library's, worth knowing for the next one:
 
@@ -613,9 +613,9 @@ BizAtlas moves onto the two packages once they are published: the change is save
 
 ### Iris UI (its own repository)
 
-- **Default labels are sample copy from the owner's other products**, on purpose (Iris UI `docs/demo-world.md`): "Sign in to CapyDB", "CapyDB member", another product's name in the SignupForm region label, "Remembered for 30 days". An app that overrides only some labels ships the rest, and Entro Auth sessions last 7 days by default, not 30. Open question for the design system: neutral words when a block runs real handlers, or a note in each block's docs to replace them all.
+- **Default labels are sample copy from the owner's other products**, on purpose (Iris UI `docs/demo-world.md`): "Sign in to CapyDB", "CapyDB member", another product's name in the SignupForm region label, "Remembered for 30 days". An app that overrides only some labels ships the rest, and Entro Auth sessions last 7 days by default, not 30. Open question for the design system: neutral words when a block runs real handlers, or a note in each block's docs to replace them all. Changed 2026-12-15 (owner's choice): with real handlers, SignIn, SignupForm and LoginCentered default to neutral wording (no product name, no fixed "remembered" duration), product copy only in the simulation; Iris UI `d1f397e`, pushed, its CI green. With real handlers and no brand passed, LoginCentered's top bar is empty.
 - **`shadcn add` stops at an overwrite prompt** when a block shares a file with what is installed; `--yes` does not answer it, and without a terminal the command ends there (`yes n |` gets past it).
-- **A press on "Create account" could submit nothing.** Reproduced 2026-11-29 in a browser against the block's preview. With a field still focused and not valid, the press blurs the field, its error appears, and the button moves down 11 to 16 px between the press and the release: a press in the upper part of the button is released above it and the click goes to the form. Fixed in Iris UI `d5c8855` (the submit button keeps the focus where it is on a press), on its local `backlog/iris` branch, not pushed. The four other blocks that show an error on blur were checked the same way. `SignIn` lost a press in the upper two thirds of its button (it moves 24 px) and `LoginCentered` one near the top (12 px): fixed alike in Iris UI `34d13d6`, local too. In `NewsletterSignup` and `SiteFooter` the button sits beside the field and does not move; they are unchanged.
+- **A press on "Create account" could submit nothing.** Reproduced 2026-11-29 in a browser against the block's preview. With a field still focused and not valid, the press blurs the field, its error appears, and the button moves down 11 to 16 px between the press and the release: a press in the upper part of the button is released above it and the click goes to the form. Fixed in Iris UI `d5c8855` (the submit button keeps the focus where it is on a press), on its local `backlog/iris` branch, not pushed. The four other blocks that show an error on blur were checked the same way. `SignIn` lost a press in the upper two thirds of its button (it moves 24 px) and `LoginCentered` one near the top (12 px): fixed alike in Iris UI `34d13d6`, local too. In `NewsletterSignup` and `SiteFooter` the button sits beside the field and does not move; they are unchanged. That fix and its SignIn and LoginCentered counterpart (`34d13d6`) are on Iris UI's main since 2026-11-29.
 
 ### Not exercised
 
@@ -677,7 +677,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Not exercised
 
-- Google and Apple with real credentials, a phone or simulator, Claude.ai itself, and a transaction pooler.
+- Claude.ai itself and a transaction pooler. (Google and Apple with real credentials on a phone and simulator: tested by the owner, 2026-12-15.)
 
 ## Cross-app access (ID-JAG, 2026-12-08)
 
