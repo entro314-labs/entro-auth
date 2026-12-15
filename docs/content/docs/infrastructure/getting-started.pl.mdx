@@ -4,6 +4,10 @@ title: Pierwsze kroki
 description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z twoją aplikacją.
 ---
 
+<Callout type="warn">
+  Entro Auth Infrastructure jest w trakcie prac i nie jest jeszcze dostępne. Pakiet `@entro-auth/infra` nie jest opublikowany i nie możesz jeszcze założyć konta ani utworzyć klucza API. Ta strona opisuje planowaną usługę i może się zmienić.
+</Callout>
+
 <Steps>
   <Step>
     ## Wymagania wstępne \[#prerequisites]
@@ -62,7 +66,7 @@ export const auth = entroAuth({
 });
 ```
 
-Jeśli masz plan **pro** lub wyższy, możesz użyć wtyczki `sentinel()`, aby włączyć kontrole bezpieczeństwa, ochronę przed nadużyciami i inne funkcje:
+W planach, które będą ją obejmować (plany nie zostały jeszcze ogłoszone), możesz użyć wtyczki `sentinel()`, aby włączyć kontrole bezpieczeństwa, ochronę przed nadużyciami i inne funkcje:
 
 ```ts
 import { entroAuth } from "entro-auth";

@@ -4,6 +4,10 @@ title: Dashboard
 description: The `dash()` plugin connects your Entro Auth instance to Entro Auth Infrastructure, enabling analytics tracking, activity monitoring, event logging, and admin dashboard APIs.
 ---
 
+<Callout type="warn">
+  Entro Auth Infrastructure is in development and not available yet. `@entro-auth/infra` is not published, and no account or API key can be created. This page describes the planned service and may change.
+</Callout>
+
 The Dashboard plugin is the core connection between your Entro Auth instance and Entro Auth Infrastructure. It powers the web dashboard with real-time data, tracks user activity, and enables admin APIs.
 
 ## What the Dashboard Plugin Enables
@@ -739,6 +743,6 @@ See [Get all audit logs](/docs/infrastructure/plugins/audit-logs#get-all-audit-l
 
 2. **Use activity tracking wisely** — the update interval affects database writes. For high-traffic apps, consider a longer interval.
 
-3. **Monitor audit log retention** — different plans have different retention periods. Check your plan limits.
+3. **Monitor audit log retention** — retention periods per plan are not announced yet.
 
 4. **Secure your endpoints** — dashboard endpoints require authentication. Make sure your dashboard users have appropriate permissions.

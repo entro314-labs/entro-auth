@@ -2,10 +2,14 @@
 icon: infrastructureIntroduction
 sidebarTitle: "Wprowadzenie"
 title: Entro Auth Infrastructure
-description: Panel, bezpieczeństwo i usługi zarządzane dla Entro Auth, przygotowane z myślą o firmach.
+description: Planowany panel, kontrole bezpieczeństwa i usługi zarządzane dla Entro Auth.
 ---
 
-Entro Auth Infrastructure to płatna usługa, która rozszerza twój system uwierzytelniania o panel do zarządzania,
+<Callout type="warn">
+  Entro Auth Infrastructure jest w trakcie prac i nie jest jeszcze dostępne. Pakiet `@entro-auth/infra` nie jest opublikowany i nie możesz jeszcze założyć konta ani utworzyć klucza API. Ta strona opisuje planowaną usługę i może się zmienić.
+</Callout>
+
+Entro Auth Infrastructure to planowana płatna usługa, która rozszerzy twój system uwierzytelniania o panel do zarządzania,
 ochronę przed nadużyciami, wiadomości transakcyjne i funkcje dla firm, bez utrzymywania dodatkowej infrastruktury.
 
 ## Najważniejsze funkcje \[#key-features]
@@ -20,7 +24,7 @@ ochronę przed nadużyciami, wiadomości transakcyjne i funkcje dla firm, bez ut
   <Card title="Dla firm" description="SSO/SAML, synchronizacja katalogów (SCIM), przekazywanie logów (log drains) i dostęp do panelu oparty na rolach." />
 </Cards>
 
-Do startu wystarczy ci jedna wtyczka:
+Na start ma wystarczyć jedna wtyczka:
 
 ```ts
 import { entroAuth } from "entro-auth";

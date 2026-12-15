@@ -4,6 +4,10 @@ title: Getting Started
 description: This guide will help you integrate Entro Auth Infrastructure into your application.
 ---
 
+<Callout type="warn">
+  Entro Auth Infrastructure is in development and not available yet. `@entro-auth/infra` is not published, and no account or API key can be created. This page describes the planned service and may change.
+</Callout>
+
 <Steps>
   <Step>
     ## Prerequisites
@@ -62,7 +66,7 @@ export const auth = entroAuth({
 });
 ```
 
-If you're on **pro** plan or above, you can use the `sentinel()` plugin to enable security checks, abuse protection, and more:
+On the plans that will include it (plans are not announced yet), the `sentinel()` plugin enables security checks, abuse protection, and more:
 
 ```ts
 import { entroAuth } from "entro-auth";
