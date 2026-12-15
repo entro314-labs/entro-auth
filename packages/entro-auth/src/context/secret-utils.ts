@@ -82,7 +82,14 @@ export function validateSecretsArray(
 		seen.add(version);
 	}
 	const current = secrets[0]!;
+	// Only the current key encrypts and signs; older ones may be short and
+	// still needed to read what they wrote, so they are not refused.
 	if (current.value.length < 32) {
+		if (isProduction) {
+			throw new EntroAuthError(
+				`The current secret (version ${current.version}) must be at least 32 characters long in production. Generate one with \`npx @entro-auth/cli secret\` or \`openssl rand -base64 32\`.`,
+			);
+		}
 		logger.warn(
 			`[entro-auth] Warning: the current secret (version ${current.version}) should be at least 32 characters long for adequate security.`,
 		);

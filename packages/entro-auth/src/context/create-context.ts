@@ -81,6 +81,11 @@ function validateSecret(
 	}
 
 	if (secret.length < 32) {
+		if (isProduction) {
+			throw new EntroAuthError(
+				"ENTRO_AUTH_SECRET must be at least 32 characters long in production. Generate one with `npx @entro-auth/cli secret` or `openssl rand -base64 32`.",
+			);
+		}
 		logger.warn(
 			`[entro-auth] Warning: your ENTRO_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with \`npx @entro-auth/cli secret\` or \`openssl rand -base64 32\`.`,
 		);

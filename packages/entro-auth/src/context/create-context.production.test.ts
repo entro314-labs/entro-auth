@@ -75,3 +75,25 @@ it("enables default rate limiting from Workerd global NODE_ENV binding when proc
 		vi.resetModules();
 	}
 });
+
+it("refuses a secret shorter than 32 characters in production", async () => {
+	await expect(init({ secret: "short-secret-0123456789" })).rejects.toThrow(
+		"at least 32 characters",
+	);
+});
+
+it("refuses a short current key in production", async () => {
+	await expect(
+		init({ secrets: [{ version: 2, value: "short-current-key" }] }),
+	).rejects.toThrow("at least 32 characters");
+});
+
+it("accepts a short older key, which only decrypts earlier data", async () => {
+	const ctx = await init({
+		secrets: [
+			{ version: 2, value: secret },
+			{ version: 1, value: "short-older-key" },
+		],
+	});
+	expect(ctx.secret).toBe(secret);
+});

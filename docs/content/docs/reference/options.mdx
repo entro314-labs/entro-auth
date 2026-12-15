@@ -190,6 +190,8 @@ By default, Entro Auth will look for the following environment variables:
 
 If none of these are set, Entro Auth falls back to a built-in default secret. That default is accepted outside production only: when `NODE_ENV` is `production`, Entro Auth refuses to start with it and throws an error asking you to set `ENTRO_AUTH_SECRET` or pass `secret`.
 
+In production a secret shorter than 32 characters is refused too, and so is a current `secrets` key under 32 characters; outside production it only logs a warning. Older `secrets` keys are not refused, since they only read what they wrote.
+
 You can generate a good secret using the following command:
 
 ```bash
