@@ -31,6 +31,7 @@ import {
 } from "entro-auth/api";
 import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
+import { parseSessionOutput, parseUserOutput } from "entro-auth/db";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
@@ -912,8 +913,11 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 					return ctx.json(
 						{
 							...registration.passkey,
-							session: registration.session,
-							user: registration.user,
+							session: parseSessionOutput(
+								ctx.context.options,
+								registration.session,
+							),
+							user: parseUserOutput(ctx.context.options, registration.user),
 						},
 						{
 							status: 200,
@@ -1120,8 +1124,8 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 
 				return ctx.json(
 					{
-						session: s,
-						user,
+						session: parseSessionOutput(ctx.context.options, s),
+						user: parseUserOutput(ctx.context.options, user),
 					},
 					{
 						status: 200,

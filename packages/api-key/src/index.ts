@@ -6,7 +6,7 @@ import { createHash } from "@entro-auth/core/utils/hash";
 import { getIP } from "@entro-auth/core/utils/ip";
 import { APIError } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
-import { mergeSchema } from "entro-auth/db";
+import { mergeSchema, parseUserOutput } from "entro-auth/db";
 import { API_KEY_ERROR_CODES } from "./error-codes";
 import type { PredefinedApiKeyOptions } from "./routes";
 import { createApiKeyRoutes, deleteAllExpiredApiKeys } from "./routes";
@@ -235,7 +235,7 @@ export function apiKey(
 						}
 
 						const session = {
-							user,
+							user: parseUserOutput(ctx.context.options, user),
 							session: {
 								id: apiKey.id,
 								token: key,
