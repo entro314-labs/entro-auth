@@ -47,7 +47,11 @@ import { getMigrations } from "../../entro-auth/src/db/get-migration";
 import { getAuthStateVerificationIdentifier } from "../../entro-auth/src/state";
 import { sso, validateSAMLTimestamp } from ".";
 import { ssoClient } from "./client";
-import { DEFAULT_CLOCK_SKEW_MS, SAML_EMAIL_NAME_ID_FORMAT } from "./constants";
+import {
+	DEFAULT_CLOCK_SKEW_MS,
+	SAML_EMAIL_NAME_ID_FORMAT,
+	USED_ASSERTION_KEY_PREFIX,
+} from "./constants";
 import { computeSSOProviderReference } from "./provider-reference";
 import { findSAMLProvider } from "./routes/helpers";
 import { getSafeRedirectUrl } from "./routes/saml-pipeline";
@@ -394,6 +398,10 @@ interface MockSAMLTemplateOverrides {
 	nameID?: string;
 	nameIDFormat?: string;
 	subjectRecipient?: string;
+	/** `NotOnOrAfter` for `Conditions`; an empty string omits the attribute. */
+	conditionsNotOnOrAfter?: string;
+	/** `NotOnOrAfter` for bearer `SubjectConfirmationData`; an empty string omits it. */
+	subjectConfirmationNotOnOrAfter?: string;
 }
 
 const createTemplateCallback =
@@ -430,8 +438,11 @@ const createTemplateCallback =
 			AssertionConsumerServiceURL: assertionConsumerServiceUrl,
 			StatusCode: "urn:oasis:names:tc:SAML:2.0:status:Success",
 			ConditionsNotBefore: now.toISOString(),
-			ConditionsNotOnOrAfter: fiveMinutesLater.toISOString(),
-			SubjectConfirmationDataNotOnOrAfter: fiveMinutesLater.toISOString(),
+			ConditionsNotOnOrAfter:
+				overrides.conditionsNotOnOrAfter ?? fiveMinutesLater.toISOString(),
+			SubjectConfirmationDataNotOnOrAfter:
+				overrides.subjectConfirmationNotOnOrAfter ??
+				fiveMinutesLater.toISOString(),
 			NameIDFormat: overrides.nameIDFormat ?? selectedNameIDFormat,
 			NameID: overrides.nameID ?? email,
 			InResponseTo: overrides.inResponseTo ?? "null",
@@ -443,7 +454,10 @@ const createTemplateCallback =
 
 		return {
 			id,
-			context: saml.SamlLib.replaceTagsByValue(template, tagValues),
+			context: saml.SamlLib.replaceTagsByValue(template, tagValues).replaceAll(
+				' NotOnOrAfter=""',
+				"",
+			),
 		};
 	};
 
@@ -616,6 +630,10 @@ const createMockSAMLIdP = (port: number, options: MockIdPOptions = {}) => {
 				nameID: queryValue(req.query.nameID),
 				nameIDFormat: queryValue(req.query.nameIDFormat),
 				subjectRecipient: queryValue(req.query.recipient),
+				conditionsNotOnOrAfter: queryValue(req.query.conditionsNotOnOrAfter),
+				subjectConfirmationNotOnOrAfter: queryValue(
+					req.query.confirmationNotOnOrAfter,
+				),
 			};
 			const { context, entityEndpoint } = (await idp.createLoginResponse(
 				sp,
@@ -4895,6 +4913,10 @@ describe("SAML SSO - Timestamp Validation", () => {
 		});
 	});
 
+	/**
+	 * @see https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf#page=23
+	 * @see https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-number.isfinite
+	 */
 	describe("Custom clock skew configuration", () => {
 		it("should use custom clockSkew when provided", () => {
 			const twoSecondsAgo = new Date(Date.now() - 2 * 1000).toISOString();
@@ -4925,6 +4947,39 @@ describe("SAML SSO - Timestamp Validation", () => {
 				validateSAMLTimestamp({ notOnOrAfter: sixMinutesAgo }),
 			).toThrow("SAML assertion has expired");
 		});
+
+		it("should allow no clock skew when clockSkew is 0", () => {
+			const oneSecondAgo = new Date(Date.now() - 1000).toISOString();
+			const oneMinuteFromNow = new Date(Date.now() + 60 * 1000).toISOString();
+
+			expect(() =>
+				validateSAMLTimestamp({ notOnOrAfter: oneSecondAgo }, { clockSkew: 0 }),
+			).toThrow("SAML assertion has expired");
+			expect(() =>
+				validateSAMLTimestamp(
+					{ notOnOrAfter: oneMinuteFromNow },
+					{ clockSkew: 0 },
+				),
+			).not.toThrow();
+		});
+
+		it.each([
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+			Number.NEGATIVE_INFINITY,
+			-1,
+			"60000" as unknown as number,
+			null as unknown as number,
+		])("should reject a clockSkew of %o", (clockSkew) => {
+			const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+			for (const conditions of [{ notOnOrAfter: tenMinutesAgo }, undefined]) {
+				const validate = () => validateSAMLTimestamp(conditions, { clockSkew });
+				expect(validate).toThrow(TypeError);
+				expect(validate).toThrow(
+					"SAML clockSkew must be a finite, nonnegative number",
+				);
+			}
+		});
 	});
 
 	describe("Malformed timestamp handling", () => {
@@ -4938,6 +4993,19 @@ describe("SAML SSO - Timestamp Validation", () => {
 			expect(() =>
 				validateSAMLTimestamp({ notOnOrAfter: "invalid-timestamp" }),
 			).toThrow("SAML assertion has invalid NotOnOrAfter timestamp");
+		});
+
+		/**
+		 * @see https://tc39.es/ecma262/#sec-timeclip
+		 */
+		it("rejects a replay expiry outside the Date range after clock skew", () => {
+			const notOnOrAfter = new Date(8_640_000_000_000_000).toISOString();
+			expect(() =>
+				validateSAMLTimestamp({ notOnOrAfter }, { clockSkew: 1 }),
+			).toThrow("SAML assertion has invalid NotOnOrAfter timestamp");
+			expect(() =>
+				validateSAMLTimestamp({ notOnOrAfter }, { clockSkew: 0 }),
+			).not.toThrow();
 		});
 
 		it("should treat empty string timestamps as missing (falsy values)", () => {
@@ -5773,6 +5841,159 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 
 		expect(succeeded).toHaveLength(1);
 		expect(replayed).toHaveLength(1);
+	});
+});
+
+/**
+ * The Web Browser SSO profile requires `NotOnOrAfter` on bearer
+ * `SubjectConfirmationData`, and the SP keeps used assertion IDs for as long as
+ * that `NotOnOrAfter` allows the assertion to be delivered.
+ * @see https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf (§4.1.4.2, §4.1.4.3, §4.1.4.5)
+ */
+describe("SAML SSO - Bearer SubjectConfirmationData NotOnOrAfter", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function setup(providerId: string) {
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [sso({ saml: { allowIdpInitiated: true } })],
+		});
+		const { headers } = await signInWithTestUser();
+		await auth.api.registerSSOProvider({
+			body: {
+				providerId,
+				issuer: "http://localhost:8081",
+				domain: "http://localhost:8081",
+				samlConfig: {
+					entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+					cert: certificate,
+					wantAssertionsSigned: false,
+					signatureAlgorithm: "sha256",
+					digestAlgorithm: "sha256",
+					idpMetadata: { metadata: idpMetadata },
+					spMetadata: { metadata: spMetadata },
+					identifierFormat:
+						"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+				},
+			},
+			headers,
+		});
+		const issue = async (validity: {
+			conditions?: string;
+			confirmation?: string;
+		}) => {
+			const query = new URLSearchParams({
+				idpInitiated: "true",
+				conditionsNotOnOrAfter: validity.conditions ?? "",
+				confirmationNotOnOrAfter: validity.confirmation ?? "",
+			});
+			const { data } = await entroFetch<{ samlResponse: string }>(
+				`http://localhost:8081/api/sso/saml2/idp/post?${query}`,
+			);
+			if (!data) throw new Error("mock IdP returned no SAML response");
+			return data.samlResponse;
+		};
+		const submit = (samlResponse: string) =>
+			auth.handler(
+				new Request(
+					`http://localhost:3000/api/auth/sso/saml2/sp/acs/${providerId}`,
+					{
+						method: "POST",
+						headers: { "Content-Type": "application/x-www-form-urlencoded" },
+						body: new URLSearchParams({
+							SAMLResponse: samlResponse,
+						}),
+					},
+				),
+			);
+		return { auth, issue, submit };
+	}
+
+	const minutesFromNow = (minutes: number) =>
+		new Date(Date.now() + minutes * 60 * 1000).toISOString();
+
+	it("rejects a bearer assertion without SubjectConfirmationData NotOnOrAfter", async () => {
+		const { issue, submit } = await setup("scd-missing-provider");
+		const response = await submit(await issue({}));
+
+		// samlify refuses it before the binding check, which response-binding.test.ts covers.
+		const location = response.headers.get("location") || "";
+		expect(new URL(location).searchParams.get("error")).toBeTruthy();
+		expect(response.headers.get("set-cookie") ?? "").not.toContain(
+			"entro-auth.session_token=",
+		);
+	});
+
+	it("rejects a bearer assertion whose SubjectConfirmationData NotOnOrAfter has passed", async () => {
+		const { issue, submit } = await setup("scd-expired-provider");
+		const response = await submit(
+			await issue({ confirmation: minutesFromNow(-10) }),
+		);
+
+		// samlify refuses it before the binding check, which response-binding.test.ts covers.
+		const location = response.headers.get("location") || "";
+		expect(new URL(location).searchParams.get("error")).toBeTruthy();
+		expect(response.headers.get("set-cookie") ?? "").not.toContain(
+			"entro-auth.session_token=",
+		);
+	});
+
+	it.each([
+		{ confirmation: 10, conditions: 30, earliest: 10 },
+		{ confirmation: 30, conditions: 10, earliest: 10 },
+		{ confirmation: 30, conditions: undefined, earliest: 30 },
+	])(
+		"retains the assertion ID through the earlier deadline plus skew (bearer $confirmation, Conditions $conditions)",
+		async ({ confirmation, conditions, earliest }) => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			const { auth, issue, submit } = await setup("scd-expiry-provider");
+			const response = await submit(
+				await issue({
+					confirmation: minutesFromNow(confirmation),
+					...(conditions === undefined
+						? {}
+						: { conditions: minutesFromNow(conditions) }),
+				}),
+			);
+			expect(response.headers.get("location")).not.toContain("error");
+			const { adapter } = await auth.$context;
+			const records = await adapter.findMany<{
+				identifier: string;
+				expiresAt: Date;
+			}>({ model: "verification" });
+			const reservations = records.filter(({ identifier }) =>
+				identifier.startsWith(USED_ASSERTION_KEY_PREFIX),
+			);
+			expect(reservations).toHaveLength(1);
+			expect(reservations[0]?.expiresAt).toEqual(
+				new Date(Date.now() + earliest * 60_000 + DEFAULT_CLOCK_SKEW_MS),
+			);
+		},
+	);
+
+	it("rejects an IdP-initiated replay for as long as SubjectConfirmationData NotOnOrAfter allows delivery", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { auth, issue, submit } = await setup("scd-replay-provider");
+		const assertion = await issue({ confirmation: minutesFromNow(60) });
+
+		const first = await submit(assertion);
+		expect(first.headers.get("location") || "").not.toContain("error");
+		expect(
+			parseSetCookieHeader(first.headers.get("set-cookie") ?? "").get(
+				"entro-auth.session_token",
+			)?.value,
+		).toBeDefined();
+
+		vi.setSystemTime(Date.now() + 30 * 60 * 1000);
+		// Any verification lookup runs the periodic sweep of expired rows, as
+		// other sign-in traffic would.
+		const context = await auth.$context;
+		await context.internalAdapter.findVerificationValue("saml-sweep-trigger");
+		const replay = await submit(assertion);
+		expect(replay.headers.get("location") || "").toContain(
+			"error=replay_detected",
+		);
 	});
 });
 

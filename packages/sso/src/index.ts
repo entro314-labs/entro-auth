@@ -25,6 +25,7 @@ import {
 	spMetadata,
 } from "./routes/sso";
 import { SAML_ERROR_CODES } from "./saml/error-codes";
+import { resolveSAMLClockSkew } from "./saml/timestamp";
 import { saml } from "./samlify";
 
 export {
@@ -355,6 +356,7 @@ export function sso<O extends SSOOptions>(
 	options?: O | undefined,
 ): EntroAuthPlugin {
 	assertNoAdditionalFieldCollisions(options);
+	resolveSAMLClockSkew(options?.saml?.clockSkew);
 	const optionsWithStore = options as O;
 
 	let endpoints = {
