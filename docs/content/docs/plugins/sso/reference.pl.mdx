@@ -131,11 +131,11 @@ Czas życia rekordu AuthnRequest w milisekundach. Domyślnie `300000`.
 
 `clockSkew` <span className="opacity-70">`number`</span>
 
-Tolerancja dla znaczników czasu asercji w milisekundach. Domyślnie `300000`. Zobacz [Walidacja znaczników czasu](/docs/plugins/sso/saml-security#timestamp-validation).
+Tolerancja rozbieżności zegarów między twoim serwerem a IdP w milisekundach. Entro Auth domyślnie używa `300000`. Zarówno `sso()`, jak i `validateSAMLTimestamp()` rzucają `TypeError`, chyba że podana wartość jest skończoną liczbą większą lub równą `0`. Zobacz [Walidacja znaczników czasu](/docs/plugins/sso/saml-security#timestamp-validation).
 
 `requireTimestamps` <span className="opacity-70">`boolean`</span>
 
-Odrzuca asercje bez `NotBefore` i `NotOnOrAfter`. Domyślnie `false`.
+Przy `true` element `Conditions` asercji musi zawierać `NotBefore`, `NotOnOrAfter` albo oba. Wartość domyślna, `false`, pozwala, aby brakowało obu. Entro Auth zawsze sprawdza [termin potwierdzenia bearer](/docs/plugins/sso/saml-security#timestamp-validation) w `SubjectConfirmationData`.
 
 `algorithms` <span className="opacity-70">`object`</span>
 
@@ -558,7 +558,7 @@ export const ssoProviderTableFields = [
 
 ### Rekordy weryfikacji \[#verification-records]
 
-Wtyczka zapisuje też krótkotrwałe rekordy w tabeli weryfikacji albo, gdy jest skonfigurowana, w pamięci pomocniczej (secondary storage). Rekordy `saml-used-assertion:` zawsze wymagają bazy danych; zobacz [Ochrona przed powtórzeniem asercji](/docs/plugins/sso/saml-security#assertion-replay-protection).
+Wtyczka zapisuje rekordy w tabeli weryfikacji albo, gdy jest skonfigurowana, w pamięci pomocniczej (secondary storage). Rekordy `saml-used-assertion:` zawsze wymagają bazy danych. Przechowuj każdy z nich do jego `expiresAt`, które obejmuje [pełne okno akceptacji asercji](/docs/plugins/sso/saml-security#assertion-replay-protection) razem z `clockSkew`.
 
 | Prefiks identyfikatora        | Przechowuje                                                                       |
 | ----------------------------- | --------------------------------------------------------------------------------- |

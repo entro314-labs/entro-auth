@@ -131,11 +131,11 @@ description: Επιλογές του plugin SSO, διαμόρφωση παρόχ
 
 `clockSkew` <span className="opacity-70">`number`</span>
 
-Η ανοχή για τις χρονοσημάνσεις των assertions, σε χιλιοστά του δευτερολέπτου. Προεπιλογή `300000`. Δείτε την ενότητα [Επικύρωση χρονοσημάνσεων](/docs/plugins/sso/saml-security#timestamp-validation).
+Η ανοχή για διαφορές ρολογιού μεταξύ του διακομιστή σας και του IdP, σε χιλιοστά του δευτερολέπτου. Η προεπιλογή του Entro Auth είναι `300000`. Τόσο το `sso()` όσο και το `validateSAMLTimestamp()` πετούν ένα `TypeError`, εκτός αν η τιμή που δίνετε είναι πεπερασμένος αριθμός μεγαλύτερος ή ίσος του `0`. Δείτε την ενότητα [Επικύρωση χρονοσημάνσεων](/docs/plugins/sso/saml-security#timestamp-validation).
 
 `requireTimestamps` <span className="opacity-70">`boolean`</span>
 
-Απορρίπτει assertions χωρίς `NotBefore` και `NotOnOrAfter`. Προεπιλογή `false`.
+Όταν είναι `true`, το `Conditions` του assertion πρέπει να περιέχει `NotBefore`, `NotOnOrAfter` ή και τα δύο. Η προεπιλογή, `false`, επιτρέπει να λείπουν και τα δύο. Το Entro Auth ελέγχει πάντα την [προθεσμία της επιβεβαίωσης bearer](/docs/plugins/sso/saml-security#timestamp-validation) στο `SubjectConfirmationData`.
 
 `algorithms` <span className="opacity-70">`object`</span>
 
@@ -558,7 +558,7 @@ export const ssoProviderTableFields = [
 
 ### Εγγραφές επαλήθευσης \[#verification-records]
 
-Το plugin γράφει επίσης εγγραφές μικρής διάρκειας στον πίνακα επαληθεύσεων ή, όταν έχει ρυθμιστεί, στη δευτερεύουσα αποθήκευση (secondary storage). Οι εγγραφές `saml-used-assertion:` χρειάζονται πάντα τη βάση δεδομένων· δείτε την ενότητα [Προστασία από επανάληψη assertions](/docs/plugins/sso/saml-security#assertion-replay-protection).
+Το plugin γράφει εγγραφές στον πίνακα επαληθεύσεων ή, όταν έχει ρυθμιστεί, στη δευτερεύουσα αποθήκευση (secondary storage). Οι εγγραφές `saml-used-assertion:` χρειάζονται πάντα τη βάση δεδομένων. Διατηρήστε την καθεμία μέχρι το `expiresAt` της, που καλύπτει [ολόκληρο το παράθυρο αποδοχής του assertion](/docs/plugins/sso/saml-security#assertion-replay-protection), μαζί με το `clockSkew`.
 
 | Πρόθεμα αναγνωριστικού        | Αποθηκεύει                                                                |
 | ----------------------------- | ------------------------------------------------------------------------- |

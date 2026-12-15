@@ -11,7 +11,7 @@ description: Πώς επικυρώνει το Entro Auth τις αποκρίσε
 2. **Ένα assertion**: η απόκριση πρέπει να περιέχει ακριβώς ένα assertion.
 3. **Υπογραφή**: η υπογραφή της απόκρισης ή του assertion πρέπει να επαληθεύεται με το πιστοποιητικό του IdP. Όταν ο πάροχος ορίζει `wantAssertionsSigned`, το assertion πρέπει επιπλέον να φέρει τη δική του υπογραφή ([Metadata §2.4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf)).
 4. **Αλγόριθμοι**: οι αλγόριθμοι της απόκρισης πρέπει να επιτρέπονται.
-5. **Χρονοσημάνσεις**: η τρέχουσα ώρα πρέπει να βρίσκεται μεταξύ `NotBefore` και `NotOnOrAfter`.
+5. **Χρονοσημάνσεις**: το Entro Auth ελέγχει την [προθεσμία της επιβεβαίωσης bearer](#timestamp-validation) και τυχόν χρονικά όρια στο `Conditions`, λαμβάνοντας υπόψη το `clockSkew`.
 6. **Audience, recipient και destination**: η απόκριση πρέπει να απευθύνεται σε αυτόν τον πάροχο υπηρεσιών και στο ACS URL του ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
 7. **InResponseTo**: η απόκριση πρέπει να απαντά σε ένα AuthnRequest που έστειλε αυτός ο διακομιστής, εκτός αν επιτρέπεται το SSO IdP-initiated ή το `enableInResponseToValidation` είναι `false`.
 8. **Επανάληψη (replay)**: το ID του assertion δεν πρέπει να έχει χρησιμοποιηθεί προηγουμένως.
@@ -49,23 +49,23 @@ sso({
 
 ## Προστασία από επανάληψη assertions \[#assertion-replay-protection]
 
-Η προστασία από επανάληψη εμποδίζει έναν επιτιθέμενο να υποβάλει δεύτερη φορά ένα assertion που υπέκλεψε. Είναι **πάντα ενεργή** ([Profiles §4.1.4.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Το ID κάθε assertion δεσμεύεται μέχρι το `NotOnOrAfter` συν το `clockSkew`.
+Το Entro Auth δεσμεύει το ID κάθε χρησιμοποιημένου assertion για όσο χρόνο θα μπορούσε να δεχτεί το assertion ([Profiles §4.1.4.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Η δέσμευση λήγει στην προθεσμία της επιβεβαίωσης bearer συν το `clockSkew`. Αν το `Conditions` ορίζει νωρίτερο `NotOnOrAfter`, το Entro Auth χρησιμοποιεί αντί γι' αυτό εκείνη τη νωρίτερη προθεσμία συν το `clockSkew`.
 
 <Callout type="warn">
   Η δέσμευση χρειάζεται χώρο αποθήκευσης επαληθεύσεων στη βάση δεδομένων. Με ρυθμισμένο `secondaryStorage`, ορίστε [`verification.storeInDatabase: true`](/docs/reference/options#verification), αλλιώς κάθε σύνδεση SAML αποτυγχάνει σε αυτό το βήμα.
 </Callout>
 
-| `error`           | `error_description`                    | Αιτία                                        | Διόρθωση                                                                  |
-| ----------------- | -------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
-| `replay_detected` | `SAML assertion has already been used` | Το ID του assertion έχει ήδη χρησιμοποιηθεί. | Ζητήστε από τον χρήστη να ξεκινήσει ξανά τη σύνδεση από την εφαρμογή σας. |
+Αν η ανακατεύθυνση περιέχει `error=replay_detected` και το μήνυμα `SAML assertion has already been used`, ζητήστε από τον χρήστη να ξεκινήσει ξανά τη σύνδεση από την εφαρμογή σας.
 
 ## Επικύρωση χρονοσημάνσεων \[#timestamp-validation]
 
-Η επικύρωση χρονοσημάνσεων σταματά τα ληγμένα assertions και εκείνα με μελλοντική ημερομηνία. Απορρίπτει μια απόκριση όταν η τρέχουσα ώρα είναι πριν από το `NotBefore` μείον το `clockSkew` ή μετά το `NotOnOrAfter` συν το `clockSkew`. Το `clockSkew` επιτρέπει μικρές διαφορές ώρας μεταξύ του διακομιστή σας και του IdP και έχει προεπιλογή 5 λεπτά.
+Το Entro Auth ελέγχει κάθε χρονοσήμανση που δίνει ο IdP στο `Conditions` του assertion. Απορρίπτει μια απόκριση όταν η τρέχουσα ώρα είναι πριν από το `NotBefore` μείον το `clockSkew` ή μετά το `NotOnOrAfter` συν το `clockSkew`.
 
-Ορίστε `requireTimestamps: true`, εκτός αν ένας IdP στον οποίο βασίζεστε δεν στέλνει ούτε `NotBefore` ούτε `NotOnOrAfter`. Το [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html) τα απαιτεί, παρόλο που το [SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) τα ορίζει ως προαιρετικά.
+Από προεπιλογή, το Entro Auth επιτρέπει απόκλιση ρολογιού 5 λεπτών. Ορίστε το `clockSkew` σε πεπερασμένο αριθμό χιλιοστών του δευτερολέπτου, μεγαλύτερο ή ίσο του μηδενός. Τόσο το `sso()` όσο και το `validateSAMLTimestamp()` πετούν ένα `TypeError` για άλλες τιμές.
 
-Με την προεπιλογή, `false`, το Entro Auth δέχεται ένα assertion χωρίς καμία από τις δύο συνθήκες και καταγράφει μια προειδοποίηση.
+Το [SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) ορίζει και τις δύο χρονοσημάνσεις του `Conditions` ως προαιρετικές. Ορίστε `requireTimestamps: true` για να απαιτείται τουλάχιστον μία. Χρησιμοποιήστε την προεπιλογή, `false`, μόνο αν ο IdP σας παραλείπει και τις δύο. Σε αυτή την περίπτωση, το Entro Auth καταγράφει μια προειδοποίηση και συνεχίζει χωρίς χρονικό παράθυρο `Conditions`.
+
+Το Entro Auth ελέγχει πάντα την προθεσμία της επιβεβαίωσης bearer, ακόμη και όταν το `requireTimestamps` είναι ανενεργό. Τουλάχιστον ένα `SubjectConfirmationData` πρέπει να περιέχει και `Recipient` που ταιριάζει και έγκυρο `NotOnOrAfter` ([SAML Profiles §4.1.4.3](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Αν ταιριάζουν περισσότερες επιβεβαιώσεις, το Entro Auth χρησιμοποιεί την πιο όψιμη έγκυρη προθεσμία. Ο έλεγχος bearer αποτυγχάνει όταν η τρέχουσα ώρα φτάσει ή ξεπεράσει αυτή την προθεσμία συν το `clockSkew`.
 
 ```ts title="auth.ts"
 sso({
@@ -76,11 +76,13 @@ sso({
 })
 ```
 
-| `error`      | `error_description`                                    | Αιτία                                                                            | Διόρθωση                                                                                                                     |
-| ------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `saml_error` | `SAML assertion is not yet valid`                      | Η τρέχουσα ώρα είναι πριν από το `NotBefore` μείον το `clockSkew`.               | Αν τα ρολόγια του διακομιστή σας και του IdP διαφέρουν, συγχρονίστε τα ή αυξήστε το `clockSkew` ώστε να καλύπτει τη διαφορά. |
-| `saml_error` | `SAML assertion has expired`                           | Η τρέχουσα ώρα είναι μετά το `NotOnOrAfter` συν το `clockSkew`.                  | Αν τα ρολόγια του διακομιστή σας και του IdP διαφέρουν, συγχρονίστε τα ή αυξήστε το `clockSkew` ώστε να καλύπτει τη διαφορά. |
-| `saml_error` | `SAML assertion missing required timestamp conditions` | Το `requireTimestamps` είναι ενεργό και το assertion δεν έχει καμία από τις δύο. | Ρυθμίστε τον IdP να στέλνει `NotOnOrAfter`.                                                                                  |
+Αν η ανακατεύθυνση περιέχει `error=saml_error`, ελέγξτε το `error_description` για σφάλμα χρονοσήμανσης.
+
+* Το `SAML assertion is not yet valid` σημαίνει ότι η ώρα του διακομιστή είναι πριν από το `NotBefore` μείον το `clockSkew`. Ελέγξτε ότι τα ρολόγια του διακομιστή και του IdP συμφωνούν.
+* Το `SAML assertion has expired` σημαίνει ότι η ώρα του διακομιστή είναι μετά το `NotOnOrAfter` συν το `clockSkew`. Ελέγξτε και τα δύο ρολόγια και ξεκινήστε ξανά τη σύνδεση.
+* Το `SAML assertion missing required timestamp conditions` σημαίνει ότι το `requireTimestamps` είναι ενεργό και λείπουν και οι δύο χρονοσημάνσεις. Ρυθμίστε τον IdP να στέλνει `NotBefore`, `NotOnOrAfter` ή και τα δύο στο `Conditions`.
+
+Αν η προθεσμία bearer λείπει, δεν είναι έγκυρη ή έχει λήξει, η σύνδεση αποτυγχάνει με `saml_error` όταν η βιβλιοθήκη SAML απορρίπτει πρώτη την απόκριση, ή με `invalid_saml_response` από τον δικό έλεγχο του Entro Auth. Ελέγξτε το `error_description` για την αιτία. Ρυθμίστε τον IdP να στέλνει έγκυρη χρονοσήμανση UTC στο αντίστοιχο `SubjectConfirmationData`. Για μια απόκριση που έχει λήξει, ξεκινήστε ξανά τη σύνδεση και ελέγξτε ότι τα ρολόγια του διακομιστή και του IdP συμφωνούν.
 
 ## Επικύρωση αλγορίθμων \[#algorithm-validation]
 

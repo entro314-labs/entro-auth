@@ -11,7 +11,7 @@ Endpoint ACS, `{baseURL}/sso/saml2/sp/acs/{providerId}`, wykonuje te sprawdzenia
 2. **Jedna asercja**: odpowiedź musi zawierać dokładnie jedną asercję (assertion).
 3. **Podpis**: podpis odpowiedzi lub asercji musi przejść weryfikację z certyfikatem IdP. Gdy dostawca ustawia `wantAssertionsSigned`, asercja musi mieć także własny podpis ([Metadata §2.4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf)).
 4. **Algorytmy**: algorytmy użyte w odpowiedzi muszą być dozwolone.
-5. **Znaczniki czasu**: bieżący czas musi mieścić się między `NotBefore` a `NotOnOrAfter`.
+5. **Znaczniki czasu**: Entro Auth sprawdza [termin potwierdzenia bearer](#timestamp-validation) i wszelkie limity czasu w `Conditions`, uwzględniając `clockSkew`.
 6. **Odbiorca (audience), adresat (recipient) i miejsce docelowe (destination)**: odpowiedź musi być zaadresowana do tego dostawcy usług i jego adresu URL ACS ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
 7. **InResponseTo**: odpowiedź musi odpowiadać na AuthnRequest wysłany przez ten serwer, chyba że SSO IdP-initiated jest dozwolone albo `enableInResponseToValidation` ma wartość `false`.
 8. **Powtórzenie (replay)**: ID asercji nie mogło zostać wcześniej użyte.
@@ -49,23 +49,23 @@ sso({
 
 ## Ochrona przed powtórzeniem asercji \[#assertion-replay-protection]
 
-Ochrona przed powtórzeniem (replay) uniemożliwia atakującemu ponowne przesłanie przechwyconej asercji. Jest **zawsze włączona** ([Profiles §4.1.4.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). ID każdej asercji jest rezerwowane do `NotOnOrAfter` powiększonego o `clockSkew`.
+Entro Auth rezerwuje ID każdej użytej asercji tak długo, jak mógłby ją zaakceptować ([Profiles §4.1.4.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Rezerwacja kończy się w terminie potwierdzenia bearer powiększonym o `clockSkew`. Jeśli `Conditions` ustawia wcześniejsze `NotOnOrAfter`, Entro Auth używa wtedy tego wcześniejszego terminu powiększonego o `clockSkew`.
 
 <Callout type="warn">
   Rezerwacja wymaga magazynu weryfikacji opartego na bazie danych. Przy skonfigurowanym `secondaryStorage` ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification), w przeciwnym razie każde logowanie SAML zakończy się błędem na tym etapie.
 </Callout>
 
-| `error`           | `error_description`                    | Przyczyna                     | Rozwiązanie                                                              |
-| ----------------- | -------------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
-| `replay_detected` | `SAML assertion has already been used` | ID asercji zostało już użyte. | Poproś użytkownika, aby ponownie rozpoczął logowanie w twojej aplikacji. |
+Jeśli przekierowanie zawiera `error=replay_detected` i komunikat `SAML assertion has already been used`, poproś użytkownika, aby ponownie rozpoczął logowanie w twojej aplikacji.
 
 ## Walidacja znaczników czasu \[#timestamp-validation]
 
-Walidacja znaczników czasu powstrzymuje asercje wygasłe i asercje z datą w przyszłości. Odrzuca odpowiedź, gdy bieżący czas jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew` albo późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`. `clockSkew` dopuszcza niewielkie różnice czasu między twoim serwerem a IdP i domyślnie wynosi 5 minut.
+Entro Auth sprawdza każdy znacznik czasu, który IdP podaje w `Conditions` asercji. Odrzuca odpowiedź, gdy bieżący czas jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew` albo późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`.
 
-Ustaw `requireTimestamps: true`, chyba że IdP, z którego korzystasz, nie wysyła ani `NotBefore`, ani `NotOnOrAfter`. [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html) ich wymaga, choć [SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) czyni je opcjonalnymi.
+Entro Auth domyślnie dopuszcza 5 minut rozbieżności zegarów. Ustaw `clockSkew` na skończoną liczbę milisekund większą lub równą zero. Zarówno `sso()`, jak i `validateSAMLTimestamp()` rzucają `TypeError` dla innych wartości.
 
-Przy wartości domyślnej, `false`, Entro Auth akceptuje asercję bez żadnego z tych warunków i zapisuje ostrzeżenie w logach.
+[SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) czyni oba znaczniki czasu w `Conditions` opcjonalnymi. Ustaw `requireTimestamps: true`, aby wymagać co najmniej jednego. Używaj wartości domyślnej, `false`, tylko wtedy, gdy twój IdP pomija oba. W takim przypadku Entro Auth zapisuje ostrzeżenie w logach i kontynuuje bez okna czasowego `Conditions`.
+
+Entro Auth zawsze sprawdza termin potwierdzenia bearer, nawet gdy `requireTimestamps` jest wyłączone. Co najmniej jeden `SubjectConfirmationData` musi zawierać zarówno pasujący `Recipient`, jak i prawidłowe `NotOnOrAfter` ([SAML Profiles §4.1.4.3](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Jeśli pasuje kilka potwierdzeń, Entro Auth używa najpóźniejszego prawidłowego terminu. Sprawdzenie bearer kończy się niepowodzeniem, gdy bieżący czas osiągnie ten termin powiększony o `clockSkew` lub go przekroczy.
 
 ```ts title="auth.ts"
 sso({
@@ -76,11 +76,13 @@ sso({
 })
 ```
 
-| `error`      | `error_description`                                    | Przyczyna                                                                    | Rozwiązanie                                                                                                         |
-| ------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `saml_error` | `SAML assertion is not yet valid`                      | Bieżący czas jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew`.   | Jeśli zegary twojego serwera i IdP się różnią, zsynchronizuj je albo zwiększ `clockSkew` tak, aby pokrywał różnicę. |
-| `saml_error` | `SAML assertion has expired`                           | Bieżący czas jest późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`.   | Jeśli zegary twojego serwera i IdP się różnią, zsynchronizuj je albo zwiększ `clockSkew` tak, aby pokrywał różnicę. |
-| `saml_error` | `SAML assertion missing required timestamp conditions` | `requireTimestamps` jest włączone, a asercja nie ma żadnego z tych warunków. | Skonfiguruj IdP tak, aby wysyłał `NotOnOrAfter`.                                                                    |
+Jeśli przekierowanie zawiera `error=saml_error`, sprawdź w `error_description`, czy chodzi o błąd znacznika czasu.
+
+* `SAML assertion is not yet valid` oznacza, że czas serwera jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew`. Sprawdź, czy zegary serwera i IdP są zgodne.
+* `SAML assertion has expired` oznacza, że czas serwera jest późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`. Sprawdź oba zegary i ponownie rozpocznij logowanie.
+* `SAML assertion missing required timestamp conditions` oznacza, że `requireTimestamps` jest włączone, a brakuje obu znaczników czasu. Skonfiguruj IdP tak, aby wysyłał `NotBefore`, `NotOnOrAfter` albo oba w `Conditions`.
+
+Jeśli brakuje terminu bearer, jest on nieprawidłowy lub minął, logowanie kończy się błędem `saml_error`, gdy biblioteka SAML pierwsza odrzuci odpowiedź, albo `invalid_saml_response` z własnego sprawdzenia Entro Auth. Przyczynę znajdziesz w `error_description`. Skonfiguruj IdP tak, aby wysyłał prawidłowy znacznik czasu UTC w pasującym `SubjectConfirmationData`. W przypadku wygasłej odpowiedzi ponownie rozpocznij logowanie i sprawdź, czy zegary serwera i IdP są zgodne.
 
 ## Walidacja algorytmów \[#algorithm-validation]
 

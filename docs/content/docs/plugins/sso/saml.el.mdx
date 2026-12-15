@@ -180,7 +180,9 @@ samlConfig: {
 
 Για να διατηρήσετε ένα ACS URL στο οποίο ήδη στέλνει ο IdP, δηλώστε το ως `AssertionConsumerService` HTTP-POST στο `spMetadata.metadata` και προωθήστε τα αιτήματα POST του στη διαδρομή ACS.
 
-Ο IdP πρέπει να στέλνει ένα `AudienceRestriction` που περιέχει το SP entity ID ή, όταν έχει οριστεί, το `samlConfig.audience` ([Core §2.5.1.4](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Το `Recipient` του bearer, καθώς και το `Destination` της απόκρισης όταν υπάρχει, πρέπει να ταιριάζουν με ένα από τα ACS URLs του παρόχου ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
+Ο IdP πρέπει να στέλνει ένα `AudienceRestriction` που περιέχει το SP entity ID ή, όταν έχει οριστεί, το `samlConfig.audience` ([Core §2.5.1.4](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)).
+
+Ρυθμίστε τον IdP να στέλνει ένα bearer `SubjectConfirmationData` με `Recipient` που ταιριάζει με ένα από τα ACS URLs του παρόχου και έγκυρη προθεσμία `NotOnOrAfter`. Το `Destination` της απόκρισης, όταν υπάρχει, πρέπει επίσης να ταιριάζει με ένα από αυτά τα URLs ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
 
 Μετά τη σύνδεση, το Entro Auth ανακατευθύνει τους χρήστες στο πρώτο από τα παρακάτω που έχει οριστεί:
 
