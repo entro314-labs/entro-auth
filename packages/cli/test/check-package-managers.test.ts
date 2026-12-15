@@ -38,6 +38,33 @@ describe("detectPackageManager", () => {
 	);
 
 	testWithTmpDir(
+		"prefers the project's lock file over the runner that started the CLI",
+		async ({ tmp }) => {
+			// `npx @entro-auth/cli upgrade` in a pnpm project: npm started the CLI,
+			// but the project is pnpm's and must be installed with pnpm.
+			env.npm_config_user_agent = "npm/11.6.0 node/v26.0.0 darwin arm64";
+			fs.writeFileSync(join(tmp, "pnpm-lock.yaml"), "");
+			const pm = await detectPackageManager(tmp, {});
+			expect(pm).toStrictEqual(
+				expect.objectContaining({ packageManager: "pnpm" }),
+			);
+		},
+	);
+
+	testWithTmpDir(
+		"prefers package.json packageManager over the runner that started the CLI",
+		async ({ tmp }) => {
+			env.npm_config_user_agent = "npm/11.6.0 node/v26.0.0 darwin arm64";
+			const pm = await detectPackageManager(tmp, {
+				packageManager: "pnpm@12.29.0",
+			} as never);
+			expect(pm).toStrictEqual(
+				expect.objectContaining({ packageManager: "pnpm" }),
+			);
+		},
+	);
+
+	testWithTmpDir(
 		"uses packageJson.packageManager when env missing",
 		async ({ tmp }) => {
 			const pm = await detectPackageManager(tmp, {

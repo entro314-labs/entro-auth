@@ -29,11 +29,14 @@ export async function detectPackageManager(
 	version?: string | undefined;
 }> {
 	const monorepoRoot = await findMonorepoRoot(cwd);
+	// The project's own files come first: `npx @entro-auth/cli` in a pnpm
+	// project runs under npm's user agent, but the project is installed with
+	// pnpm. The user agent decides only for a project that names none.
 	for (const strategy of [
-		envStrategy,
 		packageJsonStrategy,
 		lockFileStrategy,
 		configStrategy,
+		envStrategy,
 		cliStrategy,
 	]) {
 		const result = await strategy({ cwd: monorepoRoot ?? cwd, packageJson });
