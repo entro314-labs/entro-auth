@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
 import {
 	authFlowTestSuite,
 	caseInsensitiveTestSuite,
@@ -11,15 +12,12 @@ import {
 } from "@entro-auth/test-utils/adapter";
 import { drizzle } from "drizzle-orm/mysql2";
 import { createPool } from "mysql2/promise";
-import {
-	pushSchema,
-	removeGeneratedSchemas,
-	schemaFor,
-	splitSchema,
-} from "./schema";
+import { pushSchema, removeGeneratedSchemas, schemaFor } from "./schema";
 
 /**
- * The shared adapter suites through `drizzleAdapter` on MySQL.
+ * The shared adapter suites through `drizzleAdapter` on MySQL, with the
+ * schema from `buildDrizzleSchema`. The tables are created from the file
+ * `generateDrizzleSchema` writes, so the two are checked against each other.
  *
  * Needs the MySQL from docker-compose.yml: `docker compose up -d mysql`.
  * It drops and recreates the `entro_auth` database while it runs.
@@ -38,9 +36,10 @@ async function resetDatabase() {
 
 const { execute } = await testAdapter({
 	adapter: async (options) => {
-		const { relations, schema } = splitSchema(
-			(await schemaFor(options, "mysql")).schema,
-		);
+		const { tables, relations } = buildDrizzleSchema(options, {
+			provider: "mysql",
+		});
+		const schema = { ...tables, relations };
 		return drizzleAdapter(drizzle({ client: pool, relations }), {
 			debugLogs: { isRunningAdapterTests: true },
 			schema,

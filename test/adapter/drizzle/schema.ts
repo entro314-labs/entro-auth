@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -35,18 +36,28 @@ const generated = new Map<string, { file: string; schema: GeneratedSchema }>();
  * Writes the Drizzle schema the CLI's `generate` would write for these
  * options, once per provider and options, and imports it.
  */
-export async function schemaFor(options: EntroAuthOptions, provider: Provider) {
-	const key = `${provider}:${JSON.stringify(options)}`;
+export async function schemaFor(
+	options: EntroAuthOptions,
+	provider: Provider,
+	config: {
+		usePlural?: boolean;
+		camelCase?: boolean;
+		schemaName?: string;
+	} = {},
+) {
+	const key = `${provider}:${JSON.stringify([options, config])}`;
 	const cached = generated.get(key);
 	if (cached) return cached;
+	const { camelCase, ...adapterConfig } = config;
 	const { code } = await generateDrizzleSchema({
 		options,
 		provider,
-		adapterConfig: { provider },
+		camelCase,
+		adapterConfig: { provider, ...adapterConfig },
 	});
-	const dir = path.join(cacheDir, provider);
-	await fs.mkdir(dir, { recursive: true });
-	const file = path.join(dir, `schema-${generated.size}.ts`);
+	await fs.mkdir(cacheDir, { recursive: true });
+	// Test files run in parallel workers: a unique name keeps them apart.
+	const file = path.join(cacheDir, `${provider}-${randomUUID()}.ts`);
 	await fs.writeFile(file, code ?? "");
 	const entry = { file, schema: (await import(file)) as GeneratedSchema };
 	generated.set(key, entry);
@@ -97,13 +108,11 @@ export function pushSchema(
 	}
 }
 
-/**
- * Removes the schema files generated for one provider. Each test file uses one
- * provider, and the files run in parallel.
- */
+/** Removes the schema files this test file generated for one provider. */
 export async function removeGeneratedSchemas(provider: Provider) {
-	for (const key of generated.keys()) {
-		if (key.startsWith(`${provider}:`)) generated.delete(key);
+	for (const [key, { file }] of generated) {
+		if (!key.startsWith(`${provider}:`)) continue;
+		generated.delete(key);
+		await fs.rm(file, { force: true });
 	}
-	await fs.rm(path.join(cacheDir, provider), { recursive: true, force: true });
 }

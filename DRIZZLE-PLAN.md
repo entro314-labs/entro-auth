@@ -22,7 +22,10 @@ Draft, 2026-12-03; decisions 2026-12-08 at the end. Kysely stays for now. Each p
 
 Run `packages/test-utils`' suites against `drizzleAdapter` on `node:sqlite`, Postgres and MySQL (Docker), next to the Kysely runs. Nothing else should move to Drizzle before this is green. Done when each suite passes on the three databases, or each failure is a backlog item.
 
-### 2. Build the Drizzle schema at runtime
+### 2. Build the Drizzle schema at runtime (done 2026-12-15)
+
+`buildDrizzleSchema(options, { provider, usePlural, camelCase, schemaName })` from `@entro-auth/drizzle-adapter/build-schema` returns `{ tables, relations, pgSchema }`. The generator and the builder both start from `describeDrizzleSchema` (tables, columns, indexes and relations as plain data), so they cannot drift; the generator's output is byte-identical to before across 60 configurations. `test/adapter/drizzle/build-schema.test.ts` compares the built and generated Drizzle objects (columns, types, defaults, indexes, foreign keys, relations) for the three dialects, five option sets with real plugins and four adapter configurations, and runs the adapter's schema check on the built schema; the adapter suites now run on the built schema. In place of `generateDrizzleJson`, which exists for Postgres only, the comparison reads Drizzle's own table configs, which works for all three.
+
 
 Today the generator writes source text. Add `buildDrizzleSchema(options, provider)` to the drizzle adapter, returning table objects (`pgTable`, `mysqlTable`, `sqliteTable`) and Relations v2 relations from `getAuthTables`, with plugin tables, `modelName`/`fieldName` mappings, a Postgres schema (`auth`) and number or UUID ids. Phases 3 to 5 need it. Done when the built schema and the generated file give the same `generateDrizzleJson` snapshot for each test configuration, and `findDrizzleSchemaProblems` finds nothing.
 

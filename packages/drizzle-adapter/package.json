@@ -37,6 +37,11 @@
       "types": "./dist/generate-drizzle-schema.d.mts",
       "dev-source": "./src/generate-drizzle-schema.ts",
       "default": "./dist/generate-drizzle-schema.mjs"
+    },
+    "./build-schema": {
+      "types": "./dist/build-drizzle-schema.d.mts",
+      "dev-source": "./src/build-drizzle-schema.ts",
+      "default": "./dist/build-drizzle-schema.mjs"
     }
   },
   "publishConfig": {
@@ -53,7 +58,10 @@
   },
   "devDependencies": {
     "@entro-auth/core": "workspace:*",
+    "@types/pg": "^8.23.1",
     "drizzle-orm": "1.0.0-rc.6",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },

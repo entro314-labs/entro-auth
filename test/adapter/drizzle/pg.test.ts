@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
 import {
 	authFlowTestSuite,
 	caseInsensitiveTestSuite,
@@ -11,15 +12,12 @@ import {
 } from "@entro-auth/test-utils/adapter";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import {
-	pushSchema,
-	removeGeneratedSchemas,
-	schemaFor,
-	splitSchema,
-} from "./schema";
+import { pushSchema, removeGeneratedSchemas, schemaFor } from "./schema";
 
 /**
- * The shared adapter suites through `drizzleAdapter` on Postgres.
+ * The shared adapter suites through `drizzleAdapter` on Postgres, with the
+ * schema from `buildDrizzleSchema`. The tables are created from the file
+ * `generateDrizzleSchema` writes, so the two are checked against each other.
  *
  * Needs the Postgres from docker-compose.yml: `docker compose up -d postgres`.
  * It owns the `public` schema of that database while it runs.
@@ -35,9 +33,10 @@ async function resetPublicSchema() {
 
 const { execute } = await testAdapter({
 	adapter: async (options) => {
-		const { relations, schema } = splitSchema(
-			(await schemaFor(options, "pg")).schema,
-		);
+		const { tables, relations } = buildDrizzleSchema(options, {
+			provider: "pg",
+		});
+		const schema = { ...tables, relations };
 		return drizzleAdapter(drizzle({ client: pool, relations }), {
 			debugLogs: { isRunningAdapterTests: true },
 			schema,

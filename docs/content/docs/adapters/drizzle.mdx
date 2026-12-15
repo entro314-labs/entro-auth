@@ -82,6 +82,43 @@ To generate and apply the migration, run the following commands:
   </Tab>
 </Tabs>
 
+## Building the schema at run time
+
+Instead of a generated file, the adapter can build the same tables and relations
+when your application starts, from the same configuration. Use it when you do
+not need the tables in your own code, or to keep them from drifting out of step
+with the plugins you enable.
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+const options = {
+  // your Entro Auth options: plugins, user fields and so on
+};
+
+const { tables, relations } = buildDrizzleSchema(options, { provider: "pg" }); // [!code highlight]
+const db = drizzle({ client, relations });
+
+export const auth = entroAuth({
+  ...options,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { ...tables, relations }, // [!code highlight]
+  }),
+});
+```
+
+`buildDrizzleSchema` takes the adapter's `provider`, `usePlural`, `camelCase` and
+`schemaName`, so pass it the same values as the adapter. It returns `tables`
+(keyed by model name, as the generated file exports them), `relations` (the
+file's `authRelations`) and, when `schemaName` is set, `pgSchema`.
+
+The tables still have to exist in the database: create them with the generated
+file and drizzle-kit, as above.
+
 ## Joins
 
 Database joins are useful when Entro Auth needs to fetch related data from multiple tables in a single query.

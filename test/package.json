@@ -12,6 +12,7 @@
     "@entro-auth/core": "workspace:*",
     "@entro-auth/drizzle-adapter": "workspace:*",
     "@entro-auth/fetch": "workspace:*",
+    "@entro-auth/passkey": "workspace:*",
     "@entro-auth/test-utils": "workspace:*",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "1.0.0-rc.6",
