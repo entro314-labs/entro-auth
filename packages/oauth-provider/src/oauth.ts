@@ -11,7 +11,7 @@ import {
 	getOAuthState,
 	sessionMiddleware,
 } from "entro-auth/api";
-import { parseSetCookieHeader } from "entro-auth/cookies";
+import { parseSetCookieHeader, splitSetCookieHeader } from "entro-auth/cookies";
 import { mergeSchema } from "entro-auth/db";
 import type { EntroAuthPlugin } from "entro-auth/types";
 import * as z from "zod";
@@ -184,6 +184,39 @@ function getServerContextSignedQueryIssuedAt(value: unknown) {
 // Ten years. The retention windows derived from the bound become expiry dates,
 // which a larger value pushes beyond what a `Date` or a database column holds.
 const MAX_ACCESS_TOKEN_MAX_EXPIRES_IN = 10 * 365 * 24 * 60 * 60;
+
+/**
+ * The `Cookie` header a browser sends after a response: the request's pairs
+ * as sent, with the cookies the response sets replaced and the ones it
+ * expires removed (RFC 6265 §5.3).
+ */
+function applyResponseCookies(cookie: string, setCookie: string) {
+	const now = Date.now();
+	const responseCookies = new Map(
+		splitSetCookieHeader(setCookie).flatMap((line) => {
+			const [pair = ""] = line.split(";");
+			return Array.from(parseSetCookieHeader(line), ([name, attributes]) => {
+				const maxAge = attributes["max-age"];
+				const expired =
+					maxAge !== undefined
+						? maxAge <= 0
+						: attributes.expires !== undefined &&
+							attributes.expires.getTime() <= now;
+				return [name, expired ? "" : pair.trim()] as const;
+			});
+		}),
+	);
+	const requestCookies = cookie
+		.split(";")
+		.map((pair) => pair.trim())
+		.filter((pair) => {
+			const [name = ""] = pair.split("=");
+			return pair && !responseCookies.has(name.trim());
+		});
+	return [...requestCookies, ...responseCookies.values()]
+		.filter(Boolean)
+		.join("; ");
+}
 
 /**
  * oAuth 2.1 provider plugin for Entro Auth.
@@ -907,9 +940,9 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						// Check if session cookie is being set and obtain its session (needed in context)
-						const sessionToken = parseSetCookieHeader(
-							ctx.context.responseHeaders?.get("set-cookie") || "",
-						)
+						const setCookie =
+							ctx.context.responseHeaders?.get("set-cookie") || "";
+						const sessionToken = parseSetCookieHeader(setCookie)
 							.get(ctx.context.authCookies.sessionToken.name)
 							?.value.split(".")[0];
 						if (!sessionToken) return;
@@ -971,7 +1004,14 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							authorizationQuery = removeMaxAgeFromQuery(authorizationQuery);
 						}
 						ctx.query = searchParamsToQuery(authorizationQuery);
-						return await runOAuth2Authorize(ctx);
+						// Gates read identity from headers, so give them the cookies the
+						// browser sends after this response, not the ones it signed in with.
+						const headers = new Headers(ctx.request?.headers ?? ctx.headers);
+						headers.set(
+							"cookie",
+							applyResponseCookies(headers.get("cookie") ?? "", setCookie),
+						);
+						return await runOAuth2Authorize(ctx, { headers });
 					}),
 				},
 			],

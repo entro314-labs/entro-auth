@@ -471,6 +471,11 @@ export type AuthorizeEndpointSettings = {
 	postLogin?: boolean;
 	isPostLoginContinuation?: boolean;
 	/**
+	 * Headers the authorization gates read identity from, when they differ
+	 * from the request's: after a sign-in, the cookies of the new session.
+	 */
+	headers?: Headers;
+	/**
 	 * Set only by the consent endpoint, in the request where the user accepts:
 	 * the reference the consent was stored under.
 	 */
@@ -482,13 +487,14 @@ export async function authorizeEndpoint(
 	opts: OAuthOptions<Scope[]>,
 	settings?: AuthorizeEndpointSettings,
 ): Promise<OAuthRedirectResult> {
-	const headers = ctx.request?.headers ?? ctx.headers;
-	if (!headers) {
+	const requestHeaders = ctx.request?.headers ?? ctx.headers;
+	if (!requestHeaders) {
 		throw new APIError("UNAUTHORIZED", {
 			error_description: "request not found",
 			error: "invalid_request",
 		});
 	}
+	const headers = settings?.headers ?? requestHeaders;
 
 	// Normalize GET query serialization and POST form serialization through one
 	// authorization-request path (OIDC Core §3.1.2.1).
