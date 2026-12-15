@@ -487,3 +487,56 @@ describe("multi-session", async () => {
 		expect(otherAfter.data?.session.token).toBe(otherToken);
 	});
 });
+
+/**
+ * With `useSecureCookies: "auto"` the session cookie's name follows the
+ * request's scheme, and the multi-session cookie is named after it.
+ */
+describe("multi-session with per-request secure cookies", () => {
+	async function signIn(
+		auth: { handler: (request: Request) => Promise<Response> },
+		origin: string,
+		user: { email: string; password: string },
+	) {
+		const response = await auth.handler(
+			new Request(`${origin}/api/auth/sign-in/email`, {
+				method: "POST",
+				headers: { "content-type": "application/json", origin },
+				body: JSON.stringify(user),
+			}),
+		);
+		return [
+			...parseSetCookieHeader(response.headers.get("set-cookie") ?? "").keys(),
+		];
+	}
+
+	it("names the multi-session cookie after the scheme's session cookie", async () => {
+		const { auth, testUser } = await getTestInstance({
+			baseURL: {
+				allowedHosts: ["localhost:3000", "app.example.com"],
+				protocol: "auto",
+			},
+			trustedOrigins: ["http://localhost:3000", "https://app.example.com"],
+			advanced: { useSecureCookies: "auto" },
+			plugins: [multiSession()],
+		});
+		const user = { email: testUser.email, password: testUser.password };
+
+		const overHttps = await signIn(auth, "https://app.example.com", user);
+		expect(overHttps).toContain("__Secure-entro-auth.session_token");
+		expect(
+			overHttps.some((name) =>
+				name.startsWith("__Secure-entro-auth.session_token_multi-"),
+			),
+		).toBe(true);
+
+		const overHttp = await signIn(auth, "http://localhost:3000", user);
+		expect(overHttp).toContain("entro-auth.session_token");
+		expect(
+			overHttp.some((name) =>
+				name.startsWith("entro-auth.session_token_multi-"),
+			),
+		).toBe(true);
+		expect(overHttp.some((name) => name.startsWith("__Secure-"))).toBe(false);
+	});
+});

@@ -4,6 +4,7 @@ import { BASE_ERROR_CODES, EntroAuthError } from "@entro-auth/core/error";
 import { getEndpoints, router } from "../api";
 import { withAsUser } from "../api/as-user";
 import {
+	applyPerRequestSecureCookies,
 	getTrustedOrigins,
 	getTrustedProviders,
 	resolveDynamicTrustedProxyHeaders,
@@ -94,6 +95,12 @@ export const createEntroAuth = <Options extends EntroAuthOptions>(
 				request,
 			);
 		}
+
+		// `Secure` and the `__Secure-` prefix can depend on the request when
+		// `advanced.useSecureCookies` asks for it. Rebuild the cookies on this
+		// request's clone so the response matches the scheme it was served over,
+		// rather than the one the instance was created with.
+		handlerCtx = applyPerRequestSecureCookies(handlerCtx, request);
 
 		const { handler } = router(handlerCtx, options);
 		return runWithAdapter(handlerCtx.adapter, () => handler(request));

@@ -9,6 +9,7 @@ import type { RequestStateWeakMap } from "@entro-auth/core/context";
 import { hasRequestState, runWithRequestState } from "@entro-auth/core/context";
 import { APIError, EntroAuthError } from "@entro-auth/core/error";
 import {
+	applyPerRequestSecureCookies,
 	pickSource,
 	resolveDynamicTrustedProxyHeaders,
 	resolveRequestContext,
@@ -93,7 +94,7 @@ export function toAuthEndpoints<const E extends Record<string, Endpoint>>(
 				if (pendingSchemaCheck) await pendingSchemaCheck;
 				const authContext = isDynamicBaseURLConfig(rawContext.options.baseURL)
 					? await resolveDynamicContext(rawContext, context)
-					: rawContext;
+					: applyPerRequestSecureCookies(rawContext, pickSource(context));
 				// A call made through `auth.api.$asUser` runs as its actor. It
 				// needs no request headers: the actor stands in for the session
 				// they would carry.

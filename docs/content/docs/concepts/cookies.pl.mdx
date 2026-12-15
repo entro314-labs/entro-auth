@@ -112,6 +112,29 @@ export const auth = entroAuth({
 })
 ```
 
+#### Jedna instancja na `https` i `http` jednocześnie \[#one-instance-on-both-https-and-http]
+
+Serwer może być dostępny jednocześnie pod publiczną nazwą `https` i pod zwykłym adresem `http`, na przykład adresem w sieci LAN lub VPN obok proxy TLS. `Secure` i prefiks `__Secure-` są zwykle ustalane raz, na podstawie `baseURL`, więc jeden z tych adresów dostaje plik cookie, którego przeglądarka nie zapisze, i sesja się nie utrzymuje. Przeglądarki zachowują pliki cookie `Secure` na `http://localhost`, więc konfiguracja tylko na loopbacku nie pokazuje problemu; pokazuje go origin `http` spoza loopbacku.
+
+Ustaw `useSecureCookies` na `"auto"`, aby oba były ustalane na podstawie schematu każdego żądania. Przekaż funkcję, aby decydować samodzielnie.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    advanced: {
+        useSecureCookies: "auto"
+    }
+})
+```
+
+Schemat pochodzi z obsługiwanego wywołania, w tej kolejności:
+
+1. jawne `baseURL.protocol` o wartości `"http"` lub `"https"`, które zawsze ma pierwszeństwo;
+2. `x-forwarded-proto`, gdy włączone jest `advanced.trustedProxyHeaders`;
+3. własny URL żądania;
+4. dla wywołania, które przyniosło tylko nagłówki, wskazany w nich host: `http` dla hosta loopback, w przeciwnym razie `https`.
+
+Dotyczy to handlera HTTP oraz bezpośredniego wywołania `auth.api`, które przekazuje `request` lub `headers`. Wywołanie bez żadnego z nich nie ma żądania do odczytania, więc decyzja pozostaje jak wcześniej: schemat `baseURL`, a potem `NODE_ENV`.
+
 ## Safari, ITP i konfiguracje między domenami \[#safari-itp-and-cross-domain-setups]
 
 Safari ma funkcję prywatności o nazwie Intelligent Tracking Prevention (ITP), która blokuje pliki cookie stron trzecich.
