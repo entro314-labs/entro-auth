@@ -1,16 +1,21 @@
-import type { AuthContext } from "@entro-auth/core";
 import { describe, expect, it } from "vitest";
 import { getTestInstance } from "../../../test-utils/test-instance";
 import { organization } from "../organization";
 
-type SeedAuth = {
-	api: {
-		createOrganization: (input: {
-			body: { name: string; slug: string };
-			headers: Headers;
-		}) => Promise<{ id: string } | null>;
+/** What the seeding helper needs from an auth context of any plugin set. */
+type SeedContext = {
+	internalAdapter: {
+		createUser(
+			user: { email: string; name: string; emailVerified: boolean },
+			source: { method: "admin" },
+		): Promise<{ id: string }>;
 	};
-	$context: Promise<AuthContext>;
+	adapter: {
+		create(input: {
+			model: string;
+			data: Record<string, unknown>;
+		}): Promise<unknown>;
+	};
 };
 
 /**
@@ -20,35 +25,32 @@ type SeedAuth = {
  * member rows it loaded.
  */
 describe("getFullOrganization member roster", () => {
+	/** Adds `count` members to the organization besides its creator. */
 	async function seedMembers(
-		auth: SeedAuth,
-		headers: Headers,
+		ctx: SeedContext,
+		organizationId: string,
 		slug: string,
-		extraMembers: number,
+		count: number,
 	) {
-		const org = await auth.api.createOrganization({
-			body: { name: slug, slug },
-			headers,
-		});
-		if (!org) throw new Error("organization not created");
-		const ctx = await auth.$context;
-		for (let i = 0; i < extraMembers; i++) {
-			const user = await ctx.internalAdapter.createUser({
-				email: `${slug}-${i}@example.com`,
-				name: `${slug} ${i}`,
-				emailVerified: true,
-			});
+		for (let i = 0; i < count; i++) {
+			const user = await ctx.internalAdapter.createUser(
+				{
+					email: `${slug}-${i}@example.com`,
+					name: `${slug} ${i}`,
+					emailVerified: true,
+				},
+				{ method: "admin" },
+			);
 			await ctx.adapter.create({
 				model: "member",
 				data: {
-					organizationId: org.id,
+					organizationId,
 					userId: user.id,
 					role: "member",
 					createdAt: new Date(),
 				},
 			});
 		}
-		return org;
 	}
 
 	it("returns every member up to membershipLimit when membersLimit is omitted", async () => {
@@ -57,7 +59,12 @@ describe("getFullOrganization member roster", () => {
 			plugins: [organization({ membershipLimit: 10 })],
 		});
 		const { headers } = await signInWithTestUser();
-		const org = await seedMembers(auth, headers, "roster", 3);
+		const org = await auth.api.createOrganization({
+			body: { name: "roster", slug: "roster" },
+			headers,
+		});
+		if (!org) throw new Error("organization not created");
+		await seedMembers(await auth.$context, org.id, "roster", 3);
 
 		const full = await auth.api.getFullOrganization({
 			query: { organizationId: org.id },
@@ -74,7 +81,12 @@ describe("getFullOrganization member roster", () => {
 			plugins: [organization()],
 		});
 		const { headers } = await signInWithTestUser();
-		const org = await seedMembers(auth, headers, "default-limit", 3);
+		const org = await auth.api.createOrganization({
+			body: { name: "default-limit", slug: "default-limit" },
+			headers,
+		});
+		if (!org) throw new Error("organization not created");
+		await seedMembers(await auth.$context, org.id, "default-limit", 3);
 
 		const full = await auth.api.getFullOrganization({
 			query: { organizationId: org.id },
@@ -90,7 +102,12 @@ describe("getFullOrganization member roster", () => {
 			plugins: [organization({ membershipLimit: () => 10 })],
 		});
 		const { headers } = await signInWithTestUser();
-		const org = await seedMembers(auth, headers, "function-limit", 3);
+		const org = await auth.api.createOrganization({
+			body: { name: "function-limit", slug: "function-limit" },
+			headers,
+		});
+		if (!org) throw new Error("organization not created");
+		await seedMembers(await auth.$context, org.id, "function-limit", 3);
 
 		const full = await auth.api.getFullOrganization({
 			query: { organizationId: org.id },
@@ -106,7 +123,12 @@ describe("getFullOrganization member roster", () => {
 			plugins: [organization({ membershipLimit: 10 })],
 		});
 		const { headers } = await signInWithTestUser();
-		const org = await seedMembers(auth, headers, "empty-roster", 3);
+		const org = await auth.api.createOrganization({
+			body: { name: "empty-roster", slug: "empty-roster" },
+			headers,
+		});
+		if (!org) throw new Error("organization not created");
+		await seedMembers(await auth.$context, org.id, "empty-roster", 3);
 
 		const full = await auth.api.getFullOrganization({
 			query: { organizationId: org.id, membersLimit: 0 },
@@ -122,7 +144,12 @@ describe("getFullOrganization member roster", () => {
 			plugins: [organization({ membershipLimit: 2 })],
 		});
 		const { headers } = await signInWithTestUser();
-		const org = await seedMembers(auth, headers, "wider-than-cap", 3);
+		const org = await auth.api.createOrganization({
+			body: { name: "wider-than-cap", slug: "wider-than-cap" },
+			headers,
+		});
+		if (!org) throw new Error("organization not created");
+		await seedMembers(await auth.$context, org.id, "wider-than-cap", 3);
 
 		const full = await auth.api.getFullOrganization({
 			query: { organizationId: org.id, membersLimit: 4 },
