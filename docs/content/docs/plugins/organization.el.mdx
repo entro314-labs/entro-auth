@@ -1507,6 +1507,33 @@ const canCreateProjectAndCreateSale =
   });
 ```
 
+**Έλεγχος δικαιώματος μέλους (checkMemberPermission)**:
+
+Στον διακομιστή μπορείτε να ελέγξετε τα δικαιώματα ενός μέλους χωρίς τη συνεδρία του, για παράδειγμα όταν χειρίζεστε ένα API key ή μια εργασία στο παρασκήνιο. Το `checkMemberPermission` χρησιμοποιεί τους ρόλους που έχει ο χρήστης στον οργανισμό τη στιγμή της κλήσης, μαζί με τους δυναμικούς ρόλους, και επιστρέφει `success: false` αν ο χρήστης δεν είναι μέλος. Η συνάρτηση αυτή καλείται μόνο από τον διακομιστή.
+
+<APIMethod path="/organization/check-member-permission" method="POST" isServerOnly>
+  ```ts
+  type checkMemberPermission = {
+      /**
+       * The ID of the user whose permissions to check.
+       */
+      userId: string = "user-id"
+      /**
+       * The ID of the organization the user is a member of.
+       */
+      organizationId: string = "org-id"
+      /**
+       * The permissions to check. The member must have all of them.
+       */
+      permissions: Record<string, string[]> = { project: ["create"] }
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Το `checkMemberPermission` απαντά για όποιο `userId` του δώσετε. Πάρτε το από δεδομένα που εμπιστεύεστε, όπως τον κάτοχο ενός επαληθευμένου API key, όχι από το σώμα ενός αιτήματος.
+</Callout>
+
 **Έλεγχος δικαιώματος ρόλου (checkRolePermission)**:
 
 Αφού ορίσετε τους ρόλους και τα δικαιώματα, μπορείτε να χρησιμοποιήσετε τη συνάρτηση `checkRolePermission` του client, ώστε να μη χρειάζεται να ελέγχετε τα δικαιώματα μέσω του διακομιστή.

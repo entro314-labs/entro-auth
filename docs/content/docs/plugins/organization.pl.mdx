@@ -1507,6 +1507,33 @@ const canCreateProjectAndCreateSale =
   });
 ```
 
+**Sprawdzanie uprawnień członka (Check Member Permission)**:
+
+Na serwerze możesz sprawdzić uprawnienia członka bez jego sesji, na przykład przy obsłudze klucza API lub zadania w tle. `checkMemberPermission` używa ról, które użytkownik ma w organizacji w chwili wywołania, łącznie z rolami dynamicznymi, i zwraca `success: false`, jeśli użytkownik nie jest członkiem. Tę funkcję można wywołać tylko na serwerze.
+
+<APIMethod path="/organization/check-member-permission" method="POST" isServerOnly>
+  ```ts
+  type checkMemberPermission = {
+      /**
+       * The ID of the user whose permissions to check.
+       */
+      userId: string = "user-id"
+      /**
+       * The ID of the organization the user is a member of.
+       */
+      organizationId: string = "org-id"
+      /**
+       * The permissions to check. The member must have all of them.
+       */
+      permissions: Record<string, string[]> = { project: ["create"] }
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  `checkMemberPermission` odpowiada dla dowolnego `userId`, który mu przekażesz. Bierz go z danych, którym ufasz, na przykład z właściciela zweryfikowanego klucza API, a nie z treści żądania.
+</Callout>
+
 **Sprawdzanie uprawnień roli (Check Role Permission)**:
 
 Gdy masz już zdefiniowane role i uprawnienia, możesz uniknąć sprawdzania uprawnień na serwerze, używając funkcji `checkRolePermission` udostępnianej przez klienta.

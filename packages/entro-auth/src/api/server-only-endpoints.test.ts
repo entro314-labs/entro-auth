@@ -25,6 +25,7 @@ const SERVER_ONLY_ENDPOINTS = [
 	"countUsers",
 	"findOrCreateUser",
 	"addMember",
+	"checkMemberPermission",
 	"viewBackupCodes",
 	"verifyTwoFactorCode",
 	"generateTOTP",
@@ -140,6 +141,30 @@ describe("server-only endpoints", async () => {
 			}),
 		);
 		expect(removeMember.status).toBe(401);
+	});
+
+	it("does not route POST /organization/check-member-permission", async () => {
+		const checkMemberPermission = await auth.handler(
+			new Request(`${BASE}/organization/check-member-permission`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					userId: "victim-user-id",
+					organizationId: "victim-org-id",
+					permissions: { organization: ["delete"] },
+				}),
+			}),
+		);
+		expect(checkMemberPermission.status).toBe(404);
+
+		const hasPermission = await auth.handler(
+			new Request(`${BASE}/organization/has-permission`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ permissions: { organization: ["delete"] } }),
+			}),
+		);
+		expect(hasPermission.status).toBe(401);
 	});
 
 	it("does not route POST /two-factor/view-backup-codes", async () => {
