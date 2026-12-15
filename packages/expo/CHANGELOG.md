@@ -1,5 +1,12 @@
 # @better-auth/expo
 
+## 1.10.2
+
+### Patch Changes
+
+- 8e99a52: The plugins' types are back: in 1.10.1 the published declarations typed `bearer`, `jwt`, `emailOTP`, `twoFactor`, `admin` and the other plugins as the bare `EntroAuthPlugin`, so `auth.api` lost their endpoints and applications failed to type-check. The code is unchanged; upgrade from 1.10.1 to 1.10.2.
+- @entro-auth/fetch@1.10.2
+
 ## 1.10.1
 
 ### Patch Changes

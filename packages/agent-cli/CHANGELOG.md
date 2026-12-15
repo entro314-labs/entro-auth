@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-agent-cli
 
+## 1.10.2
+
+### Patch Changes
+
+- @entro-auth/agent@1.10.2
+
 ## 1.10.1
 
 ### Patch Changes

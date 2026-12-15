@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/ciba",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "Client-Initiated Backchannel Authentication (CIBA) plugin for Entro Auth",
   "keywords": [
     "agent",

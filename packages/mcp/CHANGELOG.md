@@ -1,5 +1,12 @@
 # @better-auth/mcp
 
+## 1.10.2
+
+### Patch Changes
+
+- Updated dependencies [8e99a52]
+  - @entro-auth/oauth-provider@1.10.2
+
 ## 1.10.1
 
 ### Patch Changes

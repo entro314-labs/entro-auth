@@ -2,6 +2,35 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.2
+
+### Patch Changes
+
+- 8e99a52: The plugins' types are back: in 1.10.1 the published declarations typed `bearer`, `jwt`, `emailOTP`, `twoFactor`, `admin` and the other plugins as the bare `EntroAuthPlugin`, so `auth.api` lost their endpoints and applications failed to type-check. The code is unchanged; upgrade from 1.10.1 to 1.10.2.
+
+  Packages: `agent-auth`, `ciba`, `cimd`, `entro-auth`, `expo`, `i18n`, `oauth-provider`
+
+- @entro-auth/agent@1.10.2
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.2
+
+  Packages: `call`, `expo`
+
+- @entro-auth/drizzle-adapter@1.10.2
+
+  Packages: `capydb`
+
+- @entro-auth/call@1.10.2
+  - @entro-auth/core@1.10.2
+  - @entro-auth/drizzle-adapter@1.10.2
+  - @entro-auth/fetch@1.10.2
+  - @entro-auth/kysely-adapter@1.10.2
+  - @entro-auth/memory-adapter@1.10.2
+
+  Packages: `entro-auth`
+
 ## 1.10.1
 
 ### Patch Changes
