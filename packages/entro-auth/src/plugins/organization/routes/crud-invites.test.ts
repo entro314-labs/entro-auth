@@ -1982,11 +1982,15 @@ describe("membership limits on invitation acceptance", async () => {
 	});
 
 	it("selects the team of an invitation that repeats one team ID", async () => {
-		const { auth, ctx, ownerHeaders, orgId, invite, inviteeHeaders } =
-			await setup({ teams: { enabled: true } });
-		const team = await auth.api.createTeam({
-			body: { name: "Only team", organizationId: orgId },
-			headers: ownerHeaders,
+		const { auth, ctx, orgId, invite, inviteeHeaders } = await setup({
+			teams: { enabled: true },
+		});
+		const team = await ctx.adapter.create<
+			{ name: string; organizationId: string; createdAt: Date },
+			{ id: string }
+		>({
+			model: "team",
+			data: { name: "Only team", organizationId: orgId, createdAt: new Date() },
 		});
 		await ctx.adapter.update({
 			model: "invitation",
