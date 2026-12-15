@@ -2175,3 +2175,47 @@ describe("passkeys as a second step only", () => {
 		expect(registered.body.code).toBe("SIGN_IN_DISABLED");
 	});
 });
+
+// A removal the database neither confirmed nor refused leaves the passkey
+// announced in the account's claim; until a retry removes it, it must not
+// sign anyone in.
+describe("a passkey whose removal is still pending", () => {
+	async function marked() {
+		const instance = await setup({
+			passkey: { secondFactor: true },
+			sendOTP: true,
+		});
+		const { user, addPasskey, ctx } = instance;
+		const key = await addPasskey(user.id, "ada-key");
+		await addPasskey(user.id, "ada-second-key");
+		await ctx.adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorClaim: `0:gone:passkey:${key.id}` },
+		});
+		return instance;
+	}
+
+	it("does not sign in with it", async () => {
+		const { signInByPasskey, signedInAs, testUser } = await marked();
+
+		const refused = await signInByPasskey("ada-key", true);
+		expect(refused.status).not.toBe(200);
+		expect(await signedInAs(refused.headers)).toBeUndefined();
+
+		const other = await signInByPasskey("ada-second-key", true);
+		expect(other.status).toBe(200);
+		expect(await signedInAs(other.headers)).toBe(testUser.email);
+	});
+
+	it("does not answer the second step with it", async () => {
+		const { requireSecondStep, password, answer } = await marked();
+		await requireSecondStep();
+
+		const pending = await password();
+		expect((await answer(pending.headers, "ada-key")).status).not.toBe(200);
+
+		const again = await password();
+		expect((await answer(again.headers, "ada-second-key")).status).toBe(200);
+	});
+});

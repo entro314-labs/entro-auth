@@ -10,6 +10,7 @@ import type {
 } from "entro-auth/plugins/two-factor";
 import {
 	BACKUP_CODES_ONLY,
+	passkeyBeingRemoved,
 	withTwoFactorClaim,
 } from "entro-auth/plugins/two-factor";
 import type { User } from "entro-auth/types";
@@ -200,4 +201,24 @@ export async function assertPasskeyAloneIsEnough(
 		"UNAUTHORIZED",
 		PASSKEY_ERROR_CODES.USER_VERIFICATION_REQUIRED,
 	);
+}
+
+/**
+ * Whether the passkey's removal is announced and not known to be done. Such a
+ * passkey may still be in the database, and must not sign in or answer a
+ * second step until a retry of its removal goes through.
+ */
+export async function isPasskeyBeingRemoved(
+	ctx: GenericEndpointContext,
+	passkey: { id: string; userId: string },
+): Promise<boolean> {
+	// Removals are announced in the two-factor plugin's claim only.
+	if (!ctx.context.getPlugin("two-factor")) return false;
+	const user = await ctx.context.adapter.findOne<{
+		twoFactorClaim?: string | null;
+	}>({
+		model: "user",
+		where: [{ field: "id", value: passkey.userId }],
+	});
+	return passkeyBeingRemoved(user?.twoFactorClaim) === passkey.id;
 }

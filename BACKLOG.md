@@ -577,6 +577,7 @@ If the database refuses or never answers a passkey delete, for example because a
 
 - Where: the announcement in the account's claim (`packages/entro-auth/src/plugins/two-factor/claim.ts`, `removing` / `removingPasskey` / `removedPasskey`) and the delete guard (`packages/passkey/src/second-factor-guard.ts`, `PASSKEY_REMOVAL_PENDING`).
 - What it would take: a way to tell the two cases apart, such as a delete the database can be asked about afterwards, or adapters that run the claim and the delete in one transaction. Short of that, the options are a second announcement slot, so other passkeys can still be removed, and refusing sign-in with a marked passkey.
+- Narrowed 2026-12-15 (owner's choice): a marked passkey no longer signs in or answers a second step (`isPasskeyBeingRemoved`, passkey plugin); retrying its removal clears it. Still open: other passkeys of the account cannot be removed until it is.
 - Added 2026-11-24.
 - Narrowed 2026-11-29: where the adapter runs transactions the delete gets one of its own. A statement the database refuses inside it is rolled back, so it is known not to be on its way: the announcement is withdrawn and the answer is 409 `PASSKEY_NOT_REMOVED`. What is left is a database without transactions, and a commit whose outcome is not known. The claim itself cannot share the transaction: other requests have to see it the moment it is taken.
 

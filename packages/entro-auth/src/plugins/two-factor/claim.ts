@@ -13,6 +13,22 @@ const WRITE_MARGIN_SECONDS = 10;
 /** What a removal of a passkey is announced as, before the passkey's id. */
 const PASSKEY = "passkey:";
 
+/**
+ * The passkey an account's claim announces as being removed, or `null`.
+ *
+ * A removal stays announced until its delete is known to have gone through,
+ * so a passkey named here may still be in the database; it must not sign in
+ * or answer a second step until a retry removes it.
+ */
+export function passkeyBeingRemoved(
+	claim: string | null | undefined,
+): string | null {
+	const announced = claim?.split(":").slice(2).join(":");
+	return announced?.startsWith(PASSKEY)
+		? announced.slice(PASSKEY.length)
+		: null;
+}
+
 type Claimed = { twoFactorClaim?: string | null };
 
 /** What a change does through the claim it holds. */

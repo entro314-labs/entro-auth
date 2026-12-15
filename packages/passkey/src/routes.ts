@@ -37,6 +37,7 @@ import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
 	assertPasskeyAloneIsEnough,
 	deletePasskeyUnlessOnlySecondFactor,
+	isPasskeyBeingRemoved,
 } from "./second-factor-guard";
 import type {
 	Passkey,
@@ -1040,7 +1041,8 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 					},
 				],
 			});
-			if (!passkey) {
+			// A passkey on its way out counts as gone.
+			if (!passkey || (await isPasskeyBeingRemoved(ctx, passkey))) {
 				throw APIError.from(
 					"UNAUTHORIZED",
 					PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND,

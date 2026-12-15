@@ -56,7 +56,7 @@ import {
 } from "./verify-two-factor";
 
 export type { TwoFactorClaim } from "./claim";
-export { withTwoFactorClaim } from "./claim";
+export { passkeyBeingRemoved, withTwoFactorClaim } from "./claim";
 export { renewSessionAfterChange } from "./utils";
 export {
 	BACKUP_CODES_ONLY,

@@ -33,6 +33,7 @@ import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
 import { expectedOriginUnavailable, resolveExtensions } from "./routes";
+import { isPasskeyBeingRemoved } from "./second-factor-guard";
 import type { Passkey } from "./types";
 import { getExpectedOrigins, getRpID } from "./utils";
 
@@ -193,8 +194,10 @@ async function checkAssertion(
 			{ field: "userId", value: userId },
 		],
 	});
-	// Someone else's key proves who they are, not who is signing in here.
+	// Someone else's key proves who they are, not who is signing in here, and
+	// one whose removal is pending proves nothing.
 	if (!passkey || passkey.userId !== userId) return null;
+	if (await isPasskeyBeingRemoved(ctx, passkey)) return null;
 
 	const verification = await verifyAuthenticationResponse({
 		response,
