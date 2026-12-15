@@ -672,10 +672,25 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 			membersLimit?: number | undefined;
 		}) => {
 			const adapter = await getCurrentAdapter(baseAdapter);
+			// `membersLimit` defaults to a numeric `membershipLimit`, read as
+			// `listMembers` reads it (`|| 100`). A function limit is per user and
+			// applies when members are added, so the read keeps the adapter's page
+			// size. A limit of 0 or less asks for no members and is never handed
+			// to the adapter: MongoDB ignores a `$limit` that is not positive.
+			const explicitLimit = Number.isFinite(membersLimit)
+				? membersLimit
+				: undefined;
+			const memberReadLimit =
+				explicitLimit !== undefined
+					? explicitLimit
+					: typeof options?.membershipLimit === "function"
+						? undefined
+						: options?.membershipLimit || 100;
+			const skipMembers = memberReadLimit !== undefined && memberReadLimit <= 0;
 			const result = await adapter.findOne<
 				InferOrganization<O, false> & {
 					invitation: InferInvitation<O>[];
-					member: InferMember<O>[];
+					member: InferMember<O>[] | undefined;
 					team: InferTeam<O>[] | undefined;
 				}
 			>({
@@ -683,7 +698,14 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 				where: [{ field: isSlug ? "slug" : "id", value: organizationId }],
 				join: {
 					invitation: true,
-					member: membersLimit ? { limit: membersLimit } : true,
+					...(skipMembers
+						? {}
+						: {
+								member:
+									memberReadLimit !== undefined
+										? { limit: memberReadLimit }
+										: true,
+							}),
 					...(includeTeams ? { team: true } : {}),
 				},
 			});
@@ -693,22 +715,25 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 
 			const {
 				invitation: invitations,
-				member: members,
+				member: loadedMembers,
 				team: teams,
 				...org
 			} = result;
-			const userIds = members.map((member) => member.userId);
-			const users =
-				userIds.length > 0
-					? await adapter.findMany<User>({
-							model: "user",
-							where: [{ field: "id", value: userIds, operator: "in" }],
-							limit:
-								(typeof options?.membershipLimit === "number"
-									? options.membershipLimit
-									: 100) || 100,
-						})
-					: [];
+			const members = skipMembers ? [] : (loadedMembers ?? []);
+			// One lookup per 100 members, each asking for as many rows as it
+			// names, so every member loaded finds its user whatever the limit.
+			const userIds = [...new Set(members.map((member) => member.userId))];
+			const users: User[] = [];
+			for (let i = 0; i < userIds.length; i += 100) {
+				const ids = userIds.slice(i, i + 100);
+				users.push(
+					...(await adapter.findMany<User>({
+						model: "user",
+						where: [{ field: "id", value: ids, operator: "in" }],
+						limit: ids.length,
+					})),
+				);
+			}
 
 			const userMap = new Map(users.map((user) => [user.id, user]));
 			const membersWithUsers = members.map((member) => {

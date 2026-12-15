@@ -770,7 +770,8 @@ By default, if you don't pass any properties, it will use the active organizatio
        */
       organizationSlug?: string = "org-slug"
       /**
-       * The limit of members to get. By default, it uses the membershipLimit option which defaults to 100.
+       * The limit of members to get. By default, it uses the membershipLimit option which defaults to 100;
+       * with a function membershipLimit, the database adapter's page size. `0` returns no members.
        */
       membersLimit?: number = 100
   }
