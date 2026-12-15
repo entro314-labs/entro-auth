@@ -108,7 +108,8 @@ function getOpenApiTypeFromZodType(zodType: z.ZodType<unknown>) {
 }
 
 export type FieldSchema = {
-	type: DBFieldType | "array";
+	/** Omitted for `json` fields, which accept any JSON value. */
+	type?: DBFieldType | "array" | undefined;
 	/** Element schema for `type: "array"` (JSON Schema / OpenAPI array shape). */
 	items?: { type: string };
 	default?: DBFieldAttributeConfig["defaultValue"] | undefined;
@@ -131,12 +132,16 @@ function getFieldSchema(field: DBFieldAttribute) {
 		typeof field.type === "string"
 			? /^(string|number)\[\]$/.exec(field.type)
 			: null;
+	// `json` is not a type keyword either: it accepts any JSON value, so it gets
+	// an empty schema, as request bodies do (`dbFieldToRequestBodyProperty`).
 	const schema: FieldSchema = arrayMatch
 		? { type: "array", items: { type: arrayMatch[1]! } }
-		: {
-				type: field.type === "date" ? "string" : field.type,
-				...(field.type === "date" && { format: "date-time" }),
-			};
+		: field.type === "json"
+			? {}
+			: {
+					type: field.type === "date" ? "string" : field.type,
+					...(field.type === "date" && { format: "date-time" }),
+				};
 
 	if (field.defaultValue !== undefined) {
 		if (typeof field.defaultValue !== "function") {

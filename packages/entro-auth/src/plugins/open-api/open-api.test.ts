@@ -7,7 +7,7 @@ import { emailOTP } from "../email-otp";
 import { phoneNumber } from "../phone-number";
 import { username } from "../username";
 import { openAPI } from ".";
-import type { OpenAPISchema, Path } from "./generator";
+import type { OpenAPIModelSchema, OpenAPISchema, Path } from "./generator";
 
 type PostRequestBody = NonNullable<NonNullable<Path["post"]>["requestBody"]>;
 
@@ -468,6 +468,35 @@ describe("open-api", async () => {
 			"application/json"
 		].schema;
 		expect(getSchemaProperty(updateUserSchema, "metadata")).toEqual({});
+	});
+
+	/**
+	 * @see https://spec.openapis.org/oas/v3.1.0#data-types
+	 */
+	it("should allow every JSON value in model schemas for json fields", async () => {
+		const { auth } = await getTestInstance(
+			{
+				plugins: [openAPI()],
+				user: {
+					additionalFields: {
+						metadata: {
+							type: "json",
+							required: false,
+						},
+					},
+				},
+			},
+			{ disableTestUser: true },
+		);
+		const schema = await auth.api.generateOpenAPISchema();
+		const schemas = schema.components.schemas as Record<
+			string,
+			OpenAPIModelSchema
+		>;
+
+		// `json` is not an OpenAPI type keyword; an empty schema accepts any value.
+		expect(schemas["User"]!.properties.metadata).toEqual({});
+		expect(schemas["User"]!.required).not.toContain("metadata");
 	});
 
 	it("should include additionalFields on sign-up and update-user request bodies", async () => {
