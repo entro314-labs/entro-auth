@@ -128,6 +128,7 @@ export const github = (options: GithubOptions) => {
 				method: "POST",
 				body: body,
 				headers: requestHeaders,
+				timeout: options.timeout,
 			});
 
 			if (error) {
@@ -148,6 +149,7 @@ export const github = (options: GithubOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientKey: options.clientKey,
 							clientSecret: options.clientSecret,

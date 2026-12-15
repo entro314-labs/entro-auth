@@ -253,6 +253,7 @@ interface GenericOAuthConfig {
   pkce?: boolean;
   accessType?: string;
   accessTokenExpiresIn?: number;
+  timeout?: number;
   getToken?: (data: {
     code: string;
     redirectURI: string;
@@ -366,6 +367,8 @@ Hook działa też dla [pushed authorization requests](#pushed-authorization-requ
 **accessType**: (Opcjonalne) Typ dostępu dla żądania autoryzacji. Użyj `"offline"`, aby poprosić o refresh token.
 
 **accessTokenExpiresIn**: (Opcjonalne) Zapasowy czas życia tokenu dostępu w sekundach, używany tylko wtedy, gdy odpowiedź tokenowa dostawcy nie zawiera `expires_in`. Bez znanego czasu wygaśnięcia `getAccessToken` nie wie, że token wygasł, i nigdy go nie odświeża. Ustaw tę wartość na czas życia tokenu, aby wygaśnięcie było śledzone, a token odświeżany w razie potrzeby. Nie ustawiaj jej, jeśli dostawca zwraca `expires_in`.
+
+**timeout**: (Opcjonalne) Jak długo, w milisekundach, serwer czeka na dostawcę przy wymianie kodu, odświeżaniu tokenu i pushed authorization request. Domyślnie `10000` (10 sekund); jeśli dostawca nie skończy odpowiadać w tym czasie, logowanie lub odświeżenie się nie powiedzie. Zwiększ tę wartość dla wolniejszego dostawcy albo ustaw `0`, aby nie było limitu.
 
 **getToken**: (Opcjonalne) Własna funkcja wymieniająca kod autoryzacji na tokeny. Jeśli ją podasz, zostanie użyta zamiast domyślnej logiki wymiany tokenów. Przydaje się w przypadku dostawców z niestandardowymi endpointami tokenów, które używają żądań GET lub własnych parametrów.
 

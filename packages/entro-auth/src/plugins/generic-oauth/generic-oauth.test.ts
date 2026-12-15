@@ -1630,6 +1630,57 @@ describe("oauth2", async () => {
 		}
 	});
 
+	it("should stop a stalled code exchange at the provider's timeout", async () => {
+		// Accepts the connection and never answers.
+		const stalled = createServer(() => {});
+		await new Promise<void>((resolve) =>
+			stalled.listen(0, "127.0.0.1", () => resolve()),
+		);
+		const stalledPort = (stalled.address() as AddressInfo).port;
+		try {
+			const { customFetchImpl } = await getTestInstance({
+				plugins: [
+					genericOAuth({
+						config: [
+							{
+								providerId: "stalled-token",
+								authorizationUrl: `http://localhost:${port}/authorize`,
+								tokenUrl: `http://127.0.0.1:${stalledPort}/token`,
+								clientId,
+								clientSecret,
+								pkce: true,
+								timeout: 50,
+							},
+						],
+					}),
+				],
+			});
+			const authClient = createAuthClient({
+				baseURL: "http://localhost:3000",
+				fetchOptions: { customFetchImpl },
+			});
+			const headers = new Headers();
+			const signIn = await authClient.signIn.social({
+				provider: "stalled-token",
+				callbackURL: "http://localhost:3000/dashboard",
+				fetchOptions: { onSuccess: cookieSetter(headers) },
+			});
+
+			const started = Date.now();
+			const flow = await simulateOAuthFlow(
+				signIn.data?.url || "",
+				headers,
+				customFetchImpl,
+			);
+			// The 50 ms deadline ends the exchange, not the 10 s default.
+			expect(Date.now() - started).toBeLessThan(3_000);
+			expect(flow.callbackURL).toContain("error=");
+		} finally {
+			stalled.closeAllConnections();
+			await new Promise<void>((resolve) => stalled.close(() => resolve()));
+		}
+	});
+
 	it("should delete oauth user with verification flow without password", async () => {
 		issueIdTokenFor("oauth2");
 		let token = "";

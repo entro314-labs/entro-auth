@@ -94,6 +94,7 @@ export const line = (options: LineOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientSecret: options.clientSecret,
 						},
@@ -115,6 +116,7 @@ export const line = (options: LineOptions) => {
 								"content-type": "application/x-www-form-urlencoded",
 							},
 							body,
+							timeout: options.timeout,
 						},
 					);
 				if (error || !data) {

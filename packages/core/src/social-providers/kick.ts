@@ -72,6 +72,7 @@ export const kick = (options: KickOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientSecret: options.clientSecret,
 						},

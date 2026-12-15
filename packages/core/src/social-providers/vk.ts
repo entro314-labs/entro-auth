@@ -77,6 +77,7 @@ export const vk = (options: VkOption) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientKey: options.clientKey,
 							clientSecret: options.clientSecret,

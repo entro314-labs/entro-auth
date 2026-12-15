@@ -120,6 +120,7 @@ export const wechat = (options: WeChatOptions) => {
 					"https://api.weixin.qq.com/sns/oauth2/access_token",
 				{
 					method: "GET",
+					timeout: options.timeout,
 					query: {
 						appid: options.clientId,
 						secret: options.clientSecret,
@@ -166,6 +167,7 @@ export const wechat = (options: WeChatOptions) => {
 							"https://api.weixin.qq.com/sns/oauth2/refresh_token",
 						{
 							method: "GET",
+							timeout: options.timeout,
 							query: {
 								appid: options.clientId,
 								grant_type: "refresh_token",

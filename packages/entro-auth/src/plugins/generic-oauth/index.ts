@@ -672,6 +672,7 @@ export const genericOAuth = <const ID extends string>(
 							options: {
 								clientId: c.clientId,
 								clientSecret: c.clientSecret,
+								timeout: c.timeout,
 							},
 							tokenEndpoint: tokenUrl,
 							issuer,
@@ -712,6 +713,7 @@ export const genericOAuth = <const ID extends string>(
 							clientId: c.clientId,
 							clientSecret: c.clientSecret,
 							redirectURI: c.redirectURI,
+							timeout: c.timeout,
 						},
 						tokenEndpoint: tokenUrl,
 						issuer,
@@ -768,6 +770,7 @@ export const genericOAuth = <const ID extends string>(
 						options: {
 							clientId: c.clientId,
 							clientSecret: c.clientSecret,
+							timeout: c.timeout,
 						},
 						authentication: c.authentication,
 						tokenEndpointAuth,

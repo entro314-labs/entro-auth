@@ -158,6 +158,7 @@ export const discord = (options: DiscordOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientKey: options.clientKey,
 							clientSecret: options.clientSecret,

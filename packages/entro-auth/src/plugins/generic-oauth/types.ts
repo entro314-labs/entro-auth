@@ -218,6 +218,13 @@ export interface GenericOAuthConfig<ID extends string = string> {
 	 */
 	accessTokenExpiresIn?: number | undefined;
 	/**
+	 * Deadline in milliseconds for the code exchange, token refresh and pushed
+	 * authorization request to this provider. `0` sets none.
+	 *
+	 * @default 10000
+	 */
+	timeout?: number | undefined;
+	/**
 	 * Custom function to exchange authorization code for tokens.
 	 * If provided, this function will be used instead of the default token exchange logic.
 	 * This is useful for providers with non-standard token endpoints.

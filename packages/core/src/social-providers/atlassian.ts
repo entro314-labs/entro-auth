@@ -89,6 +89,7 @@ export const atlassian = (options: AtlassianOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientSecret: options.clientSecret,
 						},

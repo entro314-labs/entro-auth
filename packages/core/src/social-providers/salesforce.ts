@@ -116,6 +116,7 @@ export const salesforce = (options: SalesforceOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientSecret: options.clientSecret,
 						},

@@ -31,6 +31,7 @@ export const reddit = (options: RedditOptions) => {
 	const tokenRequestOptions = {
 		clientId: options.clientId,
 		clientSecret: options.clientSecret,
+		timeout: options.timeout,
 	};
 	const tokenEndpointAuth = {
 		method: "client_secret_basic",

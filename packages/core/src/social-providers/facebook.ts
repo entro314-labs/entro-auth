@@ -91,6 +91,7 @@ async function verifyFacebookAccessToken(
 			input_token: accessToken,
 			access_token: appAccessToken,
 		},
+		timeout: options.timeout,
 	});
 	if (error || !data?.data) {
 		return null;
@@ -188,6 +189,7 @@ export const facebook = (options: FacebookOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientKey: options.clientKey,
 							clientSecret: options.clientSecret,

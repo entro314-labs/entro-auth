@@ -356,6 +356,7 @@ export const microsoft = (options: MicrosoftOptions) => {
 					return refreshAccessToken({
 						refreshToken,
 						options: {
+							timeout: options.timeout,
 							clientId: options.clientId,
 							clientSecret: options.clientSecret,
 						},
