@@ -50,12 +50,12 @@
     "...",
     "---Third-party (Better Auth)---",
     "polar",
-    "autumn",
-    "dodopayments",
-    "creem",
-    "chargebee",
-    "commet",
-    "dub",
-    "!index"
+    "!index",
+    "!autumn",
+    "!dodopayments",
+    "!creem",
+    "!chargebee",
+    "!commet",
+    "!dub"
   ]
 }
