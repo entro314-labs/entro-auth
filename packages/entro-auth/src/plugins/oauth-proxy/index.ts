@@ -5,6 +5,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
 import { accountSchema, userSchema } from "@entro-auth/core/db";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import { defu } from "defu";
 import * as z from "zod";
 import { originCheck } from "../../api";
@@ -450,6 +451,9 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 						const productionURL = opts?.productionURL;
 						const originalCallbackURL =
 							ctx.body?.callbackURL || ctx.context.baseURL;
+						const mountPath = ctx.context.baseURL
+							? stripTrailingSlash(new URL(ctx.context.baseURL).pathname)
+							: stripTrailingSlash(ctx.context.options.basePath || "/api/auth");
 
 						// Override baseURL to production so redirect_uri points to production
 						// This ensures OAuth provider callbacks go to the production server
@@ -459,13 +463,10 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 						}
 
 						// Construct proxy callback URL
-						const newCallbackURL = `${stripTrailingSlash(currentURL.origin)}${
-							ctx.context.options.basePath || "/api/auth"
-						}/callback/${providerId}/oauth-proxy?callbackURL=${encodeURIComponent(
-							originalCallbackURL,
-						)}`;
-
-						ctx.body.callbackURL = newCallbackURL;
+						ctx.body.callbackURL = appendQueryParams(
+							`${stripTrailingSlash(currentURL.origin)}${mountPath}/callback/${providerId}/oauth-proxy`,
+							new URLSearchParams({ callbackURL: originalCallbackURL }),
+						);
 					}),
 				},
 				{
