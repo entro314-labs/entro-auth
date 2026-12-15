@@ -2077,3 +2077,65 @@ describe("membership limits on invitation acceptance", async () => {
 		).toBe(team.id);
 	});
 });
+
+/**
+ * @see https://github.com/better-auth/better-auth/issues/13370
+ */
+describe("concurrent invitations for one address", () => {
+	it("keeps one pending invitation and sends one email", async () => {
+		const sendInvitationEmail = vi.fn(async () => {});
+		let arrived = 0;
+		let release!: () => void;
+		const bothChecked = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				organization({
+					sendInvitationEmail,
+					organizationHooks: {
+						// Runs after the duplicate check: both requests pass it
+						// before either inserts.
+						beforeCreateInvitation: async () => {
+							arrived++;
+							if (arrived === 2) release();
+							await bothChecked;
+						},
+					},
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const org = await auth.api.createOrganization({
+			body: { name: "Race", slug: "invite-race" },
+			headers,
+		});
+		const invite = () =>
+			auth.api.createInvitation({
+				body: {
+					organizationId: org!.id,
+					email: "twice@example.com",
+					role: "member",
+				},
+				headers,
+			});
+
+		const results = await Promise.allSettled([invite(), invite()]);
+
+		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+		const rejected = results.find((r) => r.status === "rejected");
+		expect(rejected?.status === "rejected" && rejected.reason).toMatchObject({
+			body: { code: "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION" },
+		});
+		const ctx = await auth.$context;
+		const pending = await ctx.adapter.findMany({
+			model: "invitation",
+			where: [
+				{ field: "email", value: "twice@example.com" },
+				{ field: "status", value: "pending" },
+			],
+		});
+		expect(pending).toHaveLength(1);
+		expect(sendInvitationEmail).toHaveBeenCalledOnce();
+	});
+});

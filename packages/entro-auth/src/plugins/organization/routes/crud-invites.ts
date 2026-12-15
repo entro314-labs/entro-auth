@@ -640,6 +640,47 @@ export const createInvitation = <O extends OrganizationOptions>(option: O) => {
 				user: session.user,
 			});
 
+			// Two requests for the same address can both pass the pending check
+			// above before either inserts. Each stamps its row once it is stored
+			// and keeps it only if no other live pending invitation was stored
+			// earlier. A row another request could not see yet was stored after
+			// that request's stamp, so its own stamp is later and it gives way.
+			await ctx.context.adapter.update({
+				model: "invitation",
+				where: [{ field: "id", value: invitation.id }],
+				update: { createdAt: new Date() },
+			});
+			const pendingForAddress = await adapter.findPendingInvitation({
+				email,
+				organizationId,
+			});
+			const settled = (row: { createdAt: Date | string }) =>
+				new Date(row.createdAt).getTime();
+			const first = pendingForAddress.reduce<
+				(typeof pendingForAddress)[number] | undefined
+			>(
+				(earliest, row) =>
+					!earliest ||
+					settled(row) < settled(earliest) ||
+					(settled(row) === settled(earliest) &&
+						String(row.id) < String(earliest.id))
+						? row
+						: earliest,
+				undefined,
+			);
+			if (first && String(first.id) !== String(invitation.id)) {
+				await ctx.context.adapter.delete({
+					model: "invitation",
+					where: [{ field: "id", value: invitation.id }],
+				});
+				// An invitation this request canceled to make room stays
+				// canceled: the earlier one replaced it.
+				throw APIError.from(
+					"BAD_REQUEST",
+					ORGANIZATION_ERROR_CODES.USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION,
+				);
+			}
+
 			const send = ctx.context.orgOptions.sendInvitationEmail;
 			if (send) {
 				await sendInvitationOrUndo(
