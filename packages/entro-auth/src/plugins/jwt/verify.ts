@@ -10,7 +10,9 @@ import type { JwtOptions } from "./types";
  * Verify a JWT token using the JWKS public keys.
  *
  * Returns the payload of a token that was checked and accepted, and `null`
- * for one that was checked and refused. When the keys cannot be read (the
+ * for one that was checked and refused. The expected issuer and audience come
+ * from `jwt.issuer` and `jwt.audience`, or else from the base URL resolved for
+ * the call; when either is still missing, every token is refused. When the keys cannot be read (the
  * database is away, a custom `getJwks` throws) it throws: nothing was checked,
  * and answering "not valid" would sign everybody out on an outage.
  */
@@ -19,6 +21,18 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 	options?: JwtOptions,
 ): Promise<(T & Required<Pick<JWTPayload, "sub" | "aud">>) | null> {
 	const ctx = getCurrentAuthEndpointContext();
+	const baseURLOrigin =
+		typeof ctx.context.options.baseURL === "string"
+			? ctx.context.options.baseURL
+			: undefined;
+	const issuer = options?.jwt?.issuer ?? baseURLOrigin;
+	const audience = options?.jwt?.audience ?? baseURLOrigin;
+	if (!issuer || !audience) {
+		ctx.context.logger.warn(
+			"[entro-auth] JWT verification requires both an issuer and an audience. Set `baseURL` or configure `jwt.issuer` and `jwt.audience`.",
+		);
+		return null;
+	}
 	let kid: unknown;
 	try {
 		const parts = token.split(".");
@@ -52,27 +66,14 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 		return null;
 	}
 
-	const baseURLOrigin =
-		typeof ctx.context.options.baseURL === "string"
-			? ctx.context.options.baseURL
-			: undefined;
-	const issuer = options?.jwt?.issuer ?? baseURLOrigin;
-	const audience = options?.jwt?.audience ?? baseURLOrigin;
 	try {
 		const publicKey = JSON.parse(key.publicKey);
 		const alg = getKeyAlg(key, options);
 		const cryptoKey = await importJWK(publicKey, alg);
 
-		if (!issuer || !audience) {
-			ctx.context.logger.warn(
-				"[entro-auth] The JWT plugin is verifying a JWT without checking its issuer or audience because no base URL was resolved for this call. Set `baseURL`, or `jwt.issuer` and `jwt.audience` in the JWT plugin options.",
-			);
-		}
 		const { payload } = await jwtVerify(token, cryptoKey, {
-			// jose checks an empty string as a value, so pass `undefined` to skip
-			// the checks the warning above describes.
-			issuer: issuer || undefined,
-			audience: audience || undefined,
+			issuer,
+			audience,
 			algorithms: [alg],
 		});
 

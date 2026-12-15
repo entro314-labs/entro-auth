@@ -719,11 +719,11 @@ jwt({
 
 ### Modyfikowanie wystawcy, odbiorcy, podmiotu lub czasu wygaśnięcia \[#modify-issuer-audience-subject-or-expiration-time]
 
-Jeśli nie podasz żadnych wartości, jako wystawca (issuer) i odbiorca (audience) używany jest `BASE_URL`. Czas wygaśnięcia jest ustawiany na 15 minut.
+Wystawca (issuer) i odbiorca (audience) domyślnie przyjmują bazowy URL ustalony dla danego wywołania. Czas wygaśnięcia jest ustawiany na 15 minut.
 
 Obie wartości są porównywane co do znaku, a `baseURL` jest używany dokładnie tak, jak go zapisano: `https://example.com` i `https://example.com/` to dwaj różni wystawcy. Dwa procesy, z których jeden dostał adres z ukośnikiem na końcu, a drugi bez, odrzucają nawzajem wszystkie swoje tokeny. Gdy token podpisany kluczami tego serwera zostaje odrzucony z powodu wystawcy lub odbiorcy, wtyczka zapisuje w logach ostrzeżenie z obiema wartościami.
 
-Bez skonfigurowanego `baseURL` bezpośrednie wywołania `auth.api` nie mają wystawcy ani odbiorcy do użycia, a wtyczka zapisuje w logach ostrzeżenie. Ustaw `baseURL` albo ustaw tutaj `issuer` i `audience`.
+Jeśli nie masz bazowego URL-a, ustaw tutaj zarówno `issuer`, jak i `audience`. Gdy brakuje którejkolwiek z oczekiwanych wartości, `auth.api.verifyJWT` zapisuje w logach ostrzeżenie i zwraca `{ payload: null }`, zanim wczyta klucze: token nigdy nie jest akceptowany bez obu sprawdzeń. `signJWT` nadal podpisuje token i ostrzega, gdy brakuje claimu. Przy dynamicznym `baseURL` przekaż `headers: request.headers` albo `request` do bezpośrednich wywołań `auth.api` lub skonfiguruj `baseURL.fallback`.
 
 ```ts title="auth.ts"
 jwt({

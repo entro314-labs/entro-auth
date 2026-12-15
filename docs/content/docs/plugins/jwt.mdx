@@ -719,11 +719,11 @@ jwt({
 
 ### Modify Issuer, Audience, Subject or Expiration time
 
-If none is given, the `BASE_URL` is used as the issuer and the audience is set to the `BASE_URL`. The expiration time is set to 15 minutes.
+The issuer and audience each default to the base URL resolved for the call. The expiration time is set to 15 minutes.
 
 Both are compared to the character, and `baseURL` is used exactly as written: `https://example.com` and `https://example.com/` are two issuers. Two processes given the address with and without the trailing slash refuse every token of each other. When a token signed with this server's keys is refused for its issuer or audience, the plugin logs a warning that names both values.
 
-Without a configured `baseURL`, direct `auth.api` calls have no issuer or audience to use, and the plugin logs a warning. Set `baseURL`, or set `issuer` and `audience` here.
+If you have no base URL, set both `issuer` and `audience` here. When either expected value is missing, `auth.api.verifyJWT` logs a warning and returns `{ payload: null }` before loading keys: a token is never accepted without both checks. `signJWT` still signs and warns when a claim is missing. With a dynamic `baseURL`, pass `headers: request.headers` or `request` to direct `auth.api` calls, or configure `baseURL.fallback`.
 
 ```ts title="auth.ts"
 jwt({
