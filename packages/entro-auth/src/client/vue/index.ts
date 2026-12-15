@@ -148,9 +148,7 @@ export function createAuthClient<Option extends EntroAuthClientOptions>(
 	const basePath = options?.basePath ?? "/api/auth"; // Preserve an empty root path.
 	const sessionCacheKey = `entro-auth:session:${baseURLKey}:${basePath}`;
 
-	const sessionPath = trimTrailingSlashes(
-		basePath.startsWith("/") ? basePath : `/${basePath}`,
-	);
+	const sessionPath = basePath.startsWith("/") ? basePath : `/${basePath}`;
 
 	/**
 	 * Stays relative without an explicit `baseURL` so the SSR session fetch
@@ -158,7 +156,7 @@ export function createAuthClient<Option extends EntroAuthClientOptions>(
 	 *
 	 * @see https://nuxt.com/docs/4.x/getting-started/data-fetching
 	 */
-	const sessionURL = `${options?.baseURL ? baseURL : sessionPath}/get-session`;
+	const sessionURL = `${trimTrailingSlashes(options?.baseURL ? baseURL : sessionPath)}/get-session`;
 
 	const resolvedHooks: Record<string, any> = {};
 	for (const [key, value] of Object.entries(pluginsAtoms)) {
