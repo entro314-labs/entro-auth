@@ -1787,3 +1787,220 @@ describe("an invitation sent in the background", async () => {
 		).toBe(1);
 	});
 });
+
+describe("membership limits on invitation acceptance", async () => {
+	const INVITEE_EMAIL = "limit-invitee@example.com";
+	const OTHER_EMAIL = "limit-other@example.com";
+	const PASSWORD = "test-password-123";
+
+	async function setup(
+		orgOptions: Omit<OrganizationOptions, "sendInvitationEmail"> = {},
+	) {
+		const hooks: { beforeAccept?: () => Promise<void> } = {};
+		const helpers = await getTestInstance(
+			{
+				databaseHooks: {
+					user: {
+						create: {
+							before: async (user) => ({
+								data: { ...user, emailVerified: true },
+							}),
+						},
+					},
+				},
+				plugins: [
+					organization({
+						...orgOptions,
+						async sendInvitationEmail() {},
+						organizationHooks: {
+							beforeAcceptInvitation: async () => {
+								await hooks.beforeAccept?.();
+							},
+						},
+					}),
+				],
+			},
+			{
+				clientOptions: {
+					plugins: [
+						organizationClient({
+							teams: { enabled: orgOptions.teams?.enabled === true },
+						}),
+					],
+				},
+			},
+		);
+		const { client, auth, signInWithTestUser, signInWithUser, cookieSetter } =
+			helpers;
+		const { headers: ownerHeaders } = await signInWithTestUser();
+		const org = await client.organization.create({
+			name: "Limited",
+			slug: "limited",
+			fetchOptions: {
+				headers: ownerHeaders,
+				onSuccess: cookieSetter(ownerHeaders),
+			},
+		});
+		const orgId = org.data!.id;
+		const invite = await auth.api.createInvitation({
+			body: { organizationId: orgId, email: INVITEE_EMAIL, role: "member" },
+			headers: ownerHeaders,
+		});
+		const invitee = await client.signUp.email({
+			email: INVITEE_EMAIL,
+			password: PASSWORD,
+			name: "Invitee",
+		});
+		const { headers: inviteeHeaders } = await signInWithUser(
+			INVITEE_EMAIL,
+			PASSWORD,
+		);
+		const ctx = await auth.$context;
+		const findInvitation = () =>
+			ctx.adapter.findOne<{ status: string }>({
+				model: "invitation",
+				where: [{ field: "id", value: invite.id }],
+			});
+		const membershipsOf = (userId: string) =>
+			ctx.adapter.findMany<{ id: string }>({
+				model: "member",
+				where: [
+					{ field: "userId", value: userId },
+					{ field: "organizationId", value: orgId },
+				],
+			});
+		return {
+			...helpers,
+			ctx,
+			hooks,
+			ownerHeaders,
+			orgId,
+			invite,
+			inviteeId: invitee.data!.user.id,
+			inviteeHeaders,
+			findInvitation,
+			membershipsOf,
+		};
+	}
+
+	it("refuses an acceptance when the membership limit is zero", async () => {
+		const {
+			auth,
+			invite,
+			inviteeId,
+			inviteeHeaders,
+			findInvitation,
+			membershipsOf,
+		} = await setup({ membershipLimit: 0 });
+
+		const accept = auth.api.acceptInvitation({
+			body: { invitationId: invite.id },
+			headers: inviteeHeaders,
+		});
+		await expect(accept).rejects.toMatchObject({
+			body: { code: "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED" },
+		});
+		expect((await findInvitation())?.status).toBe("pending");
+		expect(await membershipsOf(inviteeId)).toHaveLength(0);
+	});
+
+	it("refuses addMember when the membership limit is zero", async () => {
+		const { auth, orgId, inviteeId, membershipsOf } = await setup({
+			membershipLimit: 0,
+		});
+
+		const add = auth.api.addMember({
+			body: { userId: inviteeId, organizationId: orgId, role: "member" },
+		});
+		await expect(add).rejects.toMatchObject({
+			body: { code: "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED" },
+		});
+		expect(await membershipsOf(inviteeId)).toHaveLength(0);
+	});
+
+	it("refuses an acceptance when another member took the last place meanwhile", async () => {
+		const {
+			auth,
+			client,
+			hooks,
+			orgId,
+			invite,
+			inviteeId,
+			inviteeHeaders,
+			findInvitation,
+			membershipsOf,
+		} = await setup({ membershipLimit: 2 });
+		const other = await client.signUp.email({
+			email: OTHER_EMAIL,
+			password: PASSWORD,
+			name: "Other",
+		});
+		const otherId = other.data!.user.id;
+		// The owner and one free place: the other user takes it after the
+		// acceptance has counted the members.
+		hooks.beforeAccept = async () => {
+			await auth.api.addMember({
+				body: { userId: otherId, organizationId: orgId, role: "member" },
+			});
+		};
+
+		const accept = auth.api.acceptInvitation({
+			body: { invitationId: invite.id },
+			headers: inviteeHeaders,
+		});
+		await expect(accept).rejects.toMatchObject({
+			body: { code: "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED" },
+		});
+		expect((await findInvitation())?.status).toBe("pending");
+		expect(await membershipsOf(inviteeId)).toHaveLength(0);
+		expect(await membershipsOf(otherId)).toHaveLength(1);
+	});
+
+	it("refuses an acceptance from someone who is already a member", async () => {
+		const {
+			auth,
+			orgId,
+			invite,
+			inviteeId,
+			inviteeHeaders,
+			findInvitation,
+			membershipsOf,
+		} = await setup();
+		await auth.api.addMember({
+			body: { userId: inviteeId, organizationId: orgId, role: "member" },
+		});
+
+		const accept = auth.api.acceptInvitation({
+			body: { invitationId: invite.id },
+			headers: inviteeHeaders,
+		});
+		await expect(accept).rejects.toMatchObject({
+			body: { code: "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION" },
+		});
+		expect((await findInvitation())?.status).toBe("pending");
+		expect(await membershipsOf(inviteeId)).toHaveLength(1);
+	});
+
+	it("selects the team of an invitation that repeats one team ID", async () => {
+		const { auth, ctx, ownerHeaders, orgId, invite, inviteeHeaders } =
+			await setup({ teams: { enabled: true } });
+		const team = await auth.api.createTeam({
+			body: { name: "Only team", organizationId: orgId },
+			headers: ownerHeaders,
+		});
+		await ctx.adapter.update({
+			model: "invitation",
+			where: [{ field: "id", value: invite.id }],
+			update: { teamId: `${team.id},${team.id}` },
+		});
+
+		await auth.api.acceptInvitation({
+			body: { invitationId: invite.id },
+			headers: inviteeHeaders,
+		});
+		const session = await auth.api.getSession({ headers: inviteeHeaders });
+		expect(
+			(session?.session as { activeTeamId?: string | null }).activeTeamId,
+		).toBe(team.id);
+	});
+});

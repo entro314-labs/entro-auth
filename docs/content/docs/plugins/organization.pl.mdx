@@ -2660,7 +2660,7 @@ await client.organization.create({
 
 **confirmSoleOwnerDeletion**: `boolean` - wstrzymuje usunięcie konta, które jest jedynym posiadaczem roli twórcy w organizacji, dopóki osoba tego nie potwierdzi. Zobacz [Gdy jedyny właściciel usuwa swoje konto](#when-the-only-owner-deletes-their-account). Domyślnie: `false`.
 
-**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - maksymalna liczba członków dozwolona w organizacji. Domyślnie `100`. Możesz ustawić dowolną liczbę albo funkcję zwracającą limit.
+**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - maksymalna liczba członków dozwolona w organizacji. Domyślnie `100`. Możesz ustawić dowolną liczbę albo funkcję zwracającą limit. `0` nie pozwala nikomu więcej dołączyć, ani przez `addMember`, ani przez zaproszenie.
 
 **sendInvitationEmail**: `async (data) => Promise<void>` - funkcja wysyłająca użytkownikowi e-mail z zaproszeniem.
 

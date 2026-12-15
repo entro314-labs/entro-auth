@@ -2660,7 +2660,7 @@ await client.organization.create({
 
 **confirmSoleOwnerDeletion**: `boolean` - Hold the deletion of an account that is an organization's only holder of the creator role until the person acknowledges it. See [When the only owner deletes their account](#when-the-only-owner-deletes-their-account). Default: `false`.
 
-**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - The maximum number of members allowed in an organization. By default, it's `100`. You can set it to any number you want or a function that returns the limit number.
+**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - The maximum number of members allowed in an organization. By default, it's `100`. You can set it to any number you want or a function that returns the limit number. `0` lets no one else join, through `addMember` or an invitation.
 
 **sendInvitationEmail**: `async (data) => Promise<void>` - A function that sends an invitation email to the user.
 
