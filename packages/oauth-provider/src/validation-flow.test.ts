@@ -312,7 +312,7 @@ describe("resolveResourcePolicy — entity path", () => {
 			where: [{ field: "identifier", value: id }],
 			update: { allowedScopes: [] },
 		});
-		invalidateResourceCache(id);
+		invalidateResourceCache(opts, id);
 		const policy = await resolveResourcePolicy(fakeEndpointCtx(ctx), opts, {
 			resource: id,
 			clientId: "client-x",
