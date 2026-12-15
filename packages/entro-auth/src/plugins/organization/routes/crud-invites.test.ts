@@ -1981,6 +1981,75 @@ describe("membership limits on invitation acceptance", async () => {
 		expect(await membershipsOf(inviteeId)).toHaveLength(1);
 	});
 
+	it("keeps team rows it did not add when a failed acceptance is undone", async () => {
+		const {
+			auth,
+			client,
+			ctx,
+			hooks,
+			orgId,
+			invite,
+			inviteeId,
+			inviteeHeaders,
+			findInvitation,
+			membershipsOf,
+		} = await setup({ membershipLimit: 2, teams: { enabled: true } });
+		const createTeam = (name: string) =>
+			ctx.adapter.create<
+				{ name: string; organizationId: string; createdAt: Date },
+				{ id: string }
+			>({
+				model: "team",
+				data: { name, organizationId: orgId, createdAt: new Date() },
+			});
+		const earlierTeam = await createTeam("Earlier team");
+		const invitedTeam = await createTeam("Invited team");
+		// A team row the invitee had before this acceptance.
+		await ctx.adapter.create({
+			model: "teamMember",
+			data: {
+				teamId: earlierTeam.id,
+				userId: inviteeId,
+				createdAt: new Date(),
+			},
+		});
+		await ctx.adapter.update({
+			model: "invitation",
+			where: [{ field: "id", value: invite.id }],
+			update: { teamId: `${earlierTeam.id},${invitedTeam.id}` },
+		});
+		const other = await client.signUp.email({
+			email: OTHER_EMAIL,
+			password: PASSWORD,
+			name: "Other",
+		});
+		const otherId = other.data!.user.id;
+		// The other user takes the last place after the acceptance has counted,
+		// so it fails after the member and team rows were written.
+		hooks.beforeAccept = async () => {
+			await auth.api.addMember({
+				body: { userId: otherId, organizationId: orgId, role: "member" },
+			});
+		};
+
+		await expect(
+			auth.api.acceptInvitation({
+				body: { invitationId: invite.id },
+				headers: inviteeHeaders,
+			}),
+		).rejects.toMatchObject({
+			body: { code: "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED" },
+		});
+
+		const teamRows = await ctx.adapter.findMany<{ teamId: string }>({
+			model: "teamMember",
+			where: [{ field: "userId", value: inviteeId }],
+		});
+		expect(teamRows.map((row) => row.teamId)).toEqual([earlierTeam.id]);
+		expect(await membershipsOf(inviteeId)).toHaveLength(0);
+		expect((await findInvitation())?.status).toBe("pending");
+	});
+
 	it("selects the team of an invitation that repeats one team ID", async () => {
 		const { auth, ctx, orgId, invite, inviteeHeaders } = await setup({
 			teams: { enabled: true },

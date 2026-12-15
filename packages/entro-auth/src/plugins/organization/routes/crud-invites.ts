@@ -953,20 +953,20 @@ export const acceptInvitation = <O extends OrganizationOptions>(options: O) =>
 				// The membership work failed. Where the adapter rolled the transaction
 				// back these deletes find nothing; elsewhere they remove what this
 				// attempt wrote. Then release the claim so the invitee can retry.
+				// Only the member row and the team rows this attempt added:
+				// `deleteMember` would also drop team rows the user already had.
 				try {
 					if (createdMemberId) {
-						await adapter.deleteMember({
-							memberId: createdMemberId,
-							organizationId: acceptedI.organizationId,
+						await ctx.context.adapter.delete({
+							model: "member",
+							where: [{ field: "id", value: createdMemberId }],
+						});
+					}
+					for (const teamId of joinedTeamIds) {
+						await adapter.removeTeamMember({
+							teamId,
 							userId: session.user.id,
 						});
-					} else {
-						for (const teamId of joinedTeamIds) {
-							await adapter.removeTeamMember({
-								teamId,
-								userId: session.user.id,
-							});
-						}
 					}
 				} catch (cleanupError) {
 					ctx.context.logger.error(
