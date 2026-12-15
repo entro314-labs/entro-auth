@@ -860,7 +860,7 @@ authenticateCLI().catch((err) => {
 
 ## Kwestie bezpieczeństwa \[#security-considerations]
 
-1. **Limity weryfikacji i odpytywania**: `/device` jest ograniczony do 5 żądań w oknie równym skonfigurowanemu czasowi życia kodu urządzenia. Odpytywanie o token egzekwuje natomiast interwał każdego kodu: odpytanie, które nadejdzie wcześniej niż `interval` od ostatniego przyjętego odpytania, zwraca `slow_down`
+1. **Limity weryfikacji i odpytywania**: `/device`, `/device/approve` i `/device/deny` są ograniczone, każdy do 5 żądań z jednego adresu IP w oknie równym skonfigurowanemu czasowi życia kodu urządzenia. Każda ścieżka ma osobny licznik. Odpytywanie o token egzekwuje natomiast interwał każdego kodu: odpytanie, które nadejdzie wcześniej niż `interval` od ostatniego przyjętego odpytania, zwraca `slow_down`
 2. **Wygasanie kodów**: kody urządzenia i kody użytkownika wygasają po skonfigurowanym czasie (domyślnie 30 minut)
 3. **Walidacja klienta**: w środowisku produkcyjnym zawsze sprawdzaj identyfikatory klientów, aby zapobiec nieautoryzowanemu dostępowi
 4. **HTTPS i interfejs zatwierdzania**: w środowisku produkcyjnym przestrzegaj [wymagań RFC 8628 dotyczących TLS i interakcji z użytkownikiem](https://datatracker.ietf.org/doc/html/rfc8628#section-3.3), w tym jawnego zatwierdzania lub odrzucania oraz [wskazówek dotyczących posiadania urządzenia i zdalnego phishingu](https://datatracker.ietf.org/doc/html/rfc8628#section-5.4)

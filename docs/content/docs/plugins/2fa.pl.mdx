@@ -318,6 +318,12 @@ export default function UserCard({ password }: { password: string }){
 
 Gdy użytkownik wpisze kod 2FA, możesz go zweryfikować metodą `twoFactor.verifyTotp`. `Entro Auth` postępuje zgodnie ze standardową praktyką i akceptuje kody TOTP z jednego okresu przed bieżącym kodem i jednego po nim, dzięki czemu użytkownicy mogą się uwierzytelnić nawet przy niewielkim przesunięciu czasu po swojej stronie.
 
+Każdy kod przechodzi weryfikację tylko raz, jak wymaga [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238#section-5.2). Gdy kod zostanie przyjęty, ten sam kod kończy się błędem `INVALID_CODE` przy każdym kolejnym logowaniu, sprawdzeniu step-up, rejestracji lub wywołaniu `verifyTwoFactorCode`, nawet w jego oknie czasowym. Dotyczy to też żądania, które przyjmuje kod, a potem kończy się błędem z innego powodu. Użytkownik może wpisać następny kod z aplikacji uwierzytelniającej. Jeśli twoja aplikacja weryfikuje kod i potem znów potrzebuje wyniku, zachowaj pierwszy wynik zamiast weryfikować kod drugi raz.
+
+<Callout>
+  Gdy dwa żądania wysyłają ten sam kod w tej samej chwili, tylko jedno się powiedzie, jeśli wartości weryfikacyjne są przechowywane wyłącznie w pamięci pomocniczej albo w bazie danych z domyślną strategią id lub `"uuid"`. Gdy `advanced.database.generateId` ma wartość `"serial"`, `false` albo funkcję, ponownie użyty kod jest odrzucany, ale dwa żądania wysłane w tej samej chwili mogą się oba powieść.
+</Callout>
+
 <APIMethod path="/two-factor/verify-totp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
   ```ts
   type verifyTOTP = {

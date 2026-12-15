@@ -289,13 +289,13 @@ await auth.api.adminCreateOAuthClient({
 * Gdy trzeba powiadomić klienty zarejestrowane do [wylogowania front-channel](#front-channel-logout), przeglądarka dostaje zamiast tego stronę wylogowania front-channel. Ta strona następnie przekierowuje albo pokazuje komunikat o wylogowaniu.
 * `id_token_hint`, który nie przechodzi walidacji, dostaje jedną z tych odpowiedzi:
 
-  * Przy nawigacji w przeglądarce z bieżącą sesją użytkownik widzi stronę potwierdzenia, tak jak wtedy, gdy nie wysłano wskazówki. Jeśli żądanie niesie `client_id` i zarejestrowany `post_logout_redirect_uri`, przekierowanie następuje po potwierdzeniu przez użytkownika.
+  * Przy nawigacji w przeglądarce z bieżącą sesją użytkownik widzi stronę potwierdzenia, tak jak wtedy, gdy nie wysłano wskazówki. Po potwierdzeniu Entro Auth pokazuje swoją stronę wylogowania i nie przekierowuje, nawet gdy żądanie niesie `client_id` i zarejestrowany `post_logout_redirect_uri`.
   * W każdym innym przypadku endpoint zwraca 401 `invalid_token`, jako JSON albo, przy nawigacji w przeglądarce, jako stronę błędu. Nie przekierowuje.
-  * Gdy nie znaleziono klienta, druga odpowiedź to 400 `invalid_client`, a potwierdzenie z pierwszej odpowiedzi kończy się bez przekierowania.
+  * Gdy nie znaleziono klienta, nawigacja w przeglądarce z bieżącą sesją dostaje stronę potwierdzenia. W przeciwnym razie endpoint zwraca 400 `invalid_client`.
 
   Wyłączony klient dostaje 400 `invalid_client`, a klient bez `enable_end_session` dostaje 401 `invalid_client`, zanim wskazówka zostanie sprawdzona.
 
-  [RP-Initiated Logout §4](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#ValidationAndErrorHandling) mówi, że dostawca nie może przekierować do klienta, gdy wykryje błąd w żądaniu. Entro Auth przekierowuje po potwierdzeniu przez użytkownika.
+  Te odpowiedzi są zgodne z [RP-Initiated Logout §4](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#ValidationAndErrorHandling), który mówi, że dostawca nie może przekierować do klienta, gdy wykryje błąd w żądaniu.
 
 Włączaj to tylko dla klientów, którym ufasz. Klient albo każdy, kto ma otrzymany przez niego ID token, może zakończyć sesję tego tokenu bez potwierdzenia, z tych powodów:
 
