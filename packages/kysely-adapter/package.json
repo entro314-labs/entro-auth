@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/kysely-adapter",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "Kysely adapter for Entro Auth",
   "keywords": [
     "adapter",

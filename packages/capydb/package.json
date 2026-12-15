@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/capydb",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "CapyDB adapter and K/V storage for Entro Auth",
   "keywords": [
     "adapter",

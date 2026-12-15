@@ -1,5 +1,11 @@
 # @better-auth/drizzle-adapter
 
+## 1.10.3
+
+### Patch Changes
+
+- 99e248e: `migrate` and `runMigrations()` through the Drizzle adapter leave row-level security and policies on the auth tables as they are. The schema never declares them, so drizzle-kit planned to turn row-level security off, and the whole migration was refused for any database that enables it.
+
 ## 1.10.2
 
 No changes in this release.

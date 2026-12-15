@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/agent-cli",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "CLI and MCP server for the Agent Auth Protocol: discover providers, connect agents and run capabilities from a terminal or an MCP client",
   "keywords": [
     "agent",

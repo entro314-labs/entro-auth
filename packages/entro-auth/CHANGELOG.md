@@ -1,5 +1,18 @@
 # better-auth
 
+## 1.10.3
+
+### Patch Changes
+
+- 6228dd9: A refusal a plugin answers before the endpoint runs, such as the captcha's `MISSING_RESPONSE`, now goes through the plugins' `onResponse` like the rate limiter's, so the i18n plugin translates it. It came back in English whatever the request's language.
+- Updated dependencies [99e248e]
+  - @entro-auth/drizzle-adapter@1.10.3
+  - @entro-auth/call@1.10.3
+  - @entro-auth/core@1.10.3
+  - @entro-auth/fetch@1.10.3
+  - @entro-auth/kysely-adapter@1.10.3
+  - @entro-auth/memory-adapter@1.10.3
+
 ## 1.10.2
 
 ### Patch Changes

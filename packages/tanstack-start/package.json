@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/tanstack-start",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "Entro Auth in a TanStack Start app: the auth route, and a session token for another API during server rendering and in the browser",
   "keywords": [
     "auth",

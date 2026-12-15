@@ -2,6 +2,30 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.3
+
+### Patch Changes
+
+- @entro-auth/agent@1.10.3
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.3
+
+  Packages: `call`, `expo`
+
+- 99e248e: `migrate` and `runMigrations()` through the Drizzle adapter leave row-level security and policies on the auth tables as they are. The schema never declares them, so drizzle-kit planned to turn row-level security off, and the whole migration was refused for any database that enables it.
+
+  Packages: `drizzle-adapter`
+
+- 6228dd9: A refusal a plugin answers before the endpoint runs, such as the captcha's `MISSING_RESPONSE`, now goes through the plugins' `onResponse` like the rate limiter's, so the i18n plugin translates it. It came back in English whatever the request's language.
+
+  Packages: `entro-auth`
+
+- @entro-auth/oauth-provider@1.10.3
+
+  Packages: `mcp`
+
 ## 1.10.2
 
 ### Patch Changes
