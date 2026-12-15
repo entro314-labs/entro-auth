@@ -23,7 +23,9 @@
  * `--tag <name>` names the tag explicitly; release-kit passes the one its
  * preflight printed (`pnpm release` asks it for `latest`).
  *
- * Packages npm has never seen go first. When npm refuses a new name (a token
+ * Each package goes out after the workspace packages it depends on, so a
+ * version never names a dependency that is not on npm yet; among those that
+ * are ready, packages npm has never seen go first. When npm refuses a new name (a token
  * limited to existing packages, say), the run switches to staging before any
  * package that depends on it is out, so `latest` never names a version that
  * cannot be installed.
@@ -97,9 +99,64 @@ const isNewOnNpm = new Map(
 		return [dir, read("npm", ["view", name, "name"]) === null];
 	}),
 );
-packageDirs.sort(
-	(a, b) => Number(isNewOnNpm.get(b)) - Number(isNewOnNpm.get(a)),
-);
+packageDirs.splice(0, packageDirs.length, ...publishOrder(packageDirs));
+
+/**
+ * Orders the packages so each one follows the workspace packages it depends
+ * on (dependencies, peers, optional): `entro-auth` pins
+ * `@entro-auth/drizzle-adapter` exactly, so publishing it first would leave
+ * a window in which `entro-auth` cannot be installed. Among the packages that
+ * are ready, ones npm has never seen go first, then by folder name.
+ */
+function publishOrder(dirs) {
+	const manifests = new Map(
+		dirs.map((dir) => [
+			dir,
+			JSON.parse(readFileSync(`packages/${dir}/package.json`, "utf8")),
+		]),
+	);
+	const dirByName = new Map(
+		[...manifests].map(([dir, manifest]) => [manifest.name, dir]),
+	);
+	const needs = new Map(
+		[...manifests].map(([dir, manifest]) => [
+			dir,
+			new Set(
+				[
+					...Object.keys(manifest.dependencies ?? {}),
+					...Object.keys(manifest.peerDependencies ?? {}),
+					...Object.keys(manifest.optionalDependencies ?? {}),
+				]
+					.map((name) => dirByName.get(name))
+					.filter((need) => need !== undefined && need !== dir),
+			),
+		]),
+	);
+	const ordered = [];
+	const done = new Set();
+	while (ordered.length < dirs.length) {
+		const ready = dirs
+			.filter(
+				(dir) =>
+					!done.has(dir) && [...needs.get(dir)].every((need) => done.has(need)),
+			)
+			.sort(
+				(a, b) =>
+					Number(isNewOnNpm.get(b)) - Number(isNewOnNpm.get(a)) ||
+					a.localeCompare(b),
+			);
+		if (ready.length === 0) {
+			const left = dirs.filter((dir) => !done.has(dir));
+			throw new Error(
+				`entro-publish: the workspace dependencies of ${left.join(", ")} form a cycle`,
+			);
+		}
+		const [next] = ready;
+		ordered.push(next);
+		done.add(next);
+	}
+	return ordered;
+}
 for (const dir of packageDirs) {
 	const manifest = `packages/${dir}/package.json`;
 	const {
