@@ -415,13 +415,21 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							TWO_FACTOR_ERROR_CODES.INVALID_BACKUP_CODE,
 						);
 					}
-					await storeRemainingBackupCodes(
-						ctx,
-						twoFactorTable,
-						twoFactor,
-						validate.updated,
-						opts,
-					);
+					try {
+						await storeRemainingBackupCodes(
+							ctx,
+							twoFactorTable,
+							twoFactor,
+							validate.updated,
+							opts,
+						);
+					} catch (error) {
+						// A conflict with another change to the codes, or a failing
+						// custom encrypt, is no wrong code: give the attempt back so the
+						// same challenge can be tried again.
+						await attempt?.restore();
+						throw error;
+					}
 
 					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 					if (!ctx.body.disableSession) {
