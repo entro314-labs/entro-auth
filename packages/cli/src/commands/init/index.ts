@@ -43,13 +43,7 @@ import {
 	isDirectAdapter,
 	isKyselyDialect,
 } from "./utility/database";
-import {
-	createEnvFile,
-	getEnvFiles,
-	getMissingEnvVars,
-	parseEnvFiles,
-	updateEnvFiles,
-} from "./utility/env";
+import { createEnvFile, readEnv, updateEnvFile } from "./utility/env";
 import { detectFramework } from "./utility/framework";
 import { getFlagVariable, initPrompt } from "./utility/prompt";
 
@@ -435,14 +429,13 @@ export async function initAction(opts: any) {
 		}
 	})();
 
-	let envFiles = new Map<string, string[]>();
+	const env = await readEnv(cwd);
 
-	// Handle ENV files
-	await (async () => {
-		envFiles = await parseEnvFiles(await getEnvFiles(cwd));
-
+	// Handle ENV files. Secrets go only to `.env.local` or `.env`: templates
+	// and per-mode files such as `.env.production` are often committed.
+	const envFile = await (async () => {
 		// If no existing ENV files, ask to allow creation of a new one.
-		if (envFiles.size === 0) {
+		if (!env.file) {
 			await nextStep("Set Environment Variables");
 
 			const shouldCreateEnv = await confirm({
@@ -484,108 +477,71 @@ export async function initAction(opts: any) {
 					`ENTRO_AUTH_SECRET="${secret}"`,
 					`ENTRO_AUTH_URL="${providedURL}"`,
 				];
-				envFiles.set(".env", envs);
 				filesToWrite.push(() => createEnvFile(cwd, envs));
+				return path.join(cwd, ".env");
 			}
-			return;
+			return null;
 		}
 
 		// Check for missing ENV variables (basic ones only - social providers handled later)
-		const missingEnvVars = await getMissingEnvVars(envFiles, [
-			"ENTRO_AUTH_SECRET",
-			"ENTRO_AUTH_URL",
-		]);
+		const file = env.file;
+		const missingVars = ["ENTRO_AUTH_SECRET", "ENTRO_AUTH_URL"].filter(
+			(v) => !env.keys.has(v),
+		);
 
-		if (!missingEnvVars.length) {
-			return;
+		if (!missingVars.length) {
+			return file;
 		}
 
 		await nextStep("Set Environment Variables");
 
-		// If only one file is missing env variables, just show confirmation prompt
-		if (missingEnvVars.length === 1) {
-			const { file, var: missingVars } = missingEnvVars[0]!;
-			const confirmed = await confirm({
-				message: `Add required environment variables to ${chalk.bold(file.split("/").pop())}? (${missingVars.map((v) => chalk.cyan(v)).join(", ")})`,
-			});
-			if (isCancel(confirmed)) {
-				cancel("✋ Operation cancelled.");
-				process.exit(0);
-			}
-			if (confirmed) {
-				const envs: string[] = [];
-
-				for (const v of missingVars) {
-					if (v === "ENTRO_AUTH_SECRET") {
-						const { providedSecret } = await prompt(
-							{
-								type: "text",
-								name: "providedSecret",
-								message: `Entro Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
-							},
-							initPrompt,
-						);
-						if (isCancel(providedSecret)) {
-							cancel("✋ Operation cancelled.");
-							process.exit(0);
-						}
-						envs.push(
-							`ENTRO_AUTH_SECRET="${providedSecret || generateSecretHash()}"`,
-						);
-					} else if (v === "ENTRO_AUTH_URL") {
-						const { providedURL } = await prompt(
-							{
-								type: "text",
-								name: "providedURL",
-								message: `Entro Auth base URL (your auth server URL):`,
-								initial: "http://localhost:3000",
-							},
-							initPrompt,
-						);
-						if (isCancel(providedURL)) {
-							cancel("✋ Operation cancelled.");
-							process.exit(0);
-						}
-						envs.push(`ENTRO_AUTH_URL="${providedURL}"`);
-					}
-				}
-				envFiles.set(file, envs);
-				filesToWrite.push(() => updateEnvFiles([file], envs));
-			}
-			return;
-		}
-
-		// If multiple files are missing env variables, ask to select the files to update.
-		const filesToUpdate = await multiselect({
-			message: `Add required environment variables to the following files?`,
-			options: missingEnvVars.map((x) => ({
-				value: x.file,
-				label: `${chalk.bold(x.file)}: ${x.var.map((v) => chalk.cyan(v)).join(", ")}`,
-			})),
+		const confirmed = await confirm({
+			message: `Add required environment variables to ${chalk.bold(path.basename(file))}? (${missingVars.map((v) => chalk.cyan(v)).join(", ")})`,
 		});
-
-		if (isCancel(filesToUpdate)) {
+		if (isCancel(confirmed)) {
 			cancel("✋ Operation cancelled.");
 			process.exit(0);
 		}
-		if (filesToUpdate) {
-			const secretHash = generateSecretHash();
-			for (const file of filesToUpdate) {
-				const envs = missingEnvVars
-					.find((x) => x.file === file)!
-					.var.map((v) => {
-						if (v === "ENTRO_AUTH_SECRET") {
-							return `ENTRO_AUTH_SECRET="${secretHash}"`;
-						}
-						if (v === "ENTRO_AUTH_URL") {
-							return 'ENTRO_AUTH_URL="http://localhost:3000"';
-						}
-						return `${v}=${v}`;
-					});
-				filesToWrite.push(() => updateEnvFiles([file], envs));
+		if (confirmed) {
+			const envs: string[] = [];
+
+			for (const v of missingVars) {
+				if (v === "ENTRO_AUTH_SECRET") {
+					const { providedSecret } = await prompt(
+						{
+							type: "text",
+							name: "providedSecret",
+							message: `Entro Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
+						},
+						initPrompt,
+					);
+					if (isCancel(providedSecret)) {
+						cancel("✋ Operation cancelled.");
+						process.exit(0);
+					}
+					envs.push(
+						`ENTRO_AUTH_SECRET="${providedSecret || generateSecretHash()}"`,
+					);
+				} else if (v === "ENTRO_AUTH_URL") {
+					const { providedURL } = await prompt(
+						{
+							type: "text",
+							name: "providedURL",
+							message: `Entro Auth base URL (your auth server URL):`,
+							initial: "http://localhost:3000",
+						},
+						initPrompt,
+					);
+					if (isCancel(providedURL)) {
+						cancel("✋ Operation cancelled.");
+						process.exit(0);
+					}
+					envs.push(`ENTRO_AUTH_URL="${providedURL}"`);
+				}
 			}
-			return;
+			filesToWrite.push(() => updateEnvFile(file, envs));
 		}
+		return file;
 	})();
 
 	// Auto-detect framework silently
@@ -978,7 +934,7 @@ export const auth = entroAuth({
 	// Add social provider environment variables
 	if (selectedSocialProviders.length > 0) {
 		await (async () => {
-			if (envFiles.size === 0) return; // No env files to update
+			if (!envFile) return; // No env files to update
 
 			const socialProviderEnvVars = selectedSocialProviders.flatMap(
 				(provider) => {
@@ -998,26 +954,12 @@ export const auth = entroAuth({
 				},
 			);
 
-			const missingSocialEnvVars = await getMissingEnvVars(
-				envFiles,
-				socialProviderEnvVars,
-			);
+			const envVarsToAdd = socialProviderEnvVars
+				.filter((v) => !env.keys.has(v))
+				.map((v) => `${v}=""`);
 
-			if (missingSocialEnvVars.length > 0 && envFiles.size > 0) {
-				// Add missing social provider env vars to the file with shortest length
-				const firstEnvFile = [...envFiles.keys()].sort(
-					(a, b) => path.basename(a).length - path.basename(b).length,
-				)[0]!;
-				const envVarsToAdd = missingSocialEnvVars
-					.filter((x) => x.file === firstEnvFile)
-					.flatMap((x) => x.var.map((v) => `${v}=""`));
-
-				if (envVarsToAdd.length > 0) {
-					const resolvedPath = path.isAbsolute(firstEnvFile)
-						? firstEnvFile
-						: path.join(cwd, firstEnvFile);
-					filesToWrite.push(() => updateEnvFiles([resolvedPath], envVarsToAdd));
-				}
+			if (envVarsToAdd.length > 0) {
+				filesToWrite.push(() => updateEnvFile(envFile, envVarsToAdd));
 			}
 		})();
 	}
@@ -1598,7 +1540,7 @@ export const auth = entroAuth({
 			})
 			.join("");
 		logs.push(
-			`  ${nextStepNum}. Add social provider credentials to .env:${providerList}`,
+			`  ${nextStepNum}. Add social provider credentials to ${envFile ? path.basename(envFile) : ".env"}:${providerList}`,
 		);
 		nextStepNum++;
 	}
