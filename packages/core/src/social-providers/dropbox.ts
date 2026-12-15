@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 interface DropboxTeamSharingPolicies {
 	shared_folder_member_policy: {
@@ -153,10 +153,11 @@ export const dropbox = (options: DropboxOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<DropboxProfile>(
+			const { data: profile, error } = await fetchWithDeadline<DropboxProfile>(
 				options.userInfoEndpoint ??
 					"https://api.dropboxapi.com/2/users/get_current_account",
 				{
+					timeout: options.timeout,
 					method: "POST",
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,

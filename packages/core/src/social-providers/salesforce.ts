@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -7,6 +6,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface SalesforceProfile {
 	sub: string;
@@ -130,9 +130,10 @@ export const salesforce = (options: SalesforceOptions) => {
 			}
 
 			try {
-				const { data: user } = await entroFetch<SalesforceProfile>(
+				const { data: user } = await fetchWithDeadline<SalesforceProfile>(
 					options.userInfoEndpoint ?? userInfoEndpoint,
 					{
+						timeout: options.timeout,
 						headers: {
 							Authorization: `Bearer ${token.accessToken}`,
 						},

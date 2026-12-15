@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export type LoginType =
 	| 0 /** Facebook OAuth */
@@ -201,9 +201,10 @@ export const zoom = (userOptions: ZoomOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<ZoomProfile>(
+			const { data: profile, error } = await fetchWithDeadline<ZoomProfile>(
 				userInfoEndpoint,
 				{
+					timeout: options.timeout,
 					headers: {
 						authorization: `Bearer ${token.accessToken}`,
 					},

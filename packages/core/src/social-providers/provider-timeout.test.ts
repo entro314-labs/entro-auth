@@ -86,6 +86,18 @@ describe("social provider timeout", () => {
 			expectAbortedByProviderTimeout();
 		});
 
+		it("aborts a stalled profile request at its timeout", async (ctx) => {
+			// Providers whose profile comes from the ID token make no request.
+			await settle(async () =>
+				build().getUserInfo({
+					accessToken: "access-token",
+					openid: "openid",
+				} as Parameters<OAuthProvider["getUserInfo"]>[0]),
+			);
+			if (abortReasons.length === 0) return ctx.skip();
+			expectAbortedByProviderTimeout();
+		});
+
 		it("aborts a stalled refresh at its timeout", async (ctx) => {
 			const provider = build();
 			if (!provider.refreshAccessToken) return ctx.skip();

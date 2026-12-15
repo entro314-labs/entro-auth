@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface VkProfile {
 	user: {
@@ -96,9 +96,10 @@ export const vk = (options: VkOption) => {
 				access_token: data.accessToken,
 				client_id: options.clientId,
 			}).toString();
-			const { data: profile, error } = await entroFetch<VkProfile>(
+			const { data: profile, error } = await fetchWithDeadline<VkProfile>(
 				userInfoEndpoint,
 				{
+					timeout: options.timeout,
 					method: "POST",
 					headers: {
 						"Content-Type": "application/x-www-form-urlencoded",

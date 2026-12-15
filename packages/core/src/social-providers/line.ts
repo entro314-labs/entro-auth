@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -6,7 +5,10 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 
 export interface LineIdTokenPayload {
 	iss: string;
@@ -141,11 +143,15 @@ export const line = (options: LineOptions) => {
 			}
 			// Fallback to UserInfo endpoint
 			if (!profile) {
-				const { data } = await entroFetch<LineUserInfo>(userInfoEndpoint, {
-					headers: {
-						authorization: `Bearer ${token.accessToken}`,
+				const { data } = await fetchWithDeadline<LineUserInfo>(
+					userInfoEndpoint,
+					{
+						timeout: options.timeout,
+						headers: {
+							authorization: `Bearer ${token.accessToken}`,
+						},
 					},
-				});
+				);
 				profile = data || null;
 			}
 			if (!profile) return null;

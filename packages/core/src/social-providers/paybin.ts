@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -8,6 +7,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface PaybinProfile {
 	sub: string;
@@ -107,9 +107,13 @@ export const paybin = (options: PaybinOptions) => {
 			if (!token.accessToken) {
 				return null;
 			}
-			const { data: user } = await entroFetch<PaybinProfile>(userInfoEndpoint, {
-				headers: { Authorization: `Bearer ${token.accessToken}` },
-			});
+			const { data: user } = await fetchWithDeadline<PaybinProfile>(
+				userInfoEndpoint,
+				{
+					timeout: options.timeout,
+					headers: { Authorization: `Bearer ${token.accessToken}` },
+				},
+			);
 			if (typeof user?.sub !== "string" || !user.sub) {
 				return null;
 			}

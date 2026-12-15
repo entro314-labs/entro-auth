@@ -6,6 +6,7 @@ import {
 	discoverOIDCConfig,
 	ensureRuntimeDiscovery,
 	fetchDiscoveryDocument,
+	fetchOIDCEndpoint,
 	fetchOIDCEndpointResponse,
 	needsRuntimeDiscovery,
 	normalizeDiscoveryUrls,
@@ -1558,5 +1559,62 @@ describe("fetchOIDCEndpointResponse redirect handling", () => {
 			"https://idp.example.com/jwks",
 			expect.objectContaining({ redirect: "manual" }),
 		);
+	});
+});
+
+describe("fetchOIDCEndpoint deadline", () => {
+	/** A request that never answers until its signal aborts. */
+	function stall() {
+		const reasons: string[] = [];
+		vi.mocked(entroFetch).mockImplementation(
+			(_url, init) =>
+				new Promise((_resolve, reject) => {
+					const signal = (init as { signal?: AbortSignal } | undefined)?.signal;
+					signal?.addEventListener("abort", () => {
+						const error = new Error("aborted");
+						error.name = "AbortError";
+						reasons.push("aborted");
+						reject(error);
+					});
+				}),
+		);
+		return reasons;
+	}
+
+	it("aborts a stalled token request at the timeout it is given", async () => {
+		const reasons = stall();
+
+		await expect(
+			fetchOIDCEndpoint(
+				"tokenEndpoint",
+				"https://idp.example.com/token",
+				{ method: "POST", timeout: 20 },
+				() => true,
+			),
+		).rejects.toMatchObject({ name: "AbortError" });
+		expect(reasons).toEqual(["aborted"]);
+	});
+
+	it("aborts a stalled request after 10 seconds by default", async () => {
+		vi.useFakeTimers();
+		try {
+			const reasons = stall();
+			const pending = fetchOIDCEndpoint(
+				"userInfoEndpoint",
+				"https://idp.example.com/userinfo",
+				{ method: "GET" },
+				() => true,
+			);
+			const outcome = expect(pending).rejects.toMatchObject({
+				name: "AbortError",
+			});
+			await vi.advanceTimersByTimeAsync(9_000);
+			expect(reasons).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1_100);
+			await outcome;
+			expect(reasons).toEqual(["aborted"]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

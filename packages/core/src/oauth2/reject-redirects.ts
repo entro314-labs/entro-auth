@@ -81,6 +81,20 @@ async function withOAuthTimeout<T>(
 }
 
 /**
+ * entroFetch under the same deadline as {@link fetchRefusingRedirects}, for a
+ * provider's profile and userinfo requests. Redirects are followed as before.
+ */
+export async function fetchWithDeadline<T>(
+	url: string,
+	options?: EntroFetchOption,
+) {
+	const { timeout, signal: callerSignal, ...rest } = options ?? {};
+	return withOAuthTimeout(timeout, callerSignal, (signal) =>
+		entroFetch<T>(url, { ...rest, signal }),
+	);
+}
+
+/**
  * entroFetch that refuses HTTP redirects on a server-side OAuth fetch.
  *
  * Returns the entroFetch result and throws if the endpoint redirected, on both

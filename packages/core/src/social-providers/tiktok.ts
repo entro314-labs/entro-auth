@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -10,6 +9,7 @@ import {
 	validateAuthorizationCode,
 } from "../oauth2";
 import { withQueryParams } from "../oauth2/create-authorization-url";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 import { createPlaceholderEmail } from "../utils/email";
 import { appendQueryParams } from "../utils/url";
 
@@ -209,13 +209,14 @@ export const tiktok = (options: TiktokOptions) => {
 				"display_name",
 				"username",
 			];
-			const { data: profile, error } = await entroFetch<TiktokProfile>(
+			const { data: profile, error } = await fetchWithDeadline<TiktokProfile>(
 				appendQueryParams(
 					options.userInfoEndpoint ??
 						"https://open.tiktokapis.com/v2/user/info/",
 					new URLSearchParams({ fields: fields.join(",") }),
 				),
 				{
+					timeout: options.timeout,
 					headers: {
 						authorization: `Bearer ${token.accessToken}`,
 					},

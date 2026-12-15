@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { EntroAuthError } from "../error";
 import type {
 	OAuthProvider,
@@ -6,6 +5,7 @@ import type {
 	TokenEndpointAuth,
 } from "../oauth2";
 import { createAuthorizationURL, validateAuthorizationCode } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface VercelProfile {
 	sub: string;
@@ -96,10 +96,11 @@ export const vercel = (options: VercelOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await entroFetch<VercelProfile>(
+			const { data: profile, error } = await fetchWithDeadline<VercelProfile>(
 				options.userInfoEndpoint ??
 					"https://api.vercel.com/login/oauth/userinfo",
 				{
+					timeout: options.timeout,
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
 					},

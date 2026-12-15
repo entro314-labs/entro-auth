@@ -617,7 +617,7 @@ Wyłącza logowanie za pomocą tokenu ID. Domyślnie jest ono włączone dla nie
 
 ### timeout \[#timeout]
 
-Jak długo, w milisekundach, serwer czeka na dostawcę przy wymianie kodu, odświeżaniu tokenu, żądaniu client credentials, pushed authorization request oraz sprawdzaniu tokenów przez Facebook i LINE. Domyślnie `10000` (10 sekund); jeśli dostawca nie skończy odpowiadać w tym czasie, logowanie lub odświeżenie się nie powiedzie. Zwiększ tę wartość dla wolniejszego dostawcy albo ustaw `0`, aby nie było limitu. Pobieranie kluczy podpisujących dostawcy zawsze kończy się po 10 sekundach.
+Jak długo, w milisekundach, serwer czeka na dostawcę przy wymianie kodu, odświeżaniu tokenu, żądaniu client credentials, pushed authorization request, pobieraniu profilu oraz sprawdzaniu tokenów przez Facebook i LINE. Domyślnie `10000` (10 sekund); jeśli dostawca nie skończy odpowiadać w tym czasie, logowanie lub odświeżenie się nie powiedzie. Zwiększ tę wartość dla wolniejszego dostawcy albo ustaw `0`, aby nie było limitu. Pobieranie kluczy podpisujących dostawcy zawsze kończy się po 10 sekundach.
 
 ```ts title="auth.ts"
 export const auth = entroAuth({

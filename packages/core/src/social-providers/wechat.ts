@@ -1,8 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuth2Tokens, OAuthProvider, ProviderOptions } from "../oauth2";
 import { RESERVED_AUTHORIZATION_PARAMS_SET } from "../oauth2";
 import { withQueryParams } from "../oauth2/create-authorization-url";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 import { createPlaceholderEmail } from "../utils/email";
 import { appendQueryParams } from "../utils/url";
 
@@ -210,16 +212,14 @@ export const wechat = (options: WeChatOptions) => {
 				lang: "zh_CN",
 			});
 
-			const { data: profile, error } = await entroFetch<
+			const { data: profile, error } = await fetchWithDeadline<
 				WeChatProfile & { errcode?: number; errmsg?: string }
 			>(
 				appendQueryParams(
 					options.userInfoEndpoint ?? "https://api.weixin.qq.com/sns/userinfo",
 					params,
 				),
-				{
-					method: "GET",
-				},
+				{ timeout: options.timeout, method: "GET" },
 			);
 
 			if (error || !profile || profile.errcode) {

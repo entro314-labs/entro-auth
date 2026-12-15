@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -6,6 +5,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 /**
  * @see https://dev.twitch.tv/docs/authentication/getting-tokens-oidc/#requesting-claims
@@ -112,9 +112,10 @@ export const twitch = (options: TwitchOptions) => {
 			if (!token.accessToken) {
 				return null;
 			}
-			const { data } = await entroFetch<{ data: TwitchUser[] }>(
+			const { data } = await fetchWithDeadline<{ data: TwitchUser[] }>(
 				options.userInfoEndpoint ?? "https://api.twitch.tv/helix/users",
 				{
+					timeout: options.timeout,
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
 						"Client-Id": options.clientId,

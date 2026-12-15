@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -9,7 +8,10 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 import { appendQueryParams } from "../utils/url";
 export interface FacebookGraphProfile {
 	id: string;
@@ -259,18 +261,20 @@ export const facebook = (options: FacebookOptions) => {
 				"picture",
 				...(options?.fields || []),
 			];
-			const { data: profile, error } = await entroFetch<FacebookGraphProfile>(
-				appendQueryParams(
-					userInfoEndpoint,
-					new URLSearchParams({ fields: fields.join(",") }),
-				),
-				{
-					auth: {
-						type: "Bearer",
-						token: accessToken,
+			const { data: profile, error } =
+				await fetchWithDeadline<FacebookGraphProfile>(
+					appendQueryParams(
+						userInfoEndpoint,
+						new URLSearchParams({ fields: fields.join(",") }),
+					),
+					{
+						timeout: options.timeout,
+						auth: {
+							type: "Bearer",
+							token: accessToken,
+						},
 					},
-				},
-			);
+				);
 			if (error) {
 				return null;
 			}

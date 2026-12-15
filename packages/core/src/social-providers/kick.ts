@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface KickProfile {
 	/**
@@ -85,9 +85,10 @@ export const kick = (options: KickOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data, error } = await entroFetch<{
+			const { data, error } = await fetchWithDeadline<{
 				data: KickProfile[];
 			}>(options.userInfoEndpoint ?? "https://api.kick.com/public/v1/users", {
+				timeout: options.timeout,
 				method: "GET",
 				headers: {
 					Authorization: `Bearer ${token.accessToken}`,

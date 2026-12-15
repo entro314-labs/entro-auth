@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface NaverProfile {
 	/** API response result code */
@@ -85,9 +85,10 @@ export const naver = (options: NaverOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<NaverProfile>(
+			const { data: profile, error } = await fetchWithDeadline<NaverProfile>(
 				options.userInfoEndpoint ?? "https://openapi.naver.com/v1/nid/me",
 				{
+					timeout: options.timeout,
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
 					},

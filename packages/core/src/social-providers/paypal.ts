@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -12,6 +11,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 import { appendQueryParams } from "../utils/url";
 
 export interface PayPalProfile {
@@ -174,12 +174,13 @@ export const paypal = (options: PayPalOptions) => {
 			}
 
 			try {
-				const response = await entroFetch<PayPalProfile>(
+				const response = await fetchWithDeadline<PayPalProfile>(
 					appendQueryParams(
 						options.userInfoEndpoint ?? userInfoEndpoint,
 						new URLSearchParams({ schema: "paypalv1.1" }),
 					),
 					{
+						timeout: options.timeout,
 						headers: {
 							Authorization: `Bearer ${token.accessToken}`,
 							Accept: "application/json",

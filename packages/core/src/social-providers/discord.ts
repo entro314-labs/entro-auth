@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 export interface DiscordProfile extends Record<string, any> {
 	/** the user's id (i.e. the numerical snowflake) */
 	id: string;
@@ -170,9 +170,10 @@ export const discord = (options: DiscordOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<DiscordProfile>(
+			const { data: profile, error } = await fetchWithDeadline<DiscordProfile>(
 				options.userInfoEndpoint ?? "https://discord.com/api/users/@me",
 				{
+					timeout: options.timeout,
 					headers: {
 						authorization: `Bearer ${token.accessToken}`,
 					},

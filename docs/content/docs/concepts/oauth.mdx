@@ -617,7 +617,7 @@ Disables the use of the ID token for sign-in. By default, it's enabled for some 
 
 ### timeout
 
-How long, in milliseconds, the server waits for the provider on the code exchange, a token refresh, a client credentials request, a pushed authorization request, and the token checks Facebook and LINE make. The default is `10000` (10 seconds); a provider that has not finished answering by then fails that sign-in or refresh. Raise it for a provider that is slower than that, or set `0` for no limit. Fetches of the provider's signing keys always stop after 10 seconds.
+How long, in milliseconds, the server waits for the provider on the code exchange, a token refresh, a client credentials request, a pushed authorization request, the profile request, and the token checks Facebook and LINE make. The default is `10000` (10 seconds); a provider that has not finished answering by then fails that sign-in or refresh. Raise it for a provider that is slower than that, or set `0` for no limit. Fetches of the provider's signing keys always stop after 10 seconds.
 
 ```ts title="auth.ts"
 export const auth = entroAuth({

@@ -27,6 +27,12 @@ import type {
 } from "./types";
 import { DiscoveryError, REQUIRED_DISCOVERY_FIELDS } from "./types";
 
+/**
+ * Default deadline for a server-side OIDC request (token exchange, userinfo)
+ * made without its own timeout or signal.
+ */
+const DEFAULT_OIDC_ENDPOINT_TIMEOUT = 10_000;
+
 /** Default timeout for discovery requests (10 seconds) */
 const DEFAULT_DISCOVERY_TIMEOUT = 10000;
 
@@ -350,17 +356,33 @@ export async function fetchOIDCEndpoint<T>(
 	await assertOIDCEndpointAllowed(name, endpoint, isTrustedOrigin);
 
 	let redirectLocation: string | null = null;
-	const { onError, ...fetchOptions } = options;
-	const response = await entroFetch<T>(endpoint, {
-		...fetchOptions,
-		redirect: "manual",
-		onError: async (context) => {
-			if (isHttpRedirectStatus(context.response.status)) {
-				redirectLocation = context.response.headers.get("location");
-			}
-			await onError?.(context);
-		},
-	});
+	const { onError, timeout, signal, ...fetchOptions } = options;
+	// A deadline over the whole exchange, body included, unless the caller
+	// brings its own signal. Aborting without a reason keeps the AbortError
+	// that callers map to a timeout.
+	const controller = signal ? undefined : new AbortController();
+	const deadline = controller
+		? setTimeout(
+				() => controller.abort(),
+				timeout ?? DEFAULT_OIDC_ENDPOINT_TIMEOUT,
+			)
+		: undefined;
+	let response: Awaited<ReturnType<typeof entroFetch<T>>>;
+	try {
+		response = await entroFetch<T>(endpoint, {
+			...fetchOptions,
+			signal: signal ?? controller?.signal,
+			redirect: "manual",
+			onError: async (context) => {
+				if (isHttpRedirectStatus(context.response.status)) {
+					redirectLocation = context.response.headers.get("location");
+				}
+				await onError?.(context);
+			},
+		});
+	} finally {
+		clearTimeout(deadline);
+	}
 
 	if (response.error && isHttpRedirectStatus(response.error.status)) {
 		throwRedirectError(name, endpoint, response.error.status, redirectLocation);

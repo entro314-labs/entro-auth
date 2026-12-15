@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -7,6 +6,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface FigmaProfile {
 	id: string;
@@ -90,9 +90,10 @@ export const figma = (options: FigmaOptions) => {
 			}
 
 			try {
-				const { data: profile } = await entroFetch<FigmaProfile>(
+				const { data: profile } = await fetchWithDeadline<FigmaProfile>(
 					options.userInfoEndpoint ?? "https://api.figma.com/v1/me",
 					{
+						timeout: options.timeout,
 						headers: {
 							Authorization: `Bearer ${token.accessToken}`,
 						},

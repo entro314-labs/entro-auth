@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -6,6 +5,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 interface Partner {
 	/** Partner-specific ID (consent required: kakaotalk_message) */
@@ -227,9 +227,10 @@ export const kakao = (options: KakaoOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<KakaoProfile>(
+			const { data: profile, error } = await fetchWithDeadline<KakaoProfile>(
 				options.userInfoEndpoint ?? "https://kapi.kakao.com/v2/user/me",
 				{
+					timeout: options.timeout,
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
 					},

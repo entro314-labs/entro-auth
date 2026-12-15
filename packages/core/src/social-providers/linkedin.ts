@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface LinkedInProfile {
 	sub: string;
@@ -79,9 +79,10 @@ export const linkedin = (options: LinkedInOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<LinkedInProfile>(
+			const { data: profile, error } = await fetchWithDeadline<LinkedInProfile>(
 				options.userInfoEndpoint ?? "https://api.linkedin.com/v2/userinfo",
 				{
+					timeout: options.timeout,
 					method: "GET",
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,

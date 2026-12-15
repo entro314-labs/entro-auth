@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 /**
  * Viewer fields selected from Linear's GraphQL API.
@@ -87,9 +87,10 @@ export const linear = (options: LinearOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await entroFetch<LinearProfile>(
+			const { data: profile, error } = await fetchWithDeadline<LinearProfile>(
 				options.userInfoEndpoint ?? "https://api.linear.app/graphql",
 				{
+					timeout: options.timeout,
 					method: "POST",
 					headers: {
 						"Content-Type": "application/json",

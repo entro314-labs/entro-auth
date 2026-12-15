@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 import { createPlaceholderEmail } from "../utils/email";
 
 export interface RobloxProfile extends Record<string, unknown> {
@@ -93,9 +93,10 @@ export const roblox = (options: RobloxOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<RobloxProfile>(
+			const { data: profile, error } = await fetchWithDeadline<RobloxProfile>(
 				options.userInfoEndpoint ?? "https://apis.roblox.com/oauth/v1/userinfo",
 				{
+					timeout: options.timeout,
 					headers: {
 						authorization: `Bearer ${token.accessToken}`,
 					},

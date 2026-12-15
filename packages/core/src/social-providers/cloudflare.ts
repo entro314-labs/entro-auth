@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { logger } from "../env";
 import type {
 	OAuthProvider,
@@ -10,6 +9,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 const authorizationEndpoint = "https://dash.cloudflare.com/oauth2/auth";
 const tokenEndpoint = "https://dash.cloudflare.com/oauth2/token";
@@ -200,9 +200,12 @@ export const cloudflare = (options: CloudflareOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data, error } = await entroFetch<CloudflareUserResponse>(
+			const { data, error } = await fetchWithDeadline<CloudflareUserResponse>(
 				options.userInfoEndpoint ?? userEndpoint,
-				{ headers: { authorization: `Bearer ${token.accessToken}` } },
+				{
+					timeout: options.timeout,
+					headers: { authorization: `Bearer ${token.accessToken}` },
+				},
 			);
 
 			if (error || !data?.success || !data.result) {

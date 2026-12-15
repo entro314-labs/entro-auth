@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface NotionProfile {
 	object: "user";
@@ -81,13 +81,14 @@ export const notion = (options: NotionOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<{
+			const { data: profile, error } = await fetchWithDeadline<{
 				bot: {
 					owner: {
 						user: NotionProfile;
 					};
 				};
 			}>(options.userInfoEndpoint ?? "https://api.notion.com/v1/users/me", {
+				timeout: options.timeout,
 				headers: {
 					Authorization: `Bearer ${token.accessToken}`,
 					"Notion-Version": "2022-06-28",

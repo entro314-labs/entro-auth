@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface HuggingFaceProfile {
 	sub: string;
@@ -105,15 +105,17 @@ export const huggingface = (options: HuggingFaceOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<HuggingFaceProfile>(
-				options.userInfoEndpoint ?? "https://huggingface.co/oauth/userinfo",
-				{
-					method: "GET",
-					headers: {
-						Authorization: `Bearer ${token.accessToken}`,
+			const { data: profile, error } =
+				await fetchWithDeadline<HuggingFaceProfile>(
+					options.userInfoEndpoint ?? "https://huggingface.co/oauth/userinfo",
+					{
+						timeout: options.timeout,
+						method: "GET",
+						headers: {
+							Authorization: `Bearer ${token.accessToken}`,
+						},
 					},
-				},
-			);
+				);
 			if (error) {
 				return null;
 			}

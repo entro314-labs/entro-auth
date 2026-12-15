@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
@@ -15,7 +14,10 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 import { base64 } from "../utils/base64";
 
 /**
@@ -294,9 +296,10 @@ export const microsoft = (options: MicrosoftOptions) => {
 			}
 			const profilePhotoSize = options.profilePhotoSize || 48;
 			if (!options.disableProfilePhoto && token.accessToken) {
-				await entroFetch<ArrayBuffer>(
+				await fetchWithDeadline<ArrayBuffer>(
 					`https://graph.microsoft.com/v1.0/me/photos/${profilePhotoSize}x${profilePhotoSize}/$value`,
 					{
+						timeout: options.timeout,
 						headers: {
 							Authorization: `Bearer ${token.accessToken}`,
 						},

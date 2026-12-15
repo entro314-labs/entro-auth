@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
@@ -10,7 +9,10 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 
 /**
  * Profile data from a Cognito ID token or userinfo response.
@@ -227,9 +229,10 @@ export const cognito = (options: CognitoOptions) => {
 
 			if (token.accessToken) {
 				try {
-					const { data: userInfo } = await entroFetch<CognitoProfile>(
+					const { data: userInfo } = await fetchWithDeadline<CognitoProfile>(
 						userInfoEndpoint,
 						{
+							timeout: options.timeout,
 							headers: {
 								Authorization: `Bearer ${token.accessToken}`,
 							},

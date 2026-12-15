@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface GitlabProfile extends Record<string, any> {
 	id: number;
@@ -133,9 +133,12 @@ export const gitlab = (options: GitlabOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<GitlabProfile>(
+			const { data: profile, error } = await fetchWithDeadline<GitlabProfile>(
 				options.userInfoEndpoint ?? userinfoEndpoint,
-				{ headers: { authorization: `Bearer ${token.accessToken}` } },
+				{
+					timeout: options.timeout,
+					headers: { authorization: `Bearer ${token.accessToken}` },
+				},
 			);
 			if (error || profile.state !== "active" || profile.locked) {
 				return null;

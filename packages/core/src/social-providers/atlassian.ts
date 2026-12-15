@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -7,6 +6,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 
 export interface AtlassianProfile {
 	account_type?: string | undefined;
@@ -107,12 +107,13 @@ export const atlassian = (options: AtlassianOptions) => {
 			}
 
 			try {
-				const { data: profile } = await entroFetch<{
+				const { data: profile } = await fetchWithDeadline<{
 					account_id: string;
 					name: string;
 					email?: string | undefined;
 					picture?: string | undefined;
 				}>(options.userInfoEndpoint ?? "https://api.atlassian.com/me", {
+					timeout: options.timeout,
 					headers: { Authorization: `Bearer ${token.accessToken}` },
 				});
 

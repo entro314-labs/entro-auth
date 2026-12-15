@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import { logger } from "../env";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -6,7 +5,10 @@ import {
 	getOAuth2Tokens,
 	refreshAccessToken,
 } from "../oauth2";
-import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import {
+	fetchRefusingRedirects,
+	fetchWithDeadline,
+} from "../oauth2/reject-redirects";
 import { authorizationCodeRequest } from "../oauth2/validate-authorization-code";
 
 export interface GithubProfile {
@@ -161,9 +163,10 @@ export const github = (options: GithubOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await entroFetch<GithubProfile>(
+			const { data: profile, error } = await fetchWithDeadline<GithubProfile>(
 				userInfoEndpoint,
 				{
+					timeout: options.timeout,
 					headers: {
 						"User-Agent": "entro-auth",
 						authorization: `Bearer ${token.accessToken}`,
@@ -175,7 +178,7 @@ export const github = (options: GithubOptions) => {
 			}
 			const emails = emailEndpoint
 				? (
-						await entroFetch<
+						await fetchWithDeadline<
 							{
 								email: string;
 								primary: boolean;
@@ -183,6 +186,7 @@ export const github = (options: GithubOptions) => {
 								visibility: "public" | "private" | null;
 							}[]
 						>(emailEndpoint, {
+							timeout: options.timeout,
 							headers: {
 								Authorization: `Bearer ${token.accessToken}`,
 								"User-Agent": "entro-auth",

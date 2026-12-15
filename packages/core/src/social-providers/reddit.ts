@@ -1,4 +1,3 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -9,6 +8,7 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 import { createPlaceholderEmail } from "../utils/email";
 
 export interface RedditProfile {
@@ -85,9 +85,10 @@ export const reddit = (options: RedditOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await entroFetch<RedditProfile>(
+			const { data: profile, error } = await fetchWithDeadline<RedditProfile>(
 				options.userInfoEndpoint ?? "https://oauth.reddit.com/api/v1/me",
 				{
+					timeout: options.timeout,
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
 						"User-Agent": "entro-auth",

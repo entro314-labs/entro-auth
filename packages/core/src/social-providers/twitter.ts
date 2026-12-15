@@ -1,10 +1,10 @@
-import { entroFetch } from "@entro-auth/fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
 	refreshAccessToken,
 	validateAuthorizationCode,
 } from "../oauth2";
+import { fetchWithDeadline } from "../oauth2/reject-redirects";
 import { createPlaceholderEmail } from "../utils/email";
 import { appendQueryParams } from "../utils/url";
 
@@ -174,12 +174,13 @@ export const twitter = (options: TwitterOption) => {
 				return options.getUserInfo(token);
 			}
 			const { data: profile, error: profileError } =
-				await entroFetch<TwitterProfile>(
+				await fetchWithDeadline<TwitterProfile>(
 					appendQueryParams(
 						userInfoEndpoint,
 						new URLSearchParams({ "user.fields": "profile_image_url" }),
 					),
 					{
+						timeout: options.timeout,
 						method: "GET",
 						headers: {
 							Authorization: `Bearer ${token.accessToken}`,
@@ -191,7 +192,7 @@ export const twitter = (options: TwitterOption) => {
 				return null;
 			}
 
-			const { data: emailData, error: emailError } = await entroFetch<{
+			const { data: emailData, error: emailError } = await fetchWithDeadline<{
 				data: { confirmed_email: string };
 			}>(
 				appendQueryParams(
@@ -199,6 +200,7 @@ export const twitter = (options: TwitterOption) => {
 					new URLSearchParams({ "user.fields": "confirmed_email" }),
 				),
 				{
+					timeout: options.timeout,
 					method: "GET",
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
