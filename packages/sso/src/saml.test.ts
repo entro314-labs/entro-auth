@@ -55,7 +55,7 @@ import {
 import { computeSSOProviderReference } from "./provider-reference";
 import { findSAMLProvider } from "./routes/helpers";
 import { getSafeRedirectUrl } from "./routes/saml-pipeline";
-import { readSAMLEmail } from "./saml";
+import { DataEncryptionAlgorithm, readSAMLEmail } from "./saml";
 import { saml } from "./samlify";
 import type {
 	SSOOptions,
@@ -8382,6 +8382,115 @@ describe("SAML user resolution HTTP", () => {
 		);
 		expect(await instance.db.count({ model: "account", where: [] })).toBe(1);
 		expect(await instance.db.count({ model: "session", where: [] })).toBe(1);
+	});
+
+	describe("encryption algorithm policy before decryption", () => {
+		async function encryptWithTripleDES(xml: string): Promise<string> {
+			const encryptionCertificate = certificate
+				.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----/g, "")
+				.replace(/\s+/g, "");
+			const identityProvider = saml.IdentityProvider({
+				metadata: idpMetadata,
+				privateKey: idPk,
+				privateKeyPass: "jXmKf9By6ruLnUdRo90G",
+				isAssertionEncrypted: true,
+				dataEncryptionAlgorithm: DataEncryptionAlgorithm.TRIPLEDES_CBC,
+			});
+			const serviceProvider = saml.ServiceProvider({
+				metadata: spMetadata.replace(
+					/<ds:X509Certificate>[^<]+<\/ds:X509Certificate>/g,
+					`<ds:X509Certificate>${encryptionCertificate}</ds:X509Certificate>`,
+				),
+			});
+			const encrypted = await saml.SamlLib.encryptAssertion(
+				identityProvider,
+				serviceProvider,
+				xml,
+			);
+			return Buffer.from(encrypted, "base64").toString("utf8");
+		}
+
+		it("refuses a deprecated algorithm in an encrypted signed assertion without decrypting it", async () => {
+			const instance = await createSAMLUserResolutionInstance(
+				{ saml: { algorithms: { onDeprecated: "reject" } } },
+				{},
+				strictAssertionSigningConfiguration(true),
+			);
+			const signIn = await initiateSAMLSignIn(instance.baseURL);
+			const assertionSigned = Buffer.from(
+				signSAMLContent(
+					removeResponseSignature(
+						Buffer.from(
+							signIn.identityProviderResponse.samlResponse,
+							"base64",
+						).toString("utf8"),
+					),
+					true,
+				),
+				"base64",
+			).toString("utf8");
+			const encrypted = await encryptWithTripleDES(assertionSigned);
+			expect(encrypted).toContain(DataEncryptionAlgorithm.TRIPLEDES_CBC);
+			const decrypt = vi.spyOn(saml.SamlLib, "decryptAssertion");
+			try {
+				const callback = await submitSAMLResponse(
+					instance.baseURL,
+					withSAMLResponse(signIn, Buffer.from(encrypted).toString("base64")),
+				);
+				expect(callback.status).toBe(302);
+				expect(callback.headers.get("location")).toContain(
+					"error=saml_deprecated_algorithm",
+				);
+				expect(decrypt).not.toHaveBeenCalled();
+			} finally {
+				decrypt.mockRestore();
+			}
+			await expectNoAuthenticationWrites(instance);
+		});
+
+		it("refuses a deprecated algorithm in an encrypted assertion of a signed response", async () => {
+			const configuration = strictAssertionSigningConfiguration(true);
+			const instance = await createSAMLUserResolutionInstance(
+				{ saml: { algorithms: { onDeprecated: "reject" } } },
+				{},
+				{
+					...configuration,
+					spMetadata: {
+						...configuration.spMetadata,
+						metadata: configuration.spMetadata.metadata.replace(
+							'WantAssertionsSigned="true"',
+							'WantAssertionsSigned="false"',
+						),
+					},
+					wantAssertionsSigned: false,
+				},
+			);
+			const signIn = await initiateSAMLSignIn(instance.baseURL);
+			const encrypted = await encryptWithTripleDES(
+				removeResponseSignature(
+					Buffer.from(
+						signIn.identityProviderResponse.samlResponse,
+						"base64",
+					).toString("utf8"),
+				),
+			);
+			const responseSigned = signSAMLContent(encrypted, false);
+			const decrypt = vi.spyOn(saml.SamlLib, "decryptAssertion");
+			try {
+				const callback = await submitSAMLResponse(
+					instance.baseURL,
+					withSAMLResponse(signIn, responseSigned),
+				);
+				expect(callback.status).toBe(302);
+				expect(callback.headers.get("location")).toContain(
+					"error=saml_deprecated_algorithm",
+				);
+				expect(decrypt).not.toHaveBeenCalled();
+			} finally {
+				decrypt.mockRestore();
+			}
+			await expectNoAuthenticationWrites(instance);
+		});
 	});
 
 	it("links the signed NameID to the exact selected user without email fallback", async () => {

@@ -39,21 +39,30 @@ export function countAssertions(xml: string): AssertionCounts {
 	};
 }
 
-export function validateSingleAssertion(samlResponse: string): void {
-	let xml: string;
+/**
+ * Decodes a base64 `SAMLResponse` to its XML text.
+ *
+ * @throws APIError `SAML_INVALID_ENCODING` when it is not base64-encoded XML
+ */
+export function decodeSAMLResponse(samlResponse: string): string {
 	try {
-		xml = new TextDecoder().decode(
+		const xml = new TextDecoder().decode(
 			base64.decode(samlResponse.replace(/\s+/g, "")),
 		);
 		if (!xml.includes("<")) {
 			throw new Error("Not XML");
 		}
+		return xml;
 	} catch {
 		throw new APIError("BAD_REQUEST", {
 			message: "Invalid base64-encoded SAML response",
 			code: "SAML_INVALID_ENCODING",
 		});
 	}
+}
+
+export function validateSingleAssertion(samlResponse: string): void {
+	const xml = decodeSAMLResponse(samlResponse);
 
 	const counts = countAssertions(xml);
 

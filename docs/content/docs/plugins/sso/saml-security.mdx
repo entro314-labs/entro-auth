@@ -88,7 +88,7 @@ If the bearer deadline is missing, invalid, or expired, sign-in fails with `saml
 
 Algorithm validation flags weak algorithms, such as RSA-SHA1, and can reject them. It also rejects unknown signature and digest algorithms. Registration and provider updates check the config's `signatureAlgorithm` and `digestAlgorithm`, and a rejected value fails the request with a 400 error.
 
-Configure each IdP to sign with RSA-SHA256 or stronger and, when it encrypts assertions, to use RSA-OAEP and AES-GCM.
+Configure each IdP to sign with RSA-SHA256 or stronger and, when it encrypts assertions, to use RSA-OAEP and AES-GCM. The ACS checks the encryption algorithms of every encrypted assertion in the response as received, before decrypting it.
 
 | Kind            | Accepted                                     | Deprecated |
 | --------------- | -------------------------------------------- | ---------- |

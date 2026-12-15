@@ -1,5 +1,10 @@
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import type {
+	Document as XMLDocument,
+	Element as XMLElement,
+} from "@xmldom/xmldom";
+import { DOMParser } from "@xmldom/xmldom";
 import { APIError } from "entro-auth/api";
-import { findNode, xmlParser } from "./parser";
 
 export const SignatureAlgorithm = {
 	RSA_SHA1: "http://www.w3.org/2000/09/xmldsig#rsa-sha1",
@@ -102,52 +107,80 @@ export interface AlgorithmValidationOptions {
 	allowedDataEncryptionAlgorithms?: string[];
 }
 
-function extractEncryptionAlgorithms(xml: string): {
-	keyEncryption: string | null;
-	dataEncryption: string | null;
-} {
-	try {
-		const parsed = xmlParser.parse(xml);
-
-		const encryptedKey = findNode(parsed, "EncryptedKey") as Record<
-			string,
-			unknown
-		> | null;
-		const keyEncMethod = encryptedKey?.EncryptionMethod as Record<
-			string,
-			unknown
-		> | null;
-		const keyAlg = keyEncMethod?.["@_Algorithm"] as string | undefined;
-
-		const encryptedData = findNode(parsed, "EncryptedData") as Record<
-			string,
-			unknown
-		> | null;
-		const dataEncMethod = encryptedData?.EncryptionMethod as Record<
-			string,
-			unknown
-		> | null;
-		const dataAlg = dataEncMethod?.["@_Algorithm"] as string | undefined;
-
-		return {
-			keyEncryption: keyAlg || null,
-			dataEncryption: dataAlg || null,
-		};
-	} catch {
-		return {
-			keyEncryption: null,
-			dataEncryption: null,
-		};
-	}
+function getElementsByLocalName(
+	root: XMLDocument | XMLElement,
+	localName: string,
+): XMLElement[] {
+	return Array.from(root.getElementsByTagName("*")).filter(
+		(element) => element.localName === localName,
+	);
 }
 
-function hasEncryptedAssertion(xml: string): boolean {
+function getEncryptionMethodAlgorithms(element: XMLElement): string[] {
+	return Array.from(element.childNodes)
+		.filter(
+			(node): node is XMLElement =>
+				node.nodeType === 1 && node.localName === "EncryptionMethod",
+		)
+		.map((method) => method.getAttribute("Algorithm")?.trim() ?? "")
+		.filter(Boolean);
+}
+
+/**
+ * Collects every key- and data-encryption algorithm declared under each
+ * `<EncryptedAssertion>`, so the policy can be enforced before decryption
+ * touches the SP private key (XML Encryption 1.1 §5.4.1).
+ *
+ * Reads the XML through the same DOM parser the decryptor uses and matches
+ * elements by local name, so a namespace prefix or a character reference in
+ * an algorithm URI resolves exactly as it does for decryption. Returns `null`
+ * when the response has no encrypted assertion.
+ *
+ * @throws APIError `SAML_INVALID_XML` when the response is not well-formed XML
+ */
+function extractEncryptionAlgorithms(xml: string): {
+	keyEncryption: string[];
+	dataEncryption: string[];
+} | null {
+	let doc: XMLDocument;
 	try {
-		const parsed = xmlParser.parse(xml);
-		return findNode(parsed, "EncryptedAssertion") !== null;
+		doc = new DOMParser({
+			onError: (level, message) => {
+				if (level !== "warning") {
+					throw new Error(message);
+				}
+			},
+		}).parseFromString(xml, "text/xml");
+		if (!doc.documentElement) {
+			throw new Error("Missing XML document element");
+		}
 	} catch {
-		return false;
+		throw new APIError("BAD_REQUEST", {
+			message: "Failed to parse SAML response XML",
+			code: "SAML_INVALID_XML",
+		});
 	}
+	const encryptedAssertions = getElementsByLocalName(doc, "EncryptedAssertion");
+	if (encryptedAssertions.length === 0) {
+		return null;
+	}
+	const keyEncryption: string[] = [];
+	const dataEncryption: string[] = [];
+	for (const encryptedAssertion of encryptedAssertions) {
+		for (const encryptedKey of getElementsByLocalName(
+			encryptedAssertion,
+			"EncryptedKey",
+		)) {
+			keyEncryption.push(...getEncryptionMethodAlgorithms(encryptedKey));
+		}
+		for (const encryptedData of getElementsByLocalName(
+			encryptedAssertion,
+			"EncryptedData",
+		)) {
+			dataEncryption.push(...getEncryptionMethodAlgorithms(encryptedData));
+		}
+	}
+	return { keyEncryption, dataEncryption };
 }
 
 function handleDeprecatedAlgorithm(
@@ -169,7 +202,7 @@ function handleDeprecatedAlgorithm(
 	}
 }
 
-function validateSignatureAlgorithm(
+export function validateSAMLSignatureAlgorithm(
 	algorithm: string | null | undefined,
 	options: AlgorithmValidationOptions = {},
 ): void {
@@ -207,7 +240,7 @@ function validateSignatureAlgorithm(
 }
 
 function validateEncryptionAlgorithms(
-	algorithms: { keyEncryption: string | null; dataEncryption: string | null },
+	algorithms: { keyEncryption: string[]; dataEncryption: string[] },
 	options: AlgorithmValidationOptions = {},
 ): void {
 	const {
@@ -216,9 +249,7 @@ function validateEncryptionAlgorithms(
 		allowedDataEncryptionAlgorithms,
 	} = options;
 
-	const { keyEncryption, dataEncryption } = algorithms;
-
-	if (keyEncryption) {
+	for (const keyEncryption of algorithms.keyEncryption) {
 		if (allowedKeyEncryptionAlgorithms) {
 			if (!allowedKeyEncryptionAlgorithms.includes(keyEncryption)) {
 				throw new APIError("BAD_REQUEST", {
@@ -235,7 +266,7 @@ function validateEncryptionAlgorithms(
 		}
 	}
 
-	if (dataEncryption) {
+	for (const dataEncryption of algorithms.dataEncryption) {
 		if (allowedDataEncryptionAlgorithms) {
 			if (!allowedDataEncryptionAlgorithms.includes(dataEncryption)) {
 				throw new APIError("BAD_REQUEST", {
@@ -257,11 +288,30 @@ export function validateSAMLAlgorithms(
 	response: { sigAlg?: string | null; samlContent: string },
 	options?: AlgorithmValidationOptions,
 ): void {
-	validateSignatureAlgorithm(response.sigAlg, options);
+	validateSAMLSignatureAlgorithm(response.sigAlg, options);
+	try {
+		validateSAMLEncryptionAlgorithms(response.samlContent, options);
+	} catch (error) {
+		// Content samlify has already parsed; leave malformed XML to it.
+		if (!isAPIError(error) || error.body?.code !== "SAML_INVALID_XML") {
+			throw error;
+		}
+	}
+}
 
-	if (hasEncryptedAssertion(response.samlContent)) {
-		const encAlgs = extractEncryptionAlgorithms(response.samlContent);
-		validateEncryptionAlgorithms(encAlgs, options);
+/**
+ * Validates the key- and data-encryption algorithms of every encrypted
+ * assertion in raw SAML XML. Run it on the response as received, before
+ * samlify decrypts it: the content samlify returns afterwards no longer holds
+ * the encrypted assertion when the response was signed.
+ */
+export function validateSAMLEncryptionAlgorithms(
+	samlContent: string,
+	options?: AlgorithmValidationOptions,
+): void {
+	const algorithms = extractEncryptionAlgorithms(samlContent);
+	if (algorithms) {
+		validateEncryptionAlgorithms(algorithms, options);
 	}
 }
 

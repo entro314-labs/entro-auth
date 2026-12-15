@@ -19,13 +19,15 @@ import {
 	SSO_PROVIDER_STATE_KEY,
 } from "../provider-reference";
 import {
+	decodeSAMLResponse,
 	getSAMLPostAssertionConsumerServiceUrls,
 	hasSAMLEncryptedAssertion,
 	readSAMLEmail,
 	validateAudience,
 	validateInResponseTo,
-	validateSAMLAlgorithms,
+	validateSAMLEncryptionAlgorithms,
 	validateSAMLResponseBinding,
+	validateSAMLSignatureAlgorithm,
 	validateSingleAssertion,
 	verifySAMLAssertionSignature,
 } from "../saml";
@@ -367,6 +369,14 @@ export async function processSAMLResponse(
 	// with the SAMLResponse, not a flow-level error.
 	validateSingleAssertion(SAMLResponse);
 
+	// Encryption policy on the response as received: samlify decrypts during
+	// parsing, and for a signed response the content it returns no longer
+	// holds the encrypted assertion.
+	validateSAMLEncryptionAlgorithms(
+		decodeSAMLResponse(SAMLResponse),
+		options?.saml?.algorithms,
+	);
+
 	// 9. Response parsing
 	let parsedResponse: FlowResult;
 	try {
@@ -395,7 +405,10 @@ export async function processSAMLResponse(
 	// SP's registered ACS URL from the metadata.
 
 	// 10. Algorithm validation
-	validateSAMLAlgorithms(parsedResponse, options?.saml?.algorithms);
+	validateSAMLSignatureAlgorithm(
+		parsedResponse.sigAlg,
+		options?.saml?.algorithms,
+	);
 
 	// 11. Timestamp validation
 	const { clockSkew = constants.DEFAULT_CLOCK_SKEW_MS, requireTimestamps } =

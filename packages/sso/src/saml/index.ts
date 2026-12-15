@@ -7,8 +7,11 @@ export {
 	SignatureAlgorithm,
 	validateConfigAlgorithms,
 	validateSAMLAlgorithms,
+	validateSAMLEncryptionAlgorithms,
+	validateSAMLSignatureAlgorithm,
 } from "./algorithms";
 export {
+	decodeSAMLResponse,
 	validateSingleAssertion,
 	verifySAMLAssertionSignature,
 } from "./assertions";
