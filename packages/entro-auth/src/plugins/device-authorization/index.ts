@@ -256,7 +256,11 @@ export const deviceAuthorization = <
 		rateLimit: [
 			{
 				pathMatcher(path) {
-					return path === "/device";
+					return (
+						path === "/device" ||
+						path === "/device/approve" ||
+						path === "/device/deny"
+					);
 				},
 				window: ms(opts.expiresIn) / 1000,
 				max: 5,
