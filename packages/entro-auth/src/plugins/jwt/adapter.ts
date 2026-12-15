@@ -74,8 +74,8 @@ const ALG_BY_CURVE: Record<string, JWSAlgorithms> = {
 
 /**
  * Algorithm a stored key signs with. Rows saved before the `alg` column carry
- * it in the key itself, except RSA keys, which fit both RS256 and PS256 and
- * fall back to {@link getStoredKeyAlg}.
+ * it in the key itself, except RSA keys, which fit both RS256 and PS256: they
+ * follow {@link getStoredKeyAlg} when it is one of those, and RS256 otherwise.
  */
 export function getKeyAlg(key: Jwk, options?: JwtOptions | undefined) {
 	if (key.alg) return key.alg;
@@ -89,7 +89,12 @@ export function getKeyAlg(key: Jwk, options?: JwtOptions | undefined) {
 		return jwk.alg;
 	}
 	const curveAlg = jwk.crv ? ALG_BY_CURVE[jwk.crv] : undefined;
-	return curveAlg ?? getStoredKeyAlg(options);
+	if (curveAlg) return curveAlg;
+	const storedAlg = getStoredKeyAlg(options);
+	if (jwk.kty === "RSA" && storedAlg !== "RS256" && storedAlg !== "PS256") {
+		return "RS256";
+	}
+	return storedAlg;
 }
 
 /**
