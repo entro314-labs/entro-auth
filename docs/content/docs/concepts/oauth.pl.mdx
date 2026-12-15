@@ -722,6 +722,10 @@ Wartość logiczna określająca, czy przy logowaniu nadpisywać dane użytkowni
 
 Wymaga, aby adres e-mail od tego dostawcy był zweryfikowany, zanim zostanie utworzona sesja. Domyślnie `false`.
 
+<Callout type="warn">
+  Przy domyślnym `false` profil, którego adres e-mail dostawca oznacza jako niezweryfikowany, nadal dostaje nowe konto i sesję z tym adresem. Łączenie z istniejącym kontem już wymaga zweryfikowanego adresu, chyba że dostawca jest na liście `account.accountLinking.trustedProviders`. Włącz tę opcję dla każdego dostawcy, który zgłasza `email_verified`; pozostaw ją wyłączoną tylko dla dostawcy, który nigdy nie wysyła flagi weryfikacji, i nie dodawaj go do `trustedProviders`.
+</Callout>
+
 Gdy dostawca zgłasza adres e-mail jako niezweryfikowany, Entro Auth nadal tworzy lub łączy użytkownika i konto, ale nie wydaje sesji. Callback OAuth przekierowuje z `?error=email_not_verified`, a logowanie tokenem ID zwraca `403` z kodem błędu `EMAIL_NOT_VERIFIED`. E-mail weryfikacyjny jest wysyłany (ponownie) zgodnie z ustawieniami `emailVerification`: `sendOnSignUp` obejmuje nowych użytkowników, a `sendOnSignIn` powracających. Skonfiguruj `emailVerification.sendVerificationEmail` i pozostaw włączone `sendOnSignUp`, aby zablokowani użytkownicy zawsze otrzymali link weryfikacyjny.
 
 Ta blokada sprawdza stan weryfikacji lokalnego użytkownika, a nie claim dostawcy przy każdym żądaniu. Użytkownik zweryfikowany już inną metodą (np. e-mailem i hasłem) zachowuje dostęp, nawet jeśli dostawca później zgłosi adres e-mail jako niezweryfikowany.

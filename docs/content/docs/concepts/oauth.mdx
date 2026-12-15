@@ -722,6 +722,10 @@ A boolean value that determines whether to override the user information in the 
 
 Require this provider's email to be verified before a session is created. Defaults to `false`.
 
+<Callout type="warn">
+  With the default `false`, a provider profile whose email the provider marks as unverified still gets a new account and a session with that address. Linking to an existing account already needs a verified email, unless the provider is listed in `account.accountLinking.trustedProviders`. Turn it on for every provider that reports `email_verified`; leave it off only for a provider that never sends a verified flag, and keep such a provider out of `trustedProviders`.
+</Callout>
+
 When the provider reports the email as unverified, Entro Auth still creates or links the user and account, but it does not issue a session. The OAuth callback redirects with `?error=email_not_verified`, and ID token sign-in returns a `403` with the `EMAIL_NOT_VERIFIED` error code. A verification email is (re)sent according to your `emailVerification` settings: `sendOnSignUp` covers new users and `sendOnSignIn` covers returning users. Configure `emailVerification.sendVerificationEmail` and keep `sendOnSignUp` enabled so blocked users always receive a link to verify.
 
 The gate checks the local user's verification state rather than the provider's claim on each request. A user already verified through another method (such as email and password) keeps access even if the provider later reports the email as unverified.
