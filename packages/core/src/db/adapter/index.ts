@@ -525,6 +525,12 @@ export type DBAdapter<Options extends EntroAuthOptions = EntroAuthOptions> = {
 	createSchema?:
 		| ((options: Options, file?: string) => Promise<DBAdapterSchemaCreation>)
 		| undefined;
+	/**
+	 * Plans the changes that bring the database up to this configuration's
+	 * tables, for adapters that migrate the database themselves.
+	 * `runMigrations()` and the CLI's `migrate` use it when it is present.
+	 */
+	getMigrations?: (() => Promise<DBAdapterMigrationPlan>) | undefined;
 	options?:
 		| ({
 				adapterConfig: DBAdapterFactoryConfig<Options>;
@@ -655,9 +661,44 @@ export interface CustomAdapter {
 		  }) => Promise<DBAdapterSchemaCreation>)
 		| undefined;
 	/**
+	 * Plans the changes that bring the database up to these tables. Only
+	 * additive changes may run; anything else goes in `unsafeChanges`.
+	 */
+	getMigrations?:
+		| ((props: {
+				/**
+				 * The tables from the user's Entro Auth instance schema.
+				 */
+				tables: EntroAuthDBSchema;
+		  }) => Promise<DBAdapterMigrationPlan>)
+		| undefined;
+	/**
 	 * Your adapter's options.
 	 */
 	options?: Record<string, any> | undefined;
+}
+
+/**
+ * The migration an adapter plans for `runMigrations()` and the CLI's
+ * `migrate`.
+ */
+export interface DBAdapterMigrationPlan {
+	/** The statements `runMigrations` executes, in order. */
+	statements: string[];
+	/**
+	 * Statements left out because they would remove what the schema no longer
+	 * has, such as a column of a removed plugin. The database keeps it.
+	 */
+	leftAlone?: string[];
+	/**
+	 * Why the migration may not run, one message each. Empty when it may.
+	 */
+	unsafeChanges: string[];
+	/**
+	 * Executes `statements`. Rejects without executing anything when
+	 * `unsafeChanges` is not empty.
+	 */
+	runMigrations: () => Promise<void>;
 }
 
 export interface DBAdapterInstance<

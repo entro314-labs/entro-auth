@@ -25,7 +25,7 @@ describe("init-minimal (without Kysely)", () => {
 		});
 
 		await expect(res.runMigrations()).rejects.toThrow(
-			"Migrations are not supported in 'entro-auth/minimal'",
+			"Migrations in 'entro-auth/minimal' run only through an adapter",
 		);
 	});
 

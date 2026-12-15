@@ -73,6 +73,19 @@ export type AdapterFactory<Options extends EntroAuthOptions> = (
 	options: Options,
 ) => DBAdapter<Options>;
 
+/**
+ * The tables an adapter creates for these options: the session table is left
+ * out when sessions live only in secondary storage.
+ */
+function authTables(options: EntroAuthOptions) {
+	const tables = getAuthTables(options);
+	if (options.secondaryStorage && !options.session?.storeSessionInDatabase) {
+		// oxlint-disable-next-line entro-auth/no-delete -- the session table is not created when sessions live only in secondary storage
+		delete tables.session;
+	}
+	return tables;
+}
+
 export const createAdapterFactory =
 	<Options extends EntroAuthOptions>({
 		adapter: customAdapter,
@@ -1620,19 +1633,11 @@ export const createAdapterFactory =
 				return res;
 			},
 			createSchema: adapterInstance.createSchema
-				? async (_, file) => {
-						const tables = getAuthTables(options);
-
-						if (
-							options.secondaryStorage &&
-							!options.session?.storeSessionInDatabase
-						) {
-							// oxlint-disable-next-line entro-auth/no-delete -- If the user has enabled secondaryStorage, as well as not specifying to store session table in DB, then createSchema shouldn't generate schema table.
-							delete tables.session;
-						}
-
-						return adapterInstance.createSchema!({ file, tables });
-					}
+				? async (_, file) =>
+						adapterInstance.createSchema!({ file, tables: authTables(options) })
+				: undefined,
+			getMigrations: adapterInstance.getMigrations
+				? () => adapterInstance.getMigrations!({ tables: authTables(options) })
 				: undefined,
 			options: {
 				adapterConfig: config,

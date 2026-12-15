@@ -82,6 +82,36 @@ To generate and apply the migration, run the following commands:
   </Tab>
 </Tabs>
 
+### Migrations on PostgreSQL
+
+On PostgreSQL, the CLI's `migrate` and `runMigrations()` work with the Drizzle
+adapter too. They need `drizzle-kit` (1.0.0-rc.6 or later) installed beside
+`drizzle-orm`, compare the database with your auth tables, and create what is
+missing:
+
+```package-install
+npx @entro-auth/cli@latest migrate
+```
+
+```ts
+await (await auth.$context).runMigrations();
+```
+
+They hold to the same rules as the built-in migrations:
+
+* Only additions run: schemas, tables, columns, indexes and constraints. A
+  change to something that exists, such as a column's type, is refused with the
+  statement drizzle-kit would have run, and nothing runs.
+* A required column without a default is not added to a table that has rows.
+* What the auth tables no longer have, such as the column of a plugin you
+  removed, stays in the database with its data. The CLI lists it as left out.
+* Tables that are not Entro Auth's are left alone. When you pass `schema`, its
+  tables are used, so columns you added to them are created too.
+* The statements run in one transaction.
+
+On MySQL and SQLite, drizzle-kit can only apply a schema from its own command
+line, so use `generate` and drizzle-kit as above.
+
 ## Building the schema at run time
 
 Instead of a generated file, the adapter can build the same tables and relations
@@ -116,8 +146,8 @@ export const auth = entroAuth({
 (keyed by model name, as the generated file exports them), `relations` (the
 file's `authRelations`) and, when `schemaName` is set, `pgSchema`.
 
-The tables still have to exist in the database: create them with the generated
-file and drizzle-kit, as above.
+The tables still have to exist in the database: create them with `migrate` on
+PostgreSQL, or with the generated file and drizzle-kit, as above.
 
 ## Joins
 

@@ -55,7 +55,7 @@ If `--adapter` is omitted, the CLI uses the adapter configured in your Entro Aut
 
 ## Migrate
 
-The migrate command applies the Entro Auth schema directly to your database. This is available if you're using the built-in Kysely adapter. For other adapters, you'll need to apply the schema using your ORM's migration tool.
+The migrate command applies the Entro Auth schema directly to your database. This is available with the built-in Kysely adapter and with the [Drizzle adapter on PostgreSQL](/docs/adapters/drizzle#migrations-on-postgresql). For other adapters, and for Drizzle on MySQL or SQLite, you'll need to apply the schema using your ORM's migration tool.
 
 ```package-install title="Terminal"
 npx @entro-auth/cli@latest migrate

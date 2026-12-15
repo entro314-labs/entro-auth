@@ -1,6 +1,7 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { getBaseAdapter } from "../db/adapter-base";
+import { runAdapterMigrations } from "../db/adapter-migrations";
 import { createAuthContext } from "./create-context";
 
 export const initMinimal = async (options: EntroAuthOptions) => {
@@ -13,10 +14,16 @@ export const initMinimal = async (options: EntroAuthOptions) => {
 	// Use base context creation
 	const ctx = await createAuthContext(adapter, options);
 
-	// Add runMigrations that throws error (migrations require Kysely)
+	// Migrations run through an adapter that migrates itself; the Kysely
+	// migrations are not part of `entro-auth/minimal`.
 	ctx.runMigrations = async function () {
+		// An adapter that migrates the database itself, such as Drizzle on Postgres.
+		if (adapter.getMigrations) {
+			await runAdapterMigrations(adapter.getMigrations);
+			return;
+		}
 		throw new EntroAuthError(
-			"Migrations are not supported in 'entro-auth/minimal'. Please use 'entro-auth' for migration support.",
+			"Migrations in 'entro-auth/minimal' run only through an adapter that migrates the database itself, such as the Drizzle adapter on Postgres. Use 'entro-auth' for the built-in migrations of a direct database connection.",
 		);
 	};
 

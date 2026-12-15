@@ -146,6 +146,9 @@ export const capydbAdapter = (
 			deleteMany: (data) => write((scoped) => scoped.deleteMany(data)),
 			consumeOne: (data) => write((scoped) => scoped.consumeOne(data)),
 			incrementOne: (data) => write((scoped) => scoped.incrementOne(data)),
+			// A cell's tables are created by an owner role with their row-level
+			// security policies, not through the role the adapter connects as.
+			getMigrations: undefined,
 		} satisfies Partial<DBAdapter<EntroAuthOptions>>);
 	};
 };

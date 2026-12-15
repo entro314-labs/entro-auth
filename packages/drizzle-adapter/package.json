@@ -59,17 +59,23 @@
   "devDependencies": {
     "@entro-auth/core": "workspace:*",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
     "mysql2": "^3.26.6",
     "pg": "^8.23.1",
+    "postgres": "^4.3.0",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
     "@entro-auth/core": "workspace:^",
+    "drizzle-kit": ">=1.0.0-rc.6 <2.0.0",
     "drizzle-orm": ">=1.0.0-rc.6 <2.0.0"
   },
   "peerDependenciesMeta": {
+    "drizzle-kit": {
+      "optional": true
+    },
     "drizzle-orm": {
       "optional": true
     }

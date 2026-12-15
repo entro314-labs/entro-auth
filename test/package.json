@@ -20,6 +20,7 @@
     "entro-auth": "workspace:*",
     "mysql2": "^3.26.6",
     "pg": "^8.23.1",
+    "postgres": "^4.3.0",
     "undici": "^8.14.1",
     "vitest": "catalog:vitest"
   }

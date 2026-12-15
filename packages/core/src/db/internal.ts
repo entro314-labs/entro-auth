@@ -12,6 +12,7 @@ export {
 } from "./database-index";
 export { isUniqueViolation } from "./errors";
 export { getAuthTablesWithResolvedIndexes } from "./get-tables";
+export { requiredColumnOnPopulatedTableMessage } from "./migration-messages";
 export {
 	checksSchema,
 	createSchemaCheck,

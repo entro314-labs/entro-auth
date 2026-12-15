@@ -1,6 +1,7 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
 import Database from "better-sqlite3";
 import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
 import prompts from "prompts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateAction } from "../src/commands/migrate";
@@ -169,5 +170,60 @@ describe("migrate: declined confirmation", () => {
 		expect(
 			db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all(),
 		).toEqual([]);
+	});
+});
+
+describe("migrate through an adapter that plans its own migration", () => {
+	const runMigrations = vi.fn(async () => {});
+	let unsafeChanges: string[] = [];
+	const options = {
+		baseURL: "http://localhost:3000",
+		database: (opts: EntroAuthOptions) => ({
+			...memoryAdapter({})(opts),
+			getMigrations: async () => ({
+				statements: ['CREATE TABLE "user" ("id" text PRIMARY KEY);'],
+				unsafeChanges,
+				leftAlone: ['ALTER TABLE "user" DROP COLUMN "username";'],
+				runMigrations,
+			}),
+		}),
+	} satisfies EntroAuthOptions;
+
+	beforeEach(() => {
+		runMigrations.mockClear();
+		unsafeChanges = [];
+		vi.spyOn(config, "getConfig").mockImplementation(async () => options);
+	});
+
+	it("lists the statements and the ones left alone, then runs the plan", async () => {
+		vi.spyOn(process, "exit").mockImplementation((code) => code as never);
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		await migrateAction({ cwd: process.cwd(), yes: true });
+
+		const printed = log.mock.calls.flat().join("\n");
+		expect(printed).toContain('CREATE TABLE "user"');
+		expect(printed).toContain('DROP COLUMN "username"');
+		expect(runMigrations).toHaveBeenCalledOnce();
+	});
+
+	it("refuses an unsafe plan without running it", async () => {
+		unsafeChanges = [
+			'Cannot add required column "team" to populated table "user"',
+		];
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Error("exit");
+		});
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		await expect(
+			migrateAction({ cwd: process.cwd(), yes: true }),
+		).rejects.toThrow("exit");
+
+		expect(exit).toHaveBeenCalledWith(1);
+		expect(error.mock.calls.flat().join("\n")).toContain(
+			'Cannot add required column "team"',
+		);
+		expect(runMigrations).not.toHaveBeenCalled();
 	});
 });

@@ -1,4 +1,5 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthDBSchema } from "@entro-auth/core/db";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
 	AdapterFactoryOptions,
@@ -1154,6 +1155,14 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						tables: props.tables,
 					});
 				},
+				...(config.provider === "pg"
+					? {
+							async getMigrations({ tables }: { tables: EntroAuthDBSchema }) {
+								const { planDrizzleMigrations } = await import("./migrate");
+								return planDrizzleMigrations(db, options, config, tables);
+							},
+						}
+					: {}),
 				options: config,
 			};
 		};

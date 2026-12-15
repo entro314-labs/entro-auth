@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import type { DBAdapterMigrationPlan } from "@entro-auth/core/db/adapter";
 import chalk from "chalk";
 import { Command } from "commander";
 import { getAdapter } from "entro-auth/db/adapter";
@@ -46,10 +47,20 @@ export async function migrateAction(opts: any) {
 		process.exit(1);
 	}
 
+	if (options.y) {
+		console.warn("WARNING: --y is deprecated. Consider -y or --yes");
+		options.yes = true;
+	}
+
+	if (db.getMigrations) {
+		await migrateThroughAdapter(db.getMigrations, options.yes);
+		return;
+	}
+
 	if (db.id !== "kysely") {
 		if (db.id === "drizzle") {
 			console.error(
-				"The migrate command only works with the built-in Kysely adapter. For Drizzle, run `npx @entro-auth/cli generate` to create the schema, then use Drizzle's migrate or push to apply it.",
+				"This adapter does not run migrations itself: the Drizzle adapter does on Postgres only. Run `npx @entro-auth/cli@latest generate` to create the schema, then use drizzle-kit's migrate or push to apply it.",
 			);
 			process.exit(0);
 		}
@@ -116,12 +127,20 @@ export async function migrateAction(opts: any) {
 		);
 	}
 
-	if (options.y) {
-		console.warn("WARNING: --y is deprecated. Consider -y or --yes");
-		options.yes = true;
+	if (!(await confirmMigration(options.yes))) {
+		console.log("Migration cancelled.");
+		process.exit(130);
 	}
 
-	let migrate = options.yes;
+	spinner?.start("migrating...");
+	await runMigrations();
+	spinner.stop();
+	console.log("🚀 migration was completed successfully!");
+	process.exit(0);
+}
+
+async function confirmMigration(yes: boolean | undefined) {
+	let migrate = yes;
 	if (!migrate) {
 		const response = await prompt(
 			{
@@ -137,14 +156,49 @@ export async function migrateAction(opts: any) {
 		);
 		migrate = response.migrate;
 	}
+	return migrate === true;
+}
 
-	if (!migrate) {
+/**
+ * Migrates through an adapter that plans its own migration, such as the
+ * Drizzle adapter on Postgres: lists the statements, asks, and runs them.
+ */
+async function migrateThroughAdapter(
+	getMigrations: () => Promise<DBAdapterMigrationPlan>,
+	yes: boolean | undefined,
+) {
+	const spinner = yoctoSpinner({ text: "preparing migration..." }).start();
+	const plan = await getMigrations();
+	spinner.stop();
+	if (plan.unsafeChanges.length) {
+		console.error(chalk.red("The migration was refused, and nothing ran."));
+		for (const change of plan.unsafeChanges) {
+			console.error(chalk.red(`-> ${change}`));
+		}
+		process.exit(1);
+	}
+	if (plan.leftAlone?.length) {
+		console.log(
+			"These remove what the schema no longer has; they are left out and the database keeps it:",
+		);
+		for (const statement of plan.leftAlone) {
+			console.log("->", chalk.dim(statement));
+		}
+	}
+	if (plan.statements.length === 0) {
+		console.log("🚀 No migrations needed.");
+		process.exit(0);
+	}
+	console.log(`🔑 The migration will run these statements:`);
+	for (const statement of plan.statements) {
+		console.log("->", chalk.yellow(statement));
+	}
+	if (!(await confirmMigration(yes))) {
 		console.log("Migration cancelled.");
 		process.exit(130);
 	}
-
-	spinner?.start("migrating...");
-	await runMigrations();
+	spinner.start("migrating...");
+	await plan.runMigrations();
 	spinner.stop();
 	console.log("🚀 migration was completed successfully!");
 	process.exit(0);

@@ -12,9 +12,13 @@ import {
 	getDatabaseIndexStringLength,
 	getPortableDatabaseIdentifierKey,
 	invalidateSchemaChecks,
+	requiredColumnOnPopulatedTableMessage,
 } from "@entro-auth/core/db/internal";
 import { createLogger } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { UnsafeMigrationError } from "./adapter-migrations";
+
+export { UnsafeMigrationError };
 import type {
 	DatabaseIndexColumnMetadata,
 	DatabaseIndexIntrospector,
@@ -492,14 +496,6 @@ function assertExistingTableIndexFits({
 		);
 	}
 }
-
-/**
- * Thrown when {@link getMigrations} refuses to add a required column with no
- * default value to a populated table. Distinct from the plain
- * {@link EntroAuthError} thrown for index-definition conflicts, so callers
- * can tell the two apart without matching on message text.
- */
-export class UnsafeMigrationError extends EntroAuthError {}
 
 function hasTimestampColumnDefault(
 	field: DBFieldAttribute,
@@ -1031,12 +1027,12 @@ export async function getMigrations(
 						populatedTables.set(table.table, populated);
 					}
 					if (populated) {
-						const textDetail =
-							field.type === "string"
-								? " For a text column, every existing row ends up with the same empty string."
-								: "";
 						reportUnsafeChange(
-							`Cannot add required column "${fieldName}" to populated table "${table.table}": the schema declares no default value, so existing rows have no value to backfill. MySQL accepts this statement instead of rejecting it and fills every existing row with an implicit default for the column type, reporting a successful migration over corrupted data.${textDetail} Add the column as nullable, backfill a correct value for every row, then make it NOT NULL.`,
+							requiredColumnOnPopulatedTableMessage(
+								fieldName,
+								table.table,
+								field.type === "string",
+							),
 						);
 					}
 				}

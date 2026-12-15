@@ -41,7 +41,7 @@ describe("auth-minimal", () => {
 
 		const ctx = await auth.$context;
 		await expect(ctx.runMigrations()).rejects.toThrow(
-			"Migrations are not supported in 'entro-auth/minimal'",
+			"Migrations in 'entro-auth/minimal' run only through an adapter",
 		);
 	});
 

@@ -20,7 +20,7 @@ Entro Auth comes with a CLI tool to manage database migrations and generate sche
 
 ### Running Migrations
 
-The cli checks your database and prompts you to add missing tables or update existing ones with new columns. This is only supported for the built-in Kysely adapter. For other adapters, you can use the `generate` command to create the schema and handle the migration through your ORM.
+The cli checks your database and prompts you to add missing tables or update existing ones with new columns. This is supported for the built-in Kysely adapter and for the [Drizzle adapter on PostgreSQL](/docs/adapters/drizzle#migrations-on-postgresql). For other adapters, you can use the `generate` command to create the schema and handle the migration through your ORM.
 
 ```package-install
 npx @entro-auth/cli@latest migrate
@@ -60,7 +60,7 @@ await runMigrations();
 ```
 
 <Callout type="warn">
-  `getMigrations` only works with the built-in Kysely adapter (SQLite/D1, PostgreSQL, MySQL, MSSQL). It does **not** work with the Drizzle adapter or other ORM adapters. With those, generate the schema with the CLI and apply it with your ORM's migration tool.
+  `getMigrations` only works with the built-in Kysely adapter (SQLite/D1, PostgreSQL, MySQL, MSSQL). With the Drizzle adapter on PostgreSQL, call `(await auth.$context).runMigrations()` instead. With other ORM adapters, generate the schema with the CLI and apply it with your ORM's migration tool.
 </Callout>
 
 <Accordions>
