@@ -3,7 +3,6 @@ import type {
 	GenericEndpointContext,
 } from "@entro-auth/core";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
@@ -12,6 +11,7 @@ import { getTestInstance } from "../../test-utils/test-instance";
 import type { User } from "../../types";
 import { DEFAULT_SECRET } from "../../utils/constants";
 import { TWO_FACTOR_ERROR_CODES, twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 import type { TwoFactorOptions, TwoFactorTable } from "./types";
 import { recordTwoFactorFailure } from "./verify-two-factor";
 
@@ -63,7 +63,7 @@ async function setup(
 		data: row!.secret,
 	});
 	await auth.api.verifyTOTP({
-		body: { code: await createOTP(secret).totp() },
+		body: { code: await nextTotpCode(secret) },
 		headers,
 	});
 
@@ -90,7 +90,7 @@ async function setup(
 		});
 	}
 	function correctTotp() {
-		return createOTP(secret).totp();
+		return nextTotpCode(secret);
 	}
 	async function failOtpOnce(): Promise<Response> {
 		const challengeHeaders = await startChallenge();

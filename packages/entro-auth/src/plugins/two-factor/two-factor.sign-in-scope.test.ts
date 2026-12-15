@@ -1,4 +1,3 @@
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -9,6 +8,7 @@ import { DEFAULT_SECRET } from "../../utils/constants";
 import { emailOTP } from "../email-otp";
 import { magicLink } from "../magic-link";
 import { twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 import type { TwoFactorOptions, TwoFactorTable } from "./types";
 
 /**
@@ -130,7 +130,7 @@ async function enrolled(options?: TwoFactorOptions) {
 		key: DEFAULT_SECRET,
 		data: row!.secret,
 	});
-	const code = () => createOTP(secret).totp();
+	const code = () => nextTotpCode(secret);
 	await auth.api.verifyTOTP({ body: { code: await code() }, headers });
 
 	const post = (path: string, body: unknown, cookie = "") =>

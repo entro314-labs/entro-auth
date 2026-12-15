@@ -93,12 +93,7 @@ export function verifyTwoFactorCodeEndpoint(
 			}
 			await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
 			if (method === "totp") {
-				const valid = await verifyTOTPCode(
-					ctx.context.secretConfig,
-					twoFactor,
-					code,
-					totpOptions,
-				);
+				const valid = await verifyTOTPCode(ctx, twoFactor, code, totpOptions);
 				if (!valid) {
 					await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 					throw APIError.from(

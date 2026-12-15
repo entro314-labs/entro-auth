@@ -1,10 +1,10 @@
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { getTestInstance } from "../../test-utils/test-instance";
 import type { Session } from "../../types";
 import { DEFAULT_SECRET } from "../../utils/constants";
 import { TWO_FACTOR_ERROR_CODES, twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 import type { TwoFactorTable } from "./types";
 
 /**
@@ -46,7 +46,7 @@ async function enrolled() {
 		key: DEFAULT_SECRET,
 		data: row!.secret,
 	});
-	const code = () => createOTP(secret).totp();
+	const code = () => nextTotpCode(secret);
 	const post = (path: string, body: unknown, cookie: string) =>
 		auth.handler(
 			new Request(`http://localhost:3000/api/auth${path}`, {

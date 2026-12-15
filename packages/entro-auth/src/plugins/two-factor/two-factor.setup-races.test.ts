@@ -1,11 +1,11 @@
 import type { SecondaryStorage } from "@entro-auth/core/db";
 import { base32 } from "@entro-auth/core/utils/base32";
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { getTestInstance } from "../../test-utils/test-instance";
 import type { TwoFactorOptions } from ".";
 import { twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -14,7 +14,7 @@ afterEach(() => {
 /** The code an authenticator app shows for a setup address. */
 const codeFor = (totpURI: string) => {
 	const key = new URL(totpURI).searchParams.get("secret") ?? "";
-	return createOTP(new TextDecoder().decode(base32.decode(key))).totp();
+	return nextTotpCode(new TextDecoder().decode(base32.decode(key)));
 };
 
 /**
@@ -317,6 +317,10 @@ describe("authenticator app setups started at the same moment", () => {
 		// Starting over asks for the password, and gives a new secret.
 		expect((await start()).status).toBe(200);
 		const second = await begin();
+		// The new secret lives on the same row, where the two codes above spent
+		// their time steps: skip those.
+		await codeFor(second);
+		await codeFor(second);
 		expect((await verify(second)).status).toBe(200);
 		expect(await isOn()).toBe(true);
 	});

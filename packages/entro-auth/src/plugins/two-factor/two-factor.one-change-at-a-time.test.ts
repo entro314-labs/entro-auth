@@ -1,11 +1,11 @@
 import { base32 } from "@entro-auth/core/utils/base32";
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryAdapter } from "../../adapters/memory-adapter";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { adapterWithoutAtomicMethods } from "../../test-utils/legacy-adapter";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -15,7 +15,7 @@ afterEach(() => {
 /** The code an authenticator app shows for a setup address. */
 const codeFor = (totpURI: string) => {
 	const key = new URL(totpURI).searchParams.get("secret") ?? "";
-	return createOTP(new TextDecoder().decode(base32.decode(key))).totp();
+	return nextTotpCode(new TextDecoder().decode(base32.decode(key)));
 };
 
 /**

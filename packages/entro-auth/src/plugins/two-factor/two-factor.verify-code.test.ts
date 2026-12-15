@@ -1,4 +1,3 @@
-import { createOTP } from "@entro-auth/core/utils/otp";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
@@ -6,6 +5,7 @@ import { getTestInstance } from "../../test-utils/test-instance";
 import type { User } from "../../types";
 import { DEFAULT_SECRET } from "../../utils/constants";
 import { TWO_FACTOR_ERROR_CODES, twoFactor } from ".";
+import { nextTotpCode } from "./test-totp";
 import type { TwoFactorOptions, TwoFactorTable } from "./types";
 
 async function setup(options?: Pick<TwoFactorOptions, "accountLockout">) {
@@ -39,7 +39,7 @@ async function setup(options?: Pick<TwoFactorOptions, "accountLockout">) {
 		key: DEFAULT_SECRET,
 		data: (await findRow()).secret,
 	});
-	const correctTotp = () => createOTP(secret).totp();
+	const correctTotp = () => nextTotpCode(secret);
 	await auth.api.verifyTOTP({ body: { code: await correctTotp() }, headers });
 
 	/** The second step of a browser sign-in, with its challenge cookie. */
@@ -95,6 +95,22 @@ describe("two-factor: verifyTwoFactorCode", () => {
 		expect(await response.json()).toEqual({ status: true });
 		expect(response.headers.get("set-cookie")).toBeNull();
 		expect(await sessions()).toBe(before);
+	});
+
+	it("refuses an app code that was already accepted, here or in a browser sign-in", async () => {
+		const { auth, userId, correctTotp, verifyTotpWithCookie } = await setup();
+		const code = await correctTotp();
+		await auth.api.verifyTwoFactorCode({
+			body: { userId, code, method: "totp" },
+		});
+		expect(
+			await errorCodeOf(
+				auth.api.verifyTwoFactorCode({
+					body: { userId, code, method: "totp" },
+				}),
+			),
+		).toBe(TWO_FACTOR_ERROR_CODES.INVALID_CODE.code);
+		expect((await verifyTotpWithCookie(code)).status).toBe(401);
 	});
 
 	it("refuses a wrong app code and counts it toward the account's lockout", async () => {

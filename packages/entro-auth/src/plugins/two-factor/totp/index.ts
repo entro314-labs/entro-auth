@@ -1,10 +1,11 @@
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { base32 } from "@entro-auth/core/utils/base32";
 import { createOTP } from "@entro-auth/core/utils/otp";
 import * as z from "zod";
 import { assertFreshSession, sessionMiddleware } from "../../../api";
-import type { SecretConfig, SymmetricDecryptOptions } from "../../../crypto";
+import type { SymmetricDecryptOptions } from "../../../crypto";
 import { symmetricDecrypt } from "../../../crypto";
 import { parseUserOutput } from "../../../db/schema";
 import { shouldRequirePassword } from "../../../utils/password";
@@ -29,6 +30,7 @@ import {
 	twoFactorIsOn,
 	verifyTwoFactor,
 } from "../verify-two-factor";
+import { claimTOTPStep, findTOTPSteps } from "./single-use";
 
 export type TOTPOptions = {
 	/**
@@ -79,20 +81,38 @@ async function decryptTOTPSecret(options: SymmetricDecryptOptions) {
 
 /**
  * Checks a code from an authenticator app against an account's two-factor
- * row. It does not count the attempt toward the account's lockout: callers
- * do that.
+ * row and spends its time step, so the same code verifies only once
+ * (RFC 6238, section 5.2): a reused code fails like a wrong one. It does not
+ * count the attempt toward the account's lockout: callers do that.
  */
 export async function verifyTOTPCode(
-	key: SecretConfig | string,
+	ctx: GenericEndpointContext,
 	twoFactor: TwoFactorTable,
 	code: string,
 	options?: Pick<TOTPOptions, "digits" | "period"> | undefined,
 ): Promise<boolean> {
-	const secret = await decryptTOTPSecret({ key, data: twoFactor.secret });
-	return createOTP(secret, {
-		period: options?.period || 30,
-		digits: options?.digits || 6,
-	}).verify(code);
+	const secret = await decryptTOTPSecret({
+		key: ctx.context.secretConfig,
+		data: twoFactor.secret,
+	});
+	const period = options?.period || 30;
+	const steps = await findTOTPSteps(
+		createOTP(secret, { period, digits: options?.digits || 6 }),
+		code,
+		period,
+	);
+	let status = steps.length > 0;
+	for (const step of steps) {
+		status =
+			status &&
+			(await claimTOTPStep(ctx, {
+				twoFactorId: twoFactor.id,
+				userId: twoFactor.userId,
+				step,
+				period,
+			}));
+	}
+	return status;
 }
 
 const generateTOTPBodySchema = z.object({
@@ -344,12 +364,7 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				: null;
 			let status: boolean;
 			try {
-				status = await verifyTOTPCode(
-					ctx.context.secretConfig,
-					twoFactor,
-					ctx.body.code,
-					opts,
-				);
+				status = await verifyTOTPCode(ctx, twoFactor, ctx.body.code, opts);
 			} catch (error) {
 				// A server error before the code is checked must not spend the slot.
 				await attempt?.restore();
