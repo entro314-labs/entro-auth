@@ -1,5 +1,18 @@
 # auth
 
+## 1.10.1
+
+### Patch Changes
+
+- d6c3124: The CLI now installs with the project's own package manager: its `packageManager` field, lock file or workspace config decide before the program that started the CLI. `npx @entro-auth/cli upgrade` in a pnpm project used to install with npm and write a `package-lock.json`.
+- da53a7e: `migrate` and `runMigrations()` through the Drizzle adapter now work on tables the built-in Kysely migrations made. An existing column's default, its nullability and a type of the same kind (`timestamptz` where the Drizzle schema says `timestamp`) are left as they are and listed, as the built-in migrations do, instead of refusing the whole migration. A change to a type of another kind is still refused. The Drizzle adapter docs now say that tables from a direct database connection need `camelCase: true`.
+- Updated dependencies [c76f0cd]
+- Updated dependencies [c76f0cd]
+- Updated dependencies [da53a7e]
+  - @entro-auth/drizzle-adapter@1.10.1
+  - @entro-auth/core@1.10.1
+  - entro-auth@1.10.1
+
 ## 1.10.0
 
 ### Minor Changes

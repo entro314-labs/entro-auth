@@ -1,5 +1,11 @@
 # @better-auth/mcp
 
+## 1.10.1
+
+### Patch Changes
+
+- @entro-auth/oauth-provider@1.10.1
+
 ## 1.10.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @entro314labs/entro-auth-capydb
 
+## 1.10.1
+
+### Patch Changes
+
+- Updated dependencies [c76f0cd]
+- Updated dependencies [c76f0cd]
+- Updated dependencies [da53a7e]
+  - @entro-auth/drizzle-adapter@1.10.1
+
 ## 1.10.0
 
 ### Patch Changes

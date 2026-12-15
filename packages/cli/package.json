@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/cli",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "The CLI for Entro Auth",
   "keywords": [
     "auth",

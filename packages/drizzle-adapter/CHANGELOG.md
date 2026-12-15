@@ -1,5 +1,13 @@
 # @better-auth/drizzle-adapter
 
+## 1.10.1
+
+### Patch Changes
+
+- c76f0cd: The Drizzle adapter takes `arrays: "json"` to store `string[]` and `number[]` fields as `jsonb` on Postgres, as the built-in migrations of a direct database connection made them. Without it, an application moved from a direct connection to `buildDrizzleAdapter` wrote those fields as JSON strings, which broke the OAuth provider's client registration. The default stays native arrays, as `generate` writes them.
+- c76f0cd: An application that has `drizzle-kit` installed builds again with the Drizzle adapter 1.10. The adapter's migrations loaded drizzle-kit with an import Next.js followed, so the build bundled drizzle-kit and failed on the database drivers it names; it is now loaded only when migrations run.
+- da53a7e: `migrate` and `runMigrations()` through the Drizzle adapter now work on tables the built-in Kysely migrations made. An existing column's default, its nullability and a type of the same kind (`timestamptz` where the Drizzle schema says `timestamp`) are left as they are and listed, as the built-in migrations do, instead of refusing the whole migration. A change to a type of another kind is still refused. The Drizzle adapter docs now say that tables from a direct database connection need `camelCase: true`.
+
 ## 1.10.0
 
 ### Minor Changes

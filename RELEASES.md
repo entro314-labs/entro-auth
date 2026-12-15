@@ -2,6 +2,38 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.1
+
+### Patch Changes
+
+- @entro-auth/agent@1.10.1
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.1
+
+  Packages: `call`, `expo`
+
+- d6c3124: The CLI now installs with the project's own package manager: its `packageManager` field, lock file or workspace config decide before the program that started the CLI. `npx @entro-auth/cli upgrade` in a pnpm project used to install with npm and write a `package-lock.json`.
+
+  Packages: `cli`
+
+- da53a7e: `migrate` and `runMigrations()` through the Drizzle adapter now work on tables the built-in Kysely migrations made. An existing column's default, its nullability and a type of the same kind (`timestamptz` where the Drizzle schema says `timestamp`) are left as they are and listed, as the built-in migrations do, instead of refusing the whole migration. A change to a type of another kind is still refused. The Drizzle adapter docs now say that tables from a direct database connection need `camelCase: true`.
+
+  Packages: `cli`, `core`, `drizzle-adapter`
+
+- c76f0cd: The Drizzle adapter takes `arrays: "json"` to store `string[]` and `number[]` fields as `jsonb` on Postgres, as the built-in migrations of a direct database connection made them. Without it, an application moved from a direct connection to `buildDrizzleAdapter` wrote those fields as JSON strings, which broke the OAuth provider's client registration. The default stays native arrays, as `generate` writes them.
+
+  Packages: `drizzle-adapter`
+
+- c76f0cd: An application that has `drizzle-kit` installed builds again with the Drizzle adapter 1.10. The adapter's migrations loaded drizzle-kit with an import Next.js followed, so the build bundled drizzle-kit and failed on the database drivers it names; it is now loaded only when migrations run.
+
+  Packages: `drizzle-adapter`
+
+- @entro-auth/oauth-provider@1.10.1
+
+  Packages: `mcp`
+
 ## 1.10.0
 
 ### Minor Changes

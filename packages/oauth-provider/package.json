@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/oauth-provider",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "An oauth provider plugin for Entro Auth",
   "keywords": [
     "auth",

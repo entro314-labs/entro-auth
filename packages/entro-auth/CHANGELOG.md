@@ -1,5 +1,19 @@
 # better-auth
 
+## 1.10.1
+
+### Patch Changes
+
+- Updated dependencies [c76f0cd]
+- Updated dependencies [c76f0cd]
+- Updated dependencies [da53a7e]
+  - @entro-auth/drizzle-adapter@1.10.1
+  - @entro-auth/core@1.10.1
+  - @entro-auth/kysely-adapter@1.10.1
+  - @entro-auth/memory-adapter@1.10.1
+  - @entro-auth/call@1.10.1
+  - @entro-auth/fetch@1.10.1
+
 ## 1.10.0
 
 ### Minor Changes
