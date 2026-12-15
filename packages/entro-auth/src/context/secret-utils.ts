@@ -1,5 +1,6 @@
 import type { SecretConfig } from "@entro-auth/core";
 import type { createLogger } from "@entro-auth/core/env";
+import { isProduction } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { DEFAULT_SECRET } from "../utils/constants";
 
@@ -66,6 +67,11 @@ export function validateSecretsArray(
 		if (!s.value) {
 			throw new EntroAuthError(
 				`Empty secret value for version ${version} in \`secrets\`.`,
+			);
+		}
+		if (isProduction && s.value === DEFAULT_SECRET) {
+			throw new EntroAuthError(
+				`You are using the default secret for version ${version}. Replace it in \`secrets\` or \`ENTRO_AUTH_SECRETS\`.`,
 			);
 		}
 		if (seen.has(version)) {
