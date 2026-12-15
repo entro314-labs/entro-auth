@@ -2,6 +2,40 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.0
+
+### Minor Changes
+
+- 0fd5388: `npx @entro-auth/cli@latest migrate` and `runMigrations()` now work with the Drizzle adapter on PostgreSQL. With `drizzle-kit` installed, they create the auth tables, columns and indexes the database is missing, in one transaction, and keep the built-in migrations' rules: only additions run, a required column without a default is not added to a table with rows, what the auth tables no longer have stays in the database, and other tables are left alone. `runMigrations()` now also works in `entro-auth/minimal` with such an adapter. On MySQL and SQLite, apply the schema with drizzle-kit as before.
+
+  Packages: `cli`, `drizzle-adapter`, `entro-auth`
+
+- 0fd5388: Adapters can plan their own migrations with an optional `getMigrations` member, returning the statements to run, the reasons they may not run (`unsafeChanges`), and `runMigrations`. `runMigrations()` and the CLI's `migrate` use it when an adapter has it.
+
+  Packages: `core`
+
+- 5577632: `buildDrizzleAdapter((relations) => drizzle({ client, relations }), { provider })` from `@entro-auth/drizzle-adapter/build-schema` makes the Drizzle adapter with the auth schema built from your options: no schema file, and your own driver and client. Use it in place of a direct database connection through Kysely.
+
+  Packages: `drizzle-adapter`
+
+- 375a739: `buildDrizzleSchema(options, { provider })` from `@entro-auth/drizzle-adapter/build-schema` builds the auth tables and their Relations v2 part as Drizzle objects at run time, so an application can use the Drizzle adapter without a generated schema file. It builds the same schema `npx @entro-auth/cli@latest generate` writes, including plugin tables, renamed models and fields, number or UUID ids, plural table names, camelCase names and a Postgres `schemaName`.
+
+  Packages: `drizzle-adapter`
+
+### Patch Changes
+
+- @entro-auth/agent@1.10.0
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.0
+
+  Packages: `call`, `expo`
+
+- @entro-auth/oauth-provider@1.10.0
+
+  Packages: `mcp`
+
 ## 1.9.0
 
 ### Minor Changes

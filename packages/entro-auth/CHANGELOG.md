@@ -1,5 +1,24 @@
 # better-auth
 
+## 1.10.0
+
+### Minor Changes
+
+- 0fd5388: `npx @entro-auth/cli@latest migrate` and `runMigrations()` now work with the Drizzle adapter on PostgreSQL. With `drizzle-kit` installed, they create the auth tables, columns and indexes the database is missing, in one transaction, and keep the built-in migrations' rules: only additions run, a required column without a default is not added to a table with rows, what the auth tables no longer have stays in the database, and other tables are left alone. `runMigrations()` now also works in `entro-auth/minimal` with such an adapter. On MySQL and SQLite, apply the schema with drizzle-kit as before.
+
+### Patch Changes
+
+- Updated dependencies [0fd5388]
+- Updated dependencies [5577632]
+- Updated dependencies [375a739]
+- Updated dependencies [0fd5388]
+  - @entro-auth/core@1.10.0
+  - @entro-auth/drizzle-adapter@1.10.0
+  - @entro-auth/kysely-adapter@1.10.0
+  - @entro-auth/memory-adapter@1.10.0
+  - @entro-auth/call@1.10.0
+  - @entro-auth/fetch@1.10.0
+
 ## 1.9.0
 
 ### Minor Changes
