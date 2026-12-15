@@ -20,7 +20,7 @@ async function init(overrides: Partial<EntroAuthOptions> = {}) {
 		secret,
 		...overrides,
 	};
-	return createAuthContext(await getAdapter(options), options, () => "memory");
+	return createAuthContext(await getAdapter(options), options);
 }
 
 it("keeps origin validation enabled in production", async () => {
@@ -68,7 +68,6 @@ it("enables default rate limiting from Workerd global NODE_ENV binding when proc
 		const ctx = await createFreshAuthContext(
 			await getAdapter(options),
 			options,
-			() => "memory",
 		);
 		expect(ctx.rateLimit.enabled).toBe(true);
 	} finally {
