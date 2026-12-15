@@ -22,6 +22,7 @@ import {
 	Column,
 	count,
 	desc,
+	entityKind,
 	eq,
 	gt,
 	gte,
@@ -255,6 +256,9 @@ export interface DrizzleAdapterConfig {
 	 *
 	 * If the database doesn't support transactions,
 	 * set this to `false` and operations will be executed sequentially.
+	 * Refused on Drizzle's synchronous SQLite drivers (`node:sqlite`,
+	 * better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo), which commit
+	 * before an async callback finishes.
 	 * @default false
 	 */
 	transaction?: boolean | undefined;
@@ -286,7 +290,39 @@ export interface DrizzleAdapterConfig {
 	arrays?: "native" | "json" | undefined;
 }
 
+/**
+ * Sessions of Drizzle's synchronous SQLite drivers (`node:sqlite` and sql.js,
+ * better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo). Their
+ * `transaction(cb)` sends `commit` as soon as `cb` returns, without awaiting
+ * the promise it returns, so the adapter's statements would run after the
+ * commit and a failure would roll nothing back.
+ */
+const SYNC_SQLITE_SESSION_KINDS = new Set([
+	"SQLJsSession",
+	"BetterSQLiteSession",
+	"SQLiteBunSession",
+	"SQLiteDOSession",
+	"ExpoSQLiteSession",
+]);
+
+function isSyncSQLiteSession(db: DB): boolean {
+	const kind: unknown = db.session?.constructor?.[entityKind];
+	return typeof kind === "string" && SYNC_SQLITE_SESSION_KINDS.has(kind);
+}
+
 export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
+	if (
+		config.provider === "sqlite" &&
+		config.transaction === true &&
+		isSyncSQLiteSession(db)
+	) {
+		throw new EntroAuthError(
+			"[Drizzle Adapter] `transaction: true` is not supported on a synchronous SQLite driver " +
+				"(node:sqlite, better-sqlite3, bun:sqlite, Durable Object SQLite, Expo): Drizzle commits " +
+				"before the adapter's writes run, so a failure would roll nothing back. " +
+				"Remove `transaction` or set it to `false`.",
+		);
+	}
 	let lazyOptions: EntroAuthOptions | null = null;
 	let mysqlNoIdWarned = false;
 	let relationKeysByModel: RelationKeysByModel | undefined;

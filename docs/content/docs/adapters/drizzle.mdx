@@ -331,6 +331,10 @@ export const auth = entroAuth({
 });
 ```
 
+## Transactions
+
+`transaction: true` runs the adapter's multi-step writes in one transaction. It is off by default. Drizzle's synchronous SQLite drivers (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) commit a transaction as soon as its callback returns, before the adapter's writes run, so the adapter refuses `transaction: true` on them at start-up. Leave it off there.
+
 ## Custom Schema namespace
 
 If you're using PostgreSQL and you want to generate the schema with a custom schema namespace,

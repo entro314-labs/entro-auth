@@ -226,6 +226,10 @@ export const auth = entroAuth({
 });
 ```
 
+## Συναλλαγές \[#transactions]
+
+Το `transaction: true` εκτελεί τις εγγραφές πολλών βημάτων του adapter σε μία συναλλαγή. Είναι απενεργοποιημένο από προεπιλογή. Οι σύγχρονοι drivers SQLite του Drizzle (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) κάνουν commit μόλις επιστρέψει το callback της συναλλαγής, πριν εκτελεστούν οι εγγραφές του adapter, γι' αυτό ο adapter αρνείται το `transaction: true` σε αυτούς κατά την εκκίνηση. Αφήστε το απενεργοποιημένο εκεί.
+
 ## Προσαρμοσμένο namespace σχήματος \[#custom-schema-namespace]
 
 Αν χρησιμοποιείτε PostgreSQL και θέλετε να δημιουργήσετε το σχήμα σε ένα προσαρμοσμένο namespace σχήματος,

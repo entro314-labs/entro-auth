@@ -226,6 +226,10 @@ export const auth = entroAuth({
 });
 ```
 
+## Transakcje \[#transactions]
+
+`transaction: true` wykonuje wieloetapowe zapisy adaptera w jednej transakcji. Domyślnie jest wyłączone. Synchroniczne sterowniki SQLite w Drizzle (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) zatwierdzają transakcję, gdy tylko jej callback zwróci wynik, zanim wykonają się zapisy adaptera, dlatego adapter odrzuca na nich `transaction: true` przy starcie. Zostaw tę opcję wyłączoną.
+
 ## Własna przestrzeń nazw schematu \[#custom-schema-namespace]
 
 Jeśli używasz PostgreSQL i chcesz wygenerować schemat we własnej przestrzeni nazw (schema namespace),
