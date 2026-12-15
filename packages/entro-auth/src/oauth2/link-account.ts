@@ -448,9 +448,11 @@ export async function handleOAuthUserInfo(
 				!dbUser.user.emailVerified &&
 				userInfo.email.toLowerCase() === dbUser.user.email
 			) {
-				await c.context.internalAdapter.updateUser(dbUser.user.id, {
-					emailVerified: true,
-				});
+				// The gate below reads `user`, so it must see the promoted row.
+				user =
+					(await c.context.internalAdapter.updateUser(dbUser.user.id, {
+						emailVerified: true,
+					})) ?? user;
 			}
 
 			if (!opts.selectedUser) {
@@ -532,9 +534,11 @@ export async function handleOAuthUserInfo(
 				!dbUser.user.emailVerified &&
 				userInfo.email.toLowerCase() === dbUser.user.email
 			) {
-				await c.context.internalAdapter.updateUser(dbUser.user.id, {
-					emailVerified: true,
-				});
+				// The gate below reads `user`, so it must see the promoted row.
+				user =
+					(await c.context.internalAdapter.updateUser(dbUser.user.id, {
+						emailVerified: true,
+					})) ?? user;
 			}
 		}
 		if (
