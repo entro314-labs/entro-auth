@@ -18,6 +18,8 @@ overrides:
   uuid@<11.1.1: '>=11.1.1 <12'
   'valibot@<1.5.0': '>=1.5.0 <2'
   sharp: '>=0.35.5 <0.36'
+  # satori pins fflate 0.7.3; 0.7.5 fixes a ZIP64 parsing loop.
+  'fflate@>=0.7.0 <0.7.5': '>=0.7.5 <0.8'
   # better-sqlite3 12.10.0 added Node 26 support.
   'better-sqlite3@>=12 <12.11.1': '>=12.11.1 <13'
   # vinxi pulls in vite 6, and pnpm would reuse it for the vite peer of vitest.
