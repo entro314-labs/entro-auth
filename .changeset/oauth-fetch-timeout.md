@@ -1,6 +1,7 @@
 ---
 "@entro-auth/core": minor
 "entro-auth": minor
+"@entro-auth/sso": patch
 ---
 
 Server-side requests to an OAuth or OpenID provider now stop after 10 seconds by default. Before, they had no limit, so a provider that accepted the connection and never answered held the sign-in open indefinitely. This covers the code exchange, token refresh, client credentials, pushed authorization requests, profile and userinfo requests, signing-key fetches and remote token introspection, for social providers and generic OAuth, and the SSO plugin's OIDC token and userinfo requests.
