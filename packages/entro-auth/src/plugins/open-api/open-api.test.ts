@@ -473,6 +473,39 @@ describe("open-api", async () => {
 	/**
 	 * @see https://spec.openapis.org/oas/v3.1.0#data-types
 	 */
+	/**
+	 * @see https://json-schema.org/draft/2020-12/json-schema-validation#section-6.1.2
+	 */
+	it("should describe enum fields in model schemas as a string enum", async () => {
+		const { auth } = await getTestInstance(
+			{
+				plugins: [openAPI()],
+				user: {
+					additionalFields: {
+						plan: {
+							type: ["free", "pro"],
+							required: true,
+							defaultValue: "free",
+						},
+					},
+				},
+			},
+			{ disableTestUser: true },
+		);
+		const schema = await auth.api.generateOpenAPISchema();
+		const schemas = schema.components.schemas as Record<
+			string,
+			OpenAPIModelSchema
+		>;
+
+		expect(schemas["User"]!.properties.plan).toEqual({
+			type: "string",
+			enum: ["free", "pro"],
+			default: "free",
+		});
+		expect(schemas["User"]!.required).toContain("plan");
+	});
+
 	it("should allow every JSON value in model schemas for json fields", async () => {
 		const { auth } = await getTestInstance(
 			{
