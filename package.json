@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "build": "turbo build --filter=./packages/*",
+    "build": "tsc --build && turbo build --filter=./packages/*",
     "changeset": "changeset",
     "check": "oxlint --deny-warnings && oxfmt --check .",
     "check:declarations": "node scripts/check-plugin-declarations.mjs",

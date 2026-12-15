@@ -28,5 +28,6 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm check:declarations
       - run: node scripts/entro-license.mjs
       - run: node scripts/entro-publish.mjs --tag latest
