@@ -112,7 +112,7 @@ initBotId({
 });
 ```
 
-BotID używa pełnej ścieżki żądania przeglądarki. Opcja `endpoints` wtyczki pomija base path Entro Auth, np. `/sign-in/email`. Jeśli zmienisz `basePath` lub `endpoints`, utrzymuj obie listy w zgodzie.
+BotID używa pełnej ścieżki żądania przeglądarki. Domyślne endpointy wtyczki pomijają base path Entro Auth, np. `/sign-in/email`. Jeśli zmienisz `basePath` lub `endpoints`, utrzymuj obie listy w zgodzie.
 
 Gdy BotID jest zainicjalizowany w przeglądarce, logujesz się normalnie, bez nagłówka z tokenem captcha:
 
@@ -253,7 +253,7 @@ Wysyłaj token tak jak przeglądarka, w nagłówku `x-captcha-response` (`CAPTCH
 
 * **`provider` (wymagane)**: twój dostawca captcha.
 * **`secretKey` (wymagane dla wszystkich dostawców oprócz `vercel-botid`)**: klucz tajny dostawcy używany do weryfikacji po stronie serwera.
-* `endpoints` (opcjonalne): ścieżki, które wymagają CAPTCHA. Domyślnie CAPTCHA chroni `/sign-up/email`, `/sign-in/email` i `/request-password-reset`. Żądania do innych ścieżek nie wymagają CAPTCHA. Gdy ustawiasz `endpoints`, podaj każdą ścieżkę, którą chcesz chronić, bo ta lista zastępuje wartości domyślne. Możesz używać dokładnych ścieżek albo wzorców z wildcardami, np. `/sign-in/*` dla jednego segmentu i `/sign-in/**` dla zagnieżdżonych tras. Endpoint, który nadal odpowiada pod starszą nazwą, jest chroniony także pod tą nazwą: wpis `/email-otp/request-password-reset` obejmuje również `/forget-password/email-otp`.
+* `endpoints` (opcjonalne): ścieżki, które wymagają CAPTCHA. Domyślnie CAPTCHA chroni `/sign-up/email`, `/sign-in/email` i `/request-password-reset` pod base path auth, czyli ścieżką z `baseURL` lub `ENTRO_AUTH_URL`, jeśli ją mają, a w przeciwnym razie `basePath` (domyślnie `/api/auth`). Żądania do innych ścieżek nie wymagają CAPTCHA. Gdy ustawiasz `endpoints`, podaj każdą ścieżkę, którą chcesz chronić, bo ta lista zastępuje wartości domyślne. Ścieżkę można zapisać z base path lub bez niego: przy base path `/custom/auth` wpisy `/sign-in/email` i `/custom/auth/sign-in/email` wskazują tę samą trasę. Możesz używać dokładnych ścieżek albo wzorców z wildcardami, np. `/sign-in/*` dla jednego segmentu i `/sign-in/**` dla zagnieżdżonych tras. Endpoint, który nadal odpowiada pod starszą nazwą, jest chroniony także pod tą nazwą: wpis `/email-otp/request-password-reset` obejmuje również `/forget-password/email-otp`.
 * `minScore` (opcjonalne, tylko *Google ReCAPTCHA v3*): minimalny próg wyniku. Domyślnie `0.5`.
 * `siteKey` (opcjonalne, tylko *hCaptcha* i *CaptchaFox*): zapobiega wykorzystaniu tokenów wydanych dla jednego klucza witryny (sitekey) gdzie indziej.
 * `siteVerifyURLOverride` (opcjonalne, tylko dostawcy oparci na tokenach): nadpisuje URL weryfikacji captcha.

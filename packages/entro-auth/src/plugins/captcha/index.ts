@@ -4,6 +4,7 @@ import { APIError } from "@entro-auth/core/error";
 import { getIP } from "@entro-auth/core/utils/ip";
 import * as z from "zod";
 import { middlewareResponse } from "../../utils/middleware-response";
+import { trimTrailingSlashes } from "../../utils/url";
 import { wildcardMatch } from "../../utils/wildcard";
 import { PACKAGE_VERSION } from "../../version";
 import { challengePageHTML, challengePageScript } from "./challenge-page";
@@ -29,19 +30,8 @@ import * as verifyHandlers from "./verify-handlers";
 export { CAPTCHA_ERROR_CODES } from "./error-codes";
 export type * from "./types";
 
-const normalizeEndpointPath = (pathname: string, basePath: string) => {
-	const pathWithoutBase = pathname.startsWith(basePath)
-		? pathname.slice(basePath.length)
-		: pathname;
-	let normalizedPathname = pathWithoutBase.replace(/\/{2,}/g, "/");
-	if (!normalizedPathname.startsWith("/")) {
-		normalizedPathname = `/${normalizedPathname}`;
-	}
-	if (normalizedPathname.length > 1 && normalizedPathname.endsWith("/")) {
-		normalizedPathname = normalizedPathname.slice(0, -1);
-	}
-	return normalizedPathname;
-};
+const normalizeEndpointPath = (pathname: string) =>
+	trimTrailingSlashes(pathname.replace(/\/{2,}/g, "/")) || "/";
 
 export const captcha = (options: CaptchaOptions) =>
 	({
@@ -54,20 +44,35 @@ export const captcha = (options: CaptchaOptions) =>
 					? options.endpoints
 					: defaultEndpoints;
 
-				const url = new URL(request.url);
-				const basePath = ctx.options.basePath ?? "/api/auth";
-				const pathname = normalizeEndpointPath(url.pathname, basePath);
+				// The base path the router actually serves: a path in `baseURL`
+				// wins over `basePath`.
+				const { pathname: requestPath } = new URL(request.url);
+				const basePath = trimTrailingSlashes(new URL(ctx.baseURL).pathname);
+				if (
+					requestPath !== basePath &&
+					!requestPath.startsWith(`${basePath}/`)
+				) {
+					return undefined;
+				}
+				const pathname = normalizeEndpointPath(
+					requestPath.slice(basePath.length),
+				);
+				// Configured endpoints may also be written with the base path.
+				const paths = [pathname];
+				if (options.endpoints?.length && basePath) {
+					paths.push(normalizeEndpointPath(requestPath));
+				}
 
-				const isProtected = (path: string) =>
+				const isProtected = (candidates: string[]) =>
 					endpoints.some((endpoint) =>
 						endpoint.includes("*")
-							? wildcardMatch(endpoint)(path)
-							: endpoint === path,
+							? candidates.some(wildcardMatch(endpoint))
+							: candidates.includes(endpoint),
 					);
 				const currentName = olderEndpointNames[pathname];
 				const match =
-					isProtected(pathname) ||
-					(currentName !== undefined && isProtected(currentName));
+					isProtected(paths) ||
+					(currentName !== undefined && isProtected([currentName]));
 
 				if (!match) {
 					return undefined;

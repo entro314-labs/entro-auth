@@ -112,7 +112,7 @@ initBotId({
 });
 ```
 
-Το BotID χρησιμοποιεί την πλήρη διαδρομή του αιτήματος του browser. Η επιλογή `endpoints` του plugin παραλείπει το base path του Entro Auth, όπως στο `/sign-in/email`. Κρατήστε τα δύο συγχρονισμένα αν αλλάξετε το `basePath` ή το `endpoints`.
+Το BotID χρησιμοποιεί την πλήρη διαδρομή του αιτήματος του browser. Τα προεπιλεγμένα endpoints του plugin παραλείπουν το base path του Entro Auth, όπως στο `/sign-in/email`. Κρατήστε τα δύο συγχρονισμένα αν αλλάξετε το `basePath` ή το `endpoints`.
 
 Με το BotID αρχικοποιημένο στον browser, συνδεθείτε κανονικά, χωρίς κεφαλίδα με token captcha:
 
@@ -253,7 +253,7 @@ export function BotCheck({ onToken }: { onToken: (token: string | null) => void 
 
 * **`provider` (υποχρεωτικό)**: ο πάροχος captcha σας.
 * **`secretKey` (υποχρεωτικό για όλους τους παρόχους εκτός από το `vercel-botid`)**: το secret key του παρόχου σας, που χρησιμοποιείται για την επικύρωση στον διακομιστή.
-* `endpoints` (προαιρετικό): Επιλέξτε ποιες διαδρομές απαιτούν CAPTCHA. Από προεπιλογή, το CAPTCHA προστατεύει τα `/sign-up/email`, `/sign-in/email` και `/request-password-reset`. Τα αιτήματα σε άλλες διαδρομές δεν απαιτούν CAPTCHA. Όταν ορίζετε το `endpoints`, συμπεριλάβετε κάθε διαδρομή που θέλετε να προστατεύσετε, επειδή αντικαθιστά τις προεπιλογές. Μπορείτε να χρησιμοποιήσετε ακριβείς διαδρομές ή μοτίβα wildcard, όπως `/sign-in/*` για ένα τμήμα και `/sign-in/**` για εμφωλευμένες διαδρομές. Ένα endpoint που εξακολουθεί να απαντά και με παλαιότερο όνομα προστατεύεται και με αυτό το όνομα: η καταχώριση του `/email-otp/request-password-reset` καλύπτει επίσης το `/forget-password/email-otp`.
+* `endpoints` (προαιρετικό): Επιλέξτε ποιες διαδρομές απαιτούν CAPTCHA. Από προεπιλογή, το CAPTCHA προστατεύει τα `/sign-up/email`, `/sign-in/email` και `/request-password-reset` κάτω από το base path του auth, δηλαδή τη διαδρομή του `baseURL` ή του `ENTRO_AUTH_URL` όταν έχει, και αλλιώς το `basePath` (προεπιλογή `/api/auth`). Τα αιτήματα σε άλλες διαδρομές δεν απαιτούν CAPTCHA. Όταν ορίζετε το `endpoints`, συμπεριλάβετε κάθε διαδρομή που θέλετε να προστατεύσετε, επειδή αντικαθιστά τις προεπιλογές. Μια διαδρομή μπορεί να γραφτεί με ή χωρίς το base path: με base path `/custom/auth`, τα `/sign-in/email` και `/custom/auth/sign-in/email` επιλέγουν την ίδια διαδρομή. Μπορείτε να χρησιμοποιήσετε ακριβείς διαδρομές ή μοτίβα wildcard, όπως `/sign-in/*` για ένα τμήμα και `/sign-in/**` για εμφωλευμένες διαδρομές. Ένα endpoint που εξακολουθεί να απαντά και με παλαιότερο όνομα προστατεύεται και με αυτό το όνομα: η καταχώριση του `/email-otp/request-password-reset` καλύπτει επίσης το `/forget-password/email-otp`.
 * `minScore` (προαιρετικό - μόνο *Google ReCAPTCHA v3*): ελάχιστο κατώφλι βαθμολογίας. Η προεπιλογή είναι `0.5`.
 * `siteKey` (προαιρετικό - μόνο *hCaptcha* και *CaptchaFox*): εμποδίζει τα tokens που εκδόθηκαν για ένα sitekey να χρησιμοποιηθούν αλλού.
 * `siteVerifyURLOverride` (προαιρετικό - μόνο πάροχοι που βασίζονται σε token): αντικαθιστά το URL επαλήθευσης του captcha.
