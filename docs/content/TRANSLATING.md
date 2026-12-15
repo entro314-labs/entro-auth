@@ -274,6 +274,7 @@ permission names) stay in English, because the provider's own UI is in English.
 | issuer / audience (token)            | issuer / audience (EN)                            | wystawca (issuer) / odbiorca (audience)                 |
 | workspace                            | workspace (EN)                                    | przestrzeń robocza (workspace)                          |
 | clock skew                           | απόκλιση ρολογιού                                 | rozbieżność zegarów                                     |
+| bearer confirmation deadline         | προθεσμία της επιβεβαίωσης bearer                 | termin potwierdzenia bearer                             |
 | instrumentation / tracing / span     | instrumentation / tracing / span (EN)             | instrumentacja / śledzenie (tracing) / span             |
 | logging (writing logs)               | καταγραφή (logging)                               | zapisywanie logów (not "logowanie", which is sign-in)   |
 | issue / pull request                 | issue / pull request (EN)                         | zgłoszenie (issue) / pull request                       |

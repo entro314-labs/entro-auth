@@ -15,7 +15,9 @@ Upstream's `main` reverted 160 PRs merged after v1.7.30 on 2026-12-14 (#13387: t
 - #13187 (open PR): the trusted-device record is consumed atomically.
 - #13196: the default secret is refused in production in every form; `NODE_ENV` resolution and `isTest` (now `NODE_ENV=test` only) follow upstream's rewrite of `env-impl.ts`.
 
-Still worth taking, from the same review: the better-call fixes (#244 Node handler and hook errors, #237 cookie parsing, #240 imported key cache), #13231 + #13254 (Node crash on schema or hook errors), #13181, #13297, #13424 (JWT), #13300 + #13271 (backup codes), #13221, #13178, #12933, #13189 (oauth-provider), #13179, #13355 (api-key), #13033, #13030, #12964 (Drizzle, email OTP), #13194 + #13303 PKCE part, #12913, #13428 (oauth-proxy), #13193, #13343, #13426, #13425, #13184, #13185, #12112, `fix/saml-hardening-next`, and from upstream `next` #13361 (JWT issuer and audience required) and #13362 (SAML bearer deadline). Kept upstream on `main` and not here yet: #13182, #13301, #13358, #13421, #13422.
+Taken the same day, second batch: better-call #237 (cookie parsing), #240 (imported key cache) and #244 (hook errors through `onError`, Node adapter guards; its Express test dropped, no express here); #13231 + #13254 folded into one router change (`reportError` plus an `onError` that answers every error; the docs line saying an early `onRequest` response skips `onResponse` was not taken, because here plugin answers do go through `onResponse`); `next` #13361 (verifyJWT refuses tokens without an issuer and audience, changeset `minor`) and #13362 (SAML bearer deadline, clock skew validation, changeset `minor`). With samlify 2.15.1 the library already refuses a missing or expired bearer deadline (`ERR_SUBJECT_UNCONFIRMED`) before the binding check, so two integration tests assert only the refusal; `response-binding.test.ts` covers the binding check itself.
+
+Still worth taking, from the same review: #13181, #13297, #13424 (JWT), #13300 + #13271 (backup codes), #13221, #13178, #12933, #13189 (oauth-provider), #13179, #13355 (api-key), #13033, #13030, #12964 (Drizzle, email OTP), #13194 + #13303 PKCE part, #12913, #13428 (oauth-proxy), #13193, #13343, #13426, #13425, #13184, #13185, #12112, `fix/saml-hardening-next`, better-call #241 (multi-secret signed cookies, with #238's `./cookies` export) only if signed-cookie secret rotation is wanted. Kept upstream on `main` and not here yet: #13182, #13301, #13358, #13421, #13422.
 
 ## Drizzle adapter suites (2026-12-15)
 
@@ -30,7 +32,7 @@ Three packages upstream publishes from repositories of its own are part of this 
 
 | Here | From | Vendored at |
 |---|---|---|
-| `packages/call` (`@entro-auth/call`) | [better-auth/better-call](https://github.com/better-auth/better-call) | `v1.4.6`, `40896bdf0` |
+| `packages/call` (`@entro-auth/call`) | [better-auth/better-call](https://github.com/better-auth/better-call) | `v1.4.6`, `40896bdf0`, plus `80030ff1c`, `e1f6b2ada`, `c42fa6a42` (2026-12-15) |
 | `packages/fetch` (`@entro-auth/fetch`) | [better-auth/better-fetch](https://github.com/better-auth/better-fetch), `packages/better-fetch` | `v1.3.3`, `0782fdc4f` |
 | `packages/core/src/utils/{base32,base64,binary,bytes,compare,ecdsa,hash,hex,hmac,ml-dsa,ml-kem,otp,password,password.node,random,rsa,type,webcrypto}.ts` | [better-auth/utils](https://github.com/better-auth/utils) | `v0.5.3`, `1cdf3b6da` |
 | `skills/agent-auth-{cli,mcp,connectors}` | [better-auth/agent-auth](https://github.com/better-auth/agent-auth), `skills/` | `e89bd038d` |
