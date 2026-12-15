@@ -98,6 +98,7 @@ export function ColumnResizer({
 			aria-valuenow={Math.round(value)}
 			aria-valuemin={min}
 			aria-valuemax={max}
+			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a focusable separator with a value is a window splitter, an interactive widget in WAI-ARIA; the arrow keys resize the column
 			tabIndex={0}
 			data-dragging={dragging || undefined}
 			className="group/resize absolute inset-y-0 -right-1.5 z-2 flex w-3 cursor-col-resize touch-none justify-center -outline-offset-2 max-[620px]:hidden"
