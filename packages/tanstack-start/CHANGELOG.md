@@ -1,5 +1,9 @@
 # @entro314labs/entro-auth-tanstack-start
 
+## 1.10.4
+
+No changes in this release.
+
 ## 1.10.3
 
 No changes in this release.

@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/memory-adapter",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "Memory adapter for Entro Auth",
   "keywords": [
     "adapter",

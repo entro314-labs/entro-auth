@@ -1,5 +1,17 @@
 # better-auth
 
+## 1.10.4
+
+### Patch Changes
+
+- 643b95c: The plugins' types are back again: 1.10.3 was built by the publish workflow, whose build had the same problem as 1.10.1, and typed the plugins as the bare `EntroAuthPlugin`. Every build now produces the full types. Upgrade from 1.10.3 to 1.10.4.
+- @entro-auth/call@1.10.4
+  - @entro-auth/core@1.10.4
+  - @entro-auth/drizzle-adapter@1.10.4
+  - @entro-auth/fetch@1.10.4
+  - @entro-auth/kysely-adapter@1.10.4
+  - @entro-auth/memory-adapter@1.10.4
+
 ## 1.10.3
 
 ### Patch Changes

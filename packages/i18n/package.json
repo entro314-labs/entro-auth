@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/i18n",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "i18n plugin for Entro Auth - translate error messages",
   "keywords": [
     "auth",

@@ -1,5 +1,14 @@
 # auth
 
+## 1.10.4
+
+### Patch Changes
+
+- Updated dependencies [643b95c]
+  - entro-auth@1.10.4
+  - @entro-auth/core@1.10.4
+  - @entro-auth/drizzle-adapter@1.10.4
+
 ## 1.10.3
 
 ### Patch Changes

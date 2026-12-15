@@ -2,6 +2,35 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.4
+
+### Patch Changes
+
+- 643b95c: The plugins' types are back again: 1.10.3 was built by the publish workflow, whose build had the same problem as 1.10.1, and typed the plugins as the bare `EntroAuthPlugin`. Every build now produces the full types. Upgrade from 1.10.3 to 1.10.4.
+
+  Packages: `agent-auth`, `ciba`, `cimd`, `entro-auth`, `expo`, `i18n`, `oauth-provider`
+
+- @entro-auth/agent@1.10.4
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.4
+
+  Packages: `call`, `expo`
+
+- @entro-auth/drizzle-adapter@1.10.4
+
+  Packages: `capydb`
+
+- @entro-auth/call@1.10.4
+  - @entro-auth/core@1.10.4
+  - @entro-auth/drizzle-adapter@1.10.4
+  - @entro-auth/fetch@1.10.4
+  - @entro-auth/kysely-adapter@1.10.4
+  - @entro-auth/memory-adapter@1.10.4
+
+  Packages: `entro-auth`
+
 ## 1.10.3
 
 ### Patch Changes

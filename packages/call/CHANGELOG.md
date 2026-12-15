@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-call
 
+## 1.10.4
+
+### Patch Changes
+
+- @entro-auth/fetch@1.10.4
+
 ## 1.10.3
 
 ### Patch Changes
