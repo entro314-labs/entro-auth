@@ -227,13 +227,16 @@ export const getJwksAdapter = (
 		 */
 		retireKey: async (id: string, at: Date) => {
 			const adapter = await getCurrentAdapter(baseAdapter);
-			await adapter.update<Jwk>({
+			// A guarded single-row write: a key another signer retired first is
+			// left as it is.
+			await adapter.incrementOne<Jwk>({
 				model: "jwks",
 				where: [
 					{ field: "id", value: id },
 					{ field: "expiresAt", operator: "eq", value: null },
 				],
-				update: {
+				increment: {},
+				set: {
 					expiresAt: at,
 				},
 			});
