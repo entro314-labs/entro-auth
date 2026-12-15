@@ -2,6 +2,21 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Security fixes from upstream (taken 2026-12-15)
+
+Upstream's `main` reverted 160 PRs merged after v1.7.30 on 2026-12-14 (#13387: too broad for a patch release, most marked "Redo"), so these were taken from the reverted commits and from open PR branches, each ported by hand:
+
+- #12943 + #13211: single-use markers fall back to a 36-character id when a `varchar(36)` id column rejects the 43-character one (checked against MySQL: the old code failed with "Data too long for column 'id'"), and a released marker is retried. The kysely e2e tests were dropped: this repository has no `e2e/adapter`.
+- #13213: TOTP codes verify once. Here the check lives in `verifyTOTPCode`, so the server-only `verifyTwoFactorCode` path is covered too (upstream's is not). Markers are keyed by two-factor row and step, so a re-enrolled secret on the same row cannot reuse a step spent in the last 90 seconds; tests take fresh steps from `two-factor/test-totp.ts`. The SHA-256 test was dropped: the configurable TOTP algorithm (#13069) is not here.
+- #13198, `azp` part only: an ID token with several audiences needs a matching `azp`. Its UserInfo `sub` and Facebook halves were revised upstream by #13325; wait for the redo.
+- #13419: no post-logout redirect after a failed `id_token_hint`.
+- #13188 (open PR): reset links record a keyed digest of the password they replace.
+- #13186 (open PR): `/device/approve` and `/device/deny` share the `/device` rate limit.
+- #13187 (open PR): the trusted-device record is consumed atomically.
+- #13196: the default secret is refused in production in every form; `NODE_ENV` resolution and `isTest` (now `NODE_ENV=test` only) follow upstream's rewrite of `env-impl.ts`.
+
+Still worth taking, from the same review: the better-call fixes (#244 Node handler and hook errors, #237 cookie parsing, #240 imported key cache), #13231 + #13254 (Node crash on schema or hook errors), #13181, #13297, #13424 (JWT), #13300 + #13271 (backup codes), #13221, #13178, #12933, #13189 (oauth-provider), #13179, #13355 (api-key), #13033, #13030, #12964 (Drizzle, email OTP), #13194 + #13303 PKCE part, #12913, #13428 (oauth-proxy), #13193, #13343, #13426, #13425, #13184, #13185, #12112, `fix/saml-hardening-next`, and from upstream `next` #13361 (JWT issuer and audience required) and #13362 (SAML bearer deadline). Kept upstream on `main` and not here yet: #13182, #13301, #13358, #13421, #13422.
+
 ## Drizzle adapter suites (2026-12-15)
 
 `test/adapter/drizzle` runs the shared suites of `@entro-auth/test-utils` (basic, transactions, auth flow, number ids, joins, UUIDs, case-insensitive) through `drizzleAdapter` on `node:sqlite`, Postgres and MySQL: 468 tests each, all green. Two are skipped on purpose; the list follows.
