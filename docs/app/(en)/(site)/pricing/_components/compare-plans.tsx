@@ -112,11 +112,12 @@ export function ComparePlans({
 	sections: readonly CompareSection[];
 	labels: Labels;
 }) {
-	const [selected, setSelected] = useState("Pro");
+	const [selected, setSelected] = useState<string>("plan-2");
 	const selectedIndex = Math.max(
-		plans.findIndex((plan) => plan.name === selected),
+		plans.findIndex((plan) => plan.id === selected),
 		0,
 	);
+	const selectedName = plans[selectedIndex]?.name ?? "";
 
 	return (
 		<>
@@ -136,7 +137,7 @@ export function ComparePlans({
 							</th>
 							{plans.map((plan) => (
 								<th
-									key={plan.name}
+									key={plan.id}
 									scope="col"
 									className="px-5 py-5 align-bottom"
 								>
@@ -170,7 +171,7 @@ export function ComparePlans({
 										</th>
 										{row.values.map((value, index) => (
 											<td
-												key={plans[index]?.name ?? index}
+												key={plans[index]?.id ?? index}
 												className="px-5 py-3 align-top"
 											>
 												<Cell value={value} labels={labels} />
@@ -188,7 +189,7 @@ export function ComparePlans({
 				<SegmentedControl
 					label={labels.planToCompare}
 					options={plans.map((plan) => ({
-						value: plan.name,
+						value: plan.id,
 						label: plan.name,
 					}))}
 					value={selected}
@@ -197,12 +198,12 @@ export function ComparePlans({
 				<div className="overflow-hidden rounded-surface bg-surface shadow-card">
 					<table className="w-full table-fixed border-collapse text-left">
 						<caption className="sr-only">
-							{format(labels.planCaption, { plan: selected })}
+							{format(labels.planCaption, { plan: selectedName })}
 						</caption>
 						<thead className="sr-only">
 							<tr>
 								<th scope="col">{labels.feature}</th>
-								<th scope="col">{selected}</th>
+								<th scope="col">{selectedName}</th>
 							</tr>
 						</thead>
 						<tbody>

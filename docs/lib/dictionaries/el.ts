@@ -2,140 +2,54 @@ import type { CompareSection, Plan } from "@/lib/plans";
 import type { Dictionary } from "./en";
 import type { PluralForms } from "./format";
 
+/**
+ * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
+ * "TBD" when they are announced, in every language.
+ */
 const plans: readonly Plan[] = [
 	{
-		name: "Starter",
-		price: "$0",
-		priceUnit: "/ μήνα",
-		tagline: "Για δοκιμές και προσωπικά projects.",
-		features: [
-			"1 θέση στο dashboard",
-			["10.000 audit logs / μήνα", "Διατήρηση 1 ημέρας"],
-			"1.000 ανιχνεύσεις απειλών / μήνα",
-			"Υποστήριξη από την κοινότητα",
-		],
-	},
-	{
-		name: "Pro",
-		price: "$20",
-		priceUnit: "/ μήνα",
-		tagline:
-			"Για ομάδες σε παραγωγή, όπου ο έλεγχος ταυτότητας είναι κρίσιμος.",
-		features: [
-			"Απεριόριστες θέσεις",
-			["20.000 audit logs / μήνα", "έπειτα $0.0001 ανά συμβάν"],
-			["10.000 ανιχνεύσεις απειλών / μήνα", "έπειτα $0.001 ανά συμβάν"],
-			["SSO με αυτοεξυπηρέτηση", "1 σύνδεση, έπειτα $50/μήνα ανά σύνδεση"],
-			["Συγχρονισμός καταλόγων", "1 σύνδεση, έπειτα $50/μήνα ανά σύνδεση"],
-			["Email και SMS συναλλαγών", "$0.001 ανά email, $0.09 ανά SMS"],
-			"Πρότυπα email και προστασία από κατάχρηση",
-			"Υποστήριξη μέσω email",
-		],
-	},
-	{
-		name: "Enterprise",
-		price: "Κατά συμφωνία",
+		id: "plan-1",
+		name: "Πακέτο 1 (όνομα TBD)",
+		price: "TBD",
 		priceUnit: null,
-		tagline: "Για οργανισμούς με ιδιαίτερες ανάγκες ασφάλειας ή όγκου.",
-		features: [
-			["Audit log", "Κατά συμφωνία"],
-			["Ανίχνευση απειλών", "Κατά συμφωνία"],
-			["Διατήρηση audit log", "Κατά συμφωνία"],
-			["Email και SMS συναλλαγών", "Κατά συμφωνία"],
-			"Προστασία από κατάχρηση",
-			"SSO με αυτοεξυπηρέτηση",
-			"Συγχρονισμός καταλόγων",
-			"Log drain",
-			"Δικό σας domain για το dashboard",
-			"Υποστήριξη μέσω email",
-			"Υποστήριξη μέσω Slack",
-			"Βοήθεια στην υλοποίηση",
-		],
+		tagline: "Για ποιους είναι: θα ανακοινωθεί.",
+		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
+	},
+	{
+		id: "plan-2",
+		name: "Πακέτο 2 (όνομα TBD)",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Για ποιους είναι: θα ανακοινωθεί.",
+		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
+	},
+	{
+		id: "enterprise",
+		name: "Enterprise",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Όροι για μεγαλύτερους οργανισμούς: θα ανακοινωθούν.",
+		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
 		title: "Χρήση",
-		rows: [
-			{
-				label: "Θέσεις στο dashboard",
-				values: ["1", "Απεριόριστες", "Απεριόριστες"],
-			},
-			{
-				label: "Audit log",
-				values: [
-					"10.000 / μήνα",
-					["20.000 / μήνα", "έπειτα $0.0001 / συμβάν"],
-					"Κατά συμφωνία",
-				],
-			},
-			{
-				label: "Διατήρηση audit log",
-				values: ["1 ημέρα", "7 ημέρες", "Κατά συμφωνία"],
-			},
-			{
-				label: "Ανίχνευση απειλών",
-				values: [
-					"1.000 / μήνα",
-					["10.000 / μήνα", "έπειτα $0.001 / συμβάν"],
-					"Κατά συμφωνία",
-				],
-			},
-			{
-				label: "Email συναλλαγών",
-				tip: "Χρεώνεται μόνο όταν χρησιμοποιείτε τον ενσωματωμένο πάροχο email. Δωρεάν αν χρησιμοποιείτε δικό σας SMTP ή πάροχο.",
-				values: [false, "$0.001 / email", "Κατά συμφωνία"],
-			},
-			{
-				label: "SMS συναλλαγών",
-				tip: "Χρεώνεται μόνο όταν χρησιμοποιείτε τον ενσωματωμένο πάροχο SMS. Δωρεάν αν χρησιμοποιείτε δικό σας πάροχο.",
-				values: [false, "$0.09 / SMS", "Κατά συμφωνία"],
-			},
-			{
-				label: "SSO με αυτοεξυπηρέτηση",
-				values: [
-					false,
-					["1 σύνδεση", "έπειτα $50/μήνα ανά σύνδεση"],
-					"Κατά συμφωνία",
-				],
-			},
-			{
-				label: "Συγχρονισμός καταλόγων",
-				values: [
-					false,
-					["1 σύνδεση", "έπειτα $50/μήνα ανά σύνδεση"],
-					"Κατά συμφωνία",
-				],
-			},
-		],
+		rows: [{ label: "Όρια χρήσης", values: ["TBD", "TBD", "TBD"] }],
 	},
 	{
 		title: "Λειτουργίες",
 		rows: [
-			{ label: "Διαχείριση χρηστών", values: [true, true, true] },
-			{ label: "Audit log", values: [true, true, true] },
-			{ label: "Ανίχνευση απειλών", values: [true, true, true] },
-			{ label: "Προστασία από κατάχρηση", values: [false, true, true] },
-			{ label: "Email και SMS συναλλαγών", values: [false, true, true] },
-			{ label: "Πρότυπα email", values: [false, true, true] },
-			{ label: "SSO με αυτοεξυπηρέτηση", values: [false, true, true] },
-			{ label: "Συγχρονισμός καταλόγων", values: [false, true, true] },
 			{
-				label: "Δικό σας domain για το dashboard",
-				values: [false, { addon: "$25 / μήνα" }, true],
+				label: "Λειτουργίες που περιλαμβάνονται",
+				values: ["TBD", "TBD", "TBD"],
 			},
-			{ label: "Log drain", values: [false, { addon: "$25 / μήνα" }, true] },
 		],
 	},
 	{
 		title: "Υποστήριξη",
-		rows: [
-			{ label: "Κοινότητα", values: [true, true, true] },
-			{ label: "Email", values: [false, true, true] },
-			{ label: "Slack", values: [false, false, true] },
-			{ label: "Βοήθεια στην υλοποίηση", values: [false, false, true] },
-		],
+		rows: [{ label: "Υποστήριξη", values: ["TBD", "TBD", "TBD"] }],
 	},
 ];
 
@@ -472,11 +386,11 @@ export const el: Dictionary = {
 		meta: {
 			title: "Τιμολόγηση",
 			description:
-				"Το framework του Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Το Entro Auth Infrastructure, ένα φιλοξενούμενο dashboard με audit logs και ανίχνευση απειλών, βρίσκεται σε ανάπτυξη. Αυτά είναι τα πακέτα που σχεδιάζονται για αυτό.",
+				"Το framework του Entro Auth είναι δωρεάν και ανοιχτού κώδικα, με άδεια MIT. Το Entro Auth Infrastructure, μια φιλοξενούμενη υπηρεσία, σχεδιάζεται· τα πακέτα και οι τιμές του δεν έχουν ανακοινωθεί ακόμη.",
 		},
 		eyebrow: "Τιμολόγηση",
 		title: "Το framework είναι δωρεάν. Το dashboard σχεδιάζεται.",
-		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Τα παρακάτω πακέτα αφορούν το Entro Auth Infrastructure, ένα φιλοξενούμενο dashboard με audit logs, ανίχνευση απειλών και άλλα, για το αυτοφιλοξενούμενο Entro Auth σας. Βρίσκεται σε ανάπτυξη: οι τιμές είναι προγραμματισμένες και δεν μπορείτε ακόμη να εγγραφείτε.",
+		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Το Entro Auth Infrastructure, μια φιλοξενούμενη υπηρεσία για το αυτοφιλοξενούμενο Entro Auth σας, βρίσκεται σε ανάπτυξη και δεν είναι διαθέσιμο. Τα πακέτα, οι τιμές και τα όριά του δεν έχουν αποφασιστεί: τα παρακάτω πακέτα είναι placeholders.",
 		frameworkTitle: "Framework",
 		free: "δωρεάν και ανοιχτού κώδικα",
 		framework: [
@@ -489,11 +403,9 @@ export const el: Dictionary = {
 		readFramework: "Διαβάστε για το framework",
 		plansTitle: "Πακέτα Infrastructure",
 		inDevelopment: "Σε ανάπτυξη",
-		forProduction: "Για παραγωγή",
 		contactSales: "Επικοινωνία με τις πωλήσεις",
-		auditLogQuestion: "Τι είναι ένα audit log;",
-		auditLogAnswer:
-			"Κάθε ενέργεια ελέγχου ταυτότητας που καταγράφει το dashboard, όπως μια σύνδεση, μια επαναφορά κωδικού πρόσβασης ή ένας έλεγχος OTP. Κάθε ενέργεια μετρά ως ένα log.",
+		plansNote:
+			"Τα ονόματα, οι τιμές, τα όρια και οι λειτουργίες των πακέτων θα δημοσιευτούν εδώ μόλις αποφασιστούν. Τίποτα σε αυτή τη σελίδα δεν μπορεί ακόμη να αγοραστεί.",
 		compareTitle: "Σύγκριση πακέτων",
 		previewTitle: "Τι θα δείχνει το dashboard",
 		aboutInfrastructure: "Σχετικά με το Infrastructure",
@@ -504,7 +416,7 @@ export const el: Dictionary = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Σύγκριση των προγραμματισμένων πακέτων Infrastructure",
+			caption: "Σύγκριση των πακέτων Infrastructure (placeholders)",
 			feature: "Λειτουργία",
 			included: "Περιλαμβάνεται",
 			notIncluded: "Δεν περιλαμβάνεται",
@@ -518,16 +430,16 @@ export const el: Dictionary = {
 		meta: {
 			title: "Για επιχειρήσεις",
 			description:
-				"Το Entro Auth για επιχειρήσεις: SSO, SAML, audit logs και αποκλειστική υποστήριξη. Γράψτε μας για τις απαιτήσεις σας.",
+				"Το Entro Auth για μεγαλύτερους οργανισμούς. Το πακέτο Enterprise δεν έχει ανακοινωθεί ακόμη· γράψτε μας για τις απαιτήσεις σας.",
 		},
 		eyebrow: "Enterprise",
-		title: "Ο έλεγχος ταυτότητας σε μεγάλη κλίμακα, στα δικά σας χέρια.",
-		lead: "Κρατήστε τους χρήστες σας στη δική σας υποδομή, με έλεγχο ταυτότητας επιπέδου enterprise, SSO, RBAC και αποκλειστική υποστήριξη.",
+		title: "Το Entro Auth για τον οργανισμό σας.",
+		lead: "Το framework ανοιχτού κώδικα τρέχει στους δικούς σας διακομιστές, με ενσωματωμένα SSO, οργανισμούς και έλεγχο πρόσβασης βάσει ρόλων. Η επί πληρωμή υποστήριξη και το πακέτο Enterprise δεν είναι ακόμη διαθέσιμα· πείτε μας τι χρειάζεστε.",
 		viewPricing: "Δείτε την τιμολόγηση",
 		planTitle: "Το πακέτο Enterprise",
 		inDevelopment: "Σε ανάπτυξη",
 		planLead:
-			"Το Enterprise είναι πακέτο του Entro Auth Infrastructure, του φιλοξενούμενου dashboard που βρίσκεται σε ανάπτυξη. Αυτά είναι όσα σχεδιάζεται να περιλαμβάνει.",
+			"Το Enterprise είναι ένα σχεδιαζόμενο πακέτο του Entro Auth Infrastructure, που βρίσκεται σε ανάπτυξη. Το τι θα περιλαμβάνει δεν έχει αποφασιστεί ακόμη.",
 		contactTitle: "Επικοινωνήστε μαζί μας",
 		contactLead:
 			"Πείτε μας τι φτιάχνετε και κάποιος από την ομάδα μας θα σας απαντήσει με email.",
@@ -731,7 +643,7 @@ export const el: Dictionary = {
 			contactSales: "Επικοινωνία με τις πωλήσεις",
 			preview: "Προεπισκόπηση",
 			sampleData: "δείγματα δεδομένων",
-			coversTitle: "Τι καλύπτει",
+			coversTitle: "Τι σχεδιάζεται να καλύπτει",
 			capabilities: {
 				dashboard: {
 					title: "Dashboard",

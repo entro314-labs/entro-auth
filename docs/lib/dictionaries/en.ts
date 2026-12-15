@@ -10,133 +10,49 @@ import type { PluralForms } from "./format";
  * Text with a count goes through `plural()`; `{name}` placeholders go through `format()`.
  */
 
+/**
+ * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
+ * "TBD" when they are announced, in every language.
+ */
 const plans: readonly Plan[] = [
 	{
-		name: "Starter",
-		price: "$0",
-		priceUnit: "/ month",
-		tagline: "For evaluation and side projects.",
-		features: [
-			"1 dashboard seat",
-			["10,000 audit logs / month", "1 day retention"],
-			"1,000 security detections / month",
-			"Community support",
-		],
-	},
-	{
-		name: "Pro",
-		price: "$20",
-		priceUnit: "/ month",
-		tagline: "For production teams running auth in the critical path.",
-		features: [
-			"Unlimited seats",
-			["20,000 audit logs / month", "then $0.0001 per event"],
-			["10,000 security detections / month", "then $0.001 per event"],
-			["Self-service SSO", "1 connection, then $50/month per connection"],
-			["Directory sync", "1 connection, then $50/month per connection"],
-			["Transactional email and SMS", "$0.001 per email, $0.09 per SMS"],
-			"Email templates and abuse protection",
-			"Email support",
-		],
-	},
-	{
-		name: "Enterprise",
-		price: "Custom",
+		id: "plan-1",
+		name: "Plan 1 (name TBD)",
+		price: "TBD",
 		priceUnit: null,
-		tagline: "For organizations with bespoke security or volume needs.",
-		features: [
-			["Audit log", "Custom"],
-			["Security detection", "Custom"],
-			["Audit log retention", "Custom"],
-			["Transactional email and SMS", "Custom"],
-			"Abuse protection",
-			"Self-service SSO",
-			"Directory sync",
-			"Log drain",
-			"Custom dashboard domain",
-			"Email support",
-			"Slack support",
-			"Implementation assistance",
-		],
+		tagline: "Who it is for: to be announced.",
+		features: ["Limits and features: to be announced"],
+	},
+	{
+		id: "plan-2",
+		name: "Plan 2 (name TBD)",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Who it is for: to be announced.",
+		features: ["Limits and features: to be announced"],
+	},
+	{
+		id: "enterprise",
+		name: "Enterprise",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Terms for larger organizations: to be announced.",
+		features: ["Limits and features: to be announced"],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
 		title: "Usage",
-		rows: [
-			{ label: "Dashboard seats", values: ["1", "Unlimited", "Unlimited"] },
-			{
-				label: "Audit log",
-				values: [
-					"10,000 / month",
-					["20,000 / month", "then $0.0001 / event"],
-					"Custom",
-				],
-			},
-			{ label: "Audit log retention", values: ["1 day", "7 days", "Custom"] },
-			{
-				label: "Security detection",
-				values: [
-					"1,000 / month",
-					["10,000 / month", "then $0.001 / event"],
-					"Custom",
-				],
-			},
-			{
-				label: "Transactional email",
-				tip: "Charged only when using the built-in email provider. Free if you bring your own SMTP or provider.",
-				values: [false, "$0.001 / email", "Custom"],
-			},
-			{
-				label: "Transactional SMS",
-				tip: "Charged only when using the built-in SMS provider. Free if you bring your own provider.",
-				values: [false, "$0.09 / SMS", "Custom"],
-			},
-			{
-				label: "Self-service SSO",
-				values: [
-					false,
-					["1 connection", "then $50/month per connection"],
-					"Custom",
-				],
-			},
-			{
-				label: "Directory sync",
-				values: [
-					false,
-					["1 connection", "then $50/month per connection"],
-					"Custom",
-				],
-			},
-		],
+		rows: [{ label: "Usage limits", values: ["TBD", "TBD", "TBD"] }],
 	},
 	{
 		title: "Features",
-		rows: [
-			{ label: "User management", values: [true, true, true] },
-			{ label: "Audit log", values: [true, true, true] },
-			{ label: "Security detection", values: [true, true, true] },
-			{ label: "Abuse protection", values: [false, true, true] },
-			{ label: "Transactional email and SMS", values: [false, true, true] },
-			{ label: "Email templates", values: [false, true, true] },
-			{ label: "Self-service SSO", values: [false, true, true] },
-			{ label: "Directory sync", values: [false, true, true] },
-			{
-				label: "Custom domain for the dashboard",
-				values: [false, { addon: "$25 / month" }, true],
-			},
-			{ label: "Log drain", values: [false, { addon: "$25 / month" }, true] },
-		],
+		rows: [{ label: "Included features", values: ["TBD", "TBD", "TBD"] }],
 	},
 	{
 		title: "Support",
-		rows: [
-			{ label: "Community", values: [true, true, true] },
-			{ label: "Email", values: [false, true, true] },
-			{ label: "Slack", values: [false, false, true] },
-			{ label: "Implementation assistance", values: [false, false, true] },
-		],
+		rows: [{ label: "Support", values: ["TBD", "TBD", "TBD"] }],
 	},
 ];
 
@@ -469,11 +385,11 @@ export const en = {
 		meta: {
 			title: "Pricing",
 			description:
-				"The Entro Auth framework is free and open source. Entro Auth Infrastructure, a hosted dashboard with audit logs and security detection, is in development; these are its planned plans.",
+				"The Entro Auth framework is free and open source under the MIT license. Entro Auth Infrastructure, a hosted service, is planned; its plans and prices are not announced yet.",
 		},
 		eyebrow: "Pricing",
 		title: "The framework is free. The dashboard is planned.",
-		lead: "Entro Auth is free and open source. The plans below are for Entro Auth Infrastructure, a hosted dashboard with audit logs, security detection and more for your self-hosted Entro Auth. It is in development: these prices are planned and you can’t sign up yet.",
+		lead: "Entro Auth is free and open source. Entro Auth Infrastructure, a hosted service for your self-hosted Entro Auth, is in development and not available. Its plans, prices and limits are not decided: the plans below are placeholders.",
 		frameworkTitle: "Framework",
 		free: "free and open source",
 		framework: [
@@ -486,11 +402,9 @@ export const en = {
 		readFramework: "Read about the framework",
 		plansTitle: "Infrastructure plans",
 		inDevelopment: "In development",
-		forProduction: "For production",
 		contactSales: "Contact sales",
-		auditLogQuestion: "What’s an audit log?",
-		auditLogAnswer:
-			"Any auth action the dashboard tracks, such as a sign-in, a password reset or an OTP check. Each action counts as one log.",
+		plansNote:
+			"Plan names, prices, limits and features will be published here once they are decided. Nothing on this page can be bought yet.",
 		compareTitle: "Compare plans",
 		previewTitle: "What the dashboard will show",
 		aboutInfrastructure: "About Infrastructure",
@@ -501,7 +415,7 @@ export const en = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Planned Infrastructure plans compared",
+			caption: "Infrastructure plans compared (placeholders)",
 			feature: "Feature",
 			included: "Included",
 			notIncluded: "Not included",
@@ -515,16 +429,16 @@ export const en = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth for enterprise: SSO, SAML, audit logs and dedicated support. Write to us about your requirements.",
+				"Entro Auth for larger organizations. The Enterprise plan is not announced yet; write to us about your requirements.",
 		},
 		eyebrow: "Enterprise",
-		title: "Own your auth at scale.",
-		lead: "Keep your users on your own infrastructure with enterprise-grade auth, SSO, RBAC and dedicated support.",
+		title: "Entro Auth for your organization.",
+		lead: "The open-source framework runs on your own servers, with SSO, organizations and role-based access built in. Paid support and the Enterprise plan are not available yet; tell us what you need.",
 		viewPricing: "View pricing",
 		planTitle: "The Enterprise plan",
 		inDevelopment: "In development",
 		planLead:
-			"Enterprise is a plan of Entro Auth Infrastructure, the hosted dashboard that is in development. This is what it is planned to include.",
+			"Enterprise is a planned plan of Entro Auth Infrastructure, which is in development. What it will include is not decided yet.",
 		contactTitle: "Get in touch",
 		contactLead:
 			"Tell us what you are building, and someone from our team will reply by email.",
@@ -723,7 +637,7 @@ export const en = {
 			contactSales: "Contact sales",
 			preview: "Preview",
 			sampleData: "sample data",
-			coversTitle: "What it covers",
+			coversTitle: "What it is planned to cover",
 			capabilities: {
 				dashboard: {
 					title: "Dashboard",

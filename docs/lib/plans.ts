@@ -2,15 +2,17 @@
  * The shapes of the planned Entro Auth Infrastructure plans. The plans themselves are text, so each
  * language's dictionary holds them (`pricing.plans`, `pricing.compare.sections`); the pricing page, the
  * Infrastructure product page and the enterprise page read them from there. Infrastructure is in
- * development, so none of these can be bought yet.
+ * development, so none of these can be bought yet, and their names, prices and contents are placeholders
+ * until they are announced.
  */
 
 /** A plan feature: a line, or a line with a note under it. */
 export type PlanFeature = string | readonly [string, string];
 
 export interface Plan {
-	/** Product names; they are not translated. */
-	name: "Starter" | "Pro" | "Enterprise";
+	/** The plan's slot, which the pages key on; it stays the same when the shown name changes. */
+	id: "plan-1" | "plan-2" | "enterprise";
+	name: string;
 	price: string;
 	priceUnit: string | null;
 	tagline: string;

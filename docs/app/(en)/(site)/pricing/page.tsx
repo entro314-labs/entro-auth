@@ -45,18 +45,10 @@ function SectionHead({
 }
 
 function PlanCard({ plan, t }: { plan: Plan; t: Dictionary["pricing"] }) {
-	const featured = plan.name === "Pro";
 	return (
-		<article
-			className={`flex flex-col rounded-surface p-6 ${featured ? "bg-surface shadow-raised" : "bg-canvas shadow-card"}`}
-		>
+		<article className="flex flex-col rounded-surface bg-canvas p-6 shadow-card">
 			<header className="flex items-center justify-between gap-3">
 				<h3 className="display text-[26px]">{plan.name}</h3>
-				{featured ? (
-					<span className="voice text-micro tracking-[0.1em] text-record uppercase">
-						{t.forProduction}
-					</span>
-				) : null}
 			</header>
 			<p className="mt-2 min-h-[3em] text-sm leading-body text-ink-2">
 				{plan.tagline}
@@ -90,7 +82,7 @@ function PlanCard({ plan, t }: { plan: Plan; t: Dictionary["pricing"] }) {
 				})}
 			</ul>
 			<div className="mt-6 flex min-h-control-md items-center">
-				{plan.name === "Enterprise" ? (
+				{plan.id === "enterprise" ? (
 					<Button href="/enterprise" variant="secondary" className="w-full">
 						{t.contactSales}
 					</Button>
@@ -186,12 +178,11 @@ export default async function PricingPage({
 				/>
 				<div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">
 					{t.plans.map((plan) => (
-						<PlanCard key={plan.name} plan={plan} t={t} />
+						<PlanCard key={plan.id} plan={plan} t={t} />
 					))}
 				</div>
 				<p className="mt-5 max-w-[72ch] text-sm leading-body text-ink-2">
-					<span className="voice text-xs text-ink">{t.auditLogQuestion}</span>{" "}
-					{t.auditLogAnswer}
+					{t.plansNote}
 				</p>
 			</section>
 

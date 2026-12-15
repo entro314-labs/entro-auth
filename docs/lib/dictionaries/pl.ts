@@ -2,143 +2,49 @@ import type { CompareSection, Plan } from "@/lib/plans";
 import type { Dictionary } from "./en";
 import type { PluralForms } from "./format";
 
+/**
+ * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
+ * "TBD" when they are announced, in every language.
+ */
 const plans: readonly Plan[] = [
 	{
-		name: "Starter",
-		price: "$0",
-		priceUnit: "/ miesiąc",
-		tagline: "Do testów i projektów pobocznych.",
-		features: [
-			"1 miejsce w panelu",
-			["10 000 logów audytu / miesiąc", "przechowywanie przez 1 dzień"],
-			"1000 detekcji zagrożeń / miesiąc",
-			"Wsparcie społeczności",
-		],
-	},
-	{
-		name: "Pro",
-		price: "$20",
-		priceUnit: "/ miesiąc",
-		tagline: "Dla zespołów, których produkcja stoi na uwierzytelnianiu.",
-		features: [
-			"Bez limitu miejsc",
-			["20 000 logów audytu / miesiąc", "potem $0.0001 za zdarzenie"],
-			["10 000 detekcji zagrożeń / miesiąc", "potem $0.001 za zdarzenie"],
-			["Samoobsługowe SSO", "1 połączenie, potem $50/miesiąc za połączenie"],
-			[
-				"Synchronizacja katalogów",
-				"1 połączenie, potem $50/miesiąc za połączenie",
-			],
-			["Transakcyjne e-maile i SMS-y", "$0.001 za e-mail, $0.09 za SMS"],
-			"Szablony e-maili i ochrona przed nadużyciami",
-			"Wsparcie e-mailowe",
-		],
-	},
-	{
-		name: "Enterprise",
-		price: "Wycena indywidualna",
+		id: "plan-1",
+		name: "Plan 1 (nazwa TBD)",
+		price: "TBD",
 		priceUnit: null,
-		tagline:
-			"Dla organizacji z nietypowymi wymaganiami bezpieczeństwa lub skali.",
-		features: [
-			["Log audytu", "Indywidualnie"],
-			["Wykrywanie zagrożeń", "Indywidualnie"],
-			["Przechowywanie logów audytu", "Indywidualnie"],
-			["Transakcyjne e-maile i SMS-y", "Indywidualnie"],
-			"Ochrona przed nadużyciami",
-			"Samoobsługowe SSO",
-			"Synchronizacja katalogów",
-			"Przekazywanie logów (log drain)",
-			"Własna domena panelu",
-			"Wsparcie e-mailowe",
-			"Wsparcie na Slacku",
-			"Pomoc we wdrożeniu",
-		],
+		tagline: "Dla kogo: do ogłoszenia.",
+		features: ["Limity i funkcje: do ogłoszenia"],
+	},
+	{
+		id: "plan-2",
+		name: "Plan 2 (nazwa TBD)",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Dla kogo: do ogłoszenia.",
+		features: ["Limity i funkcje: do ogłoszenia"],
+	},
+	{
+		id: "enterprise",
+		name: "Enterprise",
+		price: "TBD",
+		priceUnit: null,
+		tagline: "Warunki dla większych organizacji: do ogłoszenia.",
+		features: ["Limity i funkcje: do ogłoszenia"],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
-		title: "Wykorzystanie",
-		rows: [
-			{ label: "Miejsca w panelu", values: ["1", "Bez limitu", "Bez limitu"] },
-			{
-				label: "Log audytu",
-				values: [
-					"10 000 / miesiąc",
-					["20 000 / miesiąc", "potem $0.0001 / zdarzenie"],
-					"Indywidualnie",
-				],
-			},
-			{
-				label: "Przechowywanie logów audytu",
-				values: ["1 dzień", "7 dni", "Indywidualnie"],
-			},
-			{
-				label: "Wykrywanie zagrożeń",
-				values: [
-					"1000 / miesiąc",
-					["10 000 / miesiąc", "potem $0.001 / zdarzenie"],
-					"Indywidualnie",
-				],
-			},
-			{
-				label: "Transakcyjne e-maile",
-				tip: "Płatne tylko przy korzystaniu z wbudowanego dostawcy e-maili. Bezpłatne, jeśli używasz własnego serwera SMTP lub dostawcy.",
-				values: [false, "$0.001 / e-mail", "Indywidualnie"],
-			},
-			{
-				label: "Transakcyjne SMS-y",
-				tip: "Płatne tylko przy korzystaniu z wbudowanego dostawcy SMS. Bezpłatne, jeśli używasz własnego dostawcy.",
-				values: [false, "$0.09 / SMS", "Indywidualnie"],
-			},
-			{
-				label: "Samoobsługowe SSO",
-				values: [
-					false,
-					["1 połączenie", "potem $50/miesiąc za połączenie"],
-					"Indywidualnie",
-				],
-			},
-			{
-				label: "Synchronizacja katalogów",
-				values: [
-					false,
-					["1 połączenie", "potem $50/miesiąc za połączenie"],
-					"Indywidualnie",
-				],
-			},
-		],
+		title: "Użycie",
+		rows: [{ label: "Limity użycia", values: ["TBD", "TBD", "TBD"] }],
 	},
 	{
 		title: "Funkcje",
-		rows: [
-			{ label: "Zarządzanie użytkownikami", values: [true, true, true] },
-			{ label: "Log audytu", values: [true, true, true] },
-			{ label: "Wykrywanie zagrożeń", values: [true, true, true] },
-			{ label: "Ochrona przed nadużyciami", values: [false, true, true] },
-			{ label: "Transakcyjne e-maile i SMS-y", values: [false, true, true] },
-			{ label: "Szablony e-maili", values: [false, true, true] },
-			{ label: "Samoobsługowe SSO", values: [false, true, true] },
-			{ label: "Synchronizacja katalogów", values: [false, true, true] },
-			{
-				label: "Własna domena panelu",
-				values: [false, { addon: "$25 / miesiąc" }, true],
-			},
-			{
-				label: "Przekazywanie logów (log drain)",
-				values: [false, { addon: "$25 / miesiąc" }, true],
-			},
-		],
+		rows: [{ label: "Funkcje w planie", values: ["TBD", "TBD", "TBD"] }],
 	},
 	{
 		title: "Wsparcie",
-		rows: [
-			{ label: "Społeczność", values: [true, true, true] },
-			{ label: "E-mail", values: [false, true, true] },
-			{ label: "Slack", values: [false, false, true] },
-			{ label: "Pomoc we wdrożeniu", values: [false, false, true] },
-		],
+		rows: [{ label: "Wsparcie", values: ["TBD", "TBD", "TBD"] }],
 	},
 ];
 
@@ -481,11 +387,11 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Cennik",
 			description:
-				"Framework Entro Auth jest darmowy i open source. Entro Auth Infrastructure, hostowany panel z logami audytu i wykrywaniem zagrożeń, jest w trakcie prac; oto jego planowany cennik.",
+				"Framework Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, usługa hostowana, jest w planach; jej plany i ceny nie zostały jeszcze ogłoszone.",
 		},
 		eyebrow: "Cennik",
 		title: "Framework jest darmowy. Panel jest w planach.",
-		lead: "Entro Auth jest darmowy i open source. Poniższe plany dotyczą Entro Auth Infrastructure, hostowanego panelu z logami audytu, wykrywaniem zagrożeń i nie tylko, dla twojego self-hosted Entro Auth. Jest w trakcie prac: ceny są planowane i nie możesz się jeszcze zarejestrować.",
+		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, usługa hostowana dla twojego self-hosted Entro Auth, jest w trakcie prac i nie jest dostępna. Jej plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
 		frameworkTitle: "Framework",
 		free: "darmowy i open source",
 		framework: [
@@ -498,11 +404,9 @@ export const pl: Dictionary = {
 		readFramework: "Przeczytaj o frameworku",
 		plansTitle: "Plany Infrastructure",
 		inDevelopment: "W trakcie prac",
-		forProduction: "Na produkcję",
 		contactSales: "Kontakt ze sprzedażą",
-		auditLogQuestion: "Czym jest log audytu?",
-		auditLogAnswer:
-			"Każda operacja uwierzytelniania, którą śledzi panel, np. logowanie, reset hasła czy sprawdzenie OTP. Każda operacja to jeden log.",
+		plansNote:
+			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić.",
 		compareTitle: "Porównaj plany",
 		previewTitle: "Co pokaże panel",
 		aboutInfrastructure: "O Infrastructure",
@@ -513,7 +417,7 @@ export const pl: Dictionary = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Porównanie planów Infrastructure (w przygotowaniu)",
+			caption: "Porównanie planów Infrastructure (placeholdery)",
 			feature: "Funkcja",
 			included: "W cenie",
 			notIncluded: "Brak",
@@ -527,16 +431,16 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth dla firm: SSO, SAML, logi audytu i dedykowane wsparcie. Napisz do nas o swoich wymaganiach.",
+				"Entro Auth dla większych organizacji. Plan Enterprise nie został jeszcze ogłoszony; napisz do nas o swoich wymaganiach.",
 		},
 		eyebrow: "Enterprise",
-		title: "Własne uwierzytelnianie w każdej skali.",
-		lead: "Trzymaj użytkowników na własnej infrastrukturze, z uwierzytelnianiem klasy enterprise, SSO, RBAC i dedykowanym wsparciem.",
+		title: "Entro Auth dla twojej organizacji.",
+		lead: "Framework open source działa na twoich serwerach, z wbudowanym SSO, organizacjami i kontrolą dostępu opartą na rolach. Płatne wsparcie i plan Enterprise nie są jeszcze dostępne; napisz, czego potrzebujesz.",
 		viewPricing: "Zobacz cennik",
 		planTitle: "Plan Enterprise",
 		inDevelopment: "W trakcie prac",
 		planLead:
-			"Enterprise to plan Entro Auth Infrastructure, hostowanego panelu, nad którym trwają prace. Oto, co ma obejmować.",
+			"Enterprise to planowany plan Entro Auth Infrastructure, nad którym trwają prace. Co będzie obejmował, nie zostało jeszcze ustalone.",
 		contactTitle: "Skontaktuj się z nami",
 		contactLead:
 			"Napisz, co budujesz, a ktoś z naszego zespołu odpowie ci e-mailem.",
@@ -737,7 +641,7 @@ export const pl: Dictionary = {
 			contactSales: "Kontakt ze sprzedażą",
 			preview: "Podgląd",
 			sampleData: "przykładowe dane",
-			coversTitle: "Co obejmuje",
+			coversTitle: "Co ma obejmować",
 			capabilities: {
 				dashboard: {
 					title: "Panel",

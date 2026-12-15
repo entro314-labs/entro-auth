@@ -51,10 +51,12 @@ describe("site dictionaries", () => {
 			);
 		});
 
-		it(`${lang} keeps product and plan names`, () => {
-			expect(dictionaries[lang].pricing.plans.map((plan) => plan.name)).toEqual(
-				["Starter", "Pro", "Enterprise"],
-			);
+		it(`${lang} keeps the plan slots in order`, () => {
+			expect(dictionaries[lang].pricing.plans.map((plan) => plan.id)).toEqual([
+				"plan-1",
+				"plan-2",
+				"enterprise",
+			]);
 		});
 	}
 

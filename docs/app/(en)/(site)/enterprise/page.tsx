@@ -28,7 +28,7 @@ export default async function EnterprisePage({
 	const dictionary = getDictionary(resolveLang((await params).lang));
 	const t = dictionary.enterprise;
 	const enterprise = dictionary.pricing.plans.find(
-		(plan) => plan.name === "Enterprise",
+		(plan) => plan.id === "enterprise",
 	);
 	return (
 		<section className="relative isolate -mt-16 overflow-hidden pt-16">

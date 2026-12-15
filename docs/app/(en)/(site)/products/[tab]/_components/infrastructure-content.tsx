@@ -144,7 +144,7 @@ export function InfrastructureContent({
 				<ul className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">
 					{plans.map((plan) => (
 						<li
-							key={plan.name}
+							key={plan.id}
 							className="grid gap-2 rounded-surface bg-canvas p-5 shadow-card"
 						>
 							<span className="text-label font-semibold text-ink">
