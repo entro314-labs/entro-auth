@@ -1,4 +1,7 @@
 import { exec } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { testWithTmpDir } from "./test-utils";
 
@@ -40,6 +43,32 @@ describe("installDependencies", () => {
 				{ cwd: tmp },
 				expect.any(Function),
 			);
+		},
+	);
+
+	testWithTmpDir(
+		"adds to the workspace root with pnpm when the project is one",
+		async () => {
+			// An application that is itself the root of its pnpm workspace:
+			// a plain `pnpm add` there fails with ERR_PNPM_ADDING_TO_ROOT.
+			// A real folder of its own: `tmp` is the shared `/tmp` on disk.
+			const root = mkdtempSync(join(tmpdir(), "entro-auth-workspace-root-"));
+			try {
+				writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - .\n");
+				await installDependencies({
+					dependencies: "entro-auth",
+					packageManager: "pnpm",
+					cwd: root,
+				});
+
+				expect(mockExec).toHaveBeenCalledWith(
+					"pnpm add --workspace-root entro-auth",
+					{ cwd: root },
+					expect.any(Function),
+				);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
 		},
 	);
 

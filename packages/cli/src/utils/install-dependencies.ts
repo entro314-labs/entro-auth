@@ -1,4 +1,6 @@
 import { exec } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { LiteralString } from "@entro-auth/core";
 
 const flagsMap = {
@@ -51,6 +53,11 @@ export function installDependencies({
 			break;
 		case "pnpm":
 			installCommand = "pnpm add";
+			// pnpm refuses to add to a workspace root without the flag
+			// (ERR_PNPM_ADDING_TO_ROOT), and an application can be its own root.
+			if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
+				flags.push("--workspace-root");
+			}
 			break;
 		case "bun":
 			installCommand = "bun install";
