@@ -363,7 +363,10 @@ export const router = <Option extends EntroAuthOptions>(
 						() => plugin.onRequest!(currentRequest, ctx),
 					);
 					if (response && "response" in response) {
-						return response.response;
+						// Answered here, like the rate limiter's answer above, the router
+						// would not hand it to the plugins' `onResponse` (which translates
+						// a refusal, for one).
+						return applyOnResponse(response.response, currentRequest);
 					}
 					if (response && "request" in response) {
 						currentRequest = response.request;

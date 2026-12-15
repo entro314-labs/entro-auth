@@ -772,6 +772,37 @@ describe("i18n plugin", async () => {
 			});
 		});
 
+		it("translates a plugin's refusal from onRequest", async () => {
+			const { auth: instance } = await getTestInstance({
+				plugins: [
+					pluginsEntry.captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: "test-secret",
+					}),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			const refused = await instance.handler(
+				new Request("http://localhost:3000/api/auth/sign-up/email", {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						"accept-language": "el",
+					},
+					body: JSON.stringify({
+						email: "captcha@example.com",
+						password: "password1234",
+						name: "Captcha",
+					}),
+				}),
+			);
+			expect(refused.status).toBe(400);
+			expect(await refused.json()).toMatchObject({
+				code: "MISSING_RESPONSE",
+				message: locales.el.MISSING_RESPONSE,
+			});
+		});
+
 		it("translates the origin check's refusal, from a cookie when that is the strategy", async () => {
 			const { auth: instance, testUser } = await getTestInstance({
 				advanced: { disableOriginCheck: false },
