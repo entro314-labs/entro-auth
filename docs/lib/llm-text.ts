@@ -20,7 +20,7 @@ import type { source } from "./source";
 const docsPathPattern = /^\/docs(?:\/|$)/;
 const productionUrl = new URL("https://auth.entro314.com");
 const llmsDescription =
-	"The most comprehensive authentication framework for TypeScript";
+	"An open-source authentication framework for TypeScript";
 function unwrapCodeBlock(markdown: string): string {
 	const lines = markdown.trim().split("\n");
 	if (lines[0]?.startsWith("```") && lines.at(-1)?.trim() === "```") {

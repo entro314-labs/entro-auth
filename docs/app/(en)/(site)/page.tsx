@@ -321,7 +321,7 @@ const EXTRA_PLUGINS = [
 	"i18n()",
 	"additionalEmails()",
 	"anonymous()",
-	"oidcProvider()",
+	"lastLoginMethod()",
 ] as const;
 
 /**

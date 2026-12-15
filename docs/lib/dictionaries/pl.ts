@@ -260,7 +260,7 @@ export const pl: Dictionary = {
 	home: {
 		eyebrow: "Open source · TypeScript · MIT",
 		title: "Uwierzytelnianie dla ludzi i agentów.",
-		lead: "Logowanie, sesje, organizacje, EU eID i dostęp dla agentów w twojej aplikacji TypeScript, na twojej bazie danych. Bezpieczne bez żadnych zmian: tokeny OAuth szyfrowane w spoczynku, sesje unieważniane po resecie hasła i domyślnie postkwantowe tokeny JWT z ML-DSA-65.",
+		lead: "Logowanie, sesje, organizacje, EU eID i dostęp dla agentów w twojej aplikacji TypeScript, na twojej bazie danych. Działa bez konfiguracji: tokeny OAuth szyfrowane w spoczynku, sesje unieważniane po resecie hasła i tokeny JWT podpisywane ML-DSA-65 tam, gdzie runtime to obsługuje.",
 		getStarted: "Zacznij",
 		seeCode: "Zobacz kod",
 		stack: {
@@ -277,7 +277,7 @@ export const pl: Dictionary = {
 				value: "Bloki Iris UI w twoim repozytorium · 23 języki",
 			},
 		},
-		defaultsTitle: "Bezpieczne bez żadnych zmian",
+		defaultsTitle: "Włączone domyślnie",
 		securityReference: "Dokumentacja bezpieczeństwa",
 		defaults: {
 			pqJwt: {
@@ -306,16 +306,16 @@ export const pl: Dictionary = {
 			title: "Konfiguracja w jednym pliku. Całość w twoim repozytorium.",
 			lead: "Jeden plik określa adapter bazy danych, strategię sesji i wtyczki. CLI generuje dokładnie te tabele, których potrzebują twoje wtyczki, a klient sam wnioskuje typy każdej trasy, payloadu i claimu, bez generowania kodu.",
 			tables: "Tabele generujesz poleceniem",
-			blocks: "Bloki UI kopiujesz do repozytorium z pakietu",
+			blocks: "Typowane handlery do bloków Iris UI z pakietu",
 			isolated:
-				"Każda wtyczka jest odizolowana: dodajesz funkcje bez przepisywania tras",
+				"Każda wtyczka wnosi własne trasy i tabele; dodanie jej nie zmienia twoich tras",
 			installGuide: "Przewodnik instalacji",
 			irisBlocks: "Bloki Iris UI",
 			examples: "Przykłady kodu",
 			captions: {
 				auth: "Instancja serwera: adapter Drizzle, cache sesji w pliku cookie z JWT, klucze dostępu, uniwersalne 2FA, organizacje, JWKS z ML-DSA-65 i uwierzytelnianie agentów AI.",
 				proxy:
-					"Middleware i proxy brzegowe weryfikują pochodne claimy organizacji z podpisanego pliku cookie bez ani jednego zapytania do bazy.",
+					"Middleware i proxy brzegowe weryfikują claimy organizacji z podpisanego pliku cookie bez zapytania do bazy.",
 				signIn:
 					"Typowane handlery Iris UI łączą skopiowane do projektu bloki logowania, konta i organizacji bezpośrednio z twoim klientem Entro Auth.",
 			},
@@ -328,7 +328,7 @@ export const pl: Dictionary = {
 				navLabel: "Logowanie",
 				title: "Najpierw klucze dostępu, a drugi składnik bez luk.",
 				intro:
-					"Większość bibliotek auth dokleja 2FA do formularzy z hasłem, a OAuth czy magic linki zostawia szeroko otwarte. Entro Auth traktuje drugi składnik jako bramkę sesji w każdym punkcie wejścia i pozwala użytkownikom całkiem zrezygnować z haseł.",
+					"Drugi składnik to bramka sesji, a nie krok formularza z hasłem: z wtyczką two-factor hasła, magic linki, wysyłane kody, dostawcy społecznościowi, SSO i One Tap domyślnie się na nim zatrzymują. Dzięki passkeyom użytkownicy mogą w ogóle nie używać haseł.",
 				cards: {
 					passkey: {
 						title: "Klucze dostępu (passkeys)",
@@ -416,7 +416,7 @@ export const pl: Dictionary = {
 				title:
 					"Podpisuj tokeny dla aplikacji partnerów i dla weryfikatorów postkwantowych.",
 				intro:
-					"Zamień swoją aplikację w pełnego dostawcę OAuth 2.1 i OpenID Connect, publikuj w JWKS klucze ML-DSA (RFC 9964) obok EdDSA, żeby usługi przechodziły na nie po kolei, i niezawodnie dostarczaj zdarzenia sesji.",
+					"Zamień swoją aplikację w dostawcę OAuth 2.1 i OpenID Connect, publikuj w JWKS klucze ML-DSA (RFC 9964) obok EdDSA, żeby usługi przechodziły na nie po kolei, i wysyłaj zdarzenia konta jako podpisane webhooki z ponowieniami.",
 				cards: {
 					oauth: {
 						title: "Własny dostawca OAuth 2.1",
@@ -426,12 +426,12 @@ export const pl: Dictionary = {
 					pq: {
 						title: "Postkwantowy JWKS",
 						description:
-							"Publikuj klucz podpisujący ML-DSA-65 obok EdDSA pod /api/auth/jwks, żeby weryfikatory wewnętrzne i partnerskie przeszły na niego bez przestojów.",
+							"Opublikuj klucz podpisu ML-DSA-65 obok EdDSA pod /api/auth/jwks, żeby wewnętrzni i partnerscy weryfikatorzy przechodzili na niego po kolei.",
 					},
 					webhooks: {
 						title: "Zdarzenia konta i outbox",
 						description:
-							"Kolejkuj Standard Webhooks w transakcyjnym outboxie i ponawiaj nieudane dostawy z oryginalnym webhook-id.",
+							"Kolejkuj Standard Webhooks w tabeli outbox i ponawiaj nieudane dostawy z oryginalnym webhook-id.",
 					},
 				},
 			},
@@ -440,7 +440,7 @@ export const pl: Dictionary = {
 				navLabel: "Nadużycia",
 				title: "Odrzucaj ruch botów, reaguj na nieuczciwych użytkowników.",
 				intro:
-					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, daj operatorom natychmiastowe blokady i ograniczoną w czasie impersonację, a w miarę wzrostu ruchu dokładaj kontrole behawioralne.",
+					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, i daj operatorom natychmiastowe blokady oraz ograniczoną w czasie impersonację. Kontrole behawioralne (Sentinel) są w trakcie prac.",
 				cards: {
 					captcha: {
 						title: "Captcha na poziomie trasy",
@@ -466,7 +466,7 @@ export const pl: Dictionary = {
 			title: "Twoje komponenty, działające na żywo.",
 			hint: "Interaktywne komponenty · wypróbuj dowolny e-mail z kodem",
 			alsoInBox: "W zestawie także:",
-			andMore: "i ponad 25 innych.",
+			andMore: "i inne.",
 			browsePlugins: "Przeglądaj pełną listę wtyczek",
 		},
 		start: {

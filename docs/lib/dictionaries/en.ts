@@ -250,7 +250,7 @@ export const en = {
 	home: {
 		eyebrow: "Open source · TypeScript · MIT",
 		title: "Auth for people and agents.",
-		lead: "Sign-in, sessions, organizations, EU eID and agent access in your TypeScript app, on your database. Safe when you change nothing: OAuth tokens encrypted at rest, sessions revoked on password reset, and post-quantum ML-DSA-65 JWTs by default.",
+		lead: "Sign-in, sessions, organizations, EU eID and agent access in your TypeScript app, on your database. On without configuration: OAuth tokens encrypted at rest, sessions revoked on password reset, and JWTs signed with ML-DSA-65 where the runtime supports it.",
 		getStarted: "Get started",
 		seeCode: "See the code",
 		stack: {
@@ -267,7 +267,7 @@ export const en = {
 				value: "Iris UI blocks in your repo · 23 locales",
 			},
 		},
-		defaultsTitle: "Safe when you change nothing",
+		defaultsTitle: "On by default",
 		securityReference: "Security reference",
 		defaults: {
 			pqJwt: {
@@ -296,16 +296,16 @@ export const en = {
 			title: "Configured in one file. Owned in your repo.",
 			lead: "One file declares your database adapter, session strategy, and plugins. The CLI generates the exact tables your plugins need, and the client infers every route, payload, and claim without codegen.",
 			tables: "Tables generated via",
-			blocks: "UI blocks copied into your repo with",
+			blocks: "Typed handlers for Iris UI blocks from",
 			isolated:
-				"Every plugin isolated—add capabilities without rewriting routes",
+				"Each plugin brings its own routes and tables; adding one leaves your routes as they are",
 			installGuide: "Installation guide",
 			irisBlocks: "Iris UI blocks",
 			examples: "Code examples",
 			captions: {
 				auth: "Server instance: Drizzle adapter, JWT cookie cache, passkeys, universal 2FA, organizations, ML-DSA-65 JWKS, and AI agent auth.",
 				proxy:
-					"Middleware and edge proxies verify derived organization claims from the signed cookie with zero database queries.",
+					"Middleware and edge proxies verify organization claims from the signed cookie without a database query.",
 				signIn:
 					"Typed Iris UI handlers connect copy-in sign-in, account, and organization blocks straight to your Entro Auth client.",
 			},
@@ -318,7 +318,7 @@ export const en = {
 				navLabel: "Sign in",
 				title: "Passkeys first, and a second factor that holds.",
 				intro:
-					"Most auth libraries bolt two-factor onto password forms and leave OAuth or magic links wide open. Entro Auth treats the second factor as a session gate across every entry point—and lets users skip passwords altogether.",
+					"The second factor is a session gate, not a step of the password form: with the two-factor plugin, passwords, magic links, sent codes, social providers, SSO and One Tap all stop at it by default. Passkeys let users skip passwords altogether.",
 				cards: {
 					passkey: {
 						title: "Passkeys",
@@ -404,7 +404,7 @@ export const en = {
 				navLabel: "OAuth & PQ keys",
 				title: "Sign tokens for partner apps—and for post-quantum verifiers.",
 				intro:
-					"Turn your app into a full OAuth 2.1 and OpenID Connect provider, publish ML-DSA (RFC 9964) keys beside EdDSA in your JWKS so services migrate one by one, and deliver session events reliably.",
+					"Turn your app into an OAuth 2.1 and OpenID Connect provider, publish ML-DSA (RFC 9964) keys beside EdDSA in your JWKS so services can move one at a time, and send account events as signed webhooks with retries.",
 				cards: {
 					oauth: {
 						title: "Your own OAuth 2.1 provider",
@@ -414,12 +414,12 @@ export const en = {
 					pq: {
 						title: "Post-quantum JWKS",
 						description:
-							"Publish an ML-DSA-65 signing key alongside EdDSA at /api/auth/jwks so internal and partner verifiers cut over without downtime.",
+							"Publish an ML-DSA-65 signing key alongside EdDSA at /api/auth/jwks, so internal and partner verifiers can switch one at a time.",
 					},
 					webhooks: {
 						title: "Account events and outbox",
 						description:
-							"Queue Standard Webhooks in a transactional outbox and retry failed deliveries under the original webhook-id.",
+							"Queue Standard Webhooks in an outbox table and retry failed deliveries under the original webhook-id.",
 					},
 				},
 			},
@@ -428,7 +428,7 @@ export const en = {
 				navLabel: "Abuse defense",
 				title: "Refuse automated traffic, act on bad actors.",
 				intro:
-					"Protect public auth endpoints before database writes happen, give operators immediate ban and time-boxed impersonation tools, and layer behavioral checks as your traffic grows.",
+					"Protect public auth endpoints before database writes happen, and give operators immediate bans and time-boxed impersonation. Behavioral checks (Sentinel) are in development.",
 				cards: {
 					captcha: {
 						title: "Route-level Captcha",
@@ -454,7 +454,7 @@ export const en = {
 			title: "Components you own, running live.",
 			hint: "Interactive components · try any email with code",
 			alsoInBox: "Also in the box:",
-			andMore: "and 25+ more.",
+			andMore: "and more.",
 			browsePlugins: "Browse the full plugin ledger",
 		},
 		start: {
