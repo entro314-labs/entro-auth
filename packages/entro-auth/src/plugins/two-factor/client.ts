@@ -1,4 +1,5 @@
 import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { isSafeUrlScheme } from "@entro-auth/core/utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import type { twoFactor as twoFa } from ".";
@@ -60,10 +61,16 @@ export const twoFactorClient = (
 				name: "two-factor",
 				hooks: {
 					async onSuccess(context) {
-						if (context.data?.twoFactorRedirect) {
+						const { data } = context;
+						if (isRecord(data) && data.twoFactorRedirect) {
 							if (options?.onTwoFactorRedirect) {
+								const methods = data.twoFactorMethods;
 								await options.onTwoFactorRedirect({
-									twoFactorMethods: context.data.twoFactorMethods,
+									twoFactorMethods:
+										Array.isArray(methods) &&
+										methods.every((method) => typeof method === "string")
+											? methods
+											: undefined,
 								});
 								return;
 							}

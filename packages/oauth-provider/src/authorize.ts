@@ -3,6 +3,7 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
 import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
 import { isLoopbackIP } from "@entro-auth/core/utils/host";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import {
@@ -73,7 +74,6 @@ import {
 	getClient,
 	getConsentReferenceId,
 	isPKCERequired,
-	isRecord,
 	isRedirectUriTransportAllowed,
 	parsePrompt,
 	parseScopes,

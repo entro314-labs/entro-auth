@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { defineRequestState } from "@entro-auth/core/context";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import type { DispatchContext } from "entro-auth/api";
 import {
 	APIError,
@@ -866,8 +867,12 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						return ctx.body?.oauth_query;
 					},
 					handler: createAuthMiddleware(async (ctx) => {
-						// Verify query signature
-						const query = ctx.body.oauth_query;
+						// Verify query signature. Anything but a string carries no
+						// signature, so it fails the check.
+						const oauthQuery = isRecord(ctx.body)
+							? ctx.body.oauth_query
+							: undefined;
+						const query = typeof oauthQuery === "string" ? oauthQuery : "";
 						const isValid = await verifyOAuthQueryParams(
 							query,
 							ctx.context.secret,

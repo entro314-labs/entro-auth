@@ -91,21 +91,21 @@ export const applySchemaPlugin = (config: CreateFetchOption) =>
 
 					if (!options?.disableValidation) {
 						if (keySchema.query) {
-							opts.query = await parseStandardSchema(
+							const query: unknown = await parseStandardSchema(
 								keySchema.query,
 								options?.query,
 							);
-							if (opts.query !== null && typeof opts.query === "object") {
-								const defaults = { ...config.query };
+							if (query !== null && typeof query === "object") {
+								const defaults: Record<string, unknown> = { ...config.query };
+								const passed: Record<string, unknown> = { ...options?.query };
 								for (const key of Object.keys(defaults)) {
-									if (
-										options?.query &&
-										Object.prototype.hasOwnProperty.call(options.query, key)
-									) {
-										defaults[key] = options.query[key];
+									if (Object.prototype.hasOwnProperty.call(passed, key)) {
+										defaults[key] = passed[key];
 									}
 								}
-								opts.query = { ...defaults, ...opts.query };
+								opts.query = { ...defaults, ...query };
+							} else {
+								opts.query = undefined;
 							}
 						}
 

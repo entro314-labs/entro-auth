@@ -1,5 +1,6 @@
 import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { getJwks } from "entro-auth/oauth2";
 import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
@@ -23,7 +24,7 @@ import type {
 	OAuthProviderExtension,
 	OAuthTokenResponse,
 } from "./types";
-import { isRecord, parseScopes, tokenError } from "./utils";
+import { parseScopes, tokenError } from "./utils";
 import {
 	consumeSingleUseKey,
 	getAssertionClockTolerance,

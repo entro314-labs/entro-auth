@@ -4,6 +4,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro-auth/core";
 import type { Session, User } from "@entro-auth/core/db";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import {
 	parseSetCookieHeader,
@@ -426,14 +427,17 @@ export const expoClient = (opts: ExpoClientOptions) => {
 						const isSignInRequest =
 							pathname.endsWith("/sign-in") || pathname.includes("/sign-in/");
 						const isLinkSocialRequest = pathname.endsWith("/link-social");
+						const { data } = context;
 						if (
-							context.data?.redirect &&
+							isRecord(data) &&
+							data.redirect &&
+							typeof data.url === "string" &&
 							(isSignInRequest || isLinkSocialRequest) &&
 							!context.request?.body.includes("idToken") // id token is used for silent sign-in
 						) {
 							const callbackURL = JSON.parse(context.request.body)?.callbackURL;
 							const to = callbackURL;
-							const signInURL = context.data?.url;
+							const signInURL = data.url;
 							let Browser: typeof import("expo-web-browser") | undefined =
 								undefined;
 							try {
@@ -482,8 +486,8 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							// the app can ask for the code. The cookie stored below is
 							// the one the second step is checked against.
 							if (url.searchParams.get("twoFactorRedirect") === "true") {
-								context.data.twoFactorRedirect = true;
-								context.data.twoFactorMethods = (
+								data.twoFactorRedirect = true;
+								data.twoFactorMethods = (
 									url.searchParams.get("twoFactorMethods") ?? ""
 								)
 									.split(",")
@@ -496,9 +500,9 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							// sees that no session came back.
 							const refused = url.searchParams.get("error");
 							if (refused) {
-								context.data.error = refused;
+								data.error = refused;
 								const described = url.searchParams.get("error_description");
-								if (described) context.data.errorDescription = described;
+								if (described) data.errorDescription = described;
 							}
 							const cookie = url.searchParams.get("cookie");
 							if (!cookie) return;
@@ -526,7 +530,8 @@ export const expoClient = (opts: ExpoClientOptions) => {
 					}
 					options = options || {};
 					options.credentials = "omit";
-					const isIdTokenRequest = options.body?.idToken !== undefined;
+					const body = isRecord(options.body) ? options.body : undefined;
+					const isIdTokenRequest = body?.idToken !== undefined;
 
 					if (isIdTokenRequest) {
 						const isLinkSocial = pathname.endsWith("/link-social");
@@ -554,22 +559,14 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							"expo-origin": getOrigin(nativeScheme),
 							"x-skip-oauth-proxy": "true",
 						};
-						if (options.body?.callbackURL) {
-							if (options.body.callbackURL.startsWith("/")) {
-								const url = Linking.createURL(options.body.callbackURL);
-								options.body.callbackURL = url;
-							}
-						}
-						if (options.body?.newUserCallbackURL) {
-							if (options.body.newUserCallbackURL.startsWith("/")) {
-								const url = Linking.createURL(options.body.newUserCallbackURL);
-								options.body.newUserCallbackURL = url;
-							}
-						}
-						if (options.body?.errorCallbackURL) {
-							if (options.body.errorCallbackURL.startsWith("/")) {
-								const url = Linking.createURL(options.body.errorCallbackURL);
-								options.body.errorCallbackURL = url;
+						for (const key of [
+							"callbackURL",
+							"newUserCallbackURL",
+							"errorCallbackURL",
+						]) {
+							const value = body?.[key];
+							if (body && typeof value === "string" && value.startsWith("/")) {
+								body[key] = Linking.createURL(value);
 							}
 						}
 						if (pathname.endsWith("/sign-out")) {

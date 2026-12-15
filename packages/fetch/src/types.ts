@@ -35,10 +35,12 @@ type EntroFetchRequestInit = Omit<RequestInit, "body" | "headers">;
 type EntroFetchOptionShape<T> = EntroFetchRequestInit & Prettify<T>;
 
 export type EntroFetchOption<
-	Body = any,
-	Query extends Record<string, any> = any,
-	Params extends Record<string, any> | Array<string> | undefined = any,
-	Res = any,
+	Body = unknown,
+	Query extends Record<string, any> = object,
+	Params extends Record<string, any> | Array<string> | undefined =
+		| object
+		| undefined,
+	Res = unknown,
 	ExtraOptions extends Record<string, any> = {},
 	Headers extends Record<string, string> = {},
 > = EntroFetchOptionShape<

@@ -14,7 +14,7 @@ export type ResponseContext = {
 	response: Response;
 	request: RequestContext;
 };
-export type SuccessContext<Res = any> = {
+export type SuccessContext<Res = unknown> = {
 	data: Res;
 	response: Response;
 	request: RequestContext;
@@ -24,7 +24,7 @@ export type ErrorContext = {
 	request: RequestContext;
 	error: EntroFetchError & Record<string, any>;
 };
-export interface FetchHooks<Res = any> {
+export interface FetchHooks<Res = unknown> {
 	/**
 	 * a callback function that will be called when a
 	 * request is made.

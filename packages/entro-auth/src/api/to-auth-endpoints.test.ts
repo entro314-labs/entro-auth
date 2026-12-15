@@ -108,7 +108,7 @@ describe("before hook", async () => {
 
 		it("should return hook set body", async () => {
 			const res = await authEndpoints.body();
-			expect(res?.name).toBe("body");
+			expect(res).toMatchObject({ name: "body" });
 			const res2 = await authEndpoints.body({
 				//@ts-expect-error
 				body: {

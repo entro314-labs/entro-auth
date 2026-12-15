@@ -2,6 +2,7 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { deprecate } from "@entro-auth/core/utils/deprecate";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { normalizePathname } from "@entro-auth/core/utils/url";
 import { matchesOriginPattern } from "../../auth/trusted-origins";
 import { getBaseURL, getOrigin } from "../../utils/url";
@@ -80,7 +81,8 @@ export const originCheckMiddleware = createAuthMiddleware(async (ctx) => {
 		return;
 	}
 
-	const { body, query } = ctx;
+	const body = isRecord(ctx.body) ? ctx.body : undefined;
+	const { query } = ctx;
 	const callbackURL = body?.callbackURL || query?.callbackURL;
 	const redirectURL = body?.redirectTo;
 	const errorCallbackURL = body?.errorCallbackURL;

@@ -1,5 +1,6 @@
 import { APIError } from "@entro-auth/call";
 import type { GenericEndpointContext } from "@entro-auth/core";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { generateRandomString } from "entro-auth/crypto";
 import { parseAuthorizationRequest } from "./authorize";
 import { throwInvalidClient } from "./client-authentication";
@@ -15,7 +16,7 @@ import {
 import { getSignedQueryExpiresIn } from "./signed-query";
 import { getOAuthProviderApi } from "./token";
 import type { OAuthOptions, Scope } from "./types";
-import { isRecord, storeToken, tokenError } from "./utils";
+import { storeToken, tokenError } from "./utils";
 
 export const PUSHED_AUTHORIZATION_REQUEST_PATH = "/oauth2/par";
 

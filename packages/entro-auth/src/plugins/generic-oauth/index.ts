@@ -24,6 +24,7 @@ import {
 	createDpopFetch,
 	deriveDpopKeyJkt,
 } from "@entro-auth/core/oauth2/dpop-client";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { entroFetch } from "@entro-auth/fetch";
 import type { JWTPayload } from "jose";
 import { createRemoteJWKSet, decodeJwt } from "jose";
@@ -812,13 +813,14 @@ export const genericOAuth = <const ID extends string>(
 	// shortcut: account routes that look the provider up from a stored account recover
 	// only after a request names it; resolve the account here if that becomes a need.
 	const requestedProviderId = (context: {
-		body?: { provider?: unknown; providerId?: unknown } | undefined;
+		body?: unknown;
 		query?: { provider?: unknown } | undefined;
 		params?: { id?: unknown } | undefined;
 	}) => {
+		const body = isRecord(context.body) ? context.body : undefined;
 		const id =
-			context.body?.provider ??
-			context.body?.providerId ??
+			body?.provider ??
+			body?.providerId ??
 			context.query?.provider ??
 			context.params?.id;
 		return typeof id === "string" ? id : undefined;

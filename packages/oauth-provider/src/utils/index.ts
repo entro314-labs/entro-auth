@@ -4,6 +4,7 @@ import { EntroAuthError } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { isLoopbackHost } from "@entro-auth/core/utils/host";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import {
 	constantTimeEqual,
 	deriveEncryptionKey,
@@ -181,11 +182,6 @@ export function isPublicClient(
 	client: Pick<SchemaClient<Scope[]>, "tokenEndpointAuthMethod">,
 ): boolean {
 	return client.tokenEndpointAuthMethod === "none";
-}
-
-/** A plain JSON object: not `null` and not an array. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

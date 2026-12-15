@@ -1,3 +1,4 @@
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { isSafeUrlScheme } from "@entro-auth/core/utils/url";
 import type { EntroFetchPlugin } from "@entro-auth/fetch";
 
@@ -6,15 +7,18 @@ export const redirectPlugin = {
 	name: "Redirect",
 	hooks: {
 		onSuccess(context) {
+			const { data } = context;
 			if (
-				context.data?.url &&
-				context.data?.redirect &&
-				isSafeUrlScheme(context.data.url)
+				isRecord(data) &&
+				typeof data.url === "string" &&
+				data.url &&
+				data.redirect &&
+				isSafeUrlScheme(data.url)
 			) {
 				if (typeof window !== "undefined" && window.location) {
 					if (window.location) {
 						try {
-							window.location.href = context.data.url;
+							window.location.href = data.url;
 						} catch {}
 					}
 				}

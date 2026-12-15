@@ -4,6 +4,7 @@ import { getCurrentAdapter } from "@entro-auth/core/context";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
 import {
 	addOAuthServerContext,
@@ -575,7 +576,8 @@ export const waitlist = (options: WaitlistOptions) => {
 					 */
 					matcher: (context) => closed && context.path === "/sign-up/email",
 					handler: createAuthMiddleware(async (ctx) => {
-						if (!(await invitationFor(ctx, ctx.body?.email))) {
+						const body = isRecord(ctx.body) ? ctx.body : undefined;
+						if (!(await invitationFor(ctx, body?.email))) {
 							throw APIError.from(
 								"FORBIDDEN",
 								WAITLIST_ERROR_CODES.INVITATION_REQUIRED,

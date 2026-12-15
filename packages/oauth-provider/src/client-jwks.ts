@@ -1,10 +1,10 @@
 import { PRIVATE_KEY_JWT_SIGNING_ALGORITHMS } from "@entro-auth/core/oauth2";
 import { hasPrivateJwkMember } from "@entro-auth/core/oauth2/internal";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { APIError } from "entro-auth/api";
 import type { JSONWebKeySet } from "jose";
 import { generateKeyPair } from "jose";
 import type { OAuthClient } from "./types/oauth";
-import { isRecord } from "./utils";
 
 /** A client's inline public JWK Set, as registration and key rotation accept it. */
 export type ClientJwks = NonNullable<OAuthClient["jwks"]>;

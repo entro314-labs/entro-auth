@@ -1,4 +1,5 @@
 import { createAuthMiddleware } from "@entro-auth/core/api";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";
 import { APIError } from "./index";
@@ -18,7 +19,8 @@ async function setup() {
 			before: createAuthMiddleware(async (ctx) => {
 				if (
 					ctx.path === "/sign-up/email" &&
-					ctx.body?.email === REFUSED_EMAIL
+					isRecord(ctx.body) &&
+					ctx.body.email === REFUSED_EMAIL
 				) {
 					ctx.setCookie("refusal-trace", "1");
 					throw new APIError("FORBIDDEN", {

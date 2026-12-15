@@ -18,7 +18,11 @@ import { isAPIError } from "./utils";
 
 export interface MiddlewareOptions extends Omit<EndpointOptions, "method"> {}
 
-export type MiddlewareResponse = null | void | undefined | Record<string, any>;
+export type MiddlewareResponse =
+	| null
+	| void
+	| undefined
+	| Record<string, unknown>;
 
 export type MiddlewareContext<
 	Options extends MiddlewareOptions,
