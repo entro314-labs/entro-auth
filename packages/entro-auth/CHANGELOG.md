@@ -1,5 +1,16 @@
 # better-auth
 
+## 1.10.5
+
+### Patch Changes
+
+- @entro-auth/call@1.10.5
+  - @entro-auth/core@1.10.5
+  - @entro-auth/drizzle-adapter@1.10.5
+  - @entro-auth/fetch@1.10.5
+  - @entro-auth/kysely-adapter@1.10.5
+  - @entro-auth/memory-adapter@1.10.5
+
 ## 1.10.4
 
 ### Patch Changes

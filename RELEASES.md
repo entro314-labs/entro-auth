@@ -2,6 +2,45 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 1.10.5
+
+### Patch Changes
+
+- @entro-auth/agent@1.10.5
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@1.10.5
+
+  Packages: `call`, `expo`
+
+- @entro-auth/drizzle-adapter@1.10.5
+
+  Packages: `capydb`
+
+- 06380e0: `upgrade` and `init` now install into a project that is itself the root of a pnpm workspace. They ran a plain `pnpm add` there, which pnpm refuses (`ERR_PNPM_ADDING_TO_ROOT`), so `upgrade` put `package.json` back and stopped.
+
+  Packages: `cli`
+
+- @entro-auth/core@1.10.5
+  - @entro-auth/drizzle-adapter@1.10.5
+  - entro-auth@1.10.5
+
+  Packages: `cli`
+
+- @entro-auth/call@1.10.5
+  - @entro-auth/core@1.10.5
+  - @entro-auth/drizzle-adapter@1.10.5
+  - @entro-auth/fetch@1.10.5
+  - @entro-auth/kysely-adapter@1.10.5
+  - @entro-auth/memory-adapter@1.10.5
+
+  Packages: `entro-auth`
+
+- @entro-auth/oauth-provider@1.10.5
+
+  Packages: `mcp`
+
 ## 1.10.4
 
 ### Patch Changes

@@ -1,5 +1,9 @@
 # @entro-auth/agent-auth
 
+## 1.10.5
+
+No changes in this release.
+
 ## 1.10.4
 
 ### Patch Changes

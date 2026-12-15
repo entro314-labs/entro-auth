@@ -1,5 +1,14 @@
 # auth
 
+## 1.10.5
+
+### Patch Changes
+
+- 06380e0: `upgrade` and `init` now install into a project that is itself the root of a pnpm workspace. They ran a plain `pnpm add` there, which pnpm refuses (`ERR_PNPM_ADDING_TO_ROOT`), so `upgrade` put `package.json` back and stopped.
+- @entro-auth/core@1.10.5
+  - @entro-auth/drizzle-adapter@1.10.5
+  - entro-auth@1.10.5
+
 ## 1.10.4
 
 ### Patch Changes

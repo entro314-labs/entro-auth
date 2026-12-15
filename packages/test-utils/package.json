@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/test-utils",
-  "version": "1.10.4",
+  "version": "1.10.5",
   "description": "Testing utilities for Entro Auth adapter development",
   "keywords": [
     "auth",
