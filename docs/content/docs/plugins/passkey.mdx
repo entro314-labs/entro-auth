@@ -139,9 +139,13 @@ To add or register a passkey make sure a user is authenticated and then call the
   ```ts
   type addPasskey = {
       /**
-       * An optional name to label the authenticator account being registered. If not provided, it will default to the user's email address or user ID
+       * Account name shown by the authenticator. Defaults to the user's email address or user ID. Also sets the passkey label unless you provide `label`
       */
-      name?: string = "example-passkey-name"
+      name?: string = "alex@example.com"
+      /**
+       * Passkey label shown in your app. Leaves the account name in the user's password manager unchanged
+      */
+      label?: string = "Work laptop"
       /**
        * You can also specify the type of authenticator you want to register. Default behavior allows both platform and cross-platform passkeys
       */
@@ -174,6 +178,8 @@ To add or register a passkey make sure a user is authenticated and then call the
 <Callout>
   Setting `throw: true` in the fetch options has no effect for the register and sign-in passkey responses — they will always return a data object containing the error object.
 </Callout>
+
+Use `label` to name a device in your app without changing the account name in the password manager: `authClient.passkey.addPasskey({ label: "Work laptop" })`. If you pass only `name`, it is both the account name and the label. If you pass both, `name` sets the account name and `label` the stored label. With neither, the passkey has no stored label unless `registration.afterVerification` returns one.
 
 ### Sign in with a passkey
 

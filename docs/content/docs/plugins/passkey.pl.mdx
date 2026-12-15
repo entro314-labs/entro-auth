@@ -139,9 +139,13 @@ Aby dodać lub zarejestrować klucz dostępu, upewnij się, że użytkownik jest
   ```ts
   type addPasskey = {
       /**
-       * An optional name to label the authenticator account being registered. If not provided, it will default to the user's email address or user ID
+       * Account name shown by the authenticator. Defaults to the user's email address or user ID. Also sets the passkey label unless you provide `label`
       */
-      name?: string = "example-passkey-name"
+      name?: string = "alex@example.com"
+      /**
+       * Passkey label shown in your app. Leaves the account name in the user's password manager unchanged
+      */
+      label?: string = "Work laptop"
       /**
        * You can also specify the type of authenticator you want to register. Default behavior allows both platform and cross-platform passkeys
       */
@@ -174,6 +178,8 @@ Aby dodać lub zarejestrować klucz dostępu, upewnij się, że użytkownik jest
 <Callout>
   Ustawienie `throw: true` w opcjach fetch nie ma wpływu na odpowiedzi rejestracji i logowania kluczem dostępu: zawsze zwracają one obiekt danych zawierający obiekt błędu.
 </Callout>
+
+Opcja `label` nazywa urządzenie w aplikacji bez zmiany nazwy konta w menedżerze haseł: `authClient.passkey.addPasskey({ label: "Work laptop" })`. Jeśli podasz tylko `name`, jest ono zarówno nazwą konta, jak i etykietą. Jeśli podasz obie opcje, `name` ustawia nazwę konta, a `label` zapisaną etykietę. Bez żadnej z nich klucz dostępu nie ma zapisanej etykiety, chyba że zwróci ją `registration.afterVerification`.
 
 ### Logowanie kluczem dostępu \[#sign-in-with-a-passkey]
 

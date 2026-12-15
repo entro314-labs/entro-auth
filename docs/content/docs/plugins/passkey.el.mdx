@@ -139,9 +139,13 @@ await authClient.passkey.addPasskey({
   ```ts
   type addPasskey = {
       /**
-       * An optional name to label the authenticator account being registered. If not provided, it will default to the user's email address or user ID
+       * Account name shown by the authenticator. Defaults to the user's email address or user ID. Also sets the passkey label unless you provide `label`
       */
-      name?: string = "example-passkey-name"
+      name?: string = "alex@example.com"
+      /**
+       * Passkey label shown in your app. Leaves the account name in the user's password manager unchanged
+      */
+      label?: string = "Work laptop"
       /**
        * You can also specify the type of authenticator you want to register. Default behavior allows both platform and cross-platform passkeys
       */
@@ -174,6 +178,8 @@ await authClient.passkey.addPasskey({
 <Callout>
   Η ρύθμιση `throw: true` στις επιλογές του fetch δεν έχει καμία επίδραση στις αποκρίσεις καταχώρισης και σύνδεσης με κλειδί πρόσβασης: επιστρέφουν πάντα ένα αντικείμενο δεδομένων που περιέχει το αντικείμενο του σφάλματος.
 </Callout>
+
+Με το `label` δίνετε όνομα σε μια συσκευή μέσα στην εφαρμογή σας χωρίς να αλλάξει το όνομα λογαριασμού στη διαχείριση κωδικών: `authClient.passkey.addPasskey({ label: "Work laptop" })`. Αν δώσετε μόνο `name`, είναι και όνομα λογαριασμού και ετικέτα. Αν δώσετε και τα δύο, το `name` ορίζει το όνομα λογαριασμού και το `label` την αποθηκευμένη ετικέτα. Χωρίς κανένα από τα δύο, το κλειδί πρόσβασης δεν έχει αποθηκευμένη ετικέτα, εκτός αν την επιστρέψει το `registration.afterVerification`.
 
 ### Σύνδεση με κλειδί πρόσβασης \[#sign-in-with-a-passkey]
 

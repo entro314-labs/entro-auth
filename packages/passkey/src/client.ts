@@ -160,10 +160,15 @@ export const getPasskeyActions = (
 			| {
 					fetchOptions?: ClientFetchOption;
 					/**
-					 * The name of the passkey. This is used to
-					 * identify the passkey in the UI.
+					 * Account name shown by the authenticator. Also used as the stored
+					 * passkey label unless you provide `label`.
 					 */
-					name?: string;
+					name?: string | undefined;
+					/**
+					 * Label shown when users manage their passkeys in your app.
+					 * Leaves the authenticator's account name unchanged.
+					 */
+					label?: string | undefined;
 
 					/**
 					 * The type of attachment for the passkey. Defaults to both
@@ -248,7 +253,7 @@ export const getPasskeyActions = (
 					...fetchOpts,
 					body: {
 						response: responseBody,
-						name: opts?.name,
+						name: opts?.label ?? opts?.name,
 						...(opts?.createSession && {
 							createSession: true,
 						}),
