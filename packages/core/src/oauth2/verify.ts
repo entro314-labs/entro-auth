@@ -85,9 +85,86 @@ type ResolvedJwks = {
 };
 
 /**
+ * Key sets fetched by URL, least recently used first. A URL can come from
+ * stored client metadata, so the cache keeps at most
+ * {@link JWKS_CACHE_MAX_ENTRIES} and drops the oldest past that.
+ *
  * @internal
  */
 export const jwksCache = new Map<string, JwksCacheEntry>();
+const JWKS_CACHE_MAX_ENTRIES = 100;
+/** Largest key set body read from a URL; a real one is a few KiB. */
+const JWKS_MAX_BYTES = 64 * 1024;
+
+function getUrlJwksCacheEntry(url: string): JwksCacheEntry {
+	const cached = jwksCache.get(url);
+	if (cached) {
+		// Re-insert so iteration order stays least recently used first.
+		jwksCache.delete(url);
+		jwksCache.set(url, cached);
+		return cached;
+	}
+	const entry: JwksCacheEntry = { fetchedAt: 0, refetchedAt: 0 };
+	jwksCache.set(url, entry);
+	for (const oldest of jwksCache.keys()) {
+		if (jwksCache.size <= JWKS_CACHE_MAX_ENTRIES) break;
+		jwksCache.delete(oldest);
+	}
+	return entry;
+}
+
+const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * Fetch for a key set URL that stops reading a body past
+ * {@link JWKS_MAX_BYTES}, by its declared length or as it streams. Redirects
+ * and responses without a body pass through for the caller to handle.
+ */
+const fetchBoundedJwks = async (
+	input: RequestInfo | URL,
+	init?: RequestInit,
+): Promise<Response> => {
+	const response = await fetch(input, init);
+	if (
+		response.type === "opaqueredirect" ||
+		(response.status >= 300 && response.status < 400) ||
+		NULL_BODY_STATUSES.has(response.status) ||
+		!response.body
+	) {
+		return response;
+	}
+	const tooLarge = () =>
+		new Error(`JWKS response is larger than ${JWKS_MAX_BYTES} bytes`);
+	const declared = Number(response.headers.get("content-length") ?? "");
+	if (Number.isFinite(declared) && declared > JWKS_MAX_BYTES) {
+		await response.body.cancel().catch(() => {});
+		throw tooLarge();
+	}
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > JWKS_MAX_BYTES) {
+			await reader.cancel().catch(() => {});
+			throw tooLarge();
+		}
+		chunks.push(value);
+	}
+	const body = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		body.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new Response(body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers: response.headers,
+	});
+};
 
 /**
  * Cache for function jwks sources, keyed by a caller-provided stable object.
@@ -245,6 +322,7 @@ async function fetchJwks(
 						headers: {
 							Accept: "application/json",
 						},
+						customFetchImpl: fetchBoundedJwks,
 					}).then(async (res) => {
 						if (res.error)
 							throw new Error(
@@ -515,7 +593,7 @@ async function getJwksForVerification(
 	// a throwaway entry still bounds the fetch.
 	const entry =
 		typeof opts.jwksFetch === "string"
-			? getJwksCacheEntry(jwksCache, opts.jwksFetch)
+			? getUrlJwksCacheEntry(opts.jwksFetch)
 			: opts.jwksCacheKey
 				? getJwksCacheEntry(functionJwksCache, opts.jwksCacheKey)
 				: { fetchedAt: 0, refetchedAt: 0 };
