@@ -510,7 +510,7 @@ describe("roblox provider", () => {
 		});
 
 		it("sends the code verifier in the token request", async () => {
-			mockedBetterFetch.mockResolvedValueOnce({
+			mockedEntroFetch.mockResolvedValueOnce({
 				data: {
 					access_token: "access-token",
 					refresh_token: "refresh-token",
@@ -527,7 +527,7 @@ describe("roblox provider", () => {
 				redirectURI: baseCallback,
 			});
 
-			const [, init] = mockedBetterFetch.mock.calls[0] ?? [];
+			const [, init] = mockedEntroFetch.mock.calls[0] ?? [];
 			const body = init?.body as URLSearchParams;
 			expect(body.get("code_verifier")).toBe(baseVerifier);
 		});

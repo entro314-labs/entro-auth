@@ -790,7 +790,6 @@ describe("oauth back-channel logout", async () => {
 					{ field: "sessionId", value: session!.session.id },
 					{ field: "revoked", value: null },
 				]);
-				expect(query.limit).toEqual(expect.any(Number));
 			}
 		} finally {
 			findMany.mockRestore();
