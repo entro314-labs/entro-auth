@@ -277,6 +277,24 @@ describe("Drizzle migrations on Postgres", () => {
 		).toEqual([]);
 	});
 
+	it("leaves row-level security and its policies on the auth tables alone", async () => {
+		await (await plan({})).runMigrations();
+		await pool.query(`
+			alter table "user" enable row level security;
+			alter table "user" force row level security;
+			create policy own_rows on "user" using (true);
+		`);
+		const next = await plan({});
+		expect(next.unsafeChanges).toEqual([]);
+		expect(next.statements).toEqual([]);
+		expect(next.leftAlone?.join("\n")).toMatch(/ROW LEVEL SECURITY/);
+		await next.runMigrations();
+		const { rows } = await pool.query<{ rls: boolean; forced: boolean }>(
+			"select relrowsecurity as rls, relforcerowsecurity as forced from pg_class where relname = 'user'",
+		);
+		expect(rows).toEqual([{ rls: true, forced: true }]);
+	});
+
 	it("refuses a change of a column's type to one it cannot hold", async () => {
 		await (await plan({})).runMigrations();
 		await pool.query(

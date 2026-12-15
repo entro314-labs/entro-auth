@@ -21,6 +21,14 @@ const ADDITIVE_STATEMENT =
 /** Statements that remove something the schema no longer has. */
 const REMOVAL = /^\s*(DROP\b|ALTER TABLE\s+\S+\s+DROP (COLUMN|CONSTRAINT)\b)/i;
 
+/**
+ * Statements about row-level security, which the application or its host
+ * (such as a CapyDB cell) sets on the auth tables: the schema never declares
+ * it, so drizzle-kit would turn it off.
+ */
+const ROW_SECURITY =
+	/^\s*(ALTER TABLE\s+\S+\s+(ENABLE|DISABLE|FORCE|NO FORCE) ROW LEVEL SECURITY\b|(CREATE|ALTER|DROP) POLICY\b)/i;
+
 /** `ALTER TABLE "s"."t" ALTER COLUMN "c" <change>` as drizzle-kit writes it. */
 const ALTER_COLUMN =
 	/^\s*ALTER TABLE\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"\s+ALTER COLUMN\s+"((?:[^"]|"")+)"\s+(.+?);?\s*$/i;
@@ -330,12 +338,15 @@ export async function planDrizzleMigrations(
 		}
 	}
 	// What the schema no longer has stays in the database, and so do the
-	// existing columns' defaults, nullability and a type of the same kind, as
+	// tables' row-level security and policies, and the existing columns'
+	// defaults, nullability and a type of the same kind, as
 	// with the Kysely migrations: a column of a removed plugin keeps its data,
 	// and tables those migrations made (`timestamptz`, their own defaults) can
 	// be migrated with the Drizzle adapter.
 	const keep = (statement: string) =>
-		REMOVAL.test(statement) || keepsExistingColumn(statement, typeOf);
+		REMOVAL.test(statement) ||
+		ROW_SECURITY.test(statement) ||
+		keepsExistingColumn(statement, typeOf);
 	const leftAlone = statements.filter(keep);
 	statements = statements.filter((statement) => !keep(statement));
 	for (const statement of statements) {

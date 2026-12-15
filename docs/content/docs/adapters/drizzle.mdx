@@ -107,6 +107,8 @@ They hold to the same rules as the built-in migrations:
   removed, stays in the database with its data. So do an existing column's
   default, its nullability and a type of the same kind (`timestamptz` where the
   schema says `timestamp`). The CLI lists them as left out.
+* Row-level security and policies you or your host set on the auth tables
+  stay as they are.
 * Tables that are not Entro Auth's are left alone. When you pass `schema`, its
   tables are used, so columns you added to them are created too.
 * The statements run in one transaction.
