@@ -122,7 +122,12 @@ await runMigrations();
 
 ## Walidacja schematu \[#schema-validation]
 
-Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych ma potrzebne tabele i kolumny. Jeśli się nie zgadzają, żądania kończą się błędem, który wyjaśnia, jak to naprawić. Aby sprawdzić to zawczasu, uruchom [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
+Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych ma potrzebne tabele i kolumny. Jeśli się nie zgadzają, każde żądanie kończy się błędem, dopóki schemat nie zostanie poprawiony:
+
+* Żądania do handlera auth zwracają `500 Internal Server Error` z pustą treścią. Log serwera wymienia każdy problem i sposób naprawy, na przykład polecenie migracji dla brakujących tabel i kolumn. Jeśli ustawisz `onAPIError.onError`, otrzymuje on błąd zamiast logu. Z `onAPIError.throw` handler odrzuca obietnicę z tym błędem zamiast zwracać odpowiedź.
+* Wywołania `auth.api` rzucają `SchemaMismatchError`.
+
+Aby sprawdzić to zawczasu, uruchom [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
 W przypadku Drizzle sprawdzana jest definicja twojego schematu, więc kontrola nie może stwierdzić, czy migracje zostały zastosowane.
 
