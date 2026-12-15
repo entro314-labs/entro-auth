@@ -1,10 +1,17 @@
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import type { AuthContext, Verification } from "entro-auth";
 import { APIError } from "entro-auth/api";
+import { getWithHooks } from "entro-auth/db";
 import { DEFAULT_CLOCK_SKEW_MS } from "../constants";
 import { resolveSigningCerts } from "../saml";
 import { parseSAMLServiceProviderMetadata } from "../saml/response-binding";
 import { saml } from "../samlify";
-import type { SAMLConfig, SSOOptions, SSOProvider } from "../types";
+import type {
+	SAMLConfig,
+	SAMLSessionRecord,
+	SSOOptions,
+	SSOProvider,
+} from "../types";
 import { normalizePem, safeJsonParse } from "../utils";
 
 /**
@@ -306,4 +313,124 @@ export function createSAMLPostForm(
 
 	const html = `<!DOCTYPE html><html><body onload="document.forms[0].submit();"><form method="POST" action="${safeAction}"><input type="hidden" name="${safeSamlParam}" value="${safeSamlValue}" />${safeRelayState ? `<input type="hidden" name="RelayState" value="${safeRelayState}" />` : ""}<noscript><input type="submit" value="Continue" /></noscript></form></body></html>`;
 	return new Response(html, { headers: { "Content-Type": "text/html" } });
+}
+
+type SAMLSessionRecordContext = Pick<
+	AuthContext,
+	"adapter" | "internalAdapter" | "options"
+>;
+
+const SAML_SESSION_RECORD_PAGE_SIZE = 100;
+
+export function parseSAMLSessionRecord(
+	rawValue: string | null | undefined,
+): SAMLSessionRecord | null {
+	if (!rawValue) return null;
+	const parsed = safeJsonParse<SAMLSessionRecord>(rawValue);
+	return parsed && typeof parsed === "object" ? parsed : null;
+}
+
+/**
+ * Secondary storage without the database keeps one value per key, so every
+ * SAML session of a NameID shares the record of its latest sign-in.
+ */
+export function isSecondaryStorageOnly(
+	ctx: Pick<AuthContext, "options">,
+): boolean {
+	return Boolean(
+		ctx.options.secondaryStorage && !ctx.options.verification?.storeInDatabase,
+	);
+}
+
+/**
+ * Every database row stored under a SAML session identifier, newest first.
+ * Each sign-in with the same provider and NameID adds a row, one per browser.
+ *
+ * @param identifier the identifier as stored, from a found row
+ */
+export async function findSAMLSessionRecords(
+	ctx: Pick<AuthContext, "adapter">,
+	identifier: string,
+	predicate: (record: Verification) => boolean = () => true,
+): Promise<Verification[]> {
+	const records: Verification[] = [];
+	for (let offset = 0; ; offset += SAML_SESSION_RECORD_PAGE_SIZE) {
+		const page = await ctx.adapter.findMany<Verification>({
+			model: "verification",
+			where: [{ field: "identifier", value: identifier }],
+			sortBy: { field: "createdAt", direction: "desc" },
+			limit: SAML_SESSION_RECORD_PAGE_SIZE,
+			offset,
+		});
+		records.push(...page.filter(predicate));
+		if (page.length < SAML_SESSION_RECORD_PAGE_SIZE) return records;
+	}
+}
+
+/**
+ * The calling session's own record among those sharing
+ * `saml-session:${providerId}:${nameID}`.
+ */
+export async function findOwnSAMLSessionRecord(
+	ctx: SAMLSessionRecordContext,
+	samlSessionKey: string,
+	sessionId: string,
+): Promise<Verification | undefined> {
+	const latest =
+		await ctx.internalAdapter.findVerificationValue(samlSessionKey);
+	if (!latest) {
+		return undefined;
+	}
+	const isOwnRecord = (record: Verification) =>
+		parseSAMLSessionRecord(record.value)?.sessionId === sessionId;
+	if (isOwnRecord(latest)) {
+		return latest;
+	}
+	if (isSecondaryStorageOnly(ctx)) {
+		return undefined;
+	}
+	const [record] = await findSAMLSessionRecords(
+		ctx,
+		latest.identifier,
+		isOwnRecord,
+	);
+	return record;
+}
+
+/**
+ * Deletes one SAML session record by row ID, leaving the rows of other
+ * sessions with the same identifier, and evicts a cached copy so reads fall
+ * back to the remaining rows. Runs the application's
+ * `databaseHooks.verification.delete` hooks; hooks that plugins add are not
+ * run for this single-row delete.
+ */
+export async function deleteSAMLSessionRecord(
+	ctx: SAMLSessionRecordContext,
+	samlSessionKey: string,
+	record: Pick<Verification, "id" | "identifier">,
+): Promise<void> {
+	if (isSecondaryStorageOnly(ctx)) {
+		await ctx.internalAdapter.deleteVerificationByIdentifier(samlSessionKey);
+		return;
+	}
+	const databaseHooks = ctx.options.databaseHooks;
+	const { deleteWithHooks } = getWithHooks(ctx.adapter, {
+		options: ctx.options,
+		hooks: databaseHooks ? [{ source: "user", hooks: databaseHooks }] : [],
+	});
+	await deleteWithHooks([{ field: "id", value: record.id }], "verification");
+	await ctx.options.secondaryStorage?.delete(
+		`verification:${record.identifier}`,
+	);
+}
+
+export async function deleteOwnSAMLSessionRecord(
+	ctx: SAMLSessionRecordContext,
+	samlSessionKey: string,
+	sessionId: string,
+): Promise<void> {
+	const record = await findOwnSAMLSessionRecord(ctx, samlSessionKey, sessionId);
+	if (record) {
+		await deleteSAMLSessionRecord(ctx, samlSessionKey, record);
+	}
 }

@@ -236,7 +236,15 @@ Aby wylogowywać użytkowników jednocześnie z IdP i twojej aplikacji, ustaw `s
 * `{baseURL}/sso/saml2/sp/slo/{providerId}` akceptuje GET i POST na potrzeby wylogowania IdP-initiated. Metadane SP ogłaszają ten endpoint, gdy generuje je Entro Auth.
 * `POST /sso/saml2/logout/{providerId}` rozpoczyna wylogowanie SP-initiated dla bieżącej sesji. Kończy sesję Entro Auth i przekierowuje do IdP, z opcjonalnym `callbackURL` jako RelayState.
 
-Twój IdP musi publikować `SingleLogoutService` w swoim XML-u metadanych albo w `idpMetadata.singleLogoutService`. Entro Auth odrzuca LogoutRequest lub LogoutResponse, których `Destination` nie jest lokalizacją `SingleLogoutService` w metadanych SP, więc metadane SP dostarczane samodzielnie muszą zawierać powyższy endpoint. Gdy wylogowujesz użytkowników przez `/sign-out`, Entro Auth usuwa też zapisaną sesję SAML. Wylogowanie dostrajają te opcje wtyczki:
+Twój IdP musi publikować `SingleLogoutService` w swoim XML-u metadanych albo w `idpMetadata.singleLogoutService`. Entro Auth odrzuca LogoutRequest lub LogoutResponse, których `Destination` nie jest lokalizacją `SingleLogoutService` w metadanych SP, więc metadane SP dostarczane samodzielnie muszą zawierać powyższy endpoint. Lokalne `/sign-out` usuwa tylko rekord SAML bieżącej sesji, więc inne przeglądarki zalogowane tym samym `NameID` zachowują swoje. Jeśli to sprzątanie się nie powiedzie, wylogowanie i tak się kończy.
+
+Przy wylogowaniu zainicjowanym przez IdP Entro Auth dopasowuje dostawcę i `NameID`, a `SessionIndex` w żądaniu decyduje, które sesje się kończą:
+
+* **Jedna lub więcej wartości.** Kończą się sesje o pasującym indeksie. Jeśli jedyna zapisana sesja nie ma indeksu, ona też się kończy.
+* **Pusty element.** Jawne `<samlp:SessionIndex/>` nie kończy żadnej sesji i nie rusza ciasteczka przeglądarki.
+* **Brak elementu.** Kończy się najnowsza zapisana sesja, a także sesja bieżącej przeglądarki, jeśli należy do tego samego dostawcy i `NameID`. Z `saml.wantLogoutRequestSigned` podpis żądania jest weryfikowany i kończą się wszystkie zapisane sesje tego dostawcy i `NameID`.
+
+Wylogowanie dostrajają te opcje wtyczki:
 
 * `saml.wantLogoutRequestSigned` wymaga podpisanych LogoutRequest od IdP, a `saml.wantLogoutResponseSigned` wymaga podpisanych LogoutResponse. Obie mają domyślnie wartość `false`. Włącz każdą z nich, gdy twój IdP podpisuje dany typ komunikatu.
 * `saml.logoutRequestTTL` (domyślnie 5 minut) ogranicza czas ważności żądania wylogowania.

@@ -8389,13 +8389,18 @@ describe("SAML user resolution HTTP", () => {
 			const encryptionCertificate = certificate
 				.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----/g, "")
 				.replace(/\s+/g, "");
-			const identityProvider = saml.IdentityProvider({
+			// samlify reads `dataEncryptionAlgorithm` when encrypting, but its
+			// settings type does not declare it.
+			const settings: Parameters<typeof saml.IdentityProvider>[0] & {
+				dataEncryptionAlgorithm: string;
+			} = {
 				metadata: idpMetadata,
 				privateKey: idPk,
 				privateKeyPass: "jXmKf9By6ruLnUdRo90G",
 				isAssertionEncrypted: true,
 				dataEncryptionAlgorithm: DataEncryptionAlgorithm.TRIPLEDES_CBC,
-			});
+			};
+			const identityProvider = saml.IdentityProvider(settings);
 			const serviceProvider = saml.ServiceProvider({
 				metadata: spMetadata.replace(
 					/<ds:X509Certificate>[^<]+<\/ds:X509Certificate>/g,
@@ -9283,6 +9288,194 @@ describe("SAML user resolution HTTP", () => {
 				expect(await afterLogout.json()).toBeNull();
 			},
 		);
+	});
+
+	describe("SAML Single Logout with several browsers for one NameID", () => {
+		const recordIdentifier = "saml-session:workforce-saml:test@email.com";
+		const sloPath = "/api/auth/sso/saml2/sp/slo/workforce-saml";
+
+		async function setup() {
+			const instance = await createSAMLUserResolutionInstance(
+				{ saml: { enableSingleLogout: true } },
+				{},
+				{
+					...persistedSAMLConfiguration(),
+					idpMetadata: { metadata: idpMetadata },
+				},
+			);
+			const context = await instance.auth.$context;
+			async function signIn() {
+				const result = await completeSAMLSignIn(instance.baseURL);
+				expect(result.callback.status).toBe(302);
+				const response = await fetch(
+					`${instance.baseURL}/api/auth/get-session`,
+					{ headers: { cookie: cookieHeader(result.cookies) } },
+				);
+				const sessionId: string = (await response.json()).session.id;
+				return { cookies: result.cookies, sessionId };
+			}
+			async function records() {
+				const rows = await context.adapter.findMany<Verification>({
+					model: "verification",
+					where: [{ field: "identifier", value: recordIdentifier }],
+				});
+				return rows.map(
+					(row) =>
+						JSON.parse(row.value) as {
+							sessionId: string;
+							sessionIndex?: string;
+						},
+				);
+			}
+			// The test IdP sends no SessionIndex; give each record its own, as an
+			// IdP that sends them would.
+			async function assignSessionIndexes() {
+				const rows = await context.adapter.findMany<Verification>({
+					model: "verification",
+					where: [{ field: "identifier", value: recordIdentifier }],
+				});
+				for (const row of rows) {
+					const value = JSON.parse(row.value) as { sessionId: string };
+					await context.adapter.update({
+						model: "verification",
+						where: [{ field: "id", value: row.id }],
+						update: {
+							value: JSON.stringify({
+								...value,
+								sessionIndex: `index-${value.sessionId}`,
+							}),
+						},
+					});
+				}
+			}
+			async function sessionOf(cookies: CookieJar) {
+				const response = await fetch(
+					`${instance.baseURL}/api/auth/get-session`,
+					{ headers: { cookie: cookieHeader(cookies) } },
+				);
+				return response.json();
+			}
+			async function idpLogout(sessionIndex?: string) {
+				const identityProvider = saml.IdentityProvider({
+					metadata: idpMetadata,
+					privateKey: idPk,
+					privateKeyPass: "jXmKf9By6ruLnUdRo90G",
+				});
+				const serviceProvider = saml.ServiceProvider({
+					entityID: "http://localhost:8081",
+					singleLogoutService: [
+						{
+							Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+							Location: spMetadataSingleLogoutLocation,
+						},
+					],
+				});
+				const logoutRequest = identityProvider.createLogoutRequest(
+					serviceProvider,
+					saml.Constants.wording.binding.redirect,
+					{
+						logoutNameID: "test@email.com",
+						...(sessionIndex ? { sessionIndex } : {}),
+					},
+				) as { context: string };
+				const samlRequest = new URL(logoutRequest.context).searchParams.get(
+					"SAMLRequest",
+				)!;
+				const response = await fetch(
+					`${instance.baseURL}${sloPath}?SAMLRequest=${encodeURIComponent(samlRequest)}`,
+					{ redirect: "manual" },
+				);
+				expect(response.status).toBe(302);
+			}
+			return {
+				instance,
+				signIn,
+				records,
+				assignSessionIndexes,
+				sessionOf,
+				idpLogout,
+			};
+		}
+
+		it("keeps the other browser's record when one browser signs out", async () => {
+			const { instance, signIn, records, sessionOf, idpLogout } = await setup();
+			const first = await signIn();
+			const second = await signIn();
+
+			const signOut = await fetch(`${instance.baseURL}/api/auth/sign-out`, {
+				method: "POST",
+				headers: {
+					cookie: cookieHeader(first.cookies),
+					origin: instance.baseURL,
+				},
+			});
+			expect(signOut.status).toBe(200);
+			expect((await records()).map((record) => record.sessionId)).toEqual([
+				second.sessionId,
+			]);
+
+			// The IdP's logout can still end the browser that stayed signed in.
+			await idpLogout();
+			expect(await sessionOf(second.cookies)).toBeNull();
+			expect(await records()).toEqual([]);
+		});
+
+		it("ends only the browser whose SessionIndex the IdP names", async () => {
+			const { signIn, records, assignSessionIndexes, sessionOf, idpLogout } =
+				await setup();
+			const first = await signIn();
+			const second = await signIn();
+			await assignSessionIndexes();
+			const firstIndex = (await records()).find(
+				(record) => record.sessionId === first.sessionId,
+			)?.sessionIndex;
+			expect(firstIndex).toBeTruthy();
+
+			await idpLogout(firstIndex);
+
+			expect(await sessionOf(first.cookies)).toBeNull();
+			expect((await sessionOf(second.cookies))?.session.id).toBe(
+				second.sessionId,
+			);
+			expect((await records()).map((record) => record.sessionId)).toEqual([
+				second.sessionId,
+			]);
+		});
+
+		it("sends the browser's own SessionIndex and keeps the other record on SP-initiated logout", async () => {
+			const { instance, signIn, records, assignSessionIndexes } = await setup();
+			const first = await signIn();
+			const second = await signIn();
+			await assignSessionIndexes();
+			const firstIndex = (await records()).find(
+				(record) => record.sessionId === first.sessionId,
+			)?.sessionIndex;
+
+			const logout = await fetch(
+				`${instance.baseURL}/api/auth/sso/saml2/logout/workforce-saml`,
+				{
+					method: "POST",
+					headers: {
+						cookie: cookieHeader(first.cookies),
+						origin: instance.baseURL,
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({}),
+					redirect: "manual",
+				},
+			);
+			expect(logout.status).toBe(302);
+			const samlRequest = new URL(
+				logout.headers.get("location")!,
+			).searchParams.get("SAMLRequest")!;
+			const requestXML = inflateRawSync(
+				Buffer.from(samlRequest, "base64"),
+			).toString("utf8");
+			expect(requestXML).toContain(`>${firstIndex}</`);
+			expect((await records()).map((record) => record.sessionId)).toEqual([
+				second.sessionId,
+			]);
+		});
 	});
 });
 

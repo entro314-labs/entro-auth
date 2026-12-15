@@ -1,4 +1,4 @@
-import type { AuthContext, EntroAuthPlugin, Verification } from "entro-auth";
+import type { AuthContext, EntroAuthPlugin } from "entro-auth";
 import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 import { XMLValidator } from "fast-xml-parser";
 import { SAML_SESSION_BY_ID_PREFIX } from "./constants";
@@ -8,6 +8,11 @@ import {
 	requestDomainVerification,
 	verifyDomain,
 } from "./routes/domain-verification";
+import {
+	deleteOwnSAMLSessionRecord,
+	findOwnSAMLSessionRecord,
+	isSecondaryStorageOnly,
+} from "./routes/helpers";
 import {
 	deleteSSOProvider,
 	getSSOProvider,
@@ -57,7 +62,6 @@ import type {
 	OIDCConfig,
 	SAMLConfig,
 	SAMLIdentityProviderMetadata,
-	SAMLSessionRecord,
 	SSOMappedUser,
 	SSOOIDCProfileMappingInput,
 	SSOOIDCUserResolutionInput,
@@ -75,7 +79,6 @@ import type {
 	SSOUserResolutionContext,
 	SSOUserResolutionInput,
 } from "./types";
-import { safeJsonParse } from "./utils";
 import { PACKAGE_VERSION } from "./version";
 
 export type {
@@ -253,26 +256,6 @@ function assertNoAdditionalFieldCollisions(options?: SSOOptions) {
 	}
 }
 
-const SAML_SESSION_RECORD_PAGE_SIZE = 100;
-
-async function findSAMLSessionRecord(
-	ctx: AuthContext,
-	identifier: string,
-	isOwnRecord: (record: Verification) => boolean,
-) {
-	for (let offset = 0; ; offset += SAML_SESSION_RECORD_PAGE_SIZE) {
-		const page = await ctx.adapter.findMany<Verification>({
-			model: "verification",
-			where: [{ field: "identifier", value: identifier }],
-			sortBy: { field: "createdAt", direction: "desc" },
-			limit: SAML_SESSION_RECORD_PAGE_SIZE,
-			offset,
-		});
-		const record = page.find(isOwnRecord);
-		if (record || page.length < SAML_SESSION_RECORD_PAGE_SIZE) return record;
-	}
-}
-
 /**
  * SLO records are written with the session's expiry at sign-in. Move it when a
  * refresh extends the session, so expired-row cleanup doesn't drop them early.
@@ -285,34 +268,25 @@ async function extendSAMLSessionRecords(
 	const lookup = await ctx.internalAdapter.findVerificationValue(lookupKey);
 	const expiresAt = new Date(session.expiresAt);
 	if (!lookup || new Date(lookup.expiresAt) >= expiresAt) return;
-	const isOwnRecord = (record: Verification) =>
-		safeJsonParse<SAMLSessionRecord>(record.value)?.sessionId === session.id;
-	const latest = await ctx.internalAdapter.findVerificationValue(lookup.value);
-	const secondaryStorageOnly =
-		ctx.options.secondaryStorage && !ctx.options.verification?.storeInDatabase;
-	if (latest && secondaryStorageOnly) {
+	const ownRecord = await findOwnSAMLSessionRecord(
+		ctx,
+		lookup.value,
+		session.id,
+	);
+	if (ownRecord && isSecondaryStorageOnly(ctx)) {
 		// Secondary storage keeps one record per key, written by the latest sign-in.
-		if (isOwnRecord(latest)) {
-			await ctx.internalAdapter.updateVerificationByIdentifier(lookup.value, {
-				expiresAt,
-			});
-		}
-	} else if (latest) {
+		await ctx.internalAdapter.updateVerificationByIdentifier(lookup.value, {
+			expiresAt,
+		});
+	} else if (ownRecord) {
 		// Every sign-in with the same NameID adds a row under this identifier, and
 		// an update by identifier may change another session's row. A cached copy
 		// needs no write: once it expires, reads fall back to these rows.
-		const record = await findSAMLSessionRecord(
-			ctx,
-			latest.identifier,
-			isOwnRecord,
-		);
-		if (record) {
-			await ctx.adapter.update({
-				model: "verification",
-				where: [{ field: "id", value: record.id }],
-				update: { expiresAt },
-			});
-		}
+		await ctx.adapter.update({
+			model: "verification",
+			where: [{ field: "id", value: ownRecord.id }],
+			update: { expiresAt },
+		});
 	}
 	// Lookup row last: it gates the early return, so a failed write retries.
 	await ctx.internalAdapter.updateVerificationByIdentifier(lookupKey, {
@@ -441,12 +415,27 @@ export function sso<O extends SSOOptions>(
 								sessionLookupKey,
 							);
 						if (sessionLookup?.value) {
-							await ctx.context.internalAdapter
-								.deleteVerificationByIdentifier(sessionLookup.value)
-								.catch(() => {});
+							// Only this session's record: other browsers signed in with the
+							// same NameID keep theirs for the IdP's logout requests. A
+							// failed cleanup does not hold up the sign-out.
+							await deleteOwnSAMLSessionRecord(
+								ctx.context,
+								sessionLookup.value,
+								session.session.id,
+							).catch((error: unknown) =>
+								ctx.context.logger.warn(
+									"Failed to delete the SAML session record at sign-out",
+									error,
+								),
+							);
 							await ctx.context.internalAdapter
 								.deleteVerificationByIdentifier(sessionLookupKey)
-								.catch(() => {});
+								.catch((error: unknown) =>
+									ctx.context.logger.warn(
+										"Failed to delete the SAML session lookup at sign-out",
+										error,
+									),
+								);
 						}
 					}),
 				},
