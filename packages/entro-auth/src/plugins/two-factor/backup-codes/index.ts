@@ -365,7 +365,8 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					},
 				},
 				async (ctx) => {
-					const { session, proven, beginAttempt } = await verifyTwoFactor(ctx);
+					const { session, proven, beginAttempt, completeChallenge } =
+						await verifyTwoFactor(ctx);
 					const user = session.user as UserWithTwoFactor;
 					const isSignIn = !session.session;
 					const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -426,6 +427,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					if (!ctx.body.disableSession) {
 						return proven(ctx);
 					}
+					await completeChallenge(ctx);
 					return ctx.json({
 						token: session.session?.token,
 						user: parseUserOutput(ctx.context.options, session.user),

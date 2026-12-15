@@ -68,11 +68,11 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			ctx.context.authCookies.dontRememberToken.name,
 			ctx.context.secret,
 		);
-		const valid = async (ctx: GenericEndpointContext) => {
+		const consumeChallenge = async (ctx: GenericEndpointContext) => {
 			// The 2FA challenge is single-use and time-bounded. Burn it
-			// atomically before issuing a session so a stale (expired) replay
-			// or two concurrent verifications of the same cookie cannot each
-			// mint a session: the consume returns null for an expired or
+			// atomically before completing verification so a stale (expired)
+			// replay or two concurrent verifications of the same cookie cannot
+			// each succeed: the consume returns null for an expired or
 			// already-consumed row, and only the first racer wins it.
 			const consumed =
 				await ctx.context.internalAdapter.consumeVerificationValue(
@@ -85,6 +85,10 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 					TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
 				);
 			}
+			return consumed;
+		};
+		const valid = async (ctx: GenericEndpointContext) => {
+			const consumed = await consumeChallenge(ctx);
 			const session = await ctx.context.internalAdapter.createSession(
 				consumed.value,
 				!!dontRememberMe,
@@ -148,6 +152,15 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			valid,
 			// The second step of a sign in ends in its new session either way.
 			proven: valid,
+			/**
+			 * Ends the sign-in challenge without a session, for a second step
+			 * that asked for none (`disableSession`): the challenge cannot be
+			 * used again and its cookie is cleared.
+			 */
+			completeChallenge: async (ctx: GenericEndpointContext) => {
+				await consumeChallenge(ctx);
+				expireCookie(ctx, twoFactorCookie);
+			},
 			invalid,
 			session: {
 				session: null,
@@ -241,6 +254,8 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			await setSessionCookie(ctx, { session: renewed, user: session.user });
 			return answer(renewed.token);
 		},
+		// A signed-in session has no challenge to end.
+		completeChallenge: async (_ctx: GenericEndpointContext) => {},
 		invalid,
 		session,
 		key: `${session.user.id}!${session.session.id}`,
