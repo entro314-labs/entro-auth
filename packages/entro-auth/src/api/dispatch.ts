@@ -31,6 +31,8 @@ export type DispatchContext = Partial<
 		responseHeaders?: Headers | undefined;
 	};
 	operationId?: string | undefined;
+	/** Set by the HTTP router on the calls it makes. */
+	_flag?: "router" | undefined;
 };
 
 /**
@@ -429,37 +431,55 @@ export async function dispatchAuthEndpoint(
 				const { beforeHooks, afterHooks, completionHooks } = getHooks(
 					internalContext.context,
 				);
-				const before = await runBeforeHooks(
-					internalContext,
-					beforeHooks,
-					endpoint,
-					operationId,
-				).catch(async (refusal: unknown) => {
-					const marked = afterHooks.filter((hook) =>
-						refusalHooks.has(hook.handler),
-					);
-					if (!isAPIError(refusal) || !marked.length) throw refusal;
-					internalContext.context.returned = refusal;
-					const { response: answer } = await runAfterHooks(
-						// As after the endpoint: a hook answers through its headers.
-						{ ...internalContext, returnHeaders: true },
-						marked,
+				let before: Awaited<ReturnType<typeof runBeforeHooks>>;
+				try {
+					before = await runBeforeHooks(
+						internalContext,
+						beforeHooks,
 						endpoint,
 						operationId,
-					);
-					if (!isAPIError(answer) || answer === refusal) throw refusal;
-					// The answer stands in for the refusal, so it carries what
-					// the refusal did: a cookie set before the throw, a header
-					// of its own. Nothing else is added to it.
-					const carried = mergeAPIErrorHeaders(refusal);
-					if (carried) {
-						mergeAPIErrorHeaders(answer)?.forEach((value, key) => {
-							mergeHeader(carried, key, value);
+					).catch(async (refusal: unknown) => {
+						const marked = afterHooks.filter((hook) =>
+							refusalHooks.has(hook.handler),
+						);
+						if (!isAPIError(refusal) || !marked.length) throw refusal;
+						internalContext.context.returned = refusal;
+						const { response: answer } = await runAfterHooks(
+							// As after the endpoint: a hook answers through its headers.
+							{ ...internalContext, returnHeaders: true },
+							marked,
+							endpoint,
+							operationId,
+						);
+						if (!isAPIError(answer) || answer === refusal) throw refusal;
+						// The answer stands in for the refusal, so it carries what
+						// the refusal did: a cookie set before the throw, a header
+						// of its own. Nothing else is added to it.
+						const carried = mergeAPIErrorHeaders(refusal);
+						if (carried) {
+							mergeAPIErrorHeaders(answer)?.forEach((value, key) => {
+								mergeHeader(carried, key, value);
+							});
+							answer.headers = carried;
+						}
+						throw answer;
+					});
+				} catch (error) {
+					// A direct `auth.api.*` call that asked for a Response gets a
+					// refusal as one, as it gets an error the endpoint throws. The
+					// router's call keeps the throw so `onAPIError` still sees it.
+					if (
+						isAPIError(error) &&
+						shouldReturnResponse &&
+						input._flag !== "router"
+					) {
+						return toResponse(error, {
+							headers: mergeAPIErrorHeaders(error) ?? undefined,
+							status: error.statusCode,
 						});
-						answer.headers = carried;
 					}
-					throw answer;
-				});
+					throw error;
+				}
 				if (
 					"context" in before &&
 					before.context &&

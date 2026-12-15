@@ -102,6 +102,8 @@ const response = await auth.api.signInEmail({
 })
 ```
 
+An error comes back as a `Response` too, with its status and body, whether the endpoint or a [before hook](/docs/concepts/hooks) threw it. Without `asResponse`, the call throws the `APIError`.
+
 ### Calling as a User Without Request Headers
 
 Endpoints that act for the signed-in user need the request's headers, which carry the session cookie. A call without them is refused with `Headers is required`, or with `UNAUTHORIZED` when the headers carry no session, as before.

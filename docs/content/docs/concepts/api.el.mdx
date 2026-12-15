@@ -102,6 +102,8 @@ const response = await auth.api.signInEmail({
 })
 ```
 
+Και ένα σφάλμα επιστρέφει ως `Response`, με την κατάσταση και το σώμα του, είτε το προκάλεσε το endpoint είτε ένα [before hook](/docs/concepts/hooks). Χωρίς το `asResponse`, η κλήση πετάει το `APIError`.
+
 ### Κλήση ως χρήστης χωρίς κεφαλίδες αιτήματος \[#calling-as-a-user-without-request-headers]
 
 Τα endpoints που ενεργούν για λογαριασμό του συνδεδεμένου χρήστη χρειάζονται τις κεφαλίδες του αιτήματος, οι οποίες μεταφέρουν το cookie της συνεδρίας. Μια κλήση χωρίς αυτές απορρίπτεται με `Headers is required`, ή με `UNAUTHORIZED` όταν οι κεφαλίδες δεν περιέχουν συνεδρία, όπως και πριν.

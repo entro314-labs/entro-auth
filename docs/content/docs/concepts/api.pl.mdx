@@ -102,6 +102,8 @@ const response = await auth.api.signInEmail({
 })
 ```
 
+Błąd również wraca jako `Response`, z kodem statusu i treścią, niezależnie od tego, czy zgłosił go endpoint, czy [before hook](/docs/concepts/hooks). Bez `asResponse` wywołanie zgłasza `APIError`.
+
 ### Wywołanie w imieniu użytkownika bez nagłówków żądania \[#calling-as-a-user-without-request-headers]
 
 Endpointy działające w imieniu zalogowanego użytkownika potrzebują nagłówków żądania, bo to w nich jest plik cookie sesji. Wywołanie bez nich zostaje odrzucone z błędem `Headers is required`, a gdy nagłówki nie zawierają sesji, jak dotąd z błędem `UNAUTHORIZED`.
