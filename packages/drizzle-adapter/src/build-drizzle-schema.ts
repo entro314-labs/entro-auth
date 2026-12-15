@@ -50,7 +50,8 @@ import type {
 	DrizzleTableDescription,
 } from "./describe-drizzle-schema";
 import { describeDrizzleSchema } from "./describe-drizzle-schema";
-import type { DrizzleAdapterConfig } from "./drizzle-adapter";
+import type { DB, DrizzleAdapterConfig } from "./drizzle-adapter";
+import { drizzleAdapter } from "./drizzle-adapter";
 
 type OnDelete = NonNullable<DrizzleColumnDescription["references"]>["onDelete"];
 
@@ -390,4 +391,37 @@ export function buildDrizzleSchema(
 	});
 
 	return { tables, relations, pgSchema: schema };
+}
+
+/**
+ * The Drizzle adapter with the auth schema built from the options, so an
+ * application needs no schema file. Drizzle reads relations only when a
+ * database is made, so the adapter makes it: `connect` receives the built
+ * relations and returns the database, on the application's own driver and
+ * client.
+ *
+ * @example
+ * ```ts
+ * import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
+ * import { drizzle } from "drizzle-orm/postgres-js";
+ *
+ * export const auth = entroAuth({
+ * 	database: buildDrizzleAdapter(
+ * 		(relations) => drizzle({ client: sql, relations }),
+ * 		{ provider: "pg", schemaName: "auth" },
+ * 	),
+ * });
+ * ```
+ */
+export function buildDrizzleAdapter(
+	connect: (relations: BuiltDrizzleSchema["relations"]) => DB,
+	config: Omit<DrizzleAdapterConfig, "schema">,
+) {
+	return (options: EntroAuthOptions) => {
+		const { tables, relations } = buildDrizzleSchema(options, config);
+		return drizzleAdapter(connect(relations), {
+			...config,
+			schema: { ...tables, relations },
+		})(options);
+	};
 }

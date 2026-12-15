@@ -149,6 +149,32 @@ file's `authRelations`) and, when `schemaName` is set, `pgSchema`.
 The tables still have to exist in the database: create them with `migrate` on
 PostgreSQL, or with the generated file and drizzle-kit, as above.
 
+### Without your own Drizzle database
+
+If sign-in is the only thing using Drizzle, or you would rather not wire its
+relations into your own database, let the adapter make the database. It builds
+the schema and hands you the relations, and you call your driver with them, on
+your own client:
+
+```ts title="auth.ts"
+import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+
+const sql = postgres(process.env.DATABASE_URL!);
+
+export const auth = entroAuth({
+  database: buildDrizzleAdapter( // [!code highlight]
+    (relations) => drizzle({ client: sql, relations }), // [!code highlight]
+    { provider: "pg", schemaName: "auth" }, // [!code highlight]
+  ), // [!code highlight]
+});
+```
+
+It takes the adapter's options, except `schema`. Sharing the client with the
+rest of your application is fine: Drizzle's postgres-js driver only sets how
+the client sends dates.
+
 ## Joins
 
 Database joins are useful when Entro Auth needs to fetch related data from multiple tables in a single query.

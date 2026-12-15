@@ -40,6 +40,8 @@ Let `runMigrations()` and the CLI's `migrate` work with the Drizzle adapter: dif
 
 ### 4. Connect straight to a database through Drizzle
 
+Library part done 2026-12-15: `buildDrizzleAdapter(connect, config)` in `@entro-auth/drizzle-adapter/build-schema` (the application passes `(relations) => drizzle({ client, relations })`, so the adapter imports no driver and the main entry stays light). The suites run through it on postgres-js with the tables in schema `auth` (`test/adapter/drizzle/postgres-js.test.ts`). Drizzle v1's postgres-js driver only sets the client's date serializers, so sharing the application's client is safe and `datesAsStrings` has no Drizzle counterpart to carry.
+
 Add `drizzleAdapter.fromClient(client, { provider })` (name to settle), which wraps a raw postgres-js, pg, mysql2, `node:sqlite`, `bun:sqlite` or D1 client in the matching Drizzle driver with the built schema, so an application needs no schema file. Check what `datesAsStrings` did for postgres-js (`date-columns.ts` already converts dates for Drizzle). Done when each of the four applications that run on Kysely today has a branch that runs on it, its tests pass, and a sign-in, a session refresh and a two-factor step work against a copy of its database.
 
 ### 5. Tests on Drizzle
