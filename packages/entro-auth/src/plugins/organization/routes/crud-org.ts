@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
 import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx, requestOnlySessionMiddleware } from "../../../api";
@@ -182,12 +183,31 @@ export const createOrganization = <O extends OrganizationOptions>(
 				}
 			}
 
-			const organization = await adapter.createOrganization({
-				organization: {
-					...orgData,
-					createdAt: new Date(),
-				},
-			});
+			const organization = await adapter
+				.createOrganization({
+					organization: {
+						...orgData,
+						createdAt: new Date(),
+					},
+				})
+				.catch(async (error: unknown): Promise<never> => {
+					// A concurrent create with the same slug can pass the lookup
+					// above and lose on the unique constraint instead. Answer as the
+					// sequential case does when a row with the slug explains it.
+					if (
+						isUniqueViolation(error) &&
+						typeof orgData.slug === "string" &&
+						(await adapter
+							.findOrganizationBySlug(orgData.slug)
+							.catch(() => null))
+					) {
+						throw APIError.from(
+							"BAD_REQUEST",
+							ORGANIZATION_ERROR_CODES.ORGANIZATION_ALREADY_EXISTS,
+						);
+					}
+					throw error;
+				});
 
 			// oxlint-disable-next-line prefer-const -- assigned once below; declared apart so its type is the wider one
 			let member:
