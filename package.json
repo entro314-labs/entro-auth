@@ -10,6 +10,7 @@
     "build": "turbo build --filter=./packages/*",
     "changeset": "changeset",
     "check": "oxlint --deny-warnings && oxfmt --check .",
+    "check:declarations": "node scripts/check-plugin-declarations.mjs",
     "check:fix": "oxlint --fix . && oxfmt --write .",
     "check:fix-suggestions": "oxlint -f stylish --react-plugin --import-plugin --react-perf-plugin --nextjs-plugin --type-aware --type-check --vitest-plugin --fix --fix-suggestions . && oxfmt --write .",
     "ci:release": "turbo clean --filter=./packages/* && turbo build --filter=./packages/* && changeset publish",

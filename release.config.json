@@ -2,5 +2,5 @@
   "steps": ["tag", "push", "release"],
   "versionFile": "packages/entro-auth/package.json",
   "changelog": "RELEASES.md",
-  "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm typecheck:packed"
+  "verify": "pnpm typecheck && pnpm build && pnpm check:declarations && pnpm lint && pnpm typecheck:packed"
 }
