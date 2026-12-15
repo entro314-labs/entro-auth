@@ -167,6 +167,34 @@ async function createTeamMemberWithKey(
 	}
 }
 
+// Cloudflare D1 binds at most 100 parameters per query, and each lookup binds
+// its ids and its limit.
+const USER_LOOKUP_CHUNK = 90;
+
+/**
+ * The users with these ids, read in chunks small enough for every database's
+ * parameter limit, each asking for as many rows as it names (Prisma and
+ * Drizzle default `findMany` to about 100 rows).
+ */
+async function findUsersByIds(
+	adapter: Pick<AuthContext["adapter"], "findMany">,
+	userIds: string[],
+): Promise<User[]> {
+	const ids = [...new Set(userIds)];
+	const users: User[] = [];
+	for (let i = 0; i < ids.length; i += USER_LOOKUP_CHUNK) {
+		const chunk = ids.slice(i, i + USER_LOOKUP_CHUNK);
+		users.push(
+			...(await adapter.findMany<User>({
+				model: "user",
+				where: [{ field: "id", value: chunk, operator: "in" }],
+				limit: chunk.length,
+			})),
+		);
+	}
+	return users;
+}
+
 function stripTeamMembershipKey(member: StoredTeamMember): TeamMember {
 	const { membershipKey: _membershipKey, ...output } = member;
 	return output;
@@ -348,19 +376,10 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 					total: members[1],
 				};
 			}
-			// Prisma/Drizzle default findMany to ~100 when limit is omitted.
-			// Bound by the members result so every joined user row is fetched.
-			const users = await adapter.findMany<User>({
-				model: "user",
-				where: [
-					{
-						field: "id",
-						value: members[0].map((member) => member.userId),
-						operator: "in",
-					},
-				],
-				limit: members[0].length,
-			});
+			const users = await findUsersByIds(
+				adapter,
+				members[0].map((member) => member.userId),
+			);
 			return {
 				members: members[0].map((member) => {
 					const user = users.find((user) => user.id === member.userId);
@@ -720,20 +739,10 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 				...org
 			} = result;
 			const members = skipMembers ? [] : (loadedMembers ?? []);
-			// One lookup per 100 members, each asking for as many rows as it
-			// names, so every member loaded finds its user whatever the limit.
-			const userIds = [...new Set(members.map((member) => member.userId))];
-			const users: User[] = [];
-			for (let i = 0; i < userIds.length; i += 100) {
-				const ids = userIds.slice(i, i + 100);
-				users.push(
-					...(await adapter.findMany<User>({
-						model: "user",
-						where: [{ field: "id", value: ids, operator: "in" }],
-						limit: ids.length,
-					})),
-				);
-			}
+			const users = await findUsersByIds(
+				adapter,
+				members.map((member) => member.userId),
+			);
 
 			const userMap = new Map(users.map((user) => [user.id, user]));
 			const membersWithUsers = members.map((member) => {
