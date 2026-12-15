@@ -115,7 +115,13 @@ export const discord = (options: DiscordOptions) => {
 		id: "discord",
 		name: "Discord",
 		accountSubject: ({ profile }) => profile.id,
-		createAuthorizationURL({ state, scopes, redirectURI, additionalParams }) {
+		createAuthorizationURL({
+			state,
+			scopes,
+			codeVerifier,
+			redirectURI,
+			additionalParams,
+		}) {
 			const _scopes = options.disableDefaultScope ? [] : ["identify", "email"];
 			if (scopes) _scopes.push(...scopes);
 			if (options.scope) _scopes.push(...options.scope);
@@ -126,6 +132,7 @@ export const discord = (options: DiscordOptions) => {
 				authorizationEndpoint: "https://discord.com/api/oauth2/authorize",
 				scopes: _scopes,
 				state,
+				codeVerifier,
 				redirectURI,
 				prompt: options.prompt || "none",
 				additionalParams: {
@@ -136,9 +143,10 @@ export const discord = (options: DiscordOptions) => {
 				},
 			});
 		},
-		validateAuthorizationCode: async ({ code, redirectURI }) => {
+		validateAuthorizationCode: async ({ code, codeVerifier, redirectURI }) => {
 			return validateAuthorizationCode({
 				code,
+				codeVerifier,
 				redirectURI,
 				options,
 				tokenEndpoint: options.tokenEndpoint ?? tokenEndpoint,

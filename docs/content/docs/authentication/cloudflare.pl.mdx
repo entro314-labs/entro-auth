@@ -178,7 +178,7 @@ Jeśli dostęp do Cloudflare jest potrzebny tylko podczas logowania, nie włącz
 
 ### Profil i weryfikacja adresu e-mail \[#profile-and-email-verification]
 
-Dostawca odczytuje profil użytkownika z endpointu `/user` API Cloudflare. Endpoint zwraca `id` i `email` użytkownika oraz opcjonalne pola `first_name` i `last_name`. Wyświetlana nazwa jest składana z dostępnych pól imienia i nazwiska, a gdy obu brakuje, używany jest adres e-mail. Cloudflare nie udostępnia zdjęcia profilowego, więc `image` pozostaje puste.
+Dostawca odczytuje profil użytkownika z endpointu `/user` API Cloudflare. Endpoint zwraca `id` i `email` użytkownika oraz opcjonalne pola `first_name` i `last_name`. Wyświetlana nazwa jest składana z dostępnych pól imienia i nazwiska, a gdy obu brakuje, pozostaje pusta; jeśli chcesz własną wartość zastępczą, użyj `mapProfileToUser`. Cloudflare nie udostępnia zdjęcia profilowego, więc `image` pozostaje puste.
 
 Endpoint `/user` Cloudflare nie udostępnia statusu weryfikacji adresu e-mail, więc adres e-mail konta jest domyślnie traktowany jako niezweryfikowany (`emailVerified: false`). Jeśli twoja aplikacja weryfikuje adres e-mail innym zaufanym mechanizmem, zwróć ten wynik z `mapProfileToUser`:
 

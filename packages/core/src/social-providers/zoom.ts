@@ -177,7 +177,7 @@ export const zoom = (userOptions: ZoomOptions) => {
 			return validateAuthorizationCode({
 				code,
 				redirectURI: options.redirectURI || redirectURI,
-				codeVerifier,
+				codeVerifier: options.pkce ? codeVerifier : undefined,
 				options,
 				tokenEndpoint: options.tokenEndpoint ?? "https://zoom.us/oauth/token",
 				authentication: "post",
