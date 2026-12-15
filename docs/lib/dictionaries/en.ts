@@ -700,6 +700,8 @@ export const en = {
 		title: "Legal",
 		englishOnly:
 			"Our legal documents are published in English. A reviewed translation will follow; until then the English text is the one that applies.",
+		draft:
+			"Draft pending legal review. These documents have not been reviewed by a lawyer and may change. No hosted Entro Auth service is offered yet.",
 	},
 };
 

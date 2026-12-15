@@ -21,7 +21,8 @@ function pages() {
 
 /**
  * A legal document. The documents are English in every language until a reviewed translation exists; the
- * other languages translate the page around them and say so above the text.
+ * other languages translate the page around them and say so above the text. Every language shows that the
+ * documents are a draft until a lawyer has reviewed them.
  */
 export default async function LegalPage({
 	params,
@@ -70,6 +71,7 @@ export default async function LegalPage({
 				>
 					{page.data.title}
 				</h1>
+				<Alert tone="warning" className="mb-8" title={t.draft} />
 				{lang === i18n.defaultLanguage ? null : (
 					<Alert tone="info" className="mb-8" title={t.englishOnly} />
 				)}

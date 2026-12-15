@@ -704,5 +704,7 @@ export const pl: Dictionary = {
 		title: "Informacje prawne",
 		englishOnly:
 			"Nasze dokumenty prawne są publikowane w języku angielskim. Sprawdzone tłumaczenie pojawi się później; do tego czasu obowiązuje tekst angielski.",
+		draft:
+			"Wersja robocza do weryfikacji prawnej. Te dokumenty nie zostały sprawdzone przez prawnika i mogą się zmienić. Żadna hostowana usługa Entro Auth nie jest jeszcze oferowana.",
 	},
 };
