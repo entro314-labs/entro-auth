@@ -914,19 +914,18 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								);
 
 								if (token === expectedToken) {
-									// HMAC is valid; verify the server-side record
+									// HMAC is valid. Consuming the server-side record, rather
+									// than reading and then deleting it, lets only one sign-in
+									// skip the second factor with it; an expired record comes
+									// back as null.
 									const verificationRecord =
-										await ctx.context.internalAdapter.findVerificationValue(
+										await ctx.context.internalAdapter.consumeVerificationValue(
 											trustIdentifier,
 										);
 									if (
 										verificationRecord &&
-										verificationRecord.value === data.user.id &&
-										verificationRecord.expiresAt > new Date()
+										verificationRecord.value === data.user.id
 									) {
-										await ctx.context.internalAdapter.deleteVerificationByIdentifier(
-											trustIdentifier,
-										);
 										const newTrustIdentifier = `trust-device-${generateRandomString(32)}`;
 										const newToken = await createHMAC(
 											"SHA-256",
