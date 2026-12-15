@@ -92,6 +92,25 @@ function rowsOf(result: unknown): Record<string, unknown>[] {
 	);
 }
 
+type DrizzleKitPostgres = typeof import("drizzle-kit/api-postgres");
+
+/**
+ * Loads drizzle-kit's Postgres API at run time only. drizzle-kit is optional
+ * and pulls in every database driver it knows, so an application's bundler
+ * must not follow this import: a literal `import()` would make Next.js bundle
+ * drizzle-kit and fail on the drivers the application lacks. A specifier that
+ * is computed is left alone by Vite, Rollup and esbuild, and `webpackIgnore`
+ * tells webpack and Turbopack the same.
+ */
+async function importDrizzleKit(): Promise<DrizzleKitPostgres> {
+	// Joined at run time so no build step folds it back into a literal.
+	const specifier = ["drizzle-kit", "api-postgres"].join("/");
+	const drizzleKit: DrizzleKitPostgres = await import(
+		/* webpackIgnore: true */ /* @vite-ignore */ specifier
+	);
+	return drizzleKit;
+}
+
 type ConfirmDataLossHint = Extract<
 	import("drizzle-kit/api-postgres").Hint,
 	{ type: "confirm_data_loss" }
@@ -182,9 +201,9 @@ export async function planDrizzleMigrations(
 			"Migrations through the Drizzle adapter need an asynchronous Postgres Drizzle database, such as one from `drizzle-orm/node-postgres` or `drizzle-orm/postgres-js`.",
 		);
 	}
-	let pushSchema: typeof import("drizzle-kit/api-postgres").pushSchema;
+	let pushSchema: DrizzleKitPostgres["pushSchema"];
 	try {
-		({ pushSchema } = await import("drizzle-kit/api-postgres"));
+		({ pushSchema } = await importDrizzleKit());
 	} catch (error) {
 		throw new EntroAuthError(
 			"Migrations through the Drizzle adapter need drizzle-kit 1.0.0-rc.6 or later: install `drizzle-kit` beside `drizzle-orm`.",

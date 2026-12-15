@@ -304,7 +304,7 @@ function buildTable(
 
 export interface BuildDrizzleSchemaConfig extends Pick<
 	DrizzleAdapterConfig,
-	"provider" | "usePlural" | "camelCase" | "schemaName"
+	"provider" | "usePlural" | "camelCase" | "schemaName" | "arrays"
 > {
 	/** The tables to build; `getAuthTables(options)` by default. */
 	tables?: EntroAuthDBSchema | undefined;

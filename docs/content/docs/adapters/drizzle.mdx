@@ -179,9 +179,10 @@ the client sends dates.
 
 <Callout type="info">
   Moving from a direct database connection (Kysely)? The tables the built-in
-  migrations made have camelCase column names, so pass `camelCase: true`
-  (and the same `schemaName`). `migrate` then works on those tables too: it
-  leaves their `timestamptz` columns and defaults as they are.
+  migrations made have camelCase column names and keep `string[]` and
+  `number[]` fields as `jsonb`, so pass `camelCase: true` and
+  `arrays: "json"` (and the same `schemaName`). `migrate` then works on those
+  tables too: it leaves their `timestamptz` columns and defaults as they are.
 </Callout>
 
 ## Joins

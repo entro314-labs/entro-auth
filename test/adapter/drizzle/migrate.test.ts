@@ -1,7 +1,10 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
 import type { DBAdapterMigrationPlan } from "@entro-auth/core/db/adapter";
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
-import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
+import {
+	buildDrizzleAdapter,
+	buildDrizzleSchema,
+} from "@entro-auth/drizzle-adapter/build-schema";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { drizzle as drizzlePostgresJs } from "drizzle-orm/postgres-js";
@@ -232,6 +235,46 @@ describe("Drizzle migrations on Postgres", () => {
 			"select data_type from information_schema.columns where table_name = 'user' and column_name = 'createdAt'",
 		);
 		expect(rows).toEqual([{ data_type: "timestamp with time zone" }]);
+	});
+
+	it("stores array fields as JSON in tables the built-in Kysely migrations made", async () => {
+		const options: EntroAuthOptions = {
+			user: {
+				additionalFields: {
+					tags: { type: "string[]", required: false },
+					scores: { type: "number[]", required: false },
+				},
+			},
+		};
+		await (await getMigrations({ ...options, database: pool })).runMigrations();
+		const adapter = buildDrizzleAdapter(
+			(relations) => drizzlePg({ client: pool, relations }),
+			{ provider: "pg", camelCase: true, arrays: "json" },
+		)(options);
+		const created = await adapter.create<{ id: string }>({
+			model: "user",
+			data: {
+				name: "A",
+				email: "arrays@example.com",
+				emailVerified: false,
+				tags: ["a", "b"],
+				scores: [1, 2],
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+		});
+		const found = await adapter.findOne<{ tags: string[]; scores: number[] }>({
+			model: "user",
+			where: [{ field: "id", value: created.id }],
+		});
+		expect(found).toMatchObject({ tags: ["a", "b"], scores: [1, 2] });
+		const { rows } = await pool.query(
+			'select jsonb_typeof(tags) as tags, jsonb_typeof(scores) as scores from "user"',
+		);
+		expect(rows).toEqual([{ tags: "array", scores: "array" }]);
+		expect(
+			(await plan(options, { camelCase: true, arrays: "json" })).unsafeChanges,
+		).toEqual([]);
 	});
 
 	it("refuses a change of a column's type to one it cannot hold", async () => {

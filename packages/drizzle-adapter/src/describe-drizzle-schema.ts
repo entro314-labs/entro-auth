@@ -105,7 +105,13 @@ export interface DescribeDrizzleSchemaInput {
 	options: EntroAuthOptions;
 	provider: DrizzleProvider;
 	/** `schemaName` (Postgres only) and `usePlural` of the Drizzle adapter. */
-	adapterConfig?: { schemaName?: string; usePlural?: boolean } | undefined;
+	adapterConfig?:
+		| {
+				schemaName?: string | undefined;
+				usePlural?: boolean | undefined;
+				arrays?: "native" | "json" | undefined;
+		  }
+		| undefined;
 	/** Keep table and column names as they are instead of snake_case. */
 	camelCase?: boolean | undefined;
 	/** The tables to describe; `getAuthTables(options)` by default. */
@@ -146,6 +152,7 @@ export function describeDrizzleSchema({
 		provider === "pg" ? adapterConfig?.schemaName || undefined : undefined;
 	const useNumberId = options.advanced?.database?.generateId === "serial";
 	const useUUIDs = options.advanced?.database?.generateId === "uuid";
+	const jsonArrays = adapterConfig?.arrays === "json";
 
 	const getModelName = initGetModelName({
 		schema: tables,
@@ -244,6 +251,7 @@ export function describeDrizzleSchema({
 			case "number[]":
 				if (provider === "sqlite") return { type: { fn: "text", json: true } };
 				if (provider === "mysql") return { type: { fn: "json" } };
+				if (jsonArrays) return { type: { fn: "jsonb" } };
 				return {
 					type: field.bigint ? { fn: "bigint" } : { fn: "integer" },
 					array: true,
@@ -251,6 +259,7 @@ export function describeDrizzleSchema({
 			case "string[]":
 				if (provider === "sqlite") return { type: { fn: "text", json: true } };
 				if (provider === "mysql") return { type: { fn: "json" } };
+				if (jsonArrays) return { type: { fn: "jsonb" } };
 				return { type: { fn: "text" }, array: true };
 			case "json":
 				if (provider === "sqlite") return { type: { fn: "text", json: true } };

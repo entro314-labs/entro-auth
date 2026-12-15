@@ -274,6 +274,16 @@ export interface DrizzleAdapterConfig {
 	 * @default undefined
 	 */
 	schemaName?: string | undefined;
+	/**
+	 * How the schema `buildDrizzleSchema`, `buildDrizzleAdapter` and the
+	 * migrations build stores `string[]` and `number[]` fields on Postgres:
+	 * native arrays (`text[]`, `integer[]`), as `generate` writes them, or
+	 * `jsonb`, as the built-in migrations of a direct database connection
+	 * made them. MySQL and SQLite always use JSON.
+	 *
+	 * @default "native"
+	 */
+	arrays?: "native" | "json" | undefined;
 }
 
 export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
