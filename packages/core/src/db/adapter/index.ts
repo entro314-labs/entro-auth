@@ -686,8 +686,10 @@ export interface DBAdapterMigrationPlan {
 	/** The statements `runMigrations` executes, in order. */
 	statements: string[];
 	/**
-	 * Statements left out because they would remove what the schema no longer
-	 * has, such as a column of a removed plugin. The database keeps it.
+	 * Statements left out because the built-in migrations leave the same
+	 * things as they are: removals of what the schema no longer has (a column
+	 * of a removed plugin), and an existing column's default, nullability or
+	 * type of the same kind. The database keeps them.
 	 */
 	leftAlone?: string[];
 	/**

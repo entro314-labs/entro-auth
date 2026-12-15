@@ -179,7 +179,7 @@ async function migrateThroughAdapter(
 	}
 	if (plan.leftAlone?.length) {
 		console.log(
-			"These remove what the schema no longer has; they are left out and the database keeps it:",
+			"These change or remove what already exists; they are left out and the database keeps it as it is:",
 		);
 		for (const statement of plan.leftAlone) {
 			console.log("->", chalk.dim(statement));

@@ -6,7 +6,7 @@ import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { drizzle as drizzlePostgresJs } from "drizzle-orm/postgres-js";
 import { entroAuth } from "entro-auth";
-import { UnsafeMigrationError } from "entro-auth/db/migration";
+import { getMigrations, UnsafeMigrationError } from "entro-auth/db/migration";
 import { username } from "entro-auth/plugins";
 import { Pool } from "pg";
 import postgres from "postgres";
@@ -210,6 +210,37 @@ describe("Drizzle migrations on Postgres", () => {
 			"verification",
 		]);
 		expect(await tables()).toEqual([]);
+	});
+
+	it("migrates tables the built-in Kysely migrations made, leaving their own defaults and timestamp type alone", async () => {
+		// The tables as an application that connected through Kysely has them:
+		// camelCase columns, `timestamptz`, the Kysely migrations' defaults.
+		await (await getMigrations({ database: pool })).runMigrations();
+		const config = { camelCase: true };
+
+		const same = await plan({}, config);
+		expect(same.unsafeChanges).toEqual([]);
+		expect(same.statements).toEqual([]);
+		expect(same.leftAlone?.join("\n")).toMatch(/timestamp/);
+
+		const withUsername = await plan({ plugins: [username()] }, config);
+		expect(withUsername.unsafeChanges).toEqual([]);
+		expect(withUsername.statements.join("\n")).toMatch(/ADD COLUMN "username"/);
+		await withUsername.runMigrations();
+		expect(await columns("user")).toContain("username");
+		const { rows } = await pool.query<{ data_type: string }>(
+			"select data_type from information_schema.columns where table_name = 'user' and column_name = 'createdAt'",
+		);
+		expect(rows).toEqual([{ data_type: "timestamp with time zone" }]);
+	});
+
+	it("refuses a change of a column's type to one it cannot hold", async () => {
+		await (await plan({})).runMigrations();
+		await pool.query(
+			'alter table "user" alter column "image" type integer using null',
+		);
+		const next = await plan({});
+		expect(next.unsafeChanges).toEqual([expect.stringContaining('"image"')]);
 	});
 
 	it("runs on postgres-js as well", async () => {

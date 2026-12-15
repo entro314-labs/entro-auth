@@ -104,7 +104,9 @@ They hold to the same rules as the built-in migrations:
   statement drizzle-kit would have run, and nothing runs.
 * A required column without a default is not added to a table that has rows.
 * What the auth tables no longer have, such as the column of a plugin you
-  removed, stays in the database with its data. The CLI lists it as left out.
+  removed, stays in the database with its data. So do an existing column's
+  default, its nullability and a type of the same kind (`timestamptz` where the
+  schema says `timestamp`). The CLI lists them as left out.
 * Tables that are not Entro Auth's are left alone. When you pass `schema`, its
   tables are used, so columns you added to them are created too.
 * The statements run in one transaction.
@@ -174,6 +176,13 @@ export const auth = entroAuth({
 It takes the adapter's options, except `schema`. Sharing the client with the
 rest of your application is fine: Drizzle's postgres-js driver only sets how
 the client sends dates.
+
+<Callout type="info">
+  Moving from a direct database connection (Kysely)? The tables the built-in
+  migrations made have camelCase column names, so pass `camelCase: true`
+  (and the same `schemaName`). `migrate` then works on those tables too: it
+  leaves their `timestamptz` columns and defaults as they are.
+</Callout>
 
 ## Joins
 

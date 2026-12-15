@@ -21,6 +21,56 @@ const ADDITIVE_STATEMENT =
 /** Statements that remove something the schema no longer has. */
 const REMOVAL = /^\s*(DROP\b|ALTER TABLE\s+\S+\s+DROP (COLUMN|CONSTRAINT)\b)/i;
 
+/** `ALTER TABLE "s"."t" ALTER COLUMN "c" <change>` as drizzle-kit writes it. */
+const ALTER_COLUMN =
+	/^\s*ALTER TABLE\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"\s+ALTER COLUMN\s+"((?:[^"]|"")+)"\s+(.+?);?\s*$/i;
+
+/** Types that hold the same values, so a change between them is left out. */
+const TYPE_KINDS: readonly (readonly string[])[] = [
+	[
+		"timestamp",
+		"timestamp without time zone",
+		"timestamp with time zone",
+		"timestamptz",
+	],
+	["text", "character varying", "varchar"],
+	["integer", "int", "int4"],
+	["bigint", "int8"],
+	["jsonb", "json"],
+	["boolean", "bool"],
+];
+
+const kindOf = (type: string) => {
+	const name = type
+		.toLowerCase()
+		.replace(/\(.*\)/, "")
+		.trim();
+	return TYPE_KINDS.findIndex((kind) => kind.includes(name));
+};
+
+/**
+ * Whether a statement changes an existing column in a way the built-in
+ * migrations also leave as it is: its default, its nullability, or its type
+ * for one of the same kind (`timestamptz` for `timestamp`, `varchar` for
+ * `text`). Such a column already holds what Entro Auth writes.
+ */
+function keepsExistingColumn(
+	statement: string,
+	typeOf: ReadonlyMap<string, string>,
+): boolean {
+	const match = ALTER_COLUMN.exec(statement);
+	if (!match) return false;
+	const [, table = "", column = "", change = ""] = match;
+	if (/^(SET|DROP) (DEFAULT|NOT NULL)\b/i.test(change)) return true;
+	const target = /^SET DATA TYPE\s+(.+?)(\s+USING\b.*)?$/i.exec(change)?.[1];
+	const current = typeOf.get(
+		`${table.replaceAll('""', '"')}.${column.replaceAll('""', '"')}`,
+	);
+	if (!target || !current) return false;
+	const kind = kindOf(target);
+	return kind !== -1 && kind === kindOf(current);
+}
+
 /** The rows of a `db.execute` result: node-postgres has `rows`, postgres-js is the array. */
 function rowsOf(result: unknown): Record<string, unknown>[] {
 	const rows = Array.isArray(result)
@@ -165,15 +215,17 @@ export async function planDrizzleMigrations(
 	// without a default when the table has rows, as the Kysely migrations do.
 	const existing = rowsOf(
 		await db.execute(
-			sql`select table_name, column_name from information_schema.columns where table_schema = ${schemaName}`,
+			sql`select table_name, column_name, data_type from information_schema.columns where table_schema = ${schemaName}`,
 		),
 	);
 	const columnsByTable = new Map<string, Set<string>>();
+	const typeOf = new Map<string, string>();
 	for (const row of existing) {
 		const table = String(row.table_name);
 		const columns = columnsByTable.get(table) ?? new Set<string>();
 		columns.add(String(row.column_name));
 		columnsByTable.set(table, columns);
+		typeOf.set(`${table}.${row.column_name}`, String(row.data_type));
 	}
 	for (const table of description.tables) {
 		const ownTable = ownTables[table.key];
@@ -258,10 +310,15 @@ export async function planDrizzleMigrations(
 			}
 		}
 	}
-	// What the schema no longer has stays in the database, as with the Kysely
-	// migrations: a column of a removed plugin keeps its data.
-	const leftAlone = statements.filter((statement) => REMOVAL.test(statement));
-	statements = statements.filter((statement) => !REMOVAL.test(statement));
+	// What the schema no longer has stays in the database, and so do the
+	// existing columns' defaults, nullability and a type of the same kind, as
+	// with the Kysely migrations: a column of a removed plugin keeps its data,
+	// and tables those migrations made (`timestamptz`, their own defaults) can
+	// be migrated with the Drizzle adapter.
+	const keep = (statement: string) =>
+		REMOVAL.test(statement) || keepsExistingColumn(statement, typeOf);
+	const leftAlone = statements.filter(keep);
+	statements = statements.filter((statement) => !keep(statement));
 	for (const statement of statements) {
 		if (!ADDITIVE_STATEMENT.test(statement)) {
 			unsafeChanges.push(
