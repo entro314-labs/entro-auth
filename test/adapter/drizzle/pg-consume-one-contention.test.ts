@@ -33,7 +33,7 @@ describe("drizzle adapter (pg): consumeOne under contention", () => {
 		console.error("idle client error", error);
 	});
 	const createAdapter = (client: Pool | PoolClient) =>
-		drizzleAdapter(drizzle({ client, schema: { tokens } }), {
+		drizzleAdapter(drizzle({ client }), {
 			provider: "pg",
 			schema: { tokens },
 		})({
