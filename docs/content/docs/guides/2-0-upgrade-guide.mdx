@@ -5,7 +5,7 @@ title: Upgrading to Entro Auth 2.0
 description: Entro Auth 2.0 types request bodies, queries and response data that no schema describes as unknown instead of any. Narrow them before you read a field.
 ---
 
-Entro Auth 2.0 changes types, not behavior. Request bodies, queries and response data that no schema describes are typed `unknown` instead of `any`, so TypeScript asks you to check a value before you read a field. Code that compiled on 1.10 and reads such a value now fails to type-check until you narrow it.
+Entro Auth 2.0 types request bodies, queries and response data that no schema describes as `unknown` instead of `any`, so TypeScript asks you to check a value before you read a field. Code that compiled on 1.10 and reads such a value now fails to type-check until you narrow it.
 
 Upgrade `entro-auth` and every `@entro-auth/*` package together so they stay on 2.0:
 
@@ -70,7 +70,7 @@ await getSession()({ ...ctx, body: undefined, returnHeaders: true });
 
 ## Fetch hooks and response data
 
-In `@entro-auth/fetch`, `SuccessContext` and `FetchHooks` default their response type to `unknown`. `context.data` in an `onSuccess` hook is `unknown` unless the call declares its response type with `$fetch<User>(...)` or an `output` schema. A fetch plugin sees every response, so its hooks always get `unknown`:
+In `@entro-auth/fetch`, `SuccessContext` and `FetchHooks` default their response type to `unknown`. `context.data` in an `onSuccess` hook is `unknown` unless the call declares its response type with `$fetch<User>(...)`. A fetch plugin sees every response, so its hooks always get `unknown`:
 
 ```ts title="fetch-plugin.ts"
 import type { EntroFetchPlugin } from "@entro-auth/fetch";
@@ -91,7 +91,7 @@ export const redirectPlugin = {
 } satisfies EntroFetchPlugin;
 ```
 
-The `body` in a plugin's `init` options is `unknown` for the same reason.
+The `body` in a plugin's `init` options is `unknown` for the same reason. The `fetchOptions` of `createAuthClient` and of its methods are typed as before.
 
 ## Other types
 
@@ -104,6 +104,6 @@ The `body` in a plugin's `init` options is `unknown` for the same reason.
 | Body of a `createSchema` route without an `input` schema | `any`                 | `unknown`                                              |
 | Input of `parseStandardSchema`                           | the schema's input    | `unknown`                                              |
 
-## What stays the same
+## Runtime behavior
 
-Requests, responses, validation, the database schema, cookies and every endpoint behave as in 1.10. There is no schema change in 2.0.
+This change is to types, with one exception: `requireResourceOwnership` and `requireOrgRole` now treat a resource or organization id that is neither a string nor a number as missing, and answer `400 BAD_REQUEST`. Otherwise it leaves requests, responses and validation as they were.

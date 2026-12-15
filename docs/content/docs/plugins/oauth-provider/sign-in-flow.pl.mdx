@@ -158,6 +158,7 @@ Twój resolver musi egzekwować to samo co wbudowany endpoint: każda wartość 
 Endpoint wtyczki może dokończyć autoryzację zalogowanego użytkownika i sam zwrócić kod autoryzacji, zamiast wysyłać użytkownika przez `/oauth2/authorize`. Przykładem jest aplikacja natywna, która loguje użytkownika własnym interfejsem. Wywołaj `issueAuthorizationCode` w API dostawcy z parametrami żądania klienta i sesją użytkownika:
 
 ```ts title="code-issuer-plugin.ts"
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
 import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
 import type { EntroAuthPlugin } from "entro-auth/types";
@@ -175,7 +176,7 @@ export const codeIssuer = () =>
             ctx.context.getPlugin("oauth-provider")!.options,
           );
           const { code } = await provider.issueAuthorizationCode({
-            query: ctx.body,
+            query: isRecord(ctx.body) ? ctx.body : {},
             session: ctx.context.session,
           });
           return ctx.json({ authorization_code: code });
@@ -197,7 +198,10 @@ Jeśli twój endpoint przyjmuje treści `application/x-www-form-urlencoded`, ust
 Niektóre endpointy wymagają kilku żądań, na przykład logowanie, które zwraca uchwyt (handle) odsyłany przez klienta w następnym żądaniu. Uchwyt już wskazuje klienta, więc żądanie, które wydaje kod, może pominąć `client_id`. Ustaw `client_id` i `dpop_jkt` w `query` na podstawie stanu zapisanego razem z uchwytem:
 
 ```ts
-const { handle, ...request } = ctx.body;
+const { handle, ...request }: Record<string, unknown> = isRecord(ctx.body)
+  ? ctx.body
+  : {};
+if (typeof handle !== "string") throw new APIError("BAD_REQUEST", { error: "invalid_request" });
 const pending = await findPendingSignIn(handle); // your own storage
 if (!pending) throw new APIError("BAD_REQUEST", { error: "invalid_session" });
 
@@ -265,7 +269,7 @@ Endpoint, który loguje użytkownika w kilku żądaniach, powinien sprawdzić ż
 
 ```ts
 const { query, client } = await provider.validateAuthorizationRequest({
-  query: ctx.body,
+  query: isRecord(ctx.body) ? ctx.body : {},
 });
 // Store `query` with the handle you return, then pass it to
 // issueAuthorizationCode on the last request.

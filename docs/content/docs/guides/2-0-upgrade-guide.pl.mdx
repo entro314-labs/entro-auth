@@ -5,7 +5,7 @@ title: Aktualizacja do Entro Auth 2.0
 description: Entro Auth 2.0 nadaje typ unknown zamiast any treściom żądań, parametrom query i danym odpowiedzi, których nie opisuje żaden schemat. Zawęź ich typ, zanim odczytasz pole.
 ---
 
-Entro Auth 2.0 zmienia typy, nie zachowanie. Treści żądań, parametry query i dane odpowiedzi, których nie opisuje żaden schemat, mają typ `unknown` zamiast `any`, więc TypeScript wymaga sprawdzenia wartości, zanim odczytasz jej pole. Kod, który kompilował się w 1.10 i odczytuje taką wartość, nie przechodzi teraz sprawdzania typów, dopóki nie zawęzisz jej typu.
+Entro Auth 2.0 nadaje typ `unknown` zamiast `any` treściom żądań, parametrom query i danym odpowiedzi, których nie opisuje żaden schemat, więc TypeScript wymaga sprawdzenia wartości, zanim odczytasz jej pole. Kod, który kompilował się w 1.10 i odczytuje taką wartość, nie przechodzi teraz sprawdzania typów, dopóki nie zawęzisz jej typu.
 
 Zaktualizuj `entro-auth` i wszystkie pakiety `@entro-auth/*` razem, żeby wszystkie były w wersji 2.0:
 
@@ -70,7 +70,7 @@ await getSession()({ ...ctx, body: undefined, returnHeaders: true });
 
 ## Hooki fetch i dane odpowiedzi \[#fetch-hooks-and-response-data]
 
-W `@entro-auth/fetch` `SuccessContext` i `FetchHooks` mają domyślnie typ odpowiedzi `unknown`. `context.data` w hooku `onSuccess` ma typ `unknown`, chyba że wywołanie deklaruje typ odpowiedzi przez `$fetch<User>(...)` albo schemat `output`. Plugin fetch widzi każdą odpowiedź, więc jego hooki zawsze dostają `unknown`:
+W `@entro-auth/fetch` `SuccessContext` i `FetchHooks` mają domyślnie typ odpowiedzi `unknown`. `context.data` w hooku `onSuccess` ma typ `unknown`, chyba że wywołanie deklaruje typ odpowiedzi przez `$fetch<User>(...)`. Plugin fetch widzi każdą odpowiedź, więc jego hooki zawsze dostają `unknown`:
 
 ```ts title="fetch-plugin.ts"
 import type { EntroFetchPlugin } from "@entro-auth/fetch";
@@ -91,7 +91,7 @@ export const redirectPlugin = {
 } satisfies EntroFetchPlugin;
 ```
 
-Z tego samego powodu `body` w opcjach `init` pluginu ma typ `unknown`.
+Z tego samego powodu `body` w opcjach `init` pluginu ma typ `unknown`. Opcje `fetchOptions` w `createAuthClient` i jego metodach mają takie same typy jak wcześniej.
 
 ## Inne typy \[#other-types]
 
@@ -104,6 +104,6 @@ Z tego samego powodu `body` w opcjach `init` pluginu ma typ `unknown`.
 | Treść trasy `createSchema` bez schematu `input`       | `any`                 | `unknown`                                                |
 | Wejście `parseStandardSchema`                         | wejście schematu      | `unknown`                                                |
 
-## Co się nie zmienia \[#what-stays-the-same]
+## Zachowanie w czasie działania \[#runtime-behavior]
 
-Żądania, odpowiedzi, walidacja, schemat bazy danych, ciasteczka i każdy endpoint działają tak jak w 1.10. W wersji 2.0 nie ma zmiany schematu.
+Ta zmiana dotyczy typów, z jednym wyjątkiem: `requireResourceOwnership` i `requireOrgRole` traktują teraz identyfikator zasobu lub organizacji, który nie jest ani stringiem, ani liczbą, jako brakujący i odpowiadają `400 BAD_REQUEST`. Poza tym zostawia żądania, odpowiedzi i walidację bez zmian.

@@ -91,7 +91,9 @@ export const auth = entroAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
-      const email: unknown = ctx.body?.email;
+      const body = ctx.body;
+      const email =
+        typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
       if (typeof email !== "string" || !email.endsWith("@example.com")) {
         throw new APIError("BAD_REQUEST", { message: "Use your example.com address" });
       }
