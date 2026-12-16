@@ -1,3 +1,4 @@
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import {
 	APIError,
 	createAuthEndpoint,
@@ -749,7 +750,7 @@ describe.each([
 							ctx.context.getPlugin("oauth-provider")!.options,
 						);
 						const issued = await provider.issueAuthorizationCode({
-							query: ctx.body,
+							query: isRecord(ctx.body) ? ctx.body : {},
 							session: ctx.context.session,
 						});
 						return ctx.json({ code: issued.code });
@@ -885,7 +886,7 @@ describe("provider.issueAuthorizationCode with required DPoP nonces", async () =
 						ctx.context.getPlugin("oauth-provider")!.options,
 					);
 					const issued = await provider.issueAuthorizationCode({
-						query: ctx.body,
+						query: isRecord(ctx.body) ? ctx.body : {},
 						session: ctx.context.session,
 					});
 					return ctx.json({ code: issued.code });

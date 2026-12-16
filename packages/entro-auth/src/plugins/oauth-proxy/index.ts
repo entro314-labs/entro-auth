@@ -5,6 +5,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
 import { accountSchema, userSchema } from "@entro-auth/core/db";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import { defu } from "defu";
 import * as z from "zod";
@@ -422,6 +423,7 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 				async (ctx) =>
 					oauthProxyCompletion({
 						...ctx,
+						body: undefined,
 						params: { id: "oauth-proxy" },
 					}),
 			),
@@ -442,15 +444,20 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 							return;
 						}
 
-						const providerId = ctx.body?.provider;
-						if (!providerId) {
+						const body = ctx.body;
+						if (!isRecord(body)) {
+							return;
+						}
+						const providerId = body.provider;
+						if (typeof providerId !== "string" || !providerId) {
 							return;
 						}
 
 						const currentURL = resolveCurrentURL(ctx, opts);
 						const productionURL = opts?.productionURL;
 						const originalCallbackURL =
-							ctx.body?.callbackURL || ctx.context.baseURL;
+							(typeof body.callbackURL === "string" && body.callbackURL) ||
+							ctx.context.baseURL;
 						const mountPath = ctx.context.baseURL
 							? stripTrailingSlash(new URL(ctx.context.baseURL).pathname)
 							: stripTrailingSlash(ctx.context.options.basePath || "/api/auth");
@@ -463,7 +470,7 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 						}
 
 						// Construct proxy callback URL
-						ctx.body.callbackURL = appendQueryParams(
+						body.callbackURL = appendQueryParams(
 							`${stripTrailingSlash(currentURL.origin)}${mountPath}/callback/${providerId}/oauth-proxy`,
 							new URLSearchParams({ callbackURL: originalCallbackURL }),
 						);
@@ -476,7 +483,10 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						// Query takes precedence over body (matches callbackOAuth behavior)
-						const callbackParams = defu(ctx.query, ctx.body);
+						const callbackParams = defu(
+							ctx.query,
+							isRecord(ctx.body) ? ctx.body : undefined,
+						);
 
 						const state = callbackParams.state;
 						if (!state || typeof state !== "string") {

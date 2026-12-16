@@ -1,6 +1,7 @@
 import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
 import { APIError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { getEndpoints, router } from "./api";
@@ -228,7 +229,7 @@ describe("call", async () => {
 					return {
 						context: {
 							body: {
-								...ctx.body,
+								...(isRecord(ctx.body) ? ctx.body : {}),
 								email: "changed@email.com",
 							},
 						},

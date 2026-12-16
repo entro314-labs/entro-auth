@@ -19,7 +19,7 @@ export type WithRequired<T, K extends keyof T | never> = T & {
 };
 export type InferBody<T> = T extends StandardSchemaV1
 	? StandardSchemaV1.InferInput<T>
-	: any;
+	: unknown;
 
 export type RemoveEmptyString<T> = T extends string
 	? "" extends T
@@ -44,7 +44,7 @@ export type InferParam<Path, Param> = Param extends StandardSchemaV1
 export type InferOptions<
 	T extends FetchSchema,
 	Key,
-	Res = any,
+	Res = unknown,
 > = T["headers"] extends StandardSchemaV1
 	? WithRequired<
 			Omit<
@@ -75,8 +75,8 @@ export type InferOptions<
 		>;
 
 export type InferQuery<Q> = Q extends StandardSchemaV1
-	? StandardSchemaV1.InferInput<Q>
-	: any;
+	? Extract<StandardSchemaV1.InferInput<Q>, Record<string, any>>
+	: object;
 
 export type InferHeaders<H> = H extends StandardSchemaV1
 	? StandardSchemaV1.InferInput<H>
@@ -199,8 +199,11 @@ export type EntroFetch<
 	F extends (S extends Schema ? S["schema"][K] : unknown) = S extends Schema
 		? S["schema"][K]
 		: unknown,
-	O extends Omit<EntroFetchOption, "params"> = Omit<
-		EntroFetchOption<any, any, any, Res>,
+	O extends Omit<
+		EntroFetchOption<unknown, object, object | undefined, Res>,
+		"params"
+	> = Omit<
+		EntroFetchOption<unknown, object, object | undefined, Res>,
 		"params"
 	>,
 	PluginOptions extends Partial<InferPluginOptions<CreateOptions>> = Partial<
@@ -232,7 +235,9 @@ export type EntroFetch<
 						InferOptions<
 							F,
 							K,
-							Result extends { data: any } ? NonNullable<Result["data"]> : any
+							Result extends { data: any }
+								? NonNullable<Result["data"]>
+								: unknown
 						> &
 							PluginOptions
 					>,
@@ -242,7 +247,9 @@ export type EntroFetch<
 						InferOptions<
 							F,
 							K,
-							Result extends { data: any } ? NonNullable<Result["data"]> : any
+							Result extends { data: any }
+								? NonNullable<Result["data"]>
+								: unknown
 						> &
 							PluginOptions
 					>?,

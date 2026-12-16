@@ -277,7 +277,7 @@ describe("creator", () => {
 		});
 
 		const outer = createMiddleware(async (ctx) => {
-			return await inner(ctx);
+			return await inner({ ...ctx, body: undefined });
 		});
 
 		// Should throw APIError, NOT TypeError: Cannot redefine property

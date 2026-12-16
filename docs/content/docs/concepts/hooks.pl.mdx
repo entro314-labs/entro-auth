@@ -21,6 +21,9 @@ Ten hook sprawia, że użytkownicy mogą się zarejestrować tylko wtedy, gdy ic
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
 import { createAuthMiddleware, APIError } from "entro-auth/api";
+import * as z from "zod";
+
+const signUpBody = z.object({ email: z.string() });
 
 export const auth = entroAuth({
     hooks: {
@@ -28,7 +31,8 @@ export const auth = entroAuth({
             if (ctx.path !== "/sign-up/email") {
                 return;
             }
-            if (!ctx.body?.email.endsWith("@example.com")) {
+            const { data } = signUpBody.safeParse(ctx.body);
+            if (!data?.email.endsWith("@example.com")) {
                 throw new APIError("BAD_REQUEST", {
                     message: "Email must end with @example.com",
                 });
@@ -50,11 +54,13 @@ export const auth = entroAuth({
     hooks: {
         before: createAuthMiddleware(async (ctx) => {
             if (ctx.path === "/sign-up/email") {
+                const body =
+                    typeof ctx.body === "object" && ctx.body !== null ? ctx.body : {};
                 return {
                     context: {
                         ...ctx,
                         body: {
-                            ...ctx.body,
+                            ...body,
                             name: "John Doe",
                         },
                     }
@@ -127,7 +133,7 @@ export const auth = entroAuth({
 Gdy wywołujesz `createAuthMiddleware`, przekazywany jest obiekt `ctx` z wieloma przydatnymi właściwościami. Wśród nich są:
 
 * **Ścieżka:** `ctx.path` zwraca ścieżkę bieżącego endpointu.
-* **Body:** `ctx.body` zawiera sparsowaną treść żądania (dostępne dla żądań POST).
+* **Body:** `ctx.body` zawiera sparsowaną treść żądania (dostępne dla żądań POST). Hook widzi surową treść, typu `unknown`: sprawdź ją, zanim odczytasz pole.
 * **Nagłówki:** `ctx.headers` daje dostęp do nagłówków żądania.
 * **Żądanie:** `ctx.request` daje dostęp do obiektu żądania (może nie istnieć w endpointach dostępnych tylko na serwerze).
 * **Parametry zapytania:** `ctx.query` daje dostęp do parametrów zapytania.

@@ -1,5 +1,6 @@
 import type { AuthContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { isAPIError } from "entro-auth/api";
 import { getConfirmationJkt } from "entro-auth/oauth2";
 import type { User } from "entro-auth/types";
@@ -30,7 +31,6 @@ import {
 	findConsent,
 	isConfirmation,
 	isPublicClient,
-	isRecord,
 	parseScopes,
 	tokenError,
 	validateClientScopes,

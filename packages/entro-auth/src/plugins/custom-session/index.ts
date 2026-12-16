@@ -97,6 +97,7 @@ export const customSession = <
 				async (ctx): Promise<Returns | null> => {
 					const { headers, response } = await getSession<O>()({
 						...ctx,
+						body: undefined,
 						method: "GET",
 						asResponse: false,
 						headers: ctx.headers,

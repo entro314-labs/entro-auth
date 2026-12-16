@@ -21,7 +21,10 @@ export const entroFetch = async <
 		? StandardSchemaV1.InferOutput<Option["output"]>
 		: unknown),
 	TErr = unknown,
-	Option extends EntroFetchOption = EntroFetchOption<any, any, any, TRes>,
+	// `any` matches options whose hooks expect any response type; `unknown`
+	// would refuse them, since hook parameters are contravariant.
+	Option extends EntroFetchOption<unknown, object, object | undefined, any> =
+		EntroFetchOption<unknown, object, object | undefined, TRes>,
 >(
 	url: string,
 	options?: Option,
@@ -65,9 +68,13 @@ export const entroFetch = async <
 			}
 		}
 	}
+	const optionBody = options?.body;
 	if (
 		("pipeTo" in context && typeof context.pipeTo === "function") ||
-		typeof options?.body?.pipe === "function"
+		(typeof optionBody === "object" &&
+			optionBody !== null &&
+			"pipe" in optionBody &&
+			typeof optionBody.pipe === "function")
 	) {
 		if (!("duplex" in context)) {
 			context.duplex = "half";

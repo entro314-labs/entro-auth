@@ -310,7 +310,7 @@ export class ValidationError extends Error {
 
 export async function parseStandardSchema<TSchema extends StandardSchemaV1>(
 	schema: TSchema,
-	input: StandardSchemaV1.InferInput<TSchema>,
+	input: unknown,
 ): Promise<StandardSchemaV1.InferOutput<TSchema>> {
 	const result = await schema["~standard"].validate(input);
 

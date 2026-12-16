@@ -3,6 +3,7 @@ import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
 import { getCurrentAdapter } from "@entro-auth/core/context";
 import type { User } from "@entro-auth/core/db";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
 import { createEmailVerificationToken } from "../../api";
 import { setSessionCookie } from "../../cookies";
@@ -632,17 +633,19 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						return context.path === "/sign-up/email";
 					},
 					handler: createAuthMiddleware(async (ctx) => {
+						const body = ctx.body;
 						if (
-							typeof ctx.body?.displayUsername !== "string" ||
-							ctx.body.username !== undefined
+							!isRecord(body) ||
+							typeof body.displayUsername !== "string" ||
+							body.username !== undefined
 						) {
 							return;
 						}
 						const validationError = await validateUsernameValue(
-							ctx.body.displayUsername,
+							body.displayUsername,
 						);
 						if (!validationError) {
-							ctx.body.username = ctx.body.displayUsername;
+							body.username = body.displayUsername;
 						}
 					}),
 				},
@@ -654,7 +657,8 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						);
 					},
 					handler: createAuthMiddleware(async (ctx) => {
-						const username = ctx.body?.username;
+						const body = isRecord(ctx.body) ? ctx.body : undefined;
+						const username = body?.username;
 
 						if (username !== undefined && typeof username === "string") {
 							const validationError = await validateUsernameValue(username);
@@ -687,10 +691,10 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						}
 
 						const displayUsername =
-							typeof ctx.body?.displayUsername === "string" &&
+							typeof body?.displayUsername === "string" &&
 							options?.validationOrder?.displayUsername === "post-normalization"
-								? displayUsernameNormalizer(ctx.body.displayUsername)
-								: ctx.body?.displayUsername;
+								? displayUsernameNormalizer(body.displayUsername)
+								: body?.displayUsername;
 
 						if (
 							displayUsername !== undefined &&
@@ -714,11 +718,12 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						return context.path === "/sign-up/email";
 					},
 					handler: createAuthMiddleware(async (ctx) => {
-						if (!includeDisplayUsername) {
+						const body = ctx.body;
+						if (!includeDisplayUsername || !isRecord(body)) {
 							return;
 						}
-						if (ctx.body?.username && !ctx.body.displayUsername) {
-							ctx.body.displayUsername = ctx.body.username;
+						if (body.username && !body.displayUsername) {
+							body.displayUsername = body.username;
 						}
 					}),
 				},

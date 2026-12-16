@@ -48,7 +48,7 @@ export type InferBody<Options extends EndpointOptions | MiddlewareOptions> =
 		? Body
 		: Options["body"] extends StandardSchemaV1
 			? StandardSchemaV1.InferOutput<Options["body"]>
-			: any;
+			: unknown;
 
 export type InferQueryInput<
 	Options extends EndpointOptions | MiddlewareOptions,
@@ -78,7 +78,7 @@ export type InferQuery<Options extends EndpointOptions | MiddlewareOptions> =
 		? Query
 		: Options["query"] extends StandardSchemaV1
 			? StandardSchemaV1.InferOutput<Options["query"]>
-			: Record<string, any> | undefined;
+			: Record<string, unknown> | undefined;
 
 export type InferMethod<Options extends EndpointOptions> =
 	Options["method"] extends Array<Method>
@@ -187,12 +187,12 @@ export type InferUse<Opts extends EndpointOptions["use"]> = [
 	: UnionToIntersection<InferMiddlewareContexts<Opts>>;
 
 export type InferMiddlewareBody<Options extends MiddlewareOptions> =
-	Options["body"] extends StandardSchemaV1<infer T> ? T : any;
+	Options["body"] extends StandardSchemaV1<infer T> ? T : unknown;
 
 export type InferMiddlewareQuery<Options extends MiddlewareOptions> =
 	Options["query"] extends StandardSchemaV1<infer T>
 		? T
-		: Record<string, any> | undefined;
+		: Record<string, unknown> | undefined;
 
 export type InputContext<
 	Path extends string,
@@ -247,7 +247,7 @@ export const createInternalContext = async (
 		query: data.query,
 		path: context.path || path || "virtual:",
 		context: "context" in context && context.context ? context.context : {},
-		returned: undefined as any,
+		returned: undefined as unknown,
 		headers: context?.headers,
 		request: context?.request,
 		params: "params" in context ? context.params : undefined,

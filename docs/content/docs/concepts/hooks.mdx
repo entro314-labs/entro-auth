@@ -21,6 +21,9 @@ This hook ensures that users can only sign up if their email ends with `@example
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
 import { createAuthMiddleware, APIError } from "entro-auth/api";
+import * as z from "zod";
+
+const signUpBody = z.object({ email: z.string() });
 
 export const auth = entroAuth({
     hooks: {
@@ -28,7 +31,8 @@ export const auth = entroAuth({
             if (ctx.path !== "/sign-up/email") {
                 return;
             }
-            if (!ctx.body?.email.endsWith("@example.com")) {
+            const { data } = signUpBody.safeParse(ctx.body);
+            if (!data?.email.endsWith("@example.com")) {
                 throw new APIError("BAD_REQUEST", {
                     message: "Email must end with @example.com",
                 });
@@ -50,11 +54,13 @@ export const auth = entroAuth({
     hooks: {
         before: createAuthMiddleware(async (ctx) => {
             if (ctx.path === "/sign-up/email") {
+                const body =
+                    typeof ctx.body === "object" && ctx.body !== null ? ctx.body : {};
                 return {
                     context: {
                         ...ctx,
                         body: {
-                            ...ctx.body,
+                            ...body,
                             name: "John Doe",
                         },
                     }
@@ -127,7 +133,7 @@ export const auth = entroAuth({
 When you call `createAuthMiddleware` a `ctx` object is passed that provides a lot of useful properties. Including:
 
 * **Path:** `ctx.path` to get the current endpoint path.
-* **Body:** `ctx.body` for parsed request body (available for POST requests).
+* **Body:** `ctx.body` for parsed request body (available for POST requests). A hook sees the raw body, typed `unknown`: check it before you read a field.
 * **Headers:** `ctx.headers` to access request headers.
 * **Request:** `ctx.request` to access the request object (may not exist in server-only endpoints).
 * **Query Parameters:** `ctx.query` to access query parameters.

@@ -3449,6 +3449,7 @@ describe("trusted device on a custom-gated sign-in path", async () => {
 						// `returnHeaders` changes the runtime shape, which the hook type does not model
 						const { headers, response } = (await step({
 							...ctx,
+							body: undefined,
 							returnHeaders: true,
 						})) as unknown as {
 							headers: Headers;

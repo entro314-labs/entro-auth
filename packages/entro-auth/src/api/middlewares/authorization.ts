@@ -1,5 +1,18 @@
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { APIError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
+
+/**
+ * Reads an id from a request body or query. Ids are strings, or numbers with
+ * serial ids; anything else counts as missing.
+ */
+function readId(source: unknown, key: string): string | number | undefined {
+	if (!isRecord(source)) return undefined;
+	const value = source[key];
+	return typeof value === "string" || typeof value === "number"
+		? value
+		: undefined;
+}
 
 /**
  * Middleware that verifies the authenticated user owns a resource.
@@ -49,7 +62,7 @@ export function requireResourceOwnership(config: {
 		}
 
 		const source = config.idSource === "body" ? ctx.body : ctx.query;
-		const resourceId = source?.[config.idParam];
+		const resourceId = readId(source, config.idParam);
 		if (!resourceId) {
 			throw new APIError("BAD_REQUEST", {
 				message: `Missing required parameter: ${config.idParam}`,
@@ -119,7 +132,7 @@ export function requireOrgRole(config: {
 		}
 
 		const source = config.orgIdSource === "body" ? ctx.body : ctx.query;
-		const organizationId = source?.[config.orgIdParam];
+		const organizationId = readId(source, config.orgIdParam);
 		if (!organizationId) {
 			throw new APIError("BAD_REQUEST", {
 				message: `Missing required parameter: ${config.orgIdParam}`,
