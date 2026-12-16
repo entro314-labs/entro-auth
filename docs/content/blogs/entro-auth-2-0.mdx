@@ -1,0 +1,376 @@
+---
+title: "Entro Auth 2.0: our first major release"
+description: "The major is one type change you'll fix in ten minutes. Around it: 243 changes since 1.8, 32 of them breaking, and an honest list of what still isn't done."
+date: 2026-12-16
+tags: ["release", "2.0"]
+---
+
+Entro Auth 2.0 is out. It's our first major version, and I'll be honest about why it's a major: one type change. Most of you will fix it in ten minutes.
+
+Here it is. Request bodies, queries and response data that no schema describes used to be typed `any`. Now they're `unknown`. So TypeScript makes you check `ctx.body` before you read `ctx.body.email`, instead of letting you find out in production. I'm the person who wrote "NEVER use `any`" in this project's contributing rules, and then shipped a library whose defaults were full of it. Fixed now. Mostly. I'll come back to that.
+
+```ts title="auth.ts"
+import { isRecord } from "@entro-auth/core/utils/is-record";
+
+before: createAuthMiddleware(async (ctx) => {
+	const email = isRecord(ctx.body) ? ctx.body.email : undefined;
+	if (typeof email !== "string" || !email.endsWith("@example.com")) {
+		throw new APIError("BAD_REQUEST");
+	}
+});
+```
+
+Endpoints with a `body` or `query` schema, and calls that declare their response type, work exactly as before. The [2.0 upgrade guide](/docs/guides/2-0-upgrade-guide) covers the fetch hooks and `EntroFetchError`.
+
+## The numbers
+
+From 1.8 to 2.0 there are 243 changes in the list below. Each one is tagged:
+
+* 32 **breaking**: you change code or config when you upgrade
+* 22 **major**: new capabilities, new packages, big security fixes
+* 152 **minor**: smaller features, fixes and hardening
+* 27 **ui/ux**: things people see, from error messages to the docs site
+* 10 **cosmetic**: wording, names, polish
+
+All 27 packages move together, on one version number. Every docs page is in English, Greek and Polish. Every error code the library exports has a translation in 23 languages. Those translations are machine-made and nobody native has reviewed them yet, so if you speak Korean and something reads weird, that's on me.
+
+## What I'm actually proud of
+
+* **Post-quantum signing by default.** JWTs are signed with ML-DSA-65 wherever the runtime's Web Crypto supports it, and with Ed25519 elsewhere, with a warning at start-up. Passkeys and OAuth client keys can use ML-DSA too.
+* **Device-bound sessions** (`@entro-auth/dbsc`). A session cookie copied to another machine stops working, in browsers that implement the protocol.
+* **Two-factor on every way in.** Email codes, magic links, social, SSO, One Tap, SIWE and phone all go through the second step, and a passkey can be that second factor.
+* **Safer defaults.** OAuth tokens are encrypted at rest. A password reset ends the user's other sessions. Production refuses to start with a short or default secret.
+* **Agents.** An Agent Auth server plugin, a client SDK and a CLI. `auth.api.$asUser(userId)` lets a queue worker act as a user without inventing a fake session.
+* **A Drizzle ORM v1 adapter** that builds its schema at run time, with no schema file, and runs `migrate` on PostgreSQL. There's also a CapyDB adapter, because I'm extra.
+* **New plugins and packages.** Waitlist, outbox, account events, additional emails and session hint. Packages for Iris UI, Cloudflare Workers, TanStack Start and OpsisID (EU eID sign-in).
+
+## The rest of what breaks in 2.0
+
+The type change is the reason for the major, but it isn't the only thing that got stricter. If you're upgrading from 1.10, read these:
+
+* Requests to OAuth and OpenID providers stop after 10 seconds. Set the per-provider `timeout` if yours is slower (`0` means no limit).
+* In production, a secret shorter than 32 characters, or the built-in default secret anywhere, stops start-up.
+* A TOTP code verifies only once.
+* Test mode needs `NODE_ENV=test`. A `TEST` variable no longer turns it on.
+* `asResponse: true` returns a `Response` when a before hook refuses, instead of throwing.
+* `verifyJWT` refuses every token when it can't work out the expected issuer or audience.
+* An invalid SAML `clockSkew` throws a `TypeError` at start-up.
+* Drizzle's `transaction: true` is refused on synchronous SQLite drivers, which commit early anyway.
+
+## What isn't done
+
+Radical honesty section, because a release post without one is an ad:
+
+* **Some `any` is still there.** The auth client's `fetchOptions` hooks and the hook contexts that plugins get still type `ctx.body` as `any`. Changing those means another major, so they wait.
+* **Device-bound sessions only work where the browser does them.** As of this month that's Chrome on Windows and macOS. Everyone else keeps ordinary sessions, which still work. They just don't get the extra protection.
+* **There's no hosted service.** The dashboard and infrastructure pages describe something I haven't built yet. The library is the product.
+* **Cross-app access has known gaps.** Pairwise subjects, sender-constrained grants and a couple more. They're written down, and the design work is happening now.
+
+## Try it
+
+```bash
+npm install entro-auth@2
+```
+
+Then:
+
+```bash
+npx @entro-auth/cli@latest login
+```
+
+That signs your terminal in with the device authorization flow, against a small demo server on Cloudflare D1. The demo deletes accounts after 24 hours, so please don't reuse a real password. And if you'd rather your editor read the docs for you, there's an MCP server at `https://mcp.auth.entro314.com/mcp`.
+
+Found something that breaks, reads badly, or that I got wrong? Open an issue. Honest bug reports beat any star count.
+
+Anyway. Go narrow your bodies.
+
+— Dominikos
+
+## Everything since 1.8, tagged
+
+Every change from 1.8.0 to 2.0.0, grouped by area. The version after each line is the first release it shipped in.
+
+### Core & sessions
+
+* <Tag kind="breaking" /> Request bodies, queries and response data that no schema describes are typed `unknown` instead of `any`: `ctx.body`, `ctx.query` and `ctx.returned` in endpoints, middleware and `hooks.before`/`hooks.after`, plus fetch hook data and `EntroFetchError.error`. Narrow them with a schema, the new `isRecord` helper from `@entro-auth/core/utils/is-record`, or a `typeof` check. (2.0.0)
+* <Tag kind="breaking" /> The project is renamed Entro Auth: `entroAuth()` creates the instance, types are named `EntroAuth*`, environment variables are `ENTRO_AUTH_*`, and the default cookie prefix is new. (1.8.0)
+* <Tag kind="breaking" /> Packages are published under new names: the main package is `entro-auth` and every other package is `@entro-auth/<name>`. `npx @entro-auth/cli@latest upgrade` installs the new names, removes the old ones and rewrites imports. Commands, environment variables, cookie names and the database schema are unchanged. (1.9.0)
+* <Tag kind="breaking" /> On Node.js, every package (the CLI included) requires Node.js 24.7.0 or later, the first release whose Web Crypto API has ML-DSA. Bun, Deno and Cloudflare Workers are unaffected. (1.8.0)
+* <Tag kind="breaking" /> Test mode requires `NODE_ENV=test`: a `TEST` variable no longer turns it on. The runtime mode is read the same way in bundled and server environments. (2.0.0)
+* <Tag kind="breaking" /> `auth.api.*({ asResponse: true })` returns a `Response` when a before hook throws an `APIError`, instead of rejecting. If you caught hook refusals with `try`/`catch`, check the response status instead. (2.0.0)
+* <Tag kind="breaking" /> `InternalAdapter.updateVerificationByIdentifier` is typed `Promise<Verification | null>`: it returns `null` when a hook blocks the update or nothing is stored, and plugins must handle that. (1.8.0)
+* <Tag kind="major" /> `auth.api.$asUser(userId)` runs `auth.api` calls as a user without request headers, for agents, queue workers and scheduled jobs. Nothing is written and no cookie is set. Endpoints that need a fresh session refuse, and banned users are refused. (1.8.0)
+* <Tag kind="major" /> Plugins can reject a resolved session with the new `validateSession` option, which runs on every session lookup, cookie-cache hits included. `isSessionAccepted` gives plugins the same check. (1.8.0)
+* <Tag kind="minor" /> Server code can read the user directory and provision accounts with `findUserById`, `findUserByEmail`, `findUsers`, `countUsers` and `findOrCreateUser` on `auth.api`. None of them has an HTTP route. (1.8.0)
+* <Tag kind="minor" /> `GET /list-devices` (`authClient.listDevices()`) lists the account's active sessions without their tokens, and `/revoke-session` accepts a session `id`. (1.8.0)
+* <Tag kind="minor" /> `POST /renew-session` (with the password) and `POST /email-otp/renew-session` (with an emailed code) make the current session fresh again. They keep its id and expiry. Accounts with two-factor on are refused with `SECOND_FACTOR_REQUIRED`. (1.8.0)
+* <Tag kind="minor" /> `internalAdapter.renewSession(token)` gives a live session a new token and makes it fresh without ending what was issued in it. (1.8.0)
+* <Tag kind="minor" /> `internalAdapter.updateUser` takes a guard (`{ where, missed }`) that makes the write conditional on the row's current state. (1.8.0)
+* <Tag kind="minor" /> `session.cookieCache.claims` carries derived claims (such as the active organization role) in the cookie cache. A proxy can read them with no database query. (1.8.0)
+* <Tag kind="minor" /> `advanced.useSecureCookies` accepts `"auto"` or a function to decide `Secure` and the `__Secure-` prefix per request. This lets an instance serve both `https` and a plain `http` LAN address. (2.0.0)
+* <Tag kind="minor" /> `emailAndPassword.allowSetPassword` adds `POST /set-password`: a fresh session can set a first password on an account that has none. (1.8.0)
+* <Tag kind="minor" /> `user.imageValidator` restricts which addresses a profile picture can have, both through `/update-user` and from providers. (1.8.0)
+* <Tag kind="minor" /> A field declared as a list of literals (`type: ["free", "paid"]`) now rejects values outside the list with `VALIDATION_ERROR`. (1.8.0)
+* <Tag kind="minor" /> A throwing plugin hook, a failing rate-limit storage or a schema mismatch no longer crashes a plain Node server. The error goes through `onAPIError` and is reported once. (2.0.0)
+* <Tag kind="minor" /> Router `onRequest`/`onResponse` errors go through `onError`. `toNodeHandler` answers 400 for malformed requests instead of crashing, and uses the first `X-Forwarded-Proto` value. (2.0.0)
+* <Tag kind="minor" /> Cookie cache payloads for `rememberMe: false` sessions expire after `session.cookieCache.maxAge`, the same as remembered sessions. (2.0.0)
+* <Tag kind="minor" /> Deleting a user or revoking a session no longer reports success when a hook vetoes the delete or a database read fails. Revoking all sessions fails when secondary storage cannot be cleaned up. (1.8.0)
+* <Tag kind="minor" /> Revoked sessions are removed from secondary storage even when an `after` hook throws. A cached session stored without its user no longer breaks `getSession`. Queued after-commit hooks still run when an earlier one throws. (1.8.0)
+* <Tag kind="minor" /> Database hooks: `update.after` no longer runs when an update matches no record, and `verification.update` hooks also run when verifications live in secondary storage. (1.8.0)
+* <Tag kind="minor" /> With secondary storage and `verification.storeInDatabase`, updating a verification no longer overwrites a value another request stored meanwhile. (2.0.0)
+* <Tag kind="minor" /> Setups that keep verifications only in secondary storage can send OTP codes again with any adapter, and flows that need database-backed verification fail with the documented error. (1.8.0)
+* <Tag kind="minor" /> Single-use markers (email OTP, magic link, SIWE nonces, SAML and DPoP replay checks) work on `varchar(36)` id columns in MySQL and SQL Server. Two verifications finishing at the same moment no longer cause a server error. (2.0.0)
+* <Tag kind="minor" /> A function default on a field marked `input: false` is resolved even when the request sends a value. Unique violations are read from the driver's error code. After-commit hooks work across two copies of core. (1.8.0)
+* <Tag kind="minor" /> Database-free mode: `listAccounts` returns the provider account on every server instance, and `signOut()` returns the provider logout URL after a restart. (1.8.0)
+* <Tag kind="minor" /> `accountInfo({ query: { useAccountCookie: true } })` works over HTTP. (1.8.0)
+* <Tag kind="minor" /> The username plugin checks `/update-user` against the session the endpoint resolved, so bearer-token clients can send their own username again. Admin `updateUser` accepts a user's unchanged username. (1.8.0)
+* <Tag kind="minor" /> `password.hash` from `auth.$context` works outside a request (seed and migration scripts) when Have I Been Pwned is enabled. (1.8.0)
+* <Tag kind="minor" /> With secondary storage, the multi-session plugin returns `createdAt` and `updatedAt` as dates. (1.8.0)
+* <Tag kind="minor" /> The `openAPI()` plugin writes valid OpenAPI for enum and `json` fields. (2.0.0)
+* <Tag kind="minor" /> An app that exports its auth instance builds with `declaration: true` under TypeScript 7 and strict installs, including apps that import only `entro-auth/minimal`. (1.8.0)
+* <Tag kind="minor" /> The `database` option is typed correctly in apps without Bun's types. The i18n and OAuth provider packages declare the dependencies their types name. (1.8.0)
+* <Tag kind="minor" /> Plugin type declarations are complete again after the 1.10.1 and 1.10.3 builds typed plugins as the bare plugin type. Upgrade to 1.10.4 or later. (1.10.4)
+* <Tag kind="minor" /> `@entro-auth/core` requires `jose` 6.3.1 or later as a peer dependency. (1.9.0)
+* <Tag kind="minor" /> API keys: lists page in the database so `total` is accurate, and a stale lock on Cloudflare Workers no longer hangs writes. (1.8.0)
+* <Tag kind="minor" /> API keys: `fallbackToDatabase` no longer caches a partial key list, and deleting or verifying a key no longer affects a new key that reuses its ID. (2.0.0)
+* <Tag kind="minor" /> Email OTP: a `reuse` resend no longer repeats a code that was used or removed before the resend. (1.8.0)
+* <Tag kind="minor" /> Email OTP: a `reuse` resend no longer repeats a code another send replaced, and phone and email OTP password resets no longer deadlock on single-connection databases such as SQLite. (2.0.0)
+* <Tag kind="minor" /> Email OTP and phone number OTP send no code when a database hook blocked storing it. The same applies to phone sign-in and the One Tap nonce endpoint, which now fail with `FAILED_TO_CREATE_VERIFICATION`. (1.8.0)
+* <Tag kind="minor" /> Magic-link verification URLs are built correctly when `basePath` is `"/"` or ends in a slash. (2.0.0)
+* <Tag kind="cosmetic" /> The OpenAPI document is titled "Entro Auth", the reference page shows the Entro Auth padlock, the client's JSON parser prefixes messages with `[entro-auth]`, and the README badges point to this package. (1.8.0)
+* <Tag kind="cosmetic" /> Error messages, the error page and the CLI link to `https://auth.entro314.com`. (1.8.0)
+
+### Security
+
+* <Tag kind="breaking" /> OAuth access, refresh and ID tokens are encrypted at rest by default (`account.encryptOAuthTokens: true`). Tokens stored in plain text are still read. (1.8.0)
+* <Tag kind="breaking" /> A password reset revokes all of the user's sessions by default (`revokeSessionsOnPasswordReset: true`), and with the OAuth provider their OAuth tokens too. (1.8.0)
+* <Tag kind="breaking" /> Production (`NODE_ENV=production`) refuses to start when the secret, or the current key in `secrets`, is shorter than 32 characters. (2.0.0)
+* <Tag kind="breaking" /> Production refuses to start with the built-in default secret anywhere: as `secret` beside a `secrets` list, or as a version in `secrets` or `ENTRO_AUTH_SECRETS`. (2.0.0)
+* <Tag kind="breaking" /> More actions need a fresh session (`SESSION_NOT_FRESH`, 403): linking a provider, changing the email without confirmation from the current address, removing a passkey, and managing two-factor on a passwordless account. `assertFreshSession` is exported for your own endpoints. (1.8.0)
+* <Tag kind="breaking" /> `/delete-user` without a password answers 403 `SESSION_NOT_FRESH` instead of 400 `SESSION_EXPIRED` when the session is not fresh. (1.8.0)
+* <Tag kind="major" /> With `requireEmailVerification`, a password set by someone else at an unverified sign-up is no longer inherited by the person who later verifies the address. (1.8.0)
+* <Tag kind="minor" /> Password reset links issued before the password was reset or changed are refused with `INVALID_TOKEN`. (2.0.0)
+* <Tag kind="minor" /> The admin plugin refuses a banned user's existing sessions at their next lookup, not only new sign-ins. (1.8.0)
+* <Tag kind="minor" /> Fields marked `returned: false` are left out of passkey sign-in and registration responses and of sessions created from API keys. (2.0.0)
+* <Tag kind="minor" /> Cookie headers are parsed more strictly, and the compact cookie cache is read only when its text is exactly what the server signed. (2.0.0)
+* <Tag kind="minor" /> Remote JWKS used for verification are capped at 64 KiB, and the cache of key sets keeps only the 100 most recently used URLs. (2.0.0)
+* <Tag kind="minor" /> Core utilities add post-quantum signatures (`utils/ml-dsa`: ML-DSA-44, -65, -87) and key encapsulation (`utils/ml-kem`: ML-KEM-768, -1024) on the runtime's Web Crypto API. (1.8.0)
+* <Tag kind="minor" /> `createOTP` accepts `hash: "SHA-256"` or `"SHA-512"` beside the SHA-1 default, and `rsa` can generate RSA-PSS signing keys and 3072-bit keys. (1.8.0)
+* <Tag kind="minor" /> `verifyPassword` compares in constant time, and `rsa.importKey` keeps `ext: false` keys non-extractable. (1.8.0)
+* <Tag kind="minor" /> Session tokens no longer appear in logged secondary-storage errors. Email OTP and phone keep one code per identifier, and a resent code survives a wrong guess that races it. (1.8.0)
+* <Tag kind="minor" /> Allowed requests no longer extend the rate-limit window, so steady polling below `max` no longer gets a 429. (1.8.0)
+* <Tag kind="minor" /> `/device/approve` and `/device/deny` share the rate limit of `/device` (5 requests per IP address per device code lifetime). (2.0.0)
+* <Tag kind="minor" /> Captcha protects the older email OTP reset path it still answers under, and sends the visitor's own address to the provider, which fixes IPv6 visitors. (1.8.0)
+* <Tag kind="minor" /> Captcha protects configured endpoints under a custom base path in `baseURL` or `ENTRO_AUTH_URL`. (2.0.0)
+* <Tag kind="cosmetic" /> The security reference has a post-quantum section. (1.8.0)
+
+### Social sign-in & OAuth
+
+* <Tag kind="breaking" /> Server-side requests to OAuth and OpenID providers (code exchange, refresh, profile, signing keys, introspection, SSO OIDC) stop after 10 seconds by default. Use the new per-provider `timeout` option (`0` for no limit) if a provider is slower. (2.0.0)
+* <Tag kind="major" /> On an account with two-factor on, a first sign-in with a provider, One Tap or SSO no longer links that provider. It is refused with `PROVIDER_NOT_LINKED`. Link from the account with `linkSocial` instead. (1.8.0)
+* <Tag kind="major" /> An ID token with several audiences is accepted only when its `azp` claim names a configured client ID, so a token issued to another client can no longer sign a user in. (2.0.0)
+* <Tag kind="minor" /> The Apple provider signs its own client secret from `signingKey: { teamId, keyId, privateKey }`, so apps no longer replace it every six months. (1.8.0)
+* <Tag kind="minor" /> PKCE `codeVerifier` is forwarded for Roblox, Discord, Linear and Twitch, and omitted for Zoom when `pkce` is off. (2.0.0)
+* <Tag kind="minor" /> The Cloudflare provider leaves `name` empty instead of copying the email when the profile has no name. (2.0.0)
+* <Tag kind="minor" /> With `requireEmailVerification`, a social sign-in gets a session on the first sign-in where the provider reports the email as verified. (2.0.0)
+* <Tag kind="minor" /> Returning to an already-linked provider for more scopes no longer needs a fresh session. The callback is bound to that account (`account_does_not_match` otherwise). (1.8.0)
+* <Tag kind="minor" /> Sign-ins through the OAuth proxy run `getAccountFields`, keep `mapProfileToUser` fields and apply `overrideUserInfoOnSignIn`. (2.0.0)
+* <Tag kind="minor" /> OAuth proxy completion callbacks use the preview server's resolved mount path. (2.0.0)
+* <Tag kind="minor" /> One Tap accepts the documented `disableSignUp` option. (1.8.0)
+* <Tag kind="ui/ux" /> A start-up warning flags a configuration where accounts with two-factor on can never add a provider (`/link-social` disabled). (1.8.0)
+
+### OAuth provider / OIDC
+
+* <Tag kind="major" /> Cross-app access: the OAuth provider can issue (`oauthTokenExchange({ idJag })`) and accept (`oauthIdentityAssertionGrant`) Identity Assertion JWT Authorization Grants, the grant behind MCP's Enterprise-Managed Authorization. Both are off by default. (1.8.0)
+* <Tag kind="breaking" /> `oauthProviderResourceClient(auth)` checks tokens against the provider's records when the provider runs in the same process. Opaque tokens verify without `remoteVerify`, tokens of ended sessions or disabled clients fail, and the result is the RFC 7662 introspection response. (1.8.0)
+* <Tag kind="breaking" /> The resource client and `requireMcpAuth` require `typ: at+jwt` on JWT access tokens, so session JWTs signed with the same keys no longer pass. (1.8.0)
+* <Tag kind="major" /> JWT plugin: signs with ML-DSA-44, ML-DSA-65 or ML-DSA-87 (post-quantum, RFC 9964), with keys published as `AKP` in the JWKS. (1.8.0)
+* <Tag kind="breaking" /> JWT plugin: signs with ML-DSA-65 by default where Web Crypto supports it, and falls back to EdDSA with a warning elsewhere. An existing EdDSA key is kept until it expires. (1.8.0)
+* <Tag kind="breaking" /> `auth.api.verifyJWT` refuses every token when the expected issuer or audience cannot be worked out. Configure `baseURL` or set both `jwt.issuer` and `jwt.audience`. (2.0.0)
+* <Tag kind="breaking" /> `auth.api.verifyJWT` throws when the signing keys cannot be read, instead of returning `{ payload: null }` as if the token were forged. (1.8.0)
+* <Tag kind="minor" /> JWT plugin: `auth.api.signJWT` accepts a `header` (`typ`, `cty`), `signingKeyId` and `signingAlgorithm`. (1.8.0)
+* <Tag kind="minor" /> JWT plugin: signs with ES384, and computes `at_hash` with SHAKE256 for ML-DSA and SHA-384 for 384-bit algorithms. (1.8.0)
+* <Tag kind="minor" /> JWT plugin: new RS256 and PS256 keys use a 3072-bit modulus. (1.8.0)
+* <Tag kind="minor" /> JWT plugin: turning on `rotationInterval` now rotates keys that were created before it, and signing with an explicit key ID stops at the key's expiry. (2.0.0)
+* <Tag kind="minor" /> JWT plugin: older EdDSA and ECDSA keys keep their algorithm when `keyPairConfig.alg` changes, so signing and the JWKS labels stay correct. (1.8.0)
+* <Tag kind="minor" /> JWT plugin: RSA keys stored without an algorithm keep using RS256 when `keyPairConfig.alg` names another algorithm. (2.0.0)
+* <Tag kind="minor" /> JWT plugin: the JWKS no longer gives RSA keys, or keys minted for `keyPairConfigs`, the curve of `keyPairConfig`. (1.8.0)
+* <Tag kind="minor" /> Access tokens can use a different signing algorithm or key from ID tokens through `resourceDefaults: { signingAlgorithm, signingKeyId }`. (1.8.0)
+* <Tag kind="minor" /> Clients can choose their ID token signing algorithm with `id_token_signed_response_alg` (optional `idTokenSignedResponseAlg` column). (1.8.0)
+* <Tag kind="minor" /> The provider accepts ML-DSA client keys for `private_key_jwt` where the runtime verifies them, and skips keys in a client's JWK Set that it cannot use instead of rejecting the client. (1.8.0)
+* <Tag kind="minor" /> DPoP: a rotated refresh token without a valid proof gets `invalid_dpop_proof` and no longer revokes the client's other refresh tokens. Proof keys that carry ML-DSA private material are refused. (1.8.0)
+* <Tag kind="minor" /> Discovery lists `none` in `revocation_endpoint_auth_methods_supported` when public clients can revoke. (1.8.0)
+* <Tag kind="minor" /> An authorization request survives a provider sign-in that is held for a second step (kept in a signed cookie for ten minutes). (1.8.0)
+* <Tag kind="minor" /> A revocation or pushed authorization request that a database hook kept from being stored fails with `server_error` instead of reporting success. (1.8.0)
+* <Tag kind="minor" /> Databases that reject `null` in list columns: CIBA requests and device-code consent no longer fail, and ID tokens omit an empty `amr`. (1.8.0)
+* <Tag kind="minor" /> Other OAuth provider fixes: a realm on the Basic challenge, `invalid_client` for malformed client IDs, `invalid_grant` instead of 500 after a deadlock retry, and `oauthProviderClient` requests without a body no longer fail with 415. (1.8.0)
+* <Tag kind="minor" /> Client ID Metadata Document clients: refreshes write through a guarded single-row update, real database errors are reported instead of being read as a registration race, and the Node transport no longer crashes the process on an immediate connection failure. (1.8.0)
+* <Tag kind="minor" /> Clients linked to more resources than `defaultFindManyLimit` no longer get `invalid_target`, and refreshing such a metadata-document client no longer fails on a duplicate link. (2.0.0)
+* <Tag kind="minor" /> RP-initiated logout follows the client's `post_logout_redirect_uri` in Chromium browsers, does not redirect after a failed `id_token_hint`, and revokes only unrevoked tokens. (2.0.0)
+* <Tag kind="minor" /> `cachedResources` is kept per provider instance, and `shouldRedirect` hooks receive the headers of the session that just signed in. (2.0.0)
+* <Tag kind="minor" /> `mcp()` takes `resourceMetadata` (`resource_name`, documentation, policy and terms URIs) for its protected resource metadata document. (1.8.0)
+* <Tag kind="minor" /> `/device/code` retries a code collision on the Drizzle adapter instead of returning 500. (1.8.0)
+* <Tag kind="ui/ux" /> An authorization request without `redirect_uri` shows "redirect_uri is required" on the error page. (2.0.0)
+* <Tag kind="cosmetic" /> A token refused for its issuer or audience is logged at warn level with the expected and received values. (1.8.0)
+
+### Organization
+
+* <Tag kind="breaking" /> `InvitationStatus` gains `"expired"`: expired invitations are listed as expired and left out of `listUserInvitations`. An exhaustive `switch` over the status needs the new case. (1.8.0)
+* <Tag kind="minor" /> `auth.api.checkMemberPermission({ userId, organizationId, permissions })` checks a member's permissions without a session (server only). (2.0.0)
+* <Tag kind="minor" /> `organization({ confirmSoleOwnerDeletion: true })` holds back deleting an account that is an organization's only owner until the person acknowledges each organization. (1.8.0)
+* <Tag kind="minor" /> An invitation whose email cannot be sent fails with `INVITATION_EMAIL_NOT_SENT` and stores nothing. (1.8.0)
+* <Tag kind="minor" /> Creating an organization runs `afterCreateOrganization` before `afterAddMember` and `afterCreateTeam`. (1.8.0)
+* <Tag kind="minor" /> Dynamic role names that are not a single role are refused with `INVALID_ROLE_NAME`. (1.8.0)
+* <Tag kind="minor" /> Membership and team limits hold under concurrent acceptances and `addMember` calls, and a `membershipLimit` of `0` is honored. (2.0.0)
+* <Tag kind="minor" /> Concurrent requests no longer create duplicate invitations or answer 500 on a taken slug (`ORGANIZATION_ALREADY_EXISTS`). (2.0.0)
+* <Tag kind="minor" /> `getFullOrganization` returns up to `membershipLimit` members as documented. Member lookups are batched in groups of at most 90 ids, which keeps them under Cloudflare D1's limit. (2.0.0)
+
+### Two-factor & passkeys
+
+* <Tag kind="breaking" /> Two-factor holds back every way of signing in by default: email code, magic link, social, SSO, One Tap, SIWE and phone code, not only passwords. `twoFactor({ enforceOn: "credentials" })` keeps the old scope. (1.8.0)
+* <Tag kind="breaking" /> Changes to one account's two-factor happen one at a time (`SECOND_FACTOR_CHANGE_IN_PROGRESS`, 409). This adds the `user.twoFactorClaim` column: run the migration before deploying. (1.8.0)
+* <Tag kind="breaking" /> A TOTP code verifies only once. A reused code fails with `INVALID_CODE`. (2.0.0)
+* <Tag kind="breaking" /> A second-factor code checked from a signed-in session counts toward the lockout when wrong, and renews the session when right. Clients that keep the session token must take the new one. (1.8.0)
+* <Tag kind="major" /> A passkey can be the second factor (`passkey({ secondFactor: true })`, `authClient.passkey.verifySecondFactor()`), and `disableSignIn` keeps keys as a second step only. (1.8.0)
+* <Tag kind="minor" /> `auth.api.verifyTwoFactorCode` checks an authenticator or backup code server-side for native apps and CLIs. It creates no session. (1.8.0)
+* <Tag kind="minor" /> `GET /two-factor/list-methods` tells a signed-in client which second steps its account has set up. (1.8.0)
+* <Tag kind="minor" /> A redirecting sign-in held for two-factor names the available steps (`twoFactorMethods=totp,otp`). (1.8.0)
+* <Tag kind="minor" /> Turning two-factor on or off renews the session instead of replacing it, so OAuth tokens issued in it stay valid. (1.8.0)
+* <Tag kind="minor" /> Two-factor setups: concurrent setups cannot both stand, re-running setup keeps existing backup codes, unfinished authenticator setups are discarded, and finishing a setup returns the updated user and new token. (1.8.0)
+* <Tag kind="minor" /> `twoFactor.userId` is unique (`twoFactor_userId_unique`). Run the migration to add the index. (1.8.0)
+* <Tag kind="minor" /> Admin `updateUser` writes `twoFactorEnabled` under the two-factor claim and refuses to turn it on for an account with no way to take the step. (1.8.0)
+* <Tag kind="minor" /> Provider sign-ins finished through the OAuth proxy are held for the second step. (1.8.0)
+* <Tag kind="minor" /> A trusted-device cookie lets only one sign-in skip the second factor before it is rotated. (2.0.0)
+* <Tag kind="minor" /> Backup codes: verification with `disableSession` consumes the challenge, and a sign-in can be retried after a 409 conflict. (2.0.0)
+* <Tag kind="minor" /> Generating backup codes needs a session that is still active in the server-side store, like the other sensitive routes. (1.8.0)
+* <Tag kind="minor" /> Passkeys: `registration.algorithms` pins the offered algorithms and is validated at start-up. By default ML-DSA-44 is offered first where the runtime can verify it. (1.8.0)
+* <Tag kind="minor" /> Passkeys: `passkeyClient({ ceremony })` runs ceremonies without `navigator.credentials`, for example in React Native. (1.8.0)
+* <Tag kind="minor" /> Passkeys: `androidPasskeyOrigin` and `androidAssetLinks` derive the Android origin and `assetlinks.json` statement from a signing certificate fingerprint. (1.8.0)
+* <Tag kind="minor" /> Passkeys: a passkey used while signed in renews the session, the same way a correct authenticator code does. (1.8.0)
+* <Tag kind="minor" /> Passkeys: deleting or renaming reads the session from the database, and a delete the database refuses answers `PASSKEY_NOT_REMOVED` instead of leaving the passkey marked. (1.8.0)
+* <Tag kind="minor" /> Passkeys: a passkey whose removal the database has not confirmed can no longer sign in or answer a second step. (2.0.0)
+* <Tag kind="minor" /> Passkeys: the plugin moves to `@simplewebauthn/server` 14. Move `@simplewebauthn/browser` to 14 as well. (1.8.0)
+* <Tag kind="ui/ux" /> Passkeys: `hints` tell the browser where to offer a passkey first, for example the device's own reader. (1.8.0)
+* <Tag kind="ui/ux" /> Passkeys: client errors carry `reason: "cancelled"` or `"already-registered"` when the prompt was closed. (1.8.0)
+* <Tag kind="ui/ux" /> Passkeys: `addPasskey({ label })` names a passkey in the app without changing the account name in the password manager. (2.0.0)
+
+### SSO/SAML
+
+* <Tag kind="breaking" /> SAML runs on samlify 2.15: stricter signature checks, logout messages must name an SP `SingleLogoutService` as `Destination`, and IdP certificates must be base64 (optionally PEM-wrapped). (1.8.0)
+* <Tag kind="breaking" /> `sso()` and `validateSAMLTimestamp` throw a `TypeError` unless `clockSkew` is a finite, non-negative number of milliseconds. (2.0.0)
+* <Tag kind="minor" /> SAML checks the bearer confirmation `NotOnOrAfter` and reserves each assertion ID for the whole acceptance window. Configure your IdP to send `NotOnOrAfter`. (2.0.0)
+* <Tag kind="minor" /> A SAML assertion without an `ID` is refused. (2.0.0)
+* <Tag kind="minor" /> The SAML encryption algorithm policy applies to signed responses and runs before decryption. (2.0.0)
+* <Tag kind="minor" /> SAML single logout ends the right sessions per `SessionIndex` and no longer removes other browsers' logout records. (2.0.0)
+* <Tag kind="minor" /> SSO counts a user's providers when it enforces the registration cap, and uses a newer public suffix list (`tldts` 7.6) for domain checks. (1.8.0)
+* <Tag kind="ui/ux" /> Every SSO error returned to an application's client carries a `code` (`{ code, message }`), and the codes are exported as `SSO_ERROR_CODES` and `SAML_ERROR_CODES`. (1.8.0)
+
+### Database adapters
+
+* <Tag kind="breaking" /> The Drizzle adapter requires Drizzle ORM v1 (`1.0.0-rc.6` or later) and its Relations v2 API. The 0.x adapter is gone, and generated schemas export `authRelations` for `drizzle()`. (1.8.0)
+* <Tag kind="breaking" /> The Prisma and MongoDB adapters are removed, together with the CLI's Prisma generator and those `init` choices. (1.8.0)
+* <Tag kind="breaking" /> `drizzleAdapter` refuses `transaction: true` at start-up on Drizzle's SQLite drivers that commit before the adapter's writes run (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo). (2.0.0)
+* <Tag kind="major" /> `buildDrizzleAdapter` from `@entro-auth/drizzle-adapter/build-schema` creates the Drizzle adapter with the auth schema built from your options: no schema file, your own driver. (1.10.0)
+* <Tag kind="major" /> `migrate` and `runMigrations()` work with the Drizzle adapter on PostgreSQL. They apply additions only, in one transaction. (1.10.0)
+* <Tag kind="major" /> New CapyDB adapter (`@entro-auth/capydb`) with optional row-level-security context and scale-to-zero retries, plus `capydbKvStorage` for secondary storage. (1.8.0)
+* <Tag kind="minor" /> `buildDrizzleSchema` builds the auth tables and relations as Drizzle objects at run time, matching what `generate` writes. (1.10.0)
+* <Tag kind="minor" /> Adapters can plan their own migrations through an optional `getMigrations` member. (1.10.0)
+* <Tag kind="minor" /> Drizzle migrations work on tables made by the built-in migrations, `arrays: "json"` stores arrays as `jsonb`, and apps with `drizzle-kit` installed build again. (1.10.1)
+* <Tag kind="minor" /> Drizzle migrations leave row-level security and policies on the auth tables alone. (1.10.3)
+* <Tag kind="minor" /> Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, and a `where` on a prototype-only field name is rejected. (1.8.0)
+* <Tag kind="minor" /> Drizzle adapter: `consumeOne` on PostgreSQL no longer consumes a row that stopped matching while it waited. (2.0.0)
+* <Tag kind="minor" /> Drizzle schema generator: fields without `required` are `NOT NULL`, unique fields get no duplicate index, and foreign keys skip tables with `disableMigration`. `generate` and `init` write the v1 format. (1.8.0)
+* <Tag kind="minor" /> The Drizzle schema check is no longer dropped when a project resolves two copies of core. (1.8.0)
+* <Tag kind="minor" /> `database: { datesAsStrings: true }` shares a client that passes timestamps as strings (such as postgres-js with a pass-through `timestamptz`). (1.8.0)
+* <Tag kind="minor" /> Rows created with `forceAllowId` keep UUIDs of versions 1 to 8. (1.8.0)
+* <Tag kind="minor" /> `adapter.findMany` with `select` omits unselected fields, matching `findOne`. (2.0.0)
+* <Tag kind="minor" /> The SQLite, Bun SQLite, Node SQLite and D1 introspectors follow Kysely 0.29. `getMetadata()` is gone, so use `getTables()`. (1.8.0)
+* <Tag kind="minor" /> `memoryAdapter({})` starts unlisted tables empty instead of refusing them. (1.8.0)
+* <Tag kind="minor" /> `getMigrations()` no longer warns about array fields stored as text on SQLite and MSSQL. (2.0.0)
+* <Tag kind="minor" /> CapyDB: the database adapter and the K/V storage install separately. (1.8.0)
+* <Tag kind="minor" /> CapyDB requires `@capydb/drizzle` 1.11.2+ and `@capydb/kv` 2.1.0+. (1.9.0)
+
+### Plugins (new)
+
+* <Tag kind="major" /> Device Bound Session Credentials (`@entro-auth/dbsc`): sessions are bound to the device that signed in, so a copied cookie stops working on another machine. As of December 2026, Chrome on Windows (145+) and macOS (147+, rolling out gradually) bind sessions; other browsers keep ordinary sessions. Requires a migration. (1.8.0)
+* <Tag kind="major" /> Agent Auth Protocol server plugin (`@entro-auth/agent-auth`): agents register, request capabilities, get approved through device authorization or CIBA, and call capabilities with short-lived signed JWTs. (1.8.0)
+* <Tag kind="major" /> Agent Auth client SDK (`@entro-auth/agent`) and CLI (`@entro-auth/agent-cli`, command `entro-auth-agent`). Providers are found by URL, the client and storages are created with factory functions (`createAgentAuthClient`, `createMemoryStorage`, `createKVStorage`, `createFileStorage`), and the CLI's `ai` command installs them. (1.8.0)
+* <Tag kind="major" /> `waitlist` plugin: invitation-only sign-up with a list of people who asked. The rule applies wherever a user is created, and `signUp: "open"` lets anyone in. (1.8.0)
+* <Tag kind="major" /> `outbox` plugin: records follow-up work under an idempotency key and retries failures with backoff (`enqueueOutboxEvent`, `deliverOutbox`). (1.8.0)
+* <Tag kind="major" /> `accountEvents` plugin: sends a signed Standard Webhooks POST to another service when a session ends or an account is deleted. (1.8.0)
+* <Tag kind="major" /> `additionalEmails` plugin: an account can hold more verified addresses than the one it signs in with (`auth.api.listVerifiedEmails`). (1.8.0)
+* <Tag kind="major" /> OpsisID package (`@entro-auth/opsisid`): sign in with an EU eID through OpsisID and verify a signed-in user's identity, with reviewer decisions from a signed webhook. (1.8.0)
+* <Tag kind="minor" /> `sessionHint` plugin: a script-readable cookie beside the session cookie, so pages skip `/get-session` for visitors who never signed in. (1.8.0)
+* <Tag kind="minor" /> Agent Auth: the plugin no longer removes the device authorization plugin's `/device/code` route (its own is `agentDeviceCode`), and it can be created at module scope on Cloudflare Workers. (1.8.0)
+* <Tag kind="minor" /> A closed waitlist lets `auth.api.findOrCreateUser` provision accounts. (1.8.0)
+* <Tag kind="breaking" /> The `stripe`, `scim`, `electron` and `redis-storage` packages are removed, along with the usage telemetry package, the `telemetry` option and its environment variables. (1.8.0)
+
+### Client & frameworks
+
+* <Tag kind="major" /> `@entro-auth/iris`: handlers that connect the Iris UI blocks (`SignIn`, `SignupForm`, `ResetPassword`, `AccountProfile`, `AccountSecurity`, `OrganizationMembers`, `OrganizationSwitcher`) to an Entro Auth client with no glue code. (1.8.0)
+* <Tag kind="major" /> `@entro-auth/cloudflare`: `perRequest` gives every Worker request its own database connection and auth instance, and the `cloudflare()` plugin rate-limits by `CF-Connecting-IP`. (1.8.0)
+* <Tag kind="major" /> `@entro-auth/tanstack-start`: auth route handlers and a shared session token store for TanStack Start. (1.8.0)
+* <Tag kind="breaking" /> The router, fetch client and crypto utilities ship as `@entro-auth/call`, `@entro-auth/fetch` and `@entro-auth/core/utils/*`. Exports use Entro names (`entroFetch`, `EntroFetchError`, `EntroFetch*`, `EntroCallError`), so apps that imported the previous router or fetch packages directly must switch. (1.8.0)
+* <Tag kind="breaking" /> Route paths follow rou3 1.0: a path with more than one `*`, `**`, `:name+` or `:name*` throws at start-up, and a bare `**` match is in `params["0"]`. (1.8.0)
+* <Tag kind="minor" /> The Node.js adapter sends each `Set-Cookie` header as the `Response` holds it. (1.8.0)
+* <Tag kind="minor" /> The Solid client supports Solid 2 as well as Solid 1. (1.8.0)
+* <Tag kind="minor" /> Fixes for SvelteKit route matching with embedded auth paths, Nuxt `useFetch` with trailing slashes, and the browser client's `navigator.onLine` state after remounting. (2.0.0)
+* <Tag kind="minor" /> An "Invalid URL" fetch error carries the original `TypeError` as `cause`. (1.8.0)
+* <Tag kind="ui/ux" /> Every plugin exports its error codes as `<PLUGIN>_ERROR_CODES` from both server and client entry points, and client plugins carry `$ERROR_CODES`. (1.8.0)
+* <Tag kind="ui/ux" /> All email OTP refusals carry a code, eight of which had only a message before. (1.8.0)
+* <Tag kind="ui/ux" /> The `error` of `authClient.$fetch` is typed with the server's `code` and `message`. (1.8.0)
+* <Tag kind="ui/ux" /> `authClient.getJwt()` keeps the token an app sends to its own API, renews it shortly before expiry, and drops it when the session changes. (1.8.0)
+* <Tag kind="ui/ux" /> Captcha: a hosted Turnstile challenge page for native apps (`GET /captcha/challenge`) and `createTurnstileWidget` for your own pages. (1.8.0)
+* <Tag kind="ui/ux" /> Expo: `getBearerToken()` returns the stored session as a bearer token, and `signIn.social` reports two-factor holds and provider errors. (1.8.0)
+* <Tag kind="ui/ux" /> Iris: the `AccountSecurity` handlers ask "is it you?" in place when the session is not fresh (password, second factor, or an emailed code), and load sessions from `/list-devices`, so no token reaches the page. (1.8.0)
+* <Tag kind="ui/ux" /> Iris: sign-in handlers offer the second step for every sign-in method (`secondFactorFromRedirect`) and take `errorCallbackURL` for refused provider sign-ins. (1.8.0)
+* <Tag kind="ui/ux" /> Iris: passkey-only sign-up (`credential: "passkey"`), account deletion from `AccountSecurity`, `waitlistHandlers` and `openInvitation`, and `formatDevice` for translated session names. (1.8.0)
+
+### CLI & tooling
+
+* <Tag kind="ui/ux" /> The CLI's commands are `entro-auth`, `entro-auth-cli` and `auth`, so it runs with `pnpm dlx`. (1.8.0)
+* <Tag kind="ui/ux" /> `generate` says clearly when it cannot reach the database, writes no file and exits with 1. (1.8.0)
+* <Tag kind="ui/ux" /> Agent skills for Entro Auth (setup, best practices, email and password, social providers, two-factor, organizations, security, moving from Clerk), installable with `npx skills add entro314-labs/entro-auth` or from a Claude Code plugin marketplace. (1.8.0)
+* <Tag kind="minor" /> `init` leaves an existing auth config alone, writes working handlers for the Next.js Pages Router, TanStack Start and SolidStart, and no longer offers an unrelated hosted onboarding page. (1.8.0)
+* <Tag kind="minor" /> `init` writes environment variables only to `.env.local` or `.env` and skips variables already defined. (2.0.0)
+* <Tag kind="minor" /> The CLI installs with the project's own package manager. (1.10.1)
+* <Tag kind="minor" /> `upgrade` and `init` work at the root of a pnpm workspace. (1.10.5)
+* <Tag kind="minor" /> `generate --if-not-exists` writes re-runnable SQL for the built-in Kysely adapter on PostgreSQL. (1.8.0)
+* <Tag kind="minor" /> The CLI formats generated files with oxfmt and no longer installs Prettier. (1.8.0)
+* <Tag kind="minor" /> The CLI loads configs that import `server-only` or `client-only`. (1.8.0)
+* <Tag kind="minor" /> `auth info` redacts more secret shapes: snake_case, kebab-case and uppercase names, plural names, passphrases and nested private keys. (1.8.0)
+* <Tag kind="minor" /> The Agent Auth CLI checks provider configs from `AGENT_AUTH_PROVIDERS`/`AGENT_AUTH_PROVIDERS_FILE` and ignores invalid ones with a warning that names the field. (1.8.0)
+* <Tag kind="minor" /> `getTestInstance` keeps the `fetchOptions` a test passes in `clientOptions`. (1.8.0)
+* <Tag kind="cosmetic" /> The CLI's `mcp` command uses `https://mcp.auth.entro314.com/mcp` and `login` uses `https://demo.auth.entro314.com`. `entro-auth-agent --version` reports the real version. (1.8.0)
+
+### Docs & site
+
+* <Tag kind="ui/ux" /> The site moves to Iris UI with Entro Auth's own type, colors and landing page, built with vinext and served from Cloudflare Workers at auth.entro314.com. (1.8.0)
+* <Tag kind="ui/ux" /> A new landing page, in chapters with animated feature illustrations that respect reduced motion. (1.8.0)
+* <Tag kind="ui/ux" /> The docs site is in English, Greek and Polish (`/el/`, `/pl/`), with a language switcher and a search index, `llms.txt` and Markdown pages for each language. (1.8.0)
+* <Tag kind="ui/ux" /> All 204 docs pages are translated into Greek and Polish. (1.9.0)
+* <Tag kind="ui/ux" /> Upgrade guides for 1.8, 1.9 and 2.0. (2.0.0)
+* <Tag kind="ui/ux" /> A documentation MCP server at `mcp.auth.entro314.com` with `search_docs`, `get_doc` and `list_docs`. (2.0.0)
+* <Tag kind="ui/ux" /> The Ask AI chat is removed from the docs. `llms.txt` and the Markdown copies of each page remain. (1.9.0)
+* <Tag kind="cosmetic" /> A new brand: a quadrant padlock mark, an Unbounded wordmark and a new tagline across the site, favicon and share images. (1.9.0)
+* <Tag kind="cosmetic" /> Facts, commands and examples corrected across the plugin, provider, integration and guide pages. Docs commands use `@latest`. (1.9.0)
+* <Tag kind="cosmetic" /> The docs cover a single release line, credit this repository's contributors, and send security reports and issues to this repository. (1.8.0)
+* <Tag kind="cosmetic" /> The landing page makes plain, checkable claims, and six third-party vendor pages are hidden from navigation. (2.0.0)
+
+### i18n
+
+* <Tag kind="ui/ux" /> The 23 locale packs translate every exported error code of the core and its plugins except Agent Auth, whose errors carry no code (334 messages per language), including two-factor, email OTP, organization, admin, passkey, API key, CIBA, SSO, DBSC and OpsisID codes. The translations are machine-made and not yet reviewed by native speakers. (1.8.0)
+* <Tag kind="ui/ux" /> A Greek (`el`) locale is added to the built-in translations. (1.8.0)
+* <Tag kind="minor" /> `i18nClient({ locale })` sends the page's language with every request, and `currentLocale()` gives mail callbacks the resolved locale. (1.8.0)
+* <Tag kind="minor" /> Locale detection matches an exact tag first, then its language (`fr-CA` uses `fr`), in every strategy. (1.8.0)
+* <Tag kind="minor" /> Refusals given before an endpoint runs (rate limiter, origin check) are translated, and the rate limiter's answer carries `TOO_MANY_REQUESTS`. (1.8.0)
+* <Tag kind="minor" /> A plugin's refusal before the endpoint runs, such as the captcha's `MISSING_RESPONSE`, is translated too. (1.10.3)
+* <Tag kind="minor" /> Errors thrown by before hooks are translated; `alsoOnRefusal` marks an after hook to run for refused requests. (1.8.0)
+* <Tag kind="minor" /> A translated error keeps the rest of its response body. (1.8.0)
+* <Tag kind="cosmetic" /> Clearer Japanese, Korean and Thai wording for the "only owner of an organization" refusal. (1.8.0)
+
+### Performance
+
+* <Tag kind="minor" /> Signing and verifying cookies caches the imported HMAC key (up to 64 secrets), saving one to three key imports per session read. (2.0.0)
+* <Tag kind="minor" /> A Vue SSR render that calls `useSession()` no longer leaks a store listener, so long-running Nuxt servers stop growing. (1.8.0)
+* <Tag kind="minor" /> Concurrent reads of the same request state share one initialization. (2.0.0)

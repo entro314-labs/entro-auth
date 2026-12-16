@@ -18,6 +18,29 @@ const calloutEdges: Record<CalloutType, string> = {
 	none: "border-l-line-strong",
 };
 
+/** The kinds of change a release post tags each line with, and their colours. */
+const changeTagTones = {
+	breaking: "border-red/40 text-red",
+	major: "border-accent/40 text-accent-ink",
+	minor: "border-line-strong text-ink-2",
+	"ui/ux": "border-green/40 text-green",
+	cosmetic: "border-line text-ink-3",
+} as const;
+
+/** A change's kind as a small label at the start of a changelog line. */
+function Tag({ kind }: { kind: keyof typeof changeTagTones }) {
+	return (
+		<span
+			className={cn(
+				"voice mr-1.5 inline-block rounded-sm border px-1.5 py-px align-[1px] text-[11px] leading-[16px] whitespace-nowrap",
+				changeTagTones[kind],
+			)}
+		>
+			{kind}
+		</span>
+	);
+}
+
 const headerLabelTones = {
 	default: "text-record",
 	info: "text-accent-ink",
@@ -77,6 +100,7 @@ export const blogMdxComponents: MDXComponents = {
 		<CodeFrame {...props}>{children}</CodeFrame>
 	),
 	Callout,
+	Tag,
 	Tweet: BlogTweet,
 	TLDR: ({ children }: { children?: ReactNode }) => (
 		<aside className="my-8 rounded-card bg-inset px-5 py-4 text-[15px] leading-body [&>:last-child]:mb-0">
