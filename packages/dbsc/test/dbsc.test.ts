@@ -694,6 +694,48 @@ describe("dbsc", () => {
 	});
 
 	describe("a session renewed in place", () => {
+		it("offers registration to an unbound session when it is renewed", async () => {
+			const { signIn, send, register, getSession, testUser } = await setup();
+			const browser = await createBrowser();
+			// The browser never registers after signing in.
+			expect(readRegistrationChallenge(await signIn(browser))).not.toBeNull();
+			const { session } = await getSession(browser);
+
+			const renewed = await send(browser, "/renew-session", {
+				method: "POST",
+				body: { password: testUser.password },
+			});
+			expect(renewed.status).toBe(200);
+			const challenge = readRegistrationChallenge(renewed);
+			expect(challenge).not.toBeNull();
+
+			expect((await register(browser, challenge!)).status).toBe(200);
+			const bound = await getSession(browser);
+			expect(bound.session.id).toBe(session.id);
+			expect(bound.session.dbscPublicKey).toEqual(expect.any(String));
+		});
+
+		it("lets no offer made before the renewal bind the renewed session", async () => {
+			const { signIn, send, register, getSession, testUser } = await setup();
+			const browser = await createBrowser();
+			const early = readRegistrationChallenge(await signIn(browser))!;
+
+			const renewed = await send(browser, "/renew-session", {
+				method: "POST",
+				body: { password: testUser.password },
+			});
+			expect(readRegistrationChallenge(renewed)).not.toBe(early);
+
+			// Someone holding a copy of the earlier offer cannot use it.
+			const thief = await createBrowser();
+			const stolen = await register(thief, early);
+			expect(stolen.status).toBe(400);
+			expect(await stolen.json()).toMatchObject({
+				code: "INVALID_REGISTRATION",
+			});
+			expect((await getSession(browser)).session.dbscPublicKey).toBeNull();
+		});
+
 		it("keeps the binding when two-factor renews the session", async () => {
 			const { signInAndBind, send, refresh, getSession, auth, testUser } =
 				await setup({

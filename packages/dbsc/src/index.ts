@@ -114,6 +114,12 @@ function authPath(ctx: GenericEndpointContext, path: string) {
 /** Tokens of the sessions created while handling the current request. */
 const createdSessionTokens = defineRequestState<Set<string>>(() => new Set());
 
+/**
+ * New tokens of the sessions renewed while handling the current request.
+ * `internalAdapter.renewSession` is the only session update that sets a token.
+ */
+const renewedSessionTokens = defineRequestState<Set<string>>(() => new Set());
+
 /** What the encrypted `session_identifier` names. */
 interface IdentifiedSession {
 	token: string;
@@ -380,6 +386,15 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 									tokens?.add(session.token);
 								},
 							},
+							update: {
+								async before(session) {
+									if (typeof session.token !== "string") return;
+									const tokens = await renewedSessionTokens
+										.get()
+										.catch(() => null);
+									tokens?.add(session.token);
+								},
+							},
 						},
 					},
 				},
@@ -566,12 +581,17 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						);
 
 						const newSession = ctx.context.newSession?.session;
-						const isSignIn =
+						// A sign-in, or a renewal: the person just proved who they are
+						// with a password or a code. An offer made before a renewal names
+						// the old token and dies with it, so a copy of it, or of the old
+						// cookie, cannot bind the renewed session.
+						const canBind =
 							!!newSession &&
 							newSession.dbscPublicKey == null &&
 							!newSession.impersonatedBy &&
-							(await createdSessionTokens.get()).has(newSession.token);
-						if (isSignIn) {
+							((await createdSessionTokens.get()).has(newSession.token) ||
+								(await renewedSessionTokens.get()).has(newSession.token));
+						if (canBind) {
 							const challenge = await issueChallenge(
 								ctx,
 								registrationIdentifier,

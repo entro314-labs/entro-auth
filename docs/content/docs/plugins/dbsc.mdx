@@ -106,7 +106,7 @@ Chrome only registers keys over HTTPS. Sessions created on a plain `http://local
 
 Every browser sign-in creates a new session, which is offered registration. This includes signing in again to pass a fresh-session check.
 
-Renewing a session keeps its binding. Turning two-factor on or off, `/renew-session`, `/email-otp/renew-session`, and checking a two-factor code for a signed-in session give the session a new token but keep the session and its key, so the browser goes on refreshing the bound cookie it has.
+Renewing a session keeps its binding. Turning two-factor on or off, `/renew-session`, `/email-otp/renew-session`, and checking a two-factor code for a signed-in session give the session a new token but keep the session and its key, so the browser goes on refreshing the bound cookie it has. A renewal of a session that is not bound yet offers the browser registration again, as a sign-in does, since the person just proved who they are. That covers a browser that did not register after signing in, and sessions created before the plugin was added. An offer made before the renewal names the old token and no longer works, so a copy of it cannot bind the renewed session.
 
 Some sign-ins cannot carry the registration offer to the browser directly: social and SSO sign-ins that end in a redirect, and sign-ins that run on your server, such as a server action. For those, Entro Auth sets a short-lived cookie, and the next same-site browser request to Entro Auth makes the offer instead, usually the `/get-session` call the client makes after sign-in. If the browser does not register within 5 minutes, the session stays unbound.
 
