@@ -3,6 +3,7 @@ import Script from "next/script";
 import type { ReactNode } from "react";
 import { LangProvider } from "@/components/i18n-provider";
 import { Providers } from "@/components/providers";
+import { ReleaseBanner } from "@/components/site/release-banner";
 import { getDictionary, pickChrome } from "@/lib/dictionaries";
 import type { Lang } from "@/lib/i18n";
 import { languageInfo } from "@/lib/i18n";
@@ -51,7 +52,10 @@ export function RootDocument({
 			</head>
 			<body>
 				<LangProvider lang={lang} chrome={pickChrome(getDictionary(lang))}>
-					<Providers>{children}</Providers>
+					<Providers>
+						<ReleaseBanner />
+						{children}
+					</Providers>
 				</LangProvider>
 			</body>
 		</html>

@@ -81,6 +81,11 @@ export const pl: Dictionary = {
 		github: "GitHub",
 		getStarted: "Zacznij",
 		themeLabel: "Zmień motyw kolorystyczny",
+		release: {
+			text: "Entro Auth 2.0 jest dostępne: nasze pierwsze duże wydanie.",
+			link: "Co nowego",
+			dismiss: "Zamknij ogłoszenie o wydaniu",
+		},
 	},
 	footer: {
 		tagline: "Uwierzytelnianie dla ludzi i agentów.",

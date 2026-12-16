@@ -81,6 +81,11 @@ export const en = {
 		github: "GitHub",
 		getStarted: "Get started",
 		themeLabel: "Switch the colour theme",
+		release: {
+			text: "Entro Auth 2.0 is out: our first major release.",
+			link: "What's new",
+			dismiss: "Dismiss the release announcement",
+		},
 	},
 	footer: {
 		tagline: "Auth for people and agents.",

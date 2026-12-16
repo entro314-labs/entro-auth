@@ -79,6 +79,11 @@ export const el: Dictionary = {
 		github: "GitHub",
 		getStarted: "Ξεκινήστε",
 		themeLabel: "Αλλαγή χρωματικού θέματος",
+		release: {
+			text: "Το Entro Auth 2.0 κυκλοφόρησε: η πρώτη μας μεγάλη έκδοση.",
+			link: "Τι νέο υπάρχει",
+			dismiss: "Κλείσιμο της ανακοίνωσης έκδοσης",
+		},
 	},
 	footer: {
 		tagline: "Έλεγχος ταυτότητας για ανθρώπους και agents.",
