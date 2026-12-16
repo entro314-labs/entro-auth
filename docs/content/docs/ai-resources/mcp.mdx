@@ -4,7 +4,7 @@ title: MCP
 description: Connect Entro Auth documentation to MCP-capable clients via the remote documentation MCP server.
 ---
 
-Entro Auth hosts a **remote MCP server** that exposes documentation search, examples, and setup help to any MCP-capable client (Cursor, Codex, Claude Code, Open Code, and others).
+Entro Auth hosts a **remote MCP server** for any MCP-capable client (Cursor, Codex, Claude Code, Open Code, and others). It has three read-only tools: `search_docs` searches titles, headings and text and returns the matching sections with links, `get_doc` returns a page as Markdown, and `list_docs` returns the page index. Each takes an optional `language` (`en`, `el`, `pl`) where it applies.
 
 **Endpoint:** `https://mcp.auth.entro314.com/mcp`
 

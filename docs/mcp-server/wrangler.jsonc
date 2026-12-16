@@ -1,0 +1,10 @@
+{
+	// The documentation MCP server (src/index.ts). Deploy: `wrangler deploy` in this folder.
+	"name": "entro-auth-docs-mcp",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"routes": [{ "pattern": "mcp.auth.entro314.com", "custom_domain": true }],
+	"services": [{ "binding": "DOCS", "service": "entro-auth-docs" }],
+	"observability": { "enabled": true }
+}
