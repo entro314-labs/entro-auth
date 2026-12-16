@@ -9,7 +9,9 @@ import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";
 import type { OAuthIdJagIssuanceOptions } from "./id-jag";
 import {
+	getIdJagSigningAlgorithm,
 	ID_JAG_TOKEN_TYPE,
+	isIdJagAlgorithmProvisioned,
 	issueIdJag,
 	validateIdJagIssuanceOptions,
 } from "./id-jag";
@@ -19,6 +21,7 @@ import { resolveIssuanceConfirmation, sameConfirmation } from "./token";
 import type {
 	OAuthActorClaim,
 	OAuthExtensionGrantHandlerInput,
+	OAuthMetadataExtensionInput,
 	OAuthProviderExtension,
 	OAuthTokenResponse,
 	SchemaClient,
@@ -609,10 +612,19 @@ export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 		// draft-ietf-oauth-identity-assertion-authz-grant §7.1
 		...(idJag
 			? {
-					metadata: () => ({
+					metadata: ({ ctx }: OAuthMetadataExtensionInput) => ({
 						identity_chaining_requested_token_types_supported: [
 							ID_JAG_TOKEN_TYPE,
 						],
+						// §7.1: when present, the list must include RS256. An ID-JAG
+						// is signed with one algorithm, so it is published only when
+						// that algorithm is RS256.
+						...(getIdJagSigningAlgorithm(
+							idJag,
+							ctx.context.getPlugin("jwt")?.options,
+						) === "RS256"
+							? { id_jag_signing_alg_values_supported: ["RS256"] }
+							: {}),
 					}),
 				}
 			: {}),
@@ -625,6 +637,13 @@ export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 				if (provider?.options.disableJwtPlugin || !ctx.getPlugin("jwt")) {
 					throw new EntroAuthError(
 						"oauthTokenExchange: idJag requires the jwt plugin, whose keys sign ID-JAGs",
+					);
+				}
+				if (
+					!isIdJagAlgorithmProvisioned(idJag, ctx.getPlugin("jwt")?.options)
+				) {
+					ctx.logger.warn(
+						`oauthTokenExchange: idJag.signingAlgorithm "${idJag.signingAlgorithm}" is neither jwks.keyPairConfig.alg nor listed in jwks.keyPairConfigs, so the jwt plugin does not create its key. Issuing an ID-JAG fails unless a key for it was created with createJwk(); add { alg: "${idJag.signingAlgorithm}" } to jwks.keyPairConfigs.`,
 					);
 				}
 			}

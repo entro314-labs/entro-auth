@@ -2,7 +2,7 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { generateRandomString } from "entro-auth/crypto";
 import { getJwks } from "entro-auth/oauth2";
-import type { JWSAlgorithms } from "entro-auth/plugins";
+import type { JWSAlgorithms, JwtOptions } from "entro-auth/plugins";
 import { signJWT } from "entro-auth/plugins";
 import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
@@ -166,6 +166,35 @@ export function validateIdJagIssuanceOptions(
 	if (!Number.isInteger(expiresIn) || expiresIn <= 0) {
 		throw new EntroAuthError(`${prefix}.expiresIn must be a positive integer`);
 	}
+}
+
+/**
+ * The algorithm ID-JAGs are signed with: `idJag.signingAlgorithm`, else the
+ * JWT plugin's `keyPairConfig.alg`. Undefined means the plugin's runtime
+ * default (ML-DSA-65 or EdDSA), which is never RS256.
+ */
+export function getIdJagSigningAlgorithm(
+	options: OAuthIdJagIssuanceOptions,
+	jwt: JwtOptions | undefined,
+): JWSAlgorithms | undefined {
+	return options.signingAlgorithm ?? jwt?.jwks?.keyPairConfig?.alg;
+}
+
+/**
+ * Whether the JWT plugin provisions a key for `idJag.signingAlgorithm` on
+ * first use. A key for any other algorithm exists only when the app created
+ * it with `createJwk()`, so signing fails on the first request otherwise.
+ */
+export function isIdJagAlgorithmProvisioned(
+	options: OAuthIdJagIssuanceOptions,
+	jwt: JwtOptions | undefined,
+): boolean {
+	const alg = options.signingAlgorithm;
+	if (!alg) return true;
+	return (
+		jwt?.jwks?.keyPairConfig?.alg === alg ||
+		(jwt?.jwks?.keyPairConfigs?.some((config) => config.alg === alg) ?? false)
+	);
 }
 
 function deny(description: string): never {

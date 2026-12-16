@@ -378,6 +378,73 @@ describe("ID-JAG", () => {
 		expect((await redeem(data!.access_token)).error).toBeNull();
 	});
 
+	describe("id_jag_signing_alg_values_supported", () => {
+		/**
+		 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-7.1
+		 */
+		it("lists RS256 when ID-JAGs are signed with it", async () => {
+			const { idp, requestIdJag } = await boot({
+				idpKeys: { keyPairConfigs: [{ alg: "RS256" }] },
+				idJag: { signingAlgorithm: "RS256" },
+			});
+			const metadata = await idp.auth.api.getOAuthServerConfig();
+			expect(metadata).toMatchObject({
+				id_jag_signing_alg_values_supported: ["RS256"],
+			});
+			const { data } = await requestIdJag();
+			expect(decodeProtectedHeader(data!.access_token).alg).toBe("RS256");
+		});
+
+		it("lists RS256 when the JWT plugin's own algorithm is RS256", async () => {
+			const { idp } = await boot({
+				idpKeys: { keyPairConfig: { alg: "RS256" } },
+			});
+			expect(await idp.auth.api.getOAuthServerConfig()).toMatchObject({
+				id_jag_signing_alg_values_supported: ["RS256"],
+			});
+		});
+
+		it("is left out when ID-JAGs are signed with another algorithm", async () => {
+			const { idp, requestIdJag } = await boot();
+			const metadata = await idp.auth.api.getOAuthServerConfig();
+			expect(metadata).not.toHaveProperty(
+				"id_jag_signing_alg_values_supported",
+			);
+			const { data } = await requestIdJag();
+			expect(decodeProtectedHeader(data!.access_token).alg).toBe("ES256");
+		});
+
+		it("warns at start-up when the JWT plugin does not provision the algorithm", async () => {
+			const warn = vi.fn();
+			await getTestInstance({
+				baseURL: idpIssuer,
+				logger: {
+					level: "warn",
+					log: (level, message) => level === "warn" && warn(message),
+				},
+				plugins: [
+					jwt({
+						jwt: { issuer: idpIssuer },
+						jwks: { keyPairConfig: { alg: "ES256" } },
+					}),
+					oauthProvider({
+						loginPage: "/login",
+						consentPage: "/consent",
+					} as OAuthOptions<Scope[]>),
+					oauthTokenExchange({
+						idJag: {
+							audiences: [{ issuer: rasIssuer }],
+							signingAlgorithm: "RS256",
+						},
+					}),
+				],
+			});
+			expect(warn).toHaveBeenCalledWith(
+				expect.stringContaining('idJag.signingAlgorithm "RS256" is neither'),
+			);
+		});
+	});
+
 	it("advertises each side only where it is configured", async () => {
 		const { idp, ras } = await boot();
 		const idpMetadata = await idp.auth.api.getOAuthServerConfig();
