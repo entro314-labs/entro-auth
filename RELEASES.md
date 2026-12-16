@@ -2,6 +2,53 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 2.1.0
+
+### Minor Changes
+
+- 4cde690: A session that is not device-bound yet is offered registration again when it is renewed: turning two-factor on or off, `/renew-session`, `/email-otp/renew-session`, or a two-factor code check for a signed-in session. Before, a session renewed before its browser registered stayed unbound until it ended. This also binds sessions created before the plugin was added, the next time their user steps up. An offer made before the renewal still stops working, so a copy of it cannot bind the renewed session.
+
+  Packages: `dbsc`
+
+- 9ea268b: A client can exchange a refresh token for an ID-JAG, so it gets a new one after its ID token has expired without signing the user in again. Turn it on with `idJag.subjectTokenTypes: ["id_token", "refresh_token"]`; it is off by default. The refresh token passes the refresh grant's checks, a DPoP-bound one needs a proof with its key, it is not rotated, and presenting one that was already rotated revokes the grant as reuse. A pairwise client's ID token can now be exchanged too when it names its session (`sid`), which clients with logout or end session configured receive.
+  
+  `allowIssuance` receives a new `subject` field: `{ type: "id_token", claims }` or `{ type: "refresh_token", grantId, scopes, sessionId }`. `request.idToken` is now optional and deprecated: it is absent for a refresh-token subject. TypeScript flags code that reads `request.idToken.<claim>` without `?.`; read `request.subject.claims` after checking `request.subject.type === "id_token"` instead. Nothing changes at runtime unless you turn refresh tokens on.
+
+  Packages: `oauth-provider`
+
+### Patch Changes
+
+- @entro-auth/agent@2.1.0
+
+  Packages: `agent-cli`
+
+- @entro-auth/fetch@2.1.0
+
+  Packages: `call`, `expo`
+
+- @entro-auth/drizzle-adapter@2.1.0
+
+  Packages: `capydb`
+
+- @entro-auth/core@2.1.0
+  - @entro-auth/drizzle-adapter@2.1.0
+  - entro-auth@2.1.0
+
+  Packages: `cli`
+
+- @entro-auth/call@2.1.0
+  - @entro-auth/core@2.1.0
+  - @entro-auth/drizzle-adapter@2.1.0
+  - @entro-auth/fetch@2.1.0
+  - @entro-auth/kysely-adapter@2.1.0
+  - @entro-auth/memory-adapter@2.1.0
+
+  Packages: `entro-auth`
+
+- dcf245c: Server metadata now lists `id_jag_signing_alg_values_supported: ["RS256"]` when ID-JAGs are signed with RS256, and leaves the field out for any other algorithm, as draft-ietf-oauth-identity-assertion-authz-grant requires the list to include RS256. An `idJag.signingAlgorithm` that neither `jwks.keyPairConfig` nor `jwks.keyPairConfigs` names now logs a warning at start-up instead of failing silently until the first request.
+
+  Packages: `oauth-provider`
+
 ## 2.0.0
 
 ### Major Changes

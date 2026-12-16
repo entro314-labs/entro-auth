@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/agent",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Client SDK for the Agent Auth Protocol: agent identity, registration and capability-based authorization against an Entro Auth server",
   "keywords": [
     "agent",

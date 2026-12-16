@@ -1,5 +1,16 @@
 # better-auth
 
+## 2.1.0
+
+### Patch Changes
+
+- @entro-auth/call@2.1.0
+  - @entro-auth/core@2.1.0
+  - @entro-auth/drizzle-adapter@2.1.0
+  - @entro-auth/fetch@2.1.0
+  - @entro-auth/kysely-adapter@2.1.0
+  - @entro-auth/memory-adapter@2.1.0
+
 ## 2.0.0
 
 ### Major Changes
