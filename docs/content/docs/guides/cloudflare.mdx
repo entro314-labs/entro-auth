@@ -124,11 +124,23 @@ Any driver works the same way: `open` returns the client, `close` ends it. With 
 
 ### What a request costs
 
-A client such as `postgres` connects on its first query, so a request that needs no query opens nothing. A request that does pays for the connection first: a TCP and a TLS handshake and the database login, about seven round trips to your database before the first query, on every such request. Keep the requests every page makes away from the database:
+A client such as `postgres` connects on its first query. A request that queries pays for the connection first: a TCP and a TLS handshake and the database login, about nine round trips to your database. Measured from a Worker in Amsterdam against PostgreSQL in Helsinki, about 28 ms apart, with `postgres` (`max: 1`, `prepare: false`):
+
+| Path                                                                     | Connection and first query | Each further query |
+| ------------------------------------------------------------------------ | -------------------------- | ------------------ |
+| Direct (PgBouncer or PostgreSQL)                                         | 279 ms                     | 28 ms              |
+| [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), caching off | 48 ms                      | 43 ms              |
+| D1                                                                       | 14 ms                      | 14 ms              |
+
+The core endpoints run their queries one after another: a `/get-session` with a valid cookie runs 2, `/sign-in/email` 3, `/sign-up/email` 4 and `/sign-out` 5. On PostgreSQL or MySQL, use Hyperdrive: it saves about 230 ms on every request that queries and adds about 15 ms a query, which no auth endpoint makes back. Turn its query caching off for the auth database, or a session read can answer with a row that sign-out has already deleted.
+
+Only the Drizzle adapter opens nothing for a request that needs no query. The Kysely adapter checks the schema on the first request of each instance (two catalog queries on PostgreSQL), and with `perRequest` every request is a new instance, `/ok` included. Turn the check off with `advanced.database.validateSchema: false` and run [`check schema`](/docs/concepts/cli#schema) when you deploy instead.
+
+Keep the requests every page makes away from the database:
 
 * **`/get-session`.** Turn on [`session.cookieCache`](/docs/concepts/session-management#cookie-cache), so the session is read from a signed cookie for a few minutes at a time.
 * **The [JWT plugin](/docs/plugins/jwt).** By default it adds a `set-auth-jwt` header to every `/get-session` answer, signed with a key it reads from the database, so the cookie cache alone saves nothing. Set `disableSettingJwtHeader: true` unless you read that header.
-* **The rate limit.** A Worker keeps no memory between requests, so use `rateLimit.storage: "database"` (or a [secondary storage](/docs/concepts/database#secondary-storage)). Every counted request then reads and writes the counter. Leave the cheap, frequent paths out with `customRules: { "/get-session": false }`.
+* **The rate limit.** A Worker keeps no memory between requests, so use `rateLimit.storage: "database"` (or a [secondary storage](/docs/concepts/database#secondary-storage)). Every counted request then reads and writes the counter before the endpoint runs, two queries one after another, and a third when a window rolls over. Leave the cheap, frequent paths out with `customRules: { "/get-session": false }`.
 
 ```ts title="auth.ts"
 entroAuth({

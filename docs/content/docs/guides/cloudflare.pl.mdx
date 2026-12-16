@@ -124,11 +124,23 @@ Każdy sterownik działa tak samo: `open` zwraca klienta, `close` go zamyka. Z [
 
 ### Ile kosztuje żądanie \[#what-a-request-costs]
 
-Klient taki jak `postgres` łączy się przy pierwszym zapytaniu, więc żądanie, które nie potrzebuje zapytania, niczego nie otwiera. Żądanie, które go potrzebuje, najpierw płaci za połączenie: handshake TCP i TLS oraz logowanie do bazy danych, czyli około siedmiu dodatkowych żądań (round trip) do bazy danych przed pierwszym zapytaniem, przy każdym takim żądaniu. Trzymaj żądania, które wykonuje każda strona, z dala od bazy danych:
+Klient taki jak `postgres` łączy się przy pierwszym zapytaniu. Żądanie, które wykonuje zapytanie, najpierw płaci za połączenie: handshake TCP i TLS oraz logowanie do bazy danych, czyli około dziewięciu round tripów do bazy danych. Zmierzone z Workera w Amsterdamie do PostgreSQL w Helsinkach, około 28 ms od siebie, z `postgres` (`max: 1`, `prepare: false`):
+
+| Ścieżka                                                                | Połączenie i pierwsze zapytanie | Każde kolejne zapytanie |
+| ---------------------------------------------------------------------- | ------------------------------- | ----------------------- |
+| Bezpośrednio (PgBouncer lub PostgreSQL)                                | 279 ms                          | 28 ms                   |
+| [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), bez cache | 48 ms                           | 43 ms                   |
+| D1                                                                     | 14 ms                           | 14 ms                   |
+
+Podstawowe endpointy wykonują zapytania jedno po drugim: `/get-session` z ważnym ciasteczkiem wykonuje 2, `/sign-in/email` 3, `/sign-up/email` 4, a `/sign-out` 5. Na PostgreSQL lub MySQL używaj Hyperdrive: oszczędza około 230 ms przy każdym żądaniu z zapytaniem i dodaje około 15 ms na zapytanie, czego żaden endpoint uwierzytelniania nie odrabia. Wyłącz w nim cache zapytań dla bazy auth, inaczej odczyt sesji może zwrócić wiersz, który wylogowanie już usunęło.
+
+Tylko adapter Drizzle niczego nie otwiera dla żądania, które nie potrzebuje zapytania. Adapter Kysely sprawdza schemat przy pierwszym żądaniu każdej instancji (dwa zapytania do katalogu w PostgreSQL), a z `perRequest` każde żądanie jest nową instancją, także `/ok`. Wyłącz to sprawdzanie przez `advanced.database.validateSchema: false` i uruchamiaj [`check schema`](/docs/concepts/cli#schema) przy wdrożeniu.
+
+Trzymaj żądania, które wykonuje każda strona, z dala od bazy danych:
 
 * **`/get-session`.** Włącz [`session.cookieCache`](/docs/concepts/session-management#cookie-cache), aby sesja była odczytywana z podpisanego pliku cookie przez kilka minut naraz.
 * **[Wtyczka JWT](/docs/plugins/jwt).** Domyślnie dodaje nagłówek `set-auth-jwt` do każdej odpowiedzi `/get-session`, podpisany kluczem odczytywanym z bazy danych, więc sam cookie cache niczego nie oszczędza. Ustaw `disableSettingJwtHeader: true`, chyba że odczytujesz ten nagłówek.
-* **Limit żądań.** Worker nie przechowuje pamięci między żądaniami, więc użyj `rateLimit.storage: "database"` (lub [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage)). Każde liczone żądanie odczytuje wtedy i zapisuje licznik. Wyłącz z liczenia tanie, częste ścieżki za pomocą `customRules: { "/get-session": false }`.
+* **Limit żądań.** Worker nie przechowuje pamięci między żądaniami, więc użyj `rateLimit.storage: "database"` (lub [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage)). Każde liczone żądanie odczytuje wtedy i zapisuje licznik przed uruchomieniem endpointu, dwa zapytania jedno po drugim, i trzecie, gdy kończy się okno. Wyłącz z liczenia tanie, częste ścieżki za pomocą `customRules: { "/get-session": false }`.
 
 ```ts title="auth.ts"
 entroAuth({
