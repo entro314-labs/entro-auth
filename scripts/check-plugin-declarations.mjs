@@ -26,8 +26,12 @@ async function* declarationFiles(dir) {
 }
 
 const found = [];
-for (const pkg of await readdir(path.join(root, "packages"))) {
-	const dist = path.join(root, "packages", pkg, "dist");
+for (const pkg of await readdir(path.join(root, "packages"), {
+	withFileTypes: true,
+})) {
+	// Files such as macOS's .DS_Store sit beside the package folders.
+	if (!pkg.isDirectory()) continue;
+	const dist = path.join(root, "packages", pkg.name, "dist");
 	try {
 		for await (const file of declarationFiles(dist)) {
 			const lines = (await readFile(file, "utf8")).split("\n");
