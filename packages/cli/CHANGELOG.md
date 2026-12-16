@@ -1,5 +1,69 @@
 # auth
 
+## 2.0.0
+
+### Patch Changes
+
+- ccddbc8: `init` now writes environment variables only to `.env.local` when it exists, or to `.env` otherwise, so template and environment-specific files such as `.env.sample` or `.env.production` no longer receive a generated `ENTRO_AUTH_SECRET`. Variables already defined in `.env` or `.env.local`, including ones declared with `export`, are not added again, an env file that cannot be read stops `init` instead of being skipped, and the next steps name the file the social provider credentials go to.
+- Updated dependencies [bdeaed4]
+- Updated dependencies [1e17dce]
+- Updated dependencies [4cbb4f9]
+- Updated dependencies [582ed60]
+- Updated dependencies [b758948]
+- Updated dependencies [453495d]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [4eff481]
+- Updated dependencies [060ad56]
+- Updated dependencies [fdc7a80]
+- Updated dependencies [229b868]
+- Updated dependencies [1762cc3]
+- Updated dependencies [2976640]
+- Updated dependencies [e24c357]
+- Updated dependencies [d7b0a34]
+- Updated dependencies [3ae34a2]
+- Updated dependencies [a45b968]
+- Updated dependencies [2d6fa00]
+- Updated dependencies [71576d0]
+- Updated dependencies [9ab5fe6]
+- Updated dependencies [45758f2]
+- Updated dependencies [e97398a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [a118d10]
+- Updated dependencies [e831c36]
+- Updated dependencies [ce78fc7]
+- Updated dependencies [59445af]
+- Updated dependencies [2086ab7]
+- Updated dependencies [2d95d50]
+- Updated dependencies [a7cf91d]
+- Updated dependencies [026934a]
+- Updated dependencies [1121070]
+- Updated dependencies [b4b6b8c]
+- Updated dependencies [1b45c56]
+- Updated dependencies [806354c]
+- Updated dependencies [cf67965]
+- Updated dependencies [dd576a9]
+- Updated dependencies [b758948]
+- Updated dependencies [6653cc7]
+- Updated dependencies [6653cc7]
+- Updated dependencies [f1dc9c2]
+- Updated dependencies [5259950]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [a7b78a1]
+- Updated dependencies [8f9f705]
+- Updated dependencies [ac4ba35]
+- Updated dependencies [45b49f8]
+- Updated dependencies [9cb20c1]
+- Updated dependencies [040f00a]
+- Updated dependencies [2f6503b]
+- Updated dependencies [ef255c6]
+- Updated dependencies [3a38c32]
+- Updated dependencies [ceae3de]
+  - entro-auth@2.0.0
+  - @entro-auth/core@2.0.0
+  - @entro-auth/drizzle-adapter@2.0.0
+
 ## 1.10.5
 
 ### Patch Changes

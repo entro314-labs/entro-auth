@@ -1,5 +1,26 @@
 # @entro314labs/entro-auth-capydb
 
+## 2.0.0
+
+### Patch Changes
+
+- Updated dependencies [b758948]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [fdc7a80]
+- Updated dependencies [1762cc3]
+- Updated dependencies [2976640]
+- Updated dependencies [e24c357]
+- Updated dependencies [d7b0a34]
+- Updated dependencies [3ae34a2]
+- Updated dependencies [e97398a]
+- Updated dependencies [cf67965]
+- Updated dependencies [6653cc7]
+- Updated dependencies [5259950]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [2f6503b]
+  - @entro-auth/core@2.0.0
+  - @entro-auth/drizzle-adapter@2.0.0
+
 ## 1.10.5
 
 ### Patch Changes

@@ -1,5 +1,25 @@
 # @better-auth/drizzle-adapter
 
+## 2.0.0
+
+### Patch Changes
+
+- 1762cc3: On PostgreSQL, `consumeOne` no longer deletes and returns a row whose `where` stopped matching while it waited on a concurrent write. It now consumes the next matching row instead, or returns `null`.
+- 2976640: `drizzleAdapter` now refuses `transaction: true` at start-up on Drizzle's synchronous SQLite drivers (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo). Those drivers commit as soon as the transaction callback returns, before the adapter's writes run, so the option never rolled anything back. If you set it on one of them, remove it or set it to `false`; nothing else changes.
+- Updated dependencies [b758948]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [fdc7a80]
+- Updated dependencies [e24c357]
+- Updated dependencies [d7b0a34]
+- Updated dependencies [3ae34a2]
+- Updated dependencies [e97398a]
+- Updated dependencies [cf67965]
+- Updated dependencies [6653cc7]
+- Updated dependencies [5259950]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [2f6503b]
+  - @entro-auth/core@2.0.0
+
 ## 1.10.5
 
 No changes in this release.

@@ -1,5 +1,91 @@
 # @better-auth/sso
 
+## 2.0.0
+
+### Minor Changes
+
+- b475979: `sso()` and `validateSAMLTimestamp` now throw a `TypeError` unless `clockSkew` is a finite number of milliseconds greater than or equal to zero. Omit `clockSkew` for the five-minute default, or set it to `0` for exact timestamp checks.
+
+### Patch Changes
+
+- e97398a: Server-side requests to an OAuth or OpenID provider now stop after 10 seconds by default. Before, they had no limit, so a provider that accepted the connection and never answered held the sign-in open indefinitely. This covers the code exchange, token refresh, client credentials, pushed authorization requests, profile and userinfo requests, signing-key fetches and remote token introspection, for social providers and generic OAuth, and the SSO plugin's OIDC token and userinfo requests.
+  
+  **If your provider can take longer than 10 seconds, sign-ins and refreshes through it will now fail.** Raise the limit with the new `timeout` option, in milliseconds (`0` for no limit), on that social provider or generic OAuth provider:
+  
+  ```ts
+  socialProviders: {
+    microsoft: { clientId, clientSecret, timeout: 30_000 },
+  }
+  ```
+  
+  `timeout` applies to the code exchange, token refresh, client credentials, pushed authorization requests and profile requests, and to the token checks Facebook and LINE make. Signing-key fetches always use 10 seconds.
+- 160b2f7: A SAML assertion without an `ID` is now refused with `invalid_saml_response` ("SAML assertion is missing an ID") instead of being accepted without replay protection. The SAML library already refuses such responses in the supported version; the plugin no longer relies on it.
+- b475979: SAML sign-in now checks the bearer confirmation deadline (`NotOnOrAfter` on the `SubjectConfirmationData` whose `Recipient` matches) and keeps each used assertion ID reserved for the whole window in which the assertion could be accepted. Configure your IdP to send `NotOnOrAfter` on that element, even when `requireTimestamps` is off.
+- 3099cd9: The SAML encryption algorithm policy (`onDeprecated`, `allowedKeyEncryptionAlgorithms`, `allowedDataEncryptionAlgorithms`) now applies to signed responses, and runs before decryption. It checked the content samlify returned after parsing, which for a signed response no longer holds the encrypted assertion, so the policy was skipped. Every encryption method of every encrypted assertion is checked, whatever its namespace prefix, and a malformed response is refused with `SAML_INVALID_XML`.
+- d83c8c1: Signing out of one SAML session no longer removes the logout records of other browsers signed in with the same `NameID`, so the IdP's later logout still ends them. Local sign-out completes even if that cleanup fails, and SP-initiated logout sends the browser's own `SessionIndex`.
+  
+  An IdP logout request with a `SessionIndex` ends the matching sessions, including an older browser's, and the only stored session when it has no index. An explicitly empty index ends none. Without a `SessionIndex`, the most recent stored session ends, together with the current browser's session when it belongs to the same provider and `NameID`; with `saml.wantLogoutRequestSigned`, every stored session for that provider and `NameID` ends. A session that fails to end keeps its records, so a repeated request can end it.
+- Updated dependencies [bdeaed4]
+- Updated dependencies [1e17dce]
+- Updated dependencies [7fa80a2]
+- Updated dependencies [1255749]
+- Updated dependencies [ef59598]
+- Updated dependencies [4cbb4f9]
+- Updated dependencies [582ed60]
+- Updated dependencies [b758948]
+- Updated dependencies [453495d]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [4eff481]
+- Updated dependencies [060ad56]
+- Updated dependencies [fdc7a80]
+- Updated dependencies [229b868]
+- Updated dependencies [e24c357]
+- Updated dependencies [d7b0a34]
+- Updated dependencies [3ae34a2]
+- Updated dependencies [a45b968]
+- Updated dependencies [2d6fa00]
+- Updated dependencies [71576d0]
+- Updated dependencies [9ab5fe6]
+- Updated dependencies [45758f2]
+- Updated dependencies [e97398a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [bd6794a]
+- Updated dependencies [a118d10]
+- Updated dependencies [e831c36]
+- Updated dependencies [ce78fc7]
+- Updated dependencies [59445af]
+- Updated dependencies [2086ab7]
+- Updated dependencies [2d95d50]
+- Updated dependencies [a7cf91d]
+- Updated dependencies [026934a]
+- Updated dependencies [1121070]
+- Updated dependencies [b4b6b8c]
+- Updated dependencies [1b45c56]
+- Updated dependencies [806354c]
+- Updated dependencies [cf67965]
+- Updated dependencies [dd576a9]
+- Updated dependencies [b758948]
+- Updated dependencies [6653cc7]
+- Updated dependencies [6653cc7]
+- Updated dependencies [f1dc9c2]
+- Updated dependencies [5259950]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [a7b78a1]
+- Updated dependencies [8f9f705]
+- Updated dependencies [ac4ba35]
+- Updated dependencies [45b49f8]
+- Updated dependencies [9cb20c1]
+- Updated dependencies [040f00a]
+- Updated dependencies [2f6503b]
+- Updated dependencies [ef255c6]
+- Updated dependencies [3a38c32]
+- Updated dependencies [ceae3de]
+  - entro-auth@2.0.0
+  - @entro-auth/call@2.0.0
+  - @entro-auth/core@2.0.0
+  - @entro-auth/fetch@2.0.0
+
 ## 1.10.5
 
 No changes in this release.

@@ -1,5 +1,74 @@
 # @better-auth/core
 
+## 2.0.0
+
+### Major Changes
+
+- 2f6503b: Request bodies, queries and response data that no schema describes are now typed `unknown` instead of `any`, so TypeScript makes you check them before you read a field.
+  
+  What changed:
+  
+  * `ctx.body` of an endpoint or middleware without a `body` schema is `unknown`, and `ctx.query` without a `query` schema is `Record<string, unknown> | undefined`. This covers the `ctx` of every `createAuthMiddleware` handler, so `hooks.before` and `hooks.after` in your config and in plugins. `ctx.returned` is `unknown`, and `MiddlewareResponse` allows `Record<string, unknown>`.
+  * In `@entro-auth/fetch`, `EntroFetchOption` defaults `Body` and `Res` to `unknown` and `Query` and `Params` to `object`. `SuccessContext` and `FetchHooks` default to `unknown`, so `context.data` in an `onSuccess` hook is `unknown` unless the call declares its response type (`$fetch<User>(...)`). The `fetchOptions` of `createAuthClient` and its methods are typed as before. `EntroFetchError.error` is `unknown`. A `createSchema` route without an `input` schema takes a body of type `unknown`.
+  * `parseStandardSchema` accepts an input of any type.
+  * `@entro-auth/core/utils/is-record` exports `isRecord(value)`, which narrows an `unknown` to `Record<string, unknown>` (not `null`, not an array).
+  
+  What to change: narrow the value before you read it, with a schema, `isRecord` or a `typeof` check. Endpoints with a `body` or `query` schema, and calls with a declared response type, are typed as before.
+  
+  ```ts
+  // Before
+  before: createAuthMiddleware(async (ctx) => {
+  	if (!ctx.body?.email.endsWith("@example.com")) {
+  		throw new APIError("BAD_REQUEST");
+  	}
+  });
+  
+  // After
+  before: createAuthMiddleware(async (ctx) => {
+  	const email = isRecord(ctx.body) ? ctx.body.email : undefined;
+  	if (typeof email !== "string" || !email.endsWith("@example.com")) {
+  		throw new APIError("BAD_REQUEST");
+  	}
+  });
+  ```
+  
+  `requireResourceOwnership` and `requireOrgRole` now treat a resource or organization id that is neither a string nor a number as missing, and answer `400 BAD_REQUEST`.
+  
+  A middleware or endpoint context passed whole to another endpoint without a `body` schema no longer type-checks, because that endpoint takes no body: pass `{ ...ctx, body: undefined }`. See the 2.0 upgrade guide for the fetch hooks and `EntroFetchError`.
+
+### Minor Changes
+
+- e97398a: Server-side requests to an OAuth or OpenID provider now stop after 10 seconds by default. Before, they had no limit, so a provider that accepted the connection and never answered held the sign-in open indefinitely. This covers the code exchange, token refresh, client credentials, pushed authorization requests, profile and userinfo requests, signing-key fetches and remote token introspection, for social providers and generic OAuth, and the SSO plugin's OIDC token and userinfo requests.
+  
+  **If your provider can take longer than 10 seconds, sign-ins and refreshes through it will now fail.** Raise the limit with the new `timeout` option, in milliseconds (`0` for no limit), on that social provider or generic OAuth provider:
+  
+  ```ts
+  socialProviders: {
+    microsoft: { clientId, clientSecret, timeout: 30_000 },
+  }
+  ```
+  
+  `timeout` applies to the code exchange, token refresh, client credentials, pushed authorization requests and profile requests, and to the token checks Facebook and LINE make. Signing-key fetches always use 10 seconds.
+- cf67965: `advanced.useSecureCookies` now also takes `"auto"` or a function `(request) => boolean`, which decide `Secure` and the `__Secure-` prefix for each request instead of once from `baseURL`. An instance reachable over `https` and a plain `http` address at the same time (a LAN or VPN address beside a TLS proxy) used to set `__Secure-` cookies on `http`, which browsers refuse, so sign-in never stuck there. It applies to the HTTP handler and to `auth.api` calls that pass `request` or `headers`; unset or a boolean behaves as before.
+
+### Patch Changes
+
+- b758948: The runtime mode is read the same way in bundled and server environments: `NODE_ENV` comes from a bundler's replacement, Node.js, Deno, Bun, or the Worker's bindings, in that order. Test mode now requires `NODE_ENV=test`; a `TEST` variable no longer turns it on. The `env` helper returns only string values.
+- 2ebbd8c: Leave the mapped Cloudflare user `name` empty instead of falling back to `profile.email` when both `first_name` and `last_name` are absent. Existing rows are unchanged on regular sign-in unless `overrideUserInfoOnSignIn` is enabled, and account linking can also update them when `account.accountLinking.updateUserInfoOnLink` is enabled.
+- fdc7a80: Concurrent reads of the same request state now share one initialization, and a value set while initialization is pending remains available to later reads.
+- e24c357: `adapter.findMany` with `select` now omits unselected fields from returned rows and skips running field and adapter output transforms on them, matching `findOne`. Adapters that remap output keys (such as `_id` to `id`) keep selected fields matched by their output name.
+- d7b0a34: An ID token with more than one audience is now accepted only when its `azp` (authorized party) claim names one of the configured client IDs, as OpenID Connect Core requires. Before, a token issued to another client that also listed this one as an audience could sign a user in.
+- 3ae34a2: Remote key sets used to verify JWTs are now bounded: a key set larger than 64 KiB is refused, whether its declared length or the body as it streams is over, and the cache of key sets fetched by URL keeps the 100 most recently used URLs instead of growing without limit. Real key sets are a few KiB, so verification is unchanged for them.
+- 6653cc7: Email OTP and magic link sign-in for unverified users, SIWE nonces, and the SAML and DPoP replay checks no longer fail on MySQL or SQL Server tables whose `id` column is `varchar(36)`, as the CLI generates them. A single-use marker whose full id the column rejects as too long is stored under its first 36 characters instead.
+- 5259950: The Roblox social provider now forwards `codeVerifier` during authorization URL creation and token exchange to support PKCE.
+- 2ebbd8c: Forward PKCE `codeVerifier` for Discord, Linear, and Twitch OAuth flows, and omit `code_verifier` from Zoom token requests when `pkce` is disabled.
+- Updated dependencies [7fa80a2]
+- Updated dependencies [1255749]
+- Updated dependencies [ef59598]
+- Updated dependencies [2f6503b]
+  - @entro-auth/call@2.0.0
+  - @entro-auth/fetch@2.0.0
+
 ## 1.10.5
 
 No changes in this release.

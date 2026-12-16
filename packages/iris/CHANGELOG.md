@@ -1,5 +1,9 @@
 # @entro314labs/entro-auth-iris
 
+## 2.0.0
+
+No changes in this release.
+
 ## 1.10.5
 
 No changes in this release.

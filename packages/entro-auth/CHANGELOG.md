@@ -1,5 +1,130 @@
 # better-auth
 
+## 2.0.0
+
+### Major Changes
+
+- 2f6503b: Request bodies, queries and response data that no schema describes are now typed `unknown` instead of `any`, so TypeScript makes you check them before you read a field.
+  
+  What changed:
+  
+  * `ctx.body` of an endpoint or middleware without a `body` schema is `unknown`, and `ctx.query` without a `query` schema is `Record<string, unknown> | undefined`. This covers the `ctx` of every `createAuthMiddleware` handler, so `hooks.before` and `hooks.after` in your config and in plugins. `ctx.returned` is `unknown`, and `MiddlewareResponse` allows `Record<string, unknown>`.
+  * In `@entro-auth/fetch`, `EntroFetchOption` defaults `Body` and `Res` to `unknown` and `Query` and `Params` to `object`. `SuccessContext` and `FetchHooks` default to `unknown`, so `context.data` in an `onSuccess` hook is `unknown` unless the call declares its response type (`$fetch<User>(...)`). The `fetchOptions` of `createAuthClient` and its methods are typed as before. `EntroFetchError.error` is `unknown`. A `createSchema` route without an `input` schema takes a body of type `unknown`.
+  * `parseStandardSchema` accepts an input of any type.
+  * `@entro-auth/core/utils/is-record` exports `isRecord(value)`, which narrows an `unknown` to `Record<string, unknown>` (not `null`, not an array).
+  
+  What to change: narrow the value before you read it, with a schema, `isRecord` or a `typeof` check. Endpoints with a `body` or `query` schema, and calls with a declared response type, are typed as before.
+  
+  ```ts
+  // Before
+  before: createAuthMiddleware(async (ctx) => {
+  	if (!ctx.body?.email.endsWith("@example.com")) {
+  		throw new APIError("BAD_REQUEST");
+  	}
+  });
+  
+  // After
+  before: createAuthMiddleware(async (ctx) => {
+  	const email = isRecord(ctx.body) ? ctx.body.email : undefined;
+  	if (typeof email !== "string" || !email.endsWith("@example.com")) {
+  		throw new APIError("BAD_REQUEST");
+  	}
+  });
+  ```
+  
+  `requireResourceOwnership` and `requireOrgRole` now treat a resource or organization id that is neither a string nor a number as missing, and answer `400 BAD_REQUEST`.
+  
+  A middleware or endpoint context passed whole to another endpoint without a `body` schema no longer type-checks, because that endpoint takes no body: pass `{ ...ctx, body: undefined }`. See the 2.0 upgrade guide for the fetch hooks and `EntroFetchError`.
+
+### Minor Changes
+
+- 1e17dce: `auth.api.*({ asResponse: true })` now answers an `APIError` thrown by a before hook with a `Response`, carrying its status, body and any cookie the hook set, as it already did for an error the endpoint throws. It used to reject. Calls without `asResponse` still throw, and requests through `auth.handler` still reach `onAPIError`.
+  
+  If you wrapped `asResponse: true` calls in `try`/`catch` for hook refusals, check the response's status instead.
+- 582ed60: The organization plugin has a new server-only `auth.api.checkMemberPermission({ userId, organizationId, permissions })` that checks a member's permissions without their session, for example for an API key or a background job. It includes dynamic roles, returns `success: false` for a user who isn't a member, and has no HTTP route. It answers for whichever `userId` it is given, so pass one from data you trust.
+- 9ab5fe6: `auth.api.verifyJWT` now refuses every token (`{ payload: null }`, with a warning) when the expected issuer or audience cannot be worked out, instead of verifying without those checks. Configure `baseURL`, or set both `jwt.issuer` and `jwt.audience` in the JWT plugin. With a dynamic `baseURL`, pass `headers: request.headers` or `request` to direct calls, or configure `baseURL.fallback`. Signing is unchanged.
+- e97398a: Server-side requests to an OAuth or OpenID provider now stop after 10 seconds by default. Before, they had no limit, so a provider that accepted the connection and never answered held the sign-in open indefinitely. This covers the code exchange, token refresh, client credentials, pushed authorization requests, profile and userinfo requests, signing-key fetches and remote token introspection, for social providers and generic OAuth, and the SSO plugin's OIDC token and userinfo requests.
+  
+  **If your provider can take longer than 10 seconds, sign-ins and refreshes through it will now fail.** Raise the limit with the new `timeout` option, in milliseconds (`0` for no limit), on that social provider or generic OAuth provider:
+  
+  ```ts
+  socialProviders: {
+    microsoft: { clientId, clientSecret, timeout: 30_000 },
+  }
+  ```
+  
+  `timeout` applies to the code exchange, token refresh, client credentials, pushed authorization requests and profile requests, and to the token checks Facebook and LINE make. Signing-key fetches always use 10 seconds.
+- cf67965: `advanced.useSecureCookies` now also takes `"auto"` or a function `(request) => boolean`, which decide `Secure` and the `__Secure-` prefix for each request instead of once from `baseURL`. An instance reachable over `https` and a plain `http` address at the same time (a LAN or VPN address beside a TLS proxy) used to set `__Secure-` cookies on `http`, which browsers refuse, so sign-in never stuck there. It applies to the HTTP handler and to `auth.api` calls that pass `request` or `headers`; unset or a boolean behaves as before.
+- dd576a9: Entro Auth now refuses to start in production (`NODE_ENV=production`) when `ENTRO_AUTH_SECRET`, or the current key in `secrets`, is shorter than 32 characters. It used to log a warning only. Outside production it still warns. Older `secrets` keys are not refused, so data they encrypted stays readable.
+  
+  **Check before upgrading:** if your production secret is shorter than 32 characters, generate a new one (`npx @entro-auth/cli secret` or `openssl rand -base64 32`) and add it as the current key in `secrets`, keeping the old one as an older version so existing sessions and encrypted data still work.
+
+### Patch Changes
+
+- bdeaed4: A throwing plugin hook, a failing rate-limit storage, or a database schema mismatch no longer ends a plain Node server. Such errors now go through `onAPIError` and answer with an error response instead of rejecting `auth.handler`: an `APIError` keeps its status and JSON body, anything else returns an empty 500. With `onAPIError.throw: true` the handler still rejects. Unexpected errors are also reported once, through `onAPIError.onError` when it is set and through the logger otherwise, instead of a second time with `console.error`; with `logger.disabled: true` and no `onAPIError.onError` they are not printed at all.
+- 4cbb4f9: CAPTCHA now protects configured endpoints under the resolved auth base path, including custom paths in `baseURL` or `ENTRO_AUTH_URL`. Existing endpoint paths and wildcard patterns that include the mount path continue to work.
+- 453495d: The browser client now reads `navigator.onLine` again when it mounts after every client unmounted, so connectivity changes made while nothing was mounted are no longer missed. Before, a client remounted after going offline could keep refetching the session as if online, and a client remounted after coming back online could skip refetches. Mounting does not trigger a session fetch, and runtimes without `navigator.onLine` keep the last known state.
+- 4eff481: The compact cookie cache is now read only when its text is exactly what the server signed.
+- 060ad56: Cookie cache payloads for `rememberMe: false` sessions now expire after `session.cookieCache.maxAge`, like remembered sessions, instead of a fixed 60 seconds (`compact`) or 5 minutes (`jwt` and `jwe`).
+- 229b868: `/device/approve` and `/device/deny` now have the same rate limit as `/device`: each allows 5 requests per IP address over the device code lifetime, so a signed-in attacker can no longer try user codes against them without limit.
+- a45b968: JWT signing with an explicit key ID now stops at the key's expiration instant, matching the JWKS endpoint when the grace period is zero.
+- 2d6fa00: RSA keys saved before the JWT plugin stored each key's algorithm now keep signing and verifying with RS256 when `keyPairConfig.alg` is set to a non-RSA algorithm, instead of being published under that algorithm and failing.
+- 71576d0: Enabling `rotationInterval` on a deployment that already has a signing key for an algorithm the plugin can create now rotates that key at the next signature once it is older than the interval, keeping the retired key published for the grace period. Previously, keys created without an expiry were reused indefinitely. With a custom `adapter`, keys without an expiry are not retired. If an OAuth resource pins the old key with `signingKeyId`, pin it to the new key after rotation.
+- 45758f2: Fix magic-link verification URL construction when `basePath` is `"/"` or includes trailing slashes.
+- bd6794a: Run `getAccountFields` when a sign-in or account link goes through `oAuthProxy`. Before, the proxied flow skipped it, so its fields were not stored on the account and its rejections did not stop the sign-in.
+- bd6794a: Keep the user fields from `mapProfileToUser` when a sign-in or account link goes through `oAuthProxy`. Before, the preview server dropped them, so optional fields stayed empty, defaulted fields got their default, and required fields made the sign-up fail. Upgrade preview deployments together with production, because an older preview can fail the sign-up when a mapped string field looks like a date.
+- bd6794a: Apply `overrideUserInfoOnSignIn` when a returning user signs in through `oAuthProxy`. Before, the proxied sign-in left the stored user unchanged.
+- a118d10: Use the resolved preview auth mount path for OAuth proxy completion callbacks when the preview server uses an embedded path, environment URL, root mount, or trailing slash.
+- e831c36: A social sign-in with `requireEmailVerification` now gets a session on the sign-in where the provider first reports an existing user's email as verified. That sign-in used to fail with `email_not_verified`, even though it marked the email verified, and only the next sign-in worked.
+- ce78fc7: The OpenAPI document from the `openAPI()` plugin now describes enum fields (`type: ["free", "pro"]`) under `components.schemas` as `{ "type": "string", "enum": [...] }`. They were written with the list of values as their `type`, which is not valid OpenAPI.
+- 59445af: The OpenAPI document from the `openAPI()` plugin now describes `json` fields under `components.schemas` with an empty schema, which accepts any JSON value. They were written as `"type": "json"`, which is not an OpenAPI type, so schema validators and client generators refused the document.
+- 2086ab7: Accepting an invitation checks the membership limit again after creating the member, so two acceptances can no longer both take the last place. A refused acceptance removes only the membership and the team memberships it added, and returns the invitation to pending. A `membershipLimit` of `0` is now honoured by acceptance and `addMember` instead of falling back to 100, an invitation is refused for someone who is already a member, and an invitation that lists the same team twice still selects that team.
+- 2d95d50: When you pass a `teamId` to `addMember`, Entro Auth checks the team limit before creating the organization membership. If you use a `maximumMembersPerTeam` callback, Entro Auth rechecks membership and organization capacity after it returns.
+  
+  If the team fills between the initial check and final admission, Entro Auth still rolls back the new membership.
+- a7cf91d: Two `/organization/invite-member` requests for the same address and organization at the same moment no longer both create a pending invitation and send two emails. The request that stored its invitation second removes it and answers `USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION` before any email is sent.
+- 026934a: `/organization/create` now answers 400 `ORGANIZATION_ALREADY_EXISTS` when a concurrent request takes the same slug between the slug check and the insert. It used to answer 500 with the database's unique constraint error.
+- 1121070: `getFullOrganization` without `membersLimit` now returns up to `membershipLimit` members (100 by default), as documented. It used to stop at the database adapter's page size, so raising `membershipLimit` did not show more members. A `membersLimit` above `membershipLimit` no longer fails with "User not found for member", and `membersLimit: 0` returns no members. An app that raised `advanced.database.defaultFindManyLimit` above 100 without setting `membershipLimit` now gets 100 members here, not the page size; set `membershipLimit` or pass `membersLimit` for more.
+- b4b6b8c: `listMembers` and `getFullOrganization` now read members' users in lookups of at most 90 ids. With more than about 100 members, `listMembers` sent every id in one query, which goes over Cloudflare D1's limit of 100 bound parameters.
+- 1b45c56: With `resendStrategy: "reuse"`, an email OTP resend no longer repeats a code that another send replaced before the resend could extend its expiry. It sends a new code instead.
+- 806354c: A passkey whose removal the database has not confirmed (on a database without transactions, or when the commit's outcome is unknown) can no longer sign in or answer a second step. It used to keep working until a retried removal went through. Retrying the removal still clears it.
+- b758948: The built-in default secret is now refused in production wherever it appears: as `secret` when a `secrets` list is set, as a version in `secrets` or `ENTRO_AUTH_SECRETS`, and when the process also sets `TEST`. Before, those cases started with a secret anyone can read in the source.
+- 6653cc7: Email OTP and magic link sign-in for unverified users, SIWE nonces, and the SAML and DPoP replay checks no longer fail on MySQL or SQL Server tables whose `id` column is `varchar(36)`, as the CLI generates them. A single-use marker whose full id the column rejects as too long is stored under its first 36 characters instead.
+- 6653cc7: Verifying a magic link or email OTP no longer fails with a server error when another verification for the same unverified user finishes at the same moment. A single-use marker that its holder has already released is taken over instead of reported as a failure, and when an insert fails for another reason, the original database error is reported.
+- f1dc9c2: Password reset links issued before the password was reset or changed now answer `INVALID_TOKEN` instead of setting a new password. A link now records a keyed digest of the password it replaces. Upgrade servers that share verification storage together: a server on an older version cannot read links issued by this one.
+- a7b78a1: `getMigrations()` no longer warns that `string[]` and `number[]` fields have a different type in the database on SQLite and MSSQL, where Entro Auth stores these arrays in text columns.
+- 8f9f705: Fix SvelteKit auth route matching when `baseURL` includes an embedded auth path, ends in a slash, or comes from environment variables, while preserving app routing when `basePath` is empty and matching dynamic fallback mounts.
+- ac4ba35: Verifying a two-factor backup code with `disableSession: true` during sign-in now consumes the two-factor challenge and clears its cookie instead of leaving the challenge open to OTP reuse. Previously, the backup code was removed while the challenge record and cookie remained active.
+- 45b49f8: A two-factor sign-in can now be retried after backup-code verification returns 409 because another request changed the user's backup codes at the same time. Before, the retry failed with `INVALID_TWO_FACTOR_COOKIE` and the user had to sign in with their password again. The same now applies when saving the remaining backup codes throws, for example from a custom `storeBackupCodes.encrypt`.
+- 9cb20c1: A TOTP code now verifies only once. Before, a code accepted by `verifyTOTP` or `verifyTwoFactorCode` was accepted again within its time window, on the step-up path and on a new sign-in challenge. A reused code now fails with `INVALID_CODE`, so apps that verified the same code twice must keep the first result or ask for the next code. Two requests sent with the same code at the same moment can both succeed when `advanced.database.generateId` is `"serial"`, `false`, or a function.
+- 040f00a: A trusted-device cookie now lets only one sign-in skip the second factor before it is rotated. Before, several sign-ins sent at the same moment with the same cookie could all skip the challenge and each receive a new trusted-device cookie.
+- ef255c6: With secondary storage and `verification.storeInDatabase`, updating a verification value no longer overwrites a value another request stored meanwhile, so lookups no longer return a replaced code.
+- 3a38c32: Fixed a deadlock in email and phone number OTP password resets on single-connection databases such as SQLite.
+- ceae3de: Fix the session endpoint URL passed to Nuxt's `useFetch` when the Vue client's configured `baseURL` or `basePath` ends in a trailing slash.
+- Updated dependencies [7fa80a2]
+- Updated dependencies [1255749]
+- Updated dependencies [ef59598]
+- Updated dependencies [b758948]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [fdc7a80]
+- Updated dependencies [1762cc3]
+- Updated dependencies [2976640]
+- Updated dependencies [e24c357]
+- Updated dependencies [d7b0a34]
+- Updated dependencies [3ae34a2]
+- Updated dependencies [e97398a]
+- Updated dependencies [cf67965]
+- Updated dependencies [6653cc7]
+- Updated dependencies [5259950]
+- Updated dependencies [2ebbd8c]
+- Updated dependencies [2f6503b]
+  - @entro-auth/call@2.0.0
+  - @entro-auth/core@2.0.0
+  - @entro-auth/drizzle-adapter@2.0.0
+  - @entro-auth/fetch@2.0.0
+  - @entro-auth/kysely-adapter@2.0.0
+  - @entro-auth/memory-adapter@2.0.0
+
 ## 1.10.5
 
 ### Patch Changes
