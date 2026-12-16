@@ -1,10 +1,10 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { generateRandomString } from "entro-auth/crypto";
-import { getJwks } from "entro-auth/oauth2";
+import { getConfirmationJkt, getJwks } from "entro-auth/oauth2";
 import type { JWSAlgorithms, JwtOptions } from "entro-auth/plugins";
 import { signJWT } from "entro-auth/plugins";
-import type { User } from "entro-auth/types";
+import type { Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import {
 	createLocalJWKSet,
@@ -13,6 +13,12 @@ import {
 	jwtVerify,
 } from "jose";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
+import {
+	invalidateRefreshFamily,
+	isWithinRefreshTokenReuseInterval,
+	sameConfirmation,
+} from "./token";
+import { findRefreshToken } from "./token-lookup";
 import type {
 	OAuthExtensionGrantHandlerInput,
 	OAuthTokenResponse,
@@ -24,7 +30,10 @@ import {
 	findActiveSessionId,
 	getJwksSource,
 	getJwtPlugin,
+	normalizeTimestampValue,
 	parseScopes,
+	resolveRefreshTokenSession,
+	resolveSubjectIdentifier,
 	tokenError,
 } from "./utils";
 
@@ -52,6 +61,38 @@ export const JWT_BEARER_GRANT_TYPE =
 
 /** RFC 8693 §3 token type identifier for an OpenID Connect ID token. */
 export const ID_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:id_token";
+
+/** RFC 8693 §3 token type identifier for an OAuth refresh token. */
+export const REFRESH_TOKEN_TYPE =
+	"urn:ietf:params:oauth:token-type:refresh_token";
+
+/** The kinds of subject token an ID-JAG request may present. */
+export type OAuthIdJagSubjectTokenType = "id_token" | "refresh_token";
+
+const SUBJECT_TOKEN_TYPES: Record<OAuthIdJagSubjectTokenType, string> = {
+	id_token: ID_TOKEN_TYPE,
+	refresh_token: REFRESH_TOKEN_TYPE,
+};
+
+/** The subject token of an ID-JAG request, after every built-in check. */
+export type OAuthIdJagSubject =
+	| {
+			type: "id_token";
+			/** The validated ID token's claims. */
+			claims: JWTPayload;
+	  }
+	| {
+			type: "refresh_token";
+			/** The grant the refresh token belongs to, when it has one. */
+			grantId: string | undefined;
+			/** The scopes the user granted the client at this server. */
+			scopes: string[];
+			/**
+			 * The session the grant was issued in, while it is active. An
+			 * `offline_access` grant outlives its session and has none then.
+			 */
+			sessionId: string | undefined;
+	  };
 
 const DEFAULT_ID_JAG_EXPIRES_IN = 300;
 
@@ -83,10 +124,18 @@ export interface OAuthIdJagAudience {
 export interface OAuthIdJagIssuanceRequest {
 	/** The authenticated client requesting the ID-JAG. */
 	client: SchemaClient<Scope[]>;
-	/** The user the subject ID token names, and the ID-JAG's `sub`. */
+	/** The user the subject token represents, and the ID-JAG's `sub`. */
 	user: User;
-	/** The validated subject ID token's claims. */
-	idToken: JWTPayload;
+	/** The subject token the client presented, after every built-in check. */
+	subject: OAuthIdJagSubject;
+	/**
+	 * The validated subject ID token's claims. Absent when the subject is a
+	 * refresh token.
+	 *
+	 * @deprecated Read `subject` instead: `subject.type === "id_token"` gives
+	 * the same claims as `subject.claims`.
+	 */
+	idToken?: JWTPayload;
 	/** The target authorization server's issuer identifier, the `aud`. */
 	audience: string;
 	/** The client ID the ID-JAG names at the target authorization server. */
@@ -117,7 +166,17 @@ export interface OAuthIdJagIssuanceOptions {
 	 */
 	allowIssuance?: (request: OAuthIdJagIssuanceRequest) => Awaitable<boolean>;
 	/**
-	 * Lifetime of an ID-JAG, in seconds. It never outlives the subject ID token.
+	 * The subject tokens a client may exchange for an ID-JAG. `"refresh_token"`
+	 * lets a client get a new ID-JAG after its ID token has expired, without
+	 * sending the user through sign-in again (draft §4.3): an `offline_access`
+	 * refresh token then mints ID-JAGs while the user is away, for as long as
+	 * the grant lives.
+	 *
+	 * @default ["id_token"]
+	 */
+	subjectTokenTypes?: readonly OAuthIdJagSubjectTokenType[];
+	/**
+	 * Lifetime of an ID-JAG, in seconds. It never outlives the subject token.
 	 *
 	 * @default 300
 	 */
@@ -161,6 +220,19 @@ export function validateIdJagIssuanceOptions(
 			);
 		}
 		seen.add(audience.issuer);
+	}
+	if (options.subjectTokenTypes) {
+		if (!options.subjectTokenTypes.length) {
+			throw new EntroAuthError(`${prefix}.subjectTokenTypes cannot be empty`);
+		}
+		const unknown = options.subjectTokenTypes.find(
+			(type) => !Object.hasOwn(SUBJECT_TOKEN_TYPES, type),
+		);
+		if (unknown !== undefined) {
+			throw new EntroAuthError(
+				`${prefix}.subjectTokenTypes has an unknown type: ${String(unknown)}`,
+			);
+		}
 	}
 	const expiresIn = options.expiresIn ?? DEFAULT_ID_JAG_EXPIRES_IN;
 	if (!Number.isInteger(expiresIn) || expiresIn <= 0) {
@@ -262,6 +334,147 @@ async function verifySubjectIdToken(
 	return { ...payload, sub: payload.sub, exp: payload.exp };
 }
 
+/** A subject token resolved to its user, with what the ID-JAG copies from it. */
+interface ResolvedSubject {
+	user: User;
+	subject: OAuthIdJagSubject;
+	/** The subject token's own end, in seconds: the ID-JAG never outlives it. */
+	notAfter: number;
+	authTime: number | undefined;
+	acr: string | undefined;
+	amr: string[] | undefined;
+}
+
+/** A session by its ID while it has not expired. */
+async function findLiveSession(
+	ctx: GenericEndpointContext,
+	sessionId: string,
+): Promise<Session | undefined> {
+	const session = await ctx.context.adapter.findOne<Session>({
+		model: "session",
+		where: [{ field: "id", value: sessionId }],
+	});
+	return session && session.expiresAt >= new Date() ? session : undefined;
+}
+
+/**
+ * An ID token this server issued to `client` as the subject (draft §4.3.3).
+ *
+ * A pairwise client's `sub` cannot be reversed, so its ID token is traced to
+ * the user through the session it names (`sid`): the session's user must
+ * yield the same pairwise `sub` for this client.
+ */
+async function resolveIdTokenSubject(
+	ctx: GenericEndpointContext,
+	opts: OAuthExtensionGrantHandlerInput["opts"],
+	token: string,
+	client: SchemaClient<Scope[]>,
+): Promise<ResolvedSubject> {
+	const idToken = await verifySubjectIdToken(ctx, opts, token, client);
+	let userId = idToken.sub;
+	if (client.subjectType === "pairwise" && opts.pairwiseSecret) {
+		if (typeof idToken.sid !== "string") {
+			deny(
+				"a pairwise client's ID token can be exchanged only when it names its session (sid); exchange a refresh token instead",
+			);
+		}
+		const session = await findLiveSession(ctx, idToken.sid);
+		if (!session) deny("subject_token's session has ended");
+		const expected = await resolveSubjectIdentifier(
+			session.userId,
+			client,
+			opts,
+		);
+		if (expected !== idToken.sub) deny("subject_token is invalid");
+		userId = session.userId;
+	} else if (
+		// An ID token outlives sign-out unless it names its session.
+		typeof idToken.sid === "string" &&
+		!(await findActiveSessionId(ctx, idToken.sid))
+	) {
+		deny("subject_token's session has ended");
+	}
+	const user = await ctx.context.internalAdapter.findUserById(userId);
+	if (!user) deny("subject_token does not represent a user");
+	return {
+		user,
+		subject: { type: "id_token", claims: idToken },
+		notAfter: idToken.exp,
+		authTime:
+			typeof idToken.auth_time === "number" ? idToken.auth_time : undefined,
+		acr: typeof idToken.acr === "string" ? idToken.acr : undefined,
+		amr: Array.isArray(idToken.amr)
+			? idToken.amr.filter(
+					(value): value is string => typeof value === "string",
+				)
+			: undefined,
+	};
+}
+
+/**
+ * A refresh token this server issued to `client` as the subject (draft §4.3).
+ * It passes the checks the refresh grant applies, except the scope
+ * comparison (draft §4.3.3), and it is neither rotated nor consumed.
+ *
+ * A revoked token outside its replay window is reuse, as on refresh: the
+ * grant's tokens are revoked, after a proof of the token's DPoP key when it is
+ * bound to one, so a token that leaked without its key cannot end the grant.
+ */
+async function resolveRefreshTokenSubject(
+	input: OAuthExtensionGrantHandlerInput,
+	token: string,
+	client: SchemaClient<Scope[]>,
+	clientConfirmation: Parameters<typeof sameConfirmation>[1],
+): Promise<ResolvedSubject> {
+	const { ctx, opts, provider } = input;
+	const record = await findRefreshToken(ctx, opts, token);
+	if (!record || record.clientId !== client.clientId) {
+		deny("subject_token is invalid");
+	}
+	if (record.expiresAt < new Date()) deny("subject_token is invalid");
+	const session = await resolveRefreshTokenSession(ctx, record);
+	if (session.ended) deny("subject_token's session has ended");
+	const jkt = getConfirmationJkt(record.confirmation);
+	if (record.revoked) {
+		if (!isWithinRefreshTokenReuseInterval(record)) {
+			if (jkt) await provider.verifyDpopProof({ expectedJkt: jkt });
+			await invalidateRefreshFamily(
+				ctx,
+				opts,
+				client.clientId,
+				record,
+				"reuse_detected",
+			);
+		}
+		deny("subject_token is invalid");
+	}
+	// A sender-constrained refresh token is proven here as on refresh.
+	if (jkt) {
+		await provider.verifyDpopProof({ expectedJkt: jkt });
+	} else if (
+		record.confirmation &&
+		!sameConfirmation(record.confirmation, clientConfirmation)
+	) {
+		deny("subject_token is invalid");
+	}
+	const user = await ctx.context.internalAdapter.findUserById(record.userId);
+	if (!user) deny("subject_token does not represent a user");
+	const authTime = normalizeTimestampValue(record.authTime);
+	return {
+		user,
+		subject: {
+			type: "refresh_token",
+			grantId: record.grantId,
+			scopes: [...record.scopes],
+			sessionId: session.sessionId,
+		},
+		notAfter: Math.floor(new Date(record.expiresAt).getTime() / 1000),
+		authTime: authTime ? Math.floor(authTime.getTime() / 1000) : undefined,
+		acr: record.acr,
+		amr: record.amr,
+	};
+}
+
 /**
  * Issues an ID-JAG for a token-exchange request with `requested_token_type`
  * `urn:ietf:params:oauth:token-type:id-jag` (draft §4.3). The client trades
@@ -278,9 +491,16 @@ export async function issueIdJag(
 	if (typeof subjectToken !== "string" || !subjectToken) {
 		deny("subject_token is required");
 	}
-	if (body.subject_token_type !== ID_TOKEN_TYPE) {
-		deny(`subject_token_type must be ${ID_TOKEN_TYPE}`);
+	const accepted = (options.subjectTokenTypes ?? ["id_token"]).map(
+		(type) => SUBJECT_TOKEN_TYPES[type],
+	);
+	if (
+		typeof body.subject_token_type !== "string" ||
+		!accepted.includes(body.subject_token_type)
+	) {
+		deny(`subject_token_type must be ${accepted.join(" or ")}`);
 	}
+	const subjectTokenType = body.subject_token_type;
 	if (body.actor_token !== undefined || body.actor_token_type !== undefined) {
 		deny("actor_token is not supported for an ID-JAG");
 	}
@@ -293,7 +513,7 @@ export async function issueIdJag(
 
 	// A confidential client must authenticate (draft §4.3.3), before anything
 	// about the configured audiences is revealed.
-	const { client } = await provider.authenticateClient();
+	const { client, confirmation } = await provider.authenticateClient();
 
 	const target = options.audiences.find(
 		(audience) => audience.issuer === audiences[0],
@@ -323,20 +543,16 @@ export async function issueIdJag(
 		);
 	}
 
-	const idToken = await verifySubjectIdToken(ctx, opts, subjectToken, client);
-	// A pairwise subject cannot be traced back to the user it was derived from.
-	if (client.subjectType === "pairwise" && opts.pairwiseSecret) {
-		deny("a pairwise client's ID token cannot be exchanged for an ID-JAG");
-	}
-	const user = await ctx.context.internalAdapter.findUserById(idToken.sub);
-	if (!user) deny("subject_token does not represent a user");
-	// An ID token outlives sign-out unless it names its session.
-	if (
-		typeof idToken.sid === "string" &&
-		!(await findActiveSessionId(ctx, idToken.sid))
-	) {
-		deny("subject_token's session has ended");
-	}
+	const resolved =
+		subjectTokenType === REFRESH_TOKEN_TYPE
+			? await resolveRefreshTokenSubject(
+					input,
+					subjectToken,
+					client,
+					confirmation,
+				)
+			: await resolveIdTokenSubject(ctx, opts, subjectToken, client);
+	const { user, subject } = resolved;
 
 	const clientId = target.clientIds
 		? target.clientIds[client.clientId]
@@ -354,7 +570,8 @@ export async function issueIdJag(
 	const request: OAuthIdJagIssuanceRequest = {
 		client,
 		user,
-		idToken,
+		subject,
+		...(subject.type === "id_token" ? { idToken: subject.claims } : {}),
 		audience: target.issuer,
 		clientId,
 		resources,
@@ -374,7 +591,7 @@ export async function issueIdJag(
 	const iat = Math.floor(Date.now() / 1000);
 	const exp = Math.min(
 		iat + (options.expiresIn ?? DEFAULT_ID_JAG_EXPIRES_IN),
-		idToken.exp,
+		resolved.notAfter,
 	);
 	const idJag = await signJWT(ctx, {
 		options: getJwtPlugin(ctx.context).options,
@@ -392,11 +609,11 @@ export async function issueIdJag(
 				? { resource: resources.length === 1 ? resources[0] : resources }
 				: {}),
 			...(scopes.length ? { scope: scopes.join(" ") } : {}),
-			...(typeof idToken.auth_time === "number"
-				? { auth_time: idToken.auth_time }
+			...(resolved.authTime !== undefined
+				? { auth_time: resolved.authTime }
 				: {}),
-			...(typeof idToken.acr === "string" ? { acr: idToken.acr } : {}),
-			...(Array.isArray(idToken.amr) ? { amr: idToken.amr } : {}),
+			...(resolved.acr !== undefined ? { acr: resolved.acr } : {}),
+			...(resolved.amr !== undefined ? { amr: resolved.amr } : {}),
 			// Only a verified address, so the target can link accounts by it.
 			...(user.emailVerified
 				? { email: user.email, email_verified: true }

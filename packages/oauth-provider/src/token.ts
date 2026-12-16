@@ -1616,7 +1616,13 @@ async function decryptRefreshTokenRotationReplay(
 	return parsed;
 }
 
-function isWithinRefreshTokenReuseInterval(
+/**
+ * Whether a revoked refresh token is within the window in which presenting it
+ * again replays its rotation instead of counting as reuse.
+ *
+ * @internal
+ */
+export function isWithinRefreshTokenReuseInterval(
 	refreshToken: OAuthRefreshToken<Scope[]>,
 ) {
 	return (

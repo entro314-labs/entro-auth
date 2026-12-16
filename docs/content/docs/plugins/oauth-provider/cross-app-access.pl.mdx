@@ -62,11 +62,12 @@ Zarejestruj klienta jako klienta poufnego z grantem `authorization_code`, dla lo
 | `audiences[].issuer`    | Identyfikator wystawcy serwera autoryzacji. Klienty wysyłają go jako `audience`, a ID-JAG niesie go jako `aud`                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `audiences[].resources` | Zasoby, którymi zarządza ten serwer autoryzacji. Gdy jest ustawione, żądanie dla innego zasobu kończy się błędem `invalid_target`. Bez tego żądane zasoby są przekazywane dalej, a decyzję podejmuje serwer autoryzacji                                                                                                                                                                                                                                                                                            |
 | `audiences[].clientIds` | Client ID, które każdy z twoich klientów ma na tym serwerze autoryzacji, z kluczem w postaci jego client ID tutaj. Gdy jest ustawione, klient, którego nie ma na liście, jest odrzucany z `access_denied`. Bez tego ID-JAG wskazuje własne ID klienta, co pasuje do klientów identyfikowanych przez [Client ID Metadata Document](/docs/plugins/cimd)                                                                                                                                                              |
-| `allowIssuance`         | Twoja zasada, uruchamiana po każdym wbudowanym sprawdzeniu. Zwróć `false`, aby odmówić z `access_denied`. Bez tego każdy klient zarejestrowany do wymiany tokenów dostaje ID-JAG dla każdego skonfigurowanego odbiorcy, dla każdego użytkownika, którego ID token posiada                                                                                                                                                                                                                                          |
-| `expiresIn`             | Czas życia w sekundach. Domyślnie `300`. ID-JAG nigdy nie żyje dłużej niż ID token, na który został wymieniony                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `allowIssuance`         | Twoja zasada, uruchamiana po każdym wbudowanym sprawdzeniu. Zwróć `false`, aby odmówić z `access_denied`. Bez tego każdy klient zarejestrowany do wymiany tokenów dostaje ID-JAG dla każdego skonfigurowanego odbiorcy, dla każdego użytkownika, którego subject token posiada. Otrzymuje `subject`, czyli `{ type: "id_token", claims }` albo `{ type: "refresh_token", grantId, scopes, sessionId }`; `idToken` jest przestarzałe (deprecated) i nie ma go dla refresh tokenu                                    |
+| `subjectTokenTypes`     | Subject tokeny, które klient może wymienić: `"id_token"`, `"refresh_token"` lub oba. Domyślnie `["id_token"]`. Zobacz [Wymiana refresh tokenu](#exchange-a-refresh-token)                                                                                                                                                                                                                                                                                                                                          |
+| `expiresIn`             | Czas życia w sekundach. Domyślnie `300`. ID-JAG nigdy nie żyje dłużej niż subject token, na który został wymieniony                                                                                                                                                                                                                                                                                                                                                                                                |
 | `signingAlgorithm`      | Algorytm klucza wtyczki JWT, który podpisuje ID-JAG; musi go wymieniać `jwks.keyPairConfig` lub `jwks.keyPairConfigs`. Domyślnie: algorytm, którym podpisywane są ID tokeny, czyli ML-DSA-65 tam, gdzie środowisko uruchomieniowe obsługuje ML-DSA, a w pozostałych przypadkach EdDSA, chyba że `keyPairConfig` ustawia inny. Draft wymaga implementacji tylko RS256, więc dla serwera autoryzacji spoza tej biblioteki ustaw `"RS256"` i dodaj `{ alg: "RS256" }` do `jwks.keyPairConfigs`, tak jak w przykładzie |
 
-Metadane wymieniają wtedy `urn:ietf:params:oauth:token-type:id-jag` w `identity_chaining_requested_token_types_supported`.
+Metadane wymieniają wtedy `urn:ietf:params:oauth:token-type:id-jag` w `identity_chaining_requested_token_types_supported`. Gdy ID-JAG są podpisywane algorytmem RS256, wymieniają też `id_jag_signing_alg_values_supported: ["RS256"]`. Przy każdym innym algorytmie pole jest pomijane, bo draft wymaga, aby lista zawierała RS256. `signingAlgorithm`, którego nie wymienia ani `jwks.keyPairConfig`, ani `jwks.keyPairConfigs`, zapisuje ostrzeżenie przy starcie, bo wtyczka JWT nie tworzy jego klucza.
 
 ### Żądanie ID-JAG \[#request-an-id-jag]
 
@@ -106,7 +107,7 @@ curl https://idp.example.com/api/auth/oauth2/token \
 | `jti`, `iat`, `exp`       | Unikalny identyfikator i czas życia                   |
 | `resource`                | Żądane zasoby, jeśli żądanie jakieś wskazuje          |
 | `scope`                   | Żądane zakresy, jeśli żądanie jakieś wskazuje         |
-| `auth_time`, `acr`, `amr` | Skopiowane z ID tokenu                                |
+| `auth_time`, `acr`, `amr` | Skopiowane z subject tokenu                           |
 | `email`, `email_verified` | Tylko gdy adres e-mail użytkownika jest zweryfikowany |
 
 Znaczenie zakresów określa docelowy serwer autoryzacji, więc ten serwer nie sprawdza ich względem własnych. Aby je ograniczyć, użyj `allowIssuance`.
@@ -114,10 +115,27 @@ Znaczenie zakresów określa docelowy serwer autoryzacji, więc ten serwer nie s
 Żądanie jest odrzucane, gdy:
 
 * `subject_token` nie jest ID tokenem wydanym przez ten serwer uwierzytelnionemu klientowi albo jego sesja się zakończyła (`invalid_request`). Token dostępu, inny typ JWT lub ID token innego klienta jest odrzucany. Klient musi się uwierzytelnić.
-* Klient używa [parami różnych identyfikatorów podmiotu (pairwise subject identifiers)](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers): jego ID tokenów nie da się powiązać z użytkownikiem (`invalid_request`).
+* Klient używa [parami różnych identyfikatorów podmiotu (pairwise subject identifiers)](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers), a jego ID token nie wskazuje sesji (`sid`): pairwise `sub` nie da się powiązać z użytkownikiem (`invalid_request`). ID token z `sid`, który dostają klienci ze skonfigurowanym wylogowaniem lub end session, jest wiązany przez swoją sesję. Pozostali klienci pairwise mogą wymienić refresh token.
 * Żądanie nie wskazuje żadnego `audience` albo wskazuje więcej niż jeden (`invalid_request`), wskazuje nieznanego odbiorcę albo zasób, którym ten odbiorca nie zarządza (`invalid_target`).
 * Żądanie wysyła `actor_token` lub `authorization_details`, których ten serwer nie obsługuje dla ID-JAG (`invalid_request`).
 * `clientIds` nie ma wpisu dla klienta albo `allowIssuance` zwraca `false` (`access_denied`).
+
+### Wymiana refresh tokenu \[#exchange-a-refresh-token]
+
+ID token domyślnie żyje 10 godzin. Aby klient mógł dostać nowy ID-JAG po jego wygaśnięciu, bez ponownego logowania użytkownika, zezwól na refresh tokeny jako subject:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  idJag: {
+    audiences,
+    subjectTokenTypes: ["id_token", "refresh_token"], // [!code highlight]
+  },
+});
+```
+
+Klient wysyła swój refresh token z `subject_token_type=urn:ietf:params:oauth:token-type:refresh_token`. Musi to być refresh token wydany przez ten serwer uwierzytelnionemu klientowi, niewygasły i nieodwołany, a jego sesja musi być nadal aktywna, chyba że grant ma `offline_access`. Refresh token powiązany z DPoP wymaga dowodu podpisanego jego kluczem. Refresh token nie jest rotowany i nie jest wydawany nowy. `auth_time`, `acr` i `amr` pochodzą z logowania, które rozpoczęło grant, a ID-JAG nigdy nie żyje dłużej niż refresh token. Przedstawienie refresh tokenu, który został już zrotowany, liczy się jako ponowne użycie: tokeny grantu są odwoływane, jak przy odświeżaniu.
+
+Z `offline_access` klient może dostawać ID-JAG podczas nieobecności użytkownika, tak długo, jak żyje grant. Sprawdzaj `subject.type` w `allowIssuance`, jeśli tylko niektórzy klienci lub odbiorcy mają mieć tę możliwość.
 
 ## Przyjmowanie ID-JAG \[#accept-id-jags]
 

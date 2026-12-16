@@ -106,18 +106,27 @@ async function boot({
 	trusted = {},
 	linkUser = true,
 	idpKeys = { keyPairConfig: { alg: "ES256" } },
+	agentClient = {},
+	pairwise = false,
 }: {
 	idJag?: Partial<OAuthIdJagIssuanceOptions>;
 	trusted?: Partial<OAuthTrustedIdJagIssuer>;
 	linkUser?: boolean;
 	/** `null` leaves the JWT plugin's default algorithm. */
 	idpKeys?: JwtOptions["jwks"] | null;
+	/** Extra registration fields for the agent's client at the IdP. */
+	agentClient?: Record<string, unknown>;
+	/** Gives the IdP a pairwise secret, for clients that ask for pairwise subjects. */
+	pairwise?: boolean;
 } = {}) {
 	const clientIds: Record<string, string> = {};
 	const idpOptions = {
 		loginPage: "/login",
 		consentPage: "/consent",
-		scopes: ["openid", "profile", "email"],
+		scopes: ["openid", "profile", "email", "offline_access"],
+		...(pairwise
+			? { pairwiseSecret: "a-pairwise-secret-of-at-least-32-chars" }
+			: {}),
 	} as OAuthOptions<Scope[]>;
 	const idp = await getTestInstance({
 		baseURL: idpIssuer,
@@ -169,9 +178,14 @@ async function boot({
 		body: {
 			token_endpoint_auth_method: "client_secret_post",
 			redirect_uris: [redirectUri],
-			grant_types: ["authorization_code", TOKEN_EXCHANGE_GRANT_TYPE],
-			scope: "openid profile email",
+			grant_types: [
+				"authorization_code",
+				"refresh_token",
+				TOKEN_EXCHANGE_GRANT_TYPE,
+			],
+			scope: "openid profile email offline_access",
 			skip_consent: true,
+			...agentClient,
 		},
 	});
 	const rasHeaders = (await ras.signInWithTestUser()).headers;
@@ -207,8 +221,8 @@ async function boot({
 	const postIdp = formPoster(idp.client);
 	const postRas = formPoster(ras.client);
 
-	/** Signs the IdP user in to the agent and returns its ID token. */
-	const idToken = async () => {
+	/** Signs the IdP user in to the agent and returns its tokens. */
+	const idToken = async (scopes: string[] = ["openid"]) => {
 		const codeVerifier = generateRandomString(32);
 		const url = await createAuthorizationURL({
 			id: "agent",
@@ -220,7 +234,7 @@ async function boot({
 			redirectURI: "",
 			authorizationEndpoint: `${idpIssuer}/api/auth/oauth2/authorize`,
 			state: "state",
-			scopes: ["openid"],
+			scopes,
 			codeVerifier,
 		});
 		let location = "";
@@ -975,6 +989,180 @@ describe("ID-JAG", () => {
 					}),
 				);
 				expect(own.error).toBeNull();
+			});
+		});
+
+		/**
+		 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3
+		 */
+		describe("ID-JAG subject tokens beyond ID tokens", () => {
+			const both = {
+				subjectTokenTypes: ["id_token", "refresh_token"],
+			} as const;
+
+			/** Exchanges `subjectToken` as a refresh token for an ID-JAG. */
+			const withRefreshToken = (
+				requestIdJag: Awaited<ReturnType<typeof boot>>["requestIdJag"],
+				subjectToken: string,
+			) =>
+				requestIdJag({
+					subject_token: subjectToken,
+					subject_token_type: "urn:ietf:params:oauth:token-type:refresh_token",
+				});
+
+			it("refuses a refresh token unless subjectTokenTypes allows it", async () => {
+				const { idToken, requestIdJag } = await boot();
+				const { refresh_token } = await idToken(["openid", "offline_access"]);
+				const { error } = await withRefreshToken(requestIdJag, refresh_token!);
+				expect(error).toMatchObject({
+					error: "invalid_request",
+					error_description: `subject_token_type must be ${ID_TOKEN_TYPE}`,
+				});
+			});
+
+			it("issues an ID-JAG for a refresh token without rotating it", async () => {
+				const allowIssuance = vi.fn(() => true);
+				const {
+					idToken,
+					requestIdJag,
+					redeem,
+					idpUser,
+					rasUser,
+					agent,
+					postIdp,
+				} = await boot({ idJag: { ...both, allowIssuance } });
+				const tokens = await idToken(["openid", "offline_access"]);
+				const { data, error } = await withRefreshToken(
+					requestIdJag,
+					tokens.refresh_token!,
+				);
+				expect(error).toBeNull();
+				const claims = decodeJwt(data!.access_token);
+				expect(claims).toMatchObject({ sub: idpUser.id, aud: rasIssuer });
+				expect(typeof claims.auth_time).toBe("number");
+				const [request] = allowIssuance.mock.calls[0] as unknown as [
+					{ subject: { type: string; scopes: string[] }; idToken?: unknown },
+				];
+				expect(request.subject).toMatchObject({
+					type: "refresh_token",
+					scopes: expect.arrayContaining(["openid", "offline_access"]),
+				});
+				expect(request).not.toHaveProperty("idToken");
+				const redeemed = await redeem(data!.access_token);
+				expect(redeemed.error).toBeNull();
+				expect(decodeJwt(redeemed.data!.access_token).sub).toBe(rasUser.id);
+				// The refresh token was neither rotated nor consumed.
+				const refreshed = await postIdp<TokenResponse>("/oauth2/token", {
+					grant_type: "refresh_token",
+					refresh_token: tokens.refresh_token!,
+					client_id: agent.client_id,
+					client_secret: agent.client_secret!,
+				});
+				expect(refreshed.error).toBeNull();
+			});
+
+			it("still hands allowIssuance the ID token for an ID token subject", async () => {
+				const allowIssuance = vi.fn(() => true);
+				const { requestIdJag } = await boot({
+					idJag: { ...both, allowIssuance },
+				});
+				expect((await requestIdJag()).error).toBeNull();
+				const [request] = allowIssuance.mock.calls[0] as unknown as [
+					{
+						subject: { type: string; claims: JWTPayload };
+						idToken?: JWTPayload;
+					},
+				];
+				expect(request.subject.type).toBe("id_token");
+				expect(request.idToken).toEqual(request.subject.claims);
+			});
+
+			it("refuses an unknown refresh token", async () => {
+				const { requestIdJag } = await boot({ idJag: both });
+				const { error } = await withRefreshToken(
+					requestIdJag,
+					"not-a-refresh-token",
+				);
+				expect(error).toMatchObject({
+					error: "invalid_request",
+					error_description: "subject_token is invalid",
+				});
+			});
+
+			it("treats a rotated refresh token as reuse and revokes the grant", async () => {
+				const { idToken, requestIdJag, postIdp, agent } = await boot({
+					idJag: both,
+				});
+				const first = (await idToken(["openid", "offline_access"]))
+					.refresh_token!;
+				const refresh = (refresh_token: string) =>
+					postIdp<TokenResponse>("/oauth2/token", {
+						grant_type: "refresh_token",
+						refresh_token,
+						client_id: agent.client_id,
+						client_secret: agent.client_secret!,
+					});
+				const second = (await refresh(first)).data!.refresh_token!;
+				expect((await withRefreshToken(requestIdJag, second)).error).toBeNull();
+				// No replay window is configured, so the rotated token is reuse at once.
+				expect(
+					(await withRefreshToken(requestIdJag, first)).error,
+				).toMatchObject({
+					error_description: "subject_token is invalid",
+				});
+				expect((await refresh(second)).error).toMatchObject({
+					error: "invalid_grant",
+				});
+				expect(
+					(await withRefreshToken(requestIdJag, second)).error,
+				).toMatchObject({
+					error_description: "subject_token is invalid",
+				});
+			});
+
+			/**
+			 * @see https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg
+			 */
+			it("traces a pairwise client's ID token to its user through sid", async () => {
+				const { requestIdJag, redeem, idpUser, idToken } = await boot({
+					pairwise: true,
+					agentClient: { subject_type: "pairwise", enable_end_session: true },
+				});
+				const subjectIdToken = (await idToken()).id_token!;
+				expect(decodeJwt(subjectIdToken).sub).not.toBe(idpUser.id);
+				const { data, error } = await requestIdJag({
+					subject_token: subjectIdToken,
+				});
+				expect(error).toBeNull();
+				expect(decodeJwt(data!.access_token).sub).toBe(idpUser.id);
+				expect((await redeem(data!.access_token)).error).toBeNull();
+			});
+
+			it("refuses a pairwise client's ID token that names no session", async () => {
+				const { requestIdJag } = await boot({
+					pairwise: true,
+					agentClient: { subject_type: "pairwise" },
+				});
+				const { error } = await requestIdJag();
+				expect(error).toMatchObject({
+					error: "invalid_request",
+					error_description: expect.stringContaining("names its session (sid)"),
+				});
+			});
+
+			it("refuses an empty or unknown subjectTokenTypes at start-up", () => {
+				const audiences = [{ issuer: rasIssuer }];
+				expect(() =>
+					oauthTokenExchange({ idJag: { audiences, subjectTokenTypes: [] } }),
+				).toThrow("subjectTokenTypes cannot be empty");
+				expect(() =>
+					oauthTokenExchange({
+						idJag: {
+							audiences,
+							subjectTokenTypes: ["saml2" as "id_token"],
+						},
+					}),
+				).toThrow("subjectTokenTypes has an unknown type: saml2");
 			});
 		});
 	});
