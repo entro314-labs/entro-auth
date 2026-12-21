@@ -2,12 +2,6 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
-## TypeScript held at 7.0.2 (2026-12-21)
-
-The catalog pins `typescript: 7.0.2`. With 7.1.2, `pnpm typecheck` reports 422 errors and none of them is in a changed file: the auth client's inferred types collapse. Calls such as `client.passkey.generateAuthenticateOptions({ fetchOptions: { onResponse(context) {} } })` lose their contextual types (`TS7006`), `@ts-expect-error` lines in the OAuth provider tests stop expecting anything (`TS2578`), and `useStore`'s keys in `client/react/react-store.ts` and `client/lynx/lynx-store.ts` no longer match nanostores' `MapStoreKeys` (`TS2345`). A caret range (`^7.0.2`) resolves to 7.1.2, so the pin is exact.
-
-To lift it: find which conditional or mapped type in the client's inference (`packages/entro-auth/src/client`, `InferClientAPI` and what feeds it) 7.1 resolves differently, fix it there, then set the catalog to `^7.1.2`. tsdown warns that its declaration generator drops TypeScript 7.0 in its next minor, so this has a deadline.
-
 ## SAML identity provider package (taken 2026-12-21)
 
 `packages/saml-idp` is `better-auth-saml-idp` 1.8.1 (mmcintosh, MIT, `6da2a9c`), with its imports renamed by `scripts/entro-rename.mjs`. Its notice is in the package's `NOTICE.md`. The design is in `.nope/specs/identity-provider-expansion.md`.
