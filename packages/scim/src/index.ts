@@ -969,6 +969,9 @@ export type {
 	SCIMManagedCredential,
 	SCIMManagedCredentialStatus,
 } from "./managed-connections";
+// Named by the plugin's endpoint types: an application that exports its auth
+// instance needs it to write those types down.
+export type { SCIMDiscoveryAttribute } from "./user-schemas";
 export { SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT } from "./managed-connections";
 export { SCIM_REQUIRES_NATIVE_TRANSACTIONS } from "./transaction";
 export { acquireActiveSCIMUserLink };
