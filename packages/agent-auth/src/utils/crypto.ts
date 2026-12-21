@@ -161,10 +161,10 @@ export interface VerifyJWTOptions {
 	/** Maximum acceptable age in seconds. */
 	maxAge: number;
 	/**
-	 * The deployment's `allowedKeyAlgorithms`, as `init` left them. An ML-DSA
-	 * key is verified only when its parameter set is listed, wherever the key
-	 * came from, so ML-DSA stays opt-in and is never handed to a runtime that
-	 * cannot verify it.
+	 * The deployment's `allowedKeyAlgorithms`, as `init` left them. A key is
+	 * verified only when its algorithm is listed, wherever the key came from
+	 * (request body, host JWT, stored row, JWKS), so a deployment accepts
+	 * exactly what its discovery document advertises.
 	 */
 	allowedAlgorithms: string[];
 }
@@ -191,10 +191,7 @@ export async function verifyJWT(
 			resolved.reason,
 		);
 	}
-	if (
-		isMlDsaAlgorithm(resolved.alg) &&
-		!opts.allowedAlgorithms.includes(resolved.name)
-	) {
+	if (!opts.allowedAlgorithms.includes(resolved.name)) {
 		throw agentError(
 			"UNAUTHORIZED",
 			ERR.UNSUPPORTED_ALGORITHM,

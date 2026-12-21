@@ -16,11 +16,7 @@ import {
 	verifyAudience,
 } from "./routes/_helpers";
 import { parseCapabilityIds } from "./utils/capabilities";
-import {
-	hashRequestBody,
-	resolveKeyAlgorithm,
-	verifyJWT,
-} from "./utils/crypto";
+import { hashRequestBody, verifyJWT } from "./utils/crypto";
 import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
 
@@ -28,14 +24,6 @@ function logBackgroundError(label: string) {
 	return (err: unknown) => {
 		console.error(`[agent-auth] background ${label} failed:`, err);
 	};
-}
-
-function isKeyAlgorithmAllowed(
-	key: AgentJWK,
-	allowedAlgorithms: string[],
-): boolean {
-	const resolved = resolveKeyAlgorithm(key);
-	return resolved.ok && allowedAlgorithms.includes(resolved.name);
 }
 
 import type {
@@ -228,12 +216,6 @@ export function createAgentAuthBeforeHook(
 							AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,
 						);
 					}
-					if (!isKeyAlgorithmAllowed(hostPubKey, opts.allowedKeyAlgorithms)) {
-						throw agentError(
-							"UNAUTHORIZED",
-							AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,
-						);
-					}
 					const hostPayload = await verifyJWT({
 						jwt: bearer,
 						publicKey: hostPubKey,
@@ -379,12 +361,6 @@ export function createAgentAuthBeforeHook(
 					}
 				}
 				if (!publicKey) {
-					throw agentError(
-						"UNAUTHORIZED",
-						AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,
-					);
-				}
-				if (!isKeyAlgorithmAllowed(publicKey, opts.allowedKeyAlgorithms)) {
 					throw agentError(
 						"UNAUTHORIZED",
 						AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,

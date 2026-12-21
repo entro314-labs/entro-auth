@@ -18,6 +18,7 @@ export const API = `${BASE}/api/auth`;
 
 export type TestKeyAlgorithm =
 	| "Ed25519"
+	| "P-256"
 	| "ML-DSA-44"
 	| "ML-DSA-65"
 	| "ML-DSA-87";
@@ -31,7 +32,9 @@ export async function generateTestKeypair(
 	const { publicKey, privateKey } =
 		algorithm === "Ed25519"
 			? await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: true })
-			: await generateKeyPair(algorithm, { extractable: true });
+			: algorithm === "P-256"
+				? await generateKeyPair("ES256", { extractable: true })
+				: await generateKeyPair(algorithm, { extractable: true });
 	return {
 		publicKey: (await exportJWK(publicKey)) as AgentJWK,
 		privateKey: (await exportJWK(privateKey)) as AgentJWK,
@@ -49,9 +52,14 @@ export async function signTestJWT(opts: {
 	additionalClaims?: Record<string, unknown>;
 	kid?: string;
 }): Promise<string> {
-	// An ML-DSA (`AKP`) key names its algorithm; every other test key is Ed25519.
+	// An ML-DSA (`AKP`) key names its algorithm; an EC test key is P-256, and
+	// every other test key is Ed25519.
 	const alg =
-		opts.privateKey.kty === "AKP" ? String(opts.privateKey.alg) : "EdDSA";
+		opts.privateKey.kty === "AKP"
+			? String(opts.privateKey.alg)
+			: opts.privateKey.kty === "EC"
+				? "ES256"
+				: "EdDSA";
 	const key = await importJWK(opts.privateKey, alg);
 	const builder = new SignJWT({
 		...(opts.capabilities ? { capabilities: opts.capabilities } : {}),

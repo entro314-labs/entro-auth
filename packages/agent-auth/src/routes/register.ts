@@ -372,6 +372,9 @@ export function register(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
+				// The key is stored with the new host: refuse it as /host/create would.
+				validateKeyAlgorithm(resolvedHostPubKey, opts.allowedKeyAlgorithms);
+
 				const payload = await verifyJWT({
 					jwt: hostJWT,
 					publicKey: resolvedHostPubKey,
