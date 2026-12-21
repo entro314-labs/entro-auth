@@ -1,16 +1,13 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeUserAgent } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
-import type {
-	Agent,
-	AgentCapabilityGrant,
-	AgentHost,
-	ResolvedAgentAuthOptions,
-} from "../types";
+import type { AgentCapabilityGrant, ResolvedAgentAuthOptions } from "../types";
 import { resolveGrantExpiresAt } from "../utils/grant-ttl";
+import { runApprovalGate } from "./_approval-gate";
 import {
 	capabilityItemZ,
 	normalizeCapabilities,
@@ -35,6 +32,10 @@ export function grantCapability(opts: ResolvedAgentAuthOptions) {
 					description:
 						"Grant TTL in seconds. Overrides the plugin-level resolveGrantTTL.",
 				}),
+				webauthn_response: z.record(z.string(), z.unknown()).optional().meta({
+					description:
+						"Answer to the WebAuthn challenge a previous call returned, when proof of presence is required.",
+				}),
 			}),
 			use: [sessionMiddleware],
 			metadata: {
@@ -51,40 +52,44 @@ export function grantCapability(opts: ResolvedAgentAuthOptions) {
 				agent_id: agentId,
 				capabilities: rawCapabilities,
 				ttl: explicitTTL,
+				webauthn_response: webauthnResponse,
 			} = ctx.body;
 
 			const { ids: capabilityIds, constraintsMap } =
 				normalizeCapabilities(rawCapabilities);
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: agentId }],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
+			// The agent's owner only: see authorization.ts.
+			const agent = await authorizeUserAgent(ctx, agentId, session.user.id);
 
 			if (agent.status === "revoked") {
 				throw agentError("FORBIDDEN", ERR.AGENT_REVOKED);
 			}
 
-			if (agent.userId && agent.userId !== session.user.id) {
-				if (agent.hostId) {
-					const host = await ctx.context.adapter.findOne<AgentHost>({
-						model: TABLE.host,
-						where: [{ field: "id", value: agent.hostId }],
-					});
-					if (!host || host.userId !== session.user.id) {
-						throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-					}
-				} else {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
-			}
-
 			validateCapabilityIds(capabilityIds, opts);
 			await validateCapabilitiesExist(capabilityIds, opts, ctx.context.logger);
+
+			// Granting widens what the agent may do, as approving new grants does:
+			// the same fresh-session and proof-of-presence gate.
+			const gate = await runApprovalGate(ctx, opts, {
+				userId: session.user.id,
+				sessionCreatedAt: session.session?.createdAt,
+				agentId,
+				capabilities: capabilityIds,
+				requiresWebAuthn: true,
+				scope: {
+					action: "grant",
+					activatesAgent: false,
+					grants: capabilityIds.map((id) => ({
+						id: `capability:${id}:${JSON.stringify(constraintsMap.get(id) ?? null)}`,
+						approve: true,
+					})),
+					ttl: explicitTTL ?? null,
+				},
+				webauthnResponse,
+			});
+			if (gate) {
+				return ctx.json(gate.body, { status: gate.status });
+			}
 
 			const existing = await ctx.context.adapter.findMany<AgentCapabilityGrant>(
 				{

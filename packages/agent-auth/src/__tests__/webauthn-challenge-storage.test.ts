@@ -432,6 +432,46 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 		expect(await grantStatus(agent.agentId, "delete_project")).toBe("pending");
 	});
 
+	it("issued for an approval cannot grant capabilities directly", async () => {
+		const { first, issueChallenge, answer, agent, cookie, grantStatus } =
+			await setup();
+		const challenge = await issueChallenge(first, {});
+		const res = await first.authedPost(
+			"/agent/grant-capability",
+			{
+				agent_id: agent.agentId,
+				capabilities: ["delete_project"],
+				webauthn_response: await answer(challenge),
+			},
+			cookie,
+		);
+		expect(res.ok).toBe(false);
+		expect((await json<{ message: string }>(res)).message).toBe(OTHER_APPROVAL);
+		expect(await grantStatus(agent.agentId, "delete_project")).toBe("pending");
+	});
+
+	it("lets the owner grant a capability that needs proof of presence", async () => {
+		const { first, other, answer, agent, cookie, grantStatus } = await setup();
+		const asked = await first.authedPost(
+			"/agent/grant-capability",
+			{ agent_id: agent.agentId, capabilities: ["export_data"] },
+			cookie,
+		);
+		const body = await json<ApproveBody>(asked);
+		expect(body.error).toBe("webauthn_required");
+		const res = await other.authedPost(
+			"/agent/grant-capability",
+			{
+				agent_id: agent.agentId,
+				capabilities: ["export_data"],
+				webauthn_response: await answer(body.webauthn_options!.challenge),
+			},
+			cookie,
+		);
+		expect(res.ok).toBe(true);
+		expect(await grantStatus(agent.agentId, "export_data")).toBe("active");
+	});
+
 	it("does not approve a grant added after it was issued", async () => {
 		const {
 			first,

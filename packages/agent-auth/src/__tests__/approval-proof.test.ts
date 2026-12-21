@@ -311,3 +311,101 @@ describe("denying a pending agent", () => {
 		expect(agent?.userId ?? null).toBeNull();
 	});
 });
+
+describe("granting capabilities directly", () => {
+	it("is refused for an agent nobody owns", async () => {
+		const s = await setup({
+			capabilities: [
+				{ name: "read_data", description: "Read data" },
+				{ name: "admin", description: "Administer" },
+			],
+		});
+		const v = await s.unownedAgent("autonomous");
+		const res = await s.client.authedPost(
+			"/agent/grant-capability",
+			{ agent_id: v.agentId, capabilities: ["admin"] },
+			s.attacker.cookie,
+		);
+		expect(res.status).toBe(404);
+		const grants = await s.context.adapter.findMany<{ capability: string }>({
+			model: "agentCapabilityGrant",
+			where: [{ field: "agentId", value: v.agentId }],
+		});
+		expect(grants.map((g) => g.capability)).not.toContain("admin");
+	});
+
+	it("is refused for another user's agent", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{ name: "victim-host", public_key: host.publicKey },
+			s.victim.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+			capabilities: ["read_data"],
+		});
+		const res = await s.client.authedPost(
+			"/agent/grant-capability",
+			{ agent_id: agentId, capabilities: ["read_data"] },
+			s.attacker.cookie,
+		);
+		expect(res.status).toBe(404);
+	});
+
+	it("passes proof of presence for a capability that needs it", async () => {
+		const s = await setup({
+			capabilities: [
+				{ name: "read_data", description: "Read data" },
+				{
+					name: "wire_money",
+					description: "Wire money",
+					approvalStrength: "webauthn",
+				},
+			],
+			proofOfPresence: {
+				enabled: true,
+				rpId: "localhost",
+				origin: "http://localhost:3000",
+			},
+		});
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{ name: "own-host", public_key: host.publicKey },
+			s.victim.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+			capabilities: ["read_data"],
+		});
+		const res = await s.client.authedPost(
+			"/agent/grant-capability",
+			{ agent_id: agentId, capabilities: ["wire_money"] },
+			s.victim.cookie,
+		);
+		// The user has no passkey, so the gate stops the grant.
+		expect((await json<{ error?: string }>(res)).error).toBe(
+			"webauthn_not_enrolled",
+		);
+		const grants = await s.context.adapter.findMany<{
+			capability: string;
+			status: string;
+		}>({
+			model: "agentCapabilityGrant",
+			where: [{ field: "agentId", value: agentId }],
+		});
+		expect(
+			grants.some(
+				(g) => g.capability === "wire_money" && g.status === "active",
+			),
+		).toBe(false);
+	});
+});
