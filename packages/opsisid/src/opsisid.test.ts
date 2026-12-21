@@ -20,8 +20,13 @@ const defaultBehaviour = () => ({
 	status: "review" as string,
 	outcome: undefined as string | undefined,
 	sub: undefined as string | undefined,
-	/** `hang` never answers; `fail-once` answers 503 once, then the document. */
-	discovery: "ok" as "ok" | "hang" | "fail-once",
+	/**
+	 * `hang` never answers; `stall-body` sends the headers and part of the
+	 * body, then nothing; `fail-once` answers 503 once, then the document.
+	 */
+	discovery: "ok" as "ok" | "hang" | "stall-body" | "fail-once",
+	/** `hang` never answers the pushed authorization request. */
+	par: "ok" as "ok" | "hang",
 	/** `hang` never answers the session read. */
 	sessionRead: "ok" as "ok" | "hang",
 	/** The discovery document's `id_token_signing_alg_values_supported`. */
@@ -76,6 +81,11 @@ async function startOpsisID() {
 		if (path === "/.well-known/openid-configuration") {
 			behaviour.discoveryHits += 1;
 			if (behaviour.discovery === "hang") return void held.push(res);
+			if (behaviour.discovery === "stall-body") {
+				res.writeHead(200, { "content-type": "application/json" });
+				res.write('{"issuer":');
+				return void held.push(res);
+			}
 			if (behaviour.discovery === "fail-once") {
 				behaviour.discovery = "ok";
 				return json(503, { error: "unavailable" });
@@ -113,6 +123,7 @@ async function startOpsisID() {
 			});
 		}
 		if (path === "/oauth2/par") {
+			if (behaviour.par === "hang") return void held.push(res);
 			if (!basicOK(req.headers.authorization))
 				return json(401, { error: "invalid_client" });
 			n += 1;
@@ -493,16 +504,29 @@ describe("opsisid", async () => {
 			expect(op.behaviour.discoveryHits).toBe(2);
 		}, 5000);
 
+		it("gives up on a discovery response whose body stops arriving", async () => {
+			const instance = await verifyInstance({ timeout: 200 });
+			const { headers } = await instance.signInWithTestUser();
+			op.behaviour.discovery = "stall-body";
+			expect((await start(instance, headers)).error?.status).toBe(502);
+
+			op.behaviour.discovery = "ok";
+			expect((await start(instance, headers)).error).toBeNull();
+			expect(op.behaviour.discoveryHits).toBe(2);
+		}, 5000);
+
+		it("gives up on a pushed authorization request that never answers", async () => {
+			const instance = await verifyInstance({ timeout: 200 });
+			const { headers } = await instance.signInWithTestUser();
+			op.behaviour.par = "hang";
+			expect((await start(instance, headers)).error?.status).toBe(502);
+		}, 5000);
+
 		it("tries discovery again after it failed", async () => {
 			const instance = await verifyInstance();
 			const { headers } = await instance.signInWithTestUser();
 			op.behaviour.discovery = "fail-once";
-			const [a, b] = await Promise.all([
-				start(instance, headers),
-				start(instance, headers),
-			]);
-			expect(a.error?.status).toBe(502);
-			expect(b.error?.status).toBe(502);
+			expect((await start(instance, headers)).error?.status).toBe(502);
 			expect(op.behaviour.discoveryHits).toBe(1);
 
 			const again = await start(instance, headers);

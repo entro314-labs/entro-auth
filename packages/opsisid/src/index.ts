@@ -81,7 +81,7 @@ export interface OpsisIDOptions {
 const MODEL = "opsisidVerification";
 /** As for every server-side request to an identity provider in Entro Auth. */
 const DEFAULT_TIMEOUT_MS = 10_000;
-// AbortSignal.timeout refuses a delay above a signed 32-bit integer.
+// A timer fires at once for a delay above a signed 32-bit integer.
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** How long a started verification can take before its return is refused. */
 const STATE_TTL_MS = 24 * 60 * 60 * 1000;
