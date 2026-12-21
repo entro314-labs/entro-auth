@@ -6,9 +6,10 @@ import { useChrome } from "@/components/i18n-provider";
 import { Link } from "@/components/locale-link";
 
 /** The release the banner announces. Change it to announce another one; a dismissal holds per release. */
-const RELEASE = "2.0.0";
+const RELEASE = "2.2.0";
 const STORAGE_KEY = `release-banner-dismissed:${RELEASE}`;
-export const RELEASE_POST = "/blog/entro-auth-2-0";
+/** Where "What's new" leads: the release's post when it has one, otherwise the changelog. */
+const RELEASE_NOTES = "/changelog";
 
 /**
  * Hides the banner before the first paint when it was dismissed, so a returning visitor never sees it
@@ -16,7 +17,7 @@ export const RELEASE_POST = "/blog/entro-auth-2-0";
  */
 const hideIfDismissed = `try{if(localStorage.getItem(${JSON.stringify(STORAGE_KEY)}))document.getElementById("release-banner").hidden=true}catch{}`;
 
-/** A strip above every page announcing the current major release, dismissible per release. */
+/** A strip above every page announcing the current release, dismissible per release. */
 export function ReleaseBanner() {
 	const { header } = useChrome();
 	const [dismissed, setDismissed] = useState(false);
@@ -34,7 +35,7 @@ export function ReleaseBanner() {
 					</span>
 					<span className="text-ink-2">{header.release.text}</span>
 					<Link
-						href={RELEASE_POST}
+						href={RELEASE_NOTES}
 						className="font-medium text-accent-ink underline-offset-4 hover:underline"
 					>
 						{header.release.link} →

@@ -81,7 +81,7 @@ export const el: Dictionary = {
 		install: "Εγκατάσταση",
 		themeLabel: "Αλλαγή χρωματικού θέματος",
 		release: {
-			text: "Το Entro Auth 2.0 κυκλοφόρησε: η πρώτη μας μεγάλη έκδοση.",
+			text: "Το Entro Auth 2.2 κυκλοφόρησε: πάροχος ταυτότητας SAML, SCIM και σύνδεση με το Infrastructure.",
 			link: "Τι νέο υπάρχει",
 			dismiss: "Κλείσιμο της ανακοίνωσης έκδοσης",
 		},
