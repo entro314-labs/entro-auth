@@ -149,6 +149,31 @@ It gives AI agents a standard way to discover your service, register themselves,
   </Step>
 </Steps>
 
+## Upgrading to 2.3.0
+
+<Callout type="warn">
+  Clients older than 2.3.0 cannot use a server on 2.3.0 at all. `@entro-auth/agent` and `@entro-auth/agent-cli` 2.2.0 and earlier send host and agent JWTs that name no request, and the server refuses every one of them with `401 request_binding_mismatch` and a message saying to upgrade. There is no option to accept them.
+</Callout>
+
+**Clients:** upgrade `@entro-auth/agent` and `@entro-auth/agent-cli` to 2.3.0 or later everywhere they run, at the same time as the server.
+
+**Operators:**
+
+* Configure the base URL (`baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`). Without one the plugin refuses to start in production; in development it starts, checks JWTs against the origin of each request, and logs a warning.
+* Run `npx @entro-auth/cli@latest migrate` (or `generate`): hosts get an `audience` column, the base URL they were created under.
+* Replay protection on the routes that create or change hosts and agents is now shared by every instance with no configuration (see [Replay protection](#replay-protection)).
+* Review hosts and agents created while an earlier version was deployed: hosts that registered themselves (no `userId`), JWKS URLs on such hosts and agent JWKS URLs on another origin than their host's, grants made through `/agent/grant-capability`, and hosts or agents claimed through an approval. Rows written earlier keep what they were given; the new rules apply to what is submitted from now on.
+
+What changed in default behavior:
+
+* Every host and agent JWT must carry `htu`, `htm`, `ath` and `htq` on every route ([What a JWT is bound to](#what-a-jwt-is-bound-to)), and its `aud` must be the base URL; the bare origin, the execute endpoint and a capability's `location` are no longer accepted on this server's routes.
+* `auth.api.getAgentSession({ headers })` without the request is refused; use `verifyAgentRequest(request, auth)` on your own routes ([Agent session outside `onExecute`](#agent-session-outside-onexecute)).
+* `/agent/introspect` treats a token without `aud` as inactive and returns the token's verified binding claims.
+* `/agent/register` refuses `host_jwks_url`, and accepts `agent_jwks_url` only on the origin of the host's own JWKS URL. At most four key sets a minute are fetched from one origin.
+* With a dynamic `baseURL.allowedHosts`, a host and its agents are used only under the base URL the host was created under.
+* Approval refusals (`fresh_session_required`, `webauthn_not_enrolled`, `webauthn_required`) are sent with HTTP `403`, not `200`.
+* `trustProxy` has no effect and logs a warning when set.
+
 ## How It Works
 
 The Agent Auth flow usually looks like this:
@@ -157,7 +182,7 @@ The Agent Auth flow usually looks like this:
 2. The agent lists capabilities and decides what it needs
 3. The agent registers with your server and requests capability grants
 4. Your user approves the request through device authorization or CIBA
-5. The agent signs short-lived JWTs (with an `aud` that matches the URL it calls) and invokes each granted capability at **`default_location`** or at that capability’s own **`location`**, if you set one
+5. The agent signs a short-lived JWT for each request (bound to that request, with this server's base URL as `aud`, or a capability's `location` when it calls that) and invokes each granted capability at **`default_location`** or at that capability’s own **`location`**, if you set one
 
 ## Discovery
 
@@ -167,7 +192,7 @@ Important fields for execution:
 
 * **`issuer`** — The provider’s base URL (Entro Auth `baseURL`).
 * **`endpoints`** — Absolute URLs for each route (for example `execute` points at `POST /capability/execute` on that base).
-* **`default_location`** — The full URL of the default execute endpoint. It always matches `endpoints.execute`. Agents use this as the JWT **`aud`** when a capability does not define a custom URL, and as the request URL for those capabilities.
+* **`default_location`** — The full URL of the default execute endpoint. It always matches `endpoints.execute`. Agents use it as the request URL (and `htu`) for capabilities without a custom URL; their JWT's **`aud`** is the `issuer`.
 
 Expose it from your app root:
 
@@ -235,26 +260,61 @@ A host is identified by its key: the JWK thumbprint ([RFC 7638](https://www.rfc-
 
 A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it.
 
-A host that registers itself must carry its key in the JWT (`host_public_key`). It may also name a `host_jwks_url`; the server keeps it only if that URL serves the key that verified the JWT, and never fetches a JWKS on the word of a JWT it has not verified.
+A host that registers itself must carry its key in the JWT (`host_public_key`), and cannot name a JWKS URL: `/agent/register` refuses `host_jwks_url` with `400`. A host's JWKS URL is set by its owner (see [JWKS URLs](#jwks-urls)).
+
+After a key rotation the old key no longer authenticates the host, by id or by thumbprint, and JWTs it signed are refused. The server does not remember retired keys, though: the old key can still register a new host of its own when dynamic host registration is on, with no owner, agents or grants.
 
 ### What a JWT is bound to
 
-Every agent JWT, host JWT and host key proof names this server in `aud`: the base URL the framework resolved (the `baseURL` option or `ENTRO_AUTH_URL`, or a host that `baseURL.allowedHosts` allows), its origin, or for an agent JWT the execute endpoint or a capability's `location`. The request's `Host` and `X-Forwarded-*` headers are never used, and the plugin refuses to start without a configured base URL.
+Every agent JWT, host JWT and host key proof names this server in `aud`: its base URL as the framework resolved it (the `baseURL` option or `ENTRO_AUTH_URL`, or a host that `baseURL.allowedHosts` allows). The origin alone is not accepted. The request's `Host` and `X-Forwarded-*` headers are never used. In production the plugin refuses to start without a configured base URL; in development it falls back to the origin of each request and logs a warning.
 
-A JWT can also name the endpoint it is for: `htu` (the base URL plus the endpoint's path, without query) and `htm` (the HTTP method). A JWT that names another endpoint is refused. `@entro-auth/agent` from this release sends both on every host JWT.
+Every host JWT and agent JWT also names the request it is sent with, on every route, and there is no option to turn this off:
 
-| Request                                        | What the JWT must carry                                                                                                                                                       |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any host or agent JWT                          | `aud`, `iat`, `exp` (at most `jwtMaxAge` old), `jti`; `htu`/`htm` checked when present                                                                                        |
-| `/host/rotate-key`                             | a host JWT signed by the current key with `htu`, `htm` and `new_key_thumbprint` (the new key's JWK thumbprint), plus a proof of the new key whose `nonce` is that JWT's `jti` |
-| `/agent/rotate-key`                            | a host JWT with `htu`, `htm` and `new_key_thumbprint` (the agent's new key)                                                                                                   |
-| `/host/create`, `/host/update`, `/host/enroll` | a host key proof (below)                                                                                                                                                      |
+* `htu`: the base URL plus the endpoint's path, without query
+* `htm`: the HTTP method
+* `ath`: the base64url SHA-256 digest of the exact body bytes (of zero bytes when there is no body)
+* `htq`: the base64url SHA-256 digest of the exact query string, without the leading `?` (of the empty string when there is none)
 
-A JWT from `@entro-auth/agent` 2.2.0 and earlier carries no `htu`. The server still accepts it where `htu` is optional; key rotation and the proof routes already refuse those clients. A later release will require `htu` on every request.
+The server recomputes the digests from the raw request it received and refuses a mismatch with `401 request_binding_mismatch`, before the JWT's `jti` is spent. A JWT seen on its way to one endpoint therefore cannot be sent to another, or with another body or query. A client must serialize a body once and send those bytes; `@entro-auth/agent` 2.3.0 does. A JWT without `htu`, such as one from `@entro-auth/agent` 2.2.0 or earlier, gets a `401` whose message says to upgrade `@entro-auth/agent` and `@entro-auth/agent-cli`.
+
+| Request                                            | What the JWT or proof must carry                                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Any host or agent JWT, every route                 | `aud` (the base URL), `iat`, `exp` (at most `jwtMaxAge` old), `jti`, `htu`, `htm`, `ath`, `htq`                                        |
+| `/capability/execute`, `/capability/batch-execute` | as above, with `aud` the base URL and `htu` the execute endpoint; a capability's `location` is not accepted as `aud`                   |
+| `/host/rotate-key`                                 | a host JWT signed by the current key, plus a proof of the new key (in the body, so covered by `ath`) whose `nonce` is that JWT's `jti` |
+| `/agent/rotate-key`                                | a host JWT; the new key is in the body, covered by `ath`                                                                               |
+| `/host/create`, `/host/update`, `/host/enroll`     | a host key proof (below): `aud`, `htu`, `htm`, `iat`, `exp`, `jti` and `nonce`                                                         |
+| An app route checked with `verifyAgentRequest`     | an agent JWT whose `htu` is the base URL's origin plus the route's path, and `aud` the base URL or that URL                            |
+
+A host key proof travels inside the request body, so it carries no `ath`; it names its endpoint with `htu` and `htm`, and the request with `nonce`.
+
+#### Dynamic `baseURL.allowedHosts`
+
+With a dynamic base URL, the framework resolves the base URL of each request from the hosts you allow. A JWT's `aud` must be the base URL of the request it is sent with, and a host is used, with its agents, only under the base URL it was created under (stored in the host's `audience` column). A host created before this column existed is bound to the base URL of its first verified request.
+
+Allow only hosts you control. A wildcard such as `"*.vercel.app"` lets anyone with a deployment on that domain make requests that resolve to a base URL of their own:
+
+```ts title="auth.ts"
+entroAuth({
+  // Unsafe: any *.vercel.app deployment is an allowed host.
+  baseURL: { allowedHosts: ["myapp.com", "*.vercel.app"] },
+  // Safe: only your own names.
+  // baseURL: { allowedHosts: ["myapp.com", "preview-*.myapp.com"] },
+});
+```
+
+Requests sent to your server with such a name resolve to that name's base URL. A client pointed at that name talks to whoever controls it, who can pass its requests on to your server, where the hosts it registers are created under that name. The audience binding keeps a host created under one of your own names from being used under it, but does not make the name yours: list only hosts you control.
 
 ### Replay protection
 
-Each `jti` is accepted once per signer: a host JWT used on `/agent/register` cannot be used again on any other route. The check and the record are one step. The record is kept in process memory by default (`jtiCacheStorage: "memory"`), so on serverless functions, Workers or several instances a JWT could be accepted once per instance. Configure `secondaryStorage` on Entro Auth and set `jtiCacheStorage: "secondary-storage"` there; the plugin then records each `jti` with the storage's atomic counter, shared by every instance. `jwksCacheStorage` does the same for fetched key sets and the once-a-minute fetch limit.
+Each `jti` is accepted once. A host JWT's `jti` is recorded under the JWK thumbprint of the key that verified it, so one JWT is recorded once whether it names its host by id or by thumbprint, and whether the host existed when it was first sent. The check and the record are one step.
+
+| Routes                                                                                                                                                                                                                           | Where the `jti` is recorded                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/agent/register`, `/agent/claim`, `/agent/rotate-key`, `/host/rotate-key`, `/agent/revoke`, `/host/revoke`, `/agent/device/code`, and every host key proof (`/host/create`, `/host/update`, `/host/enroll`, `/host/rotate-key`) | Shared by every instance, with no configuration: in `secondaryStorage` when verification values are kept there (an atomic counter), otherwise in the database's verification table (an insert the primary key makes first-writer-wins), until the JWT expires |
+| Every other route (status, session, execute, lists, introspection)                                                                                                                                                               | In process memory by default (`jtiCacheStorage: "memory"`), so on serverless functions, Workers or several instances a JWT could be accepted once per instance; with `jtiCacheStorage: "secondary-storage"`, in `secondaryStorage`, shared                    |
+
+On the routes in the second row a JWT is still bound to its request, body and query, so accepting it once per instance repeats the same request only. `jwksCacheStorage: "secondary-storage"` shares fetched key sets and the fetch limits.
 
 ### Registering a host key: proof of possession
 
@@ -278,7 +338,7 @@ The CLI says which server and which user the proof is for before it prints it. A
 A key that another host already holds is refused with `409 host_already_linked`, on every one of these endpoints. A key sent without a proof gets `400 host_key_proof_required`. Setting a JWKS URL on `/host/create` or `/host/update` takes a proof signed by a key that URL serves.
 
 <Callout type="warn">
-  `@entro-auth/agent` 2.2.0 and earlier send no proof, so their `enrollHost` and `rotateHostKey` fail against a server that requires it. Upgrade the SDK with the server. If old clients must keep working for a while, set `requireHostKeyProof: false`: a bare `public_key` is then accepted on `/host/create` and `/host/enroll`, but only for a key that no host holds yet. In that mode someone who learns a host's public key before the host first registers can still register it first, and own that host when it registers itself, so turn the option off again once your clients are upgraded. Replacing a key (`/host/update`, `/host/rotate-key`) and setting a JWKS URL always need a proof, whatever the option says.
+  `requireHostKeyProof` defaults to `true`. With `requireHostKeyProof: false`, a bare `public_key` is accepted on `/host/create` and `/host/enroll`, but only for a key that no host holds yet; someone who learns a host's public key before the host first registers can then register it first, and own that host when it registers itself. Replacing a key (`/host/update`, `/host/rotate-key`) and setting a JWKS URL always need a proof, whatever the option says. The option does not let `@entro-auth/agent` 2.2.0 or earlier use the server: those clients are refused on every route (see [Upgrading to 2.3.0](#upgrading-to-230)).
 </Callout>
 
 The host table's `kid` column holds the key's thumbprint and is unique on databases created with this version, so two hosts cannot hold one key. `migrate` does not add that constraint to an existing table. On an existing deployment the plugin refuses a new duplicate, but rows written by earlier versions keep the `kid` the client sent. To add the constraint yourself, find duplicates with `SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`, resolve them, then create a unique index on `kid` (on SQL Server, a filtered index `WHERE kid IS NOT NULL`).
@@ -297,7 +357,7 @@ A key already stored by an earlier version that fails these checks, or a stored 
 
 ### JWKS URLs
 
-A host or an agent may publish its keys at a JWKS URL instead of storing one key. The server fetches it only for a host or agent registered with that URL, never for a JWT it has not verified. A JWKS URL must be HTTPS on a public host: loopback, private, link-local, shared, reserved and cloud-metadata addresses (IPv4-mapped IPv6 included) and `.local` names are refused with `400` when the URL is submitted. Each redirect is checked the same way. One 5-second deadline covers the whole exchange including the body, which is read as it arrives up to 1 MiB. Keys are cached for five minutes, and a key id the cached set lacks triggers a new fetch at most once a minute per URL. The host check is on the name as written: a public name that resolves to a private address is not detected, because Workers and other runtimes give the plugin no DNS lookup.
+A host or an agent may publish its keys at a JWKS URL instead of storing one key. A host's JWKS URL is set only by its owner, on `/host/create` or `/host/update`, with a proof signed by a key the URL serves; a host that registers itself cannot name one. An agent's JWKS URL (`agent_jwks_url` on `/agent/register`) is accepted only on the origin (scheme, host and port) of its host's own JWKS URL, so a host without one cannot name JWKS URLs for its agents. The server fetches a JWKS only for a host or agent registered with that URL, never for a JWT it has not verified. A JWKS URL must be HTTPS on a public host: loopback, private, link-local, shared, reserved and cloud-metadata addresses (IPv4-mapped IPv6 included) and `.local` names are refused with `400` when the URL is submitted. Each redirect is checked the same way. One 5-second deadline covers the whole exchange including the body, which is read as it arrives up to 1 MiB. Keys are cached for five minutes. A key id the cached set lacks triggers a new fetch at most once a minute per URL, and at most four key sets a minute are fetched from one origin, whatever their paths. The host check is on the name as written: a public name that resolves to a private address is not detected, because Workers and other runtimes give the plugin no DNS lookup.
 
 ### ML-DSA (post-quantum)
 
@@ -477,29 +537,35 @@ Optional **`location`** — agents call this URL with the agent JWT instead of t
 
 ### Agent session outside `onExecute`
 
-For custom **`location`** routes (or any non-execute handler), the agent still sends an **`Authorization: Bearer`** header with the agent JWT. Whatever framework you use, take the incoming **`Headers`** (e.g. **`request.headers`**, or your runtime’s equivalent) and pass them through—the verification path is the same: signature, **`aud`**, replay (**`jti`**), expiry, and (when present) request-binding claims.
+For custom **`location`** routes on this app (or any non-execute handler), the agent sends an **`Authorization: Bearer`** header with an agent JWT bound to that request. Pass the **`Request`** your route received to **`verifyAgentRequest(request, auth)`**, before reading its body: it checks the signature, `aud`, expiry, replay (`jti`) and the request binding, and returns **`AgentSession`** or **`null`**. The body is read from a copy, so your handler can still read it.
 
-**`auth.api.getAgentSession({ headers })`** runs that flow in-process and returns **`AgentSession`** or **`null`**. **`verifyAgentRequest(request, auth)`** does the same by forwarding the **`Request`**’s headers to **`GET /agent/session`** via **`auth.handler`**—pick whichever fits your code shape; there is no Hono-vs-Next split, only “headers in, session out.”
+The binding is checked against the request you pass: `htu` must be the configured base URL's **origin** plus the request's path (for `https://example.com/api/auth` and a route at `/api/issues`, `https://example.com/api/issues`), `htm` its method, `ath` and `htq` the digests of its body and query. The request's `Host` header is never used. Behind a proxy that rewrites paths, the path is the one your app receives. The JWT's `aud` is the base URL, or the same URL as `htu`, which is what `@entro-auth/agent` sends for a capability `location`.
 
 ```ts title="api/issues/route.ts"
 import { auth } from "@/lib/auth";
+import { verifyAgentRequest } from "@entro-auth/agent-auth";
 
 export async function POST(request: Request) {
-  const agentSession = await auth.api.getAgentSession({
-    headers: request.headers,
-  });
+  const agentSession = await verifyAgentRequest(request, auth);
   if (!agentSession) {
     return new Response("Unauthorized", { status: 401 });
   }
+  const body = await request.json(); // still readable
   // Check grants, enforce constraints, run your handler…
 }
 ```
 
-```ts
-// Equivalent when you already have `Request` + `auth` and prefer a helper:
-import { verifyAgentRequest } from "@entro-auth/agent-auth";
-const agentSession = await verifyAgentRequest(request, auth);
-```
+`auth.api.getAgentSession({ headers })` is the `GET /agent/session` endpoint: called with headers alone it has no request to check the binding against, and refuses every JWT. Use `verifyAgentRequest` on your own routes.
+
+**A `location` served by another service.** `verifyAgentRequest` needs the auth instance, so a service on another origin checks the token with **`POST /agent/introspect`** (`{ "token": "<agent JWT>" }`). An active answer carries the agent, its grants, and the token's verified `aud`, `htu`, `htm`, `ath`, `htq`, `jti` and `exp`. The service must check that:
+
+* `active` is `true`;
+* `aud` and `htu` are its own URL for this route (the capability's `location`), without query;
+* `htm` is the request's method;
+* `ath` is the base64url SHA-256 digest of the exact body bytes it received, and `htq` of the exact query string, without `?`;
+* the capability it serves is among the returned grants.
+
+Introspection spends the token's `jti`, so the same token is active only once; a token without `aud` is inactive.
 
 **Checking grants and inputs**
 
@@ -527,14 +593,9 @@ Types are exported from **`@entro-auth/agent-auth`** (for example **`AgentSessio
 
 ### JWT audience (`aud`)
 
-The JWT **`aud`** must match what the server expects for the URL being called:
+On this server's routes, including `/capability/execute` and `/capability/batch-execute`, an agent JWT's **`aud`** must be the base URL (the discovery `issuer`), and its `htu` the endpoint it calls. The execute endpoint's URL and a capability's `location` are not accepted as `aud` there, so a token made for another service cannot be spent here.
 
-* **No per-capability `location`** — Use **`default_location`** / **`endpoints.execute`**, or issuer / base URL values the plugin already allows.
-* **With `location`** — **`aud`** should be that same absolute URL. `GET /capability/list` includes `location` when set. Invalid `location` values in config fail at startup.
-
-**Single capability in the JWT** — If `capabilities` lists exactly one id, **`aud`** may equal that capability’s **`location`** when set.
-
-**Multiple capabilities in the JWT** — Per-capability **`location`** values are not accepted as **`aud`**; use the issuer, base path, or default execute endpoint instead.
+For a capability with a **`location`**, the agent calls that URL with **`aud`** and `htu` set to it: on this app, `verifyAgentRequest` accepts it; on another service, that service checks it as described above.
 
 **`aud`** is compared with the base URL Entro Auth resolved, never with the request's **`Host`** or **`X-Forwarded-*`** headers. Behind a reverse proxy, configure `baseURL` (or `baseURL.allowedHosts`) to the public URL.
 
@@ -616,7 +677,7 @@ A denial never makes the user the agent's owner. A claim passes the fresh-sessio
 
 ### Proof of presence
 
-With `proofOfPresence: { enabled: true }` and the [passkey plugin](/docs/plugins/passkey) installed, approving a capability with `approvalStrength: "webauthn"` (or a new host's first agent) takes a passkey assertion. The first call to `/agent/approve-capability` answers `webauthn_required` with `webauthn_options`; the app runs the ceremony and calls it again with `webauthn_response`.
+With `proofOfPresence: { enabled: true }` and the [passkey plugin](/docs/plugins/passkey) installed, approving a capability with `approvalStrength: "webauthn"` (or a new host's first agent) takes a passkey assertion. The first call to `/agent/approve-capability` answers `403 webauthn_required` with `webauthn_options`; the app runs the ceremony and calls it again with `webauthn_response`. A user without a passkey gets `403 webauthn_not_enrolled`, and a session older than the fresh-session window `403 fresh_session_required`.
 
 The challenge is stored as a verification value (identifier `agent-auth:webauthn:<userId>:<agentId>`) for two minutes, and can be answered once. Any instance that shares the database (or the secondary storage that holds verification values) can take the answer, so the two requests may land on different Workers isolates, serverless functions or processes. A `databaseHooks.verification.create.before` hook that refuses these rows makes the approval request fail.
 
@@ -714,13 +775,13 @@ export const agentAuthOptionsType = {
   },
   jtiCacheStorage: {
     description:
-      'Where each JWT `jti` is recorded so it is accepted once: `"memory"` (per process, the default) or `"secondary-storage"` (shared by every instance; needs Entro Auth\'s `secondaryStorage`). Use `"secondary-storage"` on serverless, Workers or several instances.',
+      'Where each JWT `jti` on the request path (status, session, execute, lists, introspection) is recorded: `"memory"` (per process, the default) or `"secondary-storage"` (shared by every instance; needs Entro Auth\'s `secondaryStorage`). Routes that create or change hosts and agents always record it in storage every instance shares. Use `"secondary-storage"` on serverless, Workers or several instances.',
     type: '"memory" | "secondary-storage"',
     required: false,
   },
   jwksCacheStorage: {
     description:
-      'Where fetched JWKS key sets, and the once-a-minute fetch limit, are kept: `"memory"` (the default) or `"secondary-storage"`.',
+      'Where fetched JWKS key sets and the fetch limits (once a minute per URL, four a minute per origin) are kept: `"memory"` (the default) or `"secondary-storage"`.',
     type: '"memory" | "secondary-storage"',
     required: false,
   },

@@ -671,6 +671,24 @@ describe("verifyAgentRequest", () => {
 		const req = request(await jwt());
 		await verifyAgentRequest(req, s.t.auth);
 		expect(await req.text()).toBe(body);
+
+		// Addressed to the route itself, as the SDK does for a location; but
+		// not to another route, or the server's origin.
+		const addressed = async (aud: string) =>
+			verifyAgentRequest(
+				request(
+					await sign(agent, "agent+jwt", await binding(ROUTE, "POST", body), {
+						sub: agentId,
+						aud,
+					}),
+				),
+				s.t.auth,
+			);
+		expect(
+			((await addressed(ROUTE)) as { agentId?: string } | null)?.agentId,
+		).toBe(agentId);
+		expect(await addressed(`${BASE}/api/tools/other`)).toBeNull();
+		expect(await addressed(BASE)).toBeNull();
 	});
 
 	it("is the way to check an app route: getAgentSession with headers only is refused", async () => {
