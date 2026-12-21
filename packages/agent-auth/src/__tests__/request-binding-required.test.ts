@@ -619,6 +619,25 @@ describe("capability execution", () => {
 			.setJti(crypto.randomUUID())
 			.sign(await importJWK(agent.privateKey, "EdDSA"));
 		expect(await introspect(noAud)).toEqual({ active: false });
+
+		// A JWT that names no request (as 2.2.0 signs them), or leaves out one
+		// of the four claims, gives a service nothing to compare: inactive.
+		expect(await introspect(await legacyAgentJwt(agent, agentId))).toEqual({
+			active: false,
+		});
+		for (const missing of ["htu", "htm", "ath", "htq"] as const) {
+			const partial: Record<string, unknown> = { ...claims };
+			delete partial[missing];
+			expect(
+				await introspect(
+					await sign(agent, "agent+jwt", partial, {
+						sub: agentId,
+						aud: REMOTE_LOCATION,
+					}),
+				),
+				missing,
+			).toEqual({ active: false });
+		}
 	});
 });
 

@@ -243,7 +243,9 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 
 			const introspected = await client.api("/agent/introspect", {
 				method: "POST",
-				body: JSON.stringify({ token: await agentJWT() }),
+				body: JSON.stringify({
+					token: await agentJWT({ path: "/agent/session", method: "GET" }),
+				}),
 			});
 			expect(introspected.status).toBe(200);
 			expect((await json<{ active: boolean }>(introspected)).active).toBe(

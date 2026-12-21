@@ -570,7 +570,9 @@ describe("Status & Introspection", () => {
 	});
 
 	it("POST /agent/introspect validates JWT and returns grants", async () => {
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
+		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId, {
+			request: { path: "/agent/session", method: "GET" },
+		});
 		const res = await client.api("/agent/introspect", {
 			method: "POST",
 			body: JSON.stringify({ token: jwt }),
@@ -590,6 +592,7 @@ describe("Status & Introspection", () => {
 	it("introspect with capabilities claim narrows returned grants", async () => {
 		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId, {
 			capabilities: ["check_balance"],
+			request: { path: "/agent/session", method: "GET" },
 		});
 		const res = await client.api("/agent/introspect", {
 			method: "POST",

@@ -139,7 +139,17 @@ export function introspect(
 				singleCapability === undefined
 					? undefined
 					: getCapabilityLocation(opts.capabilities, singleCapability);
-			// A token names the service it is for; one without aud names none.
+			// A token names the service and the request it is for; one without
+			// aud, or without all of htu, htm, ath and htq, names none, and a
+			// service would have nothing to compare with what it received.
+			if (
+				typeof payload.htu !== "string" ||
+				typeof payload.htm !== "string" ||
+				typeof payload.ath !== "string" ||
+				typeof payload.htq !== "string"
+			) {
+				return ctx.json(inactive);
+			}
 			if (
 				!payload.aud ||
 				!verifyAudience(payload.aud, ctx.context.baseURL, expectedLocation)

@@ -273,7 +273,9 @@ describe("ML-DSA keys", () => {
 
 		const introspected = await client.api("/agent/introspect", {
 			method: "POST",
-			body: JSON.stringify({ token: await sign() }),
+			body: JSON.stringify({
+				token: await sign({ path: "/agent/session", method: "GET" }),
+			}),
 		});
 		expect((await json<{ active: boolean }>(introspected)).active).toBe(true);
 	});
@@ -296,7 +298,9 @@ describe("ML-DSA keys", () => {
 
 		const introspected = await client.api("/agent/introspect", {
 			method: "POST",
-			body: JSON.stringify({ token: await sign() }),
+			body: JSON.stringify({
+				token: await sign({ path: "/agent/session", method: "GET" }),
+			}),
 		});
 		expect(introspected.status).toBe(200);
 		expect(await json<{ active: boolean }>(introspected)).toEqual({
@@ -329,7 +333,9 @@ describe("ML-DSA keys", () => {
 		);
 		const introspected = await client.api("/agent/introspect", {
 			method: "POST",
-			body: JSON.stringify({ token: await sign() }),
+			body: JSON.stringify({
+				token: await sign({ path: "/agent/session", method: "GET" }),
+			}),
 		});
 		expect(introspected.status).toBe(200);
 		expect(await json<{ active: boolean }>(introspected)).toEqual({

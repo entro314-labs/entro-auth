@@ -15,19 +15,19 @@ import { agentAuth as _agentAuth } from "../index";
 import { getCapabilityLocation, verifyAudience } from "../routes/_helpers";
 import type { AgentAuthEvent, AgentJWK } from "../types";
 import {
-	hostKeyProof,
-	userIdOf,
-	API,
 	agentAuth,
 	agentAuthClientPlugin,
+	API,
 	BASE,
 	createAgentJWT,
 	createHostJWT,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	requestBinding,
 	signTestJWT,
+	userIdOf,
 } from "./helpers";
 
 const TEST_CAPABILITIES = [
@@ -1213,11 +1213,16 @@ describe("Location model — introspect audience integration", () => {
 		expect(regRes.ok).toBe(true);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
+		// Bound to the request the service at the location received.
 		const jwt = await signTestJWT({
 			privateKey: keypair.privateKey,
 			subject: agentId,
 			audience: "https://write-service.example.com/execute",
 			capabilities: ["write"],
+			additionalClaims: {
+				...(await requestBinding({ path: "/execute", body: "{}" })),
+				htu: "https://write-service.example.com/execute",
+			},
 		});
 
 		const res = await introApi("/agent/introspect", {
