@@ -169,7 +169,7 @@ What changed in default behavior:
 * Every host and agent JWT must carry `htu`, `htm`, `ath` and `htq` on every route ([What a JWT is bound to](#what-a-jwt-is-bound-to)), and its `aud` must be the base URL; the bare origin, the execute endpoint and a capability's `location` are no longer accepted on this server's routes.
 * `auth.api.getAgentSession({ headers })` without the request is refused; use `verifyAgentRequest(request, auth)` on your own routes ([Agent session outside `onExecute`](#agent-session-outside-onexecute)).
 * `/agent/introspect` treats a token without `aud` as inactive and returns the token's verified binding claims.
-* `/agent/register` refuses `host_jwks_url`, and accepts `agent_jwks_url` only on the origin of the host's own JWKS URL. At most four key sets a minute are fetched from one origin.
+* `/agent/register` refuses `host_jwks_url`, and accepts `agent_jwks_url` only on the origin of the host's own JWKS URL. At most four key sets not fetched before are fetched from one origin a minute.
 * With a dynamic `baseURL.allowedHosts`, a host and its agents are used only under the base URL the host was created under.
 * Approval refusals (`fresh_session_required`, `webauthn_not_enrolled`, `webauthn_required`) are sent with HTTP `403`, not `200`.
 * `trustProxy` has no effect and logs a warning when set.
@@ -357,7 +357,7 @@ A key already stored by an earlier version that fails these checks, or a stored 
 
 ### JWKS URLs
 
-A host or an agent may publish its keys at a JWKS URL instead of storing one key. A host's JWKS URL is set only by its owner, on `/host/create` or `/host/update`, with a proof signed by a key the URL serves; a host that registers itself cannot name one. An agent's JWKS URL (`agent_jwks_url` on `/agent/register`) is accepted only on the origin (scheme, host and port) of its host's own JWKS URL, so a host without one cannot name JWKS URLs for its agents. The server fetches a JWKS only for a host or agent registered with that URL, never for a JWT it has not verified. A JWKS URL must be HTTPS on a public host: loopback, private, link-local, shared, reserved and cloud-metadata addresses (IPv4-mapped IPv6 included) and `.local` names are refused with `400` when the URL is submitted. Each redirect is checked the same way. One 5-second deadline covers the whole exchange including the body, which is read as it arrives up to 1 MiB. Keys are cached for five minutes. A key id the cached set lacks triggers a new fetch at most once a minute per URL, and at most four key sets a minute are fetched from one origin, whatever their paths. The host check is on the name as written: a public name that resolves to a private address is not detected, because Workers and other runtimes give the plugin no DNS lookup.
+A host or an agent may publish its keys at a JWKS URL instead of storing one key. A host's JWKS URL is set only by its owner, on `/host/create` or `/host/update`, with a proof signed by a key the URL serves; a host that registers itself cannot name one. An agent's JWKS URL (`agent_jwks_url` on `/agent/register`) is accepted only on the origin (scheme, host and port) of its host's own JWKS URL, so a host without one cannot name JWKS URLs for its agents. The server fetches a JWKS only for a host or agent registered with that URL, never for a JWT it has not verified. A JWKS URL must be HTTPS on a public host: loopback, private, link-local, shared, reserved and cloud-metadata addresses (IPv4-mapped IPv6 included) and `.local` names are refused with `400` when the URL is submitted. Each redirect is checked the same way. One 5-second deadline covers the whole exchange including the body, which is read as it arrives up to 1 MiB. Keys are cached for five minutes. A key id the cached set lacks triggers a new fetch at most once a minute per URL, and at most four key sets not fetched before are fetched from one origin a minute, whatever their paths; a key set already fetched keeps being refreshed under the per-URL limit. The host check is on the name as written: a public name that resolves to a private address is not detected, because Workers and other runtimes give the plugin no DNS lookup.
 
 ### ML-DSA (post-quantum)
 
@@ -781,7 +781,7 @@ export const agentAuthOptionsType = {
   },
   jwksCacheStorage: {
     description:
-      'Where fetched JWKS key sets and the fetch limits (once a minute per URL, four a minute per origin) are kept: `"memory"` (the default) or `"secondary-storage"`.',
+      'Where fetched JWKS key sets and the fetch limits (once a minute per URL, four new key sets a minute per origin) are kept: `"memory"` (the default) or `"secondary-storage"`.',
     type: '"memory" | "secondary-storage"',
     required: false,
   },
