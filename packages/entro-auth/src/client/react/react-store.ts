@@ -55,20 +55,26 @@ export function useStore<SomeStore extends Store>(
 
 	const { keys, deps = [store, keys] } = options;
 
-	const subscribe = useCallback((onChange: () => void) => {
-		const emitChange = (value: StoreValue<SomeStore>) => {
-			if (snapshotRef.current === value) return;
-			snapshotRef.current = value;
-			onChange();
-		};
+	// The explicit type argument keeps this callback out of `useCallback`'s
+	// inference. Inside that inference TypeScript 7.1 infers `listenKeys`'s
+	// store type from `emitChange` and rejects `keys`.
+	const subscribe = useCallback<(onChange: () => void) => () => void>(
+		(onChange) => {
+			const emitChange = (value: StoreValue<SomeStore>) => {
+				if (snapshotRef.current === value) return;
+				snapshotRef.current = value;
+				onChange();
+			};
 
-		emitChange(store.value);
-		if (keys?.length) {
-			return listenKeys(store as any, keys, emitChange);
-		}
-		return store.listen(emitChange);
+			emitChange(store.value);
+			if (keys?.length) {
+				return listenKeys(store as any, keys, emitChange);
+			}
+			return store.listen(emitChange);
+		},
 		// oxlint-disable-next-line react-hooks/exhaustive-deps, react/use-memo -- the caller passes the dependency list
-	}, deps);
+		deps,
+	);
 
 	const get = () => snapshotRef.current as StoreValue<SomeStore>;
 
