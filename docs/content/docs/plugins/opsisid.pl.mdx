@@ -173,9 +173,10 @@ Tabela: `opsisidVerification`
 
 ### `opsisid` \[#opsisid]
 
-| Opcja                                | Opis                                                            |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `issuer`, `clientId`, `clientSecret` | Jak wyżej.                                                      |
-| `webhookSecret`                      | Sekret podpisywania webhooków przestrzeni roboczej (`whsec_…`). |
-| `redirectURI`                        | Domyślnie `{baseURL}/opsisid/callback`.                         |
-| `schema`                             | Własne nazwy tabeli i pól.                                      |
+| Opcja                                | Opis                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`, `clientId`, `clientSecret` | Jak wyżej.                                                                                                                                                                                                                                                              |
+| `webhookSecret`                      | Sekret podpisywania webhooków przestrzeni roboczej (`whsec_…`).                                                                                                                                                                                                         |
+| `redirectURI`                        | Domyślnie `{baseURL}/opsisid/callback`.                                                                                                                                                                                                                                 |
+| `statePrefix`                        | Nazywa aplikację w `state` każdej rozpoczętej weryfikacji, dla aplikacji współdzielących jeden redirect URI: `state` ma postać `<statePrefix>.<losowe>`, a wspólny adres przekierowuje przeglądarkę do `/opsisid/callback` tej aplikacji. Do 64 liter, cyfr, `-` i `_`. |
+| `schema`                             | Własne nazwy tabeli i pól.                                                                                                                                                                                                                                              |

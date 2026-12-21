@@ -137,6 +137,25 @@ A row is written when the user returns, or, if they closed the page before retur
 
 The webhook endpoint checks the `Opsisid-Signature` header against `webhookSecret` and refuses deliveries more than five minutes old. Without `webhookSecret` it refuses every delivery.
 
+### Several apps on one workspace
+
+An OpsisID workspace registers a handful of redirect URIs and one webhook address. Apps that share a workspace therefore share one address of each, and something behind those addresses has to tell the apps apart.
+
+```ts
+opsisid({
+    issuer: "https://opsisid.com",
+    clientId: process.env.OPSISID_CLIENT_ID!,
+    clientSecret: process.env.OPSISID_API_KEY!,
+    webhookSecret: process.env.OPSISID_WEBHOOK_SECRET,
+    redirectURI: "https://id.example.com/opsisid/callback", // the one you registered
+    statePrefix: "app_1", // this app
+});
+```
+
+Every verification this app starts then carries the `state` `app_1.<random>`. The handler at the shared address reads the part before the first `.` of the `state` it receives, and redirects the browser, with the query unchanged, to that app's own `/opsisid/callback`. The app finishes the verification there as it would have without a shared address. A prefix is 1 to 64 letters, digits, `-` and `_`; it is not a secret and is not trusted: an app only completes a `state` it stored itself.
+
+The webhook names no app. Route a delivery by its `external_ref`, which is the ID of the user the verification was started for, and hand the request to that app's `/opsisid/webhook` with its body and `Opsisid-Signature` header as they arrived. `verifyWebhookSignature` checks a delivery before you route it.
+
 ## Schema
 
 Table: `opsisidVerification`
@@ -178,6 +197,7 @@ Table: `opsisidVerification`
 | `issuer`, `clientId`, `clientSecret` | As above.                                                                                                                                                                       |
 | `webhookSecret`                      | The workspace's webhook signing secret (`whsec_…`).                                                                                                                             |
 | `redirectURI`                        | Defaults to `{baseURL}/opsisid/callback`.                                                                                                                                       |
+| `statePrefix`                        | Names this app in the `state` of every verification it starts, for apps that share one redirect URI. See [Several apps on one workspace](#several-apps-on-one-workspace).       |
 | `timeout`                            | Deadline in milliseconds for each request to OpsisID: discovery, the pushed authorization request, the token exchange and the session read. `0` sets none. Defaults to `10000`. |
 | `algorithms`                         | The algorithms the ID token may be signed with. Defaults to those OpsisID's discovery document advertises, kept to the asymmetric ones below.                                   |
 | `schema`                             | Custom table and field names.                                                                                                                                                   |

@@ -61,6 +61,15 @@ export interface OpsisIDOptions {
 	/** Defaults to `{baseURL}/opsisid/callback`; register it in OpsisID. */
 	redirectURI?: string | undefined;
 	/**
+	 * Names this app in the `state` of every verification it starts, as
+	 * `<statePrefix>.<random>`. For apps that share one OpsisID workspace: a
+	 * workspace registers few redirect URIs, so they share one (`redirectURI`),
+	 * and the address behind it reads the prefix from the `state` it is given
+	 * and sends the browser on, query unchanged, to that app's own
+	 * `/opsisid/callback`. Up to 64 letters, digits, `-` and `_`.
+	 */
+	statePrefix?: string | undefined;
+	/**
 	 * Deadline in milliseconds for each request to OpsisID: discovery, the
 	 * pushed authorization request, the token exchange and the session read.
 	 * `0` sets none. The key set is fetched under jose's own 5 second deadline.
@@ -86,6 +95,8 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** How long a started verification can take before its return is refused. */
 const STATE_TTL_MS = 24 * 60 * 60 * 1000;
+/** A prefix the `.` after it separates from the random part of a state. */
+const STATE_PREFIX = /^[A-Za-z0-9_-]{1,64}$/;
 
 const discoverySchema = z.looseObject({
 	issuer: z.string(),
@@ -235,6 +246,12 @@ export const opsisid = (options: OpsisIDOptions) => {
 		);
 	}
 	if (options.algorithms) assertPinnedAlgorithms(options.algorithms);
+	const statePrefix = options.statePrefix;
+	if (statePrefix !== undefined && !STATE_PREFIX.test(statePrefix)) {
+		throw new TypeError(
+			"opsisid: `statePrefix` must be 1 to 64 letters, digits, `-` or `_`",
+		);
+	}
 	let discovery: Promise<Discovery> | null = null;
 	let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
@@ -360,7 +377,8 @@ export const opsisid = (options: OpsisIDOptions) => {
 							OPSISID_ERROR_CODES.OPSISID_UNAVAILABLE,
 						);
 					}
-					const state = generateRandomString(32);
+					const random = generateRandomString(32);
+					const state = statePrefix ? `${statePrefix}.${random}` : random;
 					const codeVerifier = generateRandomString(64);
 					const nonce = generateRandomString(32);
 					const redirectURI =

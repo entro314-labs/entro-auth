@@ -243,7 +243,10 @@ describe("opsisid", async () => {
 	});
 
 	const verifyInstance = (
-		extra?: Pick<OpsisIDOptions, "timeout" | "algorithms">,
+		extra?: Pick<
+			OpsisIDOptions,
+			"timeout" | "algorithms" | "redirectURI" | "statePrefix"
+		>,
 	) =>
 		getTestInstance(
 			{
@@ -325,6 +328,46 @@ describe("opsisid", async () => {
 			headers,
 		);
 		expect(replay.headers.get("location")).toContain("error=invalid_state");
+	});
+
+	it("names the app in the state when several apps share one redirect URI", async () => {
+		const shared = "https://id.example.com/opsisid/callback";
+		const instance = await verifyInstance({
+			redirectURI: shared,
+			statePrefix: "app_1",
+		});
+		const { headers, user } = await instance.signInWithTestUser();
+		const authorizeURL = await startVerification(instance, headers);
+
+		const pushed = op.pushedFor(authorizeURL)!;
+		expect(pushed.get("redirect_uri")).toBe(shared);
+		expect(pushed.get("state")).toMatch(/^app_1\.[A-Za-z0-9_-]{32}$/);
+
+		// The shared address read "app_1" from the state and sent the browser on
+		// to this app's own callback, with the query as OpsisID gave it.
+		const { code, state } = op.finish(authorizeURL);
+		const res = await callback(instance, { code, state, iss: op.url }, headers);
+		expect(res.status).toBe(302);
+		expect(res.headers.get("location")).toBe("/account");
+
+		const list = await instance.client.opsisid.verifications({
+			fetchOptions: { headers },
+		});
+		expect(list.data).toHaveLength(1);
+		expect(list.data![0]).toMatchObject({ userId: user.id, status: "review" });
+	});
+
+	it("refuses a state prefix that could not be read back out of a state", () => {
+		for (const statePrefix of ["", "a.b", "a b", "x".repeat(65)]) {
+			expect(() =>
+				opsisid({
+					issuer: op.url,
+					clientId: CLIENT_ID,
+					clientSecret: CLIENT_SECRET,
+					statePrefix,
+				}),
+			).toThrow(TypeError);
+		}
 	});
 
 	it("records a reviewer's later decision from a signed webhook", async () => {
