@@ -272,55 +272,65 @@ describe("a host JWT from @entro-auth/agent 2.2.0 (no htu)", () => {
 		expect(after).toBe(before);
 	});
 
-	it("is refused on every host-JWT route", async () => {
+	it("is refused on every route the plugin serves, as is a 2.2.0 agent JWT", async () => {
 		const s = await setup();
 		const { host, hostId } = await s.ownedHost();
-		const { agentId } = await s.registerAgent(host, hostId);
-		const jwt = () => legacyHostJwt(host, hostId);
-
-		await expectUpgradeRefusal(
-			await s.get(`/agent/status?agent_id=${agentId}`, await jwt()),
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		// Every endpoint of the plugin, so a route added later is covered.
+		const routes = Object.values(agentAuth().endpoints).filter(
+			(endpoint) =>
+				!("SERVER_ONLY" in (endpoint.options.metadata ?? {})) &&
+				["/agent/", "/host/", "/capability/"].some((prefix) =>
+					endpoint.path.startsWith(prefix),
+				),
 		);
-		await expectUpgradeRefusal(
-			await s.post(
-				"/agent/device/code",
-				JSON.stringify({ agent_id: agentId }),
-				await jwt(),
-			),
-		);
-		await expectUpgradeRefusal(
-			await s.post(
-				"/agent/ciba/authorize",
-				JSON.stringify({
-					login_hint: "test@test.com",
-					capabilities: ["write_data"],
-					agent_id: agentId,
-				}),
-				await jwt(),
-			),
-		);
-		await expectUpgradeRefusal(
-			await s.post(
-				"/agent/revoke-capability",
-				JSON.stringify({ agent_id: agentId, capabilities: ["read_data"] }),
-				await jwt(),
-			),
-		);
-		await expectUpgradeRefusal(
-			await s.post(
-				"/agent/reactivate",
-				JSON.stringify({ agent_id: agentId }),
-				await jwt(),
-			),
-		);
-		await expectUpgradeRefusal(
-			await s.post(
-				"/agent/revoke",
-				JSON.stringify({ agent_id: agentId }),
-				await jwt(),
-			),
-		);
-		await expectUpgradeRefusal(await s.post("/host/revoke", "{}", await jwt()));
+		expect(routes.length).toBeGreaterThan(25);
+		const body = JSON.stringify({
+			agent_id: agentId,
+			host_id: hostId,
+			capability: "read_data",
+			capabilities: ["read_data"],
+			name: "x",
+			mode: "delegated",
+			login_hint: "test@test.com",
+			token: "x",
+		});
+		for (const endpoint of routes) {
+			const methods = [endpoint.options.method].flat();
+			const method = methods.includes("GET") ? "GET" : "POST";
+			const path =
+				method === "GET"
+					? `${endpoint.path}?agent_id=${agentId}`
+					: endpoint.path;
+			for (const [kind, jwt] of [
+				[
+					"host",
+					await legacyHostJwt(host, hostId, {
+						agent_public_key: (await generateTestKeypair()).publicKey,
+					}),
+				],
+				["agent", await legacyAgentJwt(agent, agentId, ["read_data"])],
+			] as const) {
+				const res =
+					method === "GET"
+						? await s.get(path, jwt)
+						: await s.post(path, body, jwt);
+				const out = await json<{ error?: string; message?: string }>(res);
+				const where = `${kind} JWT, ${method} ${path}: ${JSON.stringify(out)}`;
+				expect(res.status, where).toBe(401);
+				if (
+					kind === "agent" &&
+					(endpoint.path === "/agent/register" ||
+						endpoint.path === "/agent/claim")
+				) {
+					// These take host JWTs only, and refuse another type first.
+					expect(out.error, where).toBe("invalid_jwt");
+					continue;
+				}
+				expect(out.error, where).toBe("request_binding_mismatch");
+				expect(out.message, where).toMatch(/@entro-auth\/agent/);
+			}
+		}
 
 		expect((await s.row("agent", agentId))?.status).toBe("active");
 		expect((await s.row("agentHost", hostId))?.status).toBe("active");

@@ -148,6 +148,16 @@ describe("without a configured base URL", () => {
 		});
 		expect(agentId).toEqual(expect.any(String));
 		expect(API.startsWith("http://localhost:3000")).toBe(true);
+		// The same instance, asked under another name.
+		const foreign = await t.auth.handler(
+			new Request("https://evil.example/api/auth/capability/list", {
+				headers: { host: "evil.example" },
+			}),
+		);
+		expect(foreign.status).toBe(400);
+		expect((await json<{ message?: string }>(foreign)).message).toMatch(
+			/loopback/,
+		);
 		expect(warnings.filter((w) => w.includes("[agent-auth]"))).toEqual([
 			expect.stringMatching(/no base URL is configured/i),
 		]);
