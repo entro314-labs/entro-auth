@@ -15,6 +15,7 @@ import {
 	getCapabilityLocation,
 	verifyAudience,
 } from "./routes/_helpers";
+import { checkRequestBinding } from "./routes/_request-binding";
 import { parseCapabilityIds } from "./utils/capabilities";
 import {
 	hashRequestBody,
@@ -88,6 +89,12 @@ export function createAgentAuthBeforeHook(
 	// bound for other plugins or core Entro Auth routes, and rejects them with
 	// an AgentAuth challenge before their real owner ever runs.
 	const AGENT_AUTH_PREFIXES = ["/agent/", "/capability/", "/host/"];
+	// Routes that change a key: their host JWT must name the endpoint (htu,
+	// htm), so one made for another request cannot be used here.
+	const BINDING_REQUIRED_PATHS = new Set([
+		"/agent/rotate-key",
+		"/host/rotate-key",
+	]);
 	// Bootstrap endpoints that establish identity and therefore must not require
 	// an existing agent/host session.
 	const UNAUTHENTICATED_PATHS = new Set(["/agent/register", "/agent/claim"]);
@@ -219,6 +226,12 @@ export function createAgentAuthBeforeHook(
 							AGENT_AUTH_ERROR_CODES.INVALID_JWT,
 						);
 					}
+					// Bound to this endpoint when the client says so, and always on
+					// the routes that change a key.
+					checkRequestBinding(ctx, hostPayload, {
+						method: ctx.request?.method ?? "POST",
+						required: BINDING_REQUIRED_PATHS.has(ctx.path ?? ""),
+					});
 					// JTI replay (§3.5), as for agent JWTs. Routes that check a host
 					// JWT's jti themselves keep their own record, so this one is
 					// kept apart.
@@ -229,17 +242,18 @@ export function createAgentAuthBeforeHook(
 								AGENT_AUTH_ERROR_CODES.INVALID_JWT,
 							);
 						}
-						const jtiKey = `host-request:${host.id}:${hostPayload.jti}`;
-						if (await jtiCache.has(jtiKey)) {
+						const jtiKey = `host:${host.id}:${hostPayload.jti}`;
+						if (
+							!(await jtiCache.claim(
+								jtiKey,
+								opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
+							))
+						) {
 							throw agentError(
 								"UNAUTHORIZED",
 								AGENT_AUTH_ERROR_CODES.JWT_REPLAY,
 							);
 						}
-						await jtiCache.add(
-							jtiKey,
-							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						);
 					}
 					const hostCaps = parseCapabilityIds(host.defaultCapabilities);
 					const hostSession: HostSession = {
@@ -394,10 +408,14 @@ export function createAgentAuthBeforeHook(
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
 				const jtiKey = `${agentId}:${payload.jti}`;
-				if (await jtiCache.has(jtiKey)) {
+				if (
+					!(await jtiCache.claim(
+						jtiKey,
+						opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
+					))
+				) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.JWT_REPLAY);
 				}
-				await jtiCache.add(jtiKey, opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC);
 
 				// Request binding verification (§3.3)
 				if (payload.htm || payload.htu || payload.ath) {
@@ -412,14 +430,10 @@ export function createAgentAuthBeforeHook(
 						}
 					}
 					if (payload.htu) {
-						const reqUrl = new URL(ctx.request?.url ?? ctx.context.baseURL);
-						const expectedUrl = `${reqUrl.protocol}//${reqUrl.host}${reqUrl.pathname}`;
-						if (String(payload.htu) !== expectedUrl) {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.REQUEST_BINDING_MISMATCH,
-							);
-						}
+						checkRequestBinding(ctx, payload, {
+							method: ctx.request?.method ?? String(payload.htm ?? ""),
+							required: false,
+						});
 					}
 					if (payload.ath && ctx.body) {
 						const bodyStr =

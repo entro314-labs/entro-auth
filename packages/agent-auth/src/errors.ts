@@ -167,7 +167,7 @@ export const AGENT_AUTH_ERROR_CODES = {
 	HOST_KEY_PROOF_REQUIRED: {
 		code: "host_key_proof_required",
 		message:
-			"A host key proof (a host-key-proof+jwt signed by the key) is required to register this key",
+			"This endpoint needs a host key proof (a host-key-proof+jwt signed by the key) to register a host key. Upgrade @entro-auth/agent and @entro-auth/agent-cli, which send it; a server may accept a bare key from older clients for a while with requireHostKeyProof: false.",
 	},
 	HOST_KEY_PROOF_INVALID: {
 		code: "invalid_host_key_proof",

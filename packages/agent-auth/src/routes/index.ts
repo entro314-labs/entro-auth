@@ -65,7 +65,7 @@ export function createAgentRoutes(
 		getHost: getHost(), // §3
 		revokeHost: revokeHost(opts), // §6.9
 		updateHost: updateHost(opts, jtiCache), // §3
-		rotateHostKey: rotateHostKey(opts, jtiCache, jwksCache), // §6.8
+		rotateHostKey: rotateHostKey(opts, jtiCache), // §6.8
 		cibaAuthorize: cibaAuthorize(opts), // §9.2
 		cibaPending: cibaPending(), // §9.2
 		deviceCode: deviceCode(opts), // RFC 8628 §3.1–3.2

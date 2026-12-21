@@ -40,6 +40,7 @@ import {
 	validateRequiredConstraints,
 	verifyAudience,
 } from "./_helpers";
+import { checkRequestBinding } from "./_request-binding";
 
 const registerBodySchema = z.object({
 	name: z.string().min(1),
@@ -248,19 +249,22 @@ export function register(
 				}
 
 				// JTI replay (§5.6) — partitioned by host identity
+				// Bound to this endpoint when the client says so (clients before
+				// @entro-auth/agent 2.3 send no htu).
+				checkRequestBinding(ctx, payload, { method: "POST", required: false });
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					}
 					const jtiKey = `host:${hostRecord.id}:${payload.jti}`;
-					if (jtiCache && (await jtiCache.has(jtiKey))) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-					if (jtiCache) {
-						await jtiCache.add(
+					if (
+						jtiCache &&
+						!(await jtiCache.claim(
 							jtiKey,
 							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						);
+						))
+					) {
+						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
 					}
 				}
 
@@ -391,19 +395,22 @@ export function register(
 				}
 
 				// JTI replay (§5.6) — partitioned by host identity
+				// Bound to this endpoint when the client says so (clients before
+				// @entro-auth/agent 2.3 send no htu).
+				checkRequestBinding(ctx, payload, { method: "POST", required: false });
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					}
 					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;
-					if (jtiCache && (await jtiCache.has(jtiKey))) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-					if (jtiCache) {
-						await jtiCache.add(
+					if (
+						jtiCache &&
+						!(await jtiCache.claim(
 							jtiKey,
 							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						);
+						))
+					) {
+						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
 					}
 				}
 

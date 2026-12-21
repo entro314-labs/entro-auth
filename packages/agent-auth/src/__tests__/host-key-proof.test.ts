@@ -11,6 +11,8 @@ import {
 	hostKeyProof,
 	json,
 	signTestJWT,
+	API,
+	rotateHostKeyBody,
 } from "./helpers";
 
 /**
@@ -240,13 +242,13 @@ describe("registering a host key", () => {
 
 		const wrongToken = await s.post("/host/enroll", {
 			token: first,
-			proof: await hostKeyProof(host, second),
+			proof: await hostKeyProof(host, second, { htu: `${API}/host/enroll` }),
 		});
 		expect(wrongToken.status).toBe(401);
 
 		const ok = await s.post("/host/enroll", {
 			token: first,
-			proof: await hostKeyProof(host, first),
+			proof: await hostKeyProof(host, first, { htu: `${API}/host/enroll` }),
 		});
 		expect(ok.ok).toBe(true);
 	});
@@ -275,14 +277,24 @@ describe("registering a host key", () => {
 		expect((await s.selfRegister(taken, "taken")).ok).toBe(true);
 		const conflict = await s.post(
 			"/host/update",
-			{ host_id: hostId, proof: await hostKeyProof(taken, s.user.id) },
+			{
+				host_id: hostId,
+				proof: await hostKeyProof(taken, s.user.id, {
+					htu: `${API}/host/update`,
+				}),
+			},
 			s.user.cookie,
 		);
 		expect(conflict.status).toBe(409);
 
 		const ok = await s.post(
 			"/host/update",
-			{ host_id: hostId, proof: await hostKeyProof(next, s.user.id) },
+			{
+				host_id: hostId,
+				proof: await hostKeyProof(next, s.user.id, {
+					htu: `${API}/host/update`,
+				}),
+			},
 			s.user.cookie,
 		);
 		expect(ok.ok).toBe(true);
@@ -297,36 +309,40 @@ describe("registering a host key", () => {
 			s.user.cookie,
 		);
 		const { hostId } = await json<{ hostId: string }>(created);
-		const rotate = async (body: unknown) =>
+		const rotate = (request: { authorization: string; body: string }) =>
 			s.client.api("/host/rotate-key", {
 				method: "POST",
-				headers: {
-					authorization: `Bearer ${await signTestJWT({
-						privateKey: current.privateKey,
-						subject: hostId,
-						issuer: hostId,
-						typ: "host+jwt",
-						audience: BASE,
-					})}`,
-				},
-				body: JSON.stringify(body),
+				headers: { authorization: request.authorization },
+				body: request.body,
 			});
-		const nonce = await computeThumbprint(current.publicKey);
 
 		const next = await generateTestKeypair();
-		expect((await rotate({ public_key: next.publicKey })).status).toBe(400);
+		const bare = await rotateHostKeyBody({ current, iss: hostId, next });
+		expect(
+			(
+				await rotate({
+					...bare,
+					body: JSON.stringify({ public_key: next.publicKey }),
+				})
+			).status,
+		).toBe(400);
 
 		const taken = await generateTestKeypair();
 		expect((await s.selfRegister(taken, "taken")).ok).toBe(true);
 		expect(
-			(await rotate({ proof: await hostKeyProof(taken, nonce) })).status,
+			(
+				await rotate(
+					await rotateHostKeyBody({ current, iss: hostId, next: taken }),
+				)
+			).status,
 		).toBe(409);
 
-		const ok = await rotate({ proof: await hostKeyProof(next, nonce) });
-		expect(ok.ok).toBe(true);
-		expect((await json<{ host_id: string }>(ok)).host_id).toBe(
-			await computeThumbprint(next.publicKey),
+		const ok = await rotate(
+			await rotateHostKeyBody({ current, iss: hostId, next }),
 		);
+		expect(ok.ok).toBe(true);
+		// The host keeps its id.
+		expect((await json<{ host_id: string }>(ok)).host_id).toBe(hostId);
 	});
 });
 

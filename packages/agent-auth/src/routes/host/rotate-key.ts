@@ -2,27 +2,24 @@ import { createAuthEndpoint } from "@entro-auth/core/api";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
-import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../../constants";
+import { TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
-import type { Agent, AgentJWK, ResolvedAgentAuthOptions } from "../../types";
+import type { ResolvedAgentAuthOptions } from "../../types";
 import { parseStoredPublicKey, verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
-import type { JwksCacheStore } from "../../utils/jwks-cache";
-import { createMemoryJwksCache } from "../../utils/jwks-cache";
 import {
 	findHostByIdOrKid,
 	findHostByKey,
 	hostKeyThumbprint,
 } from "../_helpers";
 import { submittedHostKey } from "../_host-key-proof";
+import { checkRequestBinding } from "../_request-binding";
 
 export function rotateHostKey(
 	opts: ResolvedAgentAuthOptions,
 	jtiCache?: JtiCacheStore,
-	jwksCache?: JwksCacheStore,
 ) {
-	const cache = jwksCache ?? createMemoryJwksCache();
 	return createAuthEndpoint(
 		"/host/rotate-key",
 		{
@@ -90,20 +87,15 @@ export function rotateHostKey(
 				throw agentError("FORBIDDEN", ERR.HOST_REVOKED);
 			}
 
-			let currentPubKey: AgentJWK;
+			// A host whose keys live at its JWKS URL rotates them there.
 			if (host.jwksUrl) {
-				const header = await decodeProtectedHeader(bearer);
-				if (!header.kid) {
-					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-				}
-				const key = await cache.getKeyByKid(host.jwksUrl, header.kid);
-				if (!key) {
-					throw agentError("UNAUTHORIZED", ERR.INVALID_PUBLIC_KEY);
-				}
-				currentPubKey = key as AgentJWK;
-			} else {
-				currentPubKey = parseStoredPublicKey(host.publicKey);
+				throw agentError(
+					"BAD_REQUEST",
+					ERR.INVALID_REQUEST,
+					"This host's keys come from its JWKS URL: publish the new key there instead.",
+				);
 			}
+			const currentPubKey = parseStoredPublicKey(host.publicKey);
 
 			const payload = await verifyJWT({
 				jwt: bearer,
@@ -117,79 +109,70 @@ export function rotateHostKey(
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
-			if (!opts.dangerouslySkipJtiCheck) {
-				if (!payload.jti) {
-					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-				}
-				const jtiKey = `host:${host.id}:${payload.jti}`;
-				if (jtiCache && (await jtiCache.has(jtiKey))) {
-					throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-				}
-				if (jtiCache) {
-					await jtiCache.add(jtiKey, opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC);
-				}
+			// The JWT (signed by the current key) is for this endpoint and names
+			// the new key; the proof (signed by the new key) names this JWT. A
+			// host JWT made for any other request cannot rotate the key. Its jti
+			// was recorded by the middleware.
+			checkRequestBinding(ctx, payload, { method: "POST", required: true });
+			if (typeof payload.jti !== "string" || !payload.jti) {
+				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
+			}
+			if (typeof payload.new_key_thumbprint !== "string") {
+				throw agentError(
+					"UNAUTHORIZED",
+					ERR.REQUEST_BINDING_MISMATCH,
+					"The host JWT must name the new key's JWK thumbprint in new_key_thumbprint.",
+				);
 			}
 
-			// The new key, proven to be held by this host's device, and held by no
-			// other host: its thumbprint becomes this host's id.
 			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
 				proof,
 				publicKey: bodyPublicKey,
-				nonce: await hostKeyThumbprint(currentPubKey),
+				nonce: payload.jti,
+				always: true,
 			});
 			if (!publicKey) {
 				throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
+			}
+			const newThumbprint = await hostKeyThumbprint(publicKey);
+			if (newThumbprint !== payload.new_key_thumbprint) {
+				throw agentError(
+					"UNAUTHORIZED",
+					ERR.REQUEST_BINDING_MISMATCH,
+					"The new key is not the one the host JWT names.",
+				);
 			}
 			const holder = await findHostByKey(ctx.context.adapter, publicKey);
 			if (holder && holder.id !== host.id) {
 				throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
 			}
 
-			// §8.7: Host ID is derived from JWK thumbprint — must update on rotation
-			const newThumbprint = await hostKeyThumbprint(publicKey);
-			const kid = newThumbprint;
-			const oldHostId = host.id;
-			const newHostId = newThumbprint;
-
+			// The host keeps its id; it is found by the new key's thumbprint
+			// (kid), which the SDK sends as iss from now on.
+			const previousKid = host.kid;
 			await ctx.context.adapter.update({
 				model: TABLE.host,
-				where: [{ field: "id", value: oldHostId }],
+				where: [{ field: "id", value: host.id }],
 				update: {
-					id: newHostId,
 					publicKey: JSON.stringify(publicKey),
-					kid,
+					kid: newThumbprint,
 					updatedAt: new Date(),
 				},
 			});
-
-			// Cascade hostId change to all agents under this host
-			if (newHostId !== oldHostId) {
-				const agents = await ctx.context.adapter.findMany<Agent>({
-					model: TABLE.agent,
-					where: [{ field: "hostId", value: oldHostId }],
-				});
-				for (const agent of agents) {
-					await ctx.context.adapter.update({
-						model: TABLE.agent,
-						where: [{ field: "id", value: agent.id }],
-						update: { hostId: newHostId },
-					});
-				}
-			}
 
 			emit(
 				opts,
 				{
 					type: "host.key_rotated",
-					hostId: newHostId,
+					hostId: host.id,
 					actorType: "system",
-					metadata: { previousHostId: oldHostId },
+					metadata: { previousKid },
 				},
 				ctx,
 			);
 
 			return ctx.json({
-				host_id: newHostId,
+				host_id: host.id,
 				status: "active" as const,
 			});
 		},

@@ -2,6 +2,7 @@ import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentJWK } from "../types";
 import {
+	API,
 	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
@@ -211,37 +212,25 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 		}
 	});
 
-	it("host/rotate-key: the current JWKS key", async () => {
-		for (const [allowed, accepted] of [
-			[NOT_LISTED, false],
-			[LISTED, true],
-		] as const) {
-			const { client, jwksHost, hostJWT } = await setup([...allowed]);
-			const host = await generateTestKeypair("P-256");
-			const url = "https://rotate.example.com/jwks.json";
-			serveJwks({ [url]: [host] });
-			const hostId = await jwksHost(url);
-
-			const res = await client.api("/host/rotate-key", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(host, hostId)}`,
-				},
-				body: JSON.stringify({
-					proof: await hostKeyProof(
-						await generateTestKeypair(),
-						await computeThumbprint(host.publicKey),
-					),
-				}),
-			});
-			if (accepted) {
-				expect(res.ok).toBe(true);
-			} else {
-				expect(res.status).toBe(401);
-				expect(await errorOf(res)).toBe("unsupported_algorithm");
-			}
-			vi.restoreAllMocks();
-		}
+	it("host/rotate-key: a host whose keys come from a JWKS rotates them there", async () => {
+		// Rotation replaces a stored key; a JWKS host publishes its new key at
+		// its URL instead, so the endpoint refuses it before any key is used.
+		const { client, jwksHost, hostJWT } = await setup(LISTED);
+		const host = await generateTestKeypair("P-256");
+		const url = "https://rotate.example.com/jwks.json";
+		serveJwks({ [url]: [host] });
+		const hostId = await jwksHost(url);
+		const res = await client.api("/host/rotate-key", {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${await hostJWT(host, hostId, {
+					htu: `${API}/host/rotate-key`,
+					htm: "POST",
+				})}`,
+			},
+			body: JSON.stringify({}),
+		});
+		expect(res.status).toBe(400);
 	});
 
 	it("introspect and agent JWTs: an agent's JWKS key", async () => {

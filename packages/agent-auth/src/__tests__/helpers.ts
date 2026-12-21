@@ -81,6 +81,8 @@ export async function hostKeyProof(
 		expiresInSeconds?: number;
 		typ?: string;
 		jti?: string;
+		/** The endpoint the proof is for. @default `${API}/host/create` */
+		htu?: string;
 	} = {},
 ): Promise<string> {
 	const alg =
@@ -91,7 +93,12 @@ export async function hostKeyProof(
 				: keypair.privateKey.kty === "RSA"
 					? "RS256"
 					: "EdDSA";
-	return new SignJWT({ host_public_key: keypair.publicKey, nonce })
+	return new SignJWT({
+		host_public_key: keypair.publicKey,
+		nonce,
+		htu: overrides.htu ?? `${API}/host/create`,
+		htm: "POST",
+	})
 		.setProtectedHeader({ alg, typ: overrides.typ ?? "host-key-proof+jwt" })
 		.setIssuer(overrides.issuer ?? (await computeThumbprint(keypair.publicKey)))
 		.setAudience(overrides.audience ?? BASE)
@@ -235,6 +242,7 @@ export function createTestClient(
 						proof: await hostKeyProof(
 							{ publicKey, privateKey },
 							session.user.id,
+							{ htu: `${API}${path}` },
 						),
 					};
 				}
@@ -368,4 +376,38 @@ export async function registerAgentViaJwksHost(opts: {
 			capabilities: opts.capabilities ?? [],
 		}),
 	});
+}
+
+/**
+ * A host key rotation as the SDK sends it: a host JWT signed by the current
+ * key, bound to /host/rotate-key and naming the new key's thumbprint, and a
+ * proof signed by the new key naming that JWT's jti.
+ */
+export async function rotateHostKeyBody(opts: {
+	current: { publicKey: AgentJWK; privateKey: AgentJWK };
+	iss: string;
+	next: { publicKey: AgentJWK; privateKey: AgentJWK };
+}): Promise<{ authorization: string; body: string }> {
+	const jti = globalThis.crypto.randomUUID();
+	const hostJWT = await new SignJWT({
+		htu: `${API}/host/rotate-key`,
+		htm: "POST",
+		new_key_thumbprint: await computeThumbprint(opts.next.publicKey),
+	})
+		.setProtectedHeader({ alg: "EdDSA", typ: "host+jwt" })
+		.setIssuer(opts.iss)
+		.setSubject(opts.iss)
+		.setAudience(BASE)
+		.setIssuedAt()
+		.setExpirationTime("60s")
+		.setJti(jti)
+		.sign(await importJWK(opts.current.privateKey, "EdDSA"));
+	return {
+		authorization: `Bearer ${hostJWT}`,
+		body: JSON.stringify({
+			proof: await hostKeyProof(opts.next, jti, {
+				htu: `${API}/host/rotate-key`,
+			}),
+		}),
+	};
 }

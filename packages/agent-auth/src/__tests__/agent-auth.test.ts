@@ -897,12 +897,18 @@ describe("Agent Lifecycle", () => {
 		});
 
 		const newKeypair = await generateTestKeypair();
+		// Bound to this endpoint and to the new key, as the SDK sends it.
 		const hostJWT = await signTestJWT({
 			privateKey: hostKeypair.privateKey,
 			subject: hostId,
 			issuer: hostId,
 			typ: "host+jwt",
 			audience: BASE,
+			additionalClaims: {
+				htu: `${API}/agent/rotate-key`,
+				htm: "POST",
+				new_key_thumbprint: await computeThumbprint(newKeypair.publicKey),
+			},
 		});
 
 		const rotateRes = await client.api("/agent/rotate-key", {

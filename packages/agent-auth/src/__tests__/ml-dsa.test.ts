@@ -17,6 +17,7 @@ import {
 	generateTestKeypair,
 	json,
 	registerAgentViaJwksHost,
+	rotateHostKeyBody,
 	signTestJWT,
 } from "./helpers";
 
@@ -322,8 +323,8 @@ describe("ML-DSA keys", () => {
 		});
 	});
 
-	it("become the host's identity, its JWK thumbprint, when a host rotates to one", async () => {
-		const { client, createHost } = await setup({
+	it("become the host's key thumbprint, under the same host id, when a host rotates to one", async () => {
+		const { t, client, createHost } = await setup({
 			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
 		});
 		const oldKeypair = await generateTestKeypair();
@@ -332,26 +333,27 @@ describe("ML-DSA keys", () => {
 		);
 
 		const newKeypair = await generateTestKeypair("ML-DSA-65");
-		const rotateJWT = await signTestJWT({
-			privateKey: oldKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
+		const rotation = await rotateHostKeyBody({
+			current: oldKeypair,
+			iss: hostId,
+			next: newKeypair,
 		});
 		const rotateRes = await client.api("/host/rotate-key", {
 			method: "POST",
-			headers: { authorization: `Bearer ${rotateJWT}` },
-			body: JSON.stringify({
-				proof: await hostKeyProof(
-					newKeypair,
-					await computeThumbprint(oldKeypair.publicKey),
-				),
-			}),
+			headers: { authorization: rotation.authorization },
+			body: rotation.body,
 		});
 		expect(rotateRes.ok).toBe(true);
+		// The host keeps its id; its key's thumbprint (kid) is the new key's.
 		const { host_id: newHostId } = await json<{ host_id: string }>(rotateRes);
-		expect(newHostId).toBe(
+		expect(newHostId).toBe(hostId);
+		const row = await (
+			await t.auth.$context
+		).adapter.findOne<{ kid: string }>({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+		});
+		expect(row?.kid).toBe(
 			await calculateJwkThumbprint(
 				newKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
 			),

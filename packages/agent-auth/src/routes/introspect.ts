@@ -124,11 +124,15 @@ export function introspect(
 				// Use same key format as middleware so introspection
 				// correctly detects tokens already consumed by API calls
 				const jtiKey = `${agent.id}:${payload.jti}`;
-				if (await jtiCache.has(jtiKey)) {
+				// Marks it seen, so the same token can't be re-introspected.
+				if (
+					!(await jtiCache.claim(
+						jtiKey,
+						opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
+					))
+				) {
 					return ctx.json(inactive);
 				}
-				// Mark as seen so the same token can't be re-introspected
-				await jtiCache.add(jtiKey, opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC);
 			}
 
 			if (agent.expiresAt && new Date(agent.expiresAt) <= new Date()) {

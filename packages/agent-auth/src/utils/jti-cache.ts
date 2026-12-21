@@ -8,6 +8,11 @@ import type { SecondaryStorage } from "@entro-auth/core/db";
 export interface JtiCacheStore {
 	has(jti: string): boolean | Promise<boolean>;
 	add(jti: string, maxAgeSec: number): void | Promise<void>;
+	/**
+	 * Records `jti` and answers whether this call recorded it first, in one
+	 * step: of concurrent calls with the same `jti`, only one gets `true`.
+	 */
+	claim(jti: string, maxAgeSec: number): Promise<boolean>;
 }
 
 /** A replay cache kept in process memory. */
@@ -64,13 +69,19 @@ export function createMemoryJtiCache(): MemoryJtiCache {
 		destroy() {
 			seen.clear();
 		},
+		async claim(jti, maxAgeSec) {
+			// Synchronous between the check and the record: nothing interleaves.
+			if (this.has(jti)) return false;
+			this.add(jti, maxAgeSec);
+			return true;
+		},
 	};
 }
 
 const JTI_PREFIX = "agent-auth:jti:";
 
 /** The part of a secondary storage the replay cache uses. */
-type JtiStorage = Pick<SecondaryStorage, "get" | "set">;
+type JtiStorage = Pick<SecondaryStorage, "get" | "set" | "increment">;
 
 /** Replay cache kept in the configured secondary storage. */
 export function createSecondaryStorageJtiCache(
@@ -83,6 +94,10 @@ export function createSecondaryStorageJtiCache(
 		},
 		async add(jti, maxAgeSec) {
 			await storage.set(`${JTI_PREFIX}${jti}`, "1", maxAgeSec);
+		},
+		async claim(jti, maxAgeSec) {
+			// increment is atomic in the storage: only the first caller sees 1.
+			return (await storage.increment(`${JTI_PREFIX}${jti}`, maxAgeSec)) === 1;
 		},
 	};
 }
@@ -106,6 +121,9 @@ export function createJtiCacheProxy(): JtiCacheProxy {
 		},
 		add(jti, maxAgeSec) {
 			return inner.add(jti, maxAgeSec);
+		},
+		claim(jti, maxAgeSec) {
+			return inner.claim(jti, maxAgeSec);
 		},
 	};
 }

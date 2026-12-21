@@ -10,6 +10,7 @@ import {
 	createTestClient,
 	generateTestKeypair,
 	json,
+	API,
 } from "./helpers";
 
 /**
@@ -75,6 +76,7 @@ describe("registerAgent — pre-enrolled host lookup by kid (issue 1)", () => {
 				proof: await hostKeyProof(
 					{ publicKey: publicKeyWithKid, privateKey: hostKeypair.privateKey },
 					enrollmentToken,
+					{ htu: `${API}/host/enroll` },
 				),
 			}),
 		});
@@ -165,6 +167,7 @@ describe("claimAgent — pre-enrolled host lookup by kid (issue 1, claim variant
 				proof: await hostKeyProof(
 					{ publicKey: publicKeyWithKid, privateKey: hostKeypair.privateKey },
 					enrollmentToken,
+					{ htu: `${API}/host/enroll` },
 				),
 			}),
 		});

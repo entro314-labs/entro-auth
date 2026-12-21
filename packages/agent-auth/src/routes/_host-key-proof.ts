@@ -12,6 +12,7 @@ import {
 	validatePublicKey,
 	verifyAudience,
 } from "./_helpers";
+import { checkRequestBinding } from "./_request-binding";
 
 /**
  * JOSE `typ` of a host key proof. Every other path refuses it, and it refuses
@@ -31,9 +32,10 @@ function invalid(reason: string) {
  * signed by the host key it carries in `host_public_key`, with `typ`
  * {@link HOST_KEY_PROOF_TYP}, `iss` the key's JWK thumbprint, `aud` this
  * server, `iat` and `exp` at most 60 seconds apart, a `jti` used once, and
- * `nonce` equal to what the request binds it to: the signed-in user's id on
- * `/host/create` and `/host/update`, the enrollment token on `/host/enroll`,
- * the host's current key thumbprint on `/host/rotate-key`.
+ * `htu` and `htm` naming the endpoint it is sent to, and `nonce` equal to what
+ * the request binds it to: the signed-in user's id on `/host/create` and
+ * `/host/update`, the enrollment token on `/host/enroll`, the `jti` of the
+ * host JWT that authorizes `/host/rotate-key`.
  */
 export async function verifyHostKeyProof(
 	ctx: GenericEndpointContext,
@@ -83,6 +85,9 @@ export async function verifyHostKeyProof(
 	if (payload.iss !== thumbprint) {
 		throw invalid("The proof's iss must be the key's JWK thumbprint.");
 	}
+	// The proof is for this endpoint: one made for /host/enroll does not
+	// work on /host/create.
+	checkRequestBinding(ctx, payload, { method: "POST", required: true });
 	if (payload.nonce !== params.nonce) {
 		throw invalid("The proof's nonce does not match this request.");
 	}
@@ -91,13 +96,14 @@ export async function verifyHostKeyProof(
 	}
 	if (!opts.dangerouslySkipJtiCheck && jtiCache) {
 		const jtiKey = `host-key-proof:${thumbprint}:${payload.jti}`;
-		if (await jtiCache.has(jtiKey)) {
+		if (
+			!(await jtiCache.claim(
+				jtiKey,
+				MAX_PROOF_LIFETIME_SEC + CLOCK_SKEW_TOLERANCE_SEC,
+			))
+		) {
 			throw invalid("The proof was already used.");
 		}
-		await jtiCache.add(
-			jtiKey,
-			MAX_PROOF_LIFETIME_SEC + CLOCK_SKEW_TOLERANCE_SEC,
-		);
 	}
 	return key;
 }
@@ -115,6 +121,8 @@ export async function submittedHostKey(
 		proof: string | undefined;
 		publicKey: Record<string, unknown> | undefined;
 		nonce: string;
+		/** Require a proof even when `requireHostKeyProof` is off. */
+		always?: boolean;
 	},
 ): Promise<Record<string, unknown> | null> {
 	if (params.proof) {
@@ -133,7 +141,7 @@ export async function submittedHostKey(
 	}
 	if (!params.publicKey) return null;
 	await validatePublicKey(params.publicKey, opts.allowedKeyAlgorithms);
-	if (opts.requireHostKeyProof) {
+	if (opts.requireHostKeyProof || params.always) {
 		throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
 	}
 	// Compatibility with clients that send no proof: only a key no host holds.

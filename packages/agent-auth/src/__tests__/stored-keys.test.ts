@@ -10,6 +10,7 @@ import {
 	hostKeyProof,
 	json,
 	signTestJWT,
+	rotateHostKeyBody,
 } from "./helpers";
 
 /**
@@ -218,10 +219,11 @@ describe("host lookup", () => {
 		// The host's id is not its thumbprint; the SDK sends the thumbprint.
 		expect(hostId).not.toBe(iss);
 		const next = await generateTestKeypair();
+		const rotation = await rotateHostKeyBody({ current: host, iss, next });
 		const res = await s.client.api("/host/rotate-key", {
 			method: "POST",
-			headers: { authorization: `Bearer ${await s.hostJWT(host, iss)}` },
-			body: JSON.stringify({ proof: await hostKeyProof(next, iss) }),
+			headers: { authorization: rotation.authorization },
+			body: rotation.body,
 		});
 		expect(res.ok).toBe(true);
 	});

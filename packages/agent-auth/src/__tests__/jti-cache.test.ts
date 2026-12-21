@@ -105,6 +105,14 @@ describe("JtiCacheProxy", () => {
 			delete: async (key: string) => {
 				storage.delete(key);
 			},
+			increment: async (key: string, ttl: number) => {
+				const next = Number(storage.get(key)?.value ?? 0) + 1;
+				storage.set(key, {
+					value: String(next),
+					expiresAt: Date.now() + ttl * 1000,
+				});
+				return next;
+			},
 		};
 
 		const proxy = createJtiCacheProxy();
@@ -132,6 +140,11 @@ describe("SecondaryStorageJtiCache", () => {
 			},
 			delete: async (key: string) => {
 				storage.delete(key);
+			},
+			increment: async (key: string) => {
+				const next = Number(storage.get(key) ?? 0) + 1;
+				storage.set(key, String(next));
+				return next;
 			},
 		};
 
