@@ -1,10 +1,15 @@
-import { hostMatch, queryHostname, sdkWouldAccept } from "./hosts";
-import type { Listing, SqlDatabase } from "./store";
-import { hostCandidates, textCandidates } from "./store";
+import { hostMatch, queryHostname, registrableDomain } from "./hosts";
+import type { ListingSummary, SqlDatabase } from "./store";
+import { hostCandidates, searchForm, textCandidates } from "./store";
 
-/** How many rows a query reads before ranking. */
-const CANDIDATES = 500;
+/**
+ * Rows a host query reads: listings on one registrable domain, which the
+ * per-domain cap keeps small.
+ */
+const HOST_CANDIDATES = 50;
+/** Words a text query keeps, and the length each is cut to. */
 const MAX_TOKENS = 8;
+const MAX_TOKEN_LENGTH = 32;
 
 /** Words that would match nearly every listing. */
 const STOPWORDS = new Set([
@@ -23,13 +28,17 @@ const STOPWORDS = new Set([
 	"with",
 ]);
 
-/** Lowercased runs of letters and digits, two characters or longer, without stopwords. */
+/**
+ * Search words: lowercased runs of letters and digits, two characters or
+ * longer, without stopwords, each cut to {@link MAX_TOKEN_LENGTH} code
+ * points, at most {@link MAX_TOKENS}. Letters and digits only, so no word
+ * can carry SQL or FTS5 syntax.
+ */
 function tokenize(intent: string): string[] {
-	const tokens = intent
-		.normalize("NFKC")
-		.toLowerCase()
+	const tokens = searchForm(intent)
 		.split(/[^\p{L}\p{N}]+/u)
-		.filter((token) => token.length >= 2 && !STOPWORDS.has(token));
+		.filter((token) => token.length >= 2 && !STOPWORDS.has(token))
+		.map((token) => Array.from(token).slice(0, MAX_TOKEN_LENGTH).join(""));
 	return [...new Set(tokens)].slice(0, MAX_TOKENS);
 }
 
@@ -47,82 +56,41 @@ function hostQuery(intent: string): string | null {
 	return queryHostname(trimmed);
 }
 
-function compare(a: string, b: string): number {
-	return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /**
- * Ranked verified listings for an intent.
+ * Ranked verified listings for an intent, at most `limit`.
  *
  * A host query returns the listing on exactly that host first, then
  * listings on its subdomains within the same registrable domain (shorter
  * hosts first), and nothing when the host is a public suffix.
  *
- * A text query scores each listing by its best field per token: name 4,
- * host 3, description 2, capability names and descriptions 1, plus 8 when
- * the whole intent appears in the name. Ties go to the name, then the host,
- * in code-unit order. Listings that the SDK's `lookupByUrl` would take for
- * the intent read as a hostname (`com`, `dev`) are left out unless the host
- * rule allows them.
+ * A text query is ranked in SQL (see `textCandidates` in store.ts): a word
+ * that is a listing's registrable-domain label first, then the field score,
+ * then the older listing. When the intent is a single word, listings whose
+ * host ends with `.<word>` are left out: the SDK's `lookupByUrl` would take
+ * them as the provider for that word read as a hostname (an `x.dev`
+ * listing for `dev`), and no host rule allows that for a one-label name.
  */
 export async function search(
 	db: SqlDatabase,
 	intent: string,
 	limit: number,
-): Promise<Listing[]> {
+): Promise<ListingSummary[]> {
 	const host = hostQuery(intent);
 	if (host !== null) {
-		const candidates = await hostCandidates(db, host, CANDIDATES);
-		const ranked = candidates
+		const domain = registrableDomain(host);
+		if (domain === null) return [];
+		const candidates = await hostCandidates(db, host, domain, HOST_CANDIDATES);
+		return candidates
 			.map((listing) => ({ listing, match: hostMatch(listing.host, host) }))
 			.filter((entry) => entry.match !== null)
 			.sort(
 				(a, b) =>
-					Number(a.match === "subdomain") - Number(b.match === "subdomain") ||
-					a.listing.host.length - b.listing.host.length ||
-					compare(a.listing.host, b.listing.host),
-			);
-		return ranked.slice(0, limit).map((entry) => entry.listing);
+					Number(a.match === "subdomain") - Number(b.match === "subdomain"),
+			)
+			.slice(0, limit)
+			.map((entry) => entry.listing);
 	}
-
-	const tokens = tokenize(intent);
-	const phrase = tokens.join(" ");
-	const asHost = queryHostname(intent.trim());
-	const candidates = await textCandidates(db, tokens, CANDIDATES);
-	const scored = candidates
-		.filter(
-			(listing) =>
-				asHost === null ||
-				!sdkWouldAccept(listing.host, asHost) ||
-				hostMatch(listing.host, asHost) !== null,
-		)
-		.map((listing) => {
-			const name = listing.provider.provider_name
-				.normalize("NFKC")
-				.toLowerCase();
-			const description = listing.provider.description
-				.normalize("NFKC")
-				.toLowerCase();
-			let score = phrase !== "" && name.includes(phrase) ? 8 : 0;
-			for (const token of tokens) {
-				score += name.includes(token)
-					? 4
-					: listing.host.includes(token)
-						? 3
-						: description.includes(token)
-							? 2
-							: listing.capabilityText.includes(token)
-								? 1
-								: 0;
-			}
-			return { listing, name, score };
-		})
-		.filter((entry) => entry.score > 0)
-		.sort(
-			(a, b) =>
-				b.score - a.score ||
-				compare(a.name, b.name) ||
-				compare(a.listing.host, b.listing.host),
-		);
-	return scored.slice(0, limit).map((entry) => entry.listing);
+	const word = queryHostname(intent.trim());
+	const excludeSuffix = word !== null && !word.includes(".") ? word : null;
+	return textCandidates(db, tokenize(intent), limit, excludeSuffix);
 }

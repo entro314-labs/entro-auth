@@ -1,10 +1,16 @@
 {
-	// The agent directory (src/index.ts). Not deployed yet: see the deployment
-	// checklist in README.md before running `wrangler deploy` in this folder.
+	// The agent directory's API Worker (src/index.ts). Not deployed yet:
+	// see the deployment checklist in README.md before running `wrangler deploy`
+	// in this folder.
 	"name": "entro-auth-directory",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-12-01",
+	// Same-zone fetches (to a tenant at <slug>.entroauth.com) go through
+	// Cloudflare's front door, so Worker routes and the WAF apply, instead of
+	// straight to the zone's origin. See README.md, "The directory's own zone".
+	"compatibility_flags": ["global_fetch_strictly_public"],
 	"workers_dev": false,
+	"preview_urls": false,
 	"routes": [{ "pattern": "directory.entroauth.com", "custom_domain": true }],
 	"d1_databases": [
 		{
@@ -15,8 +21,25 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	"vars": { "DIRECTORY_HOST": "directory.entroauth.com" },
-	// Re-checks the listings checked longest ago (src/index.ts, refresh).
+	// Workers Rate Limiting: per-client limits counted at each Cloudflare
+	// location, approximately, without a D1 write. Without these bindings the
+	// Worker falls back to D1 counters for submissions and does not limit
+	// search. Periods may only be 10 or 60 seconds; namespace_id is any
+	// positive integer unique in the account.
+	"ratelimits": [
+		{
+			"name": "SUBMIT_LIMITER",
+			"namespace_id": "4101",
+			"simple": { "limit": 5, "period": 60 }
+		},
+		{
+			"name": "SEARCH_LIMITER",
+			"namespace_id": "4102",
+			"simple": { "limit": 120, "period": 60 }
+		}
+	],
+	// Re-checks every due listing (src/directory.ts, refresh). Needs Workers
+	// Paid: a run makes up to about 900 D1 queries and 3,600 subrequests.
 	"triggers": { "crons": ["*/15 * * * *"] },
 	"observability": { "enabled": true }
 }

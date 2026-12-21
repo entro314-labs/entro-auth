@@ -1,6 +1,7 @@
 import type { CapabilitySummary } from "./document";
 import {
 	capabilitySummaries,
+	cleanText,
 	jwkThumbprints,
 	validateDocument,
 } from "./document";
@@ -35,13 +36,20 @@ const SCOPE_FREE_DIRECTIVES =
  * `entro-auth-directory` (`X-Robots-Tag: entro-auth-directory: noindex`).
  * This is the header's existing meaning ("do not list this in an index"),
  * so the protocol needs no new field.
+ *
+ * A robot scope (`googlebot: nofollow`) applies to its own directive only.
+ * Several header lines reach a Worker joined with ", ", so a scope cannot
+ * be told apart from a separate line that follows it; reading each
+ * directive on its own means a later unscoped `noindex` is always honored.
+ * The cost is that `googlebot: nofollow, noindex` also opts out of the
+ * directory, which errs on the side of the owner's wish not to be listed.
  */
 function optedOut(headers: Headers): boolean {
 	const value = headers.get("x-robots-tag");
 	if (!value) return false;
-	let scope: string | null = null;
 	for (const raw of value.split(",")) {
 		let directive = raw.trim().toLowerCase();
+		let scope: string | null = null;
 		const colon = directive.indexOf(":");
 		if (colon !== -1 && !SCOPE_FREE_DIRECTIVES.test(directive)) {
 			scope = directive.slice(0, colon).trim();
@@ -55,6 +63,13 @@ function optedOut(headers: Headers): boolean {
 		}
 	}
 	return false;
+}
+
+/** Error messages carry origin-supplied text (headers, exception messages, URLs). */
+const MAX_ERROR = 500;
+
+function failed(message: string): Verification {
+	return { kind: "failed", message: cleanText(message, MAX_ERROR) };
 }
 
 export type Verification =
@@ -74,7 +89,7 @@ export type Verification =
  */
 export async function verifyOrigin(
 	origin: string,
-	options: { fetch: FetchFn; limits: FetchLimits; directoryHost: string },
+	options: { fetch: FetchFn; limits: FetchLimits },
 ): Promise<Verification> {
 	const absent: string[] = [];
 	for (const path of DISCOVERY_PATHS) {
@@ -85,13 +100,13 @@ export async function verifyOrigin(
 				absent.push(`${discoveryUrl}: ${fetched.message}`);
 				continue;
 			}
-			return { kind: "failed", message: `${discoveryUrl}: ${fetched.message}` };
+			return failed(`${discoveryUrl}: ${fetched.message}`);
 		}
 		if (optedOut(fetched.headers)) return { kind: "opted_out", discoveryUrl };
 
 		const checked = validateDocument(fetched.json, origin);
 		if (!checked.ok) {
-			return { kind: "failed", message: `${discoveryUrl}: ${checked.message}` };
+			return failed(`${discoveryUrl}: ${checked.message}`);
 		}
 		const provider = checked.value;
 
@@ -99,17 +114,11 @@ export async function verifyOrigin(
 		if (provider.jwks_uri !== undefined) {
 			const jwks = await fetchJson(new URL(provider.jwks_uri), options);
 			if (!jwks.ok) {
-				return {
-					kind: "failed",
-					message: `${provider.jwks_uri}: ${jwks.message}`,
-				};
+				return failed(`${provider.jwks_uri}: ${jwks.message}`);
 			}
 			const keys = await jwkThumbprints(jwks.json);
 			if (!keys.ok) {
-				return {
-					kind: "failed",
-					message: `${provider.jwks_uri}: ${keys.message}`,
-				};
+				return failed(`${provider.jwks_uri}: ${keys.message}`);
 			}
 			thumbprints = keys.value;
 		}
@@ -133,8 +142,5 @@ export async function verifyOrigin(
 			},
 		};
 	}
-	return {
-		kind: "failed",
-		message: `No discovery document found. ${absent.join(" ")}`,
-	};
+	return failed(`No discovery document found. ${absent.join(" ")}`);
 }

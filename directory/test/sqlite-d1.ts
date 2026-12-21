@@ -2,16 +2,37 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { SqlDatabase, SqlStatement, SqlValue } from "../src/store";
 
+/** D1's limits that SQLite can enforce per connection. */
+export const D1_LIMITS = {
+	/** Bytes in a LIKE or GLOB pattern. */
+	likePatternLength: 50,
+	/** Bound parameters per query. */
+	variableNumber: 100,
+	/** Bytes in an SQL statement. */
+	sqlLength: 100_000,
+	/** Bytes in a string, BLOB or row. */
+	length: 2_000_000,
+	/** Columns in a table or result. */
+	column: 100,
+	/** Arguments to an SQL function. */
+	functionArg: 127,
+};
+
 /**
  * The D1 calls the Worker makes, over an in-memory SQLite database (Node's
  * `node:sqlite`) with the migrations in `../migrations` applied. D1 is
- * SQLite, so the Worker's SQL runs as written; D1's own behavior (its
- * network API, limits, replication) is not reproduced.
+ * SQLite, so the Worker's SQL runs as written, under D1's per-query limits
+ * (see {@link D1_LIMITS}). D1's network API, per-invocation query count and
+ * replication are not reproduced.
  */
 export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 	const sqlite = new DatabaseSync(":memory:");
 	// D1 enforces foreign keys.
 	sqlite.exec("PRAGMA foreign_keys = ON");
+	// D1's documented per-query limits (developers.cloudflare.com/d1/platform/
+	// limits/), enforced by SQLite itself, so a query D1 would refuse fails
+	// here too.
+	Object.assign(sqlite.limits, D1_LIMITS);
 	const migrations = new URL("../migrations/", import.meta.url);
 	for (const file of readdirSync(migrations)
 		.filter((name) => name.endsWith(".sql"))
@@ -19,8 +40,16 @@ export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 		sqlite.exec(readFileSync(new URL(file, migrations), "utf8"));
 	}
 
+	// The query and parameters behind each statement, so a batch can run them
+	// synchronously: D1 runs a batch as one unit, and an await between its
+	// statements would let a concurrent batch interleave.
+	const sources = new WeakMap<
+		SqlStatement,
+		{ query: string; values: SqlValue[] }
+	>();
+
 	function statement(query: string, values: SqlValue[]): SqlStatement {
-		return {
+		const created: SqlStatement = {
 			bind: (...next) => statement(query, next),
 			first: async () => {
 				const row = sqlite.prepare(query).get(...values);
@@ -34,6 +63,8 @@ export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 			}),
 			run: async () => sqlite.prepare(query).run(...values),
 		};
+		sources.set(created, { query, values });
+		return created;
 	}
 
 	return {
@@ -42,7 +73,11 @@ export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 		batch: async (statements) => {
 			sqlite.exec("BEGIN");
 			try {
-				for (const each of statements) await each.run();
+				for (const each of statements) {
+					const source = sources.get(each);
+					if (!source) throw new Error("Not a statement of this database.");
+					sqlite.prepare(source.query).run(...source.values);
+				}
 				sqlite.exec("COMMIT");
 			} catch (error) {
 				sqlite.exec("ROLLBACK");

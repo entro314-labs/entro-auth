@@ -17,7 +17,7 @@
  * named export of the main module as an entrypoint.
  */
 
-import type { DirectoryOptions } from "./directory";
+import type { DirectoryOptions, RateLimiter } from "./directory";
 import { createDirectory } from "./directory";
 import type { SqlDatabase } from "./store";
 
@@ -25,8 +25,9 @@ import type { SqlDatabase } from "./store";
 interface Env {
 	/** The D1 database. */
 	DB: SqlDatabase;
-	/** The directory's own host; it never fetches from or lists it. */
-	DIRECTORY_HOST: string;
+	/** Rate Limiting bindings; optional, see wrangler.jsonc. */
+	SUBMIT_LIMITER?: RateLimiter;
+	SEARCH_LIMITER?: RateLimiter;
 }
 
 function fromEnv(env: Env): DirectoryOptions {
@@ -34,7 +35,8 @@ function fromEnv(env: Env): DirectoryOptions {
 		db: env.DB,
 		fetch: (input, init) => fetch(input, init),
 		now: Date.now,
-		directoryHost: env.DIRECTORY_HOST,
+		submitLimiter: env.SUBMIT_LIMITER,
+		searchLimiter: env.SEARCH_LIMITER,
 	};
 }
 
@@ -42,7 +44,7 @@ export default {
 	fetch(request: Request, env: Env): Promise<Response> {
 		return createDirectory(fromEnv(env)).handle(request);
 	},
-	scheduled(_controller: unknown, env: Env): Promise<void> {
-		return createDirectory(fromEnv(env)).refresh();
+	async scheduled(_controller: unknown, env: Env): Promise<void> {
+		await createDirectory(fromEnv(env)).refresh();
 	},
 };

@@ -4,6 +4,31 @@ import { parse } from "tldts";
 const PSL = { allowPrivateDomains: true } as const;
 
 /**
+ * The directory's own zone. Inside the directory it counts as a public
+ * suffix: each `<slug>.entroauth.com` is its own registrable domain (the
+ * hosted service gives every tenant one), so a tenant never answers for the
+ * zone or for a sibling, and the zone itself cannot be listed.
+ */
+const OWN_ZONE = "entroauth.com";
+
+/**
+ * Hosts in the directory's zone that belong to Entro Auth itself, with
+ * everything under them. They are never listed, so no tenant or outsider can
+ * appear as one of them.
+ */
+const RESERVED_ZONE_LABELS = [
+	"api",
+	"auth",
+	"customers",
+	"dash",
+	"demo",
+	"directory",
+	"kv",
+	"mcp",
+	"www",
+] as const;
+
+/**
  * Top-level names reserved for special use (RFC 6761, RFC 6762, RFC 7686,
  * RFC 9476, ICANN's `.internal`). Most of them are not in the Public Suffix
  * List and are refused as unknown suffixes anyway; `onion` and `arpa` are
@@ -22,6 +47,27 @@ const RESERVED_NAMES = new Set([
 ]);
 
 /**
+ * The registrable domain of a hostname: the Public Suffix List's (with its
+ * private section), except that {@link OWN_ZONE} counts as a suffix. `null`
+ * for a public suffix, an IP address or an unparsable name.
+ */
+export function registrableDomain(hostname: string): string | null {
+	if (hostname === OWN_ZONE) return null;
+	if (hostname.endsWith(`.${OWN_ZONE}`)) {
+		const labels = hostname.slice(0, -(OWN_ZONE.length + 1)).split(".");
+		return `${labels.at(-1)}.${OWN_ZONE}`;
+	}
+	const parsed = parse(hostname, PSL);
+	if (parsed.isIp) return null;
+	return parsed.domain;
+}
+
+/** The first label of a hostname's registrable domain: `github` for `api.github.com`. */
+export function domainLabel(hostname: string): string | null {
+	return registrableDomain(hostname)?.split(".")[0] ?? null;
+}
+
+/**
  * Why the directory will not fetch from or list a hostname, or `null` when
  * it is a public DNS name under a known public suffix.
  *
@@ -29,10 +75,7 @@ const RESERVED_NAMES = new Set([
  * converts it to punycode and rewrites every IPv4 spelling (`2130706433`,
  * `0x7f.1`) to dotted decimal, so the checks below see one form.
  */
-export function refuseHost(
-	hostname: string,
-	directoryHost: string,
-): string | null {
+export function refuseHost(hostname: string): string | null {
 	if (hostname.length === 0 || hostname.length > 253) {
 		return "The hostname is empty or too long.";
 	}
@@ -49,8 +92,14 @@ export function refuseHost(
 	if (RESERVED_NAMES.has(labels.at(-1) ?? "")) {
 		return "Hostnames under a special-use name (.local, .internal, .test, .onion and similar) cannot be listed.";
 	}
-	if (hostname === directoryHost || hostname.endsWith(`.${directoryHost}`)) {
-		return "The directory does not list itself.";
+	if (hostname === OWN_ZONE) {
+		return `${OWN_ZONE} itself cannot be listed.`;
+	}
+	if (hostname.endsWith(`.${OWN_ZONE}`)) {
+		const slug = registrableDomain(hostname)?.split(".")[0] ?? "";
+		if ((RESERVED_ZONE_LABELS as readonly string[]).includes(slug)) {
+			return `${slug}.${OWN_ZONE} belongs to Entro Auth and cannot be listed.`;
+		}
 	}
 	const parsed = parse(hostname, PSL);
 	if (parsed.isIp) {
@@ -59,10 +108,36 @@ export function refuseHost(
 	if (!parsed.isIcann && !parsed.isPrivate) {
 		return "The hostname is not under a known public suffix.";
 	}
-	if (parsed.domain === null) {
+	if (registrableDomain(hostname) === null) {
 		return "A public suffix (such as github.io or co.uk) cannot be listed itself.";
 	}
 	return null;
+}
+
+/**
+ * Whether a word reads as a domain name: a label, a dot, and a known public
+ * suffix (`stripe.com`, `example.co.uk`, `x.pages.dev`), with any scheme or
+ * `www.` in front ignored.
+ */
+export function looksLikeDomain(word: string): boolean {
+	const candidate = word
+		.toLowerCase()
+		.replace(/^[a-z][a-z0-9+.-]*:\/*/, "")
+		.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+	if (!candidate.includes(".")) return false;
+	let hostname: string;
+	try {
+		hostname = new URL(`https://${candidate}`).hostname;
+	} catch {
+		return false;
+	}
+	const parsed = parse(hostname, PSL);
+	return (
+		!parsed.isIp &&
+		(parsed.isIcann === true || parsed.isPrivate === true) &&
+		parsed.publicSuffix !== null &&
+		hostname !== parsed.publicSuffix
+	);
 }
 
 /**
@@ -84,20 +159,6 @@ export function queryHostname(input: string): string | null {
 }
 
 /**
- * Whether the SDK's `lookupByUrl` would accept a listing on `listingHost` as
- * the provider for `queried`: equal, either one a suffix of the other at a
- * label boundary. Knows nothing of public suffixes.
- */
-export function sdkWouldAccept(listingHost: string, queried: string): boolean {
-	const host = listingHost.replace(/^www\./, "");
-	return (
-		host === queried ||
-		host.endsWith(`.${queried}`) ||
-		queried.endsWith(`.${host}`)
-	);
-}
-
-/**
  * The directory's own rule for answering a hostname query: the listing's host
  * equals the queried host, or is a subdomain of it inside the same registrable
  * domain, and the queried host is not a public suffix.
@@ -106,20 +167,18 @@ export function sdkWouldAccept(listingHost: string, queried: string): boolean {
  * matches `api.example.com`, and `amazonaws.com` does not match
  * `bucket.s3.amazonaws.com` (whose registrable domain is the bucket's own).
  * A parent is never returned for a child: `example.com` is not an answer for
- * `api.example.com`.
+ * `api.example.com`. `entroauth.com` counts as a suffix, so a tenant never
+ * answers for it.
  */
 export function hostMatch(
 	listingHost: string,
 	queried: string,
 ): "exact" | "subdomain" | null {
-	const query = parse(queried, PSL);
-	if (query.isIp || query.domain === null) return null;
+	const queryDomain = registrableDomain(queried);
+	if (queryDomain === null) return null;
 	const host = listingHost.replace(/^www\./, "");
 	if (host === queried) return "exact";
-	if (
-		host.endsWith(`.${queried}`) &&
-		parse(host, PSL).domain === query.domain
-	) {
+	if (host.endsWith(`.${queried}`) && registrableDomain(host) === queryDomain) {
 		return "subdomain";
 	}
 	return null;

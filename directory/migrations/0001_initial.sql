@@ -2,10 +2,16 @@
 
 -- One listing per origin, keyed by the issuer's host. Rows are never deleted:
 -- a listing that stops verifying moves to 'stale', then 'removed', and keeps
--- its history.
+-- its history. The explicit integer key keeps rowids stable for the
+-- full-text index below.
 CREATE TABLE listings (
-	host TEXT PRIMARY KEY NOT NULL,
+	id INTEGER PRIMARY KEY,
+	host TEXT NOT NULL UNIQUE,
 	origin TEXT NOT NULL,
+	-- The host's registrable domain (entroauth.com counts as a public suffix)
+	-- and that domain's first label: caps per domain, and brand matching.
+	domain TEXT NOT NULL,
+	domain_label TEXT NOT NULL,
 	-- Only 'verified' listings are returned by search.
 	state TEXT NOT NULL CHECK (state IN ('verified', 'stale', 'removed')),
 	-- The URL the discovery document was read from.
@@ -24,19 +30,140 @@ CREATE TABLE listings (
 	jwk_thumbprints TEXT NOT NULL,
 	-- The first page of the public capability list (JSON array of {name, description}).
 	capabilities TEXT NOT NULL,
-	-- Lowercased text for search: all searchable fields, and capabilities alone.
-	search_text TEXT NOT NULL,
-	capability_text TEXT NOT NULL,
+	-- NFKC-normalized, lowercased copies for search and ranking.
+	name_search TEXT NOT NULL,
+	description_search TEXT NOT NULL,
+	capability_search TEXT NOT NULL,
 	-- Unix milliseconds.
 	listed_at INTEGER NOT NULL,
 	verified_at INTEGER NOT NULL,
+	-- When the last check started, and when the next one is due. A check
+	-- claims its listing by moving next_check_at forward before it starts.
 	checked_at INTEGER NOT NULL,
-	-- Consecutive failed refreshes; reset by a successful one.
+	next_check_at INTEGER NOT NULL,
+	-- Consecutive failed checks, since when the listing has been failing,
+	-- and the last reason (cleaned, capped).
 	failures INTEGER NOT NULL DEFAULT 0,
+	failing_since INTEGER,
 	last_error TEXT
 );
 
-CREATE INDEX listings_refresh ON listings (state, checked_at);
+CREATE INDEX listings_due ON listings (next_check_at)
+WHERE
+	state IN ('verified', 'stale');
+
+CREATE INDEX listings_domain ON listings (domain, state);
+
+CREATE INDEX listings_verified ON listings (state, verified_at);
+
+CREATE INDEX listings_listed ON listings (listed_at);
+
+-- Full-text index over the searchable columns, kept in step with listings by
+-- the triggers below (an external-content FTS5 table).
+CREATE VIRTUAL TABLE listings_fts USING fts5 (
+	name_search,
+	domain_label,
+	host,
+	description_search,
+	capability_search,
+	content = 'listings',
+	content_rowid = 'id',
+	tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER listings_fts_insert AFTER INSERT ON listings BEGIN
+INSERT INTO
+	listings_fts (
+		rowid,
+		name_search,
+		domain_label,
+		host,
+		description_search,
+		capability_search
+	)
+VALUES
+	(
+		new.id,
+		new.name_search,
+		new.domain_label,
+		new.host,
+		new.description_search,
+		new.capability_search
+	);
+
+END;
+
+CREATE TRIGGER listings_fts_delete AFTER DELETE ON listings BEGIN
+INSERT INTO
+	listings_fts (
+		listings_fts,
+		rowid,
+		name_search,
+		domain_label,
+		host,
+		description_search,
+		capability_search
+	)
+VALUES
+	(
+		'delete',
+		old.id,
+		old.name_search,
+		old.domain_label,
+		old.host,
+		old.description_search,
+		old.capability_search
+	);
+
+END;
+
+CREATE TRIGGER listings_fts_update AFTER
+UPDATE OF name_search,
+domain_label,
+host,
+description_search,
+capability_search ON listings BEGIN
+INSERT INTO
+	listings_fts (
+		listings_fts,
+		rowid,
+		name_search,
+		domain_label,
+		host,
+		description_search,
+		capability_search
+	)
+VALUES
+	(
+		'delete',
+		old.id,
+		old.name_search,
+		old.domain_label,
+		old.host,
+		old.description_search,
+		old.capability_search
+	);
+
+INSERT INTO
+	listings_fts (
+		rowid,
+		name_search,
+		domain_label,
+		host,
+		description_search,
+		capability_search
+	)
+VALUES
+	(
+		new.id,
+		new.name_search,
+		new.domain_label,
+		new.host,
+		new.description_search,
+		new.capability_search
+	);
+
+END;
 
 -- What changed in a listing, and when.
 CREATE TABLE listing_events (
@@ -59,7 +186,8 @@ CREATE TABLE listing_events (
 
 CREATE INDEX listing_events_host ON listing_events (host, at);
 
--- Fixed-window submission counters, per client and per submitted host.
+-- Fixed-window counters: client submissions (when no Rate Limiting binding
+-- is configured), failed verifications per host, new listings per client.
 CREATE TABLE rate_limits (
 	key TEXT PRIMARY KEY NOT NULL,
 	window_start INTEGER NOT NULL,

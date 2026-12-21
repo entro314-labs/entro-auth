@@ -1,4 +1,6 @@
 import type { CapabilitySummary, ProviderDocument } from "./document";
+import { cleanText } from "./document";
+import { domainLabel, registrableDomain } from "./hosts";
 
 /** A value bound to a statement parameter. */
 export type SqlValue = string | number | null;
@@ -15,7 +17,8 @@ export interface SqlStatement {
 
 /**
  * The part of the D1 API this Worker uses. A `D1Database` binding provides
- * it; the tests provide it over an in-memory SQLite database.
+ * it; the tests provide it over an in-memory SQLite database that enforces
+ * D1's documented limits.
  */
 export interface SqlDatabase {
 	prepare(query: string): SqlStatement;
@@ -47,23 +50,30 @@ type JsonValue =
 	| JsonValue[]
 	| { [key: string]: JsonValue };
 
-/** A stored listing. Times are Unix milliseconds. */
-export interface Listing {
+/** What search and the recent list return for a listing. Times are Unix milliseconds. */
+export interface ListingSummary {
 	host: string;
 	origin: string;
 	state: ListingState;
-	discoveryUrl: string;
 	provider: ProviderDocument;
-	jwkThumbprints: string[];
-	capabilities: CapabilitySummary[];
-	/** Lowercased capability names and descriptions. */
-	capabilityText: string;
 	listedAt: number;
 	verifiedAt: number;
 	checkedAt: number;
+}
+
+/** A stored listing. */
+export interface Listing extends ListingSummary {
+	discoveryUrl: string;
+	jwkThumbprints: string[];
+	capabilities: CapabilitySummary[];
+	nextCheckAt: number;
 	failures: number;
+	failingSince: number | null;
 	lastError: string | null;
 }
+
+/** The longest `last_error` kept. */
+const MAX_ERROR = 500;
 
 function text(row: SqlRow, column: string): string {
 	const value = row[column];
@@ -84,6 +94,11 @@ function integer(row: SqlRow, column: string): number {
 		throw new Error(`Column "${column}" is not an integer.`);
 	}
 	return value;
+}
+
+function optionalInteger(row: SqlRow, column: string): number | null {
+	const value = row[column];
+	return value === null || value === undefined ? null : integer(row, column);
 }
 
 function stringArray(row: SqlRow, column: string): string[] {
@@ -139,7 +154,11 @@ function listingState(row: SqlRow): ListingState {
 	throw new Error(`Unknown listing state "${state}".`);
 }
 
-function readListing(row: SqlRow): Listing {
+/** The columns {@link readSummary} reads: what search and the recent list select. */
+const SUMMARY_COLUMNS = `host, origin, state, version, provider_name, description, issuer,
+	algorithms, modes, approval_methods, endpoints, jwks_uri, listed_at, verified_at, checked_at`;
+
+function readSummary(row: SqlRow): ListingSummary {
 	const provider: ProviderDocument = {
 		version: text(row, "version"),
 		provider_name: text(row, "provider_name"),
@@ -156,17 +175,29 @@ function readListing(row: SqlRow): Listing {
 		host: text(row, "host"),
 		origin: text(row, "origin"),
 		state: listingState(row),
-		discoveryUrl: text(row, "discovery_url"),
 		provider,
-		jwkThumbprints: stringArray(row, "jwk_thumbprints"),
-		capabilities: capabilityList(row, "capabilities"),
-		capabilityText: text(row, "capability_text"),
 		listedAt: integer(row, "listed_at"),
 		verifiedAt: integer(row, "verified_at"),
 		checkedAt: integer(row, "checked_at"),
+	};
+}
+
+function readListing(row: SqlRow): Listing {
+	return {
+		...readSummary(row),
+		discoveryUrl: text(row, "discovery_url"),
+		jwkThumbprints: stringArray(row, "jwk_thumbprints"),
+		capabilities: capabilityList(row, "capabilities"),
+		nextCheckAt: integer(row, "next_check_at"),
 		failures: integer(row, "failures"),
+		failingSince: optionalInteger(row, "failing_since"),
 		lastError: optionalText(row, "last_error"),
 	};
+}
+
+/** Text as search compares it: NFKC-normalized and lowercased. */
+export function searchForm(value: string): string {
+	return value.normalize("NFKC").toLowerCase();
 }
 
 function eventStatements(
@@ -190,7 +221,7 @@ function eventStatements(
 }
 
 /**
- * Counts one request against a fixed window and returns the count so far in
+ * Counts one event against a fixed window and returns the count so far in
  * that window, in one statement, so concurrent requests cannot both read a
  * stale count.
  */
@@ -214,7 +245,22 @@ export async function countHit(
 	return integer(row, "count");
 }
 
-/** Drops counters of windows that have ended. */
+/** The count so far in a window, without counting. */
+export async function readHits(
+	db: SqlDatabase,
+	key: string,
+	windowStart: number,
+): Promise<number> {
+	const row = await db
+		.prepare(
+			"SELECT count FROM rate_limits WHERE key = ?1 AND window_start = ?2",
+		)
+		.bind(key, windowStart)
+		.first();
+	return row ? integer(row, "count") : 0;
+}
+
+/** Drops counters of windows that started before `before`. */
 export async function pruneRateLimits(
 	db: SqlDatabase,
 	before: number,
@@ -236,6 +282,33 @@ export async function getListing(
 	return row ? readListing(row) : null;
 }
 
+/** Listings in a registrable domain that are not removed, other than `host`. */
+export async function countDomainListings(
+	db: SqlDatabase,
+	domain: string,
+	host: string,
+): Promise<number> {
+	const row = await db
+		.prepare(
+			"SELECT count(*) AS n FROM listings WHERE domain = ?1 AND host != ?2 AND state != 'removed'",
+		)
+		.bind(domain, host)
+		.first();
+	return row ? integer(row, "n") : 0;
+}
+
+/** Listings first listed at or after `since`. */
+export async function countListedSince(
+	db: SqlDatabase,
+	since: number,
+): Promise<number> {
+	const row = await db
+		.prepare("SELECT count(*) AS n FROM listings WHERE listed_at >= ?1")
+		.bind(since)
+		.first();
+	return row ? integer(row, "n") : 0;
+}
+
 /** The fields of a listing that a successful verification sets. */
 export interface VerifiedListing {
 	host: string;
@@ -247,43 +320,40 @@ export interface VerifiedListing {
 }
 
 /**
- * Inserts or refreshes a listing as `verified`, resetting its failure count,
- * and records the given events, in one transaction.
+ * Inserts or refreshes a listing as `verified`, clearing its failures and
+ * scheduling its next check, and records the given events, in one
+ * transaction.
  */
 export async function saveVerified(
 	db: SqlDatabase,
 	listing: VerifiedListing,
-	now: number,
+	times: { now: number; nextCheckAt: number },
 	events: ListingEvent[],
 ): Promise<void> {
 	const p = listing.provider;
-	const capabilityText = listing.capabilities
-		.map((c) => `${c.name} ${c.description}`)
-		.join(" ")
-		.normalize("NFKC")
-		.toLowerCase();
-	const searchText = [
-		p.provider_name,
-		p.description,
-		listing.host,
-		capabilityText,
-	]
-		.join(" ")
-		.normalize("NFKC")
-		.toLowerCase();
+	const domain = registrableDomain(listing.host);
+	const label = domainLabel(listing.host);
+	if (domain === null || label === null) {
+		throw new Error(`${listing.host} has no registrable domain.`);
+	}
+	const capabilitySearch = searchForm(
+		listing.capabilities.map((c) => `${c.name} ${c.description}`).join(" "),
+	);
 	const upsert = db
 		.prepare(
 			`INSERT INTO listings (
-				host, origin, state, discovery_url, version, provider_name, description, issuer,
-				algorithms, modes, approval_methods, endpoints, jwks_uri, jwk_thumbprints,
-				capabilities, search_text, capability_text,
-				listed_at, verified_at, checked_at, failures, last_error
+				host, origin, domain, domain_label, state, discovery_url, version, provider_name,
+				description, issuer, algorithms, modes, approval_methods, endpoints, jwks_uri,
+				jwk_thumbprints, capabilities, name_search, description_search, capability_search,
+				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error
 			) VALUES (
-				?1, ?2, 'verified', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-				?14, ?15, ?16, ?17, ?17, ?17, 0, NULL
+				?1, ?2, ?3, ?4, 'verified', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+				?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL
 			)
 			ON CONFLICT (host) DO UPDATE SET
 				origin = excluded.origin,
+				domain = excluded.domain,
+				domain_label = excluded.domain_label,
 				state = 'verified',
 				discovery_url = excluded.discovery_url,
 				version = excluded.version,
@@ -297,16 +367,21 @@ export async function saveVerified(
 				jwks_uri = excluded.jwks_uri,
 				jwk_thumbprints = excluded.jwk_thumbprints,
 				capabilities = excluded.capabilities,
-				search_text = excluded.search_text,
-				capability_text = excluded.capability_text,
+				name_search = excluded.name_search,
+				description_search = excluded.description_search,
+				capability_search = excluded.capability_search,
 				verified_at = excluded.verified_at,
 				checked_at = excluded.checked_at,
+				next_check_at = excluded.next_check_at,
 				failures = 0,
+				failing_since = NULL,
 				last_error = NULL`,
 		)
 		.bind(
 			listing.host,
 			listing.origin,
+			domain,
+			label,
 			listing.discoveryUrl,
 			p.version,
 			p.provider_name,
@@ -319,96 +394,177 @@ export async function saveVerified(
 			p.jwks_uri ?? null,
 			JSON.stringify(listing.jwkThumbprints),
 			JSON.stringify(listing.capabilities),
-			searchText,
-			capabilityText,
-			now,
+			searchForm(p.provider_name),
+			searchForm(p.description),
+			capabilitySearch,
+			times.now,
+			times.nextCheckAt,
 		);
-	await db.batch([upsert, ...eventStatements(db, listing.host, now, events)]);
+	await db.batch([
+		upsert,
+		...eventStatements(db, listing.host, times.now, events),
+	]);
 }
 
 /**
- * Records a failed check: the new state, the consecutive-failure count and
- * the reason, plus any events, in one transaction.
+ * Records a failed check or an opt-out: the new state, the failure count,
+ * since when it has been failing, when to check next and the reason
+ * (cleaned and capped: it can carry origin-supplied text), plus any events,
+ * in one transaction.
  */
 export async function saveFailure(
 	db: SqlDatabase,
 	host: string,
-	update: { state: ListingState; failures: number; error: string },
+	update: {
+		state: ListingState;
+		failures: number;
+		failingSince: number | null;
+		nextCheckAt: number;
+		error: string;
+	},
 	now: number,
 	events: ListingEvent[],
 ): Promise<void> {
 	const statement = db
 		.prepare(
-			"UPDATE listings SET state = ?2, failures = ?3, last_error = ?4, checked_at = ?5 WHERE host = ?1",
+			`UPDATE listings SET state = ?2, failures = ?3, failing_since = ?4, next_check_at = ?5,
+				last_error = ?6, checked_at = ?7 WHERE host = ?1`,
 		)
-		.bind(host, update.state, update.failures, update.error, now);
+		.bind(
+			host,
+			update.state,
+			update.failures,
+			update.failingSince,
+			update.nextCheckAt,
+			cleanText(update.error, MAX_ERROR),
+			now,
+		);
 	await db.batch([statement, ...eventStatements(db, host, now, events)]);
 }
 
 /**
- * Listings to re-check, oldest check first: verified ones not checked since
- * `verifiedBefore`, stale ones not checked since `staleBefore`.
+ * Claims up to `limit` listings that are due (verified or stale, with
+ * `next_check_at` reached), most overdue first, by moving their
+ * `next_check_at` to `claimUntil` in one statement, and returns them. A run
+ * that dies after claiming leaves them to be retried at `claimUntil`
+ * instead of being picked first again, and two overlapping runs never take
+ * the same listing. `checked_at` still says when each was last checked.
  */
-export async function listDue(
+export async function claimDue(
 	db: SqlDatabase,
-	due: { verifiedBefore: number; staleBefore: number },
+	times: { now: number; claimUntil: number },
 	limit: number,
 ): Promise<Listing[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM listings
-			WHERE (state = 'verified' AND checked_at < ?1)
-				OR (state = 'stale' AND checked_at < ?2)
-			ORDER BY checked_at, host LIMIT ?3`,
+			`UPDATE listings SET next_check_at = ?2
+			WHERE id IN (
+				SELECT id FROM listings
+				WHERE state IN ('verified', 'stale') AND next_check_at <= ?1
+				ORDER BY next_check_at, id LIMIT ?3
+			)
+			RETURNING *`,
 		)
-		.bind(due.verifiedBefore, due.staleBefore, limit)
+		.bind(times.now, times.claimUntil, limit)
 		.all();
 	return results.map(readListing);
 }
 
 /**
- * Verified listings whose host is `host` or ends with `.host`. Compared with
- * `substr`, not `LIKE`, so nothing in the query acts as a wildcard.
+ * Verified listings on `host` or on its subdomains inside `domain` (at most
+ * the per-domain cap), compared with `substr`, not `LIKE`, so nothing in the
+ * query acts as a wildcard.
  */
 export async function hostCandidates(
 	db: SqlDatabase,
 	host: string,
+	domain: string,
 	limit: number,
-): Promise<Listing[]> {
+): Promise<ListingSummary[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM listings
-			WHERE state = 'verified'
-				AND (host = ?1 OR substr(host, -(length(?1) + 1)) = '.' || ?1)
-			ORDER BY length(host), host LIMIT ?2`,
+			`SELECT ${SUMMARY_COLUMNS} FROM listings
+			WHERE state = 'verified' AND (
+				host = ?1 OR host = 'www.' || ?1
+				OR (domain = ?2 AND substr(host, -(length(?1) + 1)) = '.' || ?1)
+			)
+			ORDER BY length(host), listed_at, host LIMIT ?3`,
 		)
-		.bind(host, limit)
+		.bind(host, domain, limit)
 		.all();
-	return results.map(readListing);
+	return results.map(readSummary);
 }
 
 /**
- * Verified listings whose search text contains any of the tokens. Tokens are
- * letters and digits only (see `tokenize` in search.ts), so they hold no
- * `LIKE` wildcards.
+ * Ranked verified listings for search words, best first, limited after
+ * ranking. Candidates come from the full-text index (each word as a prefix,
+ * any word matching); the ranking is done in SQL:
+ *
+ * 1. a word equal to the listing's registrable-domain label (`github` for
+ *    `github.com`) puts the listing above every listing without one;
+ * 2. then a score: per word, its best field (name 4, host 3, description
+ *    2, capabilities 1), plus 8 when all the words appear together in the
+ *    name;
+ * 3. then the older listing, then the host.
+ *
+ * `excludeSuffix`, when given, drops listings whose host ends with
+ * `.<excludeSuffix>`: see `search` in search.ts.
  */
 export async function textCandidates(
 	db: SqlDatabase,
-	tokens: string[],
+	words: string[],
 	limit: number,
-): Promise<Listing[]> {
-	if (tokens.length === 0) return [];
-	const conditions = tokens
-		.map((_, i) => `search_text LIKE ?${i + 1}`)
-		.join(" OR ");
+	excludeSuffix: string | null,
+): Promise<ListingSummary[]> {
+	if (words.length === 0) return [];
+	// Words are letters and digits only (see `tokenize`), so quoting them
+	// is enough to keep them from being read as FTS5 syntax.
+	const match = words.map((word) => `"${word}"*`).join(" OR ");
+	const wordParams = words.map((_, i) => `?${i + 2}`);
+	const phraseParam = `?${words.length + 2}`;
+	const limitParam = `?${words.length + 3}`;
+	const suffixParam = `?${words.length + 4}`;
+	const score = wordParams
+		.map(
+			(param) => `(CASE
+				WHEN instr(name_search, ${param}) > 0 THEN 4
+				WHEN instr(host, ${param}) > 0 THEN 3
+				WHEN instr(description_search, ${param}) > 0 THEN 2
+				WHEN instr(capability_search, ${param}) > 0 THEN 1
+				ELSE 0 END)`,
+		)
+		.join(" + ");
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM listings WHERE state = 'verified' AND (${conditions})
-			ORDER BY host LIMIT ?${tokens.length + 1}`,
+			`SELECT ${SUMMARY_COLUMNS} FROM listings
+			WHERE state = 'verified'
+				AND id IN (SELECT rowid FROM listings_fts WHERE listings_fts MATCH ?1)
+				AND (${suffixParam} IS NULL OR substr(host, -(length(${suffixParam}) + 1)) != '.' || ${suffixParam})
+			ORDER BY
+				(domain_label IN (${wordParams.join(", ")})) DESC,
+				(${score} + (CASE WHEN instr(name_search, ${phraseParam}) > 0 THEN 8 ELSE 0 END)) DESC,
+				listed_at ASC,
+				host ASC
+			LIMIT ${limitParam}`,
 		)
-		.bind(...tokens.map((token) => `%${token}%`), limit)
+		.bind(match, ...words, words.join(" "), limit, excludeSuffix)
 		.all();
-	return results.map(readListing);
+	return results.map(readSummary);
+}
+
+/** The most recently verified listings. */
+export async function recentVerified(
+	db: SqlDatabase,
+	limit: number,
+): Promise<ListingSummary[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT ${SUMMARY_COLUMNS} FROM listings WHERE state = 'verified'
+			ORDER BY verified_at DESC, host LIMIT ?1`,
+		)
+		.bind(limit)
+		.all();
+	return results.map(readSummary);
 }
 
 export interface StoredEvent {
@@ -431,10 +587,11 @@ export async function listEvents(
 		.all();
 	return results.map((row) => {
 		const detail = optionalText(row, "detail");
+		const parsed: unknown = detail === null ? null : JSON.parse(detail);
 		return {
 			at: integer(row, "at"),
 			kind: text(row, "kind"),
-			detail: detail === null ? null : (JSON.parse(detail) as unknown),
+			detail: parsed,
 		};
 	});
 }

@@ -17,7 +17,8 @@
 		"packages/infra/src/fake-service.ts",
 		"packages/entro-auth/src/plugins/two-factor/test-totp.ts",
 		"test/adapter/drizzle/schema.ts",
-		"directory/test/sqlite-d1.ts"
+		"directory/test/sqlite-d1.ts",
+		"directory/test/helpers.ts"
 	],
 	// openssl: a system tool the saml-idp tests call to make keys and certificates
 	"ignoreBinaries": ["remark", "openssl"],

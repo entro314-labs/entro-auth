@@ -1,4 +1,5 @@
 import type { JsonObject } from "./fetch";
+import { looksLikeDomain } from "./hosts";
 
 /**
  * A provider as the directory stores and returns it: the fields of the Agent
@@ -36,13 +37,6 @@ const MAX_CAPABILITY_DESCRIPTION = 200;
 const MAX_LIST = 16;
 const MAX_ENDPOINTS = 32;
 const MAX_URL = 2048;
-/**
- * Characters the URL parser strips (tabs, newlines, surrounding spaces) or
- * rewrites (`\\` to `/`). A URL containing one is refused rather than
- * stored in a form that differs from what was checked.
- */
-// oxlint-disable-next-line no-control-regex -- matching control characters is the point
-const URL_NOISE = /[\u0000-\u0020\u007f\\]/;
 const MAX_ISSUER_PATH = 256;
 
 /** Short protocol identifiers: versions, algorithm, mode and approval method names. */
@@ -50,24 +44,31 @@ const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:+/-]{0,63}$/;
 /** Endpoint names are snake_case (`register`, `describe_capability`); this also rules out `__proto__`. */
 const ENDPOINT_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 
-// C0 and C1 control characters, then bidirectional-text controls and
-// invisible formatting characters that can disguise text.
+// C0 and C1 control characters.
 // oxlint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
-const BIDI_AND_INVISIBLE =
-	/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/**
+ * Characters that render as nothing or can disguise text: the whole format
+ * category (bidirectional controls, zero-width characters, the soft hyphen,
+ * tag characters U+E0000–E007F), every default-ignorable code point
+ * (variation selectors, the combining grapheme joiner, the Hangul fillers
+ * U+115F, U+1160, U+3164 and U+FFA0), and the blank Braille pattern U+2800.
+ */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
 /**
  * Untrusted text as one plain line: Unicode-normalized (NFC), control
- * characters turned into spaces, bidirectional controls and zero-width
- * characters removed, whitespace collapsed, and cut to `max` code points.
+ * characters turned into spaces, invisible and disguising characters
+ * removed, whitespace collapsed, and cut to `max` code points. Used for
+ * every human-readable string the directory stores or returns, error
+ * messages included.
  */
-function cleanText(value: string, max: number): string {
+export function cleanText(value: string, max: number): string {
 	const text = value
 		.toWellFormed()
 		.normalize("NFC")
 		.replace(CONTROL, " ")
-		.replace(BIDI_AND_INVISIBLE, "")
+		.replace(INVISIBLE, "")
 		.replace(/\s+/g, " ")
 		.trim();
 	const chars = Array.from(text);
@@ -89,23 +90,42 @@ function tokenList(value: unknown, field: string): Checked<string[]> {
 }
 
 /**
- * An absolute https URL on `host` or one of its subdomains, without
- * credentials, port or fragment; `null` otherwise.
+ * A URL string parsed and normalized, or `null` when it does not parse or
+ * when its raw form differs from the parser's normalized `href` in anything
+ * but letter case, an explicit default port (`:443`) or the trailing slash
+ * the parser adds to an empty path. So nothing the parser strips (tabs,
+ * newlines, surrounding spaces), rewrites (`\\` to `/`) or percent-encodes
+ * (spaces, U+202E in a path) gets through: what is stored is what was
+ * checked. The result keeps the raw form's trailing-slash choice, so an
+ * issuer such as `https://host` stays `https://host`.
  */
-function scopedUrl(value: unknown, host: string): string | null {
-	if (
-		typeof value !== "string" ||
-		value.length > MAX_URL ||
-		URL_NOISE.test(value)
-	) {
-		return null;
-	}
+function normalizedUrl(raw: string): string | null {
+	if (raw.length > MAX_URL) return null;
 	let url: URL;
 	try {
-		url = new URL(value);
+		url = new URL(raw);
 	} catch {
 		return null;
 	}
+	const href = url.href;
+	const lowerRaw = raw
+		.toLowerCase()
+		.replace(/^(https:\/\/[^/?#]*):443(?=[/?#]|$)/, "$1");
+	const lowerHref = href.toLowerCase();
+	if (lowerRaw === lowerHref) return href;
+	if (`${lowerRaw}/` === lowerHref) return href.slice(0, -1);
+	return null;
+}
+
+/**
+ * An absolute https URL on `host` or one of its subdomains, without
+ * credentials, port or fragment, in its normalized form; `null` otherwise.
+ */
+function scopedUrl(value: unknown, host: string): string | null {
+	if (typeof value !== "string") return null;
+	const normalized = normalizedUrl(value);
+	if (normalized === null) return null;
+	const url = new URL(normalized);
 	if (
 		url.protocol !== "https:" ||
 		url.username !== "" ||
@@ -116,7 +136,7 @@ function scopedUrl(value: unknown, host: string): string | null {
 		return null;
 	}
 	if (url.hostname !== host && !url.hostname.endsWith(`.${host}`)) return null;
-	return value;
+	return normalized;
 }
 
 /**
@@ -141,19 +161,14 @@ export function validateDocument(
 		return fail('"version" must be a short identifier such as "1.0-draft".');
 	}
 
-	if (
-		typeof json.issuer !== "string" ||
-		json.issuer.length > MAX_URL ||
-		URL_NOISE.test(json.issuer)
-	) {
-		return fail('"issuer" must be a URL.');
+	const issuerHref =
+		typeof json.issuer === "string" ? normalizedUrl(json.issuer) : null;
+	if (issuerHref === null) {
+		return fail(
+			'"issuer" must be a URL written in its normal form (no spaces, control characters, backslashes or characters that need percent-encoding).',
+		);
 	}
-	let issuer: URL;
-	try {
-		issuer = new URL(json.issuer);
-	} catch {
-		return fail('"issuer" must be a URL.');
-	}
+	const issuer = new URL(issuerHref);
 	if (issuer.origin !== origin) {
 		return fail(
 			`"issuer" is on ${issuer.origin}, not on ${origin}: a listing must be served by its issuer's own origin.`,
@@ -176,6 +191,17 @@ export function validateDocument(
 	}
 	const providerName = cleanText(json.provider_name, MAX_NAME);
 	if (providerName === "") return fail('"provider_name" is empty.');
+	// A name that reads as an address lets a listing pass for another
+	// service wherever names and URLs meet (a search box, an agent's
+	// `provider` argument). Names are words; the host speaks for itself.
+	if (
+		providerName.includes("://") ||
+		providerName.split(/\s+/).some((word) => looksLikeDomain(word))
+	) {
+		return fail(
+			'"provider_name" must be a name, not a URL or a domain name such as "example.com".',
+		);
+	}
 
 	const rawDescription = json.description;
 	if (rawDescription !== undefined && typeof rawDescription !== "string") {
@@ -224,7 +250,7 @@ export function validateDocument(
 		version: json.version,
 		provider_name: providerName,
 		description,
-		issuer: json.issuer,
+		issuer: issuerHref,
 		algorithms: algorithms.value,
 		modes: modes.value,
 		approval_methods: approvalMethods.value,

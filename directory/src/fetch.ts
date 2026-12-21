@@ -47,14 +47,14 @@ export type FetchResult =
  * fetched, or `null`: `https:` only, no credentials, the default port, and a
  * public DNS name (see {@link refuseHost}).
  */
-export function refuseUrl(url: URL, directoryHost: string): string | null {
+export function refuseUrl(url: URL): string | null {
 	if (url.protocol !== "https:") return "Only https URLs are accepted.";
 	if (url.username !== "" || url.password !== "") {
 		return "URLs with credentials are not accepted.";
 	}
 	// The WHATWG parser drops the scheme's default port, so `:443` reads as "".
 	if (url.port !== "") return "Only the default https port (443) is accepted.";
-	return refuseHost(url.hostname, directoryHost);
+	return refuseHost(url.hostname);
 }
 
 function isJsonMediaType(contentType: string | null): boolean {
@@ -68,24 +68,48 @@ function isJsonMediaType(contentType: string | null): boolean {
 /**
  * Reads a body stream into memory, or returns `null` (and cancels the
  * stream) as soon as it passes `maxBytes`, without reading the rest.
+ *
+ * With a `signal`, each read races the signal: when it aborts, the reader is
+ * cancelled and the read rejects with the signal's reason, so a body that
+ * stops sending cannot hold the caller past its deadline.
  */
 export async function readCapped(
 	body: ReadableStream<Uint8Array> | null,
 	maxBytes: number,
+	signal?: AbortSignal,
 ): Promise<Uint8Array | null> {
 	const chunks: Uint8Array[] = [];
 	let size = 0;
 	if (body) {
 		const reader = body.getReader();
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			size += value.byteLength;
-			if (size > maxBytes) {
-				await reader.cancel();
-				return null;
+		let onAbort: (() => void) | undefined;
+		const aborted = new Promise<never>((_, reject) => {
+			if (!signal) return;
+			onAbort = () => reject(signal.reason ?? new Error("Aborted."));
+			if (signal.aborted) onAbort();
+			else signal.addEventListener("abort", onAbort, { once: true });
+		});
+		// The race below observes the rejection; this keeps a late abort, after
+		// the body has been read, from surfacing as an unhandled rejection.
+		aborted.catch(() => undefined);
+		try {
+			for (;;) {
+				const { done, value } = await Promise.race([reader.read(), aborted]);
+				if (done) break;
+				size += value.byteLength;
+				if (size > maxBytes) {
+					await reader.cancel();
+					return null;
+				}
+				chunks.push(value);
 			}
-			chunks.push(value);
+		} catch (error) {
+			// Not awaited: a source that has stopped sending may never settle
+			// its cancellation, and the caller is already past its deadline.
+			reader.cancel(error).catch(() => undefined);
+			throw error;
+		} finally {
+			if (signal && onAbort) signal.removeEventListener("abort", onAbort);
 		}
 	}
 	const bytes = new Uint8Array(size);
@@ -119,9 +143,9 @@ async function discard(response: Response): Promise<void> {
  */
 export async function fetchJson(
 	url: URL,
-	options: { fetch: FetchFn; limits: FetchLimits; directoryHost: string },
+	options: { fetch: FetchFn; limits: FetchLimits },
 ): Promise<FetchResult> {
-	const refused = refuseUrl(url, options.directoryHost);
+	const refused = refuseUrl(url);
 	if (refused) return { ok: false, reason: "url", message: refused };
 
 	const controller = new AbortController();
@@ -189,7 +213,11 @@ export async function fetchJson(
 
 		let bytes: Uint8Array | null;
 		try {
-			bytes = await readCapped(response.body, options.limits.maxBytes);
+			bytes = await readCapped(
+				response.body,
+				options.limits.maxBytes,
+				controller.signal,
+			);
 		} catch (error) {
 			if (controller.signal.aborted) return timedOut;
 			return {

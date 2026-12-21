@@ -5,180 +5,27 @@ import {
 } from "../../packages/agent/src/discovery.ts";
 import {
 	clientBucket,
-	createDirectory,
-	FAILURES_BEFORE_REMOVAL,
-	REFRESH_BATCH,
+	FAILED_CHECKS_PER_HOST,
 	REFRESH_INTERVAL_MS,
 	STALE_RETRY_MS,
 	SUBMISSIONS_PER_CLIENT,
-	SUBMISSIONS_PER_HOST,
 } from "../src/directory";
 import { jwkThumbprints } from "../src/document";
-import type { FetchFn } from "../src/fetch";
 import { USER_AGENT } from "../src/fetch";
-import { createTestDatabase } from "./sqlite-d1";
 
-const DIRECTORY = "https://directory.entroauth.com";
-const HOUR = 60 * 60 * 1000;
-
-type Route = (init: RequestInit) => Response | Promise<Response>;
-
-function jsonResponse(
-	body: unknown,
-	headers: Record<string, string> = {},
-): Response {
-	return new Response(JSON.stringify(body), {
-		headers: { "content-type": "application/json", ...headers },
-	});
-}
-
-/**
- * A discovery document as an Entro Auth server with `agentAuth()` serves it
- * (packages/agent-auth/src/routes/discover.ts): the issuer is the server's
- * baseURL, `/api/auth` included, and every endpoint hangs off it.
- */
-function entroDocument(
-	origin: string,
-	overrides: Record<string, unknown> = {},
-) {
-	const issuer = `${origin}/api/auth`;
-	const paths: Record<string, string> = {
-		register: "/agent/register",
-		capabilities: "/capability/list",
-		describe_capability: "/capability/describe",
-		execute: "/capability/execute",
-		request_capability: "/agent/request-capability",
-		status: "/agent/status",
-		reactivate: "/agent/reactivate",
-		revoke: "/agent/revoke",
-		revoke_host: "/host/revoke",
-		rotate_key: "/agent/rotate-key",
-		rotate_host_key: "/host/rotate-key",
-		introspect: "/agent/introspect",
-	};
-	return {
-		version: "1.0-draft",
-		provider_name: "Provider",
-		description: "Agent Auth enabled service",
-		issuer,
-		default_location: `${issuer}/capability/execute`,
-		algorithms: ["Ed25519"],
-		modes: ["delegated", "autonomous"],
-		approval_methods: ["ciba", "device_authorization"],
-		endpoints: Object.fromEntries(
-			Object.entries(paths).map(([name, path]) => [name, `${issuer}${path}`]),
-		),
-		...overrides,
-	};
-}
-
-/** RFC 7638 §3.1's example key and the thumbprint the RFC gives for it. */
-const RFC7638_KEY = {
-	kty: "RSA",
-	n: "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
-	e: "AQAB",
-	alg: "RS256",
-	kid: "2011-04-29",
-};
-const RFC7638_THUMBPRINT = "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs";
-const OKP_KEY = {
-	kty: "OKP",
-	crv: "Ed25519",
-	x: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
-};
-
-function setup(initialRoutes: Record<string, Route> = {}) {
-	const routes = new Map(Object.entries(initialRoutes));
-	const calls: { url: string; init: RequestInit }[] = [];
-	const fetch: FetchFn = async (url, init) => {
-		calls.push({ url, init });
-		const route = routes.get(url);
-		if (!route) {
-			return new Response("<h1>Not found</h1>", {
-				status: 404,
-				headers: { "content-type": "text/html" },
-			});
-		}
-		return route(init);
-	};
-	const db = createTestDatabase();
-	let now = Date.UTC(2026, 11, 21, 12, 0, 0);
-	const directory = createDirectory({
-		db,
-		fetch,
-		now: () => now,
-		directoryHost: "directory.entroauth.com",
-		limits: { timeoutMs: 50, maxBytes: 256 * 1024 },
-	});
-
-	/** Serves a document at an origin's well-known path (or `path`). */
-	function serve(
-		origin: string,
-		document: unknown,
-		options: { path?: string; headers?: Record<string, string> } = {},
-	) {
-		routes.set(
-			`${origin}${options.path ?? "/.well-known/agent-configuration"}`,
-			() => jsonResponse(document, options.headers),
-		);
-	}
-
-	return {
-		db,
-		routes,
-		calls,
-		directory,
-		serve,
-		advance(ms: number) {
-			now += ms;
-		},
-		submit(body: unknown, ip = "203.0.113.7") {
-			return directory.handle(
-				new Request(`${DIRECTORY}/api/providers`, {
-					method: "POST",
-					headers: {
-						"content-type": "application/json",
-						"cf-connecting-ip": ip,
-					},
-					body: typeof body === "string" ? body : JSON.stringify(body),
-				}),
-			);
-		},
-		get(path: string, init?: RequestInit) {
-			return directory.handle(new Request(`${DIRECTORY}${path}`, init));
-		},
-		/** The SDK's fetch, answered by the directory's handler. */
-		sdkFetch: ((input: RequestInfo | URL, init?: RequestInit) =>
-			directory.handle(new Request(input, init))) satisfies (
-			input: RequestInfo | URL,
-			init?: RequestInit,
-		) => Promise<Response>,
-		async searchHosts(intent: string) {
-			const response = await directory.handle(
-				new Request(
-					`${DIRECTORY}/api/search?intent=${encodeURIComponent(intent)}`,
-				),
-			);
-			const body: { providers: { url: string }[] } = await response.json();
-			return body.providers.map((provider) => new URL(provider.url).hostname);
-		},
-	};
-}
-
-async function listed(
-	env: ReturnType<typeof setup>,
-	origin: string,
-	overrides: Record<string, unknown> = {},
-) {
-	env.serve(origin, entroDocument(origin, overrides));
-	const response = await env.submit({ url: origin });
-	expect(response.status).toBe(201);
-}
-
-async function errorOf(response: Response) {
-	const body: { error: string; message: string } = await response.json();
-	return { status: response.status, ...body };
-}
+const DAY = 24 * 60 * 60 * 1000;
+import {
+	DIRECTORY,
+	entroDocument,
+	errorOf,
+	HOUR,
+	jsonResponse,
+	listed,
+	OKP_KEY,
+	RFC7638_KEY,
+	RFC7638_THUMBPRINT,
+	setup,
+} from "./helpers";
 
 describe("the search contract of the agent SDK", () => {
 	it("answers searchDirectoryFull and lookupByUrl from packages/agent", async () => {
@@ -258,6 +105,7 @@ describe("the search contract of the agent SDK", () => {
 			"endpoints",
 			"jwks_uri",
 			"url",
+			"directory",
 		]);
 		expect(body.providers[0]?.url).toBe("https://keys.example.com");
 	});
@@ -265,7 +113,7 @@ describe("the search contract of the agent SDK", () => {
 	it("caps limit at 50, floors it at 1 and defaults it to 10", async () => {
 		const env = setup();
 		for (let i = 0; i < 12; i++) {
-			await listed(env, `https://s${i}.example.com`, {
+			await listed(env, `https://s${i}-example.com`, {
 				provider_name: `Weather ${i}`,
 			});
 		}
@@ -359,6 +207,9 @@ describe("listing a provider", () => {
 		}
 
 		env.serve(origin, entroDocument(origin, { provider_name: "Renamed" }));
+		// Within ten minutes of a verification a submission returns the
+		// listing as it is; after that it fetches again.
+		env.advance(10 * 60 * 1000);
 		const again = await env.submit({ url: origin });
 		expect(again.status).toBe(200);
 		const refreshed: {
@@ -808,9 +659,9 @@ describe("rate limits", () => {
 		).toBe(422);
 	});
 
-	it("limits submissions per host whoever sends them", async () => {
+	it("limits failed verifications per host whoever sends them", async () => {
 		const env = setup();
-		for (let i = 0; i < SUBMISSIONS_PER_HOST; i++) {
+		for (let i = 0; i < FAILED_CHECKS_PER_HOST; i++) {
 			await env.submit(
 				{ url: "https://target.example.com" },
 				`198.51.100.${i}`,
@@ -856,15 +707,20 @@ describe("refresh and removal", () => {
 		expect(await env.searchHosts("flaky")).toEqual([]);
 		expect(await env.searchHosts("flaky.example.com")).toEqual([]);
 
-		for (let i = 1; i < FAILURES_BEFORE_REMOVAL; i++) {
-			env.advance(REFRESH_INTERVAL_MS + 1);
+		// Removal is time-based: a listing failing every check for seven days.
+		for (let failing = 0; failing < 7 * DAY - REFRESH_INTERVAL_MS;) {
+			env.advance(REFRESH_INTERVAL_MS);
+			failing += REFRESH_INTERVAL_MS;
 			await env.directory.refresh();
+			expect(
+				(await (await env.get("/api/providers/flaky.example.com")).json())
+					.state,
+			).toBe("stale");
 		}
+		env.advance(REFRESH_INTERVAL_MS);
+		await env.directory.refresh();
 		detail = await (await env.get("/api/providers/flaky.example.com")).json();
-		expect(detail).toMatchObject({
-			state: "removed",
-			consecutive_failures: FAILURES_BEFORE_REMOVAL,
-		});
+		expect(detail.state).toBe("removed");
 		expect(detail.history.map((event) => event.kind)).toEqual([
 			"removed",
 			"stale",
@@ -931,26 +787,26 @@ describe("refresh and removal", () => {
 		expect(detail.last_error).toContain("The issuer changed");
 	});
 
-	it("re-checks in bounded batches, oldest first, and leaves fresh listings alone", async () => {
+	it("re-checks every due listing in one run and leaves fresh listings alone", async () => {
 		const env = setup();
-		const total = REFRESH_BATCH + 2;
+		const total = 12;
 		for (let i = 0; i < total; i++) {
-			await listed(env, `https://b${String(i).padStart(2, "0")}.example.com`);
+			await listed(env, `https://b${String(i).padStart(2, "0")}-example.com`);
 			env.advance(1);
 		}
-		await env.directory.refresh();
-		expect(env.calls.length).toBe(total * 2);
+		expect(await env.directory.refresh()).toEqual({ checked: 0 });
 
 		env.calls.length = 0;
 		env.advance(REFRESH_INTERVAL_MS);
-		await env.directory.refresh();
+		expect(await env.directory.refresh()).toEqual({ checked: total });
 		const checked = env.calls
 			.filter((call) => call.url.endsWith("/.well-known/agent-configuration"))
-			.map((call) => new URL(call.url).hostname);
+			.map((call) => new URL(call.url).hostname)
+			.sort();
 		expect(checked).toEqual(
 			Array.from(
-				{ length: REFRESH_BATCH },
-				(_, i) => `b${String(i).padStart(2, "0")}.example.com`,
+				{ length: total },
+				(_, i) => `b${String(i).padStart(2, "0")}-example.com`,
 			),
 		);
 	});
@@ -1102,17 +958,20 @@ describe("hostname queries and public suffixes", () => {
 });
 
 describe("other routes", () => {
-	it("serves the landing page, health check, CORS preflight and errors", async () => {
+	it("serves the health check, recent listings, CORS preflight and errors", async () => {
 		const env = setup();
-		const page = await env.get("/");
-		expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
-		expect(page.headers.get("content-security-policy")).toContain(
-			"default-src 'none'",
-		);
-		const html = await page.text();
-		expect(html).toContain("/api/search");
-		expect(html).toContain("X-Robots-Tag: noindex");
-		expect(html).not.toMatch(/<script|src="http/);
+		await listed(env, "https://first.example.com", { provider_name: "First" });
+		env.advance(1000);
+		await listed(env, "https://second.example.com", {
+			provider_name: "Second",
+		});
+		const recent: { providers: { provider_name: string }[] } = await (
+			await env.get("/api/providers?limit=5")
+		).json();
+		expect(recent.providers.map((p) => p.provider_name)).toEqual([
+			"Second",
+			"First",
+		]);
 
 		const health = await env.get("/healthz");
 		expect(await health.text()).toBe("ok");
@@ -1121,7 +980,11 @@ describe("other routes", () => {
 		expect(preflight.status).toBe(204);
 		expect(preflight.headers.get("access-control-allow-methods")).toBe("GET");
 
-		expect((await env.get("/api/providers")).status).toBe(405);
+		expect((await env.get("/api/providers", { method: "DELETE" })).status).toBe(
+			405,
+		);
+		// Pages are static assets; the Worker answers only /api/* and /healthz.
+		expect((await env.get("/")).status).toBe(404);
 		expect(
 			(await env.get("/api/providers/x.example.com", { method: "DELETE" }))
 				.status,
