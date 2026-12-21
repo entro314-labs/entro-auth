@@ -21,7 +21,7 @@ Open:
 - The tests are not typechecked (`tsconfig.json` includes `src` only).
 - Repository rules the source does not meet yet: 10 classes (error classes used through `instanceof`, `SpDirectory`, `SpMetadataCache`), about 90 `any`, `node:zlib` `deflateRawSync` in `saml/logout.ts` (replace with `CompressionStream`). `node:crypto` stays, as in the SSO plugin: Workers need `nodejs_compat`.
 - `SAML_IDP_ERROR_CODES` are exported from both entry points but are not in the i18n packs.
-- No docs pages yet: the source's guide (`docs/guide/*.md`, about 200 KB) is to be turned into `docs/content/docs/plugins/saml-idp/`.
+- The docs pages (`docs/content/docs/plugins/saml-idp/`) are in English only and were checked by the docs validators and the formatter, not by a site build. The provider guides' console paths, field labels and "verified" lines come from the source's guides and were not re-run here. Three JSDoc comments in `src/types.ts` are behind the code (`tenants`, `registry.canManage`, `events`); the pages follow the code.
 - `backfillMongoServiceProviderKeys` is exported though this tree ships no MongoDB adapter.
 - Inherited defaults to decide (spec section 4.5): `verify-if-signed` for a service provider with certificates, identifiers derived from the auth secret, the sweep of the core `verification` table, attribute `NameFormat` fixed to `basic`.
 - Assertion-for-token exchange overlaps the OAuth provider's ID-JAG grant: decide whether it stays.

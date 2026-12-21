@@ -1,0 +1,224 @@
+---
+icon: pluginsSAMLIdPServiceProviders
+sidebarTitle: "Service providers"
+title: Service providers
+description: Register SAML service providers in code, from their metadata, or at runtime through the registry API.
+---
+
+A service provider (SP) is an application that users sign in to through your IdP. You can register service providers in three ways, and combine them:
+
+| Way                                                | Where it lives                        | Can use functions | A change needs |
+| -------------------------------------------------- | ------------------------------------- | ----------------- | -------------- |
+| [In code](#in-code)                                | `serviceProviders`                    | Yes               | A deploy       |
+| [From metadata](#from-metadata)                    | `serviceProviders`, built by a helper | Yes               | A deploy       |
+| [At runtime](#manage-service-providers-at-runtime) | The `samlIdpServiceProvider` table    | No, JSON only     | An API call    |
+
+Service providers in code always win: the registry cannot add one with the same `id` or entity ID.
+
+## In code
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      nameIdFormat: "emailAddress",
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+* `id` is your name for the service provider, used in logs, events, the registry, and IdP-initiated sign-in links. It is 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_`, and `-`.
+* `entityId` must equal the `Issuer` of the service provider's requests exactly, including the scheme and any trailing slash.
+* `acsUrls` is an allow-list. A Response is posted only to one of these URLs, compared exactly, without normalization. When a request names no ACS URL, the first entry is used. Each URL must be `https`, or `http` for `localhost`, `127.0.0.1`, or `[::1]`.
+
+To find a service provider's entity ID and ACS URL, look in its SAML settings or its metadata. Every field is in the [reference](/docs/plugins/saml-idp/reference#service-provider-options). `nameIdFormat`, `nameId`, `attributes`, `organization`, and `authorize` are explained in [Users and access](/docs/plugins/saml-idp/users-and-access).
+
+## From metadata
+
+Most service providers publish SAML metadata. `serviceProviderFromMetadata` turns the metadata XML into a `serviceProviders` entry:
+
+```ts title="auth.ts"
+import { serviceProviderFromMetadata } from "@entro-auth/saml-idp";
+
+const { serviceProvider, encryptionCertificates, warnings } =
+  await serviceProviderFromMetadata(metadataXml, {
+    id: "crm", // required
+    attributes: { email: "email" }, // anything you pass here wins over the metadata
+  });
+```
+
+The second argument is merged last, so it sets `id` and can override any value taken from the metadata. For a federation aggregate (an `EntitiesDescriptor`), pass `{ entityId }` as the third argument to pick one entity.
+
+| From the metadata                                                                | Becomes                                                         |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `entityID`                                                                       | `entityId`                                                      |
+| HTTP-POST `AssertionConsumerService` entries, the default first, then by `index` | `acsUrls`. Other bindings are listed in `warnings`.             |
+| The first supported `NameIDFormat` other than `unspecified`                      | `nameIdFormat`                                                  |
+| `KeyDescriptor` certificates with `use="signing"` or no `use`, up to 10          | `spCertificates`                                                |
+| `AuthnRequestsSigned="true"` with a signing certificate                          | `requestSignatures: "require"`                                  |
+| `SingleLogoutService`, HTTP-Redirect preferred over HTTP-POST                    | `singleLogoutService`, with `ResponseLocation` as `responseUrl` |
+| `KeyDescriptor` certificates with `use="encryption"` or no `use`                 | Returned as `encryptionCertificates`                            |
+
+The helper does not turn encryption on. To encrypt assertions, set `encryption.certificate` yourself, from `encryptionCertificates` or from the service provider's documentation. See [Encrypted assertions](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).
+
+The document is size-checked (1 MiB at most), refused if it has a DOCTYPE, validated against the SAML metadata schema, and parsed strictly. A problem throws `SpMetadataError`.
+
+<Callout type="warn">
+  The helper does not verify the metadata's own signature, and the metadata decides where assertions go. Get the document over a channel you trust, review the result, and keep it in your code. To keep certificates current automatically, use [`metadata.url`](#keep-certificates-current).
+</Callout>
+
+## Keep certificates current
+
+Service providers rotate their signing and encryption keys. Instead of copying certificates into your configuration, point the service provider entry at its metadata URL:
+
+```ts title="auth.ts"
+{
+  id: "access",
+  entityId: "https://access.example.net/saml/callback",
+  acsUrls: ["https://access.example.net/saml/callback"],
+  requestSignatures: "require",
+  metadata: {
+    url: "https://access.example.net/saml/metadata",
+    refreshSeconds: 86400, // the default, once a day
+    signingCertificates: federationCertificate, // optional: pin the metadata's own signature
+  },
+}
+```
+
+Only certificates come from the metadata:
+
+* Its signing certificates are added to `spCertificates`.
+* With `encryption` configured, its encryption certificate replaces `encryption.certificate`. Your algorithms stay.
+* The metadata's entity ID must equal the configured `entityId`.
+* ACS URLs always come from your configuration, so a compromised metadata URL cannot redirect assertions.
+
+The fetch is `https` only, with a 5-second timeout, no redirects, and at most 1 MiB. The document is then schema-validated and parsed strictly, and refused when its `validUntil` has passed. With `metadata.signingCertificates`, the document's signature must verify with one of them. Without it, the plugin logs a startup warning that the certificates are trusted on TLS alone.
+
+* The first use in each server instance waits for the fetch. Later requests use the cached copy while a due refresh runs in the background.
+* A failed refresh keeps the last good copy, or your configured certificates if there is none, and retries after 5 minutes, doubling up to `refreshSeconds`. The log has the reason.
+* `refreshSeconds` is 300 to 604800.
+
+## Manage service providers at runtime
+
+The registry stores service providers in the database, so you can add and change them without a deploy:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [], // service providers in code still work alongside
+  registry: {
+    enabled: true,
+    canManage: ({ user }) => user.role === "admin",
+  },
+})
+```
+
+Enabling it adds the `samlIdpServiceProvider` table, so [migrate the database](/docs/plugins/saml-idp#migrate-the-database) again.
+
+Stored service providers behave like this:
+
+* **Plain JSON.** They take the same fields as service providers in code, except functions. `attributes` must be a [map](/docs/plugins/saml-idp/users-and-access#attribute-maps), `nameId` must be `{ field }`, and `authorize` comes from `registry.authorize`.
+* **Validated on every write and every read.** The API refuses an invalid configuration with the same messages as startup validation. A row that no longer validates, for example after a manual edit, is not used for sign-in and is logged.
+* **Code wins.** The API refuses the `id` or entity ID of a service provider in code with `SERVICE_PROVIDER_IN_CODE`.
+* **Exact lookups.** A service provider is found only by exactly its entity ID or `id`, even on databases with case-insensitive collation.
+* **Cached.** Each server instance caches a stored service provider, and a miss, for `registry.cacheSeconds` (60 by default). A change shows at once on the instance that made it, and within that time on the others. Use `0` to read the database on every request.
+* **Disable instead of delete.** `enabled: false` makes the service provider unknown and keeps its configuration.
+
+### The registry API
+
+The API is mounted when `registry.enabled` is set together with `canManage` or `permissions`, or with [tenant delegation](/docs/plugins/saml-idp/multi-tenant#delegated-administration). Every route needs a signed-in user. See [Registry permissions](#registry-permissions).
+
+| Method | Path                                 | Body or query                        | Returns                |
+| ------ | ------------------------------------ | ------------------------------------ | ---------------------- |
+| `GET`  | `/saml-idp/service-providers`        |                                      | `{ serviceProviders }` |
+| `GET`  | `/saml-idp/service-providers/get`    | `?id=`                               | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`      | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }` | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/delete` | `{ id }`                             | `{ deleted }`          |
+
+The list has service providers in code first, then stored ones. An update with `serviceProvider` replaces the whole configuration, and its `id` cannot change. An update with only `enabled` switches the service provider on or off without validating it again, so an invalid row can still be disabled. A configuration larger than 64 KB of JSON is refused.
+
+Each route returns service providers as a `ServiceProviderRecord`, which says whether sign-in uses it (`valid`), why not (`issues`), and what is worth a look (`warnings`). See [Records](/docs/plugins/saml-idp/reference#records).
+
+With the client plugin:
+
+```ts title="add-service-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.samlIdp.serviceProviders.create({
+  serviceProvider: {
+    id: "video",
+    entityId: "https://video.example.net",
+    acsUrls: ["https://video.example.net/saml/acs"],
+    attributes: { email: "email", firstName: { field: "name", part: "first" } },
+  },
+});
+
+if (error) {
+  // For INVALID_SERVICE_PROVIDER, the response body also has `issues`, a list of messages.
+}
+```
+
+On the server, call `auth.api.samlIdpCreateServiceProvider({ body, headers })` with the request's headers. The `StoredServiceProviderConfig` type describes the body's `serviceProvider`.
+
+Each change is logged with the acting user and is a `service-provider.changed` [event](/docs/plugins/saml-idp/reference#events). The plugin does not ship an admin interface. Build one on the API and the client plugin.
+
+### Registry permissions
+
+Decide who may manage stored service providers in one of two ways.
+
+With a function, `registry.canManage`. Only a return value of exactly `true` allows, and a throw denies:
+
+```ts title="auth.ts"
+registry: { enabled: true, canManage: ({ user }) => user.role === "admin" }
+```
+
+Or with the [admin plugin](/docs/plugins/admin)'s access control, one action at a time, with `registry.permissions: true`:
+
+```ts title="auth.ts"
+import { samlIdp, samlIdpStatements } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+import { admin } from "entro-auth/plugins";
+import { createAccessControl } from "entro-auth/plugins/access";
+import { adminAc, defaultStatements, userAc } from "entro-auth/plugins/admin/access";
+
+const ac = createAccessControl({ ...defaultStatements, ...samlIdpStatements });
+const roles = {
+  admin: ac.newRole({
+    ...adminAc.statements,
+    samlServiceProvider: ["list", "read", "create", "update", "delete"],
+  }),
+  auditor: ac.newRole({ samlServiceProvider: ["list", "read"] }),
+  user: ac.newRole({ ...userAc.statements }),
+};
+
+export const auth = entroAuth({
+  plugins: [
+    admin({ ac, roles }),
+    samlIdp({
+      // ...
+      registry: { enabled: true, permissions: true },
+    }),
+  ],
+});
+```
+
+| Statement             | Action                                       | Route                                                                    |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| `samlServiceProvider` | `list`                                       | `GET /saml-idp/service-providers`, `GET /saml-idp/audit`                 |
+| `samlServiceProvider` | `read`                                       | `GET /saml-idp/service-providers/get`                                    |
+| `samlServiceProvider` | `create`, `update`, `delete`                 | The matching `POST` route                                                |
+| `samlSigningKey`      | `read`                                       | `GET /saml-idp/signing-keys`                                             |
+| `samlSigningKey`      | `update`                                     | `rotate`, `activate`, and `retire` of the managed key                    |
+| `samlTenant`          | `list`, `read`, `create`, `update`, `delete` | The [tenant routes](/docs/plugins/saml-idp/multi-tenant#create-a-tenant) |
+
+* The admin plugin's default roles grant nothing on these statements, so add them to the roles you choose. Users in the admin plugin's `adminUserIds` are always allowed.
+* A user with several roles is allowed when any of them grants the action.
+* With both `canManage` and `permissions`, both must allow.
+* Either way, the user is read from the database on each request, so a demotion or a ban applies at once. Impersonated sessions are refused, and mutations keep Entro Auth's origin checks.
+* With [tenant delegation](/docs/plugins/saml-idp/multi-tenant#delegated-administration), an organization's own administrators also pass, for their tenant's service providers only.

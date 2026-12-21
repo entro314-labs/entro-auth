@@ -1,0 +1,310 @@
+---
+icon: pluginsSAMLIdPMultiTenant
+sidebarTitle: "Multi-tenant"
+title: An identity provider per organization
+description: Give each organization its own SAML identity, with its own entity ID, URLs, and optionally its own signing key and administrators.
+---
+
+With tenants, each of your customers, an Entro Auth organization, gets its own SAML identity next to the root IdP you already have: its own entity ID, metadata, and SSO and SLO URLs. The customer's IT team configures their service providers with *their* IdP, and only members of *their* organization can sign in through it.
+
+* Tenants sign with your `signing` key (`keys: "shared"`, the default), or each with a key of its own (`keys: "per-tenant"`).
+* Your administrators create tenants. With per-tenant keys, an organization's own administrators can also manage its service providers ([delegation](#delegated-administration)).
+
+Tenants are off unless you turn them on. With `tenants` unset, the plugin adds no tables, columns, or routes for them.
+
+## Requirements
+
+* The [organization plugin](/docs/plugins/organization): tenants are organizations.
+* `registry.enabled`: tenants and their service providers live in the database.
+* A pinned base URL, through the plugin's `baseURL` or Entro Auth's `baseURL`. A tenant's entity ID is built from it and pinned by its service providers, so it must never follow a request's `Host` header.
+
+Each missing requirement is a startup error.
+
+## Enable tenants
+
+```ts title="auth.ts"
+import { samlIdp } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+
+export const auth = entroAuth({
+  baseURL: "https://auth.example.com",
+  plugins: [
+    organization(),
+    samlIdp({
+      entityId: "https://auth.example.com/api/auth/saml2/idp", // the root IdP, unchanged
+      loginPage: "/sign-in",
+      signing: { privateKey, certificate },
+      serviceProviders: [],
+      registry: { enabled: true, canManage: ({ user }) => user.role === "admin" },
+      tenants: { enabled: true },
+    }),
+  ],
+});
+```
+
+Then [migrate the database](#database). Every `tenants` option is in the [reference](/docs/plugins/saml-idp/reference#tenant-options).
+
+## Create a tenant
+
+Only organizations you make tenants are tenants. Nothing is created automatically. Create one through the registry API, as a user `canManage` allows, or with `registry.permissions` as a role with `create` on `samlTenant`:
+
+```ts title="create-tenant.ts"
+await authClient.samlIdp.tenants.create({ organizationId: org.id });
+// or with a key of your choice in the URLs:
+await authClient.samlIdp.tenants.create({ organizationId: org.id, tenantKey: "acme" });
+```
+
+Every tenant route answers with a `TenantRecord`:
+
+```json
+{
+  "tenant": {
+    "organizationId": "k3n...",
+    "tenantKey": "acme",
+    "entityId": "https://auth.example.com/api/auth/saml2/idp/metadata/acme",
+    "metadataUrl": "https://auth.example.com/api/auth/saml2/idp/metadata/acme",
+    "ssoUrl": "https://auth.example.com/api/auth/saml2/idp/sso/acme",
+    "sloUrl": "https://auth.example.com/api/auth/saml2/idp/slo/acme",
+    "enabled": true,
+    "createdAt": "...",
+    "updatedAt": "...",
+    "updatedBy": "..."
+  }
+}
+```
+
+* **`tenantKey`** is the organization's ID unless you choose one: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_`, and `-`, and not another organization's ID. It is in the tenant's URLs and entity ID, which its service providers pin, so it never changes, and it is never used again once the tenant is deleted. Do not derive it from the organization's slug, because slugs change. If your organization IDs are sequential, choose random keys, so the URLs do not reveal which organizations are tenants.
+* **The entity ID is the metadata URL**, built from nothing that can change.
+
+| Route                                       | What it does                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /saml-idp/tenants`                     | Lists tenants (`authClient.samlIdp.tenants()`).                                                                      |
+| `GET /saml-idp/tenants/get?organizationId=` | One tenant, or 404 `TENANT_NOT_FOUND`.                                                                               |
+| `POST /saml-idp/tenants/create`             | `{ organizationId, tenantKey?, enabled? }`.                                                                          |
+| `POST /saml-idp/tenants/update`             | `{ organizationId, enabled }`: switches the tenant off or on. Nothing else can change.                               |
+| `POST /saml-idp/tenants/delete`             | `{ organizationId }`. Refused with `TENANT_HAS_SERVICE_PROVIDERS` while it has service providers, in code or stored. |
+
+An organization's own owners and admins cannot use these routes, apart from reading their own tenant with [delegation](#delegated-administration).
+
+A **disabled** tenant answers like one that does not exist. Its metadata URL returns 404, its URLs find no service providers, and its service providers cannot be signed in to by any route, IdP-initiated sign-in included. Single Logout skips them and reports `PartialLogout`. Nothing is issued for them under another identity.
+
+### Delete tenants and organizations
+
+* **A deleted tenant's key is retired.** Its service providers may still trust its entity ID, so no tenant, not even one for the same organization, can have that key again (`TENANT_KEY_RETIRED`). Create the tenant again under a new key.
+* **A tenant belongs to the organization it was made for**, not only to an organization ID: it stores the organization's `createdAt`. When that organization is gone, or its ID now belongs to another organization, the tenant answers like a disabled one, even if the organization was deleted directly in the database.
+* **Deleting an organization through Entro Auth** (`/organization/delete`) also disables its tenant, so the tenant list shows it. Its service providers and keys stay until you remove them.
+
+## Add service providers to a tenant
+
+A service provider joins a tenant with `tenant`, the organization ID:
+
+```ts title="auth.ts"
+// In code. The tenant must exist in the database for it to be used.
+serviceProviders: [
+  {
+    id: "acme-aws",
+    entityId: "urn:amazon:webservices",
+    acsUrls: ["https://signin.aws.amazon.com/saml"],
+    tenant: acmeOrganizationId,
+  },
+],
+```
+
+```ts title="add-tenant-service-provider.ts"
+// Or stored. Creating one for an organization that is not a tenant is refused.
+await authClient.samlIdp.serviceProviders.create({
+  serviceProvider: {
+    id: "acme-crm",
+    entityId: "https://acme.crm.example.net",
+    acsUrls: ["https://acme.crm.example.net/saml/acs"],
+    tenant: acmeOrganizationId,
+  },
+});
+```
+
+* The service provider is found **only through its tenant's URLs**, and gets the tenant's identity in everything it is sent: the `Issuer`, the `Destination` it must use, and the metadata.
+* `id` stays unique across all tenants. An entity ID is unique per tenant, so the same service provider can be registered in several tenants. See [The same service provider in several tenants](#the-same-service-provider-in-several-tenants).
+* A stored service provider's `tenant` cannot change, just as its `id` cannot. Delete and create it again.
+* `GET /saml-idp/service-providers?tenantId=<organization ID>` lists one tenant's service providers, and `?tenantId=` with an empty value lists the root IdP's. With tenants on, every record has `tenantId`, `null` for the root IdP.
+* Service providers without `tenant` belong to the root IdP, and are found only through the root URLs.
+
+### Only the organization's members
+
+A tenant's service provider is for its organization's members, always. That rule is implied and cannot be turned off. `organization` can only narrow it by role, and must name the same organization by ID:
+
+```ts title="auth.ts"
+{ id: "acme-admin-console", /* ... */ tenant: acmeOrganizationId, organization: { id: acmeOrganizationId, roles: ["owner", "admin"] } }
+```
+
+A slug, or another organization, is refused at startup or when saving. `authorize` can narrow it further, and receives `serviceProvider.tenantId`. Organization [attributes](/docs/plugins/saml-idp/users-and-access#attribute-maps) without `only` cover the tenant's organization only, so a tenant's service provider never learns about the user's other organizations.
+
+## URLs
+
+`<base>` stands for your pinned base URL, such as `https://auth.example.com/api/auth`.
+
+|                         | Root IdP                    | Tenant                                                               |
+| ----------------------- | --------------------------- | -------------------------------------------------------------------- |
+| Entity ID               | Your `entityId`             | `<base>/saml2/idp/metadata/<tenantKey>`                              |
+| Metadata                | `<base>/saml2/idp/metadata` | `<base>/saml2/idp/metadata/<tenantKey>`                              |
+| SSO                     | `<base>/saml2/idp/sso`      | `<base>/saml2/idp/sso/<tenantKey>`                                   |
+| SLO, with Single Logout | `<base>/saml2/idp/slo`      | `<base>/saml2/idp/slo/<tenantKey>`                                   |
+| IdP-initiated sign-in   | `<base>/saml2/idp/init?sp=` | The same URL. The Response comes from the service provider's tenant. |
+
+When a user without a session is sent to your login page for a tenant's service provider, the URL also carries `tenant=<tenantKey>`, so the page can show the organization's branding. It is informational only: the tenant is bound to the stored request, not to that parameter.
+
+## How tenants are kept apart
+
+**The URL decides the identity.** A request at tenant B's SSO URL is looked up among tenant B's service providers only, whatever `Issuer` it names, and the root URL finds root service providers only. A request that names tenant A's service provider at tenant B's URL gets `UNKNOWN_SERVICE_PROVIDER`, so nothing is issued under the wrong identity, even for a service provider that does not check the assertion's `Issuer`.
+
+* A stored service provider is found by a key that hashes its tenant and entity ID, and the row must belong to the URL's tenant.
+* A request carries the tenant of the URL it came to, and issuance refuses it if the service provider's tenant differs.
+* A request's `Destination` must be the URL it arrived at, so a request signed for tenant A's URL cannot be replayed to tenant B's.
+* Replay protection, `SessionIndex` values, logout participants, and pending requests are keyed by the service provider's `id`, which is unique across tenants.
+
+## Signing keys: shared or per tenant
+
+With `keys: "shared"`, every tenant signs with your `signing` key, or the [managed key](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key). A tenant's service providers pin that certificate, and only the `Issuer` tells one tenant's assertions from another's.
+
+That is why only your administrators manage tenants' service providers with a shared key. Suppose tenant B's administrator could register, in tenant B, a service provider with tenant A's entity ID and ACS URL. The IdP would then issue, under B's identity, an assertion addressed to A's service provider, which would accept it unless it checks the `Issuer`. With a key per tenant, A's service provider trusts only A's certificate, so B's assertion fails wherever signatures are checked. Delegation therefore needs per-tenant keys.
+
+Your administrators are warned when this can happen by accident: a service provider with the same entity ID and an ACS URL as a service provider in another tenant, or the root, gets a warning in its registry record and in the log. For service providers that use one entity ID for every customer, this is expected. Check that the service provider compares the assertion's `Issuer` with the IdP it was configured with.
+
+## Per-tenant signing keys
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  tenants: { enabled: true, keys: "per-tenant" },
+})
+```
+
+Each tenant then signs its assertions, logout messages, and, with `signMetadata`, its metadata with its own key, and its metadata publishes that key's certificate. The root IdP keeps your `signing` key.
+
+* **A new tenant gets a key when it is created**: RSA 3072, with a two-year self-signed certificate named `saml-idp tenant <tenantKey>`. No service provider trusts the tenant yet, so the key is active at once. The record says `signing: "own"` and lists its keys.
+* **A tenant created before** with shared keys keeps signing with the shared key until you rotate its first own key in. Its record says `signing: "shared"`. To its service providers, that is an ordinary certificate rotation.
+* **Once a tenant has had its own key, nothing else signs for it.** A key that cannot be loaded makes its sign-ins fail with `INTERNAL_ERROR` and its metadata answer 500, and it is logged.
+* **Keys are stored encrypted** in `samlIdpTenantKey`, with Entro Auth's secret or `tenants.keyEncryptionSecret`, as for the [managed key](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key). To rotate the secret, add a new version to Entro Auth's `secrets` and keep the old ones, rotate each tenant's key so it is encrypted with the new version, then drop the old version.
+
+### Rotate a tenant's key
+
+The three steps of [key rotation](/docs/plugins/saml-idp/signing-and-encryption#rotate-a-key-you-provide), per tenant, through the registry API, with `update` on `samlTenant`:
+
+| Route                                        | What it does                                                                                                                                                       |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /saml-idp/tenants/keys?organizationId=` | The tenant record with its keys: `kid`, `state`, `certificate`, `notAfter`, and for a next key `activatableAt`. Never private keys.                                |
+| `POST /saml-idp/tenants/keys/rotate`         | `{ organizationId, privateKey?, certificate? }`: a next key, generated or uploaded. The tenant's metadata publishes it next to the active one.                     |
+| `POST /saml-idp/tenants/keys/activate`       | `{ organizationId, force? }`: the next key signs from now on. The active key, or the shared one for a tenant's first own key, stays published as the previous key. |
+| `POST /saml-idp/tenants/keys/retire`         | `{ organizationId }`: the previous key's certificate leaves the metadata, and its private key is erased.                                                           |
+
+1. **Rotate**, then wait until the tenant's service providers have the new certificate. Service providers that read the tenant's metadata fetch it themselves. For the others, the tenant's IT team uploads it.
+2. **Activate** once the next key has been published for `tenants.minPublishedSeconds`, 24 hours by default. Until then, `activate` answers `TENANT_SIGNING_KEY_TOO_NEW` with `activatableAt`. `force: true` skips the wait, for a key that has leaked.
+3. **Retire** once no service provider needs the old certificate.
+
+Deleting a tenant deletes its keys. A tenant keeps its five most recently retired keys, as certificates only. A tenant's own certificate that expires within 30 days, or has expired, is listed in its record's `warnings`.
+
+Every change to a tenant or its keys is a `tenant.changed` [event](/docs/plugins/saml-idp/reference#events), with the acting user and, for keys, the `kid`.
+
+## Delegated administration
+
+With per-tenant keys, you can let each organization's own administrators manage their tenant's service providers through the same registry API:
+
+```ts title="auth.ts"
+tenants: {
+  enabled: true,
+  keys: "per-tenant",
+  delegation: {}, // or { roles: ["owner", "admin"], userFields: ["email", "name", "id"], allowMetadataUrl: false }
+},
+```
+
+**Who counts.** A user who holds one of `delegation.roles` in the organization of an enabled tenant that signs with its own key. A tenant still on the shared key is not delegated until you rotate its first own key in. Membership is read from the database on every request, not from the session's active organization, so a demoted administrator loses access at the next request. Bans and impersonation are checked as for your own managers. With delegation alone, without `canManage` or `permissions`, the registry API is mounted for tenants' administrators only.
+
+| Route                                                     | For a tenant's administrator                                                                                                                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /saml-idp/service-providers`                         | Their tenant's service providers. With several tenants, `?tenantId=` is required. Another tenant's or the root's: 403.                                                                          |
+| `.../get`, `.../update`, `.../delete`                     | Their tenant's service providers only. Another tenant's service provider, or the root's, is 404, as if it did not exist.                                                                        |
+| `.../create`                                              | Only with `serviceProvider.tenant` set to one of their tenants (403 otherwise), only allowed user fields, and no `metadata.url` unless allowed (400 `INVALID_SERVICE_PROVIDER`, with `issues`). |
+| `GET /saml-idp/tenants/get`, `GET /saml-idp/tenants/keys` | Their own tenant only: URLs and certificates, never private keys.                                                                                                                               |
+| `GET /saml-idp/audit`                                     | Their tenant's events.                                                                                                                                                                          |
+| Everything else under `/saml-idp/tenants`                 | 403. Creating, disabling, and deleting tenants, and managing their keys, stay with you.                                                                                                         |
+
+The limits exist for these reasons:
+
+* **User fields.** Without `delegation.userFields`, a tenant's administrator could map any column of your user table, such as a role or a ban reason, into a service provider of theirs and read it for their members.
+* **Organization attributes** are allowed, but not `only`: a tenant's service provider sees the tenant's own organization, and `only` could name others.
+* **`metadata.url`** makes your server fetch a URL of their choosing.
+* **`tokenExchange`** stays as you set it. A tenant's administrator can keep or remove it, but not set or change it.
+* **Warnings** about another tenant's service provider are not shown to them.
+
+Every change a tenant's administrator makes is a `service-provider.changed` event with `delegated: true`.
+
+## The same service provider in several tenants
+
+Entity IDs are unique per tenant, so a service provider that uses one entity ID for every customer can be registered once per tenant. Each copy is a separate service provider with its own `id`, gets its own tenant's identity, and is found only through its own tenant's URLs.
+
+* **Persistent NameIDs** of a tenant's service providers include the tenant, so a user who is a member of two tenants gets a different NameID at the same service provider in each, and the two customers cannot link the person. Root service providers keep their derivation.
+* **Email NameIDs** are the same in every tenant by nature. Use persistent NameIDs where that matters.
+
+## Single Logout across tenants
+
+There is one IdP session per user, whatever the tenant. Signing out from any service provider ends it, and reaches the service providers of every tenant the user signed in to in that session. Each service provider is sent its LogoutRequest from its own tenant's identity, and the service provider that started the logout is answered from its own. A participant whose tenant was disabled since is skipped, and the logout is reported as `PartialLogout`.
+
+## Metadata
+
+Each tenant's metadata URL publishes its entity ID, its SSO and SLO URLs, its signing certificate (its own with per-tenant keys, otherwise yours, with `additionalCertificates`), and the NameID formats of its service providers in code.
+
+Metadata is public. What a stranger can learn from tenant URLs is which organizations have a tenant. To keep that small, an unknown key, a disabled tenant, and an organization that is not a tenant all get the same 404, and the document carries no organization name or slug.
+
+## Events
+
+`assertion.issued`, `denied`, and `logout` events carry `tenantId` when the service provider belongs to a tenant, and so does each participant in `session.ended`. The audit log gets a `tenantId` column, `null` for the root IdP. `GET /saml-idp/audit?tenantId=` reads one tenant's events, and `?tenantId=` with an empty value reads the root IdP's.
+
+## Database
+
+With `tenants.enabled`:
+
+* new tables, `samlIdpTenant` and `samlIdpRetiredTenantKey`, and with per-tenant keys `samlIdpTenantKey`;
+* `samlIdpServiceProvider` gains `tenantId` (`""` for the root IdP) and `lookupKey` (unique, a hash of the tenant and the entity ID), and on new installs its `entityId` is no longer unique;
+* `samlIdpAuditEvent` gains `tenantId`, with `auditLog.enabled`.
+
+For a new install, or a registry with no rows yet, run the migration as usual. See the [Schema](/docs/plugins/saml-idp/reference#schema).
+
+A registry that already has rows needs more steps, because `lookupKey` is required and existing rows have none:
+
+<Steps>
+  <Step>
+    ### Add the column
+
+    Add `lookupKey` to `samlIdpServiceProvider` as a nullable column, by hand.
+  </Step>
+
+  <Step>
+    ### Migrate
+
+    Run the migration with `tenants.enabled`.
+  </Step>
+
+  <Step>
+    ### Fill in the keys
+
+    Call the backfill once from your server, for example from a script or a deploy step. It has no URL:
+
+    ```ts title="backfill.ts"
+    const { updated, skipped, failed } = await auth.api.samlIdpBackfillServiceProviderKeys();
+    ```
+
+    Each row's key is computed from its own configuration, so it cannot be done in SQL. `skipped` lists rows whose configuration is not readable JSON, and `failed` lists rows whose write failed. Check that both are empty. Running it again changes nothing.
+  </Step>
+
+  <Step>
+    ### Make it required
+
+    Make `lookupKey` not nullable, where your database supports it.
+  </Step>
+</Steps>
+
+Until the backfill, existing stored service providers are not found, and sign-in to them fails with `UNKNOWN_SERVICE_PROVIDER`.
+
+A database that had the registry before tenants keeps its unique constraint on `entityId`, because the migration adds columns but does not drop constraints. Registering an entity ID a second time, in any tenant, is then refused with `SERVICE_PROVIDER_EXISTS`. To allow it, drop that constraint by hand, after the backfill.
+
+Turning tenants off again is not supported once tenants' service providers exist: a stored service provider with `tenant` is invalid while tenants are off, so it is not used.

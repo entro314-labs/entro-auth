@@ -28,6 +28,7 @@
     "cimd",
     "---Enterprise---",
     "sso",
+    "saml-idp",
     "scim",
     "---Utility---",
     "bearer",

@@ -1,0 +1,186 @@
+---
+icon: pluginsSAMLIdPFlows
+sidebarTitle: "Sign-in flows"
+title: Sign-in flows
+description: How SP-initiated and IdP-initiated sign-in work, how ForceAuthn, IsPassive, and step-up authentication are handled, and what the metadata publishes.
+---
+
+## Endpoints
+
+Paths are relative to your auth base path, `/api/auth` by default.
+
+| Method       | Path                     | Purpose                                                                 |
+| ------------ | ------------------------ | ----------------------------------------------------------------------- |
+| `GET`        | `/saml2/idp/metadata`    | The IdP metadata.                                                       |
+| `GET` `POST` | `/saml2/idp/sso`         | Receives AuthnRequests over HTTP-Redirect (`GET`) and HTTP-POST.        |
+| `GET`        | `/saml2/idp/sso?cid=`    | The same-site re-entry of an HTTP-POST request. Used by the IdP itself. |
+| `GET`        | `/saml2/idp/resume?rid=` | Where the sign-in page sends the user back (`callbackURL`).             |
+| `GET`        | `/saml2/idp/init?sp=`    | IdP-initiated sign-in, for service providers with `allowIdpInitiated`.  |
+
+[Single Logout](/docs/plugins/saml-idp/single-logout), [tenants](/docs/plugins/saml-idp/multi-tenant), and the registry API add more. All of them are in the [reference](/docs/plugins/saml-idp/reference#endpoints).
+
+## SP-initiated sign-in
+
+In the usual flow, the user opens the service provider, which sends them to the IdP with an AuthnRequest:
+
+<Steps>
+  <Step>
+    ### Validate the request
+
+    The IdP decodes and validates the request: size, encoding, schema, structure, `IssueInstant`, and `Destination`. It checks `RelayState` against `relayStateMaxBytes`. See [Inbound message validation](/docs/plugins/saml-idp/security#inbound-message-validation).
+  </Step>
+
+  <Step>
+    ### Find the service provider
+
+    The request's `Issuer` must equal a service provider's `entityId` exactly. Service providers in code are checked first, then the registry. An unknown issuer gets `UNKNOWN_SERVICE_PROVIDER`.
+  </Step>
+
+  <Step>
+    ### Check the signature
+
+    If the service provider signs its requests, or must, the signature is verified. See [Signed requests](/docs/plugins/saml-idp/security#signed-requests).
+  </Step>
+
+  <Step>
+    ### Choose the ACS URL
+
+    The requested ACS URL is used if it is one of the service provider's `acsUrls`. A request without one gets the first entry. Any other URL gets `ACS_URL_NOT_ALLOWED`.
+  </Step>
+
+  <Step>
+    ### Check for a replay
+
+    The pair of service provider and request `ID` is recorded. A second request with the same pair gets `DUPLICATE_REQUEST_ID`.
+  </Step>
+
+  <Step>
+    ### Answer requests that cannot be satisfied
+
+    A request the IdP cannot honor gets a signed SAML status response. See [Requests the IdP cannot satisfy](#requests-the-idp-cannot-satisfy).
+  </Step>
+
+  <Step>
+    ### Sign the user in if needed
+
+    Without a session, or with `ForceAuthn`, the IdP stores the request, bound to this browser, and sends the user to your `loginPage`. After signing in, the user comes back through `/saml2/idp/resume`. See [The sign-in page](/docs/plugins/saml-idp#the-sign-in-page).
+  </Step>
+
+  <Step>
+    ### Issue the assertion
+
+    The IdP runs the [checks before signing](/docs/plugins/saml-idp/users-and-access), computes the NameID and attributes, signs (and encrypts) the Response, and posts it to the ACS URL with the `RelayState`.
+  </Step>
+</Steps>
+
+The resume link works once, and only in the browser that started the sign-in. A leaked link cannot be completed in another browser.
+
+### Bindings
+
+* **HTTP-Redirect**: a `GET` with the request deflated and base64-encoded. The browser sends its cookies, so the IdP sees the session at once.
+* **HTTP-POST**: a cross-site form `POST`. Browsers do not send `SameSite=Lax` cookies with it, so the IdP validates the request, stores it, and answers with a `303` to a single-use, same-site `GET` (`/saml2/idp/sso?cid=`) that is valid for 120 seconds. That request carries the session cookie. Users and service providers do not see the difference.
+* **Responses** always use HTTP-POST: an automatically submitted form, with a button for browsers without JavaScript. The Artifact binding is not supported.
+
+### Requests the IdP cannot satisfy
+
+A valid request from a known service provider that the IdP cannot honor gets a signed SAML Response with an error status, posted to the service provider, instead of an error page:
+
+| The request                                                                    | The IdP answers                     |
+| ------------------------------------------------------------------------------ | ----------------------------------- |
+| has `IsPassive="true"` and the user would have to sign in                      | `Responder` / `NoPassive`           |
+| has a `RequestedAuthnContext` the IdP cannot meet                              | `Responder` / `NoAuthnContext`      |
+| names a `Subject` other than the signed-in user                                | `Responder` / `UnknownPrincipal`    |
+| has a `NameIDPolicy` format other than the service provider's or `unspecified` | `Responder` / `InvalidNameIDPolicy` |
+
+These are logged as warnings, because the service provider usually shows only a generic error.
+
+### ForceAuthn and IsPassive
+
+* **`ForceAuthn="true"`**: the user must sign in again, even with a session. The login page gets `prompt=login`. The session that comes back through `resume` must have been created after the request, or the user gets `REAUTHENTICATION_REQUIRED`. The IdP can only check that the session is newer, so any flow of your app that creates a session counts, including flows that do not ask for credentials.
+* **`IsPassive="true"`**: the IdP must not interact with the user. With a session, the user is signed in without a prompt. Without one, the service provider gets `NoPassive`.
+
+## Requested authentication context
+
+A service provider can ask how the user authenticated, with `RequestedAuthnContext`. There are two ways to answer.
+
+### A fixed class
+
+`authnContextClassRef` is stated in every assertion. It defaults to `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified`. Set it to what your sign-in guarantees, for example `urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport` for password sign-in over TLS.
+
+A request is satisfied when its list contains that class, with `Comparison` set to `exact`, `minimum`, or `maximum`. `Comparison="better"` and `AuthnContextDeclRef` are never satisfied, because a single class has no order. Other requests get `NoAuthnContext`.
+
+### Step-up levels
+
+With `authnContext`, list the classes your sign-in can deliver, weakest first, and report which one the current session achieved:
+
+```ts title="auth.ts"
+const PASSWORD = "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport";
+const MFA = "https://refeds.org/profile/mfa";
+
+samlIdp({
+  // ...
+  authnContext: {
+    levels: [PASSWORD, MFA],
+    // mfaCompletedAt: an additional session field your app sets when the second factor succeeds
+    current: ({ session }) =>
+      (session as { mfaCompletedAt?: Date | null }).mfaCompletedAt ? MFA : PASSWORD,
+  },
+})
+```
+
+For each request that asks for a context:
+
+* **Already met.** The assertion states the class the session achieved. Comparisons follow SAML Core §3.3.2.2.1 on your order of `levels`: `exact` (listed), `minimum` (at least as strong), `better` (stronger), and `maximum` (no stronger). Classes outside `levels` only match exactly.
+* **Reachable but not met.** The user goes back to your `loginPage` with `prompt=login` and `acr_values` set to the weakest class that would do. Your page must require what that class means, such as the second factor. The request is judged again on the new session.
+* **Not met after that, or not reachable.** The service provider gets `NoAuthnContext`. A passive request that would need a step-up gets `NoPassive`. A `maximum` request below the session's level is answered `NoAuthnContext` at once, because signing in again cannot lower it.
+
+Whenever a request that asked for a context is sent to your login page, for any reason, the URL carries `acr_values`.
+
+`current` runs on the user and session as read just before signing. It also receives `serviceProvider` and, when the service provider sent one, `requested` (`comparison` and `classRefs`), so it can answer per service provider. It must return one of `levels`. Anything else, or a throw, issues nothing (`INTERNAL_ERROR`). It may report less than the session achieved, but never more.
+
+`levels` has 1 to 10 unique entries. `authnContext` and `authnContextClassRef` cannot both be set.
+
+<Callout type="warn">
+  Judge the session, not the user. A user who turned on two-factor authentication can still hold a session from before, and an admin impersonating them never entered their code. Record on the session how it was created, and have `current` read that.
+</Callout>
+
+## IdP-initiated sign-in
+
+The user starts in your app, for example from an "Open CRM" link, instead of at the service provider. The IdP posts an unsolicited Response, one that answers no request and has no `InResponseTo`.
+
+```ts title="auth.ts"
+{
+  id: "crm",
+  entityId: "https://crm.example.net/saml/metadata",
+  acsUrls: ["https://crm.example.net/saml/acs"],
+  allowIdpInitiated: true,
+  idpInitiatedRelayState: "https://crm.example.net/", // optional: where the service provider lands the user
+  allowedRelayStates: ["https://crm.example.net/reports"], // optional: values a link may choose
+}
+```
+
+Link to `/api/auth/saml2/idp/init?sp=crm`, or call `authClient.samlIdp.launch("crm")`. `launchUrl` returns the URL instead.
+
+* **Off by default, per service provider.** The service provider must accept unsolicited Responses. Many do not, so check first.
+* **Without a session**, the user signs in first and comes back through `resume`. The opt-in is checked again then.
+* **The ACS URL** is always the service provider's first `acsUrls` entry. A link cannot choose another.
+* **`RelayState`** comes only from `allowedRelayStates`, matched exactly, or from `idpInitiatedRelayState`. Any other value a link passes is ignored, so launch links cannot become open redirects at the service provider.
+* **Drive-by protection.** A cross-site navigation the user did not trigger, such as a script on another site, gets a confirmation page instead of an assertion. Clicked links and bookmarks go straight through.
+* **Errors.** A link without `sp` gets `UNKNOWN_SERVICE_PROVIDER`. An unknown `sp` and one that has not opted in both get `IDP_INITIATED_NOT_ALLOWED`, so service provider IDs cannot be listed from outside. The log and the `denied` event say which it was.
+
+<Callout type="warn">
+  An unsolicited Response is not tied to a request, so the service provider cannot use `InResponseTo` to detect a replay. Service providers that accept them must remember assertion IDs until they expire. Keep `assertionLifetimeSeconds` short.
+</Callout>
+
+## Metadata
+
+`/saml2/idp/metadata` publishes:
+
+* the entity ID;
+* the SSO URL, for the HTTP-Redirect and HTTP-POST bindings;
+* the NameID formats of the service providers defined in code;
+* the signing certificate, and any `additionalCertificates`;
+* the SLO URL, when [Single Logout](/docs/plugins/saml-idp/single-logout) is on;
+* `WantAuthnRequestsSigned="true"` only when every service provider in code has `requestSignatures: "require"` and the registry is off, since a stored service provider might not sign.
+
+It is served as `application/samlmetadata+xml` with `Cache-Control: private, max-age=300`. With `signMetadata: true`, the document carries an enveloped signature by the active signing key.

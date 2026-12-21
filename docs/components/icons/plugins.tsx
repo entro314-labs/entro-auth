@@ -1,9 +1,13 @@
 import {
 	AppWindow,
+	BadgeCheck,
 	Book,
+	BookOpen,
 	BotIcon,
+	Building2,
 	FileBoxIcon,
 	FileCode2,
+	FileKey,
 	FlaskConical,
 	Globe,
 	IdCard,
@@ -11,6 +15,7 @@ import {
 	Key,
 	KeyRound,
 	LogIn,
+	LogOut,
 	Mail,
 	Mailbox,
 	Phone,
@@ -22,6 +27,7 @@ import {
 	UserCircle,
 	UserSquare2,
 	Users2,
+	Workflow,
 	Zap,
 } from "lucide-react";
 
@@ -253,6 +259,16 @@ export const pluginIcons = {
 	pluginsSSOProvisioning: () => <Users2 className="size-4" />,
 	pluginsSSODomainVerification: () => <Globe className="size-4" />,
 	pluginsSSOReference: () => <Book className="size-4" />,
+	pluginsSAMLIdP: () => <BadgeCheck className="size-4" />,
+	pluginsSAMLIdPServiceProviders: () => <AppWindow className="size-4" />,
+	pluginsSAMLIdPUsersAndAccess: () => <Users2 className="size-4" />,
+	pluginsSAMLIdPFlows: () => <Workflow className="size-4" />,
+	pluginsSAMLIdPSigningAndEncryption: () => <FileKey className="size-4" />,
+	pluginsSAMLIdPSingleLogout: () => <LogOut className="size-4" />,
+	pluginsSAMLIdPMultiTenant: () => <Building2 className="size-4" />,
+	pluginsSAMLIdPSecurity: () => <ShieldAlert className="size-4" />,
+	pluginsSAMLIdPServiceProviderGuides: () => <BookOpen className="size-4" />,
+	pluginsSAMLIdPReference: () => <Book className="size-4" />,
 	pluginsSCIM: () => (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"

@@ -1,0 +1,481 @@
+---
+icon: pluginsSAMLIdPReference
+sidebarTitle: "Reference"
+title: SAML IdP reference
+description: SAML IdP plugin options, client actions, endpoints, error codes, events, and database schema.
+---
+
+This page lists the configuration and the API of `@entro-auth/saml-idp`. For what each part does, follow the links to the guide pages.
+
+## Plugin options
+
+Pass these options to `samlIdp()`. `entityId`, `loginPage`, `signing`, and `serviceProviders` are required.
+
+`samlIdp()` validates its options when you call it. Invalid options throw `SamlIdpConfigError`, whose message lists every problem as `path: message` and whose `issues` property holds them as an array. Some problems are reported when Entro Auth starts instead, such as a tenant setup without the organization plugin. Warnings, such as a certificate that expires within 30 days, are logged once at startup with the `[saml-idp]` prefix.
+
+### Identity
+
+| Option             | Type                      | Default               | Description                                                                                                                                                                                                                                                          |
+| ------------------ | ------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entityId`         | `string`                  | Required              | The IdP entity ID, 1 to 1024 characters. Service providers pin it, so choose it once. Usually `https://auth.example.com/api/auth/saml2/idp`.                                                                                                                         |
+| `baseURL`          | `string`                  | Entro Auth's base URL | Where the IdP's own URLs come from: the SSO and SLO URLs in metadata, the `Destination` that requests must carry, and the resume URL. It follows the rule of Entro Auth's `baseURL`: a bare origin gets the base path added, and a URL with a path is used as it is. |
+| `loginPage`        | `string`                  | Required              | Where users without a session are sent. A path that starts with `/`, or an absolute `http` or `https` URL. See [The sign-in page](/docs/plugins/saml-idp#the-sign-in-page).                                                                                          |
+| `signing`          | `object`                  | Required              | The IdP's signing key. See [Signing options](#signing-options).                                                                                                                                                                                                      |
+| `serviceProviders` | `ServiceProviderConfig[]` | Required              | Service providers defined in code. See [Service provider options](#service-provider-options). An empty list without the registry logs a warning, because every AuthnRequest is then rejected.                                                                        |
+
+If both are set and resolve to different URLs, a warning is logged and the plugin's is used. If neither `baseURL` nor Entro Auth's `baseURL` is set, the IdP's URLs follow the request's `Host` header, and a warning is logged at startup.
+
+### Assertions and requests
+
+| Option                     | Type                                          | Default                                              | Description                                                                                                                                                                                             |
+| -------------------------- | --------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assertionLifetimeSeconds` | `number`                                      | `300`                                                | How long an issued assertion is valid, from 30 to 3600. Values over 300 log a warning.                                                                                                                  |
+| `clockSkewSeconds`         | `number`                                      | `60`                                                 | Tolerance for clock differences, from 0 to 300. Applied to an assertion's `NotBefore` and to a request's `IssueInstant`.                                                                                |
+| `pendingRequestTtlSeconds` | `number`                                      | `600`                                                | How long a request waits while the user signs in, from 60 to 3600.                                                                                                                                      |
+| `relayStateMaxBytes`       | `number`                                      | `4096`                                               | Largest accepted `RelayState`, in bytes, from 80 to 4096.                                                                                                                                               |
+| `authnContextClassRef`     | `string`                                      | `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified` | The `AuthnContextClassRef` stated in every assertion. Set it to what your sign-in guarantees. Cannot be combined with `authnContext`.                                                                   |
+| `authnContext`             | `{ levels, current }`                         | None                                                 | Step-up authentication. See [Requested authentication context](/docs/plugins/saml-idp/flows#requested-authentication-context).                                                                          |
+| `sessionNotOnOrAfter`      | `false`, `"idp-session"`, or `{ maxSeconds }` | `false`                                              | Sends `SessionNotOnOrAfter` to tell service providers when to end their own session. `maxSeconds` is 60 to 2592000 and never goes past the IdP session's expiry. Each service provider can override it. |
+| `signMetadata`             | `boolean`                                     | `false`                                              | Signs the metadata document with the active signing key.                                                                                                                                                |
+| `accountPolicy`            | `object`                                      | See below                                            | Which users and sessions may receive assertions. See [Account policy](/docs/plugins/saml-idp/users-and-access#account-policy).                                                                          |
+| `schemaValidator`          | `SchemaValidator`                             | `libxml2Validator()`                                 | Validates every inbound SAML message. An object with a `validate(xml, kind)` method. You do not need to change it.                                                                                      |
+
+`accountPolicy` has three fields:
+
+* `requireEmailVerified`, default `true`: refuse users whose email is not verified.
+* `allowImpersonatedSessions`, default `false`: allow sessions created by admin impersonation.
+* `allowAnonymousUsers`, default `false`: allow users of the anonymous plugin.
+
+### Signing options
+
+`signing` takes a key you provide, or `{ managed: true }` for a key the plugin generates and stores. See [Signing and encryption](/docs/plugins/saml-idp/signing-and-encryption).
+
+| Option                   | Type                          | Default                    | Description                                                                                                                                  |
+| ------------------------ | ----------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `privateKey`             | `string`                      | Required without `managed` | PEM private key, PKCS#1 or PKCS#8, unencrypted, RSA with at least 2048 bits.                                                                 |
+| `certificate`            | `string`                      | Required without `managed` | PEM X.509 certificate that matches `privateKey`.                                                                                             |
+| `additionalCertificates` | `string[]`                    | `[]`                       | More certificates to publish in metadata, such as the next key during a rotation. They never sign.                                           |
+| `managed`                | `true`                        | Not set                    | Use a key the plugin generates, stores encrypted, and rotates through the API.                                                               |
+| `initialKey`             | `{ privateKey, certificate }` | Not set                    | With `managed`: an existing key to store as the first key instead of generating one.                                                         |
+| `keyEncryptionSecret`    | `string`                      | Entro Auth's secret        | With `managed`: the secret, at least 32 characters, that encrypts the stored private key. Defaults to Entro Auth's `secrets`, else `secret`. |
+| `minPublishedSeconds`    | `number`                      | `86400`                    | With `managed`: how long a next key must be published before activation, from 0 to 31536000.                                                 |
+| `signatureAlgorithm`     | `string`                      | `"rsa-sha256"`             | `"rsa-sha256"`, `"rsa-sha512"`, or `"rsa-sha1"`. SHA-1 also needs `allowInsecureSha1`.                                                       |
+| `digestAlgorithm`        | `string`                      | `"sha256"`                 | `"sha256"`, `"sha512"`, or `"sha1"`. SHA-1 also needs `allowInsecureSha1`.                                                                   |
+| `allowInsecureSha1`      | `boolean`                     | `false`                    | Allows SHA-1 for signing and for verifying service providers' signatures. Logs a warning at startup.                                         |
+| `sign`                   | `string`                      | `"both"`                   | Which parts of a Response are signed: `"both"`, `"response"`, or `"assertion"`. Each service provider can override it.                       |
+
+### Features
+
+| Option          | Type                          | Default | Description                                                                                                                          |
+| --------------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `singleLogout`  | `{ enabled }`                 | Off     | Turns on SAML Single Logout. See [Single Logout](/docs/plugins/saml-idp/single-logout).                                              |
+| `registry`      | `object`                      | Off     | Stores service providers in the database. See [Registry options](#registry-options).                                                 |
+| `tenants`       | `object`                      | Off     | An identity provider per organization. See [Tenant options](#tenant-options).                                                        |
+| `events`        | `object`                      | None    | Callbacks for what the IdP did. See [Events](#events).                                                                               |
+| `auditLog`      | `{ enabled, retentionDays? }` | Off     | Writes events to the `samlIdpAuditEvent` table. `retentionDays` is 1 to 3650, default 90; older rows are deleted.                    |
+| `tokenExchange` | `{ enabled }`                 | Off     | Lets stored service providers set `tokenExchange`. See [Assertion exchange](#assertion-exchange).                                    |
+| `schema`        | `object`                      | None    | Renames the plugin's models and fields, as with other Entro Auth plugins. Field maps use schema property keys, not raw column names. |
+
+### Registry options
+
+Set these under `registry`.
+
+| Option         | Type                             | Default  | Description                                                                                                                              |
+| -------------- | -------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`      | `boolean`                        | Required | Adds the `samlIdpServiceProvider` table and loads stored service providers.                                                              |
+| `canManage`    | `({ user, session }) => boolean` | None     | Who may use the registry API. Only a return value of exactly `true` allows; a throw denies.                                              |
+| `permissions`  | `boolean`                        | `false`  | Checks each registry action against the admin plugin's access control, using `samlIdpStatements`. With `canManage` too, both must allow. |
+| `cacheSeconds` | `number`                         | `60`     | How long each server instance caches a stored service provider, and a miss, from 0 to 3600.                                              |
+| `authorize`    | `(ctx) => AuthorizeResult`       | Allow    | The `authorize` hook for stored service providers, which cannot hold functions.                                                          |
+
+The registry API is mounted only when `enabled` is set together with `canManage`, `permissions`, or `tenants.delegation`. See [Registry permissions](/docs/plugins/saml-idp/service-providers#registry-permissions).
+
+### Tenant options
+
+Set these under `tenants`. Tenants need the organization plugin, `registry.enabled`, and a pinned base URL. See [Multi-tenant](/docs/plugins/saml-idp/multi-tenant).
+
+| Option                | Type                         | Default                          | Description                                                                                                 |
+| --------------------- | ---------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                    | Required                         | Turns tenants on.                                                                                           |
+| `keys`                | `"shared"` or `"per-tenant"` | `"shared"`                       | Whether tenants sign with `signing`, or each with its own key stored in `samlIdpTenantKey`.                 |
+| `keyEncryptionSecret` | `string`                     | Entro Auth's secret              | With per-tenant keys: the secret, at least 32 characters, that encrypts tenants' private keys.              |
+| `minPublishedSeconds` | `number`                     | `86400`                          | With per-tenant keys: how long a next key must be published before activation, from 0 to 31536000.          |
+| `delegation`          | `object`                     | Off                              | With per-tenant keys only: lets an organization's own administrators manage its tenant's service providers. |
+| `cacheSeconds`        | `number`                     | `registry.cacheSeconds`, or `60` | How long each server instance caches a tenant, a miss, and a tenant's keys, from 0 to 3600.                 |
+
+`delegation` has three fields:
+
+* `roles`, default `["owner", "admin"]`: the organization roles that may manage the tenant's service providers.
+* `userFields`, default `["email", "name", "id"]`: the only user fields a delegated service provider may send as attributes or as its NameID.
+* `allowMetadataUrl`, default `false`: whether delegated service providers may set `metadata.url`, which makes your server fetch that URL.
+
+## Service provider options
+
+Each entry of `serviceProviders`, and each service provider stored through the registry, takes these fields. Stored service providers are plain JSON: they cannot use the fields marked "code only", their `attributes` must be a map, and their `nameId` must be `{ field }`.
+
+| Field                    | Type                                             | Default                                                 | Description                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                     | `string`                                         | Required                                                | Your name for the service provider, 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_`, and `-`. Used in logs, events, the registry, and `/saml2/idp/init?sp=`. Unique across all tenants.           |
+| `entityId`               | `string`                                         | Required                                                | The service provider's entity ID, matched exactly against the request's `Issuer`.                                                                                                                |
+| `acsUrls`                | `string[]`                                       | Required                                                | The allowed Assertion Consumer Service URLs. Each must be `https`, or `http` for `localhost`, `127.0.0.1`, or `[::1]`, without a fragment or credentials. Requested URLs must match one exactly. |
+| `nameIdFormat`           | `string`                                         | `"emailAddress"`                                        | `"emailAddress"`, `"persistent"`, `"transient"`, `"unspecified"`, or a full NameID format URN. See [NameID](/docs/plugins/saml-idp/users-and-access#nameid).                                     |
+| `nameId`                 | `(user) => string` or `{ field }`                | Depends on the format                                   | The NameID value. The function form is code only.                                                                                                                                                |
+| `attributes`             | `AttributeMap` or a function                     | None                                                    | The attributes to send. The function form is code only. See [Attributes](/docs/plugins/saml-idp/users-and-access#attributes).                                                                    |
+| `organization`           | `{ slug?, id?, roles? }`                         | None                                                    | Only members of this organization, and with `roles` only members with one of them, may use the service provider. Give exactly one of `slug` and `id`.                                            |
+| `authorize`              | `(ctx) => AuthorizeResult`                       | Allow                                                   | Code only. Decides per user. See [authorize](/docs/plugins/saml-idp/users-and-access#the-authorize-hook).                                                                                        |
+| `requestSignatures`      | `"require"`, `"verify-if-signed"`, or `"ignore"` | `"verify-if-signed"` with certificates, else `"ignore"` | How signatures on the service provider's requests are checked. See [Signed requests](/docs/plugins/saml-idp/security#signed-requests).                                                           |
+| `spCertificates`         | `string` or `string[]`                           | None                                                    | PEM certificates the service provider signs requests with. A signature from any of them is accepted.                                                                                             |
+| `metadata`               | `{ url, refreshSeconds?, signingCertificates? }` | None                                                    | Keeps the service provider's certificates current from its metadata URL. See [Keep certificates current](/docs/plugins/saml-idp/service-providers#keep-certificates-current).                    |
+| `allowIdpInitiated`      | `boolean`                                        | `false`                                                 | Allows IdP-initiated sign-in. See [IdP-initiated sign-in](/docs/plugins/saml-idp/flows#idp-initiated-sign-in).                                                                                   |
+| `idpInitiatedRelayState` | `string`                                         | None                                                    | The `RelayState` sent with IdP-initiated Responses. Requires `allowIdpInitiated`.                                                                                                                |
+| `allowedRelayStates`     | `string[]`                                       | `[]`                                                    | `RelayState` values a launch link may choose, matched exactly. Requires `allowIdpInitiated`.                                                                                                     |
+| `singleLogoutService`    | `{ url, binding?, responseUrl? }`                | None                                                    | Where the service provider receives logout messages. `binding` is `"redirect"` (default) or `"post"`. See [Single Logout](/docs/plugins/saml-idp/single-logout).                                 |
+| `sign`                   | `"both"`, `"response"`, or `"assertion"`         | `signing.sign`                                          | Overrides which parts are signed for this service provider.                                                                                                                                      |
+| `encryption`             | `object`                                         | None                                                    | Encrypts assertions to this service provider. See [Encrypted assertions](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).                                                    |
+| `sessionNotOnOrAfter`    | Same as the plugin option                        | The plugin option                                       | Overrides `sessionNotOnOrAfter` for this service provider.                                                                                                                                       |
+| `tenant`                 | `string`                                         | None                                                    | The organization ID of the tenant this service provider belongs to. Requires `tenants.enabled`.                                                                                                  |
+| `tokenExchange`          | `{ clientId }`                                   | None                                                    | The OAuth client that may exchange this service provider's assertions. See [Assertion exchange](#assertion-exchange).                                                                            |
+
+`metadata.url` must be `https`. `metadata.refreshSeconds` is 300 to 604800, default 86400. `encryption` takes `certificate` (required), `dataAlgorithm` (`"aes256-gcm"` by default, `"aes128-gcm"`, or `"aes256-cbc"` with `allowInsecureCbc: true`), and `keyAlgorithm` (`"rsa-oaep"` by default, or `"rsa-oaep-sha256"`).
+
+## Client plugin
+
+`samlIdpClient()` from `@entro-auth/saml-idp/client` types the registry API from the server plugin and adds helpers for the browser flows:
+
+| Action                                                | Description                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `authClient.samlIdp.launch(spId, { relayState? })`    | Navigates to IdP-initiated sign-in for a service provider with `allowIdpInitiated`. |
+| `authClient.samlIdp.launchUrl(spId, { relayState? })` | Returns that URL instead of navigating.                                             |
+| `authClient.samlIdp.signOutEverywhere({ returnTo? })` | Navigates to `/saml2/idp/logout`, which needs `singleLogout.enabled`.               |
+| `authClient.samlIdp.logoutUrl({ returnTo? })`         | Returns that URL instead of navigating.                                             |
+
+The navigation helpers need a browser. Outside a browser, the URL helpers need a `baseURL` on `createAuthClient`.
+
+The registry routes are available as `authClient.samlIdp.serviceProviders.get`, `.create`, `.update`, and `.delete`, `authClient.samlIdp.tenants()` with `.get`, `.create`, `.update`, and `.delete`, and `authClient.samlIdp.signingKeys()` with `.rotate`, `.activate`, and `.retire`, when the server mounts them.
+
+## Endpoints
+
+Paths are relative to your auth base path, `/api/auth` by default. The SAML protocol endpoints are browser navigations and service provider requests, so the client does not call them directly.
+
+### Protocol endpoints
+
+| Method       | Path                              | Mounted when                         | Purpose                                                                   |
+| ------------ | --------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `GET`        | `/saml2/idp/metadata`             | Always                               | The IdP metadata, as `application/samlmetadata+xml`.                      |
+| `GET` `POST` | `/saml2/idp/sso`                  | Always                               | Receives AuthnRequests over HTTP-Redirect and HTTP-POST. No origin check. |
+| `GET`        | `/saml2/idp/resume?rid=`          | Always                               | Where the sign-in page returns the user.                                  |
+| `GET`        | `/saml2/idp/init?sp=&RelayState=` | Always                               | IdP-initiated sign-in.                                                    |
+| `GET` `POST` | `/saml2/idp/slo`                  | `singleLogout.enabled`               | Receives LogoutRequests and LogoutResponses. No origin check.             |
+| `GET`        | `/saml2/idp/logout?returnTo=`     | `singleLogout.enabled`               | Starts logout from your app.                                              |
+| `GET`        | `/saml2/idp/metadata/:tenant`     | `tenants.enabled`                    | A tenant's metadata.                                                      |
+| `GET` `POST` | `/saml2/idp/sso/:tenant`          | `tenants.enabled`                    | A tenant's SSO URL.                                                       |
+| `GET` `POST` | `/saml2/idp/slo/:tenant`          | `tenants.enabled` and `singleLogout` | A tenant's SLO URL.                                                       |
+
+### Registry API
+
+Mounted when the registry API is: `registry.enabled` with `canManage`, `permissions`, or `tenants.delegation`. Every route needs a session, read from the session store, of a user who is not impersonated and not banned. Mutations keep Entro Auth's origin checks.
+
+| Method | Path                                 | Body or query                                   | Returns                     | Mounted when                 |
+| ------ | ------------------------------------ | ----------------------------------------------- | --------------------------- | ---------------------------- |
+| `GET`  | `/saml-idp/service-providers`        | `?tenantId=`                                    | `{ serviceProviders }`      | Always                       |
+| `GET`  | `/saml-idp/service-providers/get`    | `?id=`                                          | `{ serviceProvider }`       | Always                       |
+| `POST` | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`                 | `{ serviceProvider }`       | Always                       |
+| `POST` | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }`            | `{ serviceProvider }`       | Always                       |
+| `POST` | `/saml-idp/service-providers/delete` | `{ id }`                                        | `{ deleted }`               | Always                       |
+| `GET`  | `/saml-idp/audit`                    | `?tenantId=&limit=&before=`                     | `{ events }`                | `auditLog.enabled`           |
+| `GET`  | `/saml-idp/signing-keys`             | None                                            | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/rotate`      | `{ privateKey?, certificate? }`                 | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/activate`    | `{ force? }`                                    | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/retire`      | `{}`                                            | `{ keys, warnings }`        | `signing.managed`            |
+| `GET`  | `/saml-idp/tenants`                  | None                                            | `{ tenants }`               | `tenants.enabled`            |
+| `GET`  | `/saml-idp/tenants/get`              | `?organizationId=`                              | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/create`           | `{ organizationId, tenantKey?, enabled? }`      | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/update`           | `{ organizationId, enabled }`                   | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/delete`           | `{ organizationId }`                            | `{ deleted }`               | `tenants.enabled`            |
+| `GET`  | `/saml-idp/tenants/keys`             | `?organizationId=`                              | `{ tenant }`, with its keys | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/rotate`      | `{ organizationId, privateKey?, certificate? }` | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/activate`    | `{ organizationId, force? }`                    | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/retire`      | `{ organizationId }`                            | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+
+On the server, call these through `auth.api` with the request's headers, for example `auth.api.samlIdpCreateServiceProvider({ body, headers })`. `/saml-idp/audit` takes `limit` from 1 to 500, default 100, and `before` as an ISO 8601 time to page back.
+
+### Server-only endpoints
+
+These have no URL. Call them from server code.
+
+| Function                                                        | Mounted when                                      | Purpose                                                                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `auth.api.samlIdpListSessionParticipants({ body: { userId } })` | `singleLogout.enabled` or `events.onSessionEnded` | Returns `{ participants, truncated }`: the service providers that received assertions in the user's sessions, live or ended. |
+| `auth.api.samlIdpBackfillServiceProviderKeys()`                 | `tenants.enabled`                                 | Fills `tenantId` and `lookupKey` on stored service providers saved before tenants. Returns `{ updated, skipped, failed }`.   |
+
+### Records
+
+The registry API returns service providers in one shape, `ServiceProviderRecord`:
+
+| Field                                 | Service providers in code           | Stored service providers                   |
+| ------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `id`, `entityId`                      | Set                                 | Set                                        |
+| `source`                              | `"code"`                            | `"database"`                               |
+| `enabled`                             | `true`                              | As stored                                  |
+| `valid`                               | `true`, checked at startup          | Whether sign-in uses it                    |
+| `issues`                              | `[]`                                | Why it is not used, if it is not           |
+| `warnings`                            | Overlap warnings only               | Accepted settings worth a look             |
+| `config`                              | `null`                              | The stored JSON                            |
+| `createdAt`, `updatedAt`, `updatedBy` | `null`                              | When, and by which user, it was last saved |
+| `tenantId`                            | With tenants: the tenant, or `null` | With tenants: the tenant, or `null`        |
+
+A `TenantRecord` has `organizationId`, `tenantKey`, `entityId`, `metadataUrl`, `ssoUrl`, `sloUrl` (`null` without Single Logout), `enabled`, `createdAt`, `updatedAt`, and `updatedBy`. With per-tenant keys it also has `signing` (`"own"` or `"shared"`), `keys`, and `warnings` for certificates that expire within 30 days or have expired.
+
+A signing key, in `keys`, has `kid`, `state` (`"next"`, `"active"`, `"previous"`, or `"retired"`), `certificate`, `notAfter`, `createdAt`, `activatedAt`, and for a next key `activatableAt`. Private keys are never returned.
+
+## Error codes
+
+The codes are exported as `SAML_IDP_ERROR_CODES` and are on the plugin's `$ERROR_CODES`.
+
+Errors during sign-in and logout are shown as an HTML error page with a fixed message and the code. The reason is logged at debug level, never shown on the page.
+
+| Code                        | HTTP | When                                                                                                                                                        |
+| --------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_SERVICE_PROVIDER`  | 400  | The request's `Issuer` is not a known, enabled, valid service provider of the URL's IdP; `/saml2/idp/init` has no `sp`; or a tenant is unknown or disabled. |
+| `ACS_URL_NOT_ALLOWED`       | 400  | The requested ACS URL is not one of the service provider's `acsUrls`.                                                                                       |
+| `IDP_INITIATED_NOT_ALLOWED` | 400  | IdP-initiated sign-in for a service provider that is unknown or has not set `allowIdpInitiated`.                                                            |
+| `INVALID_SAML_REQUEST`      | 400  | The message failed validation. See [Inbound message validation](/docs/plugins/saml-idp/security#inbound-message-validation).                                |
+| `UNSIGNED_SAML_REQUEST`     | 400  | A required signature is missing or does not verify.                                                                                                         |
+| `DUPLICATE_REQUEST_ID`      | 400  | The request ID was already processed for this service provider.                                                                                             |
+| `RELAY_STATE_TOO_LONG`      | 400  | `RelayState` is longer than `relayStateMaxBytes`.                                                                                                           |
+| `PENDING_REQUEST_NOT_FOUND` | 400  | A resume or POST re-entry link is unknown, expired, already used, or opened in another browser.                                                             |
+| `ACCESS_DENIED`             | 403  | The organization rule or `authorize` refused the user.                                                                                                      |
+| `ACCOUNT_INACTIVE`          | 403  | The user was deleted or banned, or the session no longer exists or has expired.                                                                             |
+| `EMAIL_NOT_VERIFIED`        | 403  | The user's email is not verified and `accountPolicy.requireEmailVerified` is on.                                                                            |
+| `SESSION_NOT_ALLOWED`       | 403  | An impersonated session or an anonymous user, refused by the account policy.                                                                                |
+| `REAUTHENTICATION_REQUIRED` | 401  | The service provider sent `ForceAuthn` and the session is older than the request.                                                                           |
+| `INTERNAL_ERROR`            | 500  | The IdP could not complete the request, for example a hook threw. The log has the reason.                                                                   |
+| `LOGOUT_NOT_SUPPORTED`      | 400  | A logout message for a service provider without `singleLogoutService`.                                                                                      |
+| `LOGOUT_STATE_NOT_FOUND`    | 400  | A logout step that is unknown, expired, or already completed.                                                                                               |
+| `INVALID_RETURN_TO`         | 400  | `returnTo` is not a same-origin path or a trusted origin.                                                                                                   |
+
+The registry API answers with JSON errors in Entro Auth's `{ code, message }` shape:
+
+| Code                           | HTTP | When                                                                                                                             |
+| ------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `REGISTRY_NOT_ALLOWED`         | 403  | The user may not perform the action, the session is impersonated, or the user is banned.                                         |
+| `INVALID_SERVICE_PROVIDER`     | 400  | The configuration failed validation. The response has `issues`, a list of messages.                                              |
+| `SERVICE_PROVIDER_EXISTS`      | 409  | Another stored service provider has this `id` or entity ID.                                                                      |
+| `SERVICE_PROVIDER_NOT_FOUND`   | 404  | No stored service provider has this `id`, or it belongs to a tenant the caller does not administer.                              |
+| `SERVICE_PROVIDER_IN_CODE`     | 409  | A service provider in code has this `id` or entity ID.                                                                           |
+| `INVALID_TENANT`               | 400  | No organization with that ID, or an invalid `tenantKey`. The response has `issues`.                                              |
+| `TENANT_EXISTS`                | 409  | The organization is already a tenant, or the `tenantKey` is taken.                                                               |
+| `TENANT_NOT_FOUND`             | 404  | The organization is not a tenant.                                                                                                |
+| `TENANT_HAS_SERVICE_PROVIDERS` | 409  | The tenant still has service providers.                                                                                          |
+| `TENANT_KEY_RETIRED`           | 409  | The `tenantKey` belonged to a deleted tenant.                                                                                    |
+| `INVALID_TENANT_SIGNING_KEY`   | 400  | An uploaded tenant key is not a matching RSA pair of at least 2048 bits, or only one of `privateKey` and `certificate` was sent. |
+| `TENANT_SIGNING_KEY_EXISTS`    | 409  | The tenant already has a next key.                                                                                               |
+| `TENANT_SIGNING_KEY_NOT_FOUND` | 409  | No key in the state the step needs. The response's `state` says which.                                                           |
+| `TENANT_SIGNING_KEY_TOO_NEW`   | 409  | The next key has not been published for `minPublishedSeconds`. The response's `activatableAt` says when it can be.               |
+| `INVALID_SIGNING_KEY`          | 400  | The same as `INVALID_TENANT_SIGNING_KEY`, for the managed key.                                                                   |
+| `SIGNING_KEY_EXISTS`           | 409  | There is already a next managed key.                                                                                             |
+| `SIGNING_KEY_NOT_FOUND`        | 409  | No managed key in the state the step needs.                                                                                      |
+| `SIGNING_KEY_TOO_NEW`          | 409  | The next managed key has not been published for `signing.minPublishedSeconds`.                                                   |
+
+### SAML status responses
+
+When the request is valid and the service provider and ACS URL are trusted, a request the IdP cannot satisfy is answered with a signed SAML Response that carries an error status and no assertion:
+
+| Status                              | When                                                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Responder` / `NoPassive`           | `IsPassive="true"` and the user would have to sign in.                                        |
+| `Responder` / `NoAuthnContext`      | The `RequestedAuthnContext` cannot be satisfied.                                              |
+| `Responder` / `UnknownPrincipal`    | The request's `Subject` is not the signed-in user.                                            |
+| `Responder` / `InvalidNameIDPolicy` | The `NameIDPolicy` format is neither the service provider's `nameIdFormat` nor `unspecified`. |
+
+## Events
+
+Handlers under `events` run in the background, so they never delay a response. A handler that throws is logged, and the flow is not affected.
+
+| Handler                    | Event type                 | When                                                                                                      |
+| -------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `onAssertionIssued`        | `assertion.issued`         | An assertion was signed and sent to the service provider's ACS URL.                                       |
+| `onAssertionExchanged`     | `assertion.exchanged`      | An assertion was exchanged through [assertion exchange](#assertion-exchange).                             |
+| `onDenied`                 | `denied`                   | The IdP showed an error page, or sent a SAML status response. Includes requests without a signed-in user. |
+| `onLogout`                 | `logout`                   | Single Logout ended an IdP session.                                                                       |
+| `onSessionEnded`           | `session.ended`            | A session with service provider participants ended without Single Logout.                                 |
+| `onTenantChanged`          | `tenant.changed`           | An administrator changed a tenant or its keys.                                                            |
+| `onSigningKeyChanged`      | `signing-key.changed`      | The managed key was generated, imported, rotated, activated, or retired.                                  |
+| `onServiceProviderChanged` | `service-provider.changed` | A stored service provider was created, updated, enabled, disabled, or deleted.                            |
+
+Every event has `type` and `at`, and `ipAddress` and `userAgent` when it came from a request. The client IP is read the way Entro Auth reads it, through `advanced.ipAddress`. Events about a tenant's service provider carry `tenantId`.
+
+* `assertion.issued` has `spId`, `entityId`, `userId`, `sessionId`, `assertionId`, `initiatedBy` (`"sp"` or `"idp"`), `inResponseTo`, `acsUrl`, `nameIdFormat`, `nameId`, `attributes` (names only), `encrypted`, and `authnContextClassRef`.
+* `denied` has `code` (an error code, or `"SAML_STATUS"` with `status`), `spId` and `userId` when known, and `detail`, a log-safe reason.
+* `logout` has `initiatedBy`, `spId` for a logout from a service provider, `userId`, `sessionId`, and `notifying`, the service providers sent a LogoutRequest.
+* `session.ended` has `userId`, `sessionId`, `reason` (`"revoked"`, `"signed-out"`, or `"expired"`), `participants`, and `truncated`.
+
+With `auditLog.enabled`, events are also written to `samlIdpAuditEvent`. Two kinds are left out of the table: `denied` events without a signed-in user, because anyone can cause them, and `session.ended` events that are expiries or had no participants.
+
+## Assertion exchange
+
+Assertion exchange lets an OAuth authorization server running on the same Entro Auth instance check an assertion this IdP issued before it exchanges it for tokens (RFC 8693 token exchange with a SAML 2.0 subject token). The plugin does not provide a token endpoint. It only verifies the assertion.
+
+It is on when a service provider in code sets `tokenExchange: { clientId }`, or when `tokenExchange.enabled` is set, which lets stored service providers set it too. The service provider's `sign` must be `"both"` or `"assertion"`. For such a service provider, each assertion is recorded when it is issued, and it can be exchanged once, before it expires.
+
+```ts title="token-endpoint.ts"
+import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+
+const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
+const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+  clientId,
+});
+```
+
+`assertionXml` is the decrypted `<saml:Assertion>` element on its own, at most 64 KiB (`MAX_ASSERTION_BYTES`). The result has `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef`, and `notOnOrAfter`. A refusal throws `AssertionExchangeError` with a `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED`, or `ACCOUNT_INACTIVE`. The message is for your logs, not for the client.
+
+Only the issuing identity's current signing key is accepted, so an assertion signed just before a key activation cannot be exchanged after it.
+
+## Exports
+
+From `@entro-auth/saml-idp`:
+
+* `samlIdp`, the server plugin.
+* `SAML_IDP_ERROR_CODES` and `NAMEID_FORMAT`.
+* `SamlIdpConfigError`.
+* `serviceProviderFromMetadata` and `SpMetadataError`. See [From metadata](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `samlIdpStatements`, for the admin plugin's access control.
+* `libxml2Validator`, the default schema validator.
+* `getSamlIdpExchange`, `AssertionExchangeError`, and `MAX_ASSERTION_BYTES`.
+* Types such as `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult`, and the event types.
+
+From `@entro-auth/saml-idp/client`: `samlIdpClient` and `SAML_IDP_ERROR_CODES`.
+
+## Schema
+
+The tables depend on the options you enable. Run `npx @entro-auth/cli@latest migrate`, or `npx @entro-auth/cli@latest generate` for your adapter's schema, after you change them. Entro Auth adds the primary `id` field to each table.
+
+The plugin relies on the database to enforce the unique fields below. Replay protection and the registry do not hold without them, and Entro Auth's in-memory adapter does not enforce them.
+
+| Table                       | Present when                                       |
+| --------------------------- | -------------------------------------------------- |
+| `samlIdpSeenRequest`        | Always                                             |
+| `samlIdpServiceProvider`    | `registry.enabled`                                 |
+| `samlIdpSessionParticipant` | `singleLogout.enabled` or `events.onSessionEnded`  |
+| `samlIdpAuditEvent`         | `auditLog.enabled`                                 |
+| `samlIdpTenant`             | `tenants.enabled`                                  |
+| `samlIdpRetiredTenantKey`   | `tenants.enabled`                                  |
+| `samlIdpTenantKey`          | `tenants.keys: "per-tenant"`, or `signing.managed` |
+
+### samlIdpSeenRequest
+
+Request IDs already processed, for replay protection.
+
+| Field       | Type     | Description                                                |
+| ----------- | -------- | ---------------------------------------------------------- |
+| `key`       | `string` | Unique. A hash of the service provider and the request ID. |
+| `spId`      | `string` | The service provider.                                      |
+| `requestId` | `string` | The request ID.                                            |
+| `expiresAt` | `date`   | Indexed. When the row may be deleted.                      |
+
+### samlIdpServiceProvider
+
+Stored service providers.
+
+| Field       | Type      | Description                                                                              |
+| ----------- | --------- | ---------------------------------------------------------------------------------------- |
+| `spId`      | `string`  | Unique. The service provider's `id`.                                                     |
+| `entityId`  | `string`  | Unique without tenants. With tenants, indexed and unique per tenant through `lookupKey`. |
+| `config`    | `string`  | The configuration as JSON.                                                               |
+| `enabled`   | `boolean` | Whether sign-in may use it.                                                              |
+| `createdAt` | `date`    | When it was created.                                                                     |
+| `updatedAt` | `date`    | When it was last saved.                                                                  |
+| `updatedBy` | `string`  | Optional. The user who last saved it.                                                    |
+| `tenantId`  | `string`  | With tenants. Indexed. The tenant's organization ID, or `""` for the root IdP.           |
+| `lookupKey` | `string`  | With tenants. Unique. A hash of the tenant and the entity ID.                            |
+
+### samlIdpSessionParticipant
+
+The service providers that received an assertion in each session.
+
+| Field          | Type     | Description                                                 |
+| -------------- | -------- | ----------------------------------------------------------- |
+| `key`          | `string` | Unique. A hash of the session and the service provider.     |
+| `sessionKey`   | `string` | Indexed. A hash of the session ID.                          |
+| `userId`       | `string` | Optional, indexed. The user.                                |
+| `endedAt`      | `date`   | Optional. Set when the session ended without Single Logout. |
+| `spId`         | `string` | The service provider.                                       |
+| `nameId`       | `string` | The NameID the service provider received.                   |
+| `nameIdFormat` | `string` | Its format.                                                 |
+| `sessionIndex` | `string` | Indexed. The `SessionIndex` the service provider received.  |
+| `expiresAt`    | `date`   | Indexed. Follows the session's expiry.                      |
+
+### samlIdpAuditEvent
+
+| Field       | Type     | Description                                               |
+| ----------- | -------- | --------------------------------------------------------- |
+| `type`      | `string` | Indexed. The event type.                                  |
+| `at`        | `date`   | Indexed. When it happened.                                |
+| `spId`      | `string` | Optional, indexed.                                        |
+| `userId`    | `string` | Optional, indexed.                                        |
+| `code`      | `string` | Optional. The error code of a `denied` event.             |
+| `ipAddress` | `string` | Optional.                                                 |
+| `userAgent` | `string` | Optional.                                                 |
+| `details`   | `string` | The rest of the event, as JSON.                           |
+| `expiresAt` | `date`   | Indexed. `at` plus `auditLog.retentionDays`.              |
+| `tenantId`  | `string` | With tenants. Optional, indexed. `null` for the root IdP. |
+
+### samlIdpTenant
+
+| Field                   | Type      | Description                                              |
+| ----------------------- | --------- | -------------------------------------------------------- |
+| `organizationId`        | `string`  | Unique. The organization.                                |
+| `tenantKey`             | `string`  | Unique. The key in the tenant's URLs. Never changes.     |
+| `organizationCreatedAt` | `date`    | The organization's `createdAt` when the tenant was made. |
+| `enabled`               | `boolean` | Whether the tenant answers.                              |
+| `createdAt`             | `date`    | When it was created.                                     |
+| `updatedAt`             | `date`    | When it was last changed.                                |
+| `updatedBy`             | `string`  | Optional. The user who last changed it.                  |
+
+### samlIdpRetiredTenantKey
+
+The keys of deleted tenants, which are never used again.
+
+| Field            | Type     | Description                        |
+| ---------------- | -------- | ---------------------------------- |
+| `tenantKey`      | `string` | Unique.                            |
+| `organizationId` | `string` | The organization it belonged to.   |
+| `retiredAt`      | `date`   | When the tenant was deleted.       |
+| `retiredBy`      | `string` | Optional. The user who deleted it. |
+
+### samlIdpTenantKey
+
+Signing keys of tenants, and the managed key under the owner `saml-idp:root`.
+
+| Field                 | Type     | Description                                                                    |
+| --------------------- | -------- | ------------------------------------------------------------------------------ |
+| `tenantId`            | `string` | Indexed. The tenant's organization ID, or `saml-idp:root` for the managed key. |
+| `kid`                 | `string` | The key ID.                                                                    |
+| `state`               | `string` | `next`, `active`, `previous`, or `retired`.                                    |
+| `stateKey`            | `string` | Unique. Allows at most one next and one active key per owner.                  |
+| `encryptedPrivateKey` | `string` | The encrypted private key. Emptied when the key is retired.                    |
+| `certificate`         | `string` | The PEM certificate.                                                           |
+| `notAfter`            | `date`   | When the certificate expires.                                                  |
+| `createdAt`           | `date`   | When the key was created.                                                      |
+| `activatedAt`         | `date`   | Optional. When it started signing.                                             |
+| `updatedBy`           | `string` | Optional. The user who last changed it.                                        |
+
+### Verification values
+
+Pending sign-ins, HTTP-POST re-entries, logout steps, and assertion exchange records are stored as Entro Auth verification values and consumed once. With `secondaryStorage`, set [`verification.storeInDatabase: true`](/docs/reference/options#verification) so they stay single-use. When SAML requests arrive, the plugin deletes expired rows of `samlIdpSeenRequest`, `samlIdpSessionParticipant`, `samlIdpAuditEvent`, and the verification table, at most once a minute per server instance.
+
+## Related
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp" title="SAML IdP">
+    Install the plugin and connect your first service provider.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Service providers">
+    Register service providers in code, from metadata, or at runtime.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/security" title="Security">
+    Review the controls and what they protect against.
+  </Card>
+</Cards>

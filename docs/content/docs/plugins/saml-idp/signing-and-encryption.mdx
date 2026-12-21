@@ -1,0 +1,177 @@
+---
+icon: pluginsSAMLIdPSigningAndEncryption
+sidebarTitle: "Signing and encryption"
+title: Signing and encryption
+description: Configure the IdP's signing key, choose what is signed, rotate keys, let the plugin manage the key, and encrypt assertions.
+---
+
+## The signing key
+
+Every Response the IdP sends is signed with its RSA key. Service providers verify it with the certificate from your metadata, or one you give them.
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: {
+    privateKey, // from your secret manager: RSA, at least 2048 bits, PKCS#1 or PKCS#8, unencrypted
+    certificate, // must match the key
+    additionalCertificates: [nextCertificate], // published, never used to sign
+    signatureAlgorithm: "rsa-sha256", // the default, or "rsa-sha512"
+    digestAlgorithm: "sha256", // the default, or "sha512"
+  },
+})
+```
+
+To create a key and a self-signed certificate:
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+```
+
+At startup, the plugin parses the key, checks that it is RSA with at least 2048 bits, and checks that it matches the certificate. An expired certificate, or one that expires within 30 days, only logs a warning, so an expiring certificate never takes your whole site down.
+
+To let the plugin generate and keep the key instead, see [Managed signing key](#managed-signing-key).
+
+### What gets signed
+
+By default, both the `<Response>` and the `<Assertion>` inside it carry an enveloped XML signature. Some service providers want only one. Set `sign` globally, or per service provider:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: { privateKey, certificate, sign: "both" }, // the default
+  serviceProviders: [
+    { id: "legacy", /* ... */ sign: "assertion" }, // this service provider: the assertion only
+  ],
+})
+```
+
+`sign` is `"both"`, `"response"`, or `"assertion"`. There is no way to sign neither. With encryption, the assertion is signed before it is encrypted whenever `sign` includes it.
+
+### SHA-1
+
+For service providers that cannot use SHA-256, you can opt in to SHA-1:
+
+```ts title="auth.ts"
+signing: {
+  privateKey,
+  certificate,
+  signatureAlgorithm: "rsa-sha1",
+  digestAlgorithm: "sha1",
+  allowInsecureSha1: true,
+},
+```
+
+This logs a warning at startup, and it also lets the IdP accept SHA-1 signatures on service providers' requests. Without `allowInsecureSha1`, a SHA-1 setting is a startup error.
+
+### Signed metadata
+
+With `signMetadata: true`, the metadata document carries an enveloped signature by the active signing key. Use it for service providers and federations that verify metadata signatures.
+
+## Rotate a key you provide
+
+Service providers pin your certificate, so make them trust the new one before you sign with it. Rotate in three steps, each deployed and tested:
+
+<Steps>
+  <Step>
+    ### Publish the next certificate
+
+    Create the next key pair and put its certificate in `signing.additionalCertificates`. Signing does not change. Service providers that read your metadata pick up the certificate. For the others, add it by hand next to the current one, and test each service provider.
+  </Step>
+
+  <Step>
+    ### Switch
+
+    Move the next key and certificate into `privateKey` and `certificate`, and move the old certificate to `additionalCertificates`. No service provider configuration changes at this step. If a service provider breaks, it did not really trust the next certificate: switch back, and fix it before you try again.
+  </Step>
+
+  <Step>
+    ### Retire the old certificate
+
+    Remove the old certificate from each service provider and from `additionalCertificates`. Then destroy the old private key.
+  </Step>
+</Steps>
+
+## Managed signing key
+
+Instead of a key you create and keep, the plugin can generate and keep one:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: { managed: true }, // signatureAlgorithm, digestAlgorithm, allowInsecureSha1, and sign work as above
+})
+```
+
+* **Generated when first needed.** The first request that needs the key generates it: the metadata, a sign-in, or listing the keys. It is RSA 3072, with a two-year self-signed certificate named after your IdP's host (`saml-idp auth.example.com`). Concurrent first requests end up with one key, because the table's unique `stateKey` lets only one in.
+* **Stored encrypted** in the `samlIdpTenantKey` table, under the owner `saml-idp:root`, so [migrate the database](/docs/plugins/saml-idp#migrate-the-database). The private key is encrypted with Entro Auth's secret (its versioned `secrets`, else `secret`), or with `signing.keyEncryptionSecret`. The encrypted value names its purpose, owner, and key ID, which must match its row, so a value copied into another row is refused. This protects backups, dumps, and read-only database leaks, not a compromised server, which holds the secret too.
+* **Never another key.** If the stored key cannot be used, for example because it cannot be decrypted, the metadata answers 500 and sign-ins fail with `INTERNAL_ERROR`. The plugin never signs with anything else, and never generates a new key while key rows exist.
+* **Reported.** Generating it is a `signing-key.changed` [event](/docs/plugins/saml-idp/reference#events) with `action: "key.generated"`.
+* **Cached.** Each server instance caches the key rows for `registry.cacheSeconds`, 60 by default.
+
+<Callout type="warn">
+  By default the key is encrypted with Entro Auth's secret. If you rotate that secret without keeping the old version in `secrets`, the stored key cannot be decrypted and the IdP stops signing until you [recover](#recover-a-managed-key). Set `signing.keyEncryptionSecret` to a secret of its own, at least 32 characters, and keep every version that encrypted a stored key until that key is rotated out.
+</Callout>
+
+### Switch an existing deployment
+
+Turning on `managed: true` where service providers already trust a key you provided would generate a new key, and those service providers would refuse its signatures. Bring the current key along:
+
+```ts title="auth.ts"
+signing: {
+  managed: true,
+  initialKey: { privateKey, certificate }, // the key service providers already trust
+},
+```
+
+The first request that needs a key stores `initialKey` as the active key instead of generating one, which is a `signing-key.changed` event with `key.imported`, and logs that you can remove it from the options. It is only used while no key is stored. If you published a next certificate in `additionalCertificates`, finish or undo that rotation first: a managed key publishes only the keys it stores.
+
+### Rotate a managed key
+
+The same three steps as [above](#rotate-a-key-you-provide), through the registry API. They need a host manager: a user `registry.canManage` allows, or with `registry.permissions`, a role with the `samlSigningKey` statement. See [Registry permissions](/docs/plugins/saml-idp/service-providers#registry-permissions).
+
+| Step                 | Call                                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List                 | `GET /saml-idp/signing-keys` returns `{ keys, warnings }`. `warnings` lists certificates that expire within 30 days, or have.                                                                                  |
+| Publish the next key | `POST /saml-idp/signing-keys/rotate` with `{}` to generate a key, or `{ privateKey, certificate }` to upload a matching RSA pair of at least 2048 bits. The metadata then publishes it next to the active key. |
+| Switch               | `POST /saml-idp/signing-keys/activate`, once the next key has been published for `signing.minPublishedSeconds` (24 hours by default). The active key stays published as the previous key.                      |
+| Retire               | `POST /saml-idp/signing-keys/retire`. The previous certificate is no longer published, and its private key is erased.                                                                                          |
+
+With the client plugin: `authClient.samlIdp.signingKeys()`, `.rotate({})`, `.activate({})`, and `.retire({})`. Each step is a `signing-key.changed` event with the acting user.
+
+`activate` with `{ force: true }` skips the wait, for a key that has leaked. The event records `forced`. Most service providers pin the certificate by hand, so give them the next certificate, from the list, before you activate it.
+
+Without the registry API for host managers, the key is still generated and used, but there are no routes to rotate it. A startup warning says so.
+
+<Callout>
+  Each server instance caches the key rows, so for up to `registry.cacheSeconds` after `activate`, other instances may still sign with the previous key. Retire it only after that time, and after service providers that fetch your metadata have had time to fetch it.
+</Callout>
+
+### Recover a managed key
+
+* **The key cannot be decrypted**, for example because a secret version was dropped: call `rotate` to generate a new key, `activate` it with `{ force: true }`, then `retire` the old one. None of these steps needs the old key. Every service provider that pins the certificate then needs the new one.
+* **An activation was cut short**, so there is no active key and a next one is waiting: call `activate` again to finish the switch.
+
+## Encrypted assertions
+
+Encrypting the assertion means only the service provider can read the NameID and attributes, not the browser or anything between the IdP and the service provider. The Response itself stays signed.
+
+```ts title="auth.ts"
+{
+  id: "video",
+  entityId: "https://video.example.net",
+  acsUrls: ["https://video.example.net/saml/acs"],
+  encryption: {
+    certificate: videoEncryptionCertificate, // the service provider's encryption certificate, RSA 2048 bits or more
+    dataAlgorithm: "aes256-gcm", // the default, or "aes128-gcm"
+    keyAlgorithm: "rsa-oaep", // the default, or "rsa-oaep-sha256"
+  },
+}
+```
+
+* **Order.** The assertion is signed, then encrypted into `<saml:EncryptedAssertion>`, then the Response is signed, as `sign` says. The service provider decrypts, then verifies the assertion's signature.
+* **Fresh keys.** Each assertion gets a new AES key and IV. The key is sent under the service provider's certificate with RSA-OAEP. `rsa-oaep` is `xmlenc#rsa-oaep-mgf1p`, which most service providers support. `rsa-oaep-sha256` is `xmlenc11#rsa-oaep` with SHA-256. RSA PKCS#1 v1.5 key transport is not available.
+* **AES-CBC** (`dataAlgorithm: "aes256-cbc"`) also needs `allowInsecureCbc: true` and logs a warning. Use it only for a service provider that cannot use AES-GCM.
+* **The certificate** usually comes from the service provider's metadata (`KeyDescriptor use="encryption"`), which [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) returns as `encryptionCertificates`. With [`metadata.url`](/docs/plugins/saml-idp/service-providers#keep-certificates-current), the encryption certificate stays current.
+
+The plugin checks that the encryption certificate is RSA with at least 2048 bits. Its expiry only logs a warning.

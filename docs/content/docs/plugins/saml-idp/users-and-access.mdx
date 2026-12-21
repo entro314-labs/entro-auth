@@ -1,0 +1,197 @@
+---
+icon: pluginsSAMLIdPUsersAndAccess
+sidebarTitle: "Users and access"
+title: Users and access
+description: Decide who receives assertions, which NameID and attributes service providers get, and which sessions are refused.
+---
+
+An IdP tells other applications who the user is. This page covers who gets an assertion, what it says about them, and how to decide per service provider.
+
+Right before it signs an assertion, the IdP runs these checks in order:
+
+1. **Fresh read.** It reads the user again from the database, and the session from its store. A deleted or banned user, or a session that no longer exists or has expired, gets `ACCOUNT_INACTIVE`.
+2. **[Account policy](#account-policy).** Verified email, and no impersonated or anonymous sessions.
+3. **[Organization rule](#organizations)** of the service provider, if it has one.
+4. **[`authorize`](#the-authorize-hook)** of the service provider.
+5. **[Step-up](/docs/plugins/saml-idp/flows#requested-authentication-context)**, when you configure `authnContext`.
+6. **[NameID](#nameid)** and **[attributes](#attributes)** are computed. When the request names a `Subject`, the NameID must match it.
+
+## Account policy
+
+The defaults are strict, because a service provider trusts whatever the IdP signs:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  accountPolicy: {
+    requireEmailVerified: true, // default
+    allowImpersonatedSessions: false, // default
+    allowAnonymousUsers: false, // default
+  },
+})
+```
+
+## Sessions that are refused
+
+| Situation                                                                        | Error                       |
+| -------------------------------------------------------------------------------- | --------------------------- |
+| The user's email is not verified, with `requireEmailVerified`                    | `EMAIL_NOT_VERIFIED`        |
+| An admin is impersonating the user (`session.impersonatedBy`)                    | `SESSION_NOT_ALLOWED`       |
+| The user is anonymous (`user.isAnonymous`), from the anonymous plugin            | `SESSION_NOT_ALLOWED`       |
+| The user was deleted, or is banned by the admin plugin (respecting `banExpires`) | `ACCOUNT_INACTIVE`          |
+| The session no longer exists or has expired                                      | `ACCOUNT_INACTIVE`          |
+| The service provider sent `ForceAuthn` and the session is older than the request | `REAUTHENTICATION_REQUIRED` |
+
+Where the database holds sessions, the IdP reads the session row from the database, even with `secondaryStorage` in front, so a session revoked elsewhere gets nothing. When sessions live only in `secondaryStorage`, it reads them from there. Stateless sessions have no server-side record, so only the user is read again.
+
+Relaxing the policy is possible, but think about what the service provider does with the identity. An unverified email belongs to whoever typed it.
+
+## NameID
+
+The NameID is the service provider's main identifier for the user. Each service provider sets `nameIdFormat`:
+
+| `nameIdFormat`             | URN                                                      | NameID value                                                                                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"emailAddress"` (default) | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | The user's email.                                                                                                                                                                                                            |
+| `"persistent"`             | `urn:oasis:names:tc:SAML:2.0:nameid-format:persistent`   | An opaque, stable identifier: an HMAC of the user ID and the service provider's entity ID, keyed with Entro Auth's secret. The same user gets the same value at one service provider and different values at different ones. |
+| `"transient"`              | `urn:oasis:names:tc:SAML:2.0:nameid-format:transient`    | A new random value for every assertion.                                                                                                                                                                                      |
+| `"unspecified"`            | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified`  | The user's email.                                                                                                                                                                                                            |
+
+You can give the short name or the full URN. `NAMEID_FORMAT` exports the URNs. Another URN is kept as it is. A value that is neither a short name nor a URN logs a warning, because a service provider that asks for a format is then refused.
+
+To choose the value yourself, set `nameId`:
+
+* **`{ field }`**, in code and in stored service providers: the value of a user field, such as an employee number. Only fields users cannot set themselves are accepted: `id`, `email`, or an additional or plugin field with `input: false`. Anything else is refused at startup or when saving, because the NameID is the user's identity at the service provider. A user without a value in the field is refused with `ACCESS_DENIED`.
+* **`(user) => string`**, in code only. It must return a non-empty string.
+
+A NameID that XML cannot carry exactly, such as one with control characters or line breaks, is refused with `INTERNAL_ERROR` and logged. It is never altered.
+
+The request can constrain the NameID:
+
+* A `NameIDPolicy` that asks for a format other than the service provider's `nameIdFormat` or `unspecified` gets a `Responder` / `InvalidNameIDPolicy` status.
+* A `Subject` that names someone other than the signed-in user gets `Responder` / `UnknownPrincipal`.
+
+<Callout type="warn">
+  Changing a service provider's `nameIdFormat` changes every user's identifier at that service provider, and so does rotating Entro Auth's secret for persistent NameIDs. Treat either as a migration.
+</Callout>
+
+## Attributes
+
+Attributes carry everything else the service provider needs, such as email, names, and groups. Each service provider's `attributes` is a map or a function. Check the service provider's documentation for the attribute names it expects, such as `email`, `firstName`, or a URI like `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`.
+
+### Attribute maps
+
+A map works in code, in JSON configuration, and in the [registry](/docs/plugins/saml-idp/service-providers#manage-service-providers-at-runtime):
+
+```ts title="auth.ts"
+attributes: {
+  email: "email", // a user field
+  role: "role", // additional fields too
+  verified: "emailVerified", // booleans become "true" or "false"
+  created: "createdAt", // dates become ISO 8601
+  teams: { field: "teams", split: "," }, // one field, several values
+  firstName: { field: "name", part: "first" }, // "Ada King Lovelace" becomes "Ada"
+  lastName: { field: "name", part: "last" }, // and "King Lovelace"
+  company: { value: "Acme" }, // a constant
+  groups: { organization: "slugs" }, // from the organization plugin
+}
+```
+
+| Source                    | Value                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `"field"`                 | The user's own property with that name.                                                                        |
+| `{ field, split }`        | The field split on the separator, 1 to 8 characters. Pieces are trimmed and empty ones dropped.                |
+| `{ field, part }`         | `"first"`: the first word. `"last"`: the rest.                                                                 |
+| `{ value }`               | A string, or a non-empty array of strings.                                                                     |
+| `{ organization, only? }` | `"slugs"`, `"names"`, `"ids"`, or `"roles"` from the organization plugin. See [Organizations](#organizations). |
+
+Missing, `null`, and empty values are left out, and so are objects. Arrays become several values. A field the user does not have is logged once per service provider and field, so typos show up in the log.
+
+<Callout type="warn">
+  Map only fields users cannot set themselves. Entro Auth's `user.additionalFields` default to `input: true`, so users can change them through `/update-user`, and the service provider would trust whatever they chose. Set `input: false` on every additional field a service provider relies on, such as a department or a role. The plugin warns at startup, or on first use for stored service providers, when a map reads a field users can write.
+</Callout>
+
+### Attribute functions
+
+For anything a map cannot express, a service provider in code can use a function:
+
+```ts title="auth.ts"
+attributes: (user, { organizations, organization }) => ({
+  email: user.email,
+  displayName: `${user.name} (${organization?.slug ?? "personal"})`,
+  groups: organizations.flatMap((o) => o.roles.map((role) => `${o.slug}-${role}`)),
+}),
+```
+
+The function is synchronous and returns strings or arrays of strings. If it throws, no assertion is issued (`INTERNAL_ERROR`).
+
+### How attributes are sent
+
+Each attribute is sent with `NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"` and one `AttributeValue` per value, escaped for XML. Characters XML 1.0 cannot carry are removed from values, and line endings become LF, so every service provider reads the same text that was signed.
+
+## Organizations
+
+With the [organization plugin](/docs/plugins/organization), a service provider can be limited to an organization and can receive organization data:
+
+```ts title="auth.ts"
+{
+  id: "video",
+  entityId: "https://video.example.net",
+  acsUrls: ["https://video.example.net/saml/acs"],
+  organization: { id: "org_8f3", roles: ["admin", "member"] },
+  attributes: {
+    email: "email",
+    groups: { organization: "slugs" }, // this service provider's organization only
+    roles: { organization: "roles" }, // the user's roles in it
+    partners: { organization: "slugs", only: ["org_8f3", "org_2c1"] },
+  },
+}
+```
+
+* **`organization: { id }` or `{ slug }`, with optional `roles`.** Only members get in, and with `roles` only members who hold one of them. Members with several roles count. Anyone else gets `ACCESS_DENIED`.
+* **It fails closed.** A service provider with an `organization` rule refuses everyone when the organization plugin is not installed.
+* **Organization attributes** cover the organizations in `only`, by ID or slug, when it is set. Otherwise they cover the service provider's own organization when it has a rule, and otherwise every membership, with roles as `slug:role`.
+* Memberships are loaded once per assertion, through the adapter, so renamed tables work.
+
+<Callout type="warn">
+  By default, any user can create an organization and choose its name and slug. A rule by slug can be satisfied by whoever creates that slug first, and organization attributes without a rule or `only` send every organization the user created. Use rules by `id`, set `only`, or turn off `allowUserToCreateOrganization` in the organization plugin. The plugin warns at startup, or on first use for stored service providers, when a service provider relies on something users could claim.
+</Callout>
+
+## The `authorize` hook
+
+`authorize` has the last word, per service provider. Service providers in code set it on their entry, and stored service providers share `registry.authorize`:
+
+```ts title="auth.ts"
+{
+  id: "payroll",
+  entityId: "https://payroll.example.net",
+  acsUrls: ["https://payroll.example.net/saml/acs"],
+  authorize: async ({ user, session, serviceProvider, organizations }) =>
+    user.role === "admin" || organizations.some((o) => o.slug === "finance"),
+}
+```
+
+It receives the user and the session as just read from the database, including your additional fields, the service provider as a read-only `ServiceProviderInfo` (`id`, `entityId`, `acsUrls`, `nameIdFormat`, `organization`, `tenantId`), and the user's organization memberships.
+
+Return `true` or `{ allow: true }` to issue the assertion. Anything else is `ACCESS_DENIED`, and so is a throw, which is logged. To say more than no, return `{ allow: false, reason?, reauthenticate? }`:
+
+```ts title="auth.ts"
+authorize: async ({ user, session }) => {
+  if (user.status !== "active") return { allow: false, reason: "account not active" };
+  // mfaCompletedAt: an additional session field your app sets
+  const completed = (session as { mfaCompletedAt?: Date | null }).mfaCompletedAt;
+  if (!completed || Date.now() - new Date(completed).getTime() > 12 * 3600_000)
+    return { allow: false, reason: "MFA older than 12 hours", reauthenticate: true };
+  return true;
+},
+```
+
+* `reason` goes into the `denied` event's `detail` and the log, never to the user.
+* `reauthenticate: true` sends the user back to your login page with `prompt=login`, keeps the request, and runs `authorize` again on a session created after that moment.
+  * If the service provider asked for no interaction (`IsPassive`), it gets a `NoPassive` status instead.
+  * If the user already signed in again for this request and is still refused, the answer is `ACCESS_DENIED`, so there is no loop.
+  * Your login page must ask for credentials when it sees `prompt=login`, even for a signed-in user.
+
+<Callout>
+  The IdP can only check that the session is newer than the request. If your app can create sessions without credentials, for example from an existing session or a one-time token, have `authorize` check a field your real sign-in sets, such as when the second factor was completed. The same applies to a service provider's `ForceAuthn`.
+</Callout>

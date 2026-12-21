@@ -1,0 +1,154 @@
+---
+icon: pluginsSAMLIdPSingleLogout
+sidebarTitle: "Single Logout"
+title: Single Logout
+description: Sign users out of the IdP and of every service provider they reached through it, and learn which service providers were not told.
+---
+
+SAML Single Logout (SLO) signs a user out of the IdP and of every service provider they reached through it, when they sign out of one of them or of your app. The plugin implements front-channel logout ([Profiles §4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)): every message travels through the user's browser.
+
+## Enable Single Logout
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  singleLogout: { enabled: true },
+  serviceProviders: [
+    {
+      id: "app",
+      entityId: "https://app.example.net/saml/metadata",
+      acsUrls: ["https://app.example.net/saml/acs"],
+      spCertificates: appCertificate, // strongly recommended, see below
+      singleLogoutService: { url: "https://app.example.net/saml/slo" },
+    },
+  ],
+})
+```
+
+This adds:
+
+* the `samlIdpSessionParticipant` table, so [migrate the database](/docs/plugins/saml-idp#migrate-the-database);
+* `/saml2/idp/slo`, which receives LogoutRequests and LogoutResponses from service providers over both bindings;
+* `/saml2/idp/logout`, which starts a logout from your app;
+* the SLO URL, as `SingleLogoutService`, in the IdP metadata.
+
+A service provider takes part when it has a `singleLogoutService`. `binding` is `"redirect"` (the default) or `"post"`, for messages in both directions, and `responseUrl` is where it receives LogoutResponses, if not `url`. [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) fills these in from the service provider's metadata.
+
+## How it works
+
+Each time a service provider receives an assertion, the IdP records it as a participant of the session, with the NameID and `SessionIndex` that service provider was given. If the participant cannot be recorded, no assertion is issued (`INTERNAL_ERROR`), because a later logout could not reach that service provider.
+
+### A logout started by a service provider
+
+<Steps>
+  <Step>
+    ### Check the LogoutRequest
+
+    The IdP validates the request like an AuthnRequest: schema, structure, `IssueInstant`, `Destination`, and the size of `RelayState`. It then [authenticates](#how-logout-requests-are-authenticated) the request and checks it for a replay.
+  </Step>
+
+  <Step>
+    ### Find the session
+
+    When the request comes with the browser's session cookie, its `SessionIndex` must be the one this service provider was given for that session. A signed request without a `SessionIndex` must name the NameID this service provider was given.
+
+    Otherwise, the IdP looks up the session that `SessionIndex` was issued for. Some service providers, such as Microsoft 365, send the LogoutRequest from a hidden cross-site iframe, where the browser never sends the session cookie. That session can be in another browser, and this browser's own session is left alone.
+
+    A request that matches no live session ends nothing, and is still answered with `Success`.
+  </Step>
+
+  <Step>
+    ### End the IdP session
+
+    The IdP deletes the Entro Auth session and its participant list, and clears the session cookie when the session is this browser's. Everything after this step only notifies service providers. If the chain breaks, the user is already signed out of the IdP.
+  </Step>
+
+  <Step>
+    ### Notify the other participants
+
+    Each other participant gets a LogoutRequest signed by the IdP, over its binding, one at a time. Its LogoutResponse comes back to `/saml2/idp/slo` and continues the chain. Each step is a single-use value named by the `RelayState`, valid for 5 minutes.
+  </Step>
+
+  <Step>
+    ### Answer the service provider
+
+    The service provider that started the logout gets a signed LogoutResponse, at its `responseUrl` if it has one. The status is `Success` when every participant confirmed, and `Success` with `PartialLogout` when one could not be reached, answered with an error, answered a different request, or failed its signature check.
+  </Step>
+</Steps>
+
+An HTTP-POST LogoutRequest is a cross-site `POST` without cookies, so, as with sign-in, it re-enters through a single-use same-site `GET` (`/saml2/idp/slo?cid=`) before the session is looked up.
+
+### A logout started by your app
+
+Give your app a "sign out everywhere" link or button:
+
+```ts title="sign-out.ts"
+import { authClient } from "@/lib/auth-client";
+
+authClient.samlIdp.signOutEverywhere({ returnTo: "/" });
+// or link to /api/auth/saml2/idp/logout?returnTo=%2F
+```
+
+The IdP ends its session, notifies every participant in turn, then redirects to `returnTo`. `returnTo` must be a same-origin path or an origin in Entro Auth's `trustedOrigins`, otherwise the user gets `INVALID_RETURN_TO`. Without a session, the IdP only redirects. A navigation from another site, or a sibling subdomain, that the user did not trigger gets a confirmation page first, so other sites cannot sign your users out everywhere.
+
+Entro Auth's own `/sign-out` ends only the IdP session. The service providers are not sent a LogoutRequest. Use `signOutEverywhere` where service providers should be signed out too.
+
+## How logout requests are authenticated
+
+A forged LogoutRequest could sign someone out, so every one must be authenticated:
+
+* **Service providers with certificates**, from `spCertificates` or `metadata.url`, must sign their logout messages, unless their `requestSignatures` is `"ignore"`. The signature is verified like an AuthnRequest's. If no certificate is available, for example after a failed metadata fetch, the message is refused rather than accepted unsigned.
+* **Service providers without certificates** can end a session only with its `SessionIndex`. That value is a keyed hash of the session and the service provider, different for every service provider and every session, and known only to the service provider it was sent to. Whoever holds it can end that one session and nothing else.
+
+<Callout type="warn">
+  Give service providers that use Single Logout a certificate. For a service provider without one, anyone can make the IdP produce a signed `Success` LogoutResponse addressed to it, with no effect at the IdP. Such a service provider must check `InResponseTo` against its own pending logout.
+</Callout>
+
+## Errors
+
+| Error                    | When                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `LOGOUT_NOT_SUPPORTED`   | A logout message from a service provider without `singleLogoutService`.                                     |
+| `UNSIGNED_SAML_REQUEST`  | A LogoutRequest that must be signed is not, or its signature does not verify.                               |
+| `DUPLICATE_REQUEST_ID`   | A replayed LogoutRequest.                                                                                   |
+| `LOGOUT_STATE_NOT_FOUND` | A logout step that is unknown, already used, or expired.                                                    |
+| `INVALID_RETURN_TO`      | `returnTo` is not a same-origin path or a trusted origin.                                                   |
+| `INTERNAL_ERROR`         | A LogoutRequest without the session cookie could not be matched to its session because of a database error. |
+
+## When a session ends without Single Logout
+
+Sessions also end without Single Logout: an administrator or another flow of your app revokes them, the user signs out through `/sign-out`, or they expire. No browser carries LogoutRequests then, and the service providers' own sessions continue until they end them.
+
+The IdP never issues a new assertion for such a session, because it reads the session and the user again before every assertion. To act on the service providers' sessions, set `events.onSessionEnded`:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  events: {
+    onSessionEnded: async (event) => {
+      // event.reason: "revoked", "signed-out", or "expired"
+      for (const participant of event.participants) {
+        // participant.spId, entityId, nameId, nameIdFormat, sessionIndex:
+        // call the service provider's own API, or record it for an administrator.
+      }
+    },
+  },
+})
+```
+
+* **When it fires.** For every deleted session that had participants, whoever deleted it, including your own server code. It does not fire for sessions Single Logout ends, because those service providers were told.
+* **It needs sessions in the database.** Entro Auth deletes sessions that live only in `secondaryStorage` without database hooks, so the event cannot fire. The plugin logs a warning at startup in that case. Set `session.storeSessionInDatabase: true`.
+* **It works without Single Logout.** `onSessionEnded` alone turns on participant tracking and the `samlIdpSessionParticipant` table.
+* **At most 200 participants** are listed. `truncated` is `true` when there were more.
+* **List them later.** The rows are kept, marked as ended, until they expire. `auth.api.samlIdpListSessionParticipants({ body: { userId } })` returns a user's participants, live or ended. It is server-only, with no URL.
+
+You can also tell service providers up front when to end their session, with `sessionNotOnOrAfter`: `"idp-session"` for the IdP session's expiry, or `{ maxSeconds }`. Some service providers honor it and many ignore it.
+
+## Limits
+
+Front-channel logout is best effort:
+
+* A service provider that never sends the browser back stops the chain there. The IdP session has already ended.
+* If the user closes the tab during the chain, the remaining service providers are not notified.
+* At most 200 participants per session are notified. Beyond that, the answer is `PartialLogout`.
+* Participant records follow the session's expiry, including when Entro Auth extends the session, and are deleted when it expires.

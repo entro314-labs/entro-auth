@@ -1,0 +1,297 @@
+---
+icon: pluginsSAMLIdP
+sidebarTitle: "SAML IdP"
+title: SAML identity provider
+description: Make your Entro Auth server a SAML 2.0 identity provider that other applications accept sign-ins from.
+---
+
+The SAML IdP plugin makes your Entro Auth server a [SAML 2.0](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) identity provider. Your users sign in to other applications, such as Microsoft 365, Google Workspace, Okta, Salesforce, or AWS, with the session they already have in your app.
+
+SAML sign-in connects two systems:
+
+* **Identity provider (IdP)**: authenticates the user and vouches for who they are. With this plugin, your Entro Auth server.
+* **Service provider (SP)**: the application the user signs in to. It sends the user to the IdP with a sign-in request (an AuthnRequest), and receives a signed Response at its Assertion Consumer Service (ACS), an endpoint on the service provider.
+
+The Response carries an assertion about the user. Its NameID is the identifier the service provider knows the user by, such as their email, and its attributes carry the rest, such as names or groups.
+
+The plugin implements the IdP side of the [Web Browser SSO profile](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf) (§4.1). It accepts requests over the HTTP-Redirect and HTTP-POST bindings, and always answers over HTTP-POST.
+
+## When to use it
+
+This plugin and the [SSO plugin](/docs/plugins/sso) are the two directions of SAML:
+
+| You want                                                                                          | Use                                    |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Users sign in to **your app** through their company's identity provider, such as Okta or Entra ID | [`@entro-auth/sso`](/docs/plugins/sso) |
+| Users sign in to **other applications** with their account in your app                            | `@entro-auth/saml-idp`                 |
+
+One app can use both. Users then sign in to your app through their company's identity provider, and your app signs them in to SAML applications. See [Use with the SSO plugin](#use-with-the-sso-plugin).
+
+To let other applications sign in with your app over OAuth 2.1 or OpenID Connect instead of SAML, use [OAuth Provider](/docs/plugins/oauth-provider).
+
+## Features
+
+* SP-initiated and [IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in) sign-in
+* Service providers [in code, from metadata, or stored in the database](/docs/plugins/saml-idp/service-providers) and managed through an API
+* [NameID formats and attribute mapping](/docs/plugins/saml-idp/users-and-access), with organization rules and an `authorize` hook
+* [Signed and encrypted assertions](/docs/plugins/saml-idp/signing-and-encryption), key rotation, and a signing key the plugin can manage
+* [Single Logout](/docs/plugins/saml-idp/single-logout)
+* [An identity provider per organization](/docs/plugins/saml-idp/multi-tenant)
+* [Step-up authentication](/docs/plugins/saml-idp/flows#requested-authentication-context) through `RequestedAuthnContext`
+* [Events and an audit log](/docs/plugins/saml-idp/reference#events)
+
+The plugin signs users in. Creating, updating, or deactivating accounts at a service provider ahead of sign-in (provisioning) is not part of this plugin.
+
+## Requirements
+
+* **A database that enforces unique constraints.** Replay protection and the registry depend on the database rejecting a second insert. Entro Auth's in-memory adapter does not enforce them, so use it for development only.
+* **With `secondaryStorage`, set [`verification.storeInDatabase: true`](/docs/reference/options#verification).** Pending sign-ins and logout steps are verification values that must be consumed only once.
+* **Verified emails.** By default, users whose email is not verified receive no assertions. See [Account policy](/docs/plugins/saml-idp/users-and-access#account-policy).
+* **A pinned base URL**, through Entro Auth's `baseURL` or the plugin's `baseURL`. Without one, the IdP's URLs follow the request's `Host` header.
+* **Node.js 24.7 or later**, as the package's `engines` field states. The plugin's tests in this repository run on Node.js only.
+
+The plugin validates every inbound SAML message against the OASIS schemas with a WebAssembly build of libxml2, `wasm/xsd.wasm`, shipped in the package:
+
+* On Node.js, the plugin reads that file from its own package directory. Leave the package out of your server bundle. In Next.js, add `serverExternalPackages: ["@entro-auth/saml-idp"]` to `next.config`. Otherwise every SAML request fails with an error that says the validator could not be read.
+* On Cloudflare Workers, the package imports `wasm/xsd.wasm` as a WebAssembly module, so your bundler must support `.wasm` imports. It also needs the `nodejs_compat` compatibility flag, because it uses `node:crypto`.
+
+## Installation
+
+<Steps>
+  <Step>
+    ### Install the plugin
+
+    ```package-install
+    @entro-auth/saml-idp
+    ```
+  </Step>
+
+  <Step>
+    ### Create a signing key
+
+    The IdP signs every Response with an RSA key, and service providers trust its certificate. A self-signed certificate is normal for SAML: service providers trust the certificate itself, not a certificate authority.
+
+    ```bash
+    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    ```
+
+    Store `idp.key` in your secret manager, and pass both files to the plugin as PEM strings. To let the plugin generate, store, and rotate the key instead, use [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+  </Step>
+
+  <Step>
+    ### Add the plugin to the server
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { samlIdp } from "@entro-auth/saml-idp"; // [!code highlight]
+
+    const privateKey = process.env.SAML_IDP_PRIVATE_KEY;
+    const certificate = process.env.SAML_IDP_CERT;
+
+    if (!privateKey || !certificate) {
+      throw new Error("SAML_IDP_PRIVATE_KEY and SAML_IDP_CERT are required");
+    }
+
+    export const auth = entroAuth({
+      baseURL: "https://auth.example.com",
+      plugins: [
+        samlIdp({ // [!code highlight]
+          entityId: "https://auth.example.com/api/auth/saml2/idp", // [!code highlight]
+          loginPage: "/sign-in", // [!code highlight]
+          signing: { privateKey, certificate }, // [!code highlight]
+          serviceProviders: [], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * `entityId` is the IdP's permanent name. Service providers pin it, so choose it once. The URL form is conventional, but it is only an identifier.
+    * `loginPage` is your existing sign-in page. See [The sign-in page](#the-sign-in-page).
+    * `serviceProviders` lists the applications users can sign in to. See [Connect a service provider](#connect-a-service-provider).
+
+    Every option is in the [reference](/docs/plugins/saml-idp/reference#plugin-options).
+  </Step>
+
+  <Step>
+    ### Migrate the database
+
+    Run the migration or generate the schema to add the plugin's tables. Which tables you get depends on the options you enable, so run it again when you turn on the registry, Single Logout, the audit log, or tenants.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    See the [Schema](/docs/plugins/saml-idp/reference#schema) section for the tables.
+  </Step>
+
+  <Step>
+    ### Add the client plugin
+
+    The client plugin types the [registry API](/docs/plugins/saml-idp/service-providers#manage-service-providers-at-runtime) and adds helpers for IdP-initiated sign-in and Single Logout.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "entro-auth/client";
+    import { samlIdpClient } from "@entro-auth/saml-idp/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        samlIdpClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## The sign-in page
+
+When a service provider sends a user who is not signed in, the IdP stores the request and redirects to your `loginPage` with a `callbackURL`:
+
+```txt
+/sign-in?callbackURL=https%3A%2F%2Fauth.example.com%2Fapi%2Fauth%2Fsaml2%2Fidp%2Fresume%3Frid%3D...
+```
+
+After the user signs in, your page must send the browser to `callbackURL`. The IdP then checks the user and posts the assertion to the service provider. The resume link works once, and only in the browser that started the sign-in.
+
+Anyone can open your sign-in page with a `callbackURL` of their own, so only follow one on your own origin:
+
+```ts title="sign-in.ts"
+import { authClient } from "@/lib/auth-client";
+
+const params = new URLSearchParams(location.search);
+
+/** The callbackURL when it is on this origin, else the home page. */
+function safeCallback() {
+  try {
+    const url = new URL(params.get("callbackURL") ?? "/", location.origin);
+    return url.origin === location.origin ? url.href : "/";
+  } catch {
+    return "/";
+  }
+}
+
+await authClient.signIn.email({
+  email,
+  password,
+  callbackURL: safeCallback(),
+});
+```
+
+The redirect can carry more parameters:
+
+* `prompt=login`: the user must sign in again, even if they already have a session. The IdP adds it when the service provider sent `ForceAuthn="true"`, or when your [`authorize` hook](/docs/plugins/saml-idp/users-and-access#the-authorize-hook) asked for it. A session created before the request is refused with `REAUTHENTICATION_REQUIRED`. If your page skips the form for signed-in users, skip it only without `prompt=login`.
+* `acr_values`: the authentication class the user must reach, with [step-up](/docs/plugins/saml-idp/flows#requested-authentication-context). Ask for what that class means, such as a second factor.
+* `tenant`: the tenant key, when the request is for a [tenant's](/docs/plugins/saml-idp/multi-tenant) service provider. Use it for branding only.
+
+Users who already have a session skip the page, unless one of those reasons applies.
+
+## Connect a service provider
+
+Every service provider needs three values from you: its **entity ID**, its **ACS URL**, and the **attributes** it expects. Find them in its SAML settings or its metadata.
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+Then give the service provider your metadata URL:
+
+```txt
+https://auth.example.com/api/auth/saml2/idp/metadata
+```
+
+The metadata holds the entity ID, the SSO URL (`/saml2/idp/sso`), the signing certificate, and the SLO URL when [Single Logout](/docs/plugins/saml-idp/single-logout) is on. Service providers that cannot read metadata ask for those values one by one.
+
+For other ways to register service providers, see [Service providers](/docs/plugins/saml-idp/service-providers). For the settings of specific products, see [Service provider guides](/docs/plugins/saml-idp/service-provider-guides).
+
+## Use with the SSO plugin
+
+The [SSO plugin](/docs/plugins/sso) is a SAML service provider, so another Entro Auth app can accept sign-ins from yours. In app B, the service provider, register app A as a SAML provider:
+
+```ts title="app-b/auth.ts"
+import { sso } from "@entro-auth/sso";
+
+sso({
+  defaultSSO: [
+    {
+      providerId: "app-a",
+      domain: "example.com",
+      samlConfig: {
+        issuer: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+        entryPoint: "https://a.example.com/api/auth/saml2/idp/sso",
+        idpMetadata: { metadata: idpMetadataXml }, // from A's /saml2/idp/metadata
+        callbackUrl: "https://b.example.com/dashboard",
+        wantAssertionsSigned: true,
+      },
+    },
+  ],
+})
+```
+
+In app A, the IdP, register app B with its SP entity ID and its ACS URL, which ends in the `providerId`:
+
+```ts title="app-a/auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "app-b",
+      entityId: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+      acsUrls: ["https://b.example.com/api/auth/sso/saml2/sp/acs/app-a"],
+      attributes: { email: "email", name: "name" },
+    },
+  ],
+})
+```
+
+One app can also run both plugins, as an identity broker: users sign in to your app through their company's identity provider with the SSO plugin, and your app signs them in to SAML applications with this plugin. The sign-in page contract stays the same. Pass the `callbackURL` to `authClient.signIn.sso`.
+
+<Callout type="warn">
+  The SSO plugin creates users with `emailVerified: false`, unless you configure it otherwise. With the default [account policy](/docs/plugins/saml-idp/users-and-access#account-policy), this plugin then refuses to assert those users (`EMAIL_NOT_VERIFIED`). Mark users as verified only for upstream identity providers that you trust to assert real addresses. Do not turn off `requireEmailVerified` for this, because it applies to every user.
+</Callout>
+
+## Next steps
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Service providers">
+    Register service providers in code, from metadata, or at runtime.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/users-and-access" title="Users and access">
+    Choose the NameID, map attributes, and decide who may sign in.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/flows" title="Sign-in flows">
+    Follow SP-initiated and IdP-initiated sign-in, and step-up authentication.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/signing-and-encryption" title="Signing and encryption">
+    Sign and encrypt assertions, and rotate keys.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-provider-guides" title="Service provider guides">
+    Connect Microsoft 365, Google Workspace, Okta, Salesforce, AWS, and more.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/reference" title="Reference">
+    Review options, endpoints, errors, events, and schema.
+  </Card>
+</Cards>
