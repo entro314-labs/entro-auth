@@ -63,8 +63,33 @@ function field(detail: unknown, name: string): unknown {
 	return record[name];
 }
 
+/**
+ * How often a merged event happened and since when ("3 times since 20 Dec
+ * 2026, 06:00 UTC"), from its `repeats` and `first_at`; `undefined` for an
+ * event that happened once.
+ */
+function repetition(detail: unknown): string | undefined {
+	const repeats = field(detail, "repeats");
+	const firstAt = field(detail, "first_at");
+	if (typeof repeats !== "number" || repeats < 2) return undefined;
+	return typeof firstAt === "string"
+		? `${repeats} times since ${absoluteTime(firstAt)}`
+		: `${repeats} times`;
+}
+
 /** A history event in words, for the timeline. */
 export function describeEvent(
+	kind: string,
+	detail: unknown,
+): { title: string; meta?: string; tone: "neutral" | "success" | "danger" } {
+	const described = describeKind(kind, detail);
+	const meta = [described.meta, repetition(detail)]
+		.filter((part) => part !== undefined)
+		.join(" · ");
+	return meta === "" ? described : { ...described, meta };
+}
+
+function describeKind(
 	kind: string,
 	detail: unknown,
 ): { title: string; meta?: string; tone: "neutral" | "success" | "danger" } {

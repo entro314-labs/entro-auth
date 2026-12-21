@@ -84,6 +84,30 @@ describe("describeEvent", () => {
 		).toBe("1 key before, 2 after");
 	});
 
+	it("says how often a merged event happened and since when", () => {
+		expect(
+			describeEvent("keys_changed", {
+				before: ["a"],
+				after: ["a"],
+				repeats: 2,
+				first_at: "2026-12-21T12:11:00.000Z",
+			}).meta,
+		).toBe("1 key before, 1 after · 2 times since 21 Dec 2026, 12:11 UTC");
+		expect(
+			describeEvent("stale", {
+				error: "No document.",
+				repeats: 10,
+				first_at: "2026-12-20T06:00:00.000Z",
+			}).meta,
+		).toBe("No document. · 10 times since 20 Dec 2026, 06:00 UTC");
+		expect(
+			describeEvent("restored", {
+				repeats: 3,
+				first_at: "2026-12-20T06:00:00.000Z",
+			}).meta,
+		).toBe("3 times since 20 Dec 2026, 06:00 UTC");
+	});
+
 	it("shows an unknown kind as given", () => {
 		expect(describeEvent("future_kind", null)).toEqual({
 			title: "future_kind",
