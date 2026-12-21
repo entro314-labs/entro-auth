@@ -109,6 +109,12 @@
 		"*.json",
 		"*.test.ts",
 		".gitignore",
+		// the SAML identity provider's third-party material: the OASIS and W3C schemas (and their
+		// generated copy), the libxml2 build recipe of its schema validator, and license notices
+		"packages/saml-idp/schemas/**",
+		"packages/saml-idp/src/saml/schemas.generated.ts",
+		"packages/saml-idp/wasm-validator/**",
+		"packages/saml-idp/NOTICE.md",
 		// locale translation files contain non-English text that CSpell doesn't recognize
 		"packages/i18n/src/locales/**",
 		// vendored Iris UI: upstream code with demo names and British spellings

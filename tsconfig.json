@@ -58,6 +58,9 @@
       "path": "./packages/passkey/tsconfig.json"
     },
     {
+      "path": "./packages/saml-idp/tsconfig.json"
+    },
+    {
       "path": "./packages/scim/tsconfig.json"
     },
     {

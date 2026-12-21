@@ -123,6 +123,10 @@ const plugins = {
 		call: "opsisid({} as Parameters<typeof opsisid>[0])",
 	},
 	passkey: { name: "passkey", call: "passkey()" },
+	"saml-idp": {
+		name: "samlIdp",
+		call: "samlIdp({} as Parameters<typeof samlIdp>[0])",
+	},
 	scim: { name: "scim", call: "scim({} as Parameters<typeof scim>[0])" },
 	sso: { name: "sso", call: "sso()" },
 };

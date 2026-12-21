@@ -1,0 +1,91 @@
+{
+  "name": "@entro-auth/saml-idp",
+  "version": "2.1.0",
+  "description": "SAML 2.0 identity provider plugin for Entro Auth.",
+  "keywords": [
+    "auth",
+    "entro-auth",
+    "identity-provider",
+    "idp",
+    "saml",
+    "sso",
+    "typescript"
+  ],
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/saml-idp"
+  },
+  "files": [
+    "dist",
+    "wasm",
+    "NOTICE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ]
+    }
+  },
+  "imports": {
+    "#xsd-wasm": {
+      "dev-source": "./src/saml/wasm/load.node.ts",
+      "workerd": "./dist/saml/wasm/load.workerd.mjs",
+      "default": "./dist/saml/wasm/load.node.mjs"
+    }
+  },
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./client": {
+      "dev-source": "./src/client.ts",
+      "types": "./dist/client.d.mts",
+      "default": "./dist/client.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "xml-crypto": "^6.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/sso": "workspace:*",
+    "entro-auth": "workspace:*",
+    "samlify": "^2.15.1",
+    "tsdown": "catalog:"
+  },
+  "peerDependencies": {
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24.7.0"
+  }
+}

@@ -274,6 +274,7 @@ Each package is on npm under the name shown, and all of them are released togeth
 | [`@entro-auth/mcp`](packages/mcp) | Authorization for Model Context Protocol servers |
 | **Enterprise** | |
 | [`@entro-auth/sso`](packages/sso) | SAML and OIDC single sign-on, provisioning and domain verification |
+| [`@entro-auth/saml-idp`](packages/saml-idp) | SAML 2.0 identity provider: sign your users in to other applications |
 | [`@entro-auth/scim`](packages/scim) | SCIM 2.0 provisioning of users and groups from an organization's directory |
 | [`@entro-auth/opsisid`](packages/opsisid) | Sign in with an EU eID and verify identities through OpsisID |
 | **Agents** | |

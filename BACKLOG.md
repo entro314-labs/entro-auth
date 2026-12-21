@@ -2,6 +2,31 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## SAML identity provider package (taken 2026-12-21)
+
+`packages/saml-idp` is `better-auth-saml-idp` 1.8.1 (mmcintosh, MIT, `6da2a9c`), with its imports renamed by `scripts/entro-rename.mjs`. Its notice is in the package's `NOTICE.md`. The design is in `.nope/specs/identity-provider-expansion.md`.
+
+What changed from the source:
+
+- Left out: the CLI (`keygen`, `inspect`, `decode`, `smoke`, `sp-from-metadata`), the examples, the browser end-to-end suite, the Workers and D1 test project, the adapter matrix (Prisma, MongoDB, MySQL, PostgreSQL) and the fuzz suite.
+- `Buffer` replaced by `Uint8Array` in `saml/certificate.ts` and `saml/xmldsig.ts`.
+- The test host runs on plain Entro Auth with node:sqlite in place of a Cloudflare host.
+- A banned user: the admin plugin here refuses the session when it is looked up (`validateSession`), so the plugin sees nobody signed in and redirects to the sign-in page (401 on the registry API) where the source answered 403 `ACCOUNT_INACTIVE`. The plugin's own check stays as a second line.
+- `wasm/xsd.wasm` (libxml2 2.15.4) was rebuilt from `wasm-validator/` in the pinned emsdk container on 2026-12-21: byte-identical, sha256 `cfef04b6…0103`.
+
+Open:
+
+- Tests that used `@node-saml/node-saml` as a second, unrelated service provider and the property tests on `fast-check` were removed with those two packages: no test dependency was added. Adding the two as dev dependencies would restore them unchanged.
+- The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
+- The tests are not typechecked (`tsconfig.json` includes `src` only).
+- Repository rules the source does not meet yet: 10 classes (error classes used through `instanceof`, `SpDirectory`, `SpMetadataCache`), about 90 `any`, `node:zlib` `deflateRawSync` in `saml/logout.ts` (replace with `CompressionStream`). `node:crypto` stays, as in the SSO plugin: Workers need `nodejs_compat`.
+- `SAML_IDP_ERROR_CODES` are exported from both entry points but are not in the i18n packs.
+- No docs pages yet: the source's guide (`docs/guide/*.md`, about 200 KB) is to be turned into `docs/content/docs/plugins/saml-idp/`.
+- `backfillMongoServiceProviderKeys` is exported though this tree ships no MongoDB adapter.
+- Inherited defaults to decide (spec section 4.5): `verify-if-signed` for a service provider with certificates, identifiers derived from the auth secret, the sweep of the core `verification` table, attribute `NameFormat` fixed to `basic`.
+- Assertion-for-token exchange overlaps the OAuth provider's ID-JAG grant: decide whether it stays.
+- Outbound provisioning to the service providers (the same author's `better-auth-scim-provisioning`, MIT) is the next package.
+
 ## SCIM package (taken 2026-12-21)
 
 `packages/scim`, `docs/content/docs/plugins/scim` and `packages/test-utils/src/scim-lifecycle.ts` are upstream's at `3c1bb70cf` (`main`, `@better-auth/scim` 1.7.30; `next` differs only in the changelog), run through `scripts/entro-rename.mjs`. The package had been stripped on 2026-11-24; the script's strip lists no longer name it, so a sync keeps it. It typechecked and its 391 tests passed against this tree with no source change beyond lint fixes.

@@ -29,6 +29,7 @@
       "@entro-auth/oauth-provider",
       "@entro-auth/opsisid",
       "@entro-auth/passkey",
+      "@entro-auth/saml-idp",
       "@entro-auth/scim",
       "@entro-auth/sso",
       "@entro-auth/test-utils"
