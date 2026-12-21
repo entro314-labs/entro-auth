@@ -337,6 +337,49 @@ describe("a dynamic baseURL.allowedHosts", () => {
 		expect(await introspect(A)).toBe(true);
 	});
 
+	it("binds a host with no recorded base URL once, when two first requests race under different names", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { hostId } = await s.selfRegister(A, host, "first");
+		const context = await s.t.auth.$context;
+		await context.adapter.update({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+			update: { audience: null },
+		});
+		// Registration reads the host first and checks its base URL last.
+		const register = async (base: string) => {
+			const body = JSON.stringify({ name: `via-${base}`, mode: "autonomous" });
+			return s.send(
+				base,
+				"/agent/register",
+				await sign(
+					host,
+					"host+jwt",
+					{ agent_public_key: (await generateTestKeypair()).publicKey },
+					{
+						iss: hostId,
+						sub: hostId,
+						aud: base,
+						url: `${base}/agent/register`,
+						method: "POST",
+						body,
+					},
+				),
+				{ method: "POST", body },
+			);
+		};
+		const [underA, underB] = await Promise.all([register(A), register(B)]);
+		const statuses = [underA.status, underB.status].sort();
+		expect(statuses).toEqual([200, 401]);
+		const bound = underA.status === 200 ? A : B;
+		const row = await context.adapter.findOne<{ audience: string | null }>({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+		});
+		expect(row?.audience).toBe(bound);
+	});
+
 	it("binds a host created before its base URL was recorded to its first verified request", async () => {
 		const s = await setup();
 		const host = await generateTestKeypair();

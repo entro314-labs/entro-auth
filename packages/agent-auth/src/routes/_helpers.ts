@@ -607,37 +607,40 @@ export function currentAudience(ctx: GenericEndpointContext): string {
  * With a dynamic base URL (`baseURL.allowedHosts`), refuses a host, or an
  * agent of that host, used under another base URL than the one the host was
  * created under, so a host registered at one allowed host cannot be used at
- * another. A host created before its base URL was recorded is bound to the
- * base URL of its first verified request. With a static base URL there is
- * one audience and nothing to check.
+ * another. Called only once the host's or agent's own JWT has verified.
+ *
+ * A host created before its base URL was recorded is bound here to the base
+ * URL of its first verified request: the write applies only while the row
+ * still has none (`audience IS NULL`), and when another request bound it
+ * first, the row is read again and compared, so two first requests under
+ * different names cannot both pass. With a static base URL there is one
+ * audience and nothing to check.
  */
-export function checkHostAudience(
+export async function checkHostAudience(
 	ctx: GenericEndpointContext,
 	opts: ResolvedAgentAuthOptions,
 	host: Pick<AgentHost, "id" | "audience">,
-): void {
+): Promise<void> {
 	if (!opts.dynamicBaseURL) return;
 	const current = currentAudience(ctx);
-	if (host.audience == null) {
-		ctx.context.runInBackground(
-			ctx.context.adapter
-				.update({
-					model: TABLE.host,
-					where: [{ field: "id", value: host.id }],
-					update: { audience: current },
-				})
-				.then(() => undefined)
-				.catch((error: unknown) => {
-					ctx.context.logger.error(
-						"[agent-auth] Could not record the base URL of host %s:",
-						host.id,
-						error,
-					);
-				}),
-		);
-		return;
+	let recorded = host.audience ?? null;
+	if (recorded === null) {
+		const bound = await ctx.context.adapter.update<AgentHost>({
+			model: TABLE.host,
+			where: [
+				{ field: "id", value: host.id },
+				{ field: "audience", value: null },
+			],
+			update: { audience: current },
+		});
+		if (bound?.audience === current) return;
+		const row = await ctx.context.adapter.findOne<AgentHost>({
+			model: TABLE.host,
+			where: [{ field: "id", value: host.id }],
+		});
+		recorded = row?.audience ?? null;
 	}
-	if (host.audience !== current) {
+	if (recorded !== current) {
 		throw agentError(
 			"UNAUTHORIZED",
 			ERR.INVALID_JWT,

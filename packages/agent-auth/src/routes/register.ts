@@ -287,7 +287,7 @@ export function register(
 					jti: payload.jti,
 					shared: true,
 				});
-				checkHostAudience(ctx, opts, hostRecord);
+				await checkHostAudience(ctx, opts, hostRecord);
 
 				userId = hostRecord.userId ?? null;
 				hostId = hostRecord.id;
@@ -430,7 +430,7 @@ export function register(
 					resolvedHostPubKey,
 				);
 				if (existingHost) {
-					checkHostAudience(ctx, opts, existingHost);
+					await checkHostAudience(ctx, opts, existingHost);
 					hostRecord = existingHost;
 					hostId = existingHost.id;
 					userId = existingHost.userId ?? null;
@@ -533,7 +533,7 @@ export function register(
 							resolvedHostPubKey,
 						);
 						if (!raced) throw error;
-						checkHostAudience(ctx, opts, raced);
+						await checkHostAudience(ctx, opts, raced);
 						newHost = raced;
 					}
 

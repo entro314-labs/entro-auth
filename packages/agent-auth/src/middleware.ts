@@ -293,7 +293,7 @@ export function createAgentAuthBeforeHook(
 						jti: hostPayload.jti,
 						shared: SHARED_REPLAY_PATHS.has(ctx.path ?? ""),
 					});
-					checkHostAudience(ctx, opts, host);
+					await checkHostAudience(ctx, opts, host);
 					const hostCaps = parseCapabilityIds(host.defaultCapabilities);
 					const hostSession: HostSession = {
 						host: {
@@ -476,7 +476,7 @@ export function createAgentAuthBeforeHook(
 							],
 						})
 					: null;
-				if (host) checkHostAudience(ctx, opts, host);
+				if (host) await checkHostAudience(ctx, opts, host);
 
 				if (needsReactivation) {
 					const reactivated = await db.transparentReactivation(agent);

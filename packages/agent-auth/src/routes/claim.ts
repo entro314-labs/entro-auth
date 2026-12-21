@@ -167,7 +167,7 @@ export function claimAgent(
 					jti: payload.jti,
 					shared: true,
 				});
-				checkHostAudience(ctx, opts, hostRecord);
+				await checkHostAudience(ctx, opts, hostRecord);
 			} else {
 				// ── Unknown host — dynamic registration ──
 				if (!(await isDynamicHostAllowed(opts, ctx))) {
@@ -226,7 +226,7 @@ export function claimAgent(
 				if (!hostRecord) {
 					throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
 				}
-				checkHostAudience(ctx, opts, hostRecord);
+				await checkHostAudience(ctx, opts, hostRecord);
 			}
 
 			// ── Claim logic ──
