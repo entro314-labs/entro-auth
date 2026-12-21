@@ -642,13 +642,12 @@ export interface AgentAuthOptions {
 	 */
 	rateLimit?: Partial<Record<AgentAuthPath, { window?: number; max?: number }>>;
 	/**
-	 * Whether to trust the `X-Forwarded-Proto` header for audience
-	 * validation (§5.4).
+	 * No longer has an effect. A JWT's `aud` is compared with the base URL
+	 * the framework resolved (the `baseURL` option or `ENTRO_AUTH_URL`, or a
+	 * host allowed by `baseURL.allowedHosts`), never with the request's `Host`
+	 * or `X-Forwarded-*` headers.
 	 *
-	 * Enable when running behind a reverse proxy that sets this header.
-	 * When `false`, the protocol from `baseURL` is used instead.
-	 *
-	 * @default false
+	 * @deprecated Configure `baseURL` instead.
 	 */
 	trustProxy?: boolean;
 	/**

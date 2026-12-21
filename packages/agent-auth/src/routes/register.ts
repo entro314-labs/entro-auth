@@ -243,15 +243,7 @@ export function register(
 				}
 
 				// §4.2: aud is required on all host JWTs
-				if (
-					!payload.aud ||
-					!verifyAudience(
-						payload.aud,
-						ctx.context.baseURL,
-						ctx.headers,
-						opts.trustProxy,
-					)
-				) {
+				if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
@@ -394,15 +386,7 @@ export function register(
 				}
 
 				// §4.2: aud is required on all host JWTs
-				if (
-					!payload.aud ||
-					!verifyAudience(
-						payload.aud,
-						ctx.context.baseURL,
-						ctx.headers,
-						opts.trustProxy,
-					)
-				) {
+				if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 

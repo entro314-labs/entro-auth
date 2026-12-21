@@ -115,13 +115,7 @@ export function introspect(
 					: getCapabilityLocation(opts.capabilities, singleCapability);
 			if (
 				payload.aud &&
-				!verifyAudience(
-					payload.aud,
-					ctx.context.baseURL,
-					ctx.headers,
-					opts.trustProxy,
-					expectedLocation,
-				)
+				!verifyAudience(payload.aud, ctx.context.baseURL, expectedLocation)
 			) {
 				return ctx.json(inactive);
 			}

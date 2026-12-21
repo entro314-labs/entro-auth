@@ -606,35 +606,24 @@ export async function validateCapabilitiesExist(
  * `location` URL), it is added to the accepted set. This keeps
  * validation scoped to the specific capability being accessed.
  */
+/**
+ * Whether a JWT's `aud` names this server: its base URL as the framework
+ * resolved it (configured, or matched against `baseURL.allowedHosts`), the
+ * base URL's origin, the default execute endpoint, or the capability's own
+ * `location`. The request's `Host` and forwarding headers are never used:
+ * a JWT made for another server must not pass here because a request names it.
+ */
 export function verifyAudience(
 	audValues: unknown,
 	baseURL: string,
-	headers?: Headers | null,
-	trustProxy?: boolean,
 	expectedLocation?: string,
 ): boolean {
-	const parsedBase = new URL(baseURL);
-	const configuredOrigin = parsedBase.origin;
 	const base = baseURL.replace(/\/$/, "");
-	const basePath = parsedBase.pathname.replace(/\/$/, "");
-
 	const accepted = new Set([
-		configuredOrigin,
+		new URL(baseURL).origin,
 		base,
 		`${base}/capability/execute`,
 	]);
-
-	const reqHost = headers?.get("host");
-	if (reqHost) {
-		const proto = trustProxy
-			? (headers?.get("x-forwarded-proto") ??
-				parsedBase.protocol.replace(":", ""))
-			: parsedBase.protocol.replace(":", "");
-		const reqOrigin = `${proto}://${reqHost}`;
-		accepted.add(reqOrigin);
-		accepted.add(`${reqOrigin}${basePath}`);
-		accepted.add(`${reqOrigin}${basePath}/capability/execute`);
-	}
 	if (expectedLocation) {
 		accepted.add(expectedLocation);
 	}

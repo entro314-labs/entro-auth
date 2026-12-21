@@ -727,23 +727,19 @@ describe("verifyAudience — location model", () => {
 
 	it("accepts expectedLocation when it matches aud", () => {
 		const location = "https://external.example.com/execute";
-		expect(verifyAudience(location, baseURL, null, false, location)).toBe(true);
+		expect(verifyAudience(location, baseURL, location)).toBe(true);
 	});
 
 	it("rejects aud that doesn't match expectedLocation", () => {
 		const location = "https://external.example.com/execute";
 		const wrongAud = "https://other.example.com/execute";
-		expect(verifyAudience(wrongAud, baseURL, null, false, location)).toBe(
-			false,
-		);
+		expect(verifyAudience(wrongAud, baseURL, location)).toBe(false);
 	});
 
 	it("does NOT accept capability B's location when expectedLocation is capability A's", () => {
 		const locationA = "https://service-a.example.com/execute";
 		const locationB = "https://service-b.example.com/execute";
-		expect(verifyAudience(locationB, baseURL, null, false, locationA)).toBe(
-			false,
-		);
+		expect(verifyAudience(locationB, baseURL, locationA)).toBe(false);
 	});
 
 	it("handles array aud — accepts if any value matches", () => {
@@ -752,26 +748,20 @@ describe("verifyAudience — location model", () => {
 			verifyAudience(
 				["https://wrong.example.com", location],
 				baseURL,
-				null,
-				false,
 				location,
 			),
 		).toBe(true);
 	});
 
-	it("respects host header and trustProxy for execute endpoint", () => {
-		const headers = new Headers({
-			host: "proxy.example.com",
-			"x-forwarded-proto": "https",
-		});
+	it("does not accept an execute endpoint on the host a request names", () => {
+		// The request's Host and X-Forwarded-* headers are not trusted: only the
+		// resolved base URL counts.
 		expect(
 			verifyAudience(
 				"https://proxy.example.com/api/auth/capability/execute",
 				baseURL,
-				headers,
-				true,
 			),
-		).toBe(true);
+		).toBe(false);
 	});
 
 	it("root baseURL produces correct execute endpoint", () => {
@@ -789,19 +779,10 @@ describe("verifyAudience — location model", () => {
 		);
 	});
 
-	it("accepts proxy full base URL as audience", () => {
-		const headers = new Headers({
-			host: "proxy.example.com",
-			"x-forwarded-proto": "https",
-		});
-		expect(
-			verifyAudience(
-				"https://proxy.example.com/api/auth",
-				baseURL,
-				headers,
-				true,
-			),
-		).toBe(true);
+	it("does not accept the base URL on the host a request names", () => {
+		expect(verifyAudience("https://proxy.example.com/api/auth", baseURL)).toBe(
+			false,
+		);
 	});
 });
 

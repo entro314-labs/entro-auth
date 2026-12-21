@@ -76,15 +76,7 @@ export async function verifyHostKeyProof(
 			`The proof must carry iat and exp at most ${MAX_PROOF_LIFETIME_SEC} seconds apart.`,
 		);
 	}
-	if (
-		!payload.aud ||
-		!verifyAudience(
-			payload.aud,
-			ctx.context.baseURL,
-			ctx.headers,
-			opts.trustProxy,
-		)
-	) {
+	if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
 		throw invalid("The proof's aud is not this server.");
 	}
 	const thumbprint = await hostKeyThumbprint(key);

@@ -91,6 +91,14 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		id: "agent-auth",
 		$ERROR_CODES: AGENT_AUTH_ERROR_CODES,
 		async init(ctx) {
+			// Agent and host JWTs are bound to this server's base URL. Without a
+			// configured one the framework derives it from each request's Host
+			// header, which a caller chooses.
+			if (!ctx.baseURL && typeof ctx.options.baseURL !== "object") {
+				throw new Error(
+					"[agent-auth] The agent auth plugin needs a configured base URL: set the baseURL option (or ENTRO_AUTH_URL), or a dynamic baseURL with allowedHosts. JWT audiences are checked against it.",
+				);
+			}
 			const mlDsaAlgorithms =
 				opts.allowedKeyAlgorithms.filter(isMlDsaAlgorithm);
 			if (mlDsaAlgorithms.length > 0 && !(await detectMlDsaSupport())) {

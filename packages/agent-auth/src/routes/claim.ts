@@ -94,15 +94,7 @@ export function claimAgent(
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
-			if (
-				!decoded.aud ||
-				!verifyAudience(
-					decoded.aud,
-					ctx.context.baseURL,
-					ctx.headers,
-					opts.trustProxy,
-				)
-			) {
+			if (!decoded.aud || !verifyAudience(decoded.aud, ctx.context.baseURL)) {
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
@@ -203,15 +195,7 @@ export function claimAgent(
 				if (payload.iss !== hostThumbprint) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
-				if (
-					!payload.aud ||
-					!verifyAudience(
-						payload.aud,
-						ctx.context.baseURL,
-						ctx.headers,
-						opts.trustProxy,
-					)
-				) {
+				if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 

@@ -146,13 +146,7 @@ export function createAgentAuthBeforeHook(
 						? undefined
 						: getCapabilityLocation(opts.capabilities, singleCapability);
 				if (
-					!verifyAudience(
-						decoded.aud,
-						ctx.context.baseURL,
-						ctx.headers,
-						opts.trustProxy,
-						expectedLocation,
-					)
+					!verifyAudience(decoded.aud, ctx.context.baseURL, expectedLocation)
 				) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
