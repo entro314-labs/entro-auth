@@ -28,7 +28,9 @@ import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
 import {
 	claimHostJti,
+	claimSecondaryStorageJti,
 	claimSharedJti,
+	EXECUTE_REPLAY_PATHS,
 	SHARED_REPLAY_PATHS,
 } from "./utils/replay";
 
@@ -456,11 +458,17 @@ export function createAgentAuthBeforeHook(
 				}
 				const jtiKey = `${agentId}:${payload.jti}`;
 				const jtiMaxAge = opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC;
-				if (
-					!(SHARED_REPLAY_PATHS.has(ctx.path ?? "")
-						? await claimSharedJti(ctx, `agent:${jtiKey}`, jtiMaxAge)
-						: await jtiCache.claim(jtiKey, jtiMaxAge))
-				) {
+				const path = ctx.path ?? "";
+				const first = SHARED_REPLAY_PATHS.has(path)
+					? await claimSharedJti(ctx, `agent:${jtiKey}`, jtiMaxAge)
+					: ((EXECUTE_REPLAY_PATHS.has(path)
+							? await claimSecondaryStorageJti(
+									ctx,
+									`agent:${jtiKey}`,
+									jtiMaxAge,
+								)
+							: null) ?? (await jtiCache.claim(jtiKey, jtiMaxAge)));
+				if (!first) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.JWT_REPLAY);
 				}
 

@@ -7,14 +7,11 @@ import type { JtiCacheStore } from "./jti-cache";
 const SHARED_PREFIX = "agent-auth:jti:";
 
 /**
- * Routes that create or change hosts and agents, or hand out a code a user
- * approves: a host JWT's `jti` on these is recorded in storage every
- * instance shares (see {@link claimSharedJti}). The request path (status,
- * session, execute, lists) keeps the replay cache the plugin holds, which is
- * per instance unless `jtiCacheStorage` moves it to secondary storage.
- * `/agent/register` and `/agent/claim` check their host JWT themselves, and
- * key proofs are recorded by `submittedHostKey`; both also use the shared
- * storage.
+ * Routes that create or change hosts and agents, or put a request in front
+ * of a user: a JWT's `jti` on these is recorded in storage every instance
+ * shares (see {@link claimSharedJti}). `/agent/register` and `/agent/claim`
+ * check their host JWT themselves, and key proofs are recorded by
+ * `submittedHostKey`; both also use the shared storage.
  */
 export const SHARED_REPLAY_PATHS: ReadonlySet<string> = new Set([
 	"/agent/rotate-key",
@@ -22,6 +19,21 @@ export const SHARED_REPLAY_PATHS: ReadonlySet<string> = new Set([
 	"/agent/revoke",
 	"/host/revoke",
 	"/agent/device/code",
+	"/agent/ciba/authorize",
+	"/agent/request-capability",
+]);
+
+/**
+ * Routes that run a capability: a JWT's `jti` on these is recorded in
+ * secondary storage when the deployment has one, so a JWT runs once across
+ * instances without a database write per request. Without secondary
+ * storage, and on the other routes (status, session, lists, introspection),
+ * the plugin's replay cache is used: per instance unless `jtiCacheStorage`
+ * moves it to secondary storage.
+ */
+export const EXECUTE_REPLAY_PATHS: ReadonlySet<string> = new Set([
+	"/capability/execute",
+	"/capability/batch-execute",
 ]);
 
 /**
@@ -57,6 +69,20 @@ export async function claimSharedJti(
 		value: "1",
 		expiresAt: new Date(Date.now() + maxAgeSec * 1000),
 	});
+}
+
+/**
+ * Records `key` in the deployment's secondary storage (an atomic
+ * `increment`), shared by every instance; null when there is none.
+ */
+export async function claimSecondaryStorageJti(
+	ctx: GenericEndpointContext,
+	key: string,
+	maxAgeSec: number,
+): Promise<boolean | null> {
+	const storage = ctx.context.secondaryStorage;
+	if (!storage) return null;
+	return (await storage.increment(`${SHARED_PREFIX}${key}`, maxAgeSec)) === 1;
 }
 
 /**
