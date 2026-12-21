@@ -1,0 +1,151 @@
+# cspell:ignore attw isready knip ppassword uuser
+# Checks every pull request and every push to main. Each job names one kind of
+# check, so a red job says what broke. No secrets are used: pull requests from
+# forks run every job.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request supersedes the run in progress. Other runs are
+  # grouped by commit, so every commit on main gets a result.
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm format:check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+
+  build:
+    name: Build and package checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm check:declarations
+      - run: pnpm typecheck:packed
+      - name: Lint the package manifests (publint)
+        # agent-cli's `lint:package` runs publint with `--pack false`, which
+        # walks its workspace node_modules and reports files it does not ship.
+        # It passes with packing (`publint run --strict`); include it once its
+        # script does that.
+        run: pnpm -r --filter "./packages/*" --filter "!@entro-auth/agent-cli" run lint:package
+      - name: Check the published types (attw)
+        run: pnpm -r --filter "./packages/*" run lint:types
+
+  dependencies:
+    name: Dependencies (knip)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm lint:dependencies
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The databases the suites connect to, as docker-compose.yml defines them.
+    # No suite uses mssql, valkey or postgres-kysely2.
+    services:
+      postgres:
+        image: postgres:latest
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: entro_auth
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U user -d entro_auth"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      postgres-kysely:
+        image: postgres:latest
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: entro_auth
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U user -d entro_auth"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql:
+        image: mysql:latest
+        env:
+          MYSQL_ROOT_PASSWORD: root_password
+          MYSQL_DATABASE: entro_auth
+          MYSQL_USER: user
+          MYSQL_PASSWORD: password
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uuser -ppassword"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-start-period 30s
+      mysql-kysely:
+        image: mysql:latest
+        env:
+          MYSQL_ROOT_PASSWORD: root_password
+          MYSQL_DATABASE: entro_auth
+          MYSQL_USER: user
+          MYSQL_PASSWORD: password
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uuser -ppassword"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-start-period 30s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # `pnpm build` runs `tsc --build` before the package builds, as a release
+      # does; turbo's test task then rebuilds on top of it (builds are uncached).
+      - run: pnpm build
+      - run: pnpm test
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm --filter docs build
+      - run: pnpm --filter docs validate:docs
+      - run: pnpm vitest run --project docs
