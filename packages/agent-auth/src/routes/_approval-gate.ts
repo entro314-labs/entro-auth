@@ -18,7 +18,7 @@ import {
 	storeApprovalChallenge,
 } from "../utils/webauthn-challenge";
 
-/** A reply the route returns as is instead of going on. */
+/** A refusal the route sends as a 403 with this body instead of going on. */
 export interface GateReply {
 	status: 403;
 	body: Record<string, unknown>;

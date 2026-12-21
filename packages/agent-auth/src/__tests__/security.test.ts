@@ -396,6 +396,7 @@ describe("Fresh Session Window", () => {
 			error: string;
 			message: string;
 		}>(approveRes);
+		expect(approveRes.status).toBe(403);
 		expect(body.error).toBe("fresh_session_required");
 		expect(body.message).toContain("fresh authentication session");
 		// If the framework propagates the status, verify it

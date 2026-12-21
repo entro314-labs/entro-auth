@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import { sessionMiddleware } from "entro-auth/api";
 
 import * as z from "zod";
@@ -145,7 +146,7 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 					webauthnResponse,
 				});
 				if (claimGate) {
-					return ctx.json(claimGate.body, { status: claimGate.status });
+					throw new APIError("FORBIDDEN", claimGate.body);
 				}
 
 				await ctx.context.adapter.update({
@@ -361,7 +362,7 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				webauthnResponse,
 			});
 			if (gate) {
-				return ctx.json(gate.body, { status: gate.status });
+				throw new APIError("FORBIDDEN", gate.body);
 			}
 
 			if (opts.blockedCapabilities.length > 0) {

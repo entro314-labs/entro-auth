@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
 import { authorizeUserAgent } from "../authorization";
@@ -90,7 +91,7 @@ export function grantCapability(opts: ResolvedAgentAuthOptions) {
 				webauthnResponse,
 			});
 			if (gate) {
-				return ctx.json(gate.body, { status: gate.status });
+				throw new APIError("FORBIDDEN", gate.body);
 			}
 
 			const existing = await ctx.context.adapter.findMany<AgentCapabilityGrant>(

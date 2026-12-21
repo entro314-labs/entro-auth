@@ -129,9 +129,7 @@ describe("WebAuthn Proof of Presence", () => {
 			);
 			const body = await json<{ error: string }>(approveRes);
 			expect(body.error).toBe("webauthn_not_enrolled");
-			if (!approveRes.ok) {
-				expect(approveRes.status).toBe(403);
-			}
+			expect(approveRes.status).toBe(403);
 		});
 
 		it("approves session-only capabilities without WebAuthn", async () => {

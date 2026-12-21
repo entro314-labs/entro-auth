@@ -192,9 +192,8 @@ async function setup(extra?: Parameters<typeof getTestInstance>[0]) {
 		client: Client,
 		opts: { capabilities?: string[]; target?: Agent; cookie?: string } = {},
 	) => {
-		const { body } = await approve(client, opts);
-		// The handler answers this 403 body with status 200, like the other
-		// `ctx.json(..., { status })` replies of the approval endpoint.
+		const { res, body } = await approve(client, opts);
+		expect(res.status).toBe(403);
 		expect(body.error).toBe("webauthn_required");
 		return body.webauthn_options!.challenge;
 	};
