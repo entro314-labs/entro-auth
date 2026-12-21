@@ -2,50 +2,47 @@
 icon: infrastructureIntroduction
 sidebarTitle: "Εισαγωγή"
 title: Entro Auth Infrastructure
-description: Ένα σχεδιαζόμενο dashboard, έλεγχοι ασφαλείας και διαχειριζόμενες υπηρεσίες για το Entro Auth.
+description: Ένα φιλοξενούμενο πρόσθετο για εφαρμογές που διατηρούν ενσωματωμένο το Entro Auth - audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή email και SMS.
 ---
 
 <Callout type="warn">
-  Το Entro Auth Infrastructure βρίσκεται σε ανάπτυξη και δεν είναι ακόμη διαθέσιμο. Το `@entro-auth/infra` δεν έχει δημοσιευτεί και δεν μπορείτε να δημιουργήσετε λογαριασμό ή API key. Αυτή η σελίδα περιγράφει την υπηρεσία που σχεδιάζεται και ενδέχεται να αλλάξει.
+  Το Entro Auth Infrastructure βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση. Δημιουργήστε ένα κλειδί για την εφαρμογή σας στο dashboard στη διεύθυνση [dash.entroauth.com](https://dash.entroauth.com), στην ενότητα **Connected apps**.
 </Callout>
 
-Το Entro Auth Infrastructure είναι μια σχεδιαζόμενη υπηρεσία επί πληρωμή που θα επεκτείνει το σύστημα ελέγχου ταυτότητάς σας με dashboard διαχείρισης,
-προστασία από κατάχρηση, αποστολή μηνυμάτων συναλλαγών και λειτουργίες enterprise, χωρίς να διαχειρίζεστε επιπλέον υποδομή.
+Το Entro Auth Infrastructure είναι ένα φιλοξενούμενο πρόσθετο για εφαρμογές που εκτελούν οι ίδιες το Entro Auth, στον δικό τους διακομιστή και στη δική τους βάση δεδομένων. Το instance σας μένει εκεί που είναι· το πακέτο `@entro-auth/infra` το συνδέει με την υπηρεσία στο `https://dash.entroauth.com` με το κλειδί μιας συνδεδεμένης εφαρμογής (connected app).
 
-## Βασικές λειτουργίες \[#key-features]
+Η πρώτη έκδοση έχει τρία μέρη:
 
 <Cards>
-  <Card title="Dashboard" description="Διαχειριστείτε χρήστες, οργανισμούς και συνεδρίες και δείτε αναλυτικά στοιχεία από ένα ενιαίο περιβάλλον." />
+  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard και audit logs" description="Το dash() αναφέρει εγγραφές, συνδέσεις, αποτυχημένες συνδέσεις και άλλα συμβάντα λογαριασμών, και επιτρέπει στο dashboard να εμφανίζει, να αποκλείει και να διαγράφει τους χρήστες σας." />
 
-  <Card title="Ασφάλεια" description="Προστασία από επιθέσεις credential stuffing, bots, email μίας χρήσης και αδύνατη μετακίνηση (impossible travel)." />
+  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="Το sentinel() ρωτά την υπηρεσία πριν από μια εγγραφή ή σύνδεση και απορρίπτει όσες αποκλείει." />
 
-  <Card title="Email & SMS" description="Στείλτε email επαλήθευσης, επαναφοράς κωδικού πρόσβασης και κωδικούς OTP με έτοιμα πρότυπα." />
+  <Card href="/docs/infrastructure/services/email" title="Email" description="Τα sendEmail και infraEmail() στέλνουν τα πρότυπα της υπηρεσίας για κωδικούς, συνδέσμους και προσκλήσεις." />
 
-  <Card title="Enterprise" description="SSO/SAML, συγχρονισμός καταλόγων (SCIM), log drains και πρόσβαση στο dashboard βάσει ρόλων." />
+  <Card href="/docs/infrastructure/services/sms" title="SMS" description="Το sendSMS στέλνει κωδικούς επαλήθευσης και σύνδεσης με γραπτό μήνυμα." />
 </Cards>
 
-Σχεδιάζεται να ξεκινάτε με ένα μόνο plugin:
-
-```ts
+```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra";
-import { sentinel } from "@entro-auth/infra";
+import { dash, sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
-  plugins: [dash()],
+  plugins: [dash(), sentinel()],
 });
 ```
 
-Δείτε τον οδηγό [Πρώτα βήματα](/docs/infrastructure/getting-started) για περισσότερες λεπτομέρειες.
+## Τι δεν κάνει η πρώτη έκδοση \[#what-the-first-version-does-not-do]
+
+* Το dashboard μπορεί να εμφανίζει, να αποκλείει, να αίρει τον αποκλεισμό και να διαγράφει τους χρήστες σας και να τερματίζει τις συνεδρίες τους, μέσω ενός υπογεγραμμένου endpoint που προσθέτει το `dash()`. Δεν μπορεί να αλλάξει το όνομα ή τη διεύθυνση ενός χρήστη, να αλλάξει ρόλους ή να ορίσει κωδικούς πρόσβασης: αυτά μένουν στην εφαρμογή σας.
+* Δεν υπάρχουν plugins για τον client: όλο το πακέτο εκτελείται στον διακομιστή σας.
+* Τα SMS στέλνονται μόνο όπου η υπηρεσία έχει ρυθμισμένο πάροχο SMS· αλλού το `sendSMS` απορρίπτεται με `sms_not_configured`.
+* Τα email και τα SMS χρησιμοποιούν τα πρότυπα της ίδιας της υπηρεσίας. Δικό σας κείμενο δεν στέλνεται ποτέ.
 
 ## Επόμενα βήματα \[#next-steps]
 
 <Cards>
-  <Card href="/docs/infrastructure/getting-started" title="Πρώτα βήματα" description="Εγκαταστήστε και ρυθμίστε το πακέτο του Infrastructure." />
+  <Card href="/docs/infrastructure/getting-started" title="Πρώτα βήματα" description="Εγκαταστήστε το πακέτο, ορίστε το κλειδί και προσθέστε τα plugins." />
 
-  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard" description="Ρυθμίστε αναλυτικά στοιχεία, παρακολούθηση δραστηριότητας και APIs διαχείρισης." />
-
-  <Card href="/docs/infrastructure/plugins/audit-logs" title="Audit logs" description="Καταγράψτε και αναζητήστε συμβάντα ελέγχου ταυτότητας." />
-
-  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="Ενεργοποιήστε την προστασία από κατάχρηση και τους ελέγχους ασφαλείας." />
+  <Card href="/docs/infrastructure/plugins/audit-logs" title="Audit logs" description="Τα συμβάντα που στέλνει το dash() και πώς τα διαβάζετε." />
 </Cards>

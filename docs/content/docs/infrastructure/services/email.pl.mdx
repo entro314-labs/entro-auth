@@ -2,501 +2,85 @@
 icon: infrastructureServicesEmail
 sidebarTitle: "E-mail"
 title: Usługa e-mail
-description: Entro Auth Infrastructure udostępnia zarządzaną usługę e-maili transakcyjnych z gotowymi szablonami dla typowych procesów uwierzytelniania. Wysyłaj e-maile weryfikacyjne, wiadomości do resetu hasła, zaproszenia i inne wiadomości bez utrzymywania infrastruktury pocztowej.
+description: Wysyłaj e-maile Entro Auth z weryfikacją, logowaniem, resetowaniem hasła, magic linkiem i zaproszeniem przez Entro Auth Infrastructure.
 ---
 
 <Callout type="warn">
-  Entro Auth Infrastructure jest w trakcie prac i nie jest jeszcze dostępne. Pakiet `@entro-auth/infra` nie jest opublikowany i nie możesz jeszcze założyć konta ani utworzyć klucza API. Ta strona opisuje planowaną usługę i może się zmienić.
+  Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-## Przegląd \[#overview]
+Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą twojej połączonej aplikacji jako nazwą nadawcy. Ty wybierasz szablon i uzupełniasz jego zmienne; własna treść nigdy nie jest wysyłana. Aplikacja może wysłać 200 e-maili dziennie.
 
-Usługa e-mail oferuje:
+## Szablony \[#templates]
 
-* Gotowe szablony dla typowych procesów uwierzytelniania
-* Identyfikatory szablonów i zmienne z bezpiecznymi typami
-* Zarządzane dostarczanie
+| `template`                                                 | `variables`                          |
+| ---------------------------------------------------------- | ------------------------------------ |
+| `verification-code`, `sign-in-code`, `reset-password-code` | `code`                               |
+| `verification-link`, `reset-password`, `magic-link`        | `url` (https albo http na localhost) |
+| `invitation`                                               | `url`, `inviter`, `organization`     |
 
-<Callout type="warn">
-  Wywołuj `sendEmail`, `sendBulkEmails` i `createEmailSender` wyłącznie w kodzie serwera. Uwierzytelniają się one twoim kluczem API Infrastructure.
-</Callout>
+## Podłączanie do Entro Auth \[#wiring-entro-auth]
 
-## Instalacja \[#installation]
-
-Usługa e-mail jest częścią pakietu `@entro-auth/infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
-
-```ts
-import { sendEmail } from "@entro-auth/infra";
-```
-
-## Szybki start \[#quick-start]
-
-```ts
-import { sendEmail } from "@entro-auth/infra";
-
-const result = await sendEmail({
-  template: "verify-email",
-  to: "user@example.com",
-  variables: {
-    verificationUrl: "https://yourapp.com/verify?token=abc123",
-    userEmail: "user@example.com",
-    userName: "John",
-    appName: "Your App",
-  },
-});
-
-if (!result.success) {
-  console.error("Failed to send email:", result.error);
-}
-```
-
-Te funkcje pomocnicze zwracają wynik zamiast rzucać wyjątek, gdy dostarczenie się nie powiedzie. Sprawdzaj `result.success`, gdy kod wywołujący musi wiedzieć, czy e-mail został wysłany.
-
-Aby używać tych samych danych uwierzytelniających w wielu wywołaniach:
-
-```ts
-import { createEmailSender } from "@entro-auth/infra";
-
-const emailSender = createEmailSender({
-  apiKey: process.env.ENTRO_AUTH_API_KEY,
-});
-
-await emailSender.send({
-  template: "reset-password",
-  to: "user@example.com",
-  variables: {
-    resetLink: "https://yourapp.com/reset?token=xyz",
-    userEmail: "user@example.com",
-  },
-});
-```
-
-## Użycie z Entro Auth \[#use-with-entro-auth]
-
-`dash()` nie wysyła tych e-maili za ciebie. Przekaż `sendEmail` do callbacków e-mail Entro Auth. Pozostaw callbacki jako `async` i czekaj na wysyłkę przez `await`:
+`infraEmail()` zwraca callbacki, których oczekują podstawowe opcje i wtyczki, więc każdy podłączasz jedną linią:
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
-import { organization } from "entro-auth/plugins";
-import { sendEmail } from "@entro-auth/infra";
+import { emailOTP, magicLink, organization } from "entro-auth/plugins";
+import { infraEmail } from "@entro-auth/infra";
+
+const email = infraEmail();
 
 export const auth = entroAuth({
   emailAndPassword: {
     enabled: true,
-    async sendResetPassword({ user, url }) {
-      const result = await sendEmail({
-        template: "reset-password",
-        to: user.email,
-        variables: {
-          resetLink: url,
-          userEmail: user.email,
-          userName: user.name,
-          appName: "Your App",
-        },
-      });
-      if (!result.success) {
-        console.error("Failed to send email:", result.error);
-      }
-    },
+    sendResetPassword: email.sendResetPassword, // reset-password
   },
   emailVerification: {
-    sendOnSignUp: true,
-    async sendVerificationEmail({ user, url }) {
-      const result = await sendEmail({
-        template: "verify-email",
-        to: user.email,
-        variables: {
-          verificationUrl: url,
-          userEmail: user.email,
-          userName: user.name,
-          appName: "Your App",
-        },
-      });
-      if (!result.success) {
-        console.error("Failed to send email:", result.error);
-      }
-    },
+    sendVerificationEmail: email.sendVerificationEmail, // verification-link
   },
   plugins: [
+    emailOTP({ sendVerificationOTP: email.sendVerificationOTP }),
+    magicLink({ sendMagicLink: email.sendMagicLink }), // magic-link
     organization({
-      async sendInvitationEmail(data) {
-        const inviteLink = `https://yourapp.com/accept-invitation/${data.id}`;
-        const result = await sendEmail({
-          template: "invitation",
-          to: data.email,
-          variables: {
-            inviteLink,
-            inviterName: data.inviter.user.name,
-            inviterEmail: data.inviter.user.email,
-            organizationName: data.organization.name,
-            role: data.role,
-            appName: "Your App",
-          },
-        });
-        if (!result.success) {
-          console.error("Failed to send email:", result.error);
-        }
-      },
+      sendInvitationEmail: email.invitation(
+        (invitation) => `https://app.example.com/accept-invitation/${invitation.id}`,
+      ),
     }),
   ],
 });
 ```
 
-<Callout type="info">
-  W środowisku serverless ustaw [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) na `waitUntil` swojej platformy. Entro Auth przekazuje wtedy promise tego callbacku do handlera przy resecie hasła, weryfikacji po rejestracji i zaproszeniach, więc odpowiedź HTTP nie czeka na dostarczenie.
-</Callout>
+* `sendVerificationOTP` wysyła `sign-in-code` przy logowaniu, `reset-password-code` przy resetowaniu hasła i `verification-code` przy weryfikacji adresu. Usługa nie ma szablonu do potwierdzania zmienionego adresu, więc ten kod też jest wysyłany jako `verification-code`.
+* Wtyczka organization nie przekazuje linku z zaproszeniem, więc `invitation` przyjmuje funkcję, która buduje stronę twojej aplikacji, na której zaproszenie jest akceptowane. E-mail podaje zapraszającego (jego imię, a jeśli go brak, adres) i organizację.
+* `infraEmail()` przyjmuje [wspólne opcje](/docs/infrastructure/getting-started#shared-options).
 
-<Callout type="warn">
-  `/send-verification-email` czeka na `sendVerificationEmail` i nie korzysta z `backgroundTasks`. To żądanie czeka na dostarczenie. W żadnym z tych callbacków nie wywołuj wysyłki z `void`: Entro Auth może śledzić tylko promise zwrócony przez callback.
-</Callout>
-
-## Dostępne szablony \[#available-templates]
-
-### verify-email \[#verify-email]
-
-Wysyła nowym użytkownikom link do weryfikacji adresu e-mail.
+## Wysyłanie bezpośrednio \[#sending-directly]
 
 ```ts
+import { sendEmail } from "@entro-auth/infra";
+
 await sendEmail({
-  template: "verify-email",
-  to: "user@example.com",
-  variables: {
-    verificationUrl: "https://yourapp.com/verify?token=abc",
-    userEmail: "user@example.com",
-    verificationCode: "123456",        // Optional: for code-based verification
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    expirationMinutes: "60",           // Optional
-  },
+  template: "verification-code",
+  to: "ada@example.com",
+  variables: { code: "123456" },
 });
 ```
 
-### reset-password \[#reset-password]
+Szablon określa zmienne, więc brakująca lub błędna zmienna jest błędem typów. Drugi argument przyjmuje wspólne opcje.
 
-Wysyła link do resetu hasła.
+## Błędy \[#errors]
 
-```ts
-await sendEmail({
-  template: "reset-password",
-  to: "user@example.com",
-  variables: {
-    resetLink: "https://yourapp.com/reset?token=xyz",
-    userEmail: "user@example.com",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    expirationMinutes: "60",           // Optional
-  },
-});
-```
-
-### change-email \[#change-email]
-
-Potwierdza prośbę o zmianę adresu e-mail.
+`sendEmail` i callbacki kończą się błędem rozpoznawanym przez `isInfraError`. Zawiera on `status`, `code` i komunikat usługi: `invalid_request` (zły adres, `url`, który nie jest https), `unauthorized` lub `rate_limited` (przekroczony limit dzienny lub minutowy). Bez klucza kodem jest `missing_api_key`; gdy nie przyszła odpowiedź, `timeout` lub `network_error`.
 
 ```ts
-await sendEmail({
-  template: "change-email",
-  to: "newemail@example.com",
-  variables: {
-    confirmationLink: "https://yourapp.com/confirm-email?token=abc",
-    newEmail: "newemail@example.com",
-    currentEmail: "oldemail@example.com",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    expirationMinutes: "60",           // Optional
-  },
-});
-```
+import { isInfraError, sendEmail } from "@entro-auth/infra";
 
-### sign-in-otp \[#sign-in-otp]
-
-Wysyła kod jednorazowy do logowania bez hasła.
-
-```ts
-await sendEmail({
-  template: "sign-in-otp",
-  to: "user@example.com",
-  variables: {
-    otpCode: "123456",
-    userEmail: "user@example.com",
-    appName: "Your App",               // Optional
-    expirationMinutes: "10",           // Optional
-  },
-});
-```
-
-### verify-email-otp \[#verify-email-otp]
-
-Wysyła kod OTP do weryfikacji adresu e-mail.
-
-```ts
-await sendEmail({
-  template: "verify-email-otp",
-  to: "user@example.com",
-  variables: {
-    otpCode: "123456",
-    userEmail: "user@example.com",
-    appName: "Your App",               // Optional
-    expirationMinutes: "10",           // Optional
-  },
-});
-```
-
-### reset-password-otp \[#reset-password-otp]
-
-Wysyła kod OTP do resetu hasła.
-
-```ts
-await sendEmail({
-  template: "reset-password-otp",
-  to: "user@example.com",
-  variables: {
-    otpCode: "123456",
-    userEmail: "user@example.com",
-    appName: "Your App",               // Optional
-    expirationMinutes: "10",           // Optional
-  },
-});
-```
-
-### magic-link \[#magic-link]
-
-Wysyła magic link do uwierzytelniania bez hasła.
-
-```ts
-await sendEmail({
-  template: "magic-link",
-  to: "user@example.com",
-  variables: {
-    magicLink: "https://yourapp.com/auth/magic?token=abc",
-    userEmail: "user@example.com",
-    appName: "Your App",               // Optional
-    expirationMinutes: "15",           // Optional
-  },
-});
-```
-
-### two-factor \[#two-factor]
-
-Wysyła kod uwierzytelniania dwuskładnikowego.
-
-```ts
-await sendEmail({
-  template: "two-factor",
-  to: "user@example.com",
-  variables: {
-    otpCode: "123456",
-    userEmail: "user@example.com",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    expirationMinutes: "5",            // Optional
-  },
-});
-```
-
-### invitation \[#invitation]
-
-Wysyła zaproszenie do organizacji.
-
-```ts
-await sendEmail({
-  template: "invitation",
-  to: "newmember@example.com",
-  variables: {
-    inviteLink: "https://yourapp.com/invite?token=abc",
-    inviterName: "John Smith",
-    inviterEmail: "john@company.com",
-    organizationName: "Acme Corp",
-    role: "Member",
-    appName: "Your App",               // Optional
-    expirationDays: "7",               // Optional
-  },
-});
-```
-
-### application-invite \[#application-invite]
-
-Wysyła zaproszenie na poziomie aplikacji (zaprasza użytkowników na platformę).
-
-```ts
-await sendEmail({
-  template: "application-invite",
-  to: "newuser@example.com",
-  variables: {
-    inviteLink: "https://yourapp.com/join?token=abc",
-    inviterName: "John Smith",
-    inviterEmail: "john@company.com",
-    inviteeEmail: "newuser@example.com",
-    appName: "Your App",               // Optional
-    expirationDays: "7",               // Optional
-  },
-});
-```
-
-### delete-account \[#delete-account]
-
-Wysyła potwierdzenie usunięcia konta.
-
-```ts
-await sendEmail({
-  template: "delete-account",
-  to: "user@example.com",
-  variables: {
-    deletionLink: "https://yourapp.com/confirm-delete?token=abc",
-    userEmail: "user@example.com",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    expirationMinutes: "60",           // Optional
-  },
-});
-```
-
-### stale-account-user \[#stale-account-user]
-
-Powiadamia użytkownika, że ktoś użył jego od dawna nieaktywnego konta.
-
-```ts
-await sendEmail({
-  template: "stale-account-user",
-  to: "user@example.com",
-  variables: {
-    userEmail: "user@example.com",
-    daysSinceLastActive: "90",
-    loginTime: "February 20, 2026, 3:45 PM UTC",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    loginLocation: "New York, US",     // Optional
-    loginDevice: "Chrome on Windows",  // Optional
-    loginIp: "192.168.1.1",            // Optional
-  },
-});
-```
-
-### stale-account-admin \[#stale-account-admin]
-
-Powiadamia administratora o ponownym użyciu od dawna nieaktywnego konta.
-
-```ts
-await sendEmail({
-  template: "stale-account-admin",
-  to: "admin@yourapp.com",
-  variables: {
-    userEmail: "user@example.com",
-    userId: "user_123",
-    adminEmail: "admin@yourapp.com",
-    daysSinceLastActive: "90",
-    loginTime: "February 20, 2026, 3:45 PM UTC",
-    userName: "John",                   // Optional
-    appName: "Your App",               // Optional
-    loginLocation: "New York, US",     // Optional
-    loginDevice: "Chrome on Windows",  // Optional
-    loginIp: "192.168.1.1",            // Optional
-  },
-});
-```
-
-## Konfiguracja \[#configuration]
-
-| Opcja        | Typ      | Opis                                                                                                             |
-| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `apiKey`     | `string` | Twój klucz API. Domyślnie używana jest wartość `ENTRO_AUTH_API_KEY`.                                             |
-| `apiUrl`     | `string` | URL API Entro Auth Infrastructure. Domyślnie: `https://dash.entroauth.com`                                       |
-| `apiOptions` | `object` | Opcje klienta HTTP. Przyjmuje `timeout?: number` (ms, domyślnie `3000`) oraz `headers?: Record<string, string>`. |
-| `apiTimeout` | `number` | Przestarzały alias dla `apiOptions.timeout`.                                                                     |
-
-Przekaż ten obiekt do `createEmailSender` albo jako drugi argument do `sendEmail` / `sendBulkEmails`. Jeśli pominiesz `apiKey` lub `apiUrl`, klient odczyta `ENTRO_AUTH_API_KEY` i `ENTRO_AUTH_API_URL`.
-
-## Dokumentacja API \[#api-reference]
-
-### sendEmail \[#sendemail]
-
-```ts
-async function sendEmail<T extends EmailTemplateId>(
-  options: SendEmailOptions<T>,
-  config?: EmailConfig
-): Promise<SendEmailResult>
-```
-
-| Właściwość  | Typ                         | Wymagane | Opis                                                                                                                                                                                                                                                          |
-| ----------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `template`  | `EmailTemplateId`           | Tak      | Szablon do wysłania. Typy zmiennych wynikają z tego ID.                                                                                                                                                                                                       |
-| `to`        | `string`                    | Tak      | Adres e-mail odbiorcy.                                                                                                                                                                                                                                        |
-| `variables` | `EmailTemplateVariables<T>` | Tak      | Zmienne szablonu. Pola wymagane i opcjonalne zależą od `template`.                                                                                                                                                                                            |
-| `subject`   | `string`                    | Nie      | Nadpisuje temat. Gdy go pominiesz, używany jest domyślny temat szablonu.                                                                                                                                                                                      |
-| `clientIp`  | `string`                    | Nie      | Adres IP użytkownika końcowego na potrzeby limitów chroniących przed nadużyciami. Pomiń go w callbackach Entro Auth. Jeśli wysyłasz wiadomość poza żądaniem, przekaż wyłącznie adres IP ustalony przez twój serwer — nigdy wartość dostarczoną przez klienta. |
-
-### createEmailSender \[#createemailsender]
-
-```ts
-const emailSender = createEmailSender(config?: EmailConfig);
-
-await emailSender.send(options);
-await emailSender.sendBulk(options);
-const templates = await emailSender.getTemplates();
-```
-
-`getTemplates()` zwraca listę szablonów dostępnych w twoim projekcie. Jeśli żądanie się nie powiedzie, zwraca pustą tablicę.
-
-### sendBulkEmails \[#sendbulkemails]
-
-```ts
-async function sendBulkEmails<T extends EmailTemplateId>(
-  options: SendBulkEmailsOptions<T>,
-  config?: EmailConfig
-): Promise<SendBulkEmailsResult>
-```
-
-```ts
-const result = await sendBulkEmails({
-  template: "reset-password",
-  emails: [
-    {
-      to: "user1@example.com",
-      variables: {
-        resetLink: "https://yourapp.com/reset?token=one",
-        userEmail: "user1@example.com",
-      },
-    },
-    {
-      to: "user2@example.com",
-      variables: {
-        resetLink: "https://yourapp.com/reset?token=two",
-        userEmail: "user2@example.com",
-      },
-    },
-  ],
-});
-```
-
-| Właściwość  | Typ                                                            | Wymagane | Opis                                                                     |
-| ----------- | -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ |
-| `template`  | `EmailTemplateId`                                              | Tak      | Szablon używany dla każdego e-maila.                                     |
-| `emails`    | `Array<{ to: string; variables?: EmailTemplateVariables<T> }>` | Tak      | Odbiorcy. `variables` podane dla odbiorcy nadpisują wspólne `variables`. |
-| `subject`   | `string`                                                       | Nie      | Nadpisanie tematu, wspólne dla wszystkich e-maili.                       |
-| `variables` | `Record<string, string>`                                       | Nie      | Wspólne zmienne stosowane do każdego e-maila.                            |
-| `clientIp`  | `string`                                                       | Nie      | Te same zasady co w [`sendEmail`](#sendemail).                           |
-
-### Wyniki \[#results]
-
-```ts
-interface SendEmailResult {
-  success: boolean;
-  messageId?: string;
-  error?: string;
-}
-
-interface SendBulkEmailsResult {
-  success: boolean;
-  failures?: Record<string, { error?: string; messageId?: string }[]>;
+try {
+  await sendEmail({ template: "magic-link", to, variables: { url } });
+} catch (error) {
+  if (isInfraError(error) && error.code === "rate_limited") {
+    // tell the user to try again later
+  }
+  throw error;
 }
 ```
-
-Traktuj `error` jako nieprzezroczysty ciąg znaków. Kluczami w `failures` przy wysyłce masowej są adresy odbiorców.
-
-## Wymagania dotyczące planu \[#plan-requirements]
-
-| Funkcja             | Plany |
-| ------------------- | ----- |
-| E-mail transakcyjny | TBD   |
-
-Plany, które będą obejmować e-mail transakcyjny, nie zostały jeszcze ogłoszone.

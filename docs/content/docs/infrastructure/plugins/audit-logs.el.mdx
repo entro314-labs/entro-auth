@@ -1,340 +1,90 @@
 ---
 icon: infrastructurePluginsAuditLogs
 title: Audit logs
-description: Καταγράψτε και αναζητήστε συμβάντα ελέγχου ταυτότητας σε όλη την εφαρμογή σας με αυτόματη καταγραφή audit logs.
+description: Τα συμβάντα που καταγράφει το plugin dash() και πώς τα διαβάζετε με το getAuditLogs.
 ---
 
 <Callout type="warn">
-  Το Entro Auth Infrastructure βρίσκεται σε ανάπτυξη και δεν είναι ακόμη διαθέσιμο. Το `@entro-auth/infra` δεν έχει δημοσιευτεί και δεν μπορείτε να δημιουργήσετε λογαριασμό ή API key. Αυτή η σελίδα περιγράφει την υπηρεσία που σχεδιάζεται και ενδέχεται να αλλάξει.
+  Το Entro Auth Infrastructure βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση. Δημιουργήστε ένα κλειδί για την εφαρμογή σας στο dashboard στη διεύθυνση [dash.entroauth.com](https://dash.entroauth.com), στην ενότητα **Connected apps**.
 </Callout>
 
-Το Entro Auth Infrastructure συλλέγει αυτόματα audit logs για τα συμβάντα ελέγχου ταυτότητας της εφαρμογής σας. Μόλις προσθέσετε το plugin `dash()`, τα συμβάντα καταγράφονται χωρίς καμία επιπλέον ρύθμιση.
+Με το [`dash()`](/docs/infrastructure/plugins/dashboard) στα plugins σας, τα παρακάτω συμβάντα καταγράφονται χωρίς άλλη ρύθμιση. Τα δύο τελευταία τα γράφει η ίδια η υπηρεσία, για το [Sentinel](/docs/infrastructure/plugins/sentinel).
 
-## Πώς συλλέγονται τα audit logs \[#how-audit-logs-are-collected]
+## Συμβάντα \[#events]
 
-Το plugin `dash()` συνδέεται στο instance του Entro Auth και καταγράφει αυτόματα τα συμβάντα τη στιγμή που συμβαίνουν. Δεν χρειάζεται χειροκίνητη ενσωμάτωση: εγγραφές, συνδέσεις, αλλαγές κωδικού πρόσβασης και άλλα καταγράφονται όλα.
+| Τύπος                           | Πότε                                                                                                                      | Χρήστης                                                                                               | `metadata`                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                | Δημιουργείται ένας χρήστης                                                                                                | Ο νέος χρήστης                                                                                        | `method` όταν είναι γνωστή                                                                                                    |
+| `user.signed_in`                | Μια σύνδεση καταλήγει σε συνεδρία                                                                                         | Ο χρήστης                                                                                             | `method`                                                                                                                      |
+| `user.sign_in_failed`           | Ένα endpoint σύνδεσης απορρίπτει την απόπειρα (status 400 ή μεγαλύτερο)                                                   | `{ id, email }` του λογαριασμού με τη διεύθυνση της απόπειρας· παραλείπεται όταν κανένας δεν την έχει | `method`, `code` (ο κωδικός σφάλματος) και `email` (η διεύθυνση της απόπειρας, με πεζά) όταν κανένας λογαριασμός δεν την έχει |
+| `user.signed_out`               | `/sign-out`                                                                                                               | Ο χρήστης που αποσυνδέθηκε                                                                            |                                                                                                                               |
+| `user.updated`                  | Αλλάζουν πεδία ενός χρήστη                                                                                                | Ο χρήστης                                                                                             | `fields`: τα ονόματα των πεδίων που άλλαξαν, χωρισμένα με κόμμα                                                               |
+| `user.deleted`                  | Διαγράφεται ένας χρήστης                                                                                                  | Ο χρήστης που διαγράφηκε                                                                              |                                                                                                                               |
+| `user.email_verified`           | Επαληθεύεται μια διεύθυνση                                                                                                | Ο χρήστης                                                                                             |                                                                                                                               |
+| `user.password_reset_requested` | Ζητείται επαναφορά κωδικού πρόσβασης                                                                                      | Παραλείπεται                                                                                          | `email`, με πεζά, όταν το αίτημα είχε                                                                                         |
+| `user.password_changed`         | `/change-password`, `/reset-password`, επαναφορά με κωδικό email ή SMS, `/admin/set-user-password`                        | Ο χρήστης, όταν είναι γνωστός                                                                         | `method`: `change`, `reset`, `email-code`, `sms-code` ή `admin`                                                               |
+| `session.revoked`               | `/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/multi-session/revoke`, `/admin/revoke-user-session(s)` | Ο κάτοχος της συνεδρίας, όταν είναι γνωστός                                                           | `scope`: `one`, `all` ή `others`                                                                                              |
+| `organization.created`          | `/organization/create`                                                                                                    | Ο δημιουργός                                                                                          | `slug`                                                                                                                        |
+| `organization.member_added`     | `/organization/accept-invitation`                                                                                         | Το νέο μέλος                                                                                          | `role`                                                                                                                        |
+| `organization.member_removed`   | `/organization/remove-member`, `/organization/leave`                                                                      | Το μέλος                                                                                              | `role`                                                                                                                        |
+| `sentinel.blocked`              | Το Sentinel απέρριψε μια εγγραφή ή σύνδεση (το γράφει η υπηρεσία)                                                         | Παραλείπεται                                                                                          | `action`, `email`, `reasons` (χωρισμένα με κόμμα)                                                                             |
+| `sentinel.flagged`              | Ένας έλεγχος του Sentinel ενεργοποιήθηκε χωρίς αποκλεισμό (το γράφει η υπηρεσία)                                          | Παραλείπεται                                                                                          | `action`, `email`, `reasons` (χωρισμένα με κόμμα)                                                                             |
 
-```ts
-import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra";
+Τα συμβάντα οργανισμών χρειάζονται το [plugin organization](/docs/plugins/organization). Ένα μέλος που προστίθεται με την κλήση `addMember` του διακομιστή δεν καταγράφεται: αυτή η κλήση δεν έχει διαδρομή endpoint που να μπορεί να αναγνωρίσει το plugin.
 
-export const auth = entroAuth({
-  plugins: [
-    dash(),
-  ],
-});
-```
+Το `method` δείχνει πώς έγινε μια σύνδεση ή εγγραφή: `password` (email, όνομα χρήστη ή αριθμός τηλεφώνου με κωδικό πρόσβασης), `email-code`, `sms-code`, `email-link` (μια επαλήθευση email που συνδέει τον χρήστη), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>`, ή `admin` για χρήστη που δημιούργησε ένας διαχειριστής.
 
-Αυτό ήταν. Μόλις ενεργοποιηθεί το `dash()`, τα audit logs συλλέγονται αυτόματα.
+Μια αποτυχημένη σύνδεση καταγράφεται για τα endpoints `/sign-in/*`, τη σύνδεση με passkey και την επαλήθευση δύο παραγόντων. Μια σύνδεση μέσω παρόχου ή magic link που αποτυγχάνει ανακατευθύνει στη σελίδα σφάλματός σας και δεν καταγράφεται ως αποτυχημένη. Ένα αίτημα που απορρίπτει το [Sentinel](/docs/infrastructure/plugins/sentinel) καταγράφεται από την υπηρεσία ως `sentinel.blocked`, με το id της απάντησης του Sentinel (`requestId`), `success: false` και τη διεύθυνση, το user agent και τη χώρα του αιτήματος.
 
-## Συμβάντα που καταγράφονται \[#tracked-events]
+Μια αλλαγή από το dashboard (δείτε [Διαχείριση χρηστών από το dashboard](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) καταγράφεται όπως κάθε άλλη, με `metadata.actor` ίσο με `dashboard`: `user.updated` για αποκλεισμό ή άρση αποκλεισμού, `session.revoked`, `user.deleted`.
 
-<Tabs items={["User", "Session", "Account", "Verification", "Organization", "Security"]}>
-  <Tab value="User">
-    | Συμβάν                     | Αιτία                                                |
-    | -------------------------- | ---------------------------------------------------- |
-    | `user_created`             | Εγγραφή νέου χρήστη                                  |
-    | `profile_updated`          | Ο χρήστης ενημερώνει το προφίλ του                   |
-    | `profile_image_updated`    | Ο χρήστης αλλάζει την εικόνα προφίλ του              |
-    | `email_verified`           | Ολοκληρώθηκε η επαλήθευση email                      |
-    | `email_changed`            | Άλλαξε η διεύθυνση email του χρήστη                  |
-    | `user_banned`              | Ο χρήστης αποκλείστηκε                               |
-    | `user_unbanned`            | Ο αποκλεισμός του χρήστη άρθηκε                      |
-    | `user_role_updated`        | Άλλαξε ο ρόλος του χρήστη σε επίπεδο εφαρμογής       |
-    | `user_deleted`             | Ο λογαριασμός χρήστη διαγράφηκε                      |
-    | `anonymous_user_converted` | Ανώνυμος επισκέπτης συνδέθηκε με μόνιμο λογαριασμό   |
-    | `two_factor_enabled`       | Ενεργοποιήθηκε ο έλεγχος ταυτότητας δύο παραγόντων   |
-    | `two_factor_disabled`      | Απενεργοποιήθηκε ο έλεγχος ταυτότητας δύο παραγόντων |
-    | `two_factor_verified`      | Η επαλήθευση δύο παραγόντων ολοκληρώθηκε επιτυχώς    |
-  </Tab>
+### Πεδία ενός συμβάντος \[#fields-of-an-event]
 
-  <Tab value="Session">
-    | Συμβάν                      | Αιτία                                                |
-    | --------------------------- | ---------------------------------------------------- |
-    | `user_signed_in`            | Επιτυχής σύνδεση                                     |
-    | `user_signed_out`           | Ο χρήστης αποσυνδέεται                               |
-    | `user_sign_in_failed`       | Αποτυχημένη απόπειρα σύνδεσης                        |
-    | `session_created`           | Δημιουργήθηκε νέα συνεδρία                           |
-    | `session_revoked`           | Ανακλήθηκε μία συνεδρία                              |
-    | `all_sessions_revoked`      | Ανακλήθηκαν όλες οι συνεδρίες                        |
-    | `user_impersonated`         | Ο διαχειριστής ξεκινά ανάληψη ταυτότητας χρήστη      |
-    | `user_impersonated_stopped` | Ο διαχειριστής σταματά την ανάληψη ταυτότητας χρήστη |
-  </Tab>
+| Πεδίο            | Περιγραφή                                                                    |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `id`             | Τυχαίο. Ένα συμβάν που στάλθηκε δύο φορές αποθηκεύεται μία.                  |
+| `type`           | Ένας από τους παραπάνω τύπους.                                               |
+| `occurredAt`     | ISO 8601.                                                                    |
+| `user`           | `{ id, email, name }`, όσο είναι γνωστά. Η διεύθυνση γράφεται με πεζά.       |
+| `sessionId`      | Η συνεδρία στην οποία αφορά το συμβάν, όταν είναι γνωστή.                    |
+| `organizationId` | Για συμβάντα οργανισμών.                                                     |
+| `ip`             | Η διεύθυνση του client όπως την προσδιορίζει το instance σας.                |
+| `userAgent`      | Το user agent του αιτήματος.                                                 |
+| `country`        | ISO 3166-1 alpha-2, από κεφαλίδα της πλατφόρμας φιλοξενίας.                  |
+| `success`        | `false` για αποτυχημένη σύνδεση ή αποκλεισμό από το Sentinel, αλλιώς `true`. |
+| `metadata`       | Ένα επίπεδο αντικείμενο με strings, αριθμούς, booleans και nulls.            |
 
-  <Tab value="Account">
-    | Συμβάν             | Αιτία                                       |
-    | ------------------ | ------------------------------------------- |
-    | `account_linked`   | Συνδέθηκε λογαριασμός κοινωνικού δικτύου    |
-    | `account_unlinked` | Αποσυνδέθηκε λογαριασμός κοινωνικού δικτύου |
-    | `password_changed` | Ο κωδικός πρόσβασης ενημερώθηκε             |
-  </Tab>
+## Ανάγνωση συμβάντων \[#reading-events]
 
-  <Tab value="Verification">
-    | Συμβάν                     | Αιτία                                      |
-    | -------------------------- | ------------------------------------------ |
-    | `password_reset_requested` | Ξεκίνησε επαναφορά κωδικού πρόσβασης       |
-    | `password_reset_completed` | Ολοκληρώθηκε η επαναφορά κωδικού πρόσβασης |
-    | `email_verification_sent`  | Στάλθηκε email επαλήθευσης                 |
-  </Tab>
-
-  <Tab value="Organization">
-    Καταγράφονται όταν χρησιμοποιείτε το [plugin organization](/docs/plugins/organization).
-
-    | Συμβάν                                | Αιτία                               |
-    | ------------------------------------- | ----------------------------------- |
-    | `organization_created`                | Δημιουργήθηκε νέος οργανισμός       |
-    | `organization_updated`                | Άλλαξαν οι ρυθμίσεις του οργανισμού |
-    | `organization_deleted`                | Ο οργανισμός διαγράφηκε             |
-    | `organization_member_added`           | Προστέθηκε μέλος στον οργανισμό     |
-    | `organization_member_removed`         | Αφαιρέθηκε μέλος από τον οργανισμό  |
-    | `organization_member_role_updated`    | Άλλαξε ο ρόλος μέλους               |
-    | `organization_member_invited`         | Στάλθηκε πρόσκληση                  |
-    | `organization_member_invite_accepted` | Η πρόσκληση έγινε αποδεκτή          |
-    | `organization_member_invite_rejected` | Η πρόσκληση απορρίφθηκε             |
-    | `organization_member_invite_canceled` | Η πρόσκληση ακυρώθηκε               |
-    | `organization_team_created`           | Δημιουργήθηκε ομάδα                 |
-    | `organization_team_updated`           | Η ομάδα ενημερώθηκε                 |
-    | `organization_team_deleted`           | Η ομάδα διαγράφηκε                  |
-    | `organization_team_member_added`      | Προστέθηκε μέλος στην ομάδα         |
-    | `organization_team_member_removed`    | Αφαιρέθηκε μέλος από την ομάδα      |
-  </Tab>
-
-  <Tab value="Security">
-    Καταγράφονται όταν χρησιμοποιείτε το plugin [Sentinel](/docs/infrastructure/plugins/sentinel).
-
-    | Συμβάν            | Αιτία                                                                                                                                                                         |
-    | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | `security_check`  | Ένα συμβάν ανά προστατευμένη ενέργεια χρήστη. Το `eventData.outcome` είναι `passed`, `challenged` ή `blocked`. Περιλαμβάνει τα `evaluatedChecks`, `triggeredBy` και `reason`. |
-    | `security_signal` | Πληροφοριακή λεπτομέρεια ανίχνευσης για το dashboard ασφαλείας. Δεν προσμετράται στη χρήση ασφαλείας.                                                                         |
-  </Tab>
-</Tabs>
-
-## Ανάκτηση audit logs \[#fetching-audit-logs]
-
-### Ρύθμιση client \[#client-setup]
-
-Προσθέστε το `dashClient()` στον auth client σας:
+Το `getAuditLogs` διαβάζει τα συμβάντα της συνδεδεμένης εφαρμογής, πρώτα τα νεότερα. Εκτελείται στον διακομιστή σας, αφού στέλνει το κλειδί.
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient } from "@entro-auth/infra/client";
+import { getAuditLogs } from "@entro-auth/infra";
 
-export const authClient = createAuthClient({
-  plugins: [dashClient()],
-});
-```
-
-### Λήψη των audit logs του τρέχοντος χρήστη \[#get-current-users-audit-logs]
-
-Επιστρέφει τα συμβάντα audit του **τρέχοντος χρήστη**. Χρησιμοποιήστε το για τη δραστηριότητα τελικών χρηστών και για προβολές οργανισμού όπου ο καλών είναι απλό μέλος.
-
-#### Παράμετροι ερωτήματος \[#query-parameters]
-
-| Παράμετρος       | Τύπος    | Περιγραφή                                            |
-| ---------------- | -------- | ---------------------------------------------------- |
-| `limit`          | `number` | Αποτελέσματα ανά σελίδα (μέγιστο 100, προεπιλογή 50) |
-| `offset`         | `number` | Offset σελιδοποίησης (προεπιλογή 0)                  |
-| `organizationId` | `string` | Φιλτράρισμα ανά οργανισμό                            |
-| `identifier`     | `string` | Φιλτράρισμα ανά αναγνωριστικό                        |
-| `eventType`      | `string` | Φιλτράρισμα ανά τύπο συμβάντος                       |
-| `userId`         | `string` | Φιλτράρισμα ανά ID χρήστη                            |
-| `user`           | `object` | Αντικείμενο χρήστη με ID                             |
-| `session`        | `object` | Αντικείμενο συνεδρίας με χρήστη                      |
-
-#### Βασικό ερώτημα \[#basic-query]
-
-```ts
-const session = await authClient.getSession();
-
-const logs = await authClient.dash.getAuditLogs({
-  session: session.data,
-  limit: 50,
-  offset: 0,
+const page = await getAuditLogs({
+  userId: session.user.id,
+  type: "user.signed_in",
+  from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+  limit: 20,
 });
 
-logs.data?.events;  // Array of audit log events
-logs.data?.total;   // Total count
-logs.data?.limit;   // Page size
-logs.data?.offset;  // Current offset
-```
+for (const event of page.data) {
+  console.log(event.occurredAt, event.ip, event.country, event.metadata.method);
+}
 
-#### Φιλτράρισμα ανά τύπο συμβάντος \[#filter-by-event-type]
-
-Επιστρέφει τα audit logs συνδέσεων του τρέχοντος χρήστη.
-
-```ts
-const signIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  eventType: "user_signed_in",
-});
-```
-
-#### Φιλτράρισμα ανά οργανισμό \[#filter-by-organization]
-
-Επιστρέφει τα audit logs του τρέχοντος χρήστη περιορισμένα στον συγκεκριμένο οργανισμό.
-
-```ts
-const orgLogs = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-});
-```
-
-#### Συνδυασμένα φίλτρα \[#combined-filters]
-
-Μπορείτε να συνδυάσετε φίλτρα για πιο συγκεκριμένα αποτελέσματα (π.χ. όλα τα συμβάντα σύνδεσης του τρέχοντος χρήστη για έναν συγκεκριμένο οργανισμό).
-
-```ts
-const orgSignIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  eventType: "user_signed_in",
-});
-```
-
-Μπορείτε επίσης να περιορίσετε τα αποτελέσματα σε ένα συγκεκριμένο αναγνωριστικό (π.χ. όλα τα συμβάντα του τρέχοντος χρήστη για έναν συγκεκριμένο οργανισμό και email).
-
-```ts
-const orgSignIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  identifier: "user@example.com",
-});
-```
-
-> **Σημείωση**: Το αναγνωριστικό είναι μια μοναδική τιμή για ένα συμβάν, για παράδειγμα μια διεύθυνση email, ένα όνομα χρήστη κ.λπ.
-
-#### Σελιδοποίηση \[#pagination]
-
-Τα αποτελέσματα επιστρέφονται σε σελίδες. Αν χρειάζεστε περισσότερες από μία σελίδες, χρησιμοποιήστε τις παραμέτρους `limit` και `offset` για να διατρέξετε τα αποτελέσματα:
-
-```ts
-async function fetchAllUserAuditLogEvents(session: unknown) {
-  const limit = 100;
-  let offset = 0;
-  const allEvents = [];
-
-  while (true) {
-    const result = await authClient.dash.getAuditLogs({
-      session: session.data,
-      limit,
-      offset,
-    });
-    
-    const events = result.data?.events ?? [];
-    allEvents.push(...events);
-
-    if (events.length < limit) break;
-    offset += limit;
-  }
-
-  return allEvents;
+if (page.nextCursor) {
+  const next = await getAuditLogs({ userId: session.user.id, cursor: page.nextCursor });
 }
 ```
 
-### Λήψη όλων των audit logs \[#get-all-audit-logs]
+| Φίλτρο       | Τύπος            | Περιγραφή                                    |
+| ------------ | ---------------- | -------------------------------------------- |
+| `type`       | `string`         | Ένας τύπος συμβάντος.                        |
+| `userId`     | `string`         | Τα συμβάντα ενός χρήστη.                     |
+| `from`, `to` | `Date \| string` | Ένα χρονικό διάστημα (ISO 8601 για strings). |
+| `limit`      | `number`         | 1 έως 200. Προεπιλογή: 50.                   |
+| `cursor`     | `string`         | Το `nextCursor` της προηγούμενης σελίδας.    |
 
-Επιστρέφει όλα τα συμβάντα audit για τους οργανισμούς στους οποίους ο τρέχων χρήστης έχει πρόσβαση **admin** ή **owner**. Χρησιμοποιήστε το για dashboards διαχείρισης που χρειάζονται τη δραστηριότητα σε όλους τους οργανισμούς που διαχειρίζεστε.
-Πρέπει να χρησιμοποιείτε το [plugin organization](/docs/plugins/organization), ώστε να μπορούν να αξιολογηθούν οι ρόλοι των μελών.
+Το δεύτερο όρισμα δέχεται τις [κοινές επιλογές](/docs/infrastructure/getting-started#shared-options). Επιστρέφει `{ data, nextCursor }`: κάθε συμβάν έχει τα παραπάνω πεδία, με `null` για όσα δεν καταγράφηκαν, και το `receivedAt`, όταν το αποθήκευσε η υπηρεσία. Το `nextCursor` είναι `null` στην τελευταία σελίδα.
 
-#### Παράμετροι ερωτήματος \[#query-parameters-1]
-
-| Παράμετρος       | Τύπος    | Περιγραφή                                                                                      |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `limit`          | `number` | Αποτελέσματα ανά σελίδα (μέγιστο `100`, προεπιλογή `50`)                                       |
-| `offset`         | `number` | Offset σελιδοποίησης (προεπιλογή `0`)                                                          |
-| `organizationId` | `string` | Περιορισμός των αποτελεσμάτων σε έναν οργανισμό (πρέπει να είστε owner ή admin)                |
-| `userId`         | `string` | Περιορισμός στη δραστηριότητα ενός χρήστη στους οργανισμούς που διαχειρίζεστε ως owner ή admin |
-| `eventType`      | `string` | Φιλτράρισμα ανά τύπο συμβάντος                                                                 |
-| `identifier`     | `string` | Αντιστοίχιση με το `eventData.identifier` (ταυτότητα του δρώντος σε επίπεδο οργανισμού)        |
-| `session`        | `object` | Αντικείμενο συνεδρίας με χρήστη                                                                |
-
-#### Βασικό ερώτημα \[#basic-query-1]
-
-```ts
-const session = await authClient.getSession();
-
-const activity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  limit: 50,
-  offset: 0,
-});
-
-activity.data?.events;
-activity.data?.total;
-activity.data?.limit;
-activity.data?.offset;
-```
-
-#### Φιλτράρισμα ανά οργανισμό \[#filter-by-organization-1]
-
-Επιστρέφει όλα τα συμβάντα audit του συγκεκριμένου οργανισμού:
-
-```ts
-const orgActivity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-});
-```
-
-#### Φιλτράρισμα ανά χρήστη \[#filter-by-user]
-
-Επιστρέφει όλα τα συμβάντα audit του συγκεκριμένου χρήστη σε όλους τους οργανισμούς:
-
-```ts
-const userActivity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  userId: "user_456",
-});
-```
-
-#### Φιλτράρισμα ανά τύπο συμβάντος \[#filter-by-event-type-1]
-
-Επιστρέφει όλα τα συμβάντα audit του συγκεκριμένου τύπου σε όλους τους οργανισμούς:
-
-```ts
-const events = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  eventType: "organization_member_invited",
-});
-```
-
-#### Συνδυασμένα φίλτρα \[#combined-filters-1]
-
-Μπορείτε να συνδυάσετε φίλτρα για πιο συγκεκριμένα αποτελέσματα (π.χ. όλα τα συμβάντα audit για έναν συγκεκριμένο οργανισμό και τύπο συμβάντος).
-
-```ts
-const orgEvents = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  eventType: "organization_member_invited",
-});
-```
-
-#### Σελιδοποίηση \[#pagination-1]
-
-Τα αποτελέσματα επιστρέφονται σε σελίδες. Αν χρειάζεστε περισσότερες από μία σελίδες, χρησιμοποιήστε τις παραμέτρους `limit` και `offset` για να διατρέξετε τα αποτελέσματα:
-
-```ts
-async function fetchAllAuditLogs(session: unknown) {
-  const limit = 100;
-  let offset = 0;
-  const allEvents = [];
-
-  while (true) {
-    const result = await authClient.dash.getAllAuditLogs({
-      session: session.data,
-      limit,
-      offset,
-    });
-    
-    const events = result.data?.events ?? [];
-    allEvents.push(...events);
-
-    if (events.length < limit) break;
-    offset += limit;
-  }
-
-  return allEvents;
-}
-```
+Απορρίπτεται με σφάλμα που αναγνωρίζει το `isInfraError`, με το `status`, το `code` και το μήνυμα της υπηρεσίας: `unauthorized` για λάθος κλειδί, `invalid_request` για λάθος φίλτρο, `rate_limited` πάνω από 600 αιτήματα το λεπτό.

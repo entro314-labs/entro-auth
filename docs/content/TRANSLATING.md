@@ -165,6 +165,11 @@ Terms added with the integrations and infrastructure pages:
 | fingerprint                                                     | αποτύπωμα (fingerprint)                 | odcisk (fingerprint)                          |
 | threshold                                                       | κατώφλι                                 | próg                                          |
 | template (email, SMS)                                           | πρότυπο                                 | szablon                                       |
+| connected app                                                   | συνδεδεμένη εφαρμογή (connected app)    | połączona aplikacja (connected app)           |
+| preview / invite-only                                           | προεπισκόπηση / μόνο με πρόσκληση       | wersja zapoznawcza / tylko na zaproszenie     |
+| command (dashboard)                                             | εντολή                                  | polecenie                                     |
+| auth handler                                                    | auth handler (EN)                       | auth handler (EN)                             |
+| body parser                                                     | body parser (EN)                        | parser treści (body parser)                   |
 | sender / recipient                                              | αποστολέας / παραλήπτης                 | nadawca / odbiorca                            |
 | activity tracking                                               | παρακολούθηση δραστηριότητας            | śledzenie aktywności                          |
 | analytics                                                       | αναλυτικά στοιχεία                      | analityka                                     |

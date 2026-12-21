@@ -1,27 +1,23 @@
 ---
 icon: infrastructureGettingStarted
 title: Pierwsze kroki
-description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z twoją aplikacją.
+description: Połącz wbudowaną instancję Entro Auth z Entro Auth Infrastructure.
 ---
 
 <Callout type="warn">
-  Entro Auth Infrastructure jest w trakcie prac i nie jest jeszcze dostępne. Pakiet `@entro-auth/infra` nie jest opublikowany i nie możesz jeszcze założyć konta ani utworzyć klucza API. Ta strona opisuje planowaną usługę i może się zmienić.
+  Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
 <Steps>
   <Step>
-    ## Wymagania wstępne \[#prerequisites]
+    ## Wymagania \[#prerequisites]
 
-    Zanim zaczniesz, upewnij się, że masz:
-
-    1. Działającą instalację [Entro Auth](/docs/installation)
-    2. Konto i klucz API z panelu [Entro Auth Infrastructure](/dashboard), gdy będzie można zakładać konta (jeszcze nie)
+    1. Działająca instalacja [Entro Auth](/docs/installation).
+    2. Zaproszenie do wersji zapoznawczej i klucz utworzony w panelu, w sekcji **Connected apps**. Klucz należy do jednej połączonej aplikacji i zaczyna się od `ei_`.
   </Step>
 
   <Step>
     ## Instalacja \[#installation]
-
-    Zainstaluj pakiet `@entro-auth/infra`:
 
     ```package-install
     @entro-auth/infra
@@ -29,113 +25,64 @@ description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z 
   </Step>
 
   <Step>
-    ## Zmienne środowiskowe \[#environment-variables]
+    ## Klucz \[#the-key]
 
-    Gdy otrzymasz klucz API z panelu infrastruktury,
-    dodaj zmienną środowiskową `ENTRO_AUTH_API_KEY` do zmiennych środowiskowych swojego środowiska produkcyjnego.
+    Ustaw klucz w środowisku swojego serwera. Pakiet odczytuje go w Node.js, Bun, Deno i Cloudflare Workers.
 
     ```dotenv
-    # Required: Your Entro Auth Infrastructure API key
-    ENTRO_AUTH_API_KEY=your_api_key_here
+    ENTRO_AUTH_API_KEY=ei_...
     ```
 
-    <Callout>
-      Gdy usługa będzie dostępna, klucz API otrzymasz po zarejestrowaniu się i utworzeniu nowego projektu w
-      [panelu Entro Auth Infrastructure](/dashboard). Rejestracja nie jest jeszcze otwarta.
-    </Callout>
+    Możesz też przekazać go jako `apiKey`. Klucz jest wysyłany z każdym żądaniem do usługi: trzymaj go na serwerze.
+  </Step>
+
+  <Step>
+    ## Dodaj wtyczki \[#add-the-plugins]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { dash, sentinel } from "@entro-auth/infra"; // [!code highlight]
+
+    export const auth = entroAuth({
+      // ... your existing config
+      plugins: [
+        dash(), // [!code highlight]
+        sentinel(), // [!code highlight]
+      ],
+    });
+    ```
+
+    Każda część działa samodzielnie. Kontrole credential stuffing i niemożliwej podróży (impossible travel) w Sentinel korzystają ze zdarzeń wysyłanych przez `dash()`, więc do nich używaj obu.
   </Step>
 </Steps>
 
-## Konfiguracja serwera \[#server-setup]
+## Hosting serverless \[#serverless-hosts]
 
-### Podstawowa konfiguracja \[#basic-configuration]
+`dash()` wysyła zdarzenia po odpowiedzi. Na hostingu, który zatrzymuje funkcję zaraz po wysłaniu odpowiedzi, przekaż tę pracę platformie przez `advanced.backgroundTasks`:
 
-Dodaj wtyczkę `dash()` do konfiguracji Entro Auth:
-
-```ts
-import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra"; // [!code highlight]
+```ts title="auth.ts"
+import { waitUntil } from "@vercel/functions"; // or: import { waitUntil } from "cloudflare:workers";
 
 export const auth = entroAuth({
-  // ... your existing Entro Auth config
-  plugins: [
-    dash({ // [!code highlight]
-      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
-    }), // [!code highlight]
-  ],
+  advanced: { backgroundTasks: { handler: waitUntil } },
+  plugins: [dash()],
 });
 ```
 
-W planach, które będą ją obejmować (plany nie zostały jeszcze ogłoszone), możesz użyć wtyczki `sentinel()`, aby włączyć kontrole bezpieczeństwa, ochronę przed nadużyciami i inne funkcje:
+## Wspólne opcje \[#shared-options]
 
-```ts
-import { entroAuth } from "entro-auth";
-import { dash, sentinel } from "@entro-auth/infra";  // [!code highlight]
+`dash()`, `sentinel()`, `getAuditLogs`, `sendEmail`, `sendSMS` i `infraEmail()` przyjmują te same opcje:
 
-export const auth = entroAuth({
-  plugins: [
-    dash({ /* ... */ }),
-    sentinel({ // [!code highlight]
-      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
-    }) // [!code highlight]
-  ],
-});
-```
+| Opcja                | Typ                                | Opis                                                                                                    |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `apiKey`             | `string`                           | Klucz połączonej aplikacji. Domyślnie: `ENTRO_AUTH_API_KEY`.                                            |
+| `apiUrl`             | `string`                           | Adres usługi. Domyślnie: `https://dash.entroauth.com`.                                                  |
+| `apiOptions.timeout` | `number`                           | Ile może trwać jedno żądanie, w milisekundach. Domyślnie: `3000`.                                       |
+| `apiOptions.headers` | `Record<string, string>`           | Nagłówki dodawane do każdego żądania.                                                                   |
+| `fetch`              | `(url, init) => Promise<Response>` | `fetch`, którym wysyłane są żądania, do testów i środowisk uruchomieniowych, które potrzebują własnego. |
 
-## Konfiguracja klienta \[#client-setup]
+Brak klucza nigdy nie powoduje błędu przy starcie serwera: `dash()` zapisuje jedno ostrzeżenie i nic nie wysyła, `sentinel()` postępuje zgodnie z opcją `failOpen`, a `sendEmail` i `sendSMS` kończą się błędem `missing_api_key`.
 
-### Podstawowa konfiguracja klienta \[#basic-client-configuration]
+## Limity \[#limits]
 
-Dodaj wtyczki klienckie do klienta auth:
-
-```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient, sentinelClient } from "@entro-auth/infra/client";
-
-export const authClient = createAuthClient({
-  plugins: [
-    dashClient(),
-    sentinelClient({
-      autoSolveChallenge: true, // Automatically solve PoW challenges
-    }),
-  ],
-});
-```
-
-### Expo i React Native \[#expo-and-react-native]
-
-W przypadku klientów **Expo** lub **React Native** importuj z `@entro-auth/infra/native` zamiast z `@entro-auth/infra/client`. Wejście native udostępnia `dashClient` (te same API logów audytu co klient webowy) oraz `sentinelNativeClient`.
-
-```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
-
-export const authClient = createAuthClient({
-  baseURL: "https://your-api.example.com",
-  plugins: [
-    dashClient(),
-    sentinelNativeClient({
-      autoSolveChallenge: true,
-    }),
-  ],
-});
-```
-
-Więcej szczegółów znajdziesz w sekcji [Sentinel — Expo i React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
-
-### Przegląd wtyczek \[#plugin-overview]
-
-* **`dash()`** - Włącza śledzenie analityki, logi audytu, API administracyjne panelu i nie tylko
-* **`sentinel()`** - Włącza kontrole bezpieczeństwa i ochronę przed nadużyciami
-
-Każdej z tych wtyczek możesz używać osobno, ale dopiero obie razem dają pełne możliwości Entro Auth Infrastructure.
-
-## Dalsze kroki \[#next-steps]
-
-Masz już podstawową konfigurację, więc poznaj te tematy:
-
-* [Panel](/docs/infrastructure/plugins/dashboard) - Analityka, śledzenie aktywności i API administracyjne
-* [Logi audytu](/docs/infrastructure/plugins/audit-logs) - Śledzenie i przeszukiwanie zdarzeń uwierzytelniania
-* [Sentinel](/docs/infrastructure/plugins/sentinel) - Konfiguracja zaawansowanych zabezpieczeń
-* [Usługa e-mail](/docs/infrastructure/services/email) - Konfiguracja e-maili transakcyjnych
-* [Usługa SMS](/docs/infrastructure/services/sms) - Włączenie weryfikacji przez SMS
+Klucz może wykonać 600 żądań na minutę. Aplikacja może wysłać 200 e-maili i 50 SMS-ów dziennie.
