@@ -52,6 +52,9 @@
       "path": "./packages/i18n/tsconfig.json"
     },
     {
+      "path": "./packages/infra/tsconfig.json"
+    },
+    {
       "path": "./packages/opsisid/tsconfig.json"
     },
     {

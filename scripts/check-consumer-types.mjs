@@ -113,6 +113,10 @@ const plugins = {
 	cimd: { name: "cimd", call: "cimd({} as Parameters<typeof cimd>[0])" },
 	expo: { name: "expo", call: "expo()" },
 	i18n: { name: "i18n", call: "i18n({ translations: {} })" },
+	infra: {
+		imports: ['import { dash, sentinel } from "@entro-auth/infra";'],
+		list: ["dash()", "sentinel()"],
+	},
 	mcp: { name: "mcp", call: "mcp({} as Parameters<typeof mcp>[0])" },
 	"oauth-provider": {
 		name: "oauthProvider",

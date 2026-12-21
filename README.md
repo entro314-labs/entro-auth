@@ -267,6 +267,7 @@ Each package is on npm under the name shown, and all of them are released togeth
 | [`@entro-auth/passkey`](packages/passkey) | Passkeys for sign-in or as the second step, ML-DSA where the runtime verifies it |
 | [`@entro-auth/api-key`](packages/api-key) | API keys with permissions, rate limits and expiry |
 | [`@entro-auth/i18n`](packages/i18n) | Error messages in the user's language |
+| [`@entro-auth/infra`](packages/infra) | The client of Entro Auth Infrastructure (hosted, in preview): audit events, Sentinel sign-in checks, e-mail and SMS |
 | **Identity provider** | |
 | [`@entro-auth/oauth-provider`](packages/oauth-provider) | OAuth 2.0 and OpenID Connect provider: DPoP, pushed requests, token exchange, ML-DSA client keys |
 | [`@entro-auth/ciba`](packages/ciba) | Client-Initiated Backchannel Authentication |

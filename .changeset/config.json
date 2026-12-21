@@ -23,6 +23,7 @@
       "@entro-auth/drizzle-adapter",
       "@entro-auth/expo",
       "@entro-auth/i18n",
+      "@entro-auth/infra",
       "@entro-auth/kysely-adapter",
       "@entro-auth/mcp",
       "@entro-auth/memory-adapter",
