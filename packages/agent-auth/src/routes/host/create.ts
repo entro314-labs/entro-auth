@@ -12,7 +12,7 @@ import {
 	resolveDefaultHostCapabilities,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
-	validateKeyAlgorithm,
+	validatePublicKey,
 } from "../_helpers";
 
 export function createHost(opts: ResolvedAgentAuthOptions) {
@@ -64,7 +64,7 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 			const isEnrollmentFlow = !publicKey && !jwksUrl;
 
 			if (publicKey) {
-				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+				await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 			}
 
 			const defaultCapabilityIds =

@@ -32,7 +32,7 @@ import {
 	resolveDefaultHostCapabilities,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
-	validateKeyAlgorithm,
+	validatePublicKey,
 	validateRequiredConstraints,
 	verifyAudience,
 } from "./_helpers";
@@ -373,7 +373,7 @@ export function register(
 				}
 
 				// The key is stored with the new host: refuse it as /host/create would.
-				validateKeyAlgorithm(resolvedHostPubKey, opts.allowedKeyAlgorithms);
+				await validatePublicKey(resolvedHostPubKey, opts.allowedKeyAlgorithms);
 
 				const payload = await verifyJWT({
 					jwt: hostJWT,
@@ -542,7 +542,7 @@ export function register(
 			}
 
 			if (publicKey) {
-				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+				await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 			}
 
 			// ---------- Agent limit ----------

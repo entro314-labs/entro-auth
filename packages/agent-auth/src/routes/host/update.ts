@@ -11,7 +11,7 @@ import {
 	hostKeyThumbprint,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
-	validateKeyAlgorithm,
+	validatePublicKey,
 } from "../_helpers";
 
 export function updateHost(opts: ResolvedAgentAuthOptions) {
@@ -93,7 +93,7 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 			}
 
 			if (publicKey) {
-				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+				await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 				update.publicKey = JSON.stringify(publicKey);
 				update.kid = await hostKeyThumbprint(publicKey);
 			}

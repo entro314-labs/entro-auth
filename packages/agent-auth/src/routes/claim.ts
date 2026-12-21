@@ -23,7 +23,7 @@ import {
 	hostKeyThumbprint,
 	formatGrantsResponse,
 	isDynamicHostAllowed,
-	validateKeyAlgorithm,
+	validatePublicKey,
 	verifyAudience,
 } from "./_helpers";
 
@@ -198,7 +198,7 @@ export function claimAgent(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				validateKeyAlgorithm(resolvedHostPubKey, opts.allowedKeyAlgorithms);
+				await validatePublicKey(resolvedHostPubKey, opts.allowedKeyAlgorithms);
 
 				const payload = await verifyJWT({
 					jwt: hostJWT,

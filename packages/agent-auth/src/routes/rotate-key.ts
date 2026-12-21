@@ -4,7 +4,7 @@ import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type { Agent, HostSession, ResolvedAgentAuthOptions } from "../types";
-import { validateKeyAlgorithm } from "./_helpers";
+import { validatePublicKey } from "./_helpers";
 
 /**
  * POST /agent/rotate-key (§6.8)
@@ -37,7 +37,7 @@ export function rotateKey(opts: ResolvedAgentAuthOptions) {
 
 			const { agent_id: agentId, public_key: publicKey } = ctx.body;
 
-			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 
 			const agent = await ctx.context.adapter.findOne<Agent>({
 				model: TABLE.agent,

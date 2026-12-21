@@ -10,7 +10,7 @@ import {
 	claimAutonomousAgents,
 	findHostByKey,
 	hostKeyThumbprint,
-	validateKeyAlgorithm,
+	validatePublicKey,
 } from "../_helpers";
 
 export function enrollHost(opts: ResolvedAgentAuthOptions) {
@@ -45,7 +45,7 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 		async (ctx) => {
 			const { token, public_key: publicKey, name } = ctx.body;
 
-			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 
 			const tokenHash = await hashToken(token);
 

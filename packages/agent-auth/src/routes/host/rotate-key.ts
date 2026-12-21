@@ -15,7 +15,7 @@ import { verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { createMemoryJwksCache } from "../../utils/jwks-cache";
-import { hostKeyThumbprint, validateKeyAlgorithm } from "../_helpers";
+import { hostKeyThumbprint, validatePublicKey } from "../_helpers";
 
 export function rotateHostKey(
 	opts: ResolvedAgentAuthOptions,
@@ -130,7 +130,7 @@ export function rotateHostKey(
 				}
 			}
 
-			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
+			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 
 			// §8.7: Host ID is derived from JWK thumbprint — must update on rotation
 			const newThumbprint = await hostKeyThumbprint(publicKey);

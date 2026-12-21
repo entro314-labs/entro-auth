@@ -28,7 +28,7 @@ import {
 	hasCapability,
 	parseCapabilityIds,
 } from "../utils/capabilities";
-import { resolveKeyAlgorithm } from "../utils/crypto";
+import { importPublicKey, resolveKeyAlgorithm } from "../utils/crypto";
 import { resolveGrantExpiresAt } from "../utils/grant-ttl";
 
 // ── Capability parsing schemas (§2.13) ──────────────────────
@@ -497,13 +497,14 @@ export async function resolveDefaultHostCapabilities(
 }
 
 /**
- * Refuses a public key that is malformed, carries private key material, or
- * resolves to an algorithm outside `allowedAlgorithms` (§5.1).
+ * Refuses a public key before it is stored (§5.1): one that is malformed,
+ * carries private key material, cannot be imported (or is RSA under 2048
+ * bits), or resolves to an algorithm outside `allowedAlgorithms`.
  */
-export function validateKeyAlgorithm(
+export async function validatePublicKey(
 	publicKey: Record<string, unknown>,
 	allowedAlgorithms: string[],
-): void {
+): Promise<void> {
 	const resolved = resolveKeyAlgorithm(publicKey);
 	if (!resolved.ok) {
 		throw agentError(
@@ -522,6 +523,10 @@ export function validateKeyAlgorithm(
 			ERR.UNSUPPORTED_ALGORITHM,
 			`Key algorithm "${resolved.name}" is not allowed. Accepted: ${allowedAlgorithms.join(", ")}`,
 		);
+	}
+	const imported = await importPublicKey(publicKey, resolved.alg);
+	if (!imported.ok) {
+		throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY, imported.reason);
 	}
 }
 

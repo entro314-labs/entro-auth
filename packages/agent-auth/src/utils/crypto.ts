@@ -79,6 +79,11 @@ export function resolveKeyAlgorithm(
 	const disagree = () =>
 		invalid(`Key alg "${String(alg)}" does not match its kty "${String(kty)}"`);
 
+	// A public key column never holds private or symmetric key material.
+	if (hasPrivateJwkMember(key)) {
+		return invalid("Key carries private key material");
+	}
+
 	switch (kty) {
 		case "OKP": {
 			if (typeof crv !== "string" || !OKP_CURVES.includes(crv)) {
@@ -113,9 +118,6 @@ export function resolveKeyAlgorithm(
 			// RFC 9964 §3: an AKP key is bound to the one algorithm in its `alg`.
 			if (crv !== undefined) return invalid("AKP key has a crv");
 			if (!isMlDsaAlgorithm(alg)) return disagree();
-			if (hasPrivateJwkMember(key)) {
-				return invalid("AKP key carries private key material");
-			}
 			if (!hasMember(key, "pub")) return invalid("AKP key has no pub");
 			return { ok: true, name: alg, alg };
 		}
@@ -153,6 +155,45 @@ export async function hashRequestBody(body: string): Promise<string> {
 		new TextEncoder().encode(body),
 	);
 	return base64url(new Uint8Array(digest));
+}
+
+/** RSA keys shorter than this are refused (RFC 7518 §3.3). */
+const MIN_RSA_MODULUS_LENGTH = 2048;
+
+/**
+ * Imports a resolved public key for verification. A key that the runtime
+ * cannot import (a truncated `pub` or `x`, an EC point off its curve), that is
+ * not a public key, or an RSA key under 2048 bits is refused with a reason:
+ * such a key would fail on every request that uses it.
+ */
+export async function importPublicKey(
+	key: Record<string, unknown>,
+	alg: string,
+): Promise<{ ok: true; key: CryptoKey } | { ok: false; reason: string }> {
+	let imported: CryptoKey | Uint8Array;
+	try {
+		imported = await importJWK(key, alg);
+	} catch (error) {
+		return {
+			ok: false,
+			reason: `Key cannot be imported for ${alg}: ${error instanceof Error ? error.message : String(error)}`,
+		};
+	}
+	if (imported instanceof Uint8Array || imported.type !== "public") {
+		return { ok: false, reason: "Key is not a public key" };
+	}
+	const { algorithm } = imported;
+	if (
+		"modulusLength" in algorithm &&
+		typeof algorithm.modulusLength === "number" &&
+		algorithm.modulusLength < MIN_RSA_MODULUS_LENGTH
+	) {
+		return {
+			ok: false,
+			reason: `RSA key is ${algorithm.modulusLength} bits; at least ${MIN_RSA_MODULUS_LENGTH} are required`,
+		};
+	}
+	return { ok: true, key: imported };
 }
 
 export interface VerifyJWTOptions {
@@ -198,9 +239,12 @@ export async function verifyJWT(
 			`Key algorithm "${resolved.name}" is not allowed. Accepted: ${opts.allowedAlgorithms.join(", ")}`,
 		);
 	}
+	const imported = await importPublicKey(opts.publicKey, resolved.alg);
+	if (!imported.ok) {
+		throw agentError("UNAUTHORIZED", ERR.INVALID_PUBLIC_KEY, imported.reason);
+	}
 	try {
-		const key = await importJWK(opts.publicKey, resolved.alg);
-		const { payload } = await jwtVerify(opts.jwt, key, {
+		const { payload } = await jwtVerify(opts.jwt, imported.key, {
 			maxTokenAge: `${opts.maxAge}s`,
 			algorithms: [resolved.alg],
 		});
