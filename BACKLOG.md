@@ -802,3 +802,16 @@ A design for every limit below and for the device-bound session limits, with cos
 - Reads filter on `userId` or `organizationId` and sort on `orderKey` with single-column indexes; the plugin schema has no composite index. `pruneAuditLog` is one `DELETE`.
 - Phone-number updates clear the number on other claimants with a direct `updateMany`; those changes are not reported.
 - ~~The Greek and Polish account-events pages lag the English one.~~ Brought in line on `feat/hooks-written-data`. The audit-log page has no Greek or Polish version yet.
+
+## Agent directory (`directory/`, 2026-12-22)
+
+A Worker and web front end that list services implementing the Agent Auth Protocol, verified from each origin's own `/.well-known/agent-configuration`. In the repository, not deployed. Before and after a deploy:
+
+- The ordered post-deploy checks are in `directory/README.md` (the zone's wildcard route, `_headers` on the fallback page, HSTS, Pseudo IPv4, a 409 from other proxied providers, fetching a hosted-service tenant on the same zone, FTS5 on D1, CPU per check).
+- The write-id and reservation SQL ran on SQLite only. Run the concurrency cases on a local D1 before deploying.
+- `@entro-auth/agent` still drops `www.` before asking the directory and matches a provider by name before by URL. The directory answers for the exact host only, so the client has to ask for the exact host and confirm against the origin's own document.
+- An Entro Auth app has no helper yet that serves the document at the well-known path; it serves `auth.api.getAgentConfiguration()` from a route of its own.
+- Across midnight UTC one address can make twice its daily number of new listings (fixed windows); the 500-a-day total is a rolling 24 hours.
+- On a shared parent domain that is not in the Public Suffix List, five tenants fill the domain's allowance.
+- Names are self-declared. A name ending in a common suffix word is refused, but "stripe io" is accepted; the host is shown beside every name.
+- A host that changes issuer is unlisted for about 97 days (7 days stale, then 90 days before a new issuer is accepted).
