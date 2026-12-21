@@ -13,7 +13,7 @@ Left as they are:
 
 - Other algorithm lists differ from the shared one and were not changed: the JWT plugin signs with `EdDSA`, `ES256/384/512`, `PS256`, `RS256` and ML-DSA (no `RS384`, `RS512`, `PS384`, `PS512`); `PRIVATE_KEY_JWT_SIGNING_ALGORITHMS` lacks ML-DSA, which the OAuth provider adds for client assertions where the runtime has it; the OAuth provider's ID-JAG default adds `Ed25519`; `JWS_ALGORITHMS` in `packages/oauth-provider/src/resources.ts` lists the three ML-DSA names twice.
 - Generic OAuth JWKS fetches keep jose's own 5 s deadline.
-- The core callback (`packages/entro-auth/src/oauth2/callback.ts`) does not catch a `getUserInfo` that throws, so a custom or helper `getUserInfo` whose request times out answers 500 rather than redirecting with an error. The plugin's default userinfo fetch catches its own failure.
+- The core callback (`packages/entro-auth/src/oauth2/callback.ts`) does not catch a `getUserInfo` that throws, so a custom or helper `getUserInfo` whose request times out rejects through the callback instead of redirecting with an error (not tested). The plugin's default userinfo fetch catches its own failure.
 - Discovery retries stay per request (no attempt is shared across requests, as the Workers note in the plugin explains); concurrent callers share only the start-up attempt, through `init`.
 
 ## Outbound provisioning package (taken 2026-12-21)
