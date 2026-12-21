@@ -18,17 +18,13 @@
  */
 import type {
 	AuthContext,
+	DatabaseHookWrite,
 	EntroAuthOptions,
 	GenericEndpointContext,
 	HookEndpointContext,
 } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
-import {
-	defineRequestState,
-	hasRequestState,
-	queueAfterTransactionHook,
-} from "@entro-auth/core/context";
-import { createHash } from "@entro-auth/core/utils/hash";
+import type { Where } from "@entro-auth/core/db/adapter";
 import { getIP } from "@entro-auth/core/utils/ip";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
@@ -248,55 +244,8 @@ function cleanText(text: string, max: number): string {
 	return out;
 }
 
-/**
- * A write to a user or a credential account, read by the before hook. The
- * after hook is handed the written row but not the change: see `claimsOf`
- * for how the two are paired.
- */
-type Change = Record<string, unknown>;
-
-/**
- * Hands a write's change from its before hook to its after hook.
- *
- * The before hook queues the change with `queueAfterTransactionHook`. That
- * runs it right away outside a transaction, before the write and its after
- * hooks; inside one it runs at commit, in queue order, and the write's after
- * hooks were queued after it, so each write's change is handed over just
- * before that write's after hooks. A transaction the adapter runs again
- * discards what its first attempt queued.
- *
- * So an after hook takes its change when exactly one is waiting. A write
- * refused by another plugin's before hook, or that matched no row, hands
- * its change over and never runs an after hook; then two are waiting at the
- * next after hook, and from then on, for the rest of the request, no change
- * is paired (the write is reported without it), since writes running at the
- * same moment would look the same. Outside a request nothing is paired.
- */
-function claimsOf<T>() {
-	const state = defineRequestState<{ waiting: T[]; uncertain: boolean }>(
-		() => ({ waiting: [], uncertain: false }),
-	);
-	return {
-		async offer(change: T) {
-			if (!(await hasRequestState())) return;
-			await queueAfterTransactionHook(
-				async () => {
-					(await state.get()).waiting.push(change);
-				},
-				// Queued as handled, so another plugin's failing hook ahead
-				// of it neither skips it nor is blamed on it.
-				{ onError: () => {} },
-			);
-		},
-		async claim(): Promise<T | undefined> {
-			if (!(await hasRequestState())) return undefined;
-			const claims = await state.get();
-			const waiting = claims.waiting.splice(0);
-			if (waiting.length > 1) claims.uncertain = true;
-			return claims.uncertain || waiting.length !== 1 ? undefined : waiting[0];
-		},
-	};
-}
+/** The fields a write set, as the hook runner hands them to an after hook. */
+type Written = Record<string, unknown>;
 
 type HookContext = GenericEndpointContext | null | undefined;
 
@@ -382,27 +331,6 @@ function actedBy(circumstances: EventCircumstances, subject: string): Acted {
 	return circumstances.actorId && circumstances.actorId !== subject
 		? { actorId: circumstances.actorId }
 		: {};
-}
-
-/** Every value the change set is in the row. */
-function wrote(change: Change, row: Record<string, unknown>) {
-	for (const [key, value] of Object.entries(change)) {
-		if (value === undefined) continue;
-		if (
-			value === null ||
-			typeof value === "string" ||
-			typeof value === "number" ||
-			typeof value === "boolean"
-		) {
-			if ((row[key] ?? null) !== value) return false;
-		}
-	}
-	return true;
-}
-
-/** Only a digest of a password hash is held while its write is under way. */
-function digestOf(passwordHash: string) {
-	return createHash("SHA-256", "hex").digest(passwordHash);
 }
 
 function passwordMethodOf(
@@ -534,36 +462,29 @@ const MEMBERSHIP_EVENTS: readonly AccountEventType[] = [
  * and hands each to `emit`. Nothing it does can fail the request that caused
  * the event, which has already happened: every step is caught and logged.
  *
+ * Every event comes from one after hook, from what that hook is handed: the
+ * row and, for an update, what the update wrote (`DatabaseHookWrite`). No
+ * state is kept between hooks, within a request or across requests.
+ *
  * Observed at:
  * - user rows (`databaseHooks.user`): `user.signed_up`, `user.updated`,
  *   `user.email_verified`, `user.banned`, `user.unbanned`,
  *   `two_factor.enabled`, `two_factor.disabled`, `user.deleted`;
  * - session rows (`databaseHooks.session`): `session.created`,
  *   `session.ended`;
- * - credential accounts (`databaseHooks.account`), the plugin
- *   `onPasswordReset` hook and the after hook of
- *   `/admin/set-user-password`: `user.password_changed`;
+ * - credential accounts (`databaseHooks.account`): `user.password_changed`;
  * - after hooks of the organization plugin's member endpoints:
  *   `organization.member_*`. Member rows are not written through database
  *   hooks.
  *
- * A database after hook of a plugin listed earlier that throws stops the
- * framework from running the hooks after it, these among them.
- *
- * State: only per request (`defineRequestState`). Nothing is kept between
- * requests, so nothing one request leaves behind reaches another, in one
- * process or in one Workers isolate.
+ * The derived events say what a write set, not what it changed: the hooks are
+ * handed the change, not the row as it was. `user.unbanned` follows a write of
+ * `banned: false`, also to a user who was not banned.
  */
 export function observeAccountEvents(
 	emit: (auth: AuthContext, observed: ObservedEvent) => Promise<void>,
 	wants: (type: AccountEventType) => boolean,
 ) {
-	const userChanges = claimsOf<Change>();
-	/** Digests of password hashes, never the hashes. */
-	const passwordWrites = claimsOf<string>();
-	const signedUp = defineRequestState<Set<string>>(() => new Set());
-	const passwordChanged = defineRequestState<Set<string>>(() => new Set());
-
 	async function guarded(
 		auth: AuthContext,
 		what: string,
@@ -578,13 +499,6 @@ export function observeAccountEvents(
 				// A failing logger must not fail the request either.
 			}
 		}
-	}
-
-	/** This write's change, when it is certain and the row holds its values. */
-	async function pairedChange(row: Record<string, unknown>) {
-		const change = await userChanges.claim();
-		// Another plugin's before hook may have rewritten what was asked.
-		return change && wrote(change, row) ? change : undefined;
 	}
 
 	async function send(
@@ -614,52 +528,41 @@ export function observeAccountEvents(
 
 	async function passwordChange(
 		auth: AuthContext,
-		context: HookContext | HookEndpointContext,
-		user: AccountEventUser,
-		session?: SessionLike,
+		context: HookContext,
+		userId: string,
 	) {
-		if (await hasRequestState()) {
-			const seen = await passwordChanged.get();
-			if (seen.has(user.id)) return;
-			seen.add(user.id);
-		}
 		const method = passwordMethodOf(context);
-		await send(
-			auth,
-			context,
-			(circumstances) => [
-				{
-					type: "user.password_changed",
-					data: {
-						user,
-						metadata: {
-							...actedBy(circumstances, user.id),
-							...(method ? { method } : {}),
-						},
+		await send(auth, context, (circumstances) => [
+			{
+				type: "user.password_changed",
+				data: {
+					user: { id: userId },
+					metadata: {
+						...actedBy(circumstances, userId),
+						...(method ? { method } : {}),
 					},
 				},
-			],
-			session,
-		);
+			},
+		]);
 	}
 
 	function userUpdateEvents(
 		row: Record<string, unknown> & { id: string },
-		change: Change | undefined,
+		written: Written,
 		circumstances: EventCircumstances,
 	): AnyEvent[] {
 		const user = userOf(row);
 		const metadata = actedBy(circumstances, user.id);
 		const events: AnyEvent[] = [];
-		if (change?.emailVerified === true && row.emailVerified === true) {
+		if (written.emailVerified === true && row.emailVerified === true) {
 			events.push({ type: "user.email_verified", data: { user, metadata } });
 		}
-		if (change?.twoFactorEnabled === true) {
+		if (written.twoFactorEnabled === true) {
 			events.push({ type: "two_factor.enabled", data: { user, metadata } });
-		} else if (change?.twoFactorEnabled === false) {
+		} else if (written.twoFactorEnabled === false) {
 			events.push({ type: "two_factor.disabled", data: { user, metadata } });
 		}
-		if (change?.banned === true) {
+		if (written.banned === true) {
 			const reason = stringOf(row, "banReason");
 			const cleanReason = reason ? cleanText(reason, TEXT_LIMITS.reason) : "";
 			const expires = row.banExpires;
@@ -676,53 +579,46 @@ export function observeAccountEvents(
 					},
 				},
 			});
-		} else if (change?.banned === false) {
+		} else if (written.banned === false) {
 			events.push({ type: "user.unbanned", data: { user, metadata } });
 		}
-		const fields = change
-			? Object.keys(change)
-					.filter(
-						(field) =>
-							change[field] !== undefined && !BOOKKEEPING_FIELDS.has(field),
-					)
-					.sort()
-			: undefined;
-		if (!fields || fields.length) {
+		const fields = Object.keys(written)
+			.filter(
+				(field) =>
+					written[field] !== undefined && !BOOKKEEPING_FIELDS.has(field),
+			)
+			.sort();
+		if (fields.length) {
 			events.push({
 				type: "user.updated",
-				data: {
-					user,
-					metadata: {
-						...metadata,
-						...(fields ? { fields: fields.join(",") } : {}),
-					},
-				},
+				data: { user, metadata: { ...metadata, fields: fields.join(",") } },
 			});
 		}
 		return events;
 	}
 
+	/** The user a credential account write is for: the row's, or the condition's. */
+	function accountOwner(row: unknown, where: Where[]) {
+		if (isRecord(row) && typeof row.userId === "string") return row.userId;
+		const condition = where.find(
+			(item) =>
+				item.field === "userId" &&
+				(item.operator === undefined || item.operator === "eq"),
+		);
+		return typeof condition?.value === "string" ? condition.value : undefined;
+	}
+
 	function databaseHooks(auth: AuthContext) {
 		const passwords = wants("user.password_changed");
-		const userUpdates = USER_UPDATE_EVENTS.some(wants);
 		return {
 			user: {
-				...(wants("user.signed_up") || passwords
+				...(wants("user.signed_up")
 					? {
 							create: {
 								after: async (
 									row: Record<string, unknown> & { id: string },
 									context: HookContext,
 								) => {
-									await guarded(
-										auth,
-										"a sign-up was not observed",
-										async () => {
-											if (await hasRequestState()) {
-												(await signedUp.get()).add(row.id);
-											}
-										},
-									);
 									const user = userOf(row);
 									await send(auth, context, (circumstances) => [
 										{
@@ -734,28 +630,18 @@ export function observeAccountEvents(
 							},
 						}
 					: {}),
-				...(userUpdates
+				...(USER_UPDATE_EVENTS.some(wants)
 					? {
 							update: {
-								before: async (data: Change) => {
-									await guarded(auth, "a user write was not read", async () => {
-										await userChanges.offer({ ...data });
-									});
-								},
 								after: async (
 									row: Record<string, unknown> & { id: string },
 									context: HookContext,
+									written: DatabaseHookWrite<Record<string, unknown>>,
 								) => {
-									let change: Change | undefined;
-									await guarded(
-										auth,
-										"a user write was not paired",
-										async () => {
-											change = await pairedChange(row);
-										},
-									);
+									// An update of several users at once hands a count.
+									if (!isRecord(row) || typeof row.id !== "string") return;
 									await send(auth, context, (circumstances) =>
-										userUpdateEvents(row, change, circumstances),
+										userUpdateEvents(row, written.data, circumstances),
 									);
 								},
 							},
@@ -819,73 +705,41 @@ export function observeAccountEvents(
 						account: {
 							create: {
 								/**
-								 * A credential account made with a password, for a user
-								 * that existed before this request: a first password
-								 * (set-password, a reset or an administrator's for an
-								 * account that had none). The one a sign-up makes is part
-								 * of the sign-up. Outside a request that cannot be told,
-								 * so nothing is sent.
+								 * A credential account made with a password on a route that
+								 * sets one for an existing user: a first password
+								 * (set-password), a reset, or an administrator's, for an
+								 * account that had none. The one a sign-up makes is part of
+								 * the sign-up, so a route that is none of these (or no
+								 * request) sends nothing.
 								 */
 								after: async (
 									row: Record<string, unknown> & { userId: string },
 									context: HookContext,
 								) => {
-									let first = false;
-									await guarded(auth, "an account was not read", async () => {
-										first =
-											row.providerId === "credential" &&
-											typeof row.password === "string" &&
-											(await hasRequestState()) &&
-											!(await signedUp.get()).has(row.userId);
-									});
-									if (first) {
-										await passwordChange(auth, context, { id: row.userId });
+									if (
+										row.providerId !== "credential" ||
+										typeof row.password !== "string" ||
+										!passwordMethodOf(context)
+									) {
+										return;
 									}
+									await passwordChange(auth, context, row.userId);
 								},
 							},
 							update: {
-								before: async (data: Change) => {
-									await guarded(
-										auth,
-										"an account write was not read",
-										async () => {
-											if (typeof data.password === "string") {
-												await passwordWrites.offer(
-													await digestOf(data.password),
-												);
-											}
-										},
-									);
-								},
 								/**
-								 * `updateAccount` hands the row. `updatePassword` writes
-								 * every credential row of the user at once and hands a
-								 * count, which names nobody: the reset hook and the admin
-								 * endpoint's after hook name the user for those. Either
-								 * way the digest waiting is taken.
+								 * Any write of a password: one account (`updateAccount`), or
+								 * every credential account of one user at once
+								 * (`updatePassword`), whose user is in the condition.
 								 */
-								after: async (row: unknown, context: HookContext) => {
-									let changed: string | undefined;
-									await guarded(
-										auth,
-										"an account write was not paired",
-										async () => {
-											const only = await passwordWrites.claim();
-											if (
-												!only ||
-												!isRecord(row) ||
-												typeof row.userId !== "string" ||
-												typeof row.password !== "string" ||
-												(await digestOf(row.password)) !== only
-											) {
-												return;
-											}
-											changed = row.userId;
-										},
-									);
-									if (changed) {
-										await passwordChange(auth, context, { id: changed });
-									}
+								after: async (
+									row: unknown,
+									context: HookContext,
+									written: DatabaseHookWrite<Record<string, unknown>>,
+								) => {
+									if (typeof written.data.password !== "string") return;
+									const userId = accountOwner(row, written.where);
+									if (userId) await passwordChange(auth, context, userId);
 								},
 							},
 						},
@@ -895,30 +749,18 @@ export function observeAccountEvents(
 	}
 
 	const memberships = MEMBERSHIP_EVENTS.some(wants);
-	const passwords = wants("user.password_changed");
 	const afterHooks = [
 		{
 			matcher: (ctx: HookEndpointContext) =>
-				(passwords && ctx.path === "/admin/set-user-password") ||
-				(memberships &&
-					(!!ctx.path?.startsWith("/organization/") ||
-						operationOf(ctx) === "addOrganizationMember")),
+				memberships &&
+				(!!ctx.path?.startsWith("/organization/") ||
+					operationOf(ctx) === "addOrganizationMember"),
 			handler: createAuthMiddleware(async (ctx) => {
 				await guarded(ctx.context, "an endpoint was not observed", async () => {
 					if (isAPIError(ctx.context.returned)) return;
-					const change =
-						ctx.path === "/admin/set-user-password"
-							? null
-							: membershipChange(ctx);
-					if (change === undefined) return;
+					const change = membershipChange(ctx);
+					if (!change) return;
 					const session = await requestSession(ctx);
-					if (!change) {
-						const userId = stringOf(ctx.body, "userId");
-						if (userId) {
-							await passwordChange(ctx.context, ctx, { id: userId }, session);
-						}
-						return;
-					}
 					const { member } = change;
 					const user = { id: member.userId };
 					const role = cleanText(member.role, TEXT_LIMITS.role);
@@ -957,16 +799,5 @@ export function observeAccountEvents(
 		},
 	];
 
-	return {
-		databaseHooks,
-		afterHooks,
-		/** Every reset endpoint ends here, whichever plugin serves it. */
-		onPasswordReset: async (
-			data: { userId: string },
-			ctx: GenericEndpointContext,
-		) => {
-			if (!passwords) return;
-			await passwordChange(ctx.context, ctx, { id: data.userId });
-		},
-	};
+	return { databaseHooks, afterHooks };
 }

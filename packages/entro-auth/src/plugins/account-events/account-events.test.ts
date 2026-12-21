@@ -1034,4 +1034,130 @@ describe("account events: attributing a change to the right account", () => {
 
 		expect(withDefaults).toBe(without);
 	});
+
+	describe("the written data decides", () => {
+		const typesFor = (deliveries: Delivery[], id: string) =>
+			eventsFor(deliveries, id).map((event) =>
+				event.type === "user.updated"
+					? `user.updated ${event.data.metadata.fields ?? "(no fields)"}`
+					: event.type,
+			);
+
+		it("outside any request, a ban is reported as a ban", async () => {
+			const { deliveries, target, context } = await people();
+
+			await context.internalAdapter.updateUser(target.id, { banned: true });
+
+			expect(typesFor(deliveries, target.id)).toEqual([
+				"user.banned",
+				"user.updated banned",
+			]);
+		});
+
+		it("two writes running at once in one request each report their own change", async () => {
+			const { deliveries, other, target, context } = await people();
+
+			await inOneRequest(() =>
+				Promise.all([
+					context.internalAdapter.updateUser(other.id, { banned: true }),
+					context.internalAdapter.updateUser(target.id, { name: "Target" }),
+				]),
+			);
+
+			expect(typesFor(deliveries, other.id)).toEqual([
+				"user.banned",
+				"user.updated banned",
+			]);
+			expect(typesFor(deliveries, target.id)).toEqual(["user.updated name"]);
+		});
+
+		it("a write after one another plugin refused still reports its change", async () => {
+			const veto = {
+				id: "veto-names",
+				init: () => ({
+					options: {
+						databaseHooks: {
+							user: {
+								update: {
+									before: async (data: Record<string, unknown>) =>
+										data.name === "Refused" ? false : undefined,
+								},
+							},
+						},
+					},
+				}),
+			} satisfies EntroAuthPlugin;
+			const { deliveries, other, target, context } = await people([veto]);
+
+			await inOneRequest(async () => {
+				await context.internalAdapter.updateUser(other.id, { name: "Refused" });
+				await context.internalAdapter.updateUser(target.id, { banned: true });
+			});
+
+			expect(typesFor(deliveries, target.id)).toEqual([
+				"user.banned",
+				"user.updated banned",
+			]);
+			expect(eventsFor(deliveries, other.id)).toEqual([]);
+		});
+
+		it("reports what another plugin's before hook made the write", async () => {
+			// A plugin that turns a rename it does not allow into a ban.
+			const rewrite = {
+				id: "rename-to-ban",
+				init: () => ({
+					options: {
+						databaseHooks: {
+							user: {
+								update: {
+									before: async (data: Record<string, unknown>) =>
+										data.name === "Forbidden"
+											? { data: { banned: true, banReason: "renamed" } }
+											: undefined,
+								},
+							},
+						},
+					},
+				}),
+			} satisfies EntroAuthPlugin;
+			const { deliveries, target, context } = await people([rewrite]);
+
+			await inOneRequest(() =>
+				context.internalAdapter.updateUser(target.id, { name: "Forbidden" }),
+			);
+
+			expect(typesFor(deliveries, target.id)).toEqual([
+				"user.banned",
+				"user.updated banReason,banned,name",
+			]);
+		});
+
+		it("names the user whose password server code wrote directly", async () => {
+			const deliveries = receiver();
+			const { auth, signInWithTestUser } = await getTestInstance({
+				plugins: [
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: ["user.password_changed"],
+					}),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			const { user } = (await auth.api.getSession({ headers }))!;
+			const context = await auth.$context;
+
+			await context.internalAdapter.updatePassword(
+				user.id,
+				await context.password.hash("a-new-password-123"),
+			);
+
+			expect(deliveries.map((delivery) => delivery.event)).toEqual([
+				{
+					type: "user.password_changed",
+					data: { user: { id: user.id }, metadata: {} },
+				},
+			]);
+		});
+	});
 });

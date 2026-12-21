@@ -528,7 +528,6 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 			};
 		},
 		hooks: { after: observer.afterHooks },
-		onPasswordReset: observer.onPasswordReset,
 		endpoints: {
 			/**
 			 * ### Endpoint

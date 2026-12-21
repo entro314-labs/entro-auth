@@ -204,7 +204,6 @@ export const accountEvents = (options: AccountEventsOptions) => {
 			};
 		},
 		hooks: { after: observer.afterHooks },
-		onPasswordReset: observer.onPasswordReset,
 		options,
 	} satisfies EntroAuthPlugin;
 };
