@@ -68,7 +68,7 @@
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^9.0.0-rc04",
     "feed": "^6.0.0",
-    "fumadocs-core": "17.0.2",
+    "fumadocs-core": "17.0.3",
     "fumadocs-mdx": "^16.1.5",
     "fumadocs-typescript": "^6.0.1",
     "fumadocs-ui": "17.0.2",
