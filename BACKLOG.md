@@ -2,6 +2,14 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Found while giving OpsisID its deadlines (2026-12-21)
+
+`@entro-auth/opsisid` now gives its discovery and session requests a deadline (`timeout`, 10 s) and verifies ID tokens only with algorithms on an asymmetric allow-list. The same two gaps remain where sign-in with OpsisID actually runs, in the generic OAuth plugin (`packages/entro-auth/src/plugins/generic-oauth/index.ts`):
+
+- Discovery's `id_token_signing_alg_values_supported` is passed to verification unfiltered. The key-set lookup still refuses `none` and `HS*`, but nothing else limits the list.
+- Discovery at start-up (`buildProviders`) passes no deadline, and `entroFetch` has no default, so a provider that never answers hangs it.
+- `fetchWithDeadline` (`packages/core/src/oauth2/reject-redirects.ts`) is not exported from `@entro-auth/core/oauth2`, so plugins outside core repeat `AbortSignal.timeout`.
+
 ## Outbound provisioning package (taken 2026-12-21)
 
 `packages/scim-provisioning` is `better-auth-scim-provisioning` 1.8.4 (mmcintosh, MIT, `4da2f6e`), with its names renamed by `scripts/entro-rename.mjs`. Its notice is in the package's `NOTICE.md`. It creates, updates and deactivates users (and groups) at other applications over SCIM 2.0, Google Workspace, Microsoft Entra ID and signed webhooks, from database hooks, with its own job table, retries and a reconcile endpoint.
