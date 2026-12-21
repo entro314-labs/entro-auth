@@ -22,6 +22,7 @@ export type {
 export type * from "./helper";
 export type {
 	BaseURLConfig,
+	DatabaseHookWrite,
 	DynamicBaseURLConfig,
 	EntroAuthAdvancedOptions,
 	EntroAuthDBOptions,

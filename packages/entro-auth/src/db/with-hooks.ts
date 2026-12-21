@@ -186,7 +186,11 @@ export function getWithHooks(
 						},
 						() =>
 							// @ts-expect-error context type mismatch
-							toRun(updated as any, context),
+							toRun(updated as any, context, {
+								// Each hook gets its own copy of what was written.
+								data: { ...actualData },
+								where,
+							}),
 					);
 				});
 			}
@@ -264,7 +268,10 @@ export function getWithHooks(
 						},
 						() =>
 							// @ts-expect-error context type mismatch
-							toRun(updated as any, context),
+							toRun(updated as any, context, {
+								data: { ...actualData },
+								where,
+							}),
 					);
 				});
 			}

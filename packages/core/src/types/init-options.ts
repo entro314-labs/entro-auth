@@ -17,7 +17,11 @@ import type {
 	User,
 	Verification,
 } from "../db";
-import type { DBAdapterDebugLogOption, DBAdapterInstance } from "../db/adapter";
+import type {
+	DBAdapterDebugLogOption,
+	DBAdapterInstance,
+	Where,
+} from "../db/adapter";
 import type { BaseAccount } from "../db/schema/account";
 import type { BaseRateLimit } from "../db/schema/rate-limit";
 import type { BaseSession } from "../db/schema/session";
@@ -50,6 +54,20 @@ export type GenerateIdFn = (options: {
 	size?: number | undefined;
 }) => string | false;
 
+/**
+ * What an update's `after` database hook is told besides the row.
+ */
+export interface DatabaseHookWrite<T> {
+	/**
+	 * The fields the update wrote, after every `before` hook's changes: the
+	 * change, not the row as it was before. It holds what was written as it
+	 * was written, a password hash or a token included, so do not log it or
+	 * send it on as it is. Each hook gets its own copy.
+	 */
+	data: Partial<T> & Record<string, unknown>;
+	/** The conditions that chose the rows the update wrote. */
+	where: Where[];
+}
 /**
  * What Entro Auth is about to do with an incoming identity when
  * {@link EntroAuthOptions.user}'s `validateUserInfo` runs.
@@ -1569,11 +1587,15 @@ export type EntroAuthOptions = {
 							  }
 						>;
 						/**
-						 * Hook that is called after a user is updated.
+						 * Hook that is called after a user is updated, with the
+						 * updated row and what the update wrote. It also runs, with
+						 * the number of rows changed in place of the row, after an
+						 * update of several rows (`updateMany`).
 						 */
 						after?: (
 							user: User & Record<string, unknown>,
 							context: GenericEndpointContext | null,
+							written: DatabaseHookWrite<User>,
 						) => Promise<void>;
 					};
 					delete?: {
@@ -1642,11 +1664,15 @@ export type EntroAuthOptions = {
 							  }
 						>;
 						/**
-						 * Hook that is called after a session is updated.
+						 * Hook that is called after a session is updated, with the
+						 * updated row and what the update wrote. It also runs, with
+						 * the number of rows changed in place of the row, after an
+						 * update of several rows (`updateMany`).
 						 */
 						after?: (
 							session: Session & Record<string, unknown>,
 							context: GenericEndpointContext | null,
+							written: DatabaseHookWrite<Session>,
 						) => Promise<void>;
 					};
 					delete?: {
@@ -1715,11 +1741,15 @@ export type EntroAuthOptions = {
 							  }
 						>;
 						/**
-						 * Hook that is called after a account is updated.
+						 * Hook that is called after a account is updated, with the
+						 * updated row and what the update wrote. It also runs, with
+						 * the number of rows changed in place of the row, after an
+						 * update of several rows (`updateMany`).
 						 */
 						after?: (
 							account: Account & Record<string, unknown>,
 							context: GenericEndpointContext | null,
+							written: DatabaseHookWrite<Account>,
 						) => Promise<void>;
 					};
 					delete?: {
@@ -1785,11 +1815,15 @@ export type EntroAuthOptions = {
 							  }
 						>;
 						/**
-						 * Hook that is called after a verification is updated.
+						 * Hook that is called after a verification is updated, with the
+						 * updated row and what the update wrote. It also runs, with
+						 * the number of rows changed in place of the row, after an
+						 * update of several rows (`updateMany`).
 						 */
 						after?: (
 							verification: Verification & Record<string, unknown>,
 							context: GenericEndpointContext | null,
+							written: DatabaseHookWrite<Verification>,
 						) => Promise<void>;
 					};
 					delete?: {
