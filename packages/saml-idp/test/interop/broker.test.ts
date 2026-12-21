@@ -14,6 +14,7 @@ import {
 	deflateRaw,
 	readAutoPost,
 	SSO_URL,
+	strictSp,
 } from "../support/sp";
 
 const keys = inject("keys");
@@ -174,8 +175,16 @@ async function brokeredSignIn(
 	expect([302, 303]).toContain(acs.status);
 
 	// 4. Back at the broker's pending request, now signed in: the broker issues to the app.
-	return { user, brokerBrowser, acs, resume, broker };
+	return { user, brokerBrowser, acs, resume, broker, requestId: request.id };
 }
+
+/** The downstream app as a strict service provider: both signatures wanted, the broker's key only. */
+const appSp = (broker: { handler(r: Request): Promise<Response> }) =>
+	strictSp(broker, {
+		metadataUrl: `${BROKER_IDP}/metadata`,
+		entityId: APP_ISSUER,
+		acsUrl: APP_ACS,
+	});
 
 describe("identity broker: @entro-auth/sso upstream + this plugin downstream, one Entro Auth", () => {
 	it("sessions created by @entro-auth/sso have an unverified email, so the default policy refuses them", async () => {
@@ -184,5 +193,28 @@ describe("identity broker: @entro-auth/sso upstream + this plugin downstream, on
 		expect(/<code>([A-Z_]+)<\/code>/.exec(await res.text())?.[1]).toBe(
 			"EMAIL_NOT_VERIFIED",
 		);
+	});
+
+	it("recommended: the broker marks users from its trusted provider verified (provisionUser); the default policy holds", async () => {
+		const { user, brokerBrowser, resume, broker, requestId } =
+			await brokeredSignIn({}, { trustProvider: true });
+		const form = await readAutoPost(await brokerBrowser.fetch(resume));
+		const { extract } = await (await appSp(broker)).verify(form.samlResponse);
+		expect(extract.nameID).toBe(user.email);
+		expect(extract.response.inResponseTo).toBe(requestId);
+	});
+
+	it("or: the broker trusts every upstream address (accountPolicy), and the upstream user reaches the downstream app", async () => {
+		// The upstream IdP only asserts verified addresses; the broker trusts that (documented choice).
+		const { user, brokerBrowser, acs, resume, broker, requestId } =
+			await brokeredSignIn({ accountPolicy: { requireEmailVerified: false } });
+		expect(acs.headers.get("location")).toBe(resume);
+		const form = await readAutoPost(await brokerBrowser.fetch(resume));
+		expect(form.action).toBe(APP_ACS);
+		expect(form.relayState).toBe("app-relay");
+		const { extract } = await (await appSp(broker)).verify(form.samlResponse);
+		expect(extract.nameID).toBe(user.email);
+		expect(extract.audience).toBe(APP_ISSUER);
+		expect(extract.response.inResponseTo).toBe(requestId);
 	});
 });

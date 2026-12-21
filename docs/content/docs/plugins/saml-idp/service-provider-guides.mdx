@@ -16,13 +16,13 @@ Each section lists what to register on the IdP and what to enter at the service 
 
 For a [tenant](/docs/plugins/saml-idp/multi-tenant), use the tenant's own entity ID, URLs, and certificate from its record or its metadata.
 
-Microsoft 365, Google Workspace, Okta, Auth0, Salesforce, AWS IAM Identity Center, and Cloudflare Access were verified with live sign-ins against this IdP. Each section says what was verified. HubSpot was not verified against a live portal.
+The settings for Microsoft 365, Google Workspace, Okta, Auth0, Salesforce, AWS IAM Identity Center, and Cloudflare Access come from live sign-ins run with this identity provider code before it was packaged as `@entro-auth/saml-idp`. They have not been run again against a release of this package, so try each with a test user first. Each section says what those sign-ins covered. The HubSpot section was never run against a live portal.
 
 ## Microsoft 365
 
 Microsoft Entra ID can federate one custom domain of a tenant to your IdP. Users on that domain sign in on your page and land in Microsoft 365. Other domains are not affected.
 
-Verified: sign-in at My Apps, Microsoft accepting the IdP's MFA, Microsoft refusing a password as MFA, sign-out, and a user created after the domain was federated.
+Covered by those sign-ins: sign-in at My Apps, Microsoft accepting the IdP's MFA, Microsoft refusing a password as MFA, sign-out, and a user created after the domain was federated.
 
 **Before you start:**
 
@@ -73,7 +73,7 @@ Federation can take up to about 15 minutes to apply. To undo it, delete the fede
 
 Google Workspace sends sign-ins to your IdP through a third-party SSO profile, which you can assign to one organizational unit to try it safely.
 
-Verified: sign-in through a third-party SSO profile assigned to one organizational unit, and a banned user refused.
+Covered by those sign-ins: sign-in through a third-party SSO profile assigned to one organizational unit, and a banned user refused.
 
 * The users must already exist in Workspace. Google does not create accounts from SAML sign-ins.
 * The NameID must be the user's Workspace primary email, which is the default.
@@ -106,7 +106,7 @@ Google asks for the `emailAddress` NameID format and needs no attributes. When G
 
 Okta can accept sign-ins from an external SAML identity provider, so users sign in to Okta, and everything behind it, with their account in your app.
 
-Verified: Okta's signed AuthnRequests, and assertions accepted both plain and encrypted, with Okta stored in the registry.
+Covered by those sign-ins: Okta's signed AuthnRequests, and assertions accepted both plain and encrypted, with Okta stored in the registry.
 
 **Add the IdP** in Okta's admin console under **Security → Identity Providers → Add identity provider → SAML 2.0 IdP**:
 
@@ -147,7 +147,7 @@ Test by opening Okta's IdP sign-in URL for this identity provider in a private w
 
 Auth0 uses a SAML identity provider through an Enterprise SAML connection.
 
-Verified: Auth0's signed AuthnRequests over HTTP-Redirect and HTTP-POST, verified with the certificate learned from Auth0's metadata URL, encrypted assertions, and the NameID and name attributes received.
+Covered by those sign-ins: Auth0's signed AuthnRequests over HTTP-Redirect and HTTP-POST, verified with the certificate learned from Auth0's metadata URL, encrypted assertions, and the NameID and name attributes received.
 
 **Create the connection** under **Authentication → Enterprise → SAML → Create Connection**:
 
@@ -185,7 +185,7 @@ Test with **Try** on the connection. Auth0 puts its request binding in the Authn
 
 Salesforce can accept sign-ins from an external SAML identity provider.
 
-Verified: Salesforce's signed AuthnRequests over HTTP-Redirect, the signed assertion accepted with the NameID matched to the user's Federation ID, and Single Logout in both directions, with Salesforce stored in the registry.
+Covered by those sign-ins: Salesforce's signed AuthnRequests over HTTP-Redirect, the signed assertion accepted with the NameID matched to the user's Federation ID, and Single Logout in both directions, with Salesforce stored in the registry.
 
 **Turn on SAML** under **Setup → Single Sign-On Settings → Edit → SAML Enabled**, and check that it stayed on. Leave **Disable login with Salesforce credentials** off, so administrators can still sign in if the IdP is down.
 
@@ -221,7 +221,7 @@ singleLogoutService: {
 
 AWS IAM Identity Center can use an external SAML 2.0 identity provider for the AWS access portal.
 
-Verified: sign-in to the access portal and the AWS console with an assigned permission set, on a multi-Region Identity Center instance, with AWS stored in the registry.
+Covered by those sign-ins: sign-in to the access portal and the AWS console with an assigned permission set, on a multi-Region Identity Center instance, with AWS stored in the registry.
 
 <Callout type="warn">
   Changing IAM Identity Center's identity source changes how everyone in that AWS organization signs in to the access portal. Try it in a sandbox account or organization, and keep an IAM user or the root user available to switch back.
@@ -251,7 +251,7 @@ When AWS adds a Region, it adds ACS URLs. Download the metadata again and add th
 
 Cloudflare Zero Trust can use a generic SAML identity provider for Access applications.
 
-Verified: sign-in through **Test** and to a protected application, signed requests verified with the certificates from Cloudflare's SP metadata, and encrypted assertions.
+Covered by those sign-ins: sign-in through **Test** and to a protected application, signed requests verified with the certificates from Cloudflare's SP metadata, and encrypted assertions.
 
 **Register Cloudflare Access.** It uses one URL as both its entity ID and its ACS URL, where `<team>` is your Zero Trust team name:
 
@@ -287,7 +287,7 @@ When you rotate your signing key, add each certificate in Cloudflare as a separa
 
 ## HubSpot
 
-Not verified against a live HubSpot portal. HubSpot single sign-on generally needs a paid subscription. The steps below use only what the IdP implements.
+Never run against a live HubSpot portal. HubSpot single sign-on generally needs a paid subscription. The steps below use only what the IdP implements.
 
 **Get HubSpot's values** under **Settings → Account Defaults → Security → Single sign-on (SSO) → Set up**, and copy both exactly, including any query string:
 

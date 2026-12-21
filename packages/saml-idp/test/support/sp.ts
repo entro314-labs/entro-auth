@@ -305,6 +305,10 @@ export async function strictSp(
 		encryptCert?: string;
 		wantMessageSigned?: boolean;
 		wantAssertionsSigned?: boolean;
+		/** Another identity provider than the test host's, and the service provider it issues to. */
+		metadataUrl?: string;
+		entityId?: string;
+		acsUrl?: string;
 	} = {},
 ) {
 	// A samlify SP app must install samlify's (process-global) schema validator itself; the IdP
@@ -317,7 +321,9 @@ export async function strictSp(
 		},
 	});
 	const metadata = await (
-		await auth.handler(new Request(`${AUTH_BASE}/saml2/idp/metadata`))
+		await auth.handler(
+			new Request(opts.metadataUrl ?? `${AUTH_BASE}/saml2/idp/metadata`),
+		)
 	).text();
 	// samlify decides whether to decrypt from the *IdP* entity's isAssertionEncrypted.
 	const idp = samlify.IdentityProvider({
@@ -325,7 +331,7 @@ export async function strictSp(
 		...(opts.encPrivateKey ? { isAssertionEncrypted: true } : {}),
 	});
 	const sp = samlify.ServiceProvider({
-		entityID: SP_ENTITY_ID,
+		entityID: opts.entityId ?? SP_ENTITY_ID,
 		wantAssertionsSigned: opts.wantAssertionsSigned ?? true,
 		wantMessageSigned: opts.wantMessageSigned ?? true,
 		authnRequestsSigned: false,
@@ -339,7 +345,7 @@ export async function strictSp(
 		assertionConsumerService: [
 			{
 				Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
-				Location: SP_ACS,
+				Location: opts.acsUrl ?? SP_ACS,
 			},
 		],
 		clockDrifts: [-60_000, 60_000],
