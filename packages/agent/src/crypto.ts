@@ -124,6 +124,8 @@ export interface SignHostKeyProofOptions {
 	 * host key's JWK thumbprint for `/host/rotate-key`.
 	 */
 	nonce: string;
+	/** The endpoint the proof is for (`htu`): it is refused on any other. */
+	htu: string;
 	/** Expiry in seconds; a server refuses more than 60. @default 60 */
 	expiresInSeconds?: number;
 }
@@ -142,6 +144,8 @@ export async function signHostKeyProof(
 	return new SignJWT({
 		host_public_key: opts.hostKeypair.publicKey,
 		nonce: opts.nonce,
+		htu: requestTarget(opts.htu),
+		htm: "POST",
 	})
 		.setProtectedHeader({ alg, typ: HOST_KEY_PROOF_TYP })
 		.setIssuer(
@@ -173,6 +177,25 @@ export interface SignHostJWTOptions {
 	hostName?: string;
 	/** Expiry in seconds. @default 60 */
 	expiresInSeconds?: number;
+	/**
+	 * The endpoint the JWT is for (`htu`), as an absolute URL; its query is
+	 * left out. A server requires it on key rotation and refuses a JWT bound to
+	 * another endpoint, so a JWT sent to one party cannot be replayed to
+	 * another.
+	 */
+	htu?: string;
+	/** The request's HTTP method (`htm`), sent with `htu`. */
+	htm?: string;
+	/** On a key rotation: the new key's JWK thumbprint. */
+	newKeyThumbprint?: string;
+	/** The JWT's `jti`. @default a random UUID */
+	jti?: string;
+}
+
+/** An absolute URL without query or fragment, for `htu`. */
+function requestTarget(url: string): string {
+	const parsed = new URL(url);
+	return `${parsed.origin}${parsed.pathname}`;
 }
 
 /**
@@ -200,6 +223,13 @@ export async function signHostJWT(opts: SignHostJWTOptions): Promise<string> {
 	if (opts.hostName) {
 		claims.host_name = opts.hostName;
 	}
+	if (opts.htu) {
+		claims.htu = requestTarget(opts.htu);
+		claims.htm = (opts.htm ?? "POST").toUpperCase();
+	}
+	if (opts.newKeyThumbprint) {
+		claims.new_key_thumbprint = opts.newKeyThumbprint;
+	}
 
 	return new SignJWT(claims)
 		.setProtectedHeader({ alg, typ: "host+jwt", ...(kid ? { kid } : {}) })
@@ -208,7 +238,7 @@ export async function signHostJWT(opts: SignHostJWTOptions): Promise<string> {
 		.setAudience(opts.audience)
 		.setIssuedAt()
 		.setExpirationTime(`${opts.expiresInSeconds ?? 60}s`)
-		.setJti(globalThis.crypto.randomUUID())
+		.setJti(opts.jti ?? globalThis.crypto.randomUUID())
 		.sign(key);
 }
 

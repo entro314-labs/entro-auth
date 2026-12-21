@@ -42,6 +42,7 @@ describe("host key proofs", () => {
 			hostKeypair,
 			audience: BASE,
 			nonce: "user-1",
+			htu: `${BASE}/api/auth/host/create`,
 		});
 		expect(decodeProtectedHeader(proof).typ).toBe(HOST_KEY_PROOF_TYP);
 		const claims = decodeJwt(proof);
@@ -58,7 +59,7 @@ describe("host key proofs", () => {
 		const p = await provider();
 		const storage = createMemoryStorage();
 		const client = createAgentAuthClient({ storage, fetch: p.fetchFn });
-		const proof = await client.createHostKeyProof({
+		const { proof } = await client.createHostKeyProof({
 			provider: BASE,
 			userId: p.user.id,
 		});

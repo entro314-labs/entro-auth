@@ -34,6 +34,12 @@ describe("host-key-proof", () => {
 		const log = vi.spyOn(console, "log").mockImplementation((line: string) => {
 			printed.push(line);
 		});
+		const told: string[] = [];
+		const warn = vi
+			.spyOn(console, "error")
+			.mockImplementation((line: string) => {
+				told.push(line);
+			});
 		try {
 			await buildCli().parseAsync([
 				"node",
@@ -51,8 +57,13 @@ describe("host-key-proof", () => {
 			const claims = segment(proof!, 1);
 			expect(claims.nonce).toBe("user-1");
 			expect(claims.aud).toBe(provider.issuer);
+			expect(claims.htu).toBe(`${provider.issuer}/host/create`);
+			// It says, before the proof, which server and user it is for.
+			expect(told.join("\n")).toContain("user-1");
+			expect(told.join("\n")).toContain(provider.issuer);
 		} finally {
 			log.mockRestore();
+			warn.mockRestore();
 			fs.rmSync(dir, { recursive: true, force: true });
 		}
 	});

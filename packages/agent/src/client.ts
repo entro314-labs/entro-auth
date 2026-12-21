@@ -286,10 +286,16 @@ export interface AgentAuthClient {
 	 * dashboard: the app sends it to `/host/create` as `proof`. It is valid
 	 * for 60 seconds and once. The host key is created when there is none.
 	 */
-	createHostKeyProof(opts: {
-		provider: string;
+	createHostKeyProof(opts: { provider: string; userId: string }): Promise<{
+		/** The proof, to send to `endpoint` as `proof`. */
+		proof: string;
+		/** The server it is valid for (its `aud`). */
+		issuer: string;
+		/** The one endpoint it is valid on (its `htu`). */
+		endpoint: string;
+		/** The user it is bound to (its `nonce`). */
 		userId: string;
-	}): Promise<string>;
+	}>;
 	/**
 	 * Claim an autonomous agent — §3.4.
 	 *
@@ -483,6 +489,8 @@ export function createAgentAuthClient(
 				const hostJWT = await signHostJWT({
 					hostKeypair: host.keypair,
 					audience: config.issuer,
+					htu: url.toString(),
+					htm: "GET",
 				});
 				headers.authorization = `Bearer ${hostJWT}`;
 			}
@@ -928,6 +936,8 @@ export function createAgentAuthClient(
 			const hostJWT = await signHostJWT({
 				hostKeypair: host.keypair,
 				audience: config.issuer,
+				htu: resolveEndpoint(config, "revoke", "/agent/revoke"),
+				htm: "POST",
 			});
 
 			const url = resolveEndpoint(config, "revoke", "/agent/revoke");
@@ -966,6 +976,8 @@ export function createAgentAuthClient(
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
+			htu: resolveEndpoint(config, "reactivate", "/agent/reactivate"),
+			htm: "POST",
 		});
 
 		const url = resolveEndpoint(config, "reactivate", "/agent/reactivate");
@@ -1043,6 +1055,8 @@ export function createAgentAuthClient(
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
+			htu: resolveEndpoint(config, "status", "/agent/status"),
+			htm: "GET",
 		});
 
 		const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
@@ -1271,16 +1285,30 @@ export function createAgentAuthClient(
 		const config = await requireConfig(conn.issuer);
 		const newKeypair = await generateKeypair({ algorithm: keyAlgorithm });
 
-		const token = await signJwt({ agentId });
+		const host = await requireHost();
 		const url = resolveEndpoint(config, "rotate_key", "/agent/rotate-key");
+		// The endpoint takes the agent's host JWT, bound to it and to the new key.
+		const hostJWT = await signHostJWT({
+			hostKeypair: host.keypair,
+			audience: config.issuer,
+			htu: url,
+			htm: "POST",
+			newKeyThumbprint: await calculateJwkThumbprint(
+				newKeypair.publicKey,
+				"sha256",
+			),
+		});
 
 		const res = await fetchFn(url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
-				authorization: `Bearer ${token.token}`,
+				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify({ public_key: newKeypair.publicKey }),
+			body: JSON.stringify({
+				agent_id: agentId,
+				public_key: newKeypair.publicKey,
+			}),
 		});
 
 		if (!res.ok) {
@@ -1307,13 +1335,22 @@ export function createAgentAuthClient(
 		const config = await requireConfig(issuer);
 		const host = await requireHost();
 		const newKeypair = await generateKeypair({ algorithm: keyAlgorithm });
+		const url = resolveEndpoint(config, "rotate_host_key", "/host/rotate-key");
 
+		// The JWT (current key) is bound to this endpoint and names the new key;
+		// the proof (new key) names that JWT. Neither works for anything else.
+		const jti = globalThis.crypto.randomUUID();
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
+			htu: url,
+			htm: "POST",
+			newKeyThumbprint: await calculateJwkThumbprint(
+				newKeypair.publicKey,
+				"sha256",
+			),
+			jti,
 		});
-
-		const url = resolveEndpoint(config, "rotate_host_key", "/host/rotate-key");
 
 		const res = await fetchFn(url, {
 			method: "POST",
@@ -1321,14 +1358,13 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			// The new key's id is its thumbprint: prove it is held here, bound to
-			// the key it replaces.
 			body: JSON.stringify({
 				public_key: newKeypair.publicKey,
 				proof: await signHostKeyProof({
 					hostKeypair: newKeypair,
 					audience: config.issuer,
-					nonce: await calculateJwkThumbprint(host.keypair.publicKey, "sha256"),
+					nonce: jti,
+					htu: url,
 				}),
 			}),
 		});
@@ -1367,6 +1403,7 @@ export function createAgentAuthClient(
 					hostKeypair: host.keypair,
 					audience: config.issuer,
 					nonce: opts.enrollmentToken,
+					htu: url,
 				}),
 				name: opts.name ?? hostName,
 			}),
@@ -1386,14 +1423,17 @@ export function createAgentAuthClient(
 	async function createHostKeyProof(opts: {
 		provider: string;
 		userId: string;
-	}): Promise<string> {
+	}) {
 		const config = await resolveConfig(opts.provider);
 		const host = await resolveHost();
-		return signHostKeyProof({
+		const endpoint = `${config.issuer.replace(/\/+$/, "")}/host/create`;
+		const proof = await signHostKeyProof({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
 			nonce: opts.userId,
+			htu: endpoint,
 		});
+		return { proof, issuer: config.issuer, endpoint, userId: opts.userId };
 	}
 
 	// ─── Claim Autonomous Agent ─────────────────────────────────
@@ -1417,6 +1457,8 @@ export function createAgentAuthClient(
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
+			htu: resolveEndpoint(config, "claim", "/agent/claim"),
+			htm: "POST",
 			hostName: hostName,
 		});
 
@@ -1590,6 +1632,8 @@ export function createAgentAuthClient(
 			const hostJWT = await signHostJWT({
 				hostKeypair: host.keypair,
 				audience: config.issuer,
+				htu: registerUrl,
+				htm: "POST",
 				agentPublicKey: agentKeypair.publicKey,
 				hostName: hostName,
 			});
@@ -1836,6 +1880,8 @@ export function createAgentAuthClient(
 				const hostJWT = await signHostJWT({
 					hostKeypair: host.keypair,
 					audience: config.issuer,
+					htu: resolveEndpoint(config, "status", "/agent/status"),
+					htm: "GET",
 				});
 
 				const url = new URL(resolveEndpoint(config, "status", "/agent/status"));

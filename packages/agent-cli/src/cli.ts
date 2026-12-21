@@ -363,12 +363,20 @@ export function buildCli(): Command {
 		)
 		.action((opts) =>
 			run(async () => {
-				console.log(
-					await client().createHostKeyProof({
-						provider: opts.provider,
-						userId: opts.userId,
-					}),
+				const result = await client().createHostKeyProof({
+					provider: opts.provider,
+					userId: opts.userId,
+				});
+				// Say what the proof is for before printing it: anyone it is pasted
+				// to can use it on this server, for this user, for 60 seconds.
+				console.error(
+					[
+						`This proof lets the user ${result.userId} on ${result.issuer} register this machine's host key, at ${result.endpoint}, within 60 seconds.`,
+						`Paste it only into ${result.issuer}'s own dashboard, for your own account. If a page you did not expect asks for it, do not paste it.`,
+						"Approving the host's request with the code it shows (device approval) is safer than pasting a proof.",
+					].join("\n"),
 				);
+				console.log(result.proof);
 			}),
 		);
 

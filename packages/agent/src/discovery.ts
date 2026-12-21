@@ -4,6 +4,41 @@ import { AgentAuthSDKError } from "./types";
 const WELL_KNOWN_PATH = "/.well-known/agent-configuration";
 
 /**
+ * Refuses a provider configuration whose issuer or endpoints are on another
+ * origin than `origin` (the origin it was fetched from, or for a directory
+ * entry its issuer's). The SDK signs host JWTs for the issuer and sends them
+ * to these endpoints, so a document served by one party must not name
+ * another party's server.
+ *
+ * @internal
+ */
+export function assertProviderOrigin(
+	config: ProviderConfig,
+	origin: string,
+): void {
+	const originOf = (url: string) => {
+		try {
+			return new URL(url).origin;
+		} catch {
+			return null;
+		}
+	};
+	const offending = [
+		["issuer", config.issuer],
+		...Object.entries(config.endpoints ?? {}),
+		...(config.default_location
+			? [["default_location", config.default_location]]
+			: []),
+	].find(([, url]) => typeof url !== "string" || originOf(url) !== origin);
+	if (offending) {
+		throw new AgentAuthSDKError(
+			"untrusted_discovery",
+			`The provider configuration's ${offending[0]} (${String(offending[1])}) is not on ${origin}, where it was found. A provider's issuer and endpoints must be on its own origin.`,
+		);
+	}
+}
+
+/**
  * Fetch the discovery document from a service URL — §6.1.
  *
  * Tries, in order:
@@ -43,9 +78,17 @@ export async function discoverProvider(
 				if (!config.version || !config.issuer || !config.endpoints) {
 					continue;
 				}
+				assertProviderOrigin(config, new URL(discoveryUrl).origin);
 				return config;
 			}
 		} catch (err) {
+			// A document that names another origin is refused, not skipped.
+			if (
+				err instanceof AgentAuthSDKError &&
+				err.code === "untrusted_discovery"
+			) {
+				throw err;
+			}
 			lastError = err instanceof Error ? err : new Error(String(err));
 		}
 	}
@@ -116,7 +159,16 @@ export async function searchDirectoryFull(
 			approval_methods: p.approval_methods ?? [],
 			endpoints: p.endpoints!,
 			jwks_uri: p.jwks_uri,
-		}));
+		}))
+		.filter((config) => {
+			// An entry whose endpoints are not on its issuer's origin is left out.
+			try {
+				assertProviderOrigin(config, new URL(config.issuer).origin);
+				return true;
+			} catch {
+				return false;
+			}
+		});
 }
 
 function extractHostname(input: string): string | null {
