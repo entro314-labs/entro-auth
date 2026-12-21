@@ -64,6 +64,9 @@
       "path": "./packages/scim/tsconfig.json"
     },
     {
+      "path": "./packages/scim-provisioning/tsconfig.json"
+    },
+    {
       "path": "./packages/dbsc/tsconfig.json"
     },
     {

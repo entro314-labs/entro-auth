@@ -276,6 +276,7 @@ Each package is on npm under the name shown, and all of them are released togeth
 | [`@entro-auth/sso`](packages/sso) | SAML and OIDC single sign-on, provisioning and domain verification |
 | [`@entro-auth/saml-idp`](packages/saml-idp) | SAML 2.0 identity provider: sign your users in to other applications |
 | [`@entro-auth/scim`](packages/scim) | SCIM 2.0 provisioning of users and groups from an organization's directory |
+| [`@entro-auth/scim-provisioning`](packages/scim-provisioning) | Outbound provisioning: create, update and deactivate your users in other applications over SCIM 2.0, Google Workspace, Entra ID and webhooks |
 | [`@entro-auth/opsisid`](packages/opsisid) | Sign in with an EU eID and verify identities through OpsisID |
 | **Agents** | |
 | [`@entro-auth/agent-auth`](packages/agent-auth) | Agent Auth Protocol server: agent identity, capabilities and approvals |

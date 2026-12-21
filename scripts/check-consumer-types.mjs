@@ -128,6 +128,10 @@ const plugins = {
 		call: "samlIdp({} as Parameters<typeof samlIdp>[0])",
 	},
 	scim: { name: "scim", call: "scim({} as Parameters<typeof scim>[0])" },
+	"scim-provisioning": {
+		name: "scimProvisioning",
+		call: "scimProvisioning({} as Parameters<typeof scimProvisioning>[0])",
+	},
 	sso: { name: "sso", call: "sso()" },
 };
 

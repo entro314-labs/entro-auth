@@ -1,0 +1,74 @@
+{
+  "name": "@entro-auth/scim-provisioning",
+  "version": "2.1.0",
+  "description": "Outbound user provisioning for Entro Auth: create, update and deactivate users in other applications over SCIM 2.0, Google Workspace, Microsoft Entra ID and signed webhooks.",
+  "keywords": [
+    "auth",
+    "entra-id",
+    "entro-auth",
+    "google-workspace",
+    "provisioning",
+    "scim",
+    "typescript",
+    "webhooks"
+  ],
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/scim-provisioning"
+  },
+  "files": [
+    "dist",
+    "NOTICE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/scim": "workspace:*",
+    "entro-auth": "workspace:*",
+    "fast-check": "^5.0.1",
+    "tsdown": "catalog:"
+  },
+  "peerDependencies": {
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24.7.0"
+  }
+}

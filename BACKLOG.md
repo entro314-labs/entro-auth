@@ -2,6 +2,35 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Outbound provisioning package (taken 2026-12-21)
+
+`packages/scim-provisioning` is `better-auth-scim-provisioning` 1.8.4 (mmcintosh, MIT, `4da2f6e`), with its names renamed by `scripts/entro-rename.mjs`. Its notice is in the package's `NOTICE.md`. It creates, updates and deactivates users (and groups) at other applications over SCIM 2.0, Google Workspace, Microsoft Entra ID and signed webhooks, from database hooks, with its own job table, retries and a reconcile endpoint.
+
+Left out: the CLI (`src/cli.ts`, `src/doctor.ts`, `checkScimTarget`, the `check` binary), the examples, the live tests that need real credentials (`test/live/`, 7 files), the database adapter matrix (`test/adapters/`, Docker, Prisma, MongoDB, MySQL, PostgreSQL, D1 through Miniflare), the Workers example test, the runtime smoke script, the packed-types host (`test/types/`), and the tests that need `esbuild`, `miniflare` or `child_process`: `doctor.test.ts`, `regressions/check-auth-file.test.ts`, `regressions/check-https-only.test.ts`, `regressions/token-across-requests.test.ts`, and the CLI cases inside `property.test.ts` (`parseAuthFile`, 2), `contract-1.0.test.ts` (1), `regressions/small-review-items.test.ts` (1), `regressions/review-2.test.ts` (1) and `regressions/review-3-small.test.ts` (F9, 1). `regressions/secrets-in-errors.test.ts` keeps its client half; the `check` half was dropped.
+
+What changed on the way in:
+
+- Response bodies from targets (SCIM, Google, Graph, webhook receivers, token endpoints) are read through `readLimited` (`src/http.ts`), capped at 1 MiB, or 16 MiB for a GET with a query (a page of up to 1,000 SCIM or 500 Google users, a group's members, which can pass 1 MiB). A success answer over the cap fails the request as retryable with backoff, like a wrong URL (a create may have happened, so its pending link stays); an error answer over the cap keeps its status's handling without its text.
+- Text from a target (a SCIM `detail`, a `Location`, Google's and Graph's messages, a webhook receiver's answer, a token endpoint's error code) goes through `targetText`: control characters and line and paragraph separators are removed before the length limit. The outbox applies it again to what it logs, stores as `lastError` and passes to `onFailure`.
+- The `onFailure` timeout timer of a failed delivery is cleared once the hook answers, as the credentials-expiry alerts already did.
+- Stored targets' credentials are encrypted with `deriveEncryptionKey(secretConfig, "scim-provisioning:target-credentials")` (`sealKey` in `src/registry.ts`), not with the secret configuration itself. Versions are kept, so the re-seal after a `secrets` rotation still works.
+- Adoption is off by default for every target type (the source had it on for SCIM targets). A create that meets an account made elsewhere fails with "… isn't known to be ours; set adopt: true on the target to take over such accounts". Tests that relied on the old default set `adopt: true`, and three message assertions name the option instead of the old per-type default. With `adopt` off, an app that doesn't keep `externalId` and whose create reply was lost now refuses the account found by userName ("a create's reply was lost … resolve it at the app"), where it used to take it over; the source's docs already describe that refusal for the case where it can't tell, and a test pins it.
+- `mapUser` may be async and receives `{ context }` (the `AuthContext`; deliveries run in the background, so there is no request). `@entro-auth/saml-idp` exports `persistentNameId` and `identifierSecret` (which now accepts `{ context }`), so `mapUser` can send the persistent NameID a SAML sign-in carries. Neither package depends on the other.
+- No classes: `ScimError`, `GraphError` and `WebhookSignatureError` are `Error`s made by factories with a symbol brand, checked with `isScimError`, `isGraphError` and `isWebhookSignatureError`. Tests that used `toBeInstanceOf` use the guards. `typeof fetch` became `FetchLike` (Bun's `fetch` type has `preconnect`, which a plain function lacks).
+- The test host keeps the source's own (plain framework, node:sqlite, `getMigrations`) with a trusted client address header added and the adapter-matrix hooks removed. No assertion needed changing for a framework difference.
+
+Open:
+
+- The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
+- The tests are not typechecked (`tsconfig.json` includes `src` only); some use `any`.
+- The plugin defines no error codes (`defineErrorCodes`): its endpoints raise `APIError`s with messages only. They need declared codes, `SCIM_PROVISIONING_ERROR_CODES`, and the i18n packs.
+- No docs pages under `docs/content/docs/`; the package README is short. The SAML identity provider's docs don't mention `persistentNameId` and `identifierSecret` yet.
+- A group's members are read in one answer (SCIM `attributes=members`): a group whose member list passes 16 MiB fails its delivery (retried) instead of being read.
+- Its job table, leases and retries duplicate what the framework's `outbox` plugin does. Decide whether to move delivery onto it.
+- Stored targets: host names are resolved and refused when private (through `process.getBuiltinModule("node:dns")`), but a name that resolves differently a moment later (DNS rebinding) is not ruled out, and where the runtime cannot resolve names (Workers) only the URL is checked. `registry.fetch` with an egress proxy is the answer for both.
+- Comments and code still speak of the source's own versions (links "written before 1.0", "a caller from 0.3") and keep their compatibility paths, though no such data exists here.
+- Group takeover is not gated by `adopt` (a group without our `externalId` is taken only when everyone in it is someone we would put there, as in the source).
+
 ## SAML identity provider package (taken 2026-12-21)
 
 `packages/saml-idp` is `better-auth-saml-idp` 1.8.1 (mmcintosh, MIT, `6da2a9c`), with its imports renamed by `scripts/entro-rename.mjs`. Its notice is in the package's `NOTICE.md`. The design is in `.nope/specs/identity-provider-expansion.md`.
@@ -31,7 +60,7 @@ Open:
   - `verify-if-signed` stays the default for a service provider with certificates. Requiring signatures by default would lock out the many service providers that publish a signing certificate for logout and send unsigned AuthnRequests. A provider whose metadata declares `AuthnRequestsSigned="true"` is already set to `require` by `serviceProviderFromMetadata`, and logout messages already need a signature. A provider configured with `metadata.url` and no policy of its own gets `require` as well once its fetched metadata declares it (`saml/sp-metadata-refresh.ts`).
   - The cleanup still deletes every expired row of the core `verification` table. Expired values are treated as absent by every flow, so nothing is lost, and limiting the delete to this plugin's identifiers cannot work when `verification.storeIdentifier` hashes them.
 - Assertion-for-token exchange overlaps the OAuth provider's ID-JAG grant: decide whether it stays.
-- Outbound provisioning to the service providers (the same author's `better-auth-scim-provisioning`, MIT) is the next package.
+- Outbound provisioning to the service providers: see "Outbound provisioning package (taken 2026-12-21)" above.
 
 ## SCIM package (taken 2026-12-21)
 
