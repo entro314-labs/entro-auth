@@ -206,12 +206,14 @@ The directory fetches `https://your-app.example/.well-known/agent-configuration`
 * the document's `issuer` is on the origin you submitted (the plugin's default issuer, your `baseURL` with `/api/auth`, qualifies)
 * every endpoint, and `jwks_uri` if you set one, is an https URL on that host or one of its subdomains
 * the JWK Set at `jwks_uri`, if any, holds public keys only
-* `provider_name` is a name, not a URL or a domain name such as `example.com`, and no word in it mixes scripts
+* `provider_name` is a name: letters, digits, spaces and `& - ' ’ + ! , ( ) /`, with a full stop only at the end of a word (it is dropped, so "Acme Inc." is listed as "Acme Inc"); no word mixes scripts other than Latin with Han, kana or Hangul; and the words do not read as an address ("stripe com")
 * the document names at least one algorithm and one mode
 
 The directory sends no redirects onward, reads at most 256 KiB, and refuses IP addresses, internal names and public suffixes such as `github.io`. A listing proves that your origin serves the document; it does not vouch for your name or description, which agents see as your own words.
 
 Listings are re-checked every few hours; a listing that fails a check leaves search until it passes again, and one that fails for seven days is removed. To be removed sooner, serve the document with the `X-Robots-Tag: noindex` response header. There is no delete request.
+
+A listing keeps the `issuer` it was verified with. A document that names another issuer takes the listing out of search, and after seven days it is removed; for 90 days after a removal, the host can only be listed again with the issuer it had. When a listing's keys or connection details change, including when a removed listing comes back, the directory records when, and agents and the directory's pages show it.
 
 ## OpenAPI Adapter
 
