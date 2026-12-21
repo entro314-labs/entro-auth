@@ -96,7 +96,7 @@ describe("key rotation through the SDK", () => {
 			provider: BASE,
 			mode: "autonomous",
 		});
-		return { client, storage, agentId, fetchFn };
+		return { t, client, storage, agentId, fetchFn };
 	}
 
 	it("rotates the host key of a host with an agent, and keeps using it", async () => {
@@ -142,6 +142,56 @@ describe("key rotation through the SDK", () => {
 			agentId,
 		);
 		expect((await session(before!.agentKeypair)).status).toBe(401);
+	});
+});
+
+describe("listing capabilities when the server refuses the JWT", () => {
+	it("throws the server's error for an agent, and falls back to the anonymous list for a host the server does not know", async () => {
+		const t = await getTestInstance({
+			plugins: [
+				agentAuth({
+					capabilities: [{ name: "read_data", description: "Read data" }],
+					allowDynamicHostRegistration: true,
+					modes: ["delegated", "autonomous"],
+					resolveAutonomousUser: async ({ hostId }) => ({
+						id: `auto-${hostId}`,
+						name: "auto",
+						email: `auto-${hostId}@example.com`,
+						emailVerified: false,
+						image: null,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					}),
+				}),
+			],
+		});
+		const fetchFn: FetchFn = async (input, init) =>
+			t.auth.handler(
+				input instanceof Request ? input : new Request(String(input), init),
+			);
+		const client = createAgentAuthClient({
+			storage: createMemoryStorage(),
+			fetch: fetchFn,
+			approvalTimeoutMs: 1_000,
+		});
+		// A host this server has never seen: its JWT is refused, the list is not.
+		const listed = await client.listCapabilities({ provider: BASE });
+		expect(listed.capabilities.map((c) => c.name)).toEqual(["read_data"]);
+
+		const { agentId } = await client.connectAgent({
+			provider: BASE,
+			mode: "autonomous",
+		});
+		await (
+			await t.auth.$context
+		).adapter.update({
+			model: "agent",
+			where: [{ field: "id", value: agentId }],
+			update: { status: "revoked" },
+		});
+		await expect(
+			client.listCapabilities({ provider: BASE, agentId }),
+		).rejects.toMatchObject({ status: 403 });
 	});
 });
 

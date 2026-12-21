@@ -132,11 +132,6 @@ export function createAgentAuthBeforeHook(
 	matcher: (context: { path?: string; headers?: Headers }) => boolean;
 	handler: AuthMiddleware;
 } {
-	const OPTIONAL_AUTH_PATHS = new Set([
-		"/capability/list",
-		"/capability/describe",
-	]);
-
 	// Paths owned by this plugin. The before-hook is registered globally on the
 	// auth instance, so it MUST scope itself to agent-auth's own endpoints —
 	// otherwise it hijacks any request carrying a Bearer JWT, including tokens
@@ -162,7 +157,6 @@ export function createAgentAuthBeforeHook(
 		},
 		handler: createAuthMiddleware(async (ctx) => {
 			const challenge = agentAuthChallenge(ctx.context.baseURL);
-			const isOptionalAuth = OPTIONAL_AUTH_PATHS.has(ctx.path ?? "");
 			try {
 				const db = getAgentAuthAdapter(
 					ctx.context.adapter as FullAdapter,
@@ -628,9 +622,10 @@ export function createAgentAuthBeforeHook(
 
 				return { context: ctx };
 			} catch (e) {
-				if (isOptionalAuth) {
-					return { context: ctx };
-				}
+				// This hook runs only when a JWT is sent. On the routes that also
+				// answer without one (the capability list and description), a JWT
+				// that does not verify is refused like anywhere else, so a client
+				// never takes the anonymous answer for its own.
 				if (
 					isAPIError(e) &&
 					(e.statusCode === 401 || e.status === "UNAUTHORIZED")

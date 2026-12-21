@@ -377,6 +377,36 @@ describe("an agent JWT from @entro-auth/agent 2.2.0 (no htu)", () => {
 	});
 });
 
+describe("the capability list and description", () => {
+	it("refuse a JWT that is present but does not verify, and answer anonymously without one", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const legacy = await legacyAgentJwt(agent, agentId);
+		const bound = await sign(
+			agent,
+			"agent+jwt",
+			await binding(`${API}/capability/list`, "GET"),
+			{ sub: agentId },
+		);
+		const forged = `${bound.slice(0, bound.lastIndexOf(".") + 1)}AAAA`;
+		for (const path of [
+			"/capability/list",
+			"/capability/describe?name=read_data",
+		]) {
+			for (const jwt of [legacy, forged]) {
+				const res = await s.get(path, jwt);
+				expect(res.status, path).toBe(401);
+				expect(res.headers.get("www-authenticate")).toMatch(/^AgentAuth /);
+			}
+			const anonymous = await s.client.api(path, { method: "GET" });
+			expect(anonymous.status, path).toBe(200);
+		}
+		// A JWT bound to the request is accepted.
+		expect((await s.get("/capability/list", bound)).status).toBe(200);
+	});
+});
+
 describe("a JWT made for one request body or query", () => {
 	it("cannot claim another agent, and the request it was made for still works", async () => {
 		const s = await setup();
