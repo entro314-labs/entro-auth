@@ -60,7 +60,7 @@
   },
   "dependencies": {
     "jose": "^6.3.1",
-    "tldts": "^7.6.9"
+    "tldts": "^7.6.10"
   },
   "devDependencies": {
     "@entro-auth/call": "workspace:*",
