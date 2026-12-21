@@ -3,8 +3,10 @@ import {
 	runWithRequestState,
 	runWithTransaction,
 } from "@entro-auth/core/context";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
 import { describe, expect, it } from "vitest";
 import { getTestInstance } from "../test-utils/test-instance";
+import { getWithHooks } from "./with-hooks";
 
 /** A plugin whose user update after hook throws for the named user. */
 function failingFor(userId: () => string) {
@@ -167,5 +169,137 @@ describe("independent after hooks", () => {
 		await context.internalAdapter.updateUser(b, { name: "B" });
 
 		expect(plain).toEqual([b]);
+	});
+
+	it("logs its own failure when it has no onError, and the caller never sees it", async () => {
+		const logged: unknown[][] = [];
+		const seen: string[] = [];
+		const instance = await getTestInstance(
+			{
+				plugins: [noting("independent", seen, true, true)],
+				logger: {
+					level: "error",
+					log: (level, message, ...args) => {
+						if (level === "error") logged.push([message, ...args]);
+					},
+				},
+			},
+			{ disableTestUser: true },
+		);
+		const context = await instance.auth.$context;
+		const { user } = await instance.auth.api.signUpEmail({
+			body: {
+				email: "logged@example.com",
+				password: "a-password-123",
+				name: "L",
+			},
+		});
+
+		await expect(
+			context.internalAdapter.updateUser(user.id, { name: "L2" }),
+		).resolves.toMatchObject({ name: "L2" });
+
+		expect(
+			logged.some((entry) =>
+				entry.map(String).join(" ").includes("independent failed"),
+			),
+		).toBe(true);
+	});
+
+	it("logs an onError that throws, and the caller never sees it", async () => {
+		const logged: unknown[][] = [];
+		const seen: string[] = [];
+		const instance = await getTestInstance(
+			{
+				plugins: [
+					noting(
+						"independent",
+						seen,
+						{
+							onError: () => {
+								throw new Error("the handler failed too");
+							},
+						},
+						true,
+					),
+				],
+				logger: {
+					level: "error",
+					log: (level, message, ...args) => {
+						if (level === "error") logged.push([message, ...args]);
+					},
+				},
+			},
+			{ disableTestUser: true },
+		);
+		const context = await instance.auth.$context;
+		const { user } = await instance.auth.api.signUpEmail({
+			body: {
+				email: "handler@example.com",
+				password: "a-password-123",
+				name: "H",
+			},
+		});
+
+		await expect(
+			context.internalAdapter.updateUser(user.id, { name: "H2" }),
+		).resolves.toMatchObject({ name: "H2" });
+
+		expect(
+			logged.some((entry) =>
+				entry.map(String).join(" ").includes("the handler failed too"),
+			),
+		).toBe(true);
+	});
+
+	it("logs through the configured logger when the runner was made without one", async () => {
+		const logged: unknown[][] = [];
+		const options = {
+			logger: {
+				level: "error" as const,
+				log: (_level: string, message: string, ...args: unknown[]) => {
+					logged.push([message, ...args]);
+				},
+			},
+		};
+		const runner = getWithHooks(memoryAdapter({ user: [] })(options), {
+			options,
+			hooks: [
+				{
+					source: "plugin:independent",
+					hooks: {
+						user: {
+							create: {
+								after: async () => {
+									throw new Error("independent failed without a logger");
+								},
+								independentAfter: true,
+							},
+						},
+					},
+				},
+			],
+		});
+
+		await runner.createWithHooks(
+			{
+				id: "u1",
+				email: "nolog@example.com",
+				name: "N",
+				emailVerified: false,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+			"user",
+		);
+
+		expect(
+			logged.some((entry) =>
+				entry
+					.map(String)
+					.join(" ")
+					.includes("independent failed without a logger"),
+			),
+		).toBe(true);
 	});
 });

@@ -113,4 +113,126 @@ describe("an update's after hook is told what was written", () => {
 			value: user.id,
 		});
 	});
+
+	it("hands each hook a copy of its own, nested values and conditions included", async () => {
+		const seen: { data: Record<string, unknown>; where: unknown }[] = [];
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					{
+						id: "mutating-hook",
+						init: () => ({
+							options: {
+								databaseHooks: {
+									user: {
+										update: {
+											after: async (_user, _context, written) => {
+												const profile = written.data.profile as {
+													city: string;
+												};
+												profile.city = "changed";
+												(written.data.updatedAt as Date).setFullYear(1999);
+												written.where.push({
+													field: "id",
+													value: "someone-else",
+												});
+											},
+										},
+									},
+								},
+							},
+						}),
+					},
+					{
+						id: "reading-hook",
+						init: () => ({
+							options: {
+								databaseHooks: {
+									user: {
+										update: {
+											after: async (_user, _context, written) => {
+												seen.push({
+													data: structuredClone(written.data),
+													where: structuredClone(written.where),
+												});
+											},
+										},
+									},
+								},
+							},
+						}),
+					},
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const context = await auth.$context;
+		const { user } = await auth.api.signUpEmail({
+			body: {
+				email: "copies@example.com",
+				password: "a-password-123",
+				name: "C",
+			},
+		});
+		const updatedAt = new Date("2026-12-22T10:00:00.000Z");
+		const profile = { city: "Athens" };
+		const asked = { name: "Copied", profile, updatedAt };
+
+		await context.internalAdapter.updateUser(user.id, asked);
+
+		expect(seen).toEqual([
+			{
+				data: expect.objectContaining({
+					profile: { city: "Athens" },
+					updatedAt: new Date("2026-12-22T10:00:00.000Z"),
+				}),
+				where: [{ field: "id", value: user.id }],
+			},
+		]);
+		// What the caller holds is untouched too.
+		expect(profile).toEqual({ city: "Athens" });
+		expect(updatedAt.toISOString()).toBe("2026-12-22T10:00:00.000Z");
+	});
+
+	it("hands the hooks every condition of a guarded write", async () => {
+		const where: unknown[] = [];
+		const { auth } = await getTestInstance(
+			{
+				databaseHooks: {
+					user: {
+						update: {
+							after: async (_user, _context, written) => {
+								where.push(written.where);
+							},
+						},
+					},
+				},
+			},
+			{ disableTestUser: true },
+		);
+		const context = await auth.$context;
+		const { user } = await auth.api.signUpEmail({
+			body: {
+				email: "guarded@example.com",
+				password: "a-password-123",
+				name: "G",
+			},
+		});
+
+		await context.internalAdapter.updateUser(
+			user.id,
+			{ name: "Guarded" },
+			{
+				where: [{ field: "name", value: "G" }],
+				missed: () => new Error("the row moved on"),
+			},
+		);
+
+		expect(where).toEqual([
+			[
+				{ field: "id", value: user.id },
+				{ field: "name", value: "G" },
+			],
+		]);
+	});
 });

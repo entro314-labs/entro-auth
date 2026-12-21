@@ -6,6 +6,7 @@ import {
 } from "@entro-auth/core/context";
 import type { BaseModelNames } from "@entro-auth/core/db";
 import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
+import { createLogger } from "@entro-auth/core/env";
 import {
 	ATTR_CONTEXT,
 	ATTR_DB_COLLECTION_NAME,
@@ -30,6 +31,21 @@ export function getWithHooks(
 ) {
 	const withSpan = createWithSpan(ctx.options);
 	const hooksEntries = ctx.hooks;
+	// A runner made without one (the SSO plugin's own) logs as the options say.
+	const logger = ctx.logger ?? createLogger(ctx.options.logger);
+
+	/**
+	 * A copy no other hook and no caller shares: nested objects, dates and
+	 * arrays included. Values `structuredClone` cannot copy (a function in a
+	 * field) leave a copy of the top level only.
+	 */
+	function ownCopy<T extends object>(value: T): T {
+		try {
+			return structuredClone(value);
+		} catch {
+			return Array.isArray(value) ? (value.slice() as T) : { ...value };
+		}
+	}
 
 	/**
 	 * The `after` hooks of one write, queued in order. Outside a transaction
@@ -60,13 +76,9 @@ export function getWithHooks(
 							} catch (error) {
 								try {
 									if (onError) await onError(error);
-									else
-										ctx.logger?.error(
-											"An independent after hook failed",
-											error,
-										);
+									else logger.error("An independent after hook failed", error);
 								} catch (handlerError) {
-									ctx.logger?.error(
+									logger.error(
 										"The error handler of an independent after hook failed",
 										handlerError,
 									);
@@ -260,8 +272,8 @@ export function getWithHooks(
 								// @ts-expect-error context type mismatch
 								toRun(updated as any, context, {
 									// Each hook gets its own copy of what was written.
-									data: { ...actualData },
-									where,
+									data: ownCopy(actualData),
+									where: ownCopy(where),
 								}),
 						);
 					},
@@ -346,8 +358,8 @@ export function getWithHooks(
 							() =>
 								// @ts-expect-error context type mismatch
 								toRun(updated as any, context, {
-									data: { ...actualData },
-									where,
+									data: ownCopy(actualData),
+									where: ownCopy(where),
 								}),
 						);
 					},

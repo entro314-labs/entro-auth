@@ -1412,7 +1412,8 @@ export const createInternalAdapter = (
 					...data,
 					...(data.email ? { email: data.email.toLowerCase() } : {}),
 				},
-				[byId],
+				// The conditions the write uses, guard included, as hooks see them.
+				guard ? [byId, ...guard.where] : [byId],
 				"user",
 				guard
 					? {
