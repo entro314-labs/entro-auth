@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/dbsc",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Device Bound Session Credentials (DBSC) plugin for Entro Auth",
   "keywords": [
     "auth",

@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/passkey",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Passkey plugin for Entro Auth",
   "keywords": [
     "auth",

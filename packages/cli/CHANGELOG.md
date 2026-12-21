@@ -1,5 +1,16 @@
 # auth
 
+## 2.2.0
+
+### Patch Changes
+
+- 00a7326: `mcp` sets up the documentation MCP server at `https://mcp.entroauth.com/mcp` and `login` signs in against `https://demo.entroauth.com` by default. The former hosts, `mcp.auth.entro314.com` and `demo.auth.entro314.com`, keep working, so an MCP client set up by an earlier version and a stored login need no change.
+- Updated dependencies [5f94ece]
+- Updated dependencies [00a7326]
+  - entro-auth@2.2.0
+  - @entro-auth/core@2.2.0
+  - @entro-auth/drizzle-adapter@2.2.0
+
 ## 2.1.0
 
 ### Patch Changes

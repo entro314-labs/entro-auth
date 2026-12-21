@@ -2,6 +2,48 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 2.2.0
+
+### Minor Changes
+
+- 35deee5: New package that connects an app keeping Entro Auth embedded to Entro Auth Infrastructure, the hosted add-on now in invite-only preview. With the `dash()` plugin, sign-ups, sign-ins, failed sign-ins, sign-outs, account changes, password resets, revoked sessions and organization membership are recorded as audit events after each response, never delaying or failing a request; `getAuditLogs` reads them back. `dash()` also serves a signed endpoint through which the dashboard lists users, bans them or lifts their bans, ends their sessions and deletes them; a command runs only with the service's Ed25519 signature for this app's own address and id, and `commands: false` turns it off. The `sentinel()` plugin asks the service before an e-mail/password, e-mail code or magic link sign-up or sign-in, and for a social, generic OAuth or ID-token sign-in once the provider has named the address, and refuses the ones it blocks (a refused provider callback lands on the app's error page with `error=SENTINEL_BLOCKED`), letting requests through when the service cannot answer unless `failOpen` is false. `sendEmail`, `sendSMS` and the `infraEmail()` callbacks send the service's own templates for verification, sign-in codes, password resets, magic links and invitations. Keys are made in the dashboard under "Connected apps".
+
+  Packages: `infra`
+
+- aa4a8c4: New package that makes the server a SAML 2.0 identity provider. With the `samlIdp()` plugin, your users sign in to Microsoft 365, Google Workspace, Okta, Salesforce, AWS and other SAML service providers with their Entro Auth session, started from the application or from your own launcher. Responses and assertions are signed and can be encrypted per service provider; incoming requests are checked against the SAML schemas and for replay and signature wrapping; Single Logout works in both directions. Service providers are set in code or managed at runtime through an API, and each organization can have its own identity provider with its own signing keys. On Cloudflare Workers it needs the `nodejs_compat` flag.
+
+  Packages: `saml-idp`
+
+- f3e86d3: `persistentNameId` and `identifierSecret` are exported, so an application can compute the persistent NameID a service provider receives in SAML assertions and send the same value elsewhere, such as the `userName` or `externalId` it provisions to that service provider. `identifierSecret` accepts `{ context }` with the auth context as well as an endpoint context.
+
+  Packages: `saml-idp`
+
+- a19f0be: New package for SCIM 2.0 provisioning. With the `scim()` plugin, an organization's directory (Okta, Microsoft Entra ID, Google Workspace and others) creates, updates, deactivates and removes its users and groups in your app over `/scim/v2`. A connection authenticates with a bearer credential, either one you configure or one the plugin issues and rotates per organization, and sees only the resources it provisioned. Groups carry directory-owned membership, which you can map to application roles.
+
+  Packages: `scim`
+
+- ab674d4: New package that keeps your users' accounts in step at the applications they use. With the `scimProvisioning()` plugin, a user created, changed, banned, removed from an organization or deleted is created, updated or deactivated at each target over SCIM 2.0, Google Workspace, Microsoft Entra ID or signed webhooks, through a database queue with retries, rate limits and a scheduled run. Organizations, teams and roles can be sent as groups, organizations can connect their own targets at runtime with encrypted credentials, and status, drift, audit history and decommissioning are available through the API. An account or group that already exists at an application and was not created by this server, including one that already carries the user's `externalId` (at Entra ID, their immutableId), is taken over only when the target sets `adopt: true`, and is then never deleted by the plugin. `mapUser` may be async and receives the auth context.
+
+  Packages: `scim-provisioning`
+
+### Patch Changes
+
+- 00a7326: Links in error messages, the error page, type documentation and the package READMEs go to `https://entroauth.com`, the site's new address. Links to `https://auth.entro314.com` from earlier versions redirect to the same page.
+
+  Packages: `agent`, `agent-auth`, `api-key`, `ciba`, `cimd`, `core`, `dbsc`, `drizzle-adapter`, `entro-auth`, `expo`, `i18n`, `iris`, `kysely-adapter`, `mcp`, `oauth-provider`, `passkey`, `sso`, `test-utils`
+
+- @entro-auth/fetch@2.2.0
+
+  Packages: `call`, `expo`
+
+- 00a7326: `mcp` sets up the documentation MCP server at `https://mcp.entroauth.com/mcp` and `login` signs in against `https://demo.entroauth.com` by default. The former hosts, `mcp.auth.entro314.com` and `demo.auth.entro314.com`, keep working, so an MCP client set up by an earlier version and a stored login need no change.
+
+  Packages: `cli`
+
+- 5f94ece: Under TypeScript 7.1, an app that exports an auth client created in another workspace package stops with TS2883 (`The inferred type of 'authClient' cannot be named without a reference to 'ReactAuthClient'`) unless the app lists `entro-auth` among its own dependencies. TypeScript 7.1 now refuses what earlier versions wrote out as an import the app could not resolve. The TypeScript page of the docs describes the setup, and nothing changes for apps that already depend on `entro-auth` directly.
+
+  Packages: `entro-auth`
+
 ## 2.1.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @better-auth/expo
 
+## 2.2.0
+
+### Patch Changes
+
+- 00a7326: Links in error messages, the error page, type documentation and the package READMEs go to `https://entroauth.com`, the site's new address. Links to `https://auth.entro314.com` from earlier versions redirect to the same page.
+- @entro-auth/fetch@2.2.0
+
 ## 2.1.0
 
 ### Patch Changes

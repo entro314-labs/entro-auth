@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/expo",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Entro Auth integration for Expo and React Native applications.",
   "keywords": [
     "auth",

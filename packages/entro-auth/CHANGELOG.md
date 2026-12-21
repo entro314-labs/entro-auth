@@ -1,5 +1,19 @@
 # better-auth
 
+## 2.2.0
+
+### Patch Changes
+
+- 5f94ece: Under TypeScript 7.1, an app that exports an auth client created in another workspace package stops with TS2883 (`The inferred type of 'authClient' cannot be named without a reference to 'ReactAuthClient'`) unless the app lists `entro-auth` among its own dependencies. TypeScript 7.1 now refuses what earlier versions wrote out as an import the app could not resolve. The TypeScript page of the docs describes the setup, and nothing changes for apps that already depend on `entro-auth` directly.
+- 00a7326: Links in error messages, the error page, type documentation and the package READMEs go to `https://entroauth.com`, the site's new address. Links to `https://auth.entro314.com` from earlier versions redirect to the same page.
+- Updated dependencies [00a7326]
+  - @entro-auth/core@2.2.0
+  - @entro-auth/drizzle-adapter@2.2.0
+  - @entro-auth/kysely-adapter@2.2.0
+  - @entro-auth/memory-adapter@2.2.0
+  - @entro-auth/call@2.2.0
+  - @entro-auth/fetch@2.2.0
+
 ## 2.1.0
 
 ### Patch Changes
