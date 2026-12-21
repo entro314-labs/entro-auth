@@ -55,7 +55,15 @@ CREATE TABLE listings (
 	document_changed_at INTEGER,
 	-- When the listing was removed; for 90 days after, the removed row still
 	-- guards the host (a re-listing must name the same issuer).
-	removed_at INTEGER
+	removed_at INTEGER,
+	-- A new random id on every write of the listing's state. A check saves
+	-- its result only when the id is still the one it read, so a check that
+	-- finishes after another change (an opt-out, a removal, another check)
+	-- does not undo it.
+	write_id TEXT NOT NULL,
+	-- The network bucket the listing was counted against when it was made
+	-- (a rate_limits key), so settled listings can be told from reservations.
+	network_key TEXT
 );
 
 CREATE INDEX listings_due ON listings (next_check_at)
@@ -67,6 +75,7 @@ CREATE INDEX listings_domain ON listings (domain, state);
 CREATE INDEX listings_verified ON listings (state, verified_at);
 
 CREATE INDEX listings_listed ON listings (listed_at);
+CREATE INDEX listings_network ON listings (network_key, listed_at);
 
 -- Full-text index over the searchable columns, kept in step with listings by
 -- the triggers below (an external-content FTS5 table).

@@ -220,9 +220,9 @@ export function prefill(env: ReturnType<typeof setup>, count: number) {
 	const insert = env.db.sqlite.prepare(
 		`INSERT INTO listings (host, origin, domain, state, discovery_url, version, provider_name, description,
 			issuer, algorithms, modes, approval_methods, endpoints, jwk_thumbprints, capabilities, name_search,
-			name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
+			name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at, write_id)
 		VALUES (?1, ?2, ?1, 'verified', ?3, '1.0-draft', 'Filler', '', ?4, '["Ed25519"]', '["delegated"]', '[]',
-			?5, '[]', '[]', 'filler', 'filler', '', '', ?6, ?6, ?6, ?7)`,
+			?5, '[]', '[]', 'filler', 'filler', '', '', ?6, ?6, ?6, ?7, 'prefill-' || ?1)`,
 	);
 	for (let i = 0; i < count; i++) {
 		const origin = `https://p${i}-example.com`;

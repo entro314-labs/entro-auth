@@ -80,6 +80,8 @@ export interface Listing extends ListingSummary {
 	lastError: string | null;
 	/** When it was removed; `null` unless its state is `removed`. */
 	removedAt: number | null;
+	/** Changes on every write of the listing's state; see {@link saveVerified}. */
+	writeId: string;
 }
 
 /** The longest `last_error` kept. */
@@ -206,6 +208,7 @@ function readListing(row: SqlRow): Listing {
 		failingSince: optionalInteger(row, "failing_since"),
 		lastError: optionalText(row, "last_error"),
 		removedAt: optionalInteger(row, "removed_at"),
+		writeId: text(row, "write_id"),
 	};
 }
 
@@ -238,11 +241,9 @@ function eventStatements(
 	host: string,
 	at: number,
 	events: ListingEvent[],
-	onlyIfSaved = false,
+	writeId: string,
 ): SqlStatement[] {
 	if (events.length === 0) return [];
-	// In the batch of a conditional save: record only when the listing was saved.
-	const saved = onlyIfSaved ? SAVED_NOW : "1";
 	const statements = events.flatMap((event) => {
 		const detail = event.detail === null ? null : JSON.stringify(event.detail);
 		const insert = db
@@ -250,9 +251,9 @@ function eventStatements(
 				`INSERT INTO listing_events (host, at, kind, detail)
 				SELECT ?1, ?2, ?3, ?4
 				WHERE NOT EXISTS (SELECT 1 FROM listing_events WHERE host = ?1 AND kind = ?3 AND at = ?2)
-					AND ${saved}`,
+					AND ${WRITTEN("?5")}`,
 			)
-			.bind(host, at, event.kind, detail);
+			.bind(host, at, event.kind, detail, writeId);
 		if (!MERGED_KINDS.has(event.kind)) return [insert];
 		const merge = db
 			.prepare(
@@ -274,9 +275,9 @@ function eventStatements(
 					SELECT id FROM listing_events
 					WHERE host = ?1 AND kind = ?3 AND at >= ?5
 					ORDER BY at DESC, id DESC LIMIT 1
-				) AND ${saved}`,
+				) AND ${WRITTEN("?6")}`,
 			)
-			.bind(host, at, event.kind, detail, at - COALESCE_MS);
+			.bind(host, at, event.kind, detail, at - COALESCE_MS, writeId);
 		// The insert adds a row only when nothing was merged: a merged event
 		// now has this kind and this time.
 		return [merge, insert];
@@ -298,9 +299,14 @@ function eventStatements(
 	return [...statements, prune];
 }
 
-/** True in a statement bound with the host as ?1 and the time as ?2 when that listing was just saved as verified. */
-const SAVED_NOW =
-	"EXISTS (SELECT 1 FROM listings WHERE host = ?1 AND state = 'verified' AND verified_at = ?2)";
+/**
+ * True in a statement bound with the host as ?1 when the listing's write id
+ * is the one in `param`: in the batch of a conditional write, the events and
+ * key set of a write are recorded only when that write happened.
+ */
+function WRITTEN(param: string): string {
+	return `EXISTS (SELECT 1 FROM listings WHERE host = ?1 AND write_id = ${param})`;
+}
 
 /** Key sets kept per host. */
 const MAX_KEY_SETS = 20;
@@ -316,16 +322,17 @@ function keySetStatements(
 	host: string,
 	at: number,
 	thumbprints: string[],
+	writeId: string,
 ): SqlStatement[] {
 	if (thumbprints.length === 0) return [];
 	return [
 		db
 			.prepare(
 				`INSERT INTO listing_key_sets (host, thumbprints, first_seen, last_seen)
-				SELECT ?1, ?3, ?2, ?2 WHERE ${SAVED_NOW}
+				SELECT ?1, ?3, ?2, ?2 WHERE ${WRITTEN("?4")}
 				ON CONFLICT (host, thumbprints) DO UPDATE SET last_seen = excluded.last_seen`,
 			)
-			.bind(host, at, JSON.stringify(thumbprints)),
+			.bind(host, at, JSON.stringify(thumbprints), writeId),
 		db
 			.prepare(
 				`DELETE FROM listing_key_sets WHERE host = ?1
@@ -444,21 +451,6 @@ export async function countHit(
 	return integer(row, "count");
 }
 
-/** The count so far in a window, without counting. */
-export async function readHits(
-	db: SqlDatabase,
-	key: string,
-	windowStart: number,
-): Promise<number> {
-	const row = await db
-		.prepare(
-			"SELECT count FROM rate_limits WHERE key = ?1 AND window_start = ?2",
-		)
-		.bind(key, windowStart)
-		.first();
-	return row ? integer(row, "count") : 0;
-}
-
 /** Drops counters of windows that started before `before`. */
 export async function pruneRateLimits(
 	db: SqlDatabase,
@@ -497,6 +489,24 @@ export async function countDomainListings(
 }
 
 /** Listings first listed at or after `since`. */
+/**
+ * How many listings made since `since` were counted against `networkKey`
+ * (settled listings, as opposed to reservations of checks in progress).
+ */
+export async function countNetworkListings(
+	db: SqlDatabase,
+	networkKey: string,
+	since: number,
+): Promise<number> {
+	const row = await db
+		.prepare(
+			"SELECT count(*) AS n FROM listings WHERE network_key = ?1 AND listed_at >= ?2",
+		)
+		.bind(networkKey, since)
+		.first();
+	return row === null ? 0 : integer(row, "n");
+}
+
 export async function countListedSince(
 	db: SqlDatabase,
 	since: number,
@@ -534,9 +544,18 @@ export interface NewListingCaps {
 
 /**
  * Inserts or refreshes a listing as `verified`, clearing its failures and
- * scheduling its next check, then records the
- * events and the key set seen. Returns `false`, having stored nothing, when
- * `caps` is given and the listing would not fit under them.
+ * scheduling its next check, then records the events and the key set seen.
+ * Returns `false`, having stored nothing, when the listing is no longer as
+ * the caller read it, or when `caps` is given and it would not fit under
+ * them.
+ *
+ * `expectedWriteId` is the listing's `write_id` when the caller read it
+ * before verifying, or `null` when there was no listing: a row is updated
+ * only when its `write_id` still matches, and inserted only when there is
+ * none. So a check that finishes after another write (an opt-out, a
+ * removal, another check) saves nothing, and the decisions the caller made
+ * from what it read (refresh or new listing, the issuer rules) still hold
+ * when it saves.
  *
  * The caps are a condition of the insert itself (`INSERT … SELECT … WHERE
  * (count) < cap`, and for the network, `(listed today) < from OR (network
@@ -557,9 +576,11 @@ export async function saveVerified(
 	listing: VerifiedListing,
 	times: { now: number; nextCheckAt: number },
 	events: ListingEvent[],
+	expectedWriteId: string | null,
 	caps?: NewListingCaps,
 ): Promise<boolean> {
 	const p = listing.provider;
+	const writeId = crypto.randomUUID();
 	const domain = registrableDomain(listing.host);
 	if (domain === null) {
 		throw new Error(`${listing.host} has no registrable domain.`);
@@ -575,11 +596,12 @@ export async function saveVerified(
 				description, issuer, algorithms, modes, approval_methods, endpoints, jwks_uri,
 				jwk_thumbprints, capabilities, name_search, name_phrase, description_search, capability_search,
 				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error,
-				keys_changed_at, document_changed_at, removed_at
+				keys_changed_at, document_changed_at, removed_at, write_id, network_key
 			)
 			SELECT ?1, ?2, ?3, 'verified', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-				?16, ?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL, NULL, NULL, NULL
-			WHERE (SELECT count(*) FROM listings
+				?16, ?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL, NULL, NULL, NULL, ?28, ?25
+			WHERE (?29 IS NULL OR EXISTS (SELECT 1 FROM listings WHERE host = ?1))
+				AND (SELECT count(*) FROM listings
 					WHERE domain = ?3 AND host != ?1 AND state != 'removed') < ?22
 				AND (SELECT count(*) FROM listings
 					WHERE listed_at > ?20 - 86400000 AND host != ?1) < ?23
@@ -616,6 +638,9 @@ export async function saveVerified(
 				failing_since = NULL,
 				last_error = NULL,
 				removed_at = NULL,
+				write_id = excluded.write_id,
+				network_key = CASE WHEN listings.state = 'removed'
+					THEN excluded.network_key ELSE listings.network_key END,
 				keys_changed_at = CASE
 					WHEN listings.jwk_thumbprints IS NOT excluded.jwk_thumbprints THEN excluded.verified_at
 					ELSE listings.keys_changed_at END,
@@ -629,6 +654,7 @@ export async function saveVerified(
 						OR listings.provider_name IS NOT excluded.provider_name
 						THEN excluded.verified_at
 					ELSE listings.document_changed_at END
+			WHERE listings.write_id = ?29
 			RETURNING host`,
 		)
 		.bind(
@@ -659,11 +685,19 @@ export async function saveVerified(
 			caps?.perNetwork.key ?? null,
 			caps?.perNetwork.windowStart ?? null,
 			caps?.perNetwork.cap ?? unlimited,
+			writeId,
+			expectedWriteId,
 		);
 	const [saved] = await db.batch([
 		upsert,
-		...eventStatements(db, listing.host, times.now, events, true),
-		...keySetStatements(db, listing.host, times.now, listing.jwkThumbprints),
+		...eventStatements(db, listing.host, times.now, events, writeId),
+		...keySetStatements(
+			db,
+			listing.host,
+			times.now,
+			listing.jwkThumbprints,
+			writeId,
+		),
 	]);
 	if (!saved || saved.results.length === 0) return false;
 	return true;
@@ -673,7 +707,13 @@ export async function saveVerified(
  * Records a failed check or an opt-out: the new state, the failure count,
  * since when it has been failing, when to check next and the reason
  * (cleaned and capped: it can carry origin-supplied text), plus any events,
- * in one transaction.
+ * in one transaction. Returns whether it wrote.
+ *
+ * `expectedWriteId` is the listing's `write_id` as the caller read it: the
+ * write happens only when it still matches (see {@link saveVerified}).
+ * `null` writes whatever the listing is now unless it is already removed:
+ * for an opt-out, the origin's own word, which is never undone by a check
+ * that started before it.
  */
 export async function saveFailure(
 	db: SqlDatabase,
@@ -687,13 +727,18 @@ export async function saveFailure(
 	},
 	now: number,
 	events: ListingEvent[],
-): Promise<void> {
+	expectedWriteId: string | null,
+): Promise<boolean> {
+	const writeId = crypto.randomUUID();
 	const statement = db
 		.prepare(
 			`UPDATE listings SET state = ?2, failures = ?3, failing_since = ?4, next_check_at = ?5,
 				last_error = ?6, checked_at = ?7,
-				removed_at = CASE WHEN ?2 = 'removed' THEN coalesce(removed_at, ?7) ELSE NULL END
-			WHERE host = ?1`,
+				removed_at = CASE WHEN ?2 = 'removed' THEN coalesce(removed_at, ?7) ELSE NULL END,
+				write_id = ?8
+			WHERE host = ?1
+				AND (CASE WHEN ?9 IS NULL THEN state != 'removed' ELSE write_id = ?9 END)
+			RETURNING host`,
 		)
 		.bind(
 			host,
@@ -703,8 +748,14 @@ export async function saveFailure(
 			update.nextCheckAt,
 			cleanText(update.error, MAX_ERROR),
 			now,
+			writeId,
+			expectedWriteId,
 		);
-	await db.batch([statement, ...eventStatements(db, host, now, events)]);
+	const [written] = await db.batch([
+		statement,
+		...eventStatements(db, host, now, events, writeId),
+	]);
+	return written !== undefined && written.results.length > 0;
 }
 
 /**
@@ -743,7 +794,7 @@ export async function claimDue(
 		.map((row) => row.host);
 }
 
-/** The verified listing on exactly `host` or `www.<host>`. */
+/** The verified listing on exactly `host`, if any. */
 export async function hostCandidates(
 	db: SqlDatabase,
 	host: string,
@@ -751,8 +802,7 @@ export async function hostCandidates(
 	const { results } = await db
 		.prepare(
 			`SELECT ${SUMMARY_COLUMNS} FROM listings
-			WHERE state = 'verified' AND (host = ?1 OR host = 'www.' || ?1)
-			ORDER BY length(host) LIMIT 2`,
+			WHERE state = 'verified' AND host = ?1`,
 		)
 		.bind(host)
 		.all();

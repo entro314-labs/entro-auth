@@ -25,7 +25,7 @@ const ROUTES: {
 		method: "GET",
 		path: "/api/search?intent=<words or host>&limit=<1–50>",
 		summary:
-			"Verified listings, best match first. A host or URL returns that exact host or nothing; words match names, descriptions and capabilities. Each result carries the provider's discovery document fields, its url, and the directory's record under directory, including keys_changed_at and document_changed_at. Names are self-declared: confirm the host with the user.",
+			"Verified listings, best match first. A host or URL returns that exact host or nothing (www.example.com and example.com are two hosts); words match names, descriptions and capabilities. Each result carries the provider's discovery document fields, its url, and the directory's record under directory, including keys_changed_at and document_changed_at. Names are self-declared: confirm the host with the user.",
 		curl: `curl '${ORIGIN}/api/search?intent=book+a+flight&limit=5'`,
 		fetch: `const response = await fetch(\n  "${ORIGIN}/api/search?" + new URLSearchParams({ intent: "github.com" }),\n);\nconst { providers } = await response.json();`,
 	},
@@ -128,7 +128,9 @@ export default function About({ docsUrl }: { docsUrl: string }) {
 					is the provider's own claim, so an agent should confirm the host with
 					the person it works for before it connects. Searching for words ranks
 					listings by their own name, description and capabilities, never by
-					their domain; searching for a host returns that exact host or nothing.
+					their domain; searching for a host returns that exact host or nothing,
+					so www.example.com and example.com are two listings, and an agent
+					should ask for the exact host its user named.
 				</p>
 				<p>
 					Each result says when its keys and when its connection details last

@@ -64,9 +64,8 @@ describe("D1: no listing ranks by its domain name", () => {
 		expect(await env.searchHosts("glitch.me")).toEqual([]);
 		expect(await env.searchHosts("t1.glitch.me")).toEqual(["t1.glitch.me"]);
 		expect(await env.searchHosts("example.com")).toEqual(["example.com"]);
-		expect(await env.searchHosts("https://www.example.com/x")).toEqual([
-			"example.com",
-		]);
+		// Exact hosts only: www.example.com is another host, not listed.
+		expect(await env.searchHosts("https://www.example.com/x")).toEqual([]);
 		expect(
 			(
 				await lookupByUrl(DIRECTORY, "https://example.com", {
@@ -236,10 +235,11 @@ describe("1: a listing stays small and a refresh run stays bounded", () => {
 		const insert = env.db.sqlite.prepare(
 			`INSERT INTO listings (host, origin, domain, state, discovery_url, version, provider_name, description,
 				issuer, algorithms, modes, approval_methods, endpoints, jwk_thumbprints, capabilities, name_search,
-				name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
+				name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at,
+				write_id)
 			SELECT ?1, ?2, ?1, state, discovery_url, version, provider_name, description, issuer, algorithms, modes,
 				approval_methods, endpoints, jwk_thumbprints, capabilities, name_search, name_phrase, description_search,
-				capability_search, listed_at, verified_at, checked_at, next_check_at
+				capability_search, listed_at, verified_at, checked_at, next_check_at, 'copy-' || ?1
 			FROM listings WHERE host = 'seed.example.com'`,
 		);
 		for (let i = 0; i < 449; i++)

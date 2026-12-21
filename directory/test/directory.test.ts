@@ -56,6 +56,7 @@ describe("the search contract of the agent SDK", () => {
 			},
 		]);
 
+		// The SDK drops `www.` before it asks, so it asks for the apex.
 		const byUrl = await lookupByUrl(
 			DIRECTORY,
 			"https://www.skyways.example.com/trips",
@@ -897,9 +898,8 @@ describe("hostname queries and public suffixes", () => {
 	it("answers a host with that exact host only", async () => {
 		const env = await world();
 		expect(await env.searchHosts("example.com")).toEqual(["example.com"]);
-		expect(await env.searchHosts("https://www.example.com/x")).toEqual([
-			"example.com",
-		]);
+		// Exact hosts only: www.example.com is another host, not listed.
+		expect(await env.searchHosts("https://www.example.com/x")).toEqual([]);
 		expect(await env.searchHosts("api.example.com")).toEqual([
 			"api.example.com",
 		]);

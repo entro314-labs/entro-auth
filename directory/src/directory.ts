@@ -13,11 +13,11 @@ import {
 	countDomainListings,
 	countHit,
 	countListedSince,
+	countNetworkListings,
 	getListing,
 	listEvents,
 	listKeySets,
 	pruneRateLimits,
-	readHits,
 	recentVerified,
 	release,
 	reserve,
@@ -609,6 +609,9 @@ export function createDirectory(options: DirectoryOptions) {
 		for (const bucket of buckets) {
 			if (!(await reserve(db, bucket.key, dayStart, bucket.cap))) {
 				await releaseAll(reserved);
+				if (bucket.key === networkKey) {
+					return { refusal: await networkLimited(networkKey, now) };
+				}
 				return {
 					refusal: rateLimited(
 						`At most ${bucket.cap} new listings a day from ${bucket.what}; refreshing existing listings is not limited by this.`,
@@ -621,10 +624,28 @@ export function createDirectory(options: DirectoryOptions) {
 		return { reserved, networkKey };
 	}
 
-	function networkLimited(now: number): Response {
+	/**
+	 * The refusal when a network's allowance is used up under pressure. The
+	 * count includes reservations of checks still in progress; when settled
+	 * listings alone do not fill it, those checks end within one
+	 * verification deadline and may give their reservations back, so the
+	 * answer says to retry then rather than the next day.
+	 */
+	async function networkLimited(
+		networkKey: string,
+		now: number,
+	): Promise<Response> {
+		const dayStart = windowStart(now, DAY);
+		const settled = await countNetworkListings(db, networkKey, dayStart);
+		if (settled < NEW_LISTINGS_PER_NETWORK) {
+			return rateLimited(
+				`At most ${NEW_LISTINGS_PER_NETWORK} new listings a day from one network while many new listings are coming in, and checks in progress from this network hold the rest of today's allowance; try again in a moment.`,
+				Math.ceil(fetchOptions.limits.totalMs / 1000),
+			);
+		}
 		return rateLimited(
 			`At most ${NEW_LISTINGS_PER_NETWORK} new listings a day from one network while many new listings are coming in; refreshing existing listings is not limited by this.`,
-			(windowStart(now, DAY) + DAY - now) / 1000,
+			(dayStart + DAY - now) / 1000,
 		);
 	}
 
@@ -653,6 +674,10 @@ export function createDirectory(options: DirectoryOptions) {
 	 * after {@link REMOVE_AFTER_FAILING_MS} of failures, the next check after
 	 * {@link retryDelay}.
 	 */
+	/**
+	 * Records a failed check of `listing` as it was read before the check;
+	 * nothing is written when the listing changed meanwhile.
+	 */
 	async function recordFailure(listing: Listing, error: string, now: number) {
 		const failures = listing.failures + 1;
 		const failingSince = listing.failingSince ?? now;
@@ -670,6 +695,32 @@ export function createDirectory(options: DirectoryOptions) {
 			},
 			now,
 			state === listing.state ? [] : [{ kind: state, detail: { error } }],
+			listing.writeId,
+		);
+	}
+
+	/**
+	 * Removes a listing the origin opted out of, whatever was read before:
+	 * the origin's own answer, never undone by a check that started earlier.
+	 */
+	async function recordOptOut(
+		host: string,
+		discoveryUrl: string,
+		now: number,
+	): Promise<void> {
+		await saveFailure(
+			db,
+			host,
+			{
+				state: "removed",
+				failures: 0,
+				failingSince: null,
+				nextCheckAt: now,
+				error: "The origin opted out with X-Robots-Tag.",
+			},
+			now,
+			[{ kind: "opted_out", detail: { discovery_url: discoveryUrl } }],
+			null,
 		);
 	}
 
@@ -746,15 +797,6 @@ export function createDirectory(options: DirectoryOptions) {
 
 		const host = url.hostname;
 		const now = options.now();
-		const failKey = `fail:host:${host}`;
-		const hourStart = windowStart(now, HOUR);
-		if ((await readHits(db, failKey, hourStart)) >= FAILED_CHECKS_PER_HOST) {
-			return rateLimited(
-				`${host} failed verification ${FAILED_CHECKS_PER_HOST} times in the last hour; fix the document and try again later.`,
-				(hourStart + HOUR - now) / 1000,
-			);
-		}
-
 		const stored = await getListing(db, host);
 		if (
 			stored?.state === "verified" &&
@@ -762,51 +804,46 @@ export function createDirectory(options: DirectoryOptions) {
 		) {
 			return json(await listingDetail(stored), 200, NO_STORE);
 		}
+
+		// Every fetch of the host takes one of its hourly allowance before it
+		// starts, and gives it back unless the check failed: so failures are
+		// counted, and concurrent submissions cannot pass the limit together.
+		const failKey = `fail:host:${host}`;
+		const hourStart = windowStart(now, HOUR);
+		if (!(await reserve(db, failKey, hourStart, FAILED_CHECKS_PER_HOST))) {
+			return rateLimited(
+				`${FAILED_CHECKS_PER_HOST} checks of ${host} failed or are in progress this hour; fix the document and try again later.`,
+				(hourStart + HOUR - now) / 1000,
+			);
+		}
+		let failed = false;
+
 		// A removed listing comes back under the rules for a new one.
 		const existing = stored?.state === "removed" ? null : stored;
 		let reserved: Reservation = [];
 		let networkKey = "";
-		if (!existing) {
-			const reservation = await reserveNewListing(host, client, network, now);
-			if ("refusal" in reservation) return reservation.refusal;
-			reserved = reservation.reserved;
-			networkKey = reservation.networkKey;
-		}
-
 		// What was reserved is given back, once, unless a listing was made:
 		// on a refusal, a failed check, or an error.
 		let kept = false;
 		try {
+			if (!existing) {
+				const reservation = await reserveNewListing(host, client, network, now);
+				if ("refusal" in reservation) return reservation.refusal;
+				reserved = reservation.reserved;
+				networkKey = reservation.networkKey;
+			}
 			const result = await verifyOrigin(url.origin, fetchOptions);
 			const finished = options.now();
 			switch (result.kind) {
 				case "failed":
 					// A failed submission leaves an existing listing as it is; only the
 					// scheduled re-check demotes listings.
-					await countHit(db, failKey, hourStart);
+					failed = true;
 					return failure(422, "verification_failed", result.message);
 				case "opted_out":
-					// The origin's own answer: an existing listing is removed now.
-					if (existing) {
-						await saveFailure(
-							db,
-							host,
-							{
-								state: "removed",
-								failures: existing.failures,
-								failingSince: existing.failingSince,
-								nextCheckAt: existing.nextCheckAt,
-								error: "The origin opted out with X-Robots-Tag.",
-							},
-							finished,
-							[
-								{
-									kind: "opted_out",
-									detail: { discovery_url: result.discoveryUrl },
-								},
-							],
-						);
-					}
+					// The origin's own answer: a listing is removed now, whatever
+					// was read before the check.
+					await recordOptOut(host, result.discoveryUrl, finished);
 					return failure(
 						422,
 						"opted_out",
@@ -818,7 +855,7 @@ export function createDirectory(options: DirectoryOptions) {
 					// on anyone's say-so.
 					if (existing && issuer !== existing.provider.issuer) {
 						const message = issuerChanged(existing, issuer);
-						await countHit(db, failKey, hourStart);
+						failed = true;
 						await recordFailure(existing, message, finished);
 						return failure(422, "issuer_changed", message);
 					}
@@ -831,7 +868,7 @@ export function createDirectory(options: DirectoryOptions) {
 						issuer !== stored.provider.issuer &&
 						finished - removedAt < REMOVED_GUARD_MS
 					) {
-						await countHit(db, failKey, hourStart);
+						failed = true;
 						const from = new Date(removedAt + REMOVED_GUARD_MS)
 							.toISOString()
 							.slice(0, 10);
@@ -846,6 +883,7 @@ export function createDirectory(options: DirectoryOptions) {
 						result.listing,
 						{ now: finished, nextCheckAt: finished + REFRESH_INTERVAL_MS },
 						changeEvents(stored, result.listing),
+						stored?.writeId ?? null,
 						existing
 							? undefined
 							: {
@@ -861,6 +899,14 @@ export function createDirectory(options: DirectoryOptions) {
 					);
 					kept = saved;
 					if (!saved) {
+						const current = await getListing(db, host);
+						if ((current?.writeId ?? null) !== (stored?.writeId ?? null)) {
+							return failure(
+								409,
+								"changed_during_check",
+								`The listing on ${host} changed while it was being checked (another check, a removal or an opt-out finished first); submit again to check it as it is now.`,
+							);
+						}
 						const domain = registrableDomain(host) ?? host;
 						if (
 							(await countDomainListings(db, domain, host)) >=
@@ -871,7 +917,7 @@ export function createDirectory(options: DirectoryOptions) {
 						const listedToday = await countListedSince(db, finished - DAY);
 						return listedToday >= NEW_LISTINGS_PER_DAY
 							? notAccepting(listedToday)
-							: networkLimited(finished);
+							: await networkLimited(networkKey, now);
 					}
 					const listing = await getListing(db, host);
 					if (!listing)
@@ -885,6 +931,7 @@ export function createDirectory(options: DirectoryOptions) {
 			}
 		} finally {
 			if (!kept) await releaseAll(reserved);
+			if (!failed) await release(db, failKey, hourStart);
 		}
 	}
 
@@ -950,11 +997,14 @@ export function createDirectory(options: DirectoryOptions) {
 		const now = options.now();
 		if (result.kind === "verified") {
 			if (result.listing.provider.issuer === listing.provider.issuer) {
+				// Saved only when the listing is still as read: a check that ends
+				// after an opt-out or another check does not undo it.
 				await saveVerified(
 					db,
 					result.listing,
 					{ now, nextCheckAt: now + REFRESH_INTERVAL_MS },
 					changeEvents(listing, result.listing),
+					listing.writeId,
 				);
 				return;
 			}
@@ -966,24 +1016,7 @@ export function createDirectory(options: DirectoryOptions) {
 			return;
 		}
 		if (result.kind === "opted_out") {
-			await saveFailure(
-				db,
-				listing.host,
-				{
-					state: "removed",
-					failures: listing.failures,
-					failingSince: listing.failingSince,
-					nextCheckAt: now,
-					error: "The origin opted out with X-Robots-Tag.",
-				},
-				now,
-				[
-					{
-						kind: "opted_out",
-						detail: { discovery_url: result.discoveryUrl },
-					},
-				],
-			);
+			await recordOptOut(listing.host, result.discoveryUrl, now);
 			return;
 		}
 		await recordFailure(listing, result.message, now);

@@ -145,18 +145,17 @@ export function readsAsAddress(words: string[]): boolean {
 }
 
 /**
- * The hostname an intent names, derived like the agent SDK's
- * `extractHostname` (`packages/agent/src/discovery.ts`), which `lookupByUrl`
- * sends to the directory and compares issuers against: lowercased, `www.`
- * dropped. One difference: only a leading `http://` or `https://` is read as
- * a scheme. The SDK reads any input starting with `http` as a URL, so a
- * hostname such as `http-gateway.example.com` would fail to parse and slip
- * past the host rules into text search.
+ * The hostname an intent names, as the URL parser reads it (lowercased,
+ * punycode). Nothing is dropped: `www.example.com` and `example.com` are two
+ * hosts, as an agent should ask for the exact host its user named. Only a
+ * leading `http://` or `https://` is read as a scheme; the agent SDK reads
+ * any input starting with `http` as a URL, so a hostname such as
+ * `http-gateway.example.com` would fail to parse there.
  */
 export function queryHostname(input: string): string | null {
 	try {
 		const normalized = /^https?:\/\//i.test(input) ? input : `https://${input}`;
-		return new URL(normalized).hostname.replace(/^www\./, "");
+		return new URL(normalized).hostname;
 	} catch {
 		return null;
 	}
@@ -236,11 +235,11 @@ export function mixesScripts(word: string): boolean {
 
 /**
  * The directory's rule for answering a hostname query: only the listing on
- * exactly that host (`www.` aside), and nothing for a public suffix. No
- * parent answers for its subdomains or the other way round, so a shared
+ * exactly that host, and nothing for a public suffix. No parent answers for
+ * its subdomains or the other way round (`www.` included), so a shared
  * parent such as `glitch.me` does not return its tenants.
  */
 export function hostMatch(listingHost: string, queried: string): boolean {
 	if (registrableDomain(queried) === null) return false;
-	return listingHost.replace(/^www\./, "") === queried;
+	return listingHost === queried;
 }
