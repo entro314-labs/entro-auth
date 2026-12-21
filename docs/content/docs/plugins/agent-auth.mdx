@@ -206,10 +206,11 @@ The directory fetches `https://your-app.example/.well-known/agent-configuration`
 * the document's `issuer` is on the origin you submitted (the plugin's default issuer, your `baseURL` with `/api/auth`, qualifies)
 * every endpoint, and `jwks_uri` if you set one, is an https URL on that host or one of its subdomains
 * the JWK Set at `jwks_uri`, if any, holds public keys only
+* `provider_name` is a name, not a URL or a domain name such as `example.com`
 
 The directory sends no redirects onward, reads at most 256 KiB, and refuses IP addresses, internal names and public suffixes such as `github.io`. A listing proves that your origin serves the document; it does not vouch for your name or description, which agents see as your own words.
 
-Listings are re-checked every few hours. To be removed, stop serving the document, or serve it with the `X-Robots-Tag: noindex` response header. There is no delete request.
+Listings are re-checked every few hours; a listing that fails a check leaves search until it passes again, and one that fails for seven days is removed. To be removed sooner, serve the document with the `X-Robots-Tag: noindex` response header. There is no delete request.
 
 ## OpenAPI Adapter
 
