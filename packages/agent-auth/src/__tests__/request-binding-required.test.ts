@@ -673,6 +673,24 @@ describe("verifyAgentRequest", () => {
 		expect(await req.text()).toBe(body);
 	});
 
+	it("is the way to check an app route: getAgentSession with headers only is refused", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const token = await sign(
+			agent,
+			"agent+jwt",
+			await binding(`${API}/agent/session`, "GET"),
+			{ sub: agentId },
+		);
+		// Bound to /agent/session, but with no request to check it against.
+		await expect(
+			s.t.auth.api.getAgentSession({
+				headers: new Headers({ authorization: `Bearer ${token}` }),
+			}),
+		).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+	});
+
 	it("is not reachable over HTTP", async () => {
 		const s = await setup();
 		const res = await s.client.api("/agent/verify-request", {
