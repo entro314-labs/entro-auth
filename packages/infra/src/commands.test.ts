@@ -59,6 +59,8 @@ async function setup(
 		admin?: boolean;
 		dash?: Partial<DashOptions>;
 		answer?: Parameters<typeof fakeService>[0];
+		/** Keep the origin and CSRF checks on, as in production. */
+		productionChecks?: boolean;
 	} = {},
 ) {
 	const service_ = await signer();
@@ -74,6 +76,9 @@ async function setup(
 	const instance = await getTestInstance(
 		{
 			advanced: {
+				...(options.productionChecks
+					? { disableOriginCheck: false, disableCSRFCheck: false }
+					: {}),
 				backgroundTasks: {
 					handler: (task: Promise<unknown>) => {
 						tasks.push(task);
@@ -265,6 +270,33 @@ describe("dashboard commands", () => {
 		expect((await send("user.get", { userId })).body.user?.banned).toBe(false);
 	});
 
+	it("takes a signed command from the service with the origin and CSRF checks on", async () => {
+		const { auth, context, send, signUp } = await setup({
+			productionChecks: true,
+		});
+		expect(context.skipOriginCheck).toBe(false);
+		const userId = await signUp("ada@example.com");
+
+		// The service sends no Origin and no cookie.
+		expect((await send("user.revoke_sessions", { userId })).status).toBe(200);
+		expect(await context.internalAdapter.listSessions(userId)).toHaveLength(0);
+
+		// A browser on another site, with the user's cookies, is stopped before
+		// the endpoint runs; without a signature it would be refused there too.
+		const forged = await auth.handler(
+			new Request(`${BASE}/dash/command`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "https://evil.example.com",
+					cookie: "entro-auth.session_token=anything",
+				},
+				body: "{}",
+			}),
+		);
+		expect(forged.status).toBe(403);
+	});
+
 	it("reads the app's id once, across commands", async () => {
 		const { send, service, signUp } = await setup();
 		const userId = await signUp("ada@example.com");
@@ -369,6 +401,31 @@ describe("refused commands change nothing", () => {
 				(request) => request.path === "/infra/v1/app",
 			),
 		).toHaveLength(1);
+	});
+
+	it("does not read the keys again for every bad request while the service is down", async () => {
+		let down = true;
+		const instance = await setup({
+			answer: (request) =>
+				request.path === "/infra/v1/command-keys" && down
+					? errorAnswer(503, "unavailable", "Down")
+					: undefined,
+		});
+		const userId = await instance.signUp("ada@example.com");
+
+		for (let i = 0; i < 3; i++) {
+			expect((await instance.send("user.delete", { userId })).status).toBe(401);
+		}
+		down = false;
+
+		expect(
+			instance.service.requests.filter(
+				(request) => request.path === "/infra/v1/command-keys",
+			),
+		).toHaveLength(1);
+		expect(
+			await instance.context.internalAdapter.findUserById(userId),
+		).not.toBeNull();
 	});
 
 	it("refuses a request without a signature", async () => {

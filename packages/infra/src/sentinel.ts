@@ -98,11 +98,7 @@ const ENTRY_PATHS = new Set([
  * answered. They are checked from the database hooks: before the user row is
  * made (a sign-up) or before the session is made (a sign-in).
  */
-const PROVIDER_PATHS = new Set([
-	"/callback/:id",
-	"/sign-in/social",
-	"/one-tap/callback",
-]);
+const PROVIDER_PATHS = new Set(["/callback/:id", "/sign-in/social"]);
 
 /**
  * Asks Entro Auth Infrastructure's Sentinel whether a sign-up or sign-in
@@ -117,10 +113,11 @@ const PROVIDER_PATHS = new Set([
  *   `/sign-in/magic-link`, before the code or link is sent: a sign-up when no
  *   user has the address, else a sign-in;
  * - provider sign-ins (`/callback/:id` for social and generic OAuth
- *   providers, `/sign-in/social` with an ID token, `/one-tap/callback`) once
+ *   providers, `/sign-in/social` with an ID token) once
  *   the provider has named the address: before the user is created (a
  *   sign-up) or before the session is created (a sign-in). A refused callback
- *   redirects to the app's error page with `error=SENTINEL_BLOCKED`.
+ *   redirects to the app's error page with `error=SENTINEL_BLOCKED`; a
+ *   refused ID-token sign-in answers 403 with that code.
  *
  * Sentinel reads the events `dash()` sends (failed sign-ins for credential
  * stuffing, sign-ins with a country for impossible travel), so use both.

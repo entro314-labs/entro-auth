@@ -58,34 +58,46 @@ function isCommandName(value: string): value is keyof typeof paramSchemas {
  */
 export function commandKeys(options: InfraOptions | undefined) {
 	let cached: { keys: CryptoKey[]; readAt: number } | undefined;
-	let lastRead = 0;
+	let lastAttempt = 0;
+	let reading: Promise<CryptoKey[]> | undefined;
 
-	async function read(): Promise<CryptoKey[]> {
-		lastRead = Date.now();
-		const answer = await infraRequest(options, {
-			method: "GET",
-			path: "/infra/v1/command-keys",
-			anonymous: true,
-			schema: keysSchema,
-		});
-		const keys: CryptoKey[] = [];
-		for (const key of answer.keys) {
-			if (key.alg !== "EdDSA") continue;
-			const raw = base64Url.decode(key.publicKey);
-			if (raw.length !== 32) continue;
-			keys.push(
-				await crypto.subtle.importKey(
-					"raw",
-					new Uint8Array(raw),
-					{ name: "Ed25519" },
-					false,
-					["verify"],
-				),
-			);
-		}
-		cached = { keys, readAt: Date.now() };
-		return keys;
+	/** One read at a time; concurrent commands share it. */
+	function read(): Promise<CryptoKey[]> {
+		reading ??= (async () => {
+			lastAttempt = Date.now();
+			try {
+				const answer = await infraRequest(options, {
+					method: "GET",
+					path: "/infra/v1/command-keys",
+					anonymous: true,
+					schema: keysSchema,
+				});
+				const keys: CryptoKey[] = [];
+				for (const key of answer.keys) {
+					if (key.alg !== "EdDSA") continue;
+					const raw = base64Url.decode(key.publicKey);
+					if (raw.length !== 32) continue;
+					keys.push(
+						await crypto.subtle.importKey(
+							"raw",
+							new Uint8Array(raw),
+							{ name: "Ed25519" },
+							false,
+							["verify"],
+						),
+					);
+				}
+				cached = { keys, readAt: Date.now() };
+				return keys;
+			} finally {
+				reading = undefined;
+			}
+		})();
+		return reading;
 	}
+
+	/** Whether a read may be made now: not more than one a minute. */
+	const mayRead = () => Date.now() - lastAttempt >= KEYS_REREAD_INTERVAL;
 
 	async function anyVerifies(
 		keys: CryptoKey[],
@@ -105,16 +117,28 @@ export function commandKeys(options: InfraOptions | undefined) {
 	return {
 		/**
 		 * Whether one of the signatures is the service's over `data`. The keys
-		 * are read again once when none verifies.
+		 * are kept for an hour and read again once when none verifies; reads,
+		 * failed ones included, are at most one a minute, since anyone can send
+		 * a request with a bad signature. Rejects when no keys could be read.
 		 */
 		async verify(
 			data: Uint8Array<ArrayBuffer>,
 			signatures: Uint8Array<ArrayBuffer>[],
 		): Promise<boolean> {
-			const fresh = cached && Date.now() - cached.readAt < KEYS_TTL;
-			const keys = fresh && cached ? cached.keys : await read();
+			const fresh =
+				cached !== undefined && Date.now() - cached.readAt < KEYS_TTL;
+			let keys: CryptoKey[];
+			if (cached && (fresh || !mayRead())) {
+				keys = cached.keys;
+			} else if (mayRead()) {
+				keys = await read();
+			} else {
+				throw new Error(
+					"the service's keys could not be read in the last minute",
+				);
+			}
 			if (await anyVerifies(keys, data, signatures)) return true;
-			if (!fresh || Date.now() - lastRead < KEYS_REREAD_INTERVAL) return false;
+			if (!mayRead()) return false;
 			return anyVerifies(await read(), data, signatures);
 		},
 	};

@@ -195,11 +195,8 @@ function endpointOf(baseURL: string): string | undefined {
 	} catch {
 		return undefined;
 	}
-	const local =
-		url.hostname === "localhost" ||
-		url.hostname.endsWith(".localhost") ||
-		url.hostname === "127.0.0.1" ||
-		url.hostname === "[::1]";
+	// The service takes http only on localhost.
+	const local = url.hostname === "localhost";
 	if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
 		return undefined;
 	}

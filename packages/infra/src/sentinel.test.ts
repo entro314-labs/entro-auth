@@ -423,3 +423,82 @@ describe("sentinel() and provider sign-ins", () => {
 		);
 	});
 });
+
+/** An ID token whose claims name Ada; its signature is not checked here. */
+function unsignedIdToken() {
+	const part = (value: object) =>
+		btoa(JSON.stringify(value))
+			.replaceAll("+", "-")
+			.replaceAll("/", "_")
+			.replace(/=+$/, "");
+	return [
+		part({ alg: "RS256", typ: "JWT" }),
+		part({
+			iss: "https://accounts.google.com",
+			aud: "google-client",
+			sub: "google-ada",
+			email: "Ada@Example.com",
+			email_verified: true,
+			name: "Ada",
+			iat: Math.floor(Date.now() / 1000),
+			exp: Math.floor(Date.now() / 1000) + 3600,
+		}),
+		"signature",
+	].join(".");
+}
+
+describe("sentinel() and ID-token sign-ins", () => {
+	async function idTokenSetup(answer?: Parameters<typeof fakeService>[0]) {
+		const service = fakeService(answer);
+		const { auth } = await getTestInstance(
+			{
+				socialProviders: {
+					google: {
+						clientId: "google-client",
+						clientSecret: "google-secret",
+						// The token's signature is the provider's business; here it passes.
+						verifyIdToken: async () => true,
+					},
+				},
+				plugins: [sentinel({ apiKey: "ei_test", fetch: service.fetch })],
+			},
+			{ disableTestUser: true },
+		);
+		const checks = () =>
+			service.requests.filter(
+				(request) => request.path === "/infra/v1/sentinel/check",
+			);
+		const signIn = () =>
+			post(auth, "/sign-in/social", {
+				provider: "google",
+				idToken: { token: unsignedIdToken() },
+			});
+		return { auth, checks, signIn };
+	}
+
+	it("asks with the address the provider gives, once for the sign-up and once for a later sign-in", async () => {
+		const { checks, signIn } = await idTokenSetup();
+
+		expect((await signIn()).status).toBe(200);
+		expect((await signIn()).status).toBe(200);
+
+		expect(checks().map((check) => check.body)).toMatchObject([
+			{ action: "sign-up", email: "ada@example.com" },
+			{ action: "sign-in", email: "ada@example.com" },
+		]);
+	});
+
+	it("refuses a blocked ID-token sign-up with 403 and creates no user", async () => {
+		const { auth, signIn } = await idTokenSetup((request) =>
+			request.path === "/infra/v1/sentinel/check"
+				? decision("block", ["bot"])
+				: undefined,
+		);
+
+		const response = await signIn();
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
+		expect(await userExists(auth, "ada@example.com")).toBe(false);
+	});
+});
