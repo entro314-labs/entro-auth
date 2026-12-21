@@ -7,6 +7,7 @@ import type { ResolvedAgentAuthOptions } from "../types";
 import { verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
+import { claimSharedJti } from "../utils/replay";
 import {
 	findHostByKey,
 	hostKeyThumbprint,
@@ -95,16 +96,16 @@ async function verifyHostKeyProof(
 	if (typeof payload.jti !== "string" || !payload.jti) {
 		throw invalid("The proof carries no jti.");
 	}
-	if (!opts.dangerouslySkipJtiCheck && jtiCache) {
-		const jtiKey = `host-key-proof:${thumbprint}:${payload.jti}`;
-		if (
-			!(await jtiCache.claim(
-				jtiKey,
-				MAX_PROOF_LIFETIME_SEC + CLOCK_SKEW_TOLERANCE_SEC,
-			))
-		) {
-			throw invalid("The proof was already used.");
-		}
+	// Recorded in storage every instance shares, under the key's thumbprint.
+	if (
+		!opts.dangerouslySkipJtiCheck &&
+		!(await claimSharedJti(
+			ctx,
+			`host-key-proof:${thumbprint}:${payload.jti}`,
+			MAX_PROOF_LIFETIME_SEC + CLOCK_SKEW_TOLERANCE_SEC,
+		))
+	) {
+		throw invalid("The proof was already used.");
 	}
 	return key;
 }

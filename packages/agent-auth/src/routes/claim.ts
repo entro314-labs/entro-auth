@@ -2,7 +2,7 @@ import { createAuthEndpoint } from "@entro-auth/core/api";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
 import { authorizeAgentAccess } from "../authorization";
-import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";
+import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
@@ -15,6 +15,7 @@ import { parseStoredPublicKey, verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
 import { createMemoryJwksCache } from "../utils/jwks-cache";
+import { claimHostJti } from "../utils/replay";
 import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
@@ -154,19 +155,13 @@ export function claimAgent(
 				// Bound to this request (htu, htm, ath, htq) before its jti is
 				// spent.
 				await checkRequestBinding(ctx, payload);
-				if (!opts.dangerouslySkipJtiCheck) {
-					if (!payload.jti) throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-					const jtiKey = `host:${hostRecord.id}:${payload.jti}`;
-					if (
-						jtiCache &&
-						!(await jtiCache.claim(
-							jtiKey,
-							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						))
-					) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-				}
+				await claimHostJti(ctx, {
+					opts,
+					jtiCache,
+					thumbprint: await hostKeyThumbprint(hostPubKey),
+					jti: payload.jti,
+					shared: true,
+				});
 			} else {
 				// ── Unknown host — dynamic registration ──
 				if (!(await isDynamicHostAllowed(opts, ctx))) {
@@ -208,19 +203,13 @@ export function claimAgent(
 				// Bound to this request (htu, htm, ath, htq) before its jti is
 				// spent.
 				await checkRequestBinding(ctx, payload);
-				if (!opts.dangerouslySkipJtiCheck) {
-					if (!payload.jti) throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;
-					if (
-						jtiCache &&
-						!(await jtiCache.claim(
-							jtiKey,
-							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						))
-					) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-				}
+				await claimHostJti(ctx, {
+					opts,
+					jtiCache,
+					thumbprint: hostThumbprint,
+					jti: payload.jti,
+					shared: true,
+				});
 
 				// Only an agent's own host may claim it, and a host this server
 				// has never seen has no agents.

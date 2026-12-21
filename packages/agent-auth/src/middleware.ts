@@ -10,7 +10,11 @@ import {
 	agentAuthChallenge,
 	agentError,
 } from "./errors";
-import { findHostByIdOrKid, verifyAudience } from "./routes/_helpers";
+import {
+	findHostByIdOrKid,
+	hostKeyThumbprint,
+	verifyAudience,
+} from "./routes/_helpers";
 import {
 	appRouteHtu,
 	checkRequestBinding,
@@ -21,6 +25,11 @@ import { parseCapabilityIds } from "./utils/capabilities";
 import { parseStoredPublicKey, verifyJWT } from "./utils/crypto";
 import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
+import {
+	claimHostJti,
+	claimSharedJti,
+	SHARED_REPLAY_PATHS,
+} from "./utils/replay";
 
 function logBackgroundError(label: string) {
 	return (err: unknown) => {
@@ -227,29 +236,16 @@ export function createAgentAuthBeforeHook(
 					// spent: a JWT sent with another request is refused without
 					// burning the one it was made for.
 					await checkRequestBinding(ctx, hostPayload, bindingTarget);
-					// JTI replay (§3.5), as for agent JWTs. Routes that check a host
-					// JWT's jti themselves keep their own record, so this one is
-					// kept apart.
-					if (!opts.dangerouslySkipJtiCheck) {
-						if (typeof hostPayload.jti !== "string" || !hostPayload.jti) {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.INVALID_JWT,
-							);
-						}
-						const jtiKey = `host:${host.id}:${hostPayload.jti}`;
-						if (
-							!(await jtiCache.claim(
-								jtiKey,
-								opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-							))
-						) {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.JWT_REPLAY,
-							);
-						}
-					}
+					// JTI replay (§3.5), keyed by the thumbprint of the key that
+					// verified the JWT; recorded in shared storage on the routes
+					// that create or change hosts and agents.
+					await claimHostJti(ctx, {
+						opts,
+						jtiCache,
+						thumbprint: await hostKeyThumbprint(hostPubKey),
+						jti: hostPayload.jti,
+						shared: SHARED_REPLAY_PATHS.has(ctx.path ?? ""),
+					});
 					const hostCaps = parseCapabilityIds(host.defaultCapabilities);
 					const hostSession: HostSession = {
 						host: {
@@ -403,16 +399,18 @@ export function createAgentAuthBeforeHook(
 				// it was made for.
 				await checkRequestBinding(ctx, payload, bindingTarget);
 
-				// JTI replay (§3.5) — partitioned by identity
+				// JTI replay (§3.5) — partitioned by identity; recorded in shared
+				// storage on the routes that change agents (an agent revoking
+				// itself), in the replay cache on the request path.
 				if (!payload.jti) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
 				const jtiKey = `${agentId}:${payload.jti}`;
+				const jtiMaxAge = opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC;
 				if (
-					!(await jtiCache.claim(
-						jtiKey,
-						opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-					))
+					!(SHARED_REPLAY_PATHS.has(ctx.path ?? "")
+						? await claimSharedJti(ctx, `agent:${jtiKey}`, jtiMaxAge)
+						: await jtiCache.claim(jtiKey, jtiMaxAge))
 				) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.JWT_REPLAY);
 				}

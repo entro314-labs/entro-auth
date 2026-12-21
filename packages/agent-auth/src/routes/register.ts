@@ -2,7 +2,7 @@ import { createAuthEndpoint } from "@entro-auth/core/api";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
-import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";
+import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
@@ -23,6 +23,7 @@ import {
 	isFetchableJwksUrl,
 	JWKS_URL_RULE,
 } from "../utils/jwks-cache";
+import { claimHostJti } from "../utils/replay";
 import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
@@ -252,23 +253,16 @@ export function register(
 				}
 
 				// Bound to this request (htu, htm, ath, htq) before its jti is
-				// spent. JTI replay (§5.6) — partitioned by host identity.
+				// spent. JTI replay (§5.6): one record per host key, shared by
+				// every instance, as for a host that registers itself.
 				await checkRequestBinding(ctx, payload);
-				if (!opts.dangerouslySkipJtiCheck) {
-					if (!payload.jti) {
-						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-					}
-					const jtiKey = `host:${hostRecord.id}:${payload.jti}`;
-					if (
-						jtiCache &&
-						!(await jtiCache.claim(
-							jtiKey,
-							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						))
-					) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-				}
+				await claimHostJti(ctx, {
+					opts,
+					jtiCache,
+					thumbprint: await hostKeyThumbprint(hostPubKey),
+					jti: payload.jti,
+					shared: true,
+				});
 
 				userId = hostRecord.userId ?? null;
 				hostId = hostRecord.id;
@@ -401,22 +395,15 @@ export function register(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				// JTI replay (§5.6) — partitioned by host identity
-				if (!opts.dangerouslySkipJtiCheck) {
-					if (!payload.jti) {
-						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-					}
-					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;
-					if (
-						jtiCache &&
-						!(await jtiCache.claim(
-							jtiKey,
-							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
-						))
-					) {
-						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
-					}
-				}
+				// JTI replay (§5.6): one record per host key, shared by every
+				// instance, so the JWT is refused once its host exists too.
+				await claimHostJti(ctx, {
+					opts,
+					jtiCache,
+					thumbprint: hostThumbprint,
+					jti: payload.jti,
+					shared: true,
+				});
 
 				const existingHost = await findHostByKey(
 					ctx.context.adapter,
