@@ -210,7 +210,7 @@ describe("a host JWT made for one request", () => {
 		const agentJwt = await harvested(
 			v.host,
 			v.hostId,
-			{ new_key_thumbprint: await computeThumbprint(intended.publicKey) },
+			{},
 			{
 				path: "/agent/rotate-key",
 				body: JSON.stringify({

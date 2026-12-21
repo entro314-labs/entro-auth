@@ -11,6 +11,7 @@ import {
 	createHostJWT,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	signTestJWT,
 	API,
@@ -280,6 +281,30 @@ describe("two instances sharing one database", () => {
 		await expectReplay(
 			await post(second.client, "/agent/device/code", body, jwt),
 		);
+	});
+
+	it("refuse at one a host key proof the other accepted", async () => {
+		const { first, second } = await twoInstances();
+		const { headers, user } = await first.t.signInWithTestUser();
+		const cookie = headers.get("cookie") ?? "";
+		const host = await generateTestKeypair();
+		// The same request twice: the second would reactivate the user's own
+		// host, so only the proof's jti refuses it.
+		const body = JSON.stringify({
+			name: "proved",
+			proof: await hostKeyProof(host, user.id),
+		});
+		const create = (client: Client) =>
+			client.api("/host/create", {
+				method: "POST",
+				headers: { cookie },
+				body,
+			});
+		expect((await create(first.client)).status).toBe(200);
+		const replayed = await create(second.client);
+		const out = await json<{ message?: string }>(replayed);
+		expect(replayed.status, JSON.stringify(out)).toBe(401);
+		expect(out.message).toMatch(/already used/);
 	});
 
 	it("with shared secondary storage, refuse at one a registration JWT the other accepted", async () => {
