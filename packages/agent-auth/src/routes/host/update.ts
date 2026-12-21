@@ -106,7 +106,11 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 
 			if (defaultCapabilityIds !== undefined) {
 				validateCapabilityIds(defaultCapabilityIds, opts);
-				await validateCapabilitiesExist(defaultCapabilityIds, opts);
+				await validateCapabilitiesExist(
+					defaultCapabilityIds,
+					opts,
+					ctx.context.logger,
+				);
 				update.defaultCapabilities = defaultCapabilityIds;
 			}
 

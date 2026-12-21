@@ -64,14 +64,6 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		})(),
 	};
 
-	if (opts.dangerouslySkipJtiCheck) {
-		console.warn(
-			"[agent-auth] WARNING: dangerouslySkipJtiCheck is enabled — " +
-				"JWT replay protection is DISABLED. " +
-				"Never use this in production.",
-		);
-	}
-
 	if (opts.capabilities) {
 		for (const cap of opts.capabilities) {
 			if (cap.location != null) {
@@ -97,6 +89,13 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		id: "agent-auth",
 		$ERROR_CODES: AGENT_AUTH_ERROR_CODES,
 		init(ctx) {
+			if (opts.dangerouslySkipJtiCheck) {
+				ctx.logger.warn(
+					"[agent-auth] WARNING: dangerouslySkipJtiCheck is enabled — " +
+						"JWT replay protection is DISABLED. " +
+						"Never use this in production.",
+				);
+			}
 			if (opts.proofOfPresence.enabled) {
 				const baseUrl = new URL(ctx.baseURL);
 				if (!opts.proofOfPresence.rpId) {
@@ -108,7 +107,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 
 				const hasPasskeyTable = ctx.tables?.["passkey"] != null;
 				if (!hasPasskeyTable) {
-					console.warn(
+					ctx.logger.warn(
 						"[agent-auth] proofOfPresence is enabled but the passkey plugin " +
 							"is not installed. WebAuthn-gated approvals require " +
 							"@entro-auth/passkey to be added to your plugins array " +
@@ -132,13 +131,13 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 				}
 
 				if (opts.jtiCacheStorage === "memory") {
-					console.warn(
+					ctx.logger.warn(
 						"[agent-auth] JTI cache is using in-memory storage while secondaryStorage " +
 							"is available. Set jtiCacheStorage: 'secondary-storage' for multi-instance deployments.",
 					);
 				}
 				if (opts.jwksCacheStorage === "memory") {
-					console.warn(
+					ctx.logger.warn(
 						"[agent-auth] JWKS cache is using in-memory storage while secondaryStorage " +
 							"is available. Set jwksCacheStorage: 'secondary-storage' for multi-instance deployments.",
 					);

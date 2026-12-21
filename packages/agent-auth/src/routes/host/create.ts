@@ -79,7 +79,11 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 					hostName: hostName ?? null,
 				}));
 			validateCapabilityIds(defaultCapabilityIds, opts);
-			await validateCapabilitiesExist(defaultCapabilityIds, opts);
+			await validateCapabilitiesExist(
+				defaultCapabilityIds,
+				opts,
+				ctx.context.logger,
+			);
 
 			const now = new Date();
 			const kid = publicKey

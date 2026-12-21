@@ -589,7 +589,11 @@ export function register(
 
 			const allRequestedCaps = [...resolvedCapNames, ...pendingCapNames];
 			validateCapabilityIds(allRequestedCaps, opts);
-			await validateCapabilitiesExist(allRequestedCaps, opts);
+			await validateCapabilitiesExist(
+				allRequestedCaps,
+				opts,
+				ctx.context.logger,
+			);
 
 			// ---------- force_approval / delegated-without-user: move all resolved caps to pending ----------
 			if (

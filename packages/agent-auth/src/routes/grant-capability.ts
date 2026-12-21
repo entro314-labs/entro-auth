@@ -84,7 +84,7 @@ export function grantCapability(opts: ResolvedAgentAuthOptions) {
 			}
 
 			validateCapabilityIds(capabilityIds, opts);
-			await validateCapabilitiesExist(capabilityIds, opts);
+			await validateCapabilitiesExist(capabilityIds, opts, ctx.context.logger);
 
 			const existing = await ctx.context.adapter.findMany<AgentCapabilityGrant>(
 				{

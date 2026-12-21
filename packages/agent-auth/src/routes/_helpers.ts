@@ -527,6 +527,7 @@ export function validateRequiredConstraints(
 export async function validateCapabilitiesExist(
 	capabilityIds: string[],
 	opts: ResolvedAgentAuthOptions,
+	logger: GenericEndpointContext["context"]["logger"],
 ): Promise<void> {
 	if (capabilityIds.length === 0) return;
 
@@ -534,7 +535,7 @@ export async function validateCapabilitiesExist(
 	const hasCustomValidator = !!opts.validateCapabilities;
 
 	if (!hasStaticList && !hasCustomValidator) {
-		console.warn(
+		logger.warn(
 			`[agent-auth] Capabilities requested (${capabilityIds.join(", ")}) but no capabilities list or ` +
 				"validateCapabilities function is configured. All names are accepted unchecked.",
 		);

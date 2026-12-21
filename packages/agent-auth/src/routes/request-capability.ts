@@ -103,7 +103,7 @@ export function requestCapability(opts: ResolvedAgentAuthOptions) {
 			}
 
 			// Validate existence (§10.6)
-			await validateCapabilitiesExist(capabilityIds, opts);
+			await validateCapabilitiesExist(capabilityIds, opts, ctx.context.logger);
 
 			const existingGrants =
 				await ctx.context.adapter.findMany<AgentCapabilityGrant>({
