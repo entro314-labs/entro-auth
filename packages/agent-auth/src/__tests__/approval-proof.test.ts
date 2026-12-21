@@ -409,3 +409,100 @@ describe("granting capabilities directly", () => {
 		).toBe(false);
 	});
 });
+
+describe("an approval", () => {
+	it("works with the fresh code a re-registration returns after the first expired", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const iss = await computeThumbprint(host.publicKey);
+		const agentKey = await generateTestKeypair();
+		const register = async () => {
+			const res = await s.client.api("/agent/register", {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${await s.hostJWT(host, iss, {
+						host_public_key: host.publicKey,
+						agent_public_key: agentKey.publicKey,
+					})}`,
+				},
+				body: JSON.stringify({ name: "v", capabilities: ["read_data"] }),
+			});
+			return json<{
+				agent_id: string;
+				approval: { device_code: string; user_code: string };
+			}>(res);
+		};
+		const first = await register();
+		await s.context.adapter.update({
+			model: "approvalRequest",
+			where: [{ field: "id", value: first.approval.device_code }],
+			update: { expiresAt: new Date(Date.now() - 1000) },
+		});
+		const second = await register();
+		expect(second.agent_id).toBe(first.agent_id);
+		const res = await s.client.authedPost(
+			"/agent/approve-capability",
+			{
+				agent_id: first.agent_id,
+				action: "approve",
+				user_code: second.approval.user_code,
+			},
+			s.victim.cookie,
+		);
+		expect((await json<{ status?: string }>(res)).status).toBe("approved");
+	});
+
+	it("by approval_id acts only on the capabilities its request named", async () => {
+		const s = await setup({
+			capabilities: [
+				{ name: "read_data", description: "Read data" },
+				{ name: "export", description: "Export" },
+				{ name: "delete", description: "Delete" },
+			],
+		});
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{
+				name: "h",
+				public_key: host.publicKey,
+				default_capabilities: ["read_data"],
+			},
+			s.victim.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+			capabilities: ["read_data", "export", "delete"],
+		});
+		const ciba = await s.client.api("/agent/ciba/authorize", {
+			method: "POST",
+			headers: { authorization: `Bearer ${await s.hostJWT(host, hostId)}` },
+			body: JSON.stringify({
+				login_hint: "test@test.com",
+				agent_id: agentId,
+				capabilities: ["export"],
+			}),
+		});
+		const { auth_req_id } = await json<{ auth_req_id: string }>(ciba);
+		const res = await s.client.authedPost(
+			"/agent/approve-capability",
+			{ approval_id: auth_req_id, action: "approve" },
+			s.victim.cookie,
+		);
+		expect(res.ok).toBe(true);
+		const grants = await s.context.adapter.findMany<{
+			capability: string;
+			status: string;
+		}>({
+			model: "agentCapabilityGrant",
+			where: [{ field: "agentId", value: agentId }],
+		});
+		const status = (c: string) =>
+			grants.find((g) => g.capability === c)?.status;
+		expect(status("export")).toBe("active");
+		expect(status("delete")).toBe("pending");
+	});
+});

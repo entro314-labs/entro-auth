@@ -143,11 +143,18 @@ export async function authorizeApproval(
 		agentId: string | undefined;
 		userCode: string | undefined;
 	},
-): Promise<{ agent: Agent; proof: ApprovalProof; claim: boolean }> {
+): Promise<{
+	agent: Agent;
+	proof: ApprovalProof;
+	claim: boolean;
+	/** The request the proof names, if any: an approval acts only on it. */
+	request: ApprovalRequest | null;
+}> {
 	const { adapter } = ctx.context;
 	const now = new Date();
 	let agentId: string;
 	let proof: ApprovalProof | null = null;
+	let request: ApprovalRequest | null = null;
 
 	if (params.approvalId) {
 		const row = await adapter.findOne<ApprovalRequest>({
@@ -182,6 +189,7 @@ export async function authorizeApproval(
 		}
 		agentId = row.agentId;
 		proof = "request";
+		request = row;
 	} else if (params.agentId) {
 		agentId = params.agentId;
 		const rows = await adapter.findMany<ApprovalRequest>({
@@ -192,33 +200,35 @@ export async function authorizeApproval(
 			],
 		});
 		const deviceRows = rows.filter((r) => r.method === "device_authorization");
-		if (deviceRows.some((r) => r.expiresAt && new Date(r.expiresAt) < now)) {
-			throw agentError("FORBIDDEN", ERR.APPROVAL_EXPIRED);
-		}
+		// An expired code is ignored: re-registering issues a fresh one.
+		const liveDeviceRows = deviceRows.filter((r) => isPendingRow(r, now));
 		if (params.userCode) {
-			let matched = false;
-			for (const row of deviceRows) {
-				if (
-					isPendingRow(row, now) &&
-					(await userCodeMatches(row, params.userCode))
-				) {
-					matched = true;
-				}
+			for (const row of liveDeviceRows) {
+				if (await userCodeMatches(row, params.userCode)) request = row;
 			}
-			if (!matched) throw agentError("FORBIDDEN", ERR.INVALID_USER_CODE);
+			if (!request) {
+				for (const row of deviceRows) {
+					if (await userCodeMatches(row, params.userCode)) {
+						throw agentError("FORBIDDEN", ERR.APPROVAL_EXPIRED);
+					}
+				}
+				throw agentError("FORBIDDEN", ERR.INVALID_USER_CODE);
+			}
 			proof = "request";
-		} else if (params.action === "approve" && deviceRows.length > 0) {
+		} else if (params.action === "approve" && liveDeviceRows.length > 0) {
 			// A device request is approved with the code shown at the device.
 			throw agentError("BAD_REQUEST", ERR.INVALID_USER_CODE);
-		} else if (
-			rows.some(
+		} else {
+			const ciba = rows.find(
 				(r) =>
 					r.method === "ciba" &&
 					r.userId === params.userId &&
 					isPendingRow(r, now),
-			)
-		) {
-			proof = "request";
+			);
+			if (ciba) {
+				request = ciba;
+				proof = "request";
+			}
 		}
 	} else {
 		throw agentError(
@@ -254,5 +264,5 @@ export async function authorizeApproval(
 	if (claim && proof !== "request") {
 		throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
 	}
-	return { agent, proof, claim };
+	return { agent, proof, claim, request };
 }

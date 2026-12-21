@@ -507,11 +507,11 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 		const res = await approve(first, {
 			webauthnResponse: await answer(challenge),
 		});
-		expect(res.res.ok).toBe(false);
-		expect(res.body.message).toContain(OTHER_APPROVAL);
-		expect(res.body.message).toContain(IN_CAPABILITIES);
+		// The device request named only what was pending when it was made: the
+		// approval acts on that, and the grant added since is left pending.
+		expect(res.body.status).toBe("approved");
+		expect(await grantStatus(agentId, "delete_project")).toBe("active");
 		expect(await grantStatus(agentId, "export_data")).toBe("pending");
-		expect(await grantStatus(agentId, "delete_project")).toBe("pending");
 	});
 
 	it("approves exactly what it was issued for", async () => {

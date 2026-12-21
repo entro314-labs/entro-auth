@@ -71,7 +71,11 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 
 			// Who may answer this request, and how they proved it: see
 			// authorization.ts. Nothing below takes effect without it.
-			const { agent, claim: isClaim } = await authorizeApproval(ctx, {
+			const {
+				agent,
+				claim: isClaim,
+				request,
+			} = await authorizeApproval(ctx, {
 				userId: session.user.id,
 				action,
 				approvalId,
@@ -234,7 +238,15 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				});
 			}
 
-			const pendingGrants = allGrants.filter((g) => g.status === "pending");
+			// An approval acts only on the capabilities its request named, when it
+			// names any; other pending grants are left as they are.
+			const requested = request?.capabilities
+				? new Set(request.capabilities.split(" ").filter(Boolean))
+				: null;
+			const pendingGrants = allGrants.filter(
+				(g) =>
+					g.status === "pending" && (!requested || requested.has(g.capability)),
+			);
 
 			const agentIsPending = agent.status === "pending";
 
@@ -309,7 +321,7 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 
 			// Approve
 			const approvedCapIds = userCapIds
-				? new Set(userCapIds)
+				? new Set(userCapIds.filter((c) => !requested || requested.has(c)))
 				: new Set(pendingGrants.map((g) => g.capability));
 
 			const capabilities = [...approvedCapIds];
