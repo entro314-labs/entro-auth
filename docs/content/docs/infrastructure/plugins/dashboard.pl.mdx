@@ -62,7 +62,7 @@ Endpoint nie wymaga sesji ani pliku cookie: podpis usługi jest jedynym, co uwie
 * `audience` polecenia to adres twojego własnego auth handlera;
 * `app` polecenia to id twojej aplikacji w usłudze. Aplikacja odczytuje je raz swoim kluczem (`GET /infra/v1/app`), więc polecenie przygotowane dla aplikacji z innej przestrzeni roboczej (workspace) jest odrzucane, nawet gdy jest podpisane i wysłane na twój adres. Gdy aplikacja nie może odczytać swojego id, nie wykonuje żadnego polecenia i odpowiada `503`.
 
-Podpis obejmuje surową treść żądania, więc auth handler musi otrzymać ją nienaruszoną: parser treści uruchamiany przed nim (na przykład w aplikacji Express lub Fastify) psuje każde polecenie.
+Podpis obejmuje surową treść żądania, więc auth handler musi otrzymać ją nienaruszoną: parser treści uruchamiany przed nim (na przykład w aplikacji Express lub Fastify) może zepsuć polecenia: gdy przekazuje auth handlerowi treść zserializowaną ponownie, zmieniają się bajty objęte podpisem.
 
 ### Wyłączanie \[#turning-it-off]
 
