@@ -23,7 +23,11 @@ import type {
 	HookEndpointContext,
 } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
-import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
+import {
+	defineRequestState,
+	hasRequestState,
+	queueAfterTransactionHook,
+} from "@entro-auth/core/context";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { getIP } from "@entro-auth/core/utils/ip";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
@@ -246,11 +250,53 @@ export function cleanText(text: string, max: number): string {
 
 /**
  * A write to a user or a credential account, read by the before hook. The
- * after hook is handed the written row but not the change, so the two are
- * paired within one request, and only when no other change is waiting there:
- * see `pairedChange`.
+ * after hook is handed the written row but not the change: see `claimsOf`
+ * for how the two are paired.
  */
 type Change = Record<string, unknown>;
+
+/**
+ * Hands a write's change from its before hook to its after hook.
+ *
+ * The before hook queues the change with `queueAfterTransactionHook`. That
+ * runs it right away outside a transaction, before the write and its after
+ * hooks; inside one it runs at commit, in queue order, and the write's after
+ * hooks were queued after it, so each write's change is handed over just
+ * before that write's after hooks. A transaction the adapter runs again
+ * discards what its first attempt queued.
+ *
+ * So an after hook takes its change when exactly one is waiting. A write
+ * refused by another plugin's before hook, or that matched no row, hands
+ * its change over and never runs an after hook; then two are waiting at the
+ * next after hook, and from then on, for the rest of the request, no change
+ * is paired (the write is reported without it), since writes running at the
+ * same moment would look the same. Outside a request nothing is paired.
+ */
+function claimsOf<T>() {
+	const state = defineRequestState<{ waiting: T[]; uncertain: boolean }>(
+		() => ({ waiting: [], uncertain: false }),
+	);
+	return {
+		async offer(change: T) {
+			if (!(await hasRequestState())) return;
+			await queueAfterTransactionHook(
+				async () => {
+					(await state.get()).waiting.push(change);
+				},
+				// Queued as handled, so another plugin's failing hook ahead
+				// of it neither skips it nor is blamed on it.
+				{ onError: () => {} },
+			);
+		},
+		async claim(): Promise<T | undefined> {
+			if (!(await hasRequestState())) return undefined;
+			const claims = await state.get();
+			const waiting = claims.waiting.splice(0);
+			if (waiting.length > 1) claims.uncertain = true;
+			return claims.uncertain || waiting.length !== 1 ? undefined : waiting[0];
+		},
+	};
+}
 
 type HookContext = GenericEndpointContext | null | undefined;
 
@@ -515,8 +561,9 @@ export function observeAccountEvents(
 	emit: (auth: AuthContext, observed: ObservedEvent) => Promise<void>,
 	wants: (type: AccountEventType) => boolean,
 ) {
-	const userChanges = defineRequestState<Change[]>(() => []);
-	const passwordWrites = defineRequestState<string[]>(() => []);
+	const userChanges = claimsOf<Change>();
+	/** Digests of password hashes, never the hashes. */
+	const passwordWrites = claimsOf<string>();
 	const signedUp = defineRequestState<Set<string>>(() => new Set());
 	const passwordChanged = defineRequestState<Set<string>>(() => new Set());
 
@@ -536,22 +583,11 @@ export function observeAccountEvents(
 		}
 	}
 
-	/**
-	 * The change this write made, when that is certain: inside a request, with
-	 * exactly one change waiting and the row holding its values. A write that
-	 * another hook refused or that matched no row leaves its change waiting
-	 * without an after hook, and writes in one transaction run their after
-	 * hooks together at the end; with two or more waiting, none can be told
-	 * apart from the others, so none is used. Every after hook empties the
-	 * list, so nothing waits beyond the next write.
-	 */
+	/** This write's change, when it is certain and the row holds its values. */
 	async function pairedChange(row: Record<string, unknown>) {
-		if (!(await hasRequestState())) return undefined;
-		const waiting = await userChanges.get();
-		const [only] = waiting;
-		const certain = waiting.length === 1 && only && wrote(only, row);
-		waiting.length = 0;
-		return certain ? only : undefined;
+		const change = await userChanges.claim();
+		// Another plugin's before hook may have rewritten what was asked.
+		return change && wrote(change, row) ? change : undefined;
 	}
 
 	async function send(
@@ -696,9 +732,7 @@ export function observeAccountEvents(
 							update: {
 								before: async (data: Change) => {
 									await guarded(auth, "a user write was not read", async () => {
-										if (await hasRequestState()) {
-											(await userChanges.get()).push({ ...data });
-										}
+										await userChanges.offer({ ...data });
 									});
 								},
 								after: async (
@@ -808,11 +842,8 @@ export function observeAccountEvents(
 										auth,
 										"an account write was not read",
 										async () => {
-											if (
-												typeof data.password === "string" &&
-												(await hasRequestState())
-											) {
-												(await passwordWrites.get()).push(
+											if (typeof data.password === "string") {
+												await passwordWrites.offer(
 													await digestOf(data.password),
 												);
 											}
@@ -824,7 +855,7 @@ export function observeAccountEvents(
 								 * every credential row of the user at once and hands a
 								 * count, which names nobody: the reset hook and the admin
 								 * endpoint's after hook name the user for those. Either
-								 * way the digests waiting are dropped.
+								 * way the digest waiting is taken.
 								 */
 								after: async (row: unknown, context: HookContext) => {
 									let changed: string | undefined;
@@ -832,13 +863,8 @@ export function observeAccountEvents(
 										auth,
 										"an account write was not paired",
 										async () => {
-											if (!(await hasRequestState())) return;
-											const waiting = await passwordWrites.get();
-											const [only] = waiting;
-											const single = waiting.length === 1;
-											waiting.length = 0;
+											const only = await passwordWrites.claim();
 											if (
-												!single ||
 												!only ||
 												!isRecord(row) ||
 												typeof row.userId !== "string" ||

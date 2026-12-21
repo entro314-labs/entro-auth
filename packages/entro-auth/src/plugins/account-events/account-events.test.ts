@@ -833,6 +833,139 @@ describe("account events: attributing a change to the right account", () => {
 		]);
 	});
 
+	/**
+	 * The writes an SSO sign-in makes to one account in one transaction: the
+	 * address marked verified, a lapsed ban lifted, the profile updated.
+	 */
+	const ssoWrites = (
+		context: {
+			internalAdapter: {
+				updateUser: (
+					id: string,
+					data: Record<string, unknown>,
+				) => Promise<unknown>;
+			};
+		},
+		id: string,
+	) => [
+		() => context.internalAdapter.updateUser(id, { emailVerified: true }),
+		() =>
+			context.internalAdapter.updateUser(id, {
+				banned: false,
+				banReason: null,
+				banExpires: null,
+			}),
+		() => context.internalAdapter.updateUser(id, { name: "From IdP" }),
+	];
+
+	const SSO_EVENTS = [
+		{ type: "user.email_verified", metadata: {} },
+		{ type: "user.unbanned", metadata: {} },
+		{
+			type: "user.updated",
+			metadata: { fields: "banExpires,banReason,banned" },
+		},
+		{ type: "user.updated", metadata: { fields: "name" } },
+	];
+
+	it("pairs each of several writes to one account in one transaction with its own change", async () => {
+		const deliveries = receiver();
+		const instance = await getTestInstance(
+			{
+				plugins: [
+					admin(),
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: [...EVENTS, "user.email_verified"],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const context = await instance.auth.$context;
+		const { user } = await instance.auth.api.signUpEmail({
+			body: {
+				email: "sso@example.com",
+				password: "a-password-for-events",
+				name: "S",
+			},
+		});
+		await context.internalAdapter.updateUser(user.id, { banned: true });
+		deliveries.length = 0;
+
+		await inOneRequest(() =>
+			runWithTransaction(context.adapter, async () => {
+				for (const write of ssoWrites(context, user.id)) await write();
+			}),
+		);
+
+		expect(
+			deliveries
+				.map((delivery) => delivery.event as AccountEvent<AccountEventType>)
+				.map((event) => ({
+					type: event.type,
+					metadata: "metadata" in event.data ? event.data.metadata : null,
+				})),
+		).toEqual(SSO_EVENTS);
+	});
+
+	it("pairs the writes of a transaction the adapter ran twice once each", async () => {
+		const deliveries = receiver();
+		const instance = await getTestInstance(
+			{
+				plugins: [
+					admin(),
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: [...EVENTS, "user.email_verified"],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const context = await instance.auth.$context;
+		const { user } = await instance.auth.api.signUpEmail({
+			body: {
+				email: "retry@example.com",
+				password: "a-password-for-events",
+				name: "R",
+			},
+		});
+		await context.internalAdapter.updateUser(user.id, { banned: true });
+		deliveries.length = 0;
+		// As an adapter does after a transient abort: the first attempt runs
+		// every write, then rolls back, and the callback runs again.
+		const retrying: typeof context.adapter = {
+			...context.adapter,
+			transaction: async (callback) => {
+				await context.adapter
+					.transaction(async (trx) => {
+						await callback(trx);
+						throw new Error("transient abort");
+					})
+					.catch(() => {});
+				return context.adapter.transaction(callback);
+			},
+		};
+
+		await inOneRequest(() =>
+			runWithTransaction(retrying, async () => {
+				for (const write of ssoWrites(context, user.id)) await write();
+			}),
+		);
+
+		expect(
+			deliveries
+				.map((delivery) => delivery.event as AccountEvent<AccountEventType>)
+				.map((event) => ({
+					type: event.type,
+					metadata: "metadata" in event.data ? event.data.metadata : null,
+				})),
+		).toEqual(SSO_EVENTS);
+	});
+
 	it("names no actor from a session cookie whose session has expired", async () => {
 		const deliveries = receiver();
 		const { auth, signInWithTestUser } = await getTestInstance({
