@@ -1009,9 +1009,9 @@ describe("get-migration: optional unique columns on new tables", () => {
 		const migration = await compileMigrations();
 		const createWidget = getCreateWidget(migration);
 
-		expect(createWidget).toContain('"code" varchar(255),');
-		expect(createWidget).not.toMatch(/"code" varchar\(255\)[^,]*unique/);
-		expect(createWidget).toContain('"slug" varchar(255) not null unique');
+		expect(createWidget).toContain('"code" nvarchar(255),');
+		expect(createWidget).not.toMatch(/"code" nvarchar\(255\)[^,]*unique/);
+		expect(createWidget).toContain('"slug" nvarchar(255) not null unique');
 		expect(migration).toContain(
 			`create unique index "${getDatabaseFieldIndexName("widget", "code", true)}" on "widget" ("code") where "code" is not null`,
 		);
