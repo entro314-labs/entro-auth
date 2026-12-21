@@ -1,5 +1,6 @@
-import { agentAuth } from "@entro-auth/agent-auth";
+import { agentAuth, asyncResult } from "@entro-auth/agent-auth";
 import { getTestInstance } from "entro-auth/test";
+import { decodeJwt } from "jose";
 import { describe, expect, it } from "vitest";
 import { createAgentAuthClient } from "../client";
 import { discoverProvider } from "../discovery";
@@ -106,5 +107,158 @@ describe("key rotation through the SDK", () => {
 		expect(rotated.agentId).toBe(agentId);
 		const status = await client.agentStatus(agentId);
 		expect(status.agent_id).toBe(agentId);
+	});
+});
+
+describe("every JWT the SDK sends", () => {
+	const REMOTE = "https://tools.example.com/run";
+	const STATUS = "https://tools.example.com/status/1?attempt=1";
+
+	async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+		const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+		let binary = "";
+		for (const b of digest) binary += String.fromCharCode(b);
+		return btoa(binary)
+			.replace(/\+/g, "-")
+			.replace(/\//g, "_")
+			.replace(/=+$/, "");
+	}
+
+	it("is bound to the exact request it is sent with, and executions name this server", async () => {
+		const t = await getTestInstance({
+			plugins: [
+				agentAuth({
+					allowDynamicHostRegistration: true,
+					modes: ["autonomous"],
+					defaultHostCapabilities: ["read_data", "slow_job", "remote_tool"],
+					capabilities: [
+						{ name: "read_data", description: "Read data" },
+						{ name: "slow_job", description: "Runs a while" },
+						{
+							name: "remote_tool",
+							description: "Runs at another service",
+							location: REMOTE,
+						},
+					],
+					onExecute: ({ capability }) =>
+						capability === "slow_job"
+							? asyncResult(STATUS)
+							: { executed: capability },
+					resolveAutonomousUser: async ({ hostId }) => ({
+						id: `auto-${hostId}`,
+						name: "auto",
+						email: `auto-${hostId}@example.com`,
+						emailVerified: false,
+						image: null,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					}),
+				}),
+			],
+		});
+		const sent: Array<{
+			url: string;
+			method: string;
+			body: Uint8Array<ArrayBuffer>;
+			jwt: string;
+			status: number;
+		}> = [];
+		const fetchFn: FetchFn = async (input, init) => {
+			const req =
+				input instanceof Request ? input : new Request(String(input), init);
+			const body = new Uint8Array(await req.clone().arrayBuffer());
+			const res = req.url.startsWith(BASE)
+				? await t.auth.handler(req)
+				: req.url === REMOTE
+					? Response.json({ data: "remote" })
+					: req.url === STATUS
+						? Response.json({ status: "completed", data: "done" })
+						: new Response("not found", { status: 404 });
+			const auth = req.headers.get("authorization");
+			if (auth?.startsWith("Bearer ")) {
+				sent.push({
+					url: req.url,
+					method: req.method,
+					body,
+					jwt: auth.slice(7),
+					status: res.status,
+				});
+			}
+			return res;
+		};
+		const client = createAgentAuthClient({
+			storage: createMemoryStorage(),
+			fetch: fetchFn,
+			approvalTimeoutMs: 1_000,
+		});
+		const { agentId } = await client.connectAgent({
+			provider: BASE,
+			mode: "autonomous",
+			capabilities: ["read_data", "slow_job"],
+		});
+		expect(
+			(
+				await client.requestCapability({
+					agentId,
+					capabilities: ["remote_tool"],
+				})
+			).granted,
+		).toContain("remote_tool");
+		await client.listCapabilities({ provider: API, agentId, limit: 10 });
+		await client.listCapabilities({ provider: API, limit: 10 });
+		await client.describeCapability({
+			provider: API,
+			name: "read_data",
+			agentId,
+		});
+		await client.agentStatus(agentId);
+		expect(
+			await client.executeCapability({
+				agentId,
+				capability: "read_data",
+				arguments: { q: "é" },
+			}),
+		).toEqual({ data: { executed: "read_data" } });
+		expect(
+			await client.executeCapability({ agentId, capability: "slow_job" }),
+		).toEqual({ status: "completed", data: "done" });
+		const batch = await client.batchExecuteCapabilities({
+			agentId,
+			requests: [
+				{ capability: "read_data" },
+				{ capability: "remote_tool", arguments: { x: 1 } },
+			],
+		});
+		expect(batch.responses).toHaveLength(2);
+		await client.rotateAgentKey(agentId);
+		await client.disconnectAgent(agentId);
+
+		expect(sent.length).toBeGreaterThan(10);
+		const jtis = new Set<string>();
+		for (const request of sent) {
+			const claims = decodeJwt(request.jwt);
+			const url = new URL(request.url);
+			expect(claims.htu, request.url).toBe(`${url.origin}${url.pathname}`);
+			expect(claims.htm, request.url).toBe(request.method);
+			expect(claims.ath, request.url).toBe(await sha256(request.body));
+			expect(claims.htq, request.url).toBe(
+				await sha256(new TextEncoder().encode(url.search.slice(1))),
+			);
+			expect(jtis.has(String(claims.jti)), request.url).toBe(false);
+			jtis.add(String(claims.jti));
+			// Executions at this server name it; one at another location names that location.
+			if (request.url === REMOTE) {
+				expect(claims.aud).toBe(REMOTE);
+			} else if (request.url === STATUS) {
+				expect(claims.aud).toBe(API);
+			} else {
+				expect(claims.aud).toBe(API);
+				expect(request.status, request.url).toBeLessThan(400);
+			}
+		}
+		const urls = sent.map((r) => new URL(r.url).pathname);
+		expect(urls).toContain("/api/auth/capability/batch-execute");
+		expect(sent.some((r) => r.url === REMOTE)).toBe(true);
+		expect(sent.some((r) => r.url === STATUS)).toBe(true);
 	});
 });

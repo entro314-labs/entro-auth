@@ -10,6 +10,7 @@ export {
 	signHostJWT,
 	signHostKeyProof,
 } from "./crypto";
+export type { BoundRequest } from "./crypto";
 export { discoverProvider } from "./discovery";
 export { detectHostName, detectTool } from "./host-name";
 export { matchQuery, matchQueryScored } from "./search";

@@ -5,6 +5,7 @@ import {
 	signHostJWT,
 	signHostKeyProof,
 } from "./crypto";
+import type { BoundRequest } from "./crypto";
 import {
 	discoverProvider as discoverProviderConfig,
 	lookupByUrl,
@@ -184,12 +185,12 @@ export interface AgentAuthClient {
 		 * For non-execution requests (status, listing), omit to use issuer.
 		 */
 		audience?: string;
-		/** HTTP method for DPoP request binding (§5.3). */
-		htm?: string;
-		/** HTTP target URI for DPoP request binding (§5.3). */
-		htu?: string;
-		/** Access token hash for DPoP request binding (§5.3). */
-		ath?: string;
+		/**
+		 * The request the token is sent with: its absolute URL (query
+		 * included), method and exact body. The token names them (`htu`,
+		 * `htm`, `ath`, `htq`) and is refused with any other request.
+		 */
+		request: BoundRequest;
 	}): Promise<{ token: string; expiresAt: number; expires_in: number }>;
 	/**
 	 * Request additional capabilities — §7.5.
@@ -481,7 +482,10 @@ export function createAgentAuthClient(
 		};
 
 		if (opts.agentId) {
-			const token = await signJwt({ agentId: opts.agentId });
+			const token = await signJwt({
+				agentId: opts.agentId,
+				request: { url: url.toString(), method: "GET" },
+			});
 			headers.authorization = `Bearer ${token.token}`;
 		} else {
 			const host = await storage.getHostIdentity();
@@ -489,8 +493,7 @@ export function createAgentAuthClient(
 				const hostJWT = await signHostJWT({
 					hostKeypair: host.keypair,
 					audience: config.issuer,
-					htu: url.toString(),
-					htm: "GET",
+					request: { url: url.toString(), method: "GET" },
 				});
 				headers.authorization = `Bearer ${hostJWT}`;
 			}
@@ -553,7 +556,10 @@ export function createAgentAuthClient(
 		const headers: Record<string, string> = { accept: "application/json" };
 
 		if (opts.agentId) {
-			const token = await signJwt({ agentId: opts.agentId });
+			const token = await signJwt({
+				agentId: opts.agentId,
+				request: { url: url.toString(), method: "GET" },
+			});
 			headers.authorization = `Bearer ${token.token}`;
 		}
 
@@ -776,12 +782,12 @@ export function createAgentAuthClient(
 		 * For non-execution requests (status, listing), omit to use issuer.
 		 */
 		audience?: string;
-		/** HTTP method for DPoP request binding (§5.3). */
-		htm?: string;
-		/** HTTP target URI for DPoP request binding (§5.3). */
-		htu?: string;
-		/** Access token hash for DPoP request binding (§5.3). */
-		ath?: string;
+		/**
+		 * The request the token is sent with: its absolute URL (query
+		 * included), method and exact body. The token names them (`htu`,
+		 * `htm`, `ath`, `htq`) and is refused with any other request.
+		 */
+		request: BoundRequest;
 	}): Promise<{ token: string; expiresAt: number; expires_in: number }> {
 		const conn = await storage.getAgentConnection(opts.agentId);
 		if (!conn) {
@@ -812,9 +818,7 @@ export function createAgentAuthClient(
 			agentId: conn.agentId,
 			audience: opts.audience ?? conn.issuer,
 			capabilities: opts.capabilities,
-			htm: opts.htm,
-			htu: opts.htu,
-			ath: opts.ath,
+			request: opts.request,
 			expiresInSeconds: jwtExpirySeconds,
 		});
 
@@ -843,7 +847,6 @@ export function createAgentAuthClient(
 		const conn = await requireConnection(opts.agentId);
 		const config = await requireConfig(conn.issuer);
 
-		const token = await signJwt({ agentId: opts.agentId });
 		const url = resolveEndpoint(
 			config,
 			"request_capability",
@@ -857,6 +860,11 @@ export function createAgentAuthClient(
 		if (opts.preferredMethod) body.preferred_method = opts.preferredMethod;
 		if (opts.loginHint) body.login_hint = opts.loginHint;
 		if (opts.bindingMessage) body.binding_message = opts.bindingMessage;
+		const sent = JSON.stringify(body);
+		const token = await signJwt({
+			agentId: opts.agentId,
+			request: { url, method: "POST", body: sent },
+		});
 
 		const res = await fetchFn(url, {
 			method: "POST",
@@ -864,7 +872,7 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${token.token}`,
 			},
-			body: JSON.stringify(body),
+			body: sent,
 		});
 
 		if (!res.ok) {
@@ -933,14 +941,13 @@ export function createAgentAuthClient(
 		const host = await storage.getHostIdentity();
 
 		if (host) {
+			const url = resolveEndpoint(config, "revoke", "/agent/revoke");
+			const body = JSON.stringify({ agent_id: agentId });
 			const hostJWT = await signHostJWT({
 				hostKeypair: host.keypair,
 				audience: config.issuer,
-				htu: resolveEndpoint(config, "revoke", "/agent/revoke"),
-				htm: "POST",
+				request: { url, method: "POST", body },
 			});
-
-			const url = resolveEndpoint(config, "revoke", "/agent/revoke");
 
 			try {
 				await fetchFn(url, {
@@ -949,7 +956,7 @@ export function createAgentAuthClient(
 						"content-type": "application/json",
 						authorization: `Bearer ${hostJWT}`,
 					},
-					body: JSON.stringify({ agent_id: agentId }),
+					body,
 				});
 			} catch {
 				// Best-effort revocation — still remove locally
@@ -973,14 +980,13 @@ export function createAgentAuthClient(
 		const config = await requireConfig(conn.issuer);
 		const host = await requireHost();
 
+		const url = resolveEndpoint(config, "reactivate", "/agent/reactivate");
+		const sent = JSON.stringify({ agent_id: agentId });
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
-			htu: resolveEndpoint(config, "reactivate", "/agent/reactivate"),
-			htm: "POST",
+			request: { url, method: "POST", body: sent },
 		});
-
-		const url = resolveEndpoint(config, "reactivate", "/agent/reactivate");
 
 		const res = await fetchFn(url, {
 			method: "POST",
@@ -988,7 +994,7 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify({ agent_id: agentId }),
+			body: sent,
 		});
 
 		if (!res.ok) {
@@ -1052,15 +1058,13 @@ export function createAgentAuthClient(
 		const config = await requireConfig(conn.issuer);
 		const host = await requireHost();
 
+		const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
+		url.searchParams.set("agent_id", agentId);
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
-			htu: resolveEndpoint(config, "status", "/agent/status"),
-			htm: "GET",
+			request: { url: url.toString(), method: "GET" },
 		});
-
-		const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
-		url.searchParams.set("agent_id", agentId);
 
 		const res = await fetchFn(url.toString(), {
 			method: "GET",
@@ -1097,14 +1101,22 @@ export function createAgentAuthClient(
 			opts.capability,
 		);
 		const executeLocation = resolveExecuteLocation(config, capLocation);
+		const audience = executeAudience(config, executeLocation);
+		const body = JSON.stringify({
+			capability: opts.capability,
+			...(opts.arguments ? { arguments: opts.arguments } : {}),
+		});
+		const sign = () =>
+			signJwt({
+				agentId: opts.agentId,
+				capabilities: [opts.capability],
+				audience,
+				request: { url: executeLocation, method: "POST", body },
+			});
 
 		let token: { token: string; expiresAt: number; expires_in: number };
 		try {
-			token = await signJwt({
-				agentId: opts.agentId,
-				capabilities: [opts.capability],
-				audience: executeLocation,
-			});
+			token = await sign();
 		} catch (err) {
 			if (
 				err instanceof AgentAuthSDKError &&
@@ -1115,11 +1127,7 @@ export function createAgentAuthClient(
 				} catch {
 					throw err;
 				}
-				token = await signJwt({
-					agentId: opts.agentId,
-					capabilities: [opts.capability],
-					audience: executeLocation,
-				});
+				token = await sign();
 			} else {
 				throw err;
 			}
@@ -1131,23 +1139,24 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${token.token}`,
 			},
-			body: JSON.stringify({
-				capability: opts.capability,
-				...(opts.arguments ? { arguments: opts.arguments } : {}),
-			}),
+			body,
 		});
 
 		if (!res.ok) {
 			throw await toError(res);
 		}
 
-		const body = (await res.json()) as ExecuteCapabilityResponse;
+		const result = (await res.json()) as ExecuteCapabilityResponse;
 
-		if (body.status === "pending" && body.status_url) {
-			return pollAsyncResult(body.status_url, token.token);
+		if (result.status === "pending" && result.status_url) {
+			return pollAsyncResult(result.status_url, {
+				agentId: opts.agentId,
+				capabilities: [opts.capability],
+				audience,
+			});
 		}
 
-		return body;
+		return result;
 	}
 
 	// ─── Batch Execute Capabilities ────────────────────────────
@@ -1190,27 +1199,35 @@ export function createAgentAuthClient(
 
 		const allResponses: BatchExecuteResponseItem[] = [];
 
+		const ownExecuteEndpoint = resolveEndpoint(
+			config,
+			"execute",
+			"/capability/execute",
+		);
+
 		for (const [location, groupRequests] of locationGroups) {
 			const groupCaps = [...new Set(groupRequests.map((r) => r.capability))];
 
-			const token = await signJwt({
-				agentId: opts.agentId,
-				capabilities: groupCaps,
-				audience: location,
-			});
+			// The server's batch endpoint runs only what this server executes.
+			// Capabilities at another location are sent there one by one.
+			let useFallback = location !== ownExecuteEndpoint;
 
-			const batchEndpoint = resolveBatchEndpoint(config, location);
-
-			let useFallback = false;
-
-			try {
+			if (!useFallback) {
+				const batchEndpoint = resolveBatchEndpoint(config);
+				const body = JSON.stringify({ requests: groupRequests });
+				const token = await signJwt({
+					agentId: opts.agentId,
+					capabilities: groupCaps,
+					audience: config.issuer,
+					request: { url: batchEndpoint, method: "POST", body },
+				});
 				const res = await fetchFn(batchEndpoint, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
 						authorization: `Bearer ${token.token}`,
 					},
-					body: JSON.stringify({ requests: groupRequests }),
+					body,
 				});
 
 				if (res.status === 404 || res.status === 405) {
@@ -1218,18 +1235,8 @@ export function createAgentAuthClient(
 				} else if (!res.ok) {
 					throw await toError(res);
 				} else {
-					const body = (await res.json()) as BatchExecuteResponse;
-					allResponses.push(...body.responses);
-				}
-			} catch (err) {
-				if (
-					useFallback ||
-					(err instanceof AgentAuthSDKError &&
-						(err.status === 404 || err.status === 405))
-				) {
-					useFallback = true;
-				} else {
-					throw err;
+					const result = (await res.json()) as BatchExecuteResponse;
+					allResponses.push(...result.responses);
 				}
 			}
 
@@ -1287,12 +1294,16 @@ export function createAgentAuthClient(
 
 		const host = await requireHost();
 		const url = resolveEndpoint(config, "rotate_key", "/agent/rotate-key");
-		// The endpoint takes the agent's host JWT, bound to it and to the new key.
+		const body = JSON.stringify({
+			agent_id: agentId,
+			public_key: newKeypair.publicKey,
+		});
+		// The endpoint takes the agent's host JWT, bound to this request (body
+		// included) and to the new key.
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
-			htu: url,
-			htm: "POST",
+			request: { url, method: "POST", body },
 			newKeyThumbprint: await calculateJwkThumbprint(
 				newKeypair.publicKey,
 				"sha256",
@@ -1305,17 +1316,14 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify({
-				agent_id: agentId,
-				public_key: newKeypair.publicKey,
-			}),
+			body,
 		});
 
 		if (!res.ok) {
 			throw await toError(res);
 		}
 
-		const body = (await res.json()) as {
+		const result = (await res.json()) as {
 			agent_id: string;
 			status: AgentStatus;
 		};
@@ -1323,7 +1331,7 @@ export function createAgentAuthClient(
 		conn.agentKeypair = newKeypair;
 		await storage.setAgentConnection(agentId, conn);
 
-		return { agentId: body.agent_id, status: body.status };
+		return { agentId: result.agent_id, status: result.status };
 	}
 
 	// ─── Host Key Rotation (§6.9) ───────────────────────────────
@@ -1337,14 +1345,23 @@ export function createAgentAuthClient(
 		const newKeypair = await generateKeypair({ algorithm: keyAlgorithm });
 		const url = resolveEndpoint(config, "rotate_host_key", "/host/rotate-key");
 
-		// The JWT (current key) is bound to this endpoint and names the new key;
-		// the proof (new key) names that JWT. Neither works for anything else.
+		// The JWT (current key) is bound to this request, body included, and
+		// names the new key; the proof (new key) names that JWT. Neither works
+		// for anything else.
 		const jti = globalThis.crypto.randomUUID();
+		const body = JSON.stringify({
+			public_key: newKeypair.publicKey,
+			proof: await signHostKeyProof({
+				hostKeypair: newKeypair,
+				audience: config.issuer,
+				nonce: jti,
+				htu: url,
+			}),
+		});
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
-			htu: url,
-			htm: "POST",
+			request: { url, method: "POST", body },
 			newKeyThumbprint: await calculateJwkThumbprint(
 				newKeypair.publicKey,
 				"sha256",
@@ -1358,27 +1375,19 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify({
-				public_key: newKeypair.publicKey,
-				proof: await signHostKeyProof({
-					hostKeypair: newKeypair,
-					audience: config.issuer,
-					nonce: jti,
-					htu: url,
-				}),
-			}),
+			body,
 		});
 
 		if (!res.ok) {
 			throw await toError(res);
 		}
 
-		const body = (await res.json()) as { host_id: string; status: string };
+		const result = (await res.json()) as { host_id: string; status: string };
 
 		host.keypair = newKeypair;
 		await storage.setHostIdentity(host);
 
-		return { hostId: body.host_id, status: body.status };
+		return { hostId: result.host_id, status: result.status };
 	}
 
 	// ─── Host Enrollment ────────────────────────────────────────
@@ -1454,14 +1463,6 @@ export function createAgentAuthClient(
 		const config = await resolveConfig(opts.provider);
 		const host = await resolveHost();
 
-		const hostJWT = await signHostJWT({
-			hostKeypair: host.keypair,
-			audience: config.issuer,
-			htu: resolveEndpoint(config, "claim", "/agent/claim"),
-			htm: "POST",
-			hostName: hostName,
-		});
-
 		const claimUrl = resolveEndpoint(config, "claim", "/agent/claim");
 
 		const body: Record<string, string> = {
@@ -1470,6 +1471,13 @@ export function createAgentAuthClient(
 		if (opts.preferredMethod) body.preferred_method = opts.preferredMethod;
 		if (opts.loginHint) body.login_hint = opts.loginHint;
 		if (opts.bindingMessage) body.binding_message = opts.bindingMessage;
+		const sent = JSON.stringify(body);
+		const hostJWT = await signHostJWT({
+			hostKeypair: host.keypair,
+			audience: config.issuer,
+			request: { url: claimUrl, method: "POST", body: sent },
+			hostName: hostName,
+		});
 
 		const res = await fetchFn(claimUrl, {
 			method: "POST",
@@ -1477,7 +1485,7 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify(body),
+			body: sent,
 		});
 
 		if (!res.ok) {
@@ -1629,11 +1637,11 @@ export function createAgentAuthClient(
 
 		const attempt = async (host: HostIdentity) => {
 			const agentKeypair = await generateKeypair({ algorithm: keyAlgorithm });
+			const body = JSON.stringify(buildBody());
 			const hostJWT = await signHostJWT({
 				hostKeypair: host.keypair,
 				audience: config.issuer,
-				htu: registerUrl,
-				htm: "POST",
+				request: { url: registerUrl, method: "POST", body },
 				agentPublicKey: agentKeypair.publicKey,
 				hostName: hostName,
 			});
@@ -1644,7 +1652,7 @@ export function createAgentAuthClient(
 					"content-type": "application/json",
 					authorization: `Bearer ${hostJWT}`,
 				},
-				body: JSON.stringify(buildBody()),
+				body,
 			});
 
 			return { res, agentKeypair };
@@ -1714,28 +1722,32 @@ export function createAgentAuthClient(
 	}
 
 	/**
-	 * Resolve the batch execute endpoint URL.
-	 *
-	 * Uses the discovery `batch_execute` endpoint if advertised,
-	 * otherwise derives it from the execute location by replacing
-	 * the path suffix.
+	 * The server's batch execute endpoint: the discovery `batch_execute`
+	 * endpoint if advertised, otherwise `{issuer}/capability/batch-execute`.
 	 */
-	function resolveBatchEndpoint(
-		config: ProviderConfig,
-		executeLocation: string,
-	): string {
-		if (config.endpoints.batch_execute) {
-			return resolveEndpoint(
-				config,
-				"batch_execute",
-				"/capability/batch-execute",
-			);
-		}
+	function resolveBatchEndpoint(config: ProviderConfig): string {
 		return resolveEndpoint(
 			config,
 			"batch_execute",
 			"/capability/batch-execute",
 		);
+	}
+
+	/**
+	 * The `aud` of an execution JWT (§4.3). For this server's own execute
+	 * endpoint it is the issuer: the server accepts no other audience. For a
+	 * capability `location` served elsewhere it is that location, and `htu`
+	 * names it too; that service verifies the JWT itself (see
+	 * `verifyAgentRequest` and `/agent/introspect` in `@entro-auth/agent-auth`).
+	 */
+	function executeAudience(
+		config: ProviderConfig,
+		executeLocation: string,
+	): string {
+		return executeLocation ===
+			resolveEndpoint(config, "execute", "/capability/execute")
+			? config.issuer
+			: executeLocation;
 	}
 
 	async function waitForApproval(
@@ -1877,15 +1889,13 @@ export function createAgentAuthClient(
 			await sleep(interval, signal);
 
 			try {
+				const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
+				url.searchParams.set("agent_id", agentId);
 				const hostJWT = await signHostJWT({
 					hostKeypair: host.keypair,
 					audience: config.issuer,
-					htu: resolveEndpoint(config, "status", "/agent/status"),
-					htm: "GET",
+					request: { url: url.toString(), method: "GET" },
 				});
-
-				const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
-				url.searchParams.set("agent_id", agentId);
 
 				const res = await fetchFn(url.toString(), {
 					method: "GET",
@@ -1921,9 +1931,13 @@ export function createAgentAuthClient(
 		throw new AgentAuthSDKError("approval_timeout", "Approval timed out.");
 	}
 
+	/**
+	 * Polls an async execution's `status_url` (§5.11). Each GET carries a new
+	 * agent JWT bound to it, with the audience of the execution.
+	 */
 	async function pollAsyncResult(
 		statusUrl: string,
-		token: string,
+		jwt: { agentId: string; capabilities: string[]; audience: string },
 	): Promise<ExecuteCapabilityResponse> {
 		const signal = abortController.signal;
 		const maxAttempts = 60;
@@ -1932,11 +1946,15 @@ export function createAgentAuthClient(
 		for (let i = 0; i < maxAttempts; i++) {
 			await sleep(interval, signal);
 
+			const token = await signJwt({
+				...jwt,
+				request: { url: statusUrl, method: "GET" },
+			});
 			const res = await fetchFn(statusUrl, {
 				method: "GET",
 				headers: {
 					accept: "application/json",
-					authorization: `Bearer ${token}`,
+					authorization: `Bearer ${token.token}`,
 				},
 				signal,
 			});

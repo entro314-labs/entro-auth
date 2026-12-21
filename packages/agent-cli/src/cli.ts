@@ -209,13 +209,22 @@ export function buildCli(): Command {
 
 	program
 		.command("sign <agent-id>")
-		.description("Sign an agent JWT")
+		.description(
+			"Sign an agent JWT for one request: valid only for that URL, method and body",
+		)
+		.requiredOption(
+			"--url <url>",
+			"absolute URL the token is sent to, with its query string if any",
+		)
+		.option("--method <method>", "HTTP method of the request", "GET")
+		.option("--body <body>", "the exact request body that will be sent")
 		.option("--capabilities <ids...>", "scope to specific capability IDs")
 		.action((agentId: string, opts) =>
 			run(async () => {
 				const result = await client().signJwt({
 					agentId,
 					capabilities: opts.capabilities,
+					request: { url: opts.url, method: opts.method, body: opts.body },
 				});
 				json(result);
 			}),

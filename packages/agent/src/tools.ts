@@ -477,7 +477,7 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 		{
 			name: "sign_jwt",
 			description:
-				"Sign an agent JWT manually. Rarely needed — execute_capability signs JWTs automatically. Only use for custom integrations that need a raw token.",
+				"Sign an agent JWT manually for one HTTP request. Rarely needed — execute_capability signs JWTs automatically. Only use for custom integrations that need a raw token. The token is valid only for the exact url, method and body given: send that request once, with exactly that body.",
 			annotations: { readOnlyHint: true },
 			parameters: {
 				type: "object",
@@ -496,14 +496,33 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 						description:
 							"JWT audience — the target location URL. Defaults to the server's issuer URL for non-execution requests.",
 					},
+					url: {
+						type: "string",
+						description:
+							"Absolute URL the token will be sent to, with its query string if any.",
+					},
+					method: {
+						type: "string",
+						description: "HTTP method of the request, e.g. GET or POST.",
+					},
+					body: {
+						type: "string",
+						description:
+							"The exact request body that will be sent. Omit for a request without a body.",
+					},
 				},
-				required: ["agent_id"],
+				required: ["agent_id", "url", "method"],
 			},
 			async execute(args) {
 				return client.signJwt({
 					agentId: args.agent_id as string,
 					capabilities: args.capabilities as string[] | undefined,
 					audience: args.audience as string | undefined,
+					request: {
+						url: args.url as string,
+						method: args.method as string,
+						body: args.body as string | undefined,
+					},
 				});
 			},
 		},

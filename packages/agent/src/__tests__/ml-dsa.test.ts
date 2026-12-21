@@ -25,6 +25,10 @@ describe("agent keys", () => {
 			agentKeypair: { publicKey, privateKey },
 			agentId: "agent",
 			audience: "https://provider.example.com",
+			request: {
+				url: "https://provider.example.com/agent/session",
+				method: "GET",
+			},
 		});
 		expect(decodeProtectedHeader(jwt).alg).toBe("EdDSA");
 	});
@@ -46,10 +50,18 @@ describe("agent keys", () => {
 				agentKeypair: keypair,
 				agentId: "agent",
 				audience: "https://provider.example.com",
+				request: {
+					url: "https://provider.example.com/agent/session",
+					method: "GET",
+				},
 			});
 			const hostJWT = await signHostJWT({
 				hostKeypair: keypair,
 				audience: "https://provider.example.com",
+				request: {
+					url: "https://provider.example.com/agent/status",
+					method: "GET",
+				},
 			});
 			for (const jwt of [agentJWT, hostJWT]) {
 				const { protectedHeader } = await jwtVerify(jwt, verifier, {
@@ -76,6 +88,10 @@ describe("agent keys", () => {
 				agentKeypair: { publicKey: keypair.publicKey, privateKey },
 				agentId: "agent",
 				audience: "https://provider.example.com",
+				request: {
+					url: "https://provider.example.com/agent/session",
+					method: "GET",
+				},
 			}).catch((e: unknown) => e);
 			expect(error).toBeInstanceOf(AgentAuthSDKError);
 			expect(error).toMatchObject({ code: "unsupported_algorithm" });

@@ -178,14 +178,12 @@ export interface SignHostJWTOptions {
 	/** Expiry in seconds. @default 60 */
 	expiresInSeconds?: number;
 	/**
-	 * The endpoint the JWT is for (`htu`), as an absolute URL; its query is
-	 * left out. A server requires it on key rotation and refuses a JWT bound to
-	 * another endpoint, so a JWT sent to one party cannot be replayed to
-	 * another.
+	 * The request the JWT is sent with. A server that requires request
+	 * binding (`@entro-auth/agent-auth` 2.3 and later) refuses a JWT made for
+	 * another endpoint, method, body or query, so a JWT sent to one party
+	 * cannot be replayed to another or with another body.
 	 */
-	htu?: string;
-	/** The request's HTTP method (`htm`), sent with `htu`. */
-	htm?: string;
+	request: BoundRequest;
 	/** On a key rotation: the new key's JWK thumbprint. */
 	newKeyThumbprint?: string;
 	/** The JWT's `jti`. @default a random UUID */
@@ -196,6 +194,59 @@ export interface SignHostJWTOptions {
 function requestTarget(url: string): string {
 	const parsed = new URL(url);
 	return `${parsed.origin}${parsed.pathname}`;
+}
+
+/**
+ * A request a JWT is made for: the absolute URL it is sent to (with its
+ * query, if any), its method, and the exact body it sends.
+ */
+export interface BoundRequest {
+	url: string;
+	method: string;
+	/**
+	 * The exact bytes of the body, or the exact string sent (encoded as
+	 * UTF-8). Serialize the body once and send the same value. Omit for a
+	 * request without a body.
+	 */
+	body?: string | Uint8Array<ArrayBuffer>;
+}
+
+async function sha256Base64url(
+	bytes: Uint8Array<ArrayBuffer>,
+): Promise<string> {
+	const digest = new Uint8Array(
+		await globalThis.crypto.subtle.digest("SHA-256", bytes),
+	);
+	let binary = "";
+	for (const byte of digest) binary += String.fromCharCode(byte);
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+}
+
+/**
+ * The claims that bind a JWT to `request`: `htu` (its URL without query),
+ * `htm` (its method), `ath` (the base64url SHA-256 digest of its exact body
+ * bytes, of zero bytes when it has none) and `htq` (the digest of its exact
+ * query string, without `?`).
+ */
+async function requestBindingClaims(
+	request: BoundRequest,
+): Promise<Record<string, string>> {
+	const url = new URL(request.url);
+	const body =
+		typeof request.body === "string"
+			? new TextEncoder().encode(request.body)
+			: (request.body ?? new Uint8Array());
+	return {
+		htu: requestTarget(request.url),
+		htm: request.method.toUpperCase(),
+		ath: await sha256Base64url(body),
+		htq: await sha256Base64url(
+			new TextEncoder().encode(url.search.replace(/^\?/, "")),
+		),
+	};
 }
 
 /**
@@ -223,10 +274,7 @@ export async function signHostJWT(opts: SignHostJWTOptions): Promise<string> {
 	if (opts.hostName) {
 		claims.host_name = opts.hostName;
 	}
-	if (opts.htu) {
-		claims.htu = requestTarget(opts.htu);
-		claims.htm = (opts.htm ?? "POST").toUpperCase();
-	}
+	Object.assign(claims, await requestBindingClaims(opts.request));
 	if (opts.newKeyThumbprint) {
 		claims.new_key_thumbprint = opts.newKeyThumbprint;
 	}
@@ -250,19 +298,19 @@ export interface SignAgentJWTOptions {
 	audience: string;
 	/** Restrict this JWT to specific capabilities. */
 	capabilities?: string[];
-	/** HTTP method for DPoP request binding (§5.3). */
-	htm?: string;
-	/** HTTP target URI for DPoP request binding (§5.3). */
-	htu?: string;
-	/** Access token hash for DPoP request binding (§5.3). */
-	ath?: string;
+	/**
+	 * The request the JWT is sent with (`htu`, `htm`, `ath`, `htq`). A
+	 * server that requires request binding refuses a JWT made for another
+	 * endpoint, method, body or query.
+	 */
+	request: BoundRequest;
 	/** Expiry in seconds. @default 60 */
 	expiresInSeconds?: number;
 }
 
 /**
  * Sign an agent JWT per §5.3.
- * Short-lived, one-per-request token for capability execution.
+ * Short-lived, one-per-request token bound to the request it is sent with.
  */
 export async function signAgentJWT(opts: SignAgentJWTOptions): Promise<string> {
 	const alg = resolveAlgorithm(opts.agentKeypair.privateKey);
@@ -273,9 +321,7 @@ export async function signAgentJWT(opts: SignAgentJWTOptions): Promise<string> {
 	if (opts.capabilities && opts.capabilities.length > 0) {
 		claims.capabilities = opts.capabilities;
 	}
-	if (opts.htm) claims.htm = opts.htm;
-	if (opts.htu) claims.htu = opts.htu;
-	if (opts.ath) claims.ath = opts.ath;
+	Object.assign(claims, await requestBindingClaims(opts.request));
 
 	return new SignJWT(claims)
 		.setProtectedHeader({ alg, typ: "agent+jwt", ...(kid ? { kid } : {}) })
