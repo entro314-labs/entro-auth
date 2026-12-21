@@ -173,9 +173,15 @@ Table: `opsisidVerification`
 
 ### `opsisid`
 
-| Option                               | Description                                         |
-| ------------------------------------ | --------------------------------------------------- |
-| `issuer`, `clientId`, `clientSecret` | As above.                                           |
-| `webhookSecret`                      | The workspace's webhook signing secret (`whsec_…`). |
-| `redirectURI`                        | Defaults to `{baseURL}/opsisid/callback`.           |
-| `schema`                             | Custom table and field names.                       |
+| Option                               | Description                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`, `clientId`, `clientSecret` | As above.                                                                                                                                                                       |
+| `webhookSecret`                      | The workspace's webhook signing secret (`whsec_…`).                                                                                                                             |
+| `redirectURI`                        | Defaults to `{baseURL}/opsisid/callback`.                                                                                                                                       |
+| `timeout`                            | Deadline in milliseconds for each request to OpsisID: discovery, the pushed authorization request, the token exchange and the session read. `0` sets none. Defaults to `10000`. |
+| `algorithms`                         | The algorithms the ID token may be signed with. Defaults to those OpsisID's discovery document advertises, kept to the asymmetric ones below.                                   |
+| `schema`                             | Custom table and field names.                                                                                                                                                   |
+
+A request to OpsisID that has not finished by the deadline fails: starting a verification answers `502`, the return sends the user to `errorCallbackURL` (or `callbackURL`) with `error=invalid_token`, and the webhook answers `502` so OpsisID delivers it again. A failed or timed-out discovery is tried again on the next request. The key set is fetched under jose's own 5 second deadline.
+
+Unless `algorithms` is set, the ID token is verified only with an algorithm that is both advertised in OpsisID's `id_token_signing_alg_values_supported` and one of `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` (exported as `OPSISID_ID_TOKEN_ALGORITHMS`; ML-DSA needs a runtime whose Web Crypto API has it). When discovery advertises none of these, `ES256` is used. `none` and the `HS*` algorithms are never accepted, and `algorithms` refuses them too.

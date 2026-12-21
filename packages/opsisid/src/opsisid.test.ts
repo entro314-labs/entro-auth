@@ -1,16 +1,36 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
+import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { genericOAuth } from "entro-auth/plugins/generic-oauth";
 import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { opsisid, opsisidSignIn } from ".";
+import type { OpsisIDOptions } from ".";
+import { idTokenAlgorithms } from "./algorithms";
 import { opsisidClient } from "./client";
 
 const CLIENT_ID = "ten_test";
 const CLIENT_SECRET = "ek_test";
 const WEBHOOK_SECRET = "whsec_test";
+
+/** What the stand-in does, reset after each test. */
+const defaultBehaviour = () => ({
+	status: "review" as string,
+	outcome: undefined as string | undefined,
+	sub: undefined as string | undefined,
+	/** `hang` never answers; `fail-once` answers 503 once, then the document. */
+	discovery: "ok" as "ok" | "hang" | "fail-once",
+	/** `hang` never answers the session read. */
+	sessionRead: "ok" as "ok" | "hang",
+	/** The discovery document's `id_token_signing_alg_values_supported`. */
+	algs: ["ES256"] as string[],
+	/** The algorithm the ID token is signed with. */
+	signAlg: "ES256",
+	/** Discovery requests received. */
+	discoveryHits: 0,
+});
 
 /**
  * A stand-in for OpsisID's OpenID Connect provider: discovery, keys, pushed
@@ -19,20 +39,26 @@ const WEBHOOK_SECRET = "whsec_test";
  * completing the hosted flow and returns what OpsisID sends back.
  */
 async function startOpsisID() {
-	const { publicKey, privateKey } = await generateKeyPair("ES256");
-	const jwk = {
-		...(await exportJWK(publicKey)),
-		kid: "k1",
-		alg: "ES256",
-		use: "sig",
-	};
+	const ec = await generateKeyPair("ES256");
+	const ed = await generateKeyPair("EdDSA", { crv: "Ed25519" });
+	const keys = [
+		{ ...(await exportJWK(ec.publicKey)), kid: "k1", alg: "ES256", use: "sig" },
+		// No `alg`, so jose would use this key with EdDSA or Ed25519 alike.
+		{ ...(await exportJWK(ed.publicKey)), kid: "k2", use: "sig" },
+	];
+	/** The key and `kid` a token signed with `alg` uses. */
+	const signingKey = (alg: string) =>
+		alg === "ES256"
+			? { key: ec.privateKey, kid: "k1" }
+			: alg === "EdDSA" || alg === "Ed25519"
+				? { key: ed.privateKey, kid: "k2" }
+				: // HMAC keyed with the API key: the classic confusion attack.
+					{ key: new TextEncoder().encode(CLIENT_SECRET), kid: "k1" };
 	const pushed = new Map<string, URLSearchParams>();
 	const codes = new Map<string, URLSearchParams>();
-	const behaviour = {
-		status: "review" as string,
-		outcome: undefined as string | undefined,
-		sub: undefined as string | undefined,
-	};
+	const behaviour = defaultBehaviour();
+	/** Responses held open by `hang`, ended when the server closes. */
+	const held: ServerResponse[] = [];
 	let n = 0;
 	const basicOK = (header: string | undefined) =>
 		header === `Basic ${btoa(`${CLIENT_ID}:${CLIENT_SECRET}`)}`;
@@ -48,6 +74,12 @@ async function startOpsisID() {
 			res.end(JSON.stringify(payload));
 		};
 		if (path === "/.well-known/openid-configuration") {
+			behaviour.discoveryHits += 1;
+			if (behaviour.discovery === "hang") return void held.push(res);
+			if (behaviour.discovery === "fail-once") {
+				behaviour.discovery = "ok";
+				return json(503, { error: "unavailable" });
+			}
 			return json(200, {
 				issuer: url,
 				authorization_endpoint: `${url}/oauth2/authorize`,
@@ -57,12 +89,13 @@ async function startOpsisID() {
 				jwks_uri: `${url}/oauth2/jwks`,
 				response_types_supported: ["code"],
 				subject_types_supported: ["public", "pairwise"],
-				id_token_signing_alg_values_supported: ["ES256"],
+				id_token_signing_alg_values_supported: behaviour.algs,
 				code_challenge_methods_supported: ["S256"],
 			});
 		}
-		if (path === "/oauth2/jwks") return json(200, { keys: [jwk] });
+		if (path === "/oauth2/jwks") return json(200, { keys });
 		if (path.startsWith("/v1/sessions/")) {
+			if (behaviour.sessionRead === "hang") return void held.push(res);
 			if (req.headers.authorization !== `Bearer ${CLIENT_SECRET}`)
 				return json(401, { error: "invalid API key" });
 			const id = path.slice("/v1/sessions/".length);
@@ -128,13 +161,17 @@ async function startOpsisID() {
 							: {}),
 				},
 			})
-				.setProtectedHeader({ alg: "ES256", kid: "k1", typ: "JWT" })
+				.setProtectedHeader({
+					alg: behaviour.signAlg,
+					kid: signingKey(behaviour.signAlg).kid,
+					typ: "JWT",
+				})
 				.setSubject(sub)
 				.setIssuer(url)
 				.setAudience(CLIENT_ID)
 				.setIssuedAt()
 				.setExpirationTime("5m")
-				.sign(privateKey);
+				.sign(signingKey(behaviour.signAlg).key);
 			return json(200, {
 				id_token: idToken,
 				access_token: "at",
@@ -163,10 +200,16 @@ async function startOpsisID() {
 			codes.set(code, request);
 			return { code, state: request.get("state") ?? "" };
 		},
+		/** Ends the responses `hang` held open. */
+		release() {
+			for (const res of held.splice(0)) res.destroy();
+		},
 		close: () =>
-			new Promise<void>((resolve, reject) =>
-				server.close((e) => (e ? reject(e) : resolve())),
-			),
+			new Promise<void>((resolve, reject) => {
+				for (const res of held.splice(0)) res.destroy();
+				server.close((e) => (e ? reject(e) : resolve()));
+				server.closeAllConnections();
+			}),
 	};
 }
 
@@ -181,17 +224,16 @@ function signature(
 describe("opsisid", async () => {
 	const op = await startOpsisID();
 	afterEach(() => {
-		Object.assign(op.behaviour, {
-			status: "review",
-			outcome: undefined,
-			sub: undefined,
-		});
+		Object.assign(op.behaviour, defaultBehaviour());
+		op.release();
 	});
 	afterAll(async () => {
 		await op.close();
 	});
 
-	const verifyInstance = () =>
+	const verifyInstance = (
+		extra?: Pick<OpsisIDOptions, "timeout" | "algorithms">,
+	) =>
 		getTestInstance(
 			{
 				plugins: [
@@ -200,6 +242,7 @@ describe("opsisid", async () => {
 						clientId: CLIENT_ID,
 						clientSecret: CLIENT_SECRET,
 						webhookSecret: WEBHOOK_SECRET,
+						...extra,
 					}),
 				],
 			},
@@ -413,6 +456,160 @@ describe("opsisid", async () => {
 		expect(res.headers.get("location")).toBe("/account?error=invalid_issuer");
 	});
 
+	/**
+	 * @see https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig
+	 */
+	describe("requests to OpsisID", () => {
+		const start = (
+			instance: Awaited<ReturnType<typeof verifyInstance>>,
+			headers: Headers,
+		) =>
+			instance.client.opsisid.verify(
+				{
+					purpose: "employment_screening",
+					country: "gr",
+					callbackURL: "/account",
+				},
+				{ headers },
+			);
+
+		it("gives up on a discovery request that never answers, and tries again on the next request", async () => {
+			const instance = await verifyInstance({ timeout: 200 });
+			const { headers } = await instance.signInWithTestUser();
+			op.behaviour.discovery = "hang";
+			// Both callers wait on the same attempt, and both give up at its deadline.
+			const [a, b] = await Promise.all([
+				start(instance, headers),
+				start(instance, headers),
+			]);
+			expect(a.error?.status).toBe(502);
+			expect(b.error?.status).toBe(502);
+			expect(op.behaviour.discoveryHits).toBe(1);
+
+			op.behaviour.discovery = "ok";
+			const again = await start(instance, headers);
+			expect(again.error).toBeNull();
+			expect(again.data?.url).toContain("request_uri=");
+			expect(op.behaviour.discoveryHits).toBe(2);
+		}, 5000);
+
+		it("tries discovery again after it failed", async () => {
+			const instance = await verifyInstance();
+			const { headers } = await instance.signInWithTestUser();
+			op.behaviour.discovery = "fail-once";
+			const [a, b] = await Promise.all([
+				start(instance, headers),
+				start(instance, headers),
+			]);
+			expect(a.error?.status).toBe(502);
+			expect(b.error?.status).toBe(502);
+			expect(op.behaviour.discoveryHits).toBe(1);
+
+			const again = await start(instance, headers);
+			expect(again.error).toBeNull();
+			expect(again.data?.url).toContain("request_uri=");
+			expect(op.behaviour.discoveryHits).toBe(2);
+		});
+
+		it("answers 502 to a webhook when the session read never answers, so it is delivered again", async () => {
+			const instance = await verifyInstance({ timeout: 200 });
+			const { headers, user } = await instance.signInWithTestUser();
+			const authorizeURL = (await start(instance, headers)).data!.url;
+			const sessionID = op.pushedFor(authorizeURL)!.get("_session")!;
+			const body = JSON.stringify({
+				type: "session.decided",
+				session_id: sessionID,
+				external_ref: user.id,
+				outcome: "approved",
+			});
+			const deliver = () =>
+				instance.auth.handler(
+					new Request("http://localhost:3000/api/auth/opsisid/webhook", {
+						method: "POST",
+						headers: {
+							"content-type": "application/json",
+							"opsisid-signature": signature(body),
+						},
+						body,
+					}),
+				);
+			op.behaviour.sessionRead = "hang";
+			expect((await deliver()).status).toBe(502);
+
+			op.behaviour.sessionRead = "ok";
+			expect((await deliver()).status).toBe(200);
+			const rows = (
+				await instance.client.opsisid.verifications({
+					fetchOptions: { headers },
+				})
+			).data!;
+			expect(rows).toHaveLength(1);
+			expect(rows[0]).toMatchObject({
+				sessionId: sessionID,
+				outcome: "approved",
+			});
+		}, 5000);
+	});
+
+	/**
+	 * @see https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata
+	 * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+	 */
+	describe("ID token algorithms", () => {
+		/** Runs a verification to the callback and returns where the user lands. */
+		async function verifyThrough(
+			instance: Awaited<ReturnType<typeof verifyInstance>>,
+		) {
+			const { headers } = await instance.signInWithTestUser();
+			const { code, state } = op.finish(
+				await startVerification(instance, headers),
+			);
+			const res = await callback(
+				instance,
+				{ code, state, iss: op.url },
+				headers,
+			);
+			return res.headers.get("location");
+		}
+
+		it("accepts a token signed with an advertised algorithm other than ES256", async () => {
+			op.behaviour.algs = ["EdDSA"];
+			op.behaviour.signAlg = "EdDSA";
+			expect(await verifyThrough(await verifyInstance())).toBe("/account");
+		});
+
+		it("never accepts none or HS256, whatever discovery advertises", async () => {
+			op.behaviour.algs = ["none", "HS256", "ES256"];
+			expect(await verifyThrough(await verifyInstance())).toBe("/account");
+
+			op.behaviour.signAlg = "HS256";
+			expect(await verifyThrough(await verifyInstance())).toBe(
+				"/account?error=invalid_token",
+			);
+		});
+
+		it("refuses a token signed with an advertised algorithm outside the allow-list", async () => {
+			// jose would verify Ed25519 with the published key; the allow-list does not.
+			op.behaviour.algs = ["Ed25519"];
+			op.behaviour.signAlg = "Ed25519";
+			expect(await verifyThrough(await verifyInstance())).toBe(
+				"/account?error=invalid_token",
+			);
+		});
+
+		it("verifies only the pinned algorithms when `algorithms` is set", async () => {
+			op.behaviour.algs = ["ES256", "EdDSA"];
+			expect(
+				await verifyThrough(await verifyInstance({ algorithms: ["EdDSA"] })),
+			).toBe("/account?error=invalid_token");
+
+			op.behaviour.signAlg = "EdDSA";
+			expect(
+				await verifyThrough(await verifyInstance({ algorithms: ["EdDSA"] })),
+			).toBe("/account");
+		});
+	});
+
 	describe("sign-in", () => {
 		const signInInstance = () =>
 			getTestInstance(
@@ -494,5 +691,40 @@ describe("opsisid", async () => {
 				"session_token=",
 			);
 		});
+	});
+});
+
+/**
+ * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+ */
+describe("idTokenAlgorithms", () => {
+	it("keeps only allow-listed asymmetric algorithms from discovery", () => {
+		expect(idTokenAlgorithms(["none", "HS256", "ES256"])).toEqual(["ES256"]);
+		expect(idTokenAlgorithms(["HS512", "EdDSA", "RS256", "ML-DSA-65"])).toEqual(
+			["EdDSA", "RS256", "ML-DSA-65"],
+		);
+	});
+
+	it("falls back to ES256 when discovery advertises nothing usable", () => {
+		expect(idTokenAlgorithms(undefined)).toEqual(["ES256"]);
+		expect(idTokenAlgorithms([])).toEqual(["ES256"]);
+		expect(idTokenAlgorithms(["none", "HS256", "Ed25519"])).toEqual(["ES256"]);
+		expect(idTokenAlgorithms("ES384")).toEqual(["ES256"]);
+	});
+
+	it("refuses a pinned list that is empty or names an algorithm outside the allow-list", () => {
+		const make = (algorithms: OpsisIDOptions["algorithms"]) =>
+			opsisid({
+				issuer: "https://opsisid.example",
+				clientId: CLIENT_ID,
+				clientSecret: CLIENT_SECRET,
+				algorithms,
+			});
+		// @ts-expect-error HS256 is not an ID token algorithm OpsisID may use
+		expect(() => make(["HS256"])).toThrow(/got HS256/);
+		// @ts-expect-error none is not an ID token algorithm OpsisID may use
+		expect(() => make(["ES256", "none"])).toThrow(/got none/);
+		expect(() => make([])).toThrow(/must name one or more/);
+		expect(() => make(["ES384"])).not.toThrow();
 	});
 });

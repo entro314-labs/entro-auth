@@ -16,6 +16,8 @@ import { mergeSchema } from "entro-auth/db";
 import type { InferOptionSchema } from "entro-auth/types";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as z from "zod";
+import { assertPinnedAlgorithms, idTokenAlgorithms } from "./algorithms";
+import type { OpsisIDIdTokenAlgorithm } from "./algorithms";
 import { idTokenClaimsSchema, SIGN_IN_PURPOSE } from "./claims";
 import type { OpsisIDResult } from "./claims";
 import { OPSISID_ERROR_CODES } from "./error-codes";
@@ -24,6 +26,8 @@ import type { OpsisIDStatus, OpsisIDVerification } from "./schema";
 import { PACKAGE_VERSION } from "./version";
 import { verifyWebhookSignature } from "./webhook";
 
+export { OPSISID_ID_TOKEN_ALGORITHMS } from "./algorithms";
+export type { OpsisIDIdTokenAlgorithm } from "./algorithms";
 export type { OpsisIDClaims, OpsisIDResult } from "./claims";
 export { OPSISID_ERROR_CODES } from "./error-codes";
 export type { OpsisIDStatus, OpsisIDVerification } from "./schema";
@@ -55,11 +59,30 @@ export interface OpsisIDOptions {
 	webhookSecret?: string | undefined;
 	/** Defaults to `{baseURL}/opsisid/callback`; register it in OpsisID. */
 	redirectURI?: string | undefined;
+	/**
+	 * Deadline in milliseconds for each request to OpsisID: discovery, the
+	 * pushed authorization request, the token exchange and the session read.
+	 * `0` sets none. The key set is fetched under jose's own 5 second deadline.
+	 *
+	 * @default 10000
+	 */
+	timeout?: number | undefined;
+	/**
+	 * The algorithms the ID token may be signed with. Defaults to those
+	 * OpsisID's discovery document advertises that are in
+	 * `OPSISID_ID_TOKEN_ALGORITHMS`, or `["ES256"]` when it advertises
+	 * none of them.
+	 */
+	algorithms?: OpsisIDIdTokenAlgorithm[] | undefined;
 	/** Custom schema for the plugin. */
 	schema?: InferOptionSchema<typeof schema> | undefined;
 }
 
 const MODEL = "opsisidVerification";
+/** As for every server-side request to an identity provider in Entro Auth. */
+const DEFAULT_TIMEOUT_MS = 10_000;
+// AbortSignal.timeout refuses a delay above a signed 32-bit integer.
+const MAX_TIMEOUT_MS = 2_147_483_647;
 /** How long a started verification can take before its return is refused. */
 const STATE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -204,12 +227,27 @@ function fieldsOf(result: OpsisIDResult) {
  */
 export const opsisid = (options: OpsisIDOptions) => {
 	const issuer = options.issuer.replace(/\/$/, "");
+	const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+	if (!Number.isInteger(timeout) || timeout < 0 || timeout > MAX_TIMEOUT_MS) {
+		throw new TypeError(
+			`opsisid: \`timeout\` must be 0 or a whole number of milliseconds up to ${MAX_TIMEOUT_MS}`,
+		);
+	}
+	if (options.algorithms) assertPinnedAlgorithms(options.algorithms);
+	/** A signal that aborts the request, headers and body, at the deadline. */
+	const deadline = () => (timeout ? AbortSignal.timeout(timeout) : undefined);
 	let discovery: Promise<Discovery> | null = null;
 	let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
+	/**
+	 * Concurrent callers share one attempt; a failed or timed-out attempt is
+	 * dropped, so the next caller starts a new one.
+	 */
 	const discover = (): Promise<Discovery> => {
 		discovery ??= (async () => {
-			const res = await fetch(`${issuer}/.well-known/openid-configuration`);
+			const res = await fetch(`${issuer}/.well-known/openid-configuration`, {
+				signal: deadline(),
+			});
 			if (!res.ok) {
 				throw new Error(`OpsisID discovery answered ${res.status}`);
 			}
@@ -242,16 +280,21 @@ export const opsisid = (options: OpsisIDOptions) => {
 	) => {
 		const user = await ctx.context.internalAdapter.findUserById(externalRef);
 		if (!user) return;
-		const res = await fetch(
+		// The body is read under the same deadline and error handling as the headers.
+		const parsed = await fetch(
 			`${issuer}/v1/sessions/${encodeURIComponent(sessionID)}`,
 			{
 				headers: { authorization: `Bearer ${options.clientSecret}` },
+				signal: deadline(),
 			},
-		).catch((e: unknown) => {
-			ctx.context.logger.error("OpsisID session read failed", e);
-			return null;
-		});
-		const parsed = res?.ok ? sessionSchema.safeParse(await res.json()) : null;
+		)
+			.then(async (res) =>
+				res.ok ? sessionSchema.safeParse(await res.json()) : null,
+			)
+			.catch((e: unknown) => {
+				ctx.context.logger.error("OpsisID session read failed", e);
+				return null;
+			});
 		if (!parsed?.success) {
 			throw APIError.from(
 				"BAD_GATEWAY",
@@ -355,6 +398,7 @@ export const opsisid = (options: OpsisIDOptions) => {
 							options: {
 								clientId: options.clientId,
 								clientSecret: options.clientSecret,
+								timeout,
 							},
 							authentication: "basic",
 						});
@@ -450,6 +494,7 @@ export const opsisid = (options: OpsisIDOptions) => {
 							options: {
 								clientId: options.clientId,
 								clientSecret: options.clientSecret,
+								timeout,
 							},
 							tokenEndpoint: d.token_endpoint,
 							issuer,
@@ -459,7 +504,9 @@ export const opsisid = (options: OpsisIDOptions) => {
 						const { payload } = await jwtVerify(tokens.idToken, jwks, {
 							issuer,
 							audience: options.clientId,
-							algorithms: ["ES256"],
+							algorithms:
+								options.algorithms ??
+								idTokenAlgorithms(d.id_token_signing_alg_values_supported),
 						});
 						if (payload.nonce !== p.nonce) throw new Error("nonce mismatch");
 						claims = idTokenClaimsSchema.parse(payload);
