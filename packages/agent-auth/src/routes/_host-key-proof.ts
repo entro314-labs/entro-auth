@@ -19,7 +19,7 @@ import { checkRequestBinding } from "./_request-binding";
  * JOSE `typ` of a host key proof. Every other path refuses it, and it refuses
  * every other JWT, so a proof cannot stand in for a host JWT or the reverse.
  */
-export const HOST_KEY_PROOF_TYP = "host-key-proof+jwt";
+const HOST_KEY_PROOF_TYP = "host-key-proof+jwt";
 
 /** A proof is valid for at most this long after it was signed. */
 const MAX_PROOF_LIFETIME_SEC = 60;
@@ -38,7 +38,7 @@ function invalid(reason: string) {
  * `/host/update`, the enrollment token on `/host/enroll`, the `jti` of the
  * host JWT that authorizes `/host/rotate-key`.
  */
-export async function verifyHostKeyProof(
+async function verifyHostKeyProof(
 	ctx: GenericEndpointContext,
 	opts: ResolvedAgentAuthOptions,
 	jtiCache: JtiCacheStore | undefined,

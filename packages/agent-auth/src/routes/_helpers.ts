@@ -649,7 +649,7 @@ export function getCapabilityLocation(
  * Called when a previously unlinked host acquires a user_id.
  * Each autonomous agent's capabilities are revoked and status set to "claimed".
  */
-export async function claimAutonomousAgents(
+async function claimAutonomousAgents(
 	adapter: AdapterFindMany & AdapterUpdate,
 	opts: ResolvedAgentAuthOptions,
 	ctx: GenericEndpointContext,

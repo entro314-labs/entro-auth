@@ -9,13 +9,8 @@ const WELL_KNOWN_PATH = "/.well-known/agent-configuration";
  * entry its issuer's). The SDK signs host JWTs for the issuer and sends them
  * to these endpoints, so a document served by one party must not name
  * another party's server.
- *
- * @internal
  */
-export function assertProviderOrigin(
-	config: ProviderConfig,
-	origin: string,
-): void {
+function assertProviderOrigin(config: ProviderConfig, origin: string): void {
 	const originOf = (url: string) => {
 		try {
 			return new URL(url).origin;

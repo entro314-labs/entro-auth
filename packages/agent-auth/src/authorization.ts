@@ -72,7 +72,7 @@ export async function authorizeUserHost(
  * The user who owns an agent: `agent.userId`, or its host's owner when the
  * agent has none. Null for an agent nobody owns.
  */
-export async function agentOwner(
+async function agentOwner(
 	adapter: Adapter,
 	agent: Pick<Agent, "userId" | "hostId">,
 ): Promise<string | null> {

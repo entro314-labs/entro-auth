@@ -20,15 +20,6 @@ export function getAgentAuthAdapter(
 			where: [{ field: "id", value: id }],
 		});
 
-	const findAgentByKidAndUser = (kid: string, userId: string) =>
-		adapter.findOne<Agent>({
-			model: TABLE.agent,
-			where: [
-				{ field: "kid", value: kid },
-				{ field: "userId", value: userId },
-			],
-		});
-
 	const findAgentsByHost = (hostId: string) =>
 		adapter.findMany<Agent>({
 			model: TABLE.agent,
@@ -273,7 +264,6 @@ export function getAgentAuthAdapter(
 
 	return {
 		findAgentById,
-		findAgentByKidAndUser,
 		findAgentsByHost,
 		findAgentsByUser,
 		createAgent,

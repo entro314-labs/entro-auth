@@ -16,7 +16,7 @@ function normalizeHtu(value: string): string | null {
  * the endpoint's path, never the URL the request arrived at (whose host a
  * caller chooses).
  */
-export function expectedHtu(ctx: GenericEndpointContext): string {
+function expectedHtu(ctx: GenericEndpointContext): string {
 	return `${ctx.context.baseURL.replace(/\/+$/, "")}${ctx.path}`;
 }
 
