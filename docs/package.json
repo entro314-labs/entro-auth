@@ -71,7 +71,7 @@
     "fumadocs-core": "17.0.2",
     "fumadocs-mdx": "^16.1.5",
     "fumadocs-typescript": "^6.0.1",
-    "fumadocs-ui": "17.0.2",
+    "fumadocs-ui": "17.0.3",
     "gray-matter": "^4.0.3",
     "hast-util-to-jsx-runtime": "^2.3.7",
     "input-otp": "^1.5.0",
