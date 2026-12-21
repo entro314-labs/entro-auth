@@ -123,14 +123,16 @@ const own = await auth.api.listAuditLog({ headers: await headers(), query: {} })
 
 Every entry has `actor`: `"self"` when the user it is about acted, `"other"` when someone else did, `null` when nobody was signed in. The fields shown depend on the reader:
 
-| Field                                    | User reading their own                                                     | Organization owner or administrator             | Administrator, server code |
-| ---------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------- |
-| `actorId`                                | Their own; someone else's only with `privacy.revealActorToUser`            | Shown                                           | Shown                      |
-| `impersonatorId`                         | Only with `privacy.revealActorToUser`                                      | Never                                           | Shown                      |
-| `ipAddress`, `userAgent`                 | Only where they acted themselves or nobody was signed in, not impersonated | Only with `privacy.revealNetworkToOrganization` | Shown                      |
-| `agentId`                                | With the address, as above                                                 | Shown                                           | Shown                      |
-| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                                      | Shown                                           | Shown                      |
-| `hash`                                   | Never (`null`)                                                             | Never (`null`)                                  | Shown                      |
+| Field                                    | User reading their own                                                                                                         | Organization owner or administrator             | Administrator, server code |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | -------------------------- |
+| `actorId`                                | Their own; someone else's only with `privacy.revealActorToUser`                                                                | Shown                                           | Shown                      |
+| `impersonatorId`                         | Only with `privacy.revealActorToUser`                                                                                          | Never                                           | Shown                      |
+| `ipAddress`, `userAgent`                 | Only where they acted themselves, or on their own sign-up, sign-in, email link or password reset, and nobody impersonated them | Only with `privacy.revealNetworkToOrganization` | Shown                      |
+| `agentId`                                | With the address, as above                                                                                                     | Shown                                           | Shown                      |
+| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                                                                                          | Shown                                           | Shown                      |
+| `hash`                                   | Never (`null`)                                                                                                                 | Never (`null`)                                  | Shown                      |
+
+The ban reason in a `user.banned` entry is shown to the banned user: it is meant for them.
 
 So when an administrator changes a user's role, the user sees a `user.updated` entry with `actor: "other"`, and neither who it was nor their address. The hash is withheld from users and organizations because, without a key, it would let them test guesses of the hidden fields.
 
@@ -185,7 +187,7 @@ await auth.api.pruneAuditLog({ body: { limit: 500 } }) // { deleted: 500 }
 
 It removes at most `limit` rows (500 by default, at most 5000) per call, oldest first, and stops at the first row that is not old enough, so only a run from the start of the chain goes. Before removing them it appends an `audit_log.pruned` row naming the last row removed, its hash, the cut-off and how many rows go. That row is part of the chain, so `verifyAuditLog` accepts a first row that follows it and still reports any row removed beyond it.
 
-A removal record is accepted only when its cut-off is at least `retentionDays` before its own time. Without `retentionDays` none is accepted. So lengthening or removing `retentionDays` later makes the removal records already written fail the check (`removal`) until they are themselves old enough to be removed.
+A removal record is accepted only when its cut-off is at least `retentionDays` before its own time. Without `retentionDays` none is accepted. So lengthening `retentionDays` later makes the removal records already written fail the check (`removal`) until later removals take them away too, and removing `retentionDays` makes them fail for good. Choose the retention before the first removal.
 
 ## Options
 

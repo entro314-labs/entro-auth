@@ -165,6 +165,30 @@ function payloadOf(row: AuditLogRow): AuditLogEntry["payload"] {
 /** Who reads: everything, a user their own entries, or an organization's. */
 type Reader = "all" | "user" | "organization";
 
+/**
+ * Entries no signed-in user caused that are, by their nature, the subject's
+ * own request: signing up, signing in, following an email link, resetting a
+ * password with a code or link sent to them. Any other entry with no actor
+ * (server code, a request whose session could not be read) may have come
+ * from someone else, so a user is not shown its address.
+ */
+function ownRequest(entry: AuditLogEntry) {
+	switch (entry.type) {
+		case "user.signed_up":
+		case "session.created":
+		case "user.email_verified":
+			return true;
+		case "user.password_changed":
+			return (
+				entry.payload.method === "reset" ||
+				entry.payload.method === "email-code" ||
+				entry.payload.method === "sms-code"
+			);
+		default:
+			return false;
+	}
+}
+
 /** Keys of a payload that name the person who acted. */
 const ACTOR_KEYS = new Set(["actorId", "impersonatedBy"]);
 
@@ -174,8 +198,9 @@ const ACTOR_KEYS = new Set(["actorId", "impersonatedBy"]);
  * - `all` (server code, administrators): every field.
  * - `user`: the id of someone else who acted (and of one impersonating) only
  *   with `revealActorToUser`, and never their address or user agent: those
- *   are shown only where the user acted themselves, or nobody was signed in,
- *   and nobody was impersonating them. No hash.
+ *   are shown only where the user acted themselves, or on an entry that is by
+ *   its nature their own request (`ownRequest`), and nobody was impersonating
+ *   them. No hash.
  * - `organization`: no address or user agent without
  *   `revealNetworkToOrganization`, no impersonating administrator, no hash.
  */
@@ -188,7 +213,8 @@ function entryFor(
 	if (reader === "all") return entry;
 	const network =
 		reader === "user"
-			? entry.actor !== "other" && !entry.impersonatorId
+			? !entry.impersonatorId &&
+				(entry.actor === "self" || (entry.actor === null && ownRequest(entry)))
 			: privacy?.revealNetworkToOrganization === true;
 	const showActor =
 		reader === "organization" ||

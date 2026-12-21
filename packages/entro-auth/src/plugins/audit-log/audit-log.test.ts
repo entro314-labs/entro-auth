@@ -142,6 +142,36 @@ describe("audit log", () => {
 			expect(row?.agentId).toBe("agent_1");
 		});
 
+		it("still records when a plugin listed after it fails its own hook", async () => {
+			const failing = {
+				id: "failing-hook",
+				init: () => ({
+					options: {
+						databaseHooks: {
+							user: {
+								update: {
+									after: async () => {
+										throw new Error("the other plugin failed");
+									},
+								},
+							},
+						},
+					},
+				}),
+			};
+			const { auth, rows, signUp } = await setup({ plugins: [failing] });
+			const { user, headers } = await signUp("sturdy@example.com");
+
+			await expect(
+				auth.api.updateUser({ headers, body: { name: "Sturdy" } }),
+			).rejects.toThrow();
+
+			const updated = (await rows()).filter(
+				(row) => row.type === "user.updated" && row.userId === user.id,
+			);
+			expect(updated).toHaveLength(1);
+		});
+
 		it("keeps no address when IP tracking is off", async () => {
 			const { auth, rows, signUp } = await setup({
 				advanced: { ipAddress: { disableIpTracking: true } },
@@ -579,6 +609,42 @@ describe("audit log", () => {
 			// What Bob did himself keeps his own address.
 			expect(byBob).toMatchObject({ actorId: bob.user.id, hash: null });
 			expect(byBob?.ipAddress).not.toBeNull();
+		});
+
+		it("a user does not see the address of a request that named nobody, unless it was their own kind", async () => {
+			const { auth, client, carol, a } = await world();
+			const visitor = new Headers({
+				...VISITOR,
+				"x-forwarded-for": "198.51.100.77",
+			});
+			// Server code forwarding someone's request, with no session in it.
+			await auth.api.addMember({
+				headers: visitor,
+				body: { userId: carol.user.id, organizationId: a, role: "member" },
+			});
+
+			const own = await client.auditLog.list({
+				query: { limit: 200 },
+				fetchOptions: { headers: carol.headers },
+			});
+			const added = own.data?.entries.find(
+				(entry) =>
+					entry.type === "organization.member_added" &&
+					entry.organizationId === a,
+			);
+			const signedIn = own.data?.entries.find(
+				(entry) => entry.type === "session.created",
+			);
+
+			expect(added).toMatchObject({
+				actor: null,
+				ipAddress: null,
+				userAgent: null,
+			});
+			expect(JSON.stringify(own.data?.entries)).not.toContain("198.51.100.77");
+			// Her own sign-in, which no session named either, keeps its address.
+			expect(signedIn?.actor).toBeNull();
+			expect(signedIn?.ipAddress).not.toBeNull();
 		});
 
 		it("with revealActorToUser, a user sees who acted, still not from where", async () => {
