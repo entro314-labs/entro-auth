@@ -11,6 +11,7 @@ import {
 	applyDefaultAccessTokenExpiry,
 	createAuthorizationURL,
 	fetchWithDeadline,
+	idTokenAlgorithmsFromDiscovery,
 	parseStringBoolean,
 	pushAuthorizationRequest,
 	refreshAccessToken,
@@ -447,7 +448,10 @@ export const genericOAuth = <const ID extends string>(
 							),
 							issuer: discovered.issuer,
 							audience: c.clientId,
-							algorithms: isOidc ? signingAlgs : undefined,
+							// Only asymmetric algorithms on the framework's allow-list,
+							// whatever discovery advertises; all of them when it
+							// advertises none of those.
+							algorithms: idTokenAlgorithmsFromDiscovery(signingAlgs),
 						};
 					}
 				}

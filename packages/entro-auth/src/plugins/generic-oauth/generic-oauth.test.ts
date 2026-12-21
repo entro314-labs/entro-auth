@@ -5760,6 +5760,128 @@ describe("oauth2", async () => {
 			expect(callbackURL).toContain("?error=");
 		});
 
+		/**
+		 * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+		 */
+		describe("algorithms advertised by discovery", () => {
+			/**
+			 * Serves discovery advertising `advertised` (or no list) and a key set
+			 * with an RS256 and an Ed25519 key, and returns a test instance with
+			 * the provider and a signer for its ID tokens.
+			 */
+			async function algorithmIdp(
+				name: string,
+				advertised: string[] | undefined,
+			) {
+				const origin = `https://${name}.test`;
+				const rsa = await generateKeyPair("RS256");
+				const ed25519 = await generateKeyPair("Ed25519");
+				const keys = [
+					{ ...(await exportJWK(rsa.publicKey)), kid: "rs", alg: "RS256" },
+					{
+						...(await exportJWK(ed25519.publicKey)),
+						kid: "ed",
+						alg: "Ed25519",
+					},
+				];
+				mswServer.use(
+					http.get(`${origin}/.well-known/openid-configuration`, () =>
+						HttpResponse.json({
+							issuer: origin,
+							authorization_endpoint: `${origin}/authorize`,
+							token_endpoint: `${origin}/token`,
+							jwks_uri: `${origin}/jwks`,
+							...(advertised && {
+								id_token_signing_alg_values_supported: advertised,
+							}),
+						}),
+					),
+					http.get(`${origin}/jwks`, () => HttpResponse.json({ keys })),
+				);
+				const { client } = await getTestInstance(
+					{
+						plugins: [
+							genericOAuth({
+								config: [
+									{
+										providerId: name,
+										discoveryUrl: `${origin}/.well-known/openid-configuration`,
+										clientId,
+										clientSecret,
+									},
+								],
+							}),
+						],
+					},
+					{ disableTestUser: true },
+				);
+				const signers = {
+					RS256: { key: rsa.privateKey, kid: "rs" },
+					Ed25519: { key: ed25519.privateKey, kid: "ed" },
+					// A token a holder of the client secret could forge.
+					HS256: {
+						key: new TextEncoder().encode(clientSecret),
+						kid: undefined,
+					},
+				};
+				const signIn = async (alg: keyof typeof signers) => {
+					const { key, kid } = signers[alg];
+					const token = await new SignJWT({
+						email: `${name}-${alg.toLowerCase()}@test.com`,
+						email_verified: true,
+					})
+						.setProtectedHeader({ alg, kid })
+						.setSubject(`${name}-${alg}`)
+						.setIssuer(origin)
+						.setAudience(clientId)
+						.setIssuedAt()
+						.setExpirationTime("1h")
+						.sign(key);
+					return client.signIn.social({ provider: name, idToken: { token } });
+				};
+				return { signIn };
+			}
+
+			it("verifies with the advertised asymmetric algorithm and refuses none and HS256", async () => {
+				const { signIn } = await algorithmIdp("alg-mixed", [
+					"none",
+					"HS256",
+					"RS256",
+				]);
+				const accepted = await signIn("RS256");
+				expect(accepted.error).toBeNull();
+				expect(accepted.data).toMatchObject({
+					token: expect.any(String),
+					user: { email: "alg-mixed-rs256@test.com" },
+				});
+
+				const forged = await signIn("HS256");
+				expect(forged.data).toBeNull();
+				expect(forged.error?.status).toBe(401);
+			});
+
+			it.for([
+				{ name: "alg-outside", advertised: ["Ed25519"] },
+				{ name: "alg-outside-mixed", advertised: ["RS256", "Ed25519"] },
+				{ name: "alg-unadvertised", advertised: undefined },
+			])(
+				"refuses an algorithm outside the allow-list when discovery advertises $advertised",
+				async ({ name, advertised }) => {
+					const { signIn } = await algorithmIdp(name, advertised);
+					const outside = await signIn("Ed25519");
+					expect(outside.data).toBeNull();
+					expect(outside.error?.status).toBe(401);
+
+					// The provider still verifies tokens signed with an allowed algorithm.
+					const allowed = await signIn("RS256");
+					expect(allowed.error).toBeNull();
+					expect(allowed.data).toMatchObject({
+						user: { email: `${name}-rs256@test.com` },
+					});
+				},
+			);
+		});
+
 		it("should not bind a nonce when id_token nonce binding is disabled", async () => {
 			const { customFetchImpl, cookieSetter } = await getTestInstance({
 				plugins: [
