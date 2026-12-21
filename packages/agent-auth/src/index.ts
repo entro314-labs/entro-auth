@@ -1,4 +1,5 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
+import { isProduction } from "@entro-auth/core/env";
 import { mergeSchema } from "entro-auth/db";
 import { AGENT_AUTH_ERROR_CODES } from "./errors";
 import { createAgentAuthBeforeHook } from "./middleware";
@@ -93,10 +94,21 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		async init(ctx) {
 			// Agent and host JWTs are bound to this server's base URL. Without a
 			// configured one the framework derives it from each request's Host
-			// header, which a caller chooses.
+			// header, which a caller chooses: refused in production, allowed
+			// with a warning in development.
 			if (!ctx.baseURL && typeof ctx.options.baseURL !== "object") {
-				throw new Error(
-					"[agent-auth] The agent auth plugin needs a configured base URL: set the baseURL option (or ENTRO_AUTH_URL), or a dynamic baseURL with allowedHosts. JWT audiences are checked against it.",
+				if (isProduction) {
+					throw new Error(
+						"[agent-auth] The agent auth plugin needs a configured base URL in production: set the baseURL option (or ENTRO_AUTH_URL), or a dynamic baseURL with allowedHosts. JWT audiences and request binding are checked against it.",
+					);
+				}
+				ctx.logger.warn(
+					"[agent-auth] No base URL is configured: JWT audiences and request binding are checked against the origin of each request, which its Host header names. This is refused in production; set the baseURL option (or ENTRO_AUTH_URL).",
+				);
+			}
+			if (options?.trustProxy !== undefined) {
+				ctx.logger.warn(
+					"[agent-auth] trustProxy has no effect and will be removed: JWTs are checked against the base URL the framework resolved (baseURL, ENTRO_AUTH_URL or baseURL.allowedHosts), never against Host or X-Forwarded-* headers.",
 				);
 			}
 			const mlDsaAlgorithms =

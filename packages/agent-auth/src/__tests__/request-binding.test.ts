@@ -86,14 +86,6 @@ describe("the audience of a JWT", () => {
 	});
 });
 
-describe("the plugin", () => {
-	it("refuses to start without a configured base URL", async () => {
-		await expect(
-			getTestInstance({ baseURL: undefined, plugins: [agentAuth()] }),
-		).rejects.toThrow(/needs a configured base URL/);
-	});
-});
-
 describe("a host JWT made for one request", () => {
 	/** The victim's host, created with a proper proof, with one active agent. */
 	async function victim() {
