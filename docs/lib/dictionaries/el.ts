@@ -3,53 +3,126 @@ import type { Dictionary } from "./en";
 import type { PluralForms } from "./format";
 
 /**
- * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
- * "TBD" when they are announced, in every language.
+ * The plans of the hosted service, as they were settled on 2026-12-21. The service's own plan table holds the
+ * same numbers: change both together, and every language with them. Business is named and not for sale yet.
  */
 const plans: readonly Plan[] = [
 	{
-		id: "plan-1",
-		name: "Πακέτο 1 (όνομα TBD)",
-		price: "TBD",
+		id: "free",
+		name: "Free",
+		price: "$0",
 		priceUnit: null,
-		tagline: "Για ποιους είναι: θα ανακοινωθεί.",
-		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
+		tagline: "Για ένα προϊόν που βρίσκει τους πρώτους του χρήστες.",
+		features: [
+			"10.000 μηνιαίοι ενεργοί χρήστες",
+			"2 φιλοξενούμενες εφαρμογές και 1 συνδεδεμένη εφαρμογή",
+			"Φιλοξενούμενες σελίδες σύνδεσης και εκδότης OpenID Connect",
+			"Το Sentinel καταγράφει ό,τι εντοπίζει",
+			"7 ημέρες audit log",
+		],
 	},
 	{
-		id: "plan-2",
-		name: "Πακέτο 2 (όνομα TBD)",
-		price: "TBD",
-		priceUnit: null,
-		tagline: "Για ποιους είναι: θα ανακοινωθεί.",
-		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
+		id: "pro",
+		name: "Pro",
+		price: "$25",
+		priceUnit: "τον μήνα",
+		tagline: "Για ένα προϊόν με πελάτες.",
+		features: [
+			[
+				"Περιλαμβάνονται 25.000 μηνιαίοι ενεργοί χρήστες",
+				"$0.02 για κάθε επιπλέον",
+			],
+			"Όσες εφαρμογές και συνδεδεμένες εφαρμογές θέλετε",
+			"Το δικό σας domain για κάθε εφαρμογή",
+			"Σελίδες σύνδεσης χωρίς το «Secured by Entro Auth»",
+			"Το Sentinel μπορεί να αρνηθεί μια εγγραφή ή μια σύνδεση",
+			"90 ημέρες audit log",
+		],
 	},
 	{
-		id: "enterprise",
-		name: "Enterprise",
-		price: "TBD",
+		id: "business",
+		name: "Business",
+		price: "Σχεδιάζεται",
 		priceUnit: null,
-		tagline: "Όροι για μεγαλύτερους οργανισμούς: θα ανακοινωθούν.",
-		features: ["Όρια και λειτουργίες: θα ανακοινωθούν"],
+		tagline: "Για ένα προϊόν που πωλείται σε εταιρείες. Δεν πωλείται ακόμη.",
+		features: [
+			"Single sign-on για κάθε οργανισμό πελάτη",
+			"Συγχρονισμός καταλόγου με SCIM",
+			"Η εφαρμογή σας ως πάροχος ταυτότητας SAML",
+			"Εξαγωγή audit log, θέσεις και ρόλοι στο dashboard",
+		],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
 		title: "Χρήση",
-		rows: [{ label: "Όρια χρήσης", values: ["TBD", "TBD", "TBD"] }],
+		rows: [
+			{
+				label: "Μηνιαίοι ενεργοί χρήστες",
+				tip: "Ένας χρήστης μετρά μία φορά τον μήνα, την πρώτη φορά που συνδέεται σε οποιαδήποτε εφαρμογή.",
+				values: [
+					"10.000",
+					["Περιλαμβάνονται 25.000", "μετά $0.02 ο καθένας"],
+					"Θα ανακοινωθεί",
+				],
+			},
+			{
+				label: "Φιλοξενούμενες εφαρμογές",
+				values: ["2", "Απεριόριστες", "Απεριόριστες"],
+			},
+			{
+				label: "Συνδεδεμένες εφαρμογές",
+				values: ["1", "Απεριόριστες", "Απεριόριστες"],
+			},
+		],
 	},
 	{
 		title: "Λειτουργίες",
 		rows: [
 			{
-				label: "Λειτουργίες που περιλαμβάνονται",
-				values: ["TBD", "TBD", "TBD"],
+				label: "Φιλοξενούμενες σελίδες σύνδεσης και εκδότης OpenID Connect",
+				values: [true, true, true],
+			},
+			{ label: "Το δικό σας domain", values: [false, true, true] },
+			{
+				label: "Σελίδες σύνδεσης χωρίς το σήμα του Entro Auth",
+				values: [false, true, true],
+			},
+			{
+				label: "Sentinel",
+				values: [
+					"Καταγράφει",
+					"Καταγράφει ή αρνείται",
+					"Καταγράφει ή αρνείται",
+				],
+			},
+			{
+				label: "Audit log που εμφανίζεται",
+				values: ["7 ημέρες", "90 ημέρες", "Θα ανακοινωθεί"],
 			},
 		],
 	},
 	{
-		title: "Υποστήριξη",
-		rows: [{ label: "Υποστήριξη", values: ["TBD", "TBD", "TBD"] }],
+		title: "Business, σχεδιάζεται",
+		rows: [
+			{
+				label: "Single sign-on ανά οργανισμό πελάτη",
+				values: [false, false, "Σχεδιάζεται"],
+			},
+			{
+				label: "Συγχρονισμός καταλόγου με SCIM",
+				values: [false, false, "Σχεδιάζεται"],
+			},
+			{
+				label: "Πάροχος ταυτότητας SAML και provisioning",
+				values: [false, false, "Σχεδιάζεται"],
+			},
+			{
+				label: "Εξαγωγή audit log, θέσεις και ρόλοι",
+				values: [false, false, "Σχεδιάζεται"],
+			},
+		],
 	},
 ];
 
@@ -391,11 +464,11 @@ export const el: Dictionary = {
 		meta: {
 			title: "Τιμολόγηση",
 			description:
-				"Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα, με άδεια MIT. Το Entro Auth Infrastructure, το φιλοξενούμενο πρόσθετο, βρίσκεται σε προεπισκόπηση μόνο με πρόσκληση· οι τιμές του δεν έχουν ανακοινωθεί ακόμη.",
+				"Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα, με άδεια MIT. Η φιλοξενούμενη υπηρεσία έχει πακέτο Free και Pro με $25 τον μήνα. Διατίθεται μόνο με πρόσκληση και δεν χρεώνεται τίποτα ακόμη.",
 		},
 		eyebrow: "Τιμολόγηση",
 		title: "Το framework είναι δωρεάν. Το dashboard είναι σε προεπισκόπηση.",
-		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Το Entro Auth Infrastructure, ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν οι ίδιες το Entro Auth, βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση. Τα πακέτα, οι τιμές και τα όριά του δεν έχουν αποφασιστεί: τα παρακάτω πακέτα είναι placeholders.",
+		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Η φιλοξενούμενη υπηρεσία βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση. Τρέχει σελίδες σύνδεσης και κρατά τους χρήστες για τις εφαρμογές που φιλοξενείτε σε εμάς, και δίνει στις εφαρμογές που τρέχουν οι ίδιες το Entro Auth ένα dashboard, audit log και το Sentinel. Δεν χρεώνεται τίποτα ακόμη.",
 		frameworkTitle: "Framework",
 		free: "δωρεάν και ανοιχτού κώδικα",
 		framework: [
@@ -406,12 +479,13 @@ export const el: Dictionary = {
 		],
 		install: "Διαβάστε τον οδηγό εγκατάστασης",
 		readFramework: "Διαβάστε για το framework",
-		plansTitle: "Πακέτα Infrastructure",
+		plansTitle: "Πακέτα της φιλοξενούμενης υπηρεσίας",
 		status: "Προεπισκόπηση με πρόσκληση",
 		contactSales: "Επικοινωνία με τις πωλήσεις",
 		requestAccess: "Ζητήστε πρόσβαση",
+		planned: "Σχεδιάζεται",
 		plansNote:
-			"Τα ονόματα, οι τιμές, τα όρια και οι λειτουργίες των πακέτων θα δημοσιευτούν εδώ μόλις αποφασιστούν. Τίποτα σε αυτή τη σελίδα δεν μπορεί ακόμη να αγοραστεί. Για να δοκιμάσετε την προεπισκόπηση, ζητήστε πρόσκληση.",
+			"Φιλοξενούμενη εφαρμογή είναι μια σελίδα σύνδεσης, οι χρήστες της και ένας εκδότης OpenID Connect που τρέχουμε εμείς για εσάς. Συνδεδεμένη εφαρμογή είναι το δικό σας instance του Entro Auth, που αναφέρει στο dashboard. Οι χρεώσεις δεν έχουν ξεκινήσει: κάθε workspace είναι προς το παρόν στο Free και τα όριά του δεν εφαρμόζονται. Για να δοκιμάσετε την προεπισκόπηση, ζητήστε πρόσκληση.",
 		compareTitle: "Σύγκριση πακέτων",
 		previewTitle: "Τι δείχνει το dashboard",
 		aboutInfrastructure: "Σχετικά με το Infrastructure",
@@ -422,7 +496,7 @@ export const el: Dictionary = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Σύγκριση των πακέτων Infrastructure (placeholders)",
+			caption: "Σύγκριση των πακέτων της φιλοξενούμενης υπηρεσίας",
 			feature: "Λειτουργία",
 			included: "Περιλαμβάνεται",
 			notIncluded: "Δεν περιλαμβάνεται",
@@ -436,16 +510,16 @@ export const el: Dictionary = {
 		meta: {
 			title: "Για επιχειρήσεις",
 			description:
-				"Το Entro Auth για μεγαλύτερους οργανισμούς. Το πακέτο Enterprise δεν έχει ανακοινωθεί ακόμη· γράψτε μας για τις απαιτήσεις σας.",
+				"Το Entro Auth για μεγαλύτερους οργανισμούς: το σχεδιαζόμενο πακέτο Business ή δικοί σας όροι. Γράψτε μας για τις απαιτήσεις σας.",
 		},
 		eyebrow: "Enterprise",
 		title: "Το Entro Auth για τον οργανισμό σας.",
-		lead: "Το framework ανοιχτού κώδικα τρέχει στους δικούς σας διακομιστές, με ενσωματωμένα SSO, οργανισμούς και έλεγχο πρόσβασης βάσει ρόλων. Η επί πληρωμή υποστήριξη και το πακέτο Enterprise δεν είναι ακόμη διαθέσιμα· πείτε μας τι χρειάζεστε.",
+		lead: "Το framework ανοιχτού κώδικα τρέχει στους δικούς σας διακομιστές, με ενσωματωμένα SSO, οργανισμούς και έλεγχο πρόσβασης βάσει ρόλων. Η επί πληρωμή υποστήριξη και το πακέτο Business δεν είναι ακόμη διαθέσιμα· πείτε μας τι χρειάζεστε.",
 		viewPricing: "Δείτε την τιμολόγηση",
-		planTitle: "Το πακέτο Enterprise",
-		inDevelopment: "Σε ανάπτυξη",
+		planTitle: "Το πακέτο Business",
+		planned: "Σχεδιάζεται",
 		planLead:
-			"Το Enterprise είναι ένα σχεδιαζόμενο πακέτο του Entro Auth Infrastructure, που βρίσκεται σε προεπισκόπηση μόνο με πρόσκληση. Το τι θα περιλαμβάνει το πακέτο δεν έχει αποφασιστεί ακόμη.",
+			"Το Business, το πακέτο πάνω από το Pro, σχεδιάζεται και δεν πωλείται ακόμη. Πείτε μας ποια από αυτά χρειάζεστε.",
 		contactTitle: "Επικοινωνήστε μαζί μας",
 		contactLead:
 			"Πείτε μας τι φτιάχνετε και κάποιος από την ομάδα μας θα σας απαντήσει με email.",
@@ -646,7 +720,7 @@ export const el: Dictionary = {
 			title:
 				"Dashboard, ασφάλεια και audit logs για τον έλεγχο ταυτότητάς σας.",
 			lead: "Ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν το framework ανοιχτού κώδικα: dashboard, audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή e-mail. Το instance σας μένει στον server και στη βάση δεδομένων σας. Η υπηρεσία βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση, και η παρακάτω περιήγηση χρησιμοποιεί δείγματα δεδομένων.",
-			pricing: "Δείτε την προγραμματισμένη τιμολόγηση",
+			pricing: "Δείτε τα πακέτα",
 			requestAccess: "Ζητήστε πρόσβαση",
 			preview: "Προεπισκόπηση",
 			sampleData: "δείγματα δεδομένων",
@@ -674,8 +748,10 @@ export const el: Dictionary = {
 					],
 				},
 				enterprise: {
-					title: "Enterprise",
-					details: ["Σχεδιαζόμενο εύρος: θα ανακοινωθεί"],
+					title: "Business",
+					details: [
+						"Σχεδιάζεται: single sign-on για κάθε οργανισμό πελάτη, SCIM και εξαγωγή audit log",
+					],
 				},
 			},
 			howTitle: "Πώς λειτουργεί",

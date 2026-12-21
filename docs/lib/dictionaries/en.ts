@@ -11,48 +11,110 @@ import type { PluralForms } from "./format";
  */
 
 /**
- * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
- * "TBD" when they are announced, in every language.
+ * The plans of the hosted service, as they were settled on 2026-12-21. The service's own plan table holds the
+ * same numbers: change both together, and every language with them. Business is named and not for sale yet.
  */
 const plans: readonly Plan[] = [
 	{
-		id: "plan-1",
-		name: "Plan 1 (name TBD)",
-		price: "TBD",
+		id: "free",
+		name: "Free",
+		price: "$0",
 		priceUnit: null,
-		tagline: "Who it is for: to be announced.",
-		features: ["Limits and features: to be announced"],
+		tagline: "For a product finding its first users.",
+		features: [
+			"10,000 monthly active users",
+			"2 hosted applications and 1 connected app",
+			"Hosted sign-in pages and an OpenID Connect issuer",
+			"Sentinel notes what it finds",
+			"7 days of audit log",
+		],
 	},
 	{
-		id: "plan-2",
-		name: "Plan 2 (name TBD)",
-		price: "TBD",
-		priceUnit: null,
-		tagline: "Who it is for: to be announced.",
-		features: ["Limits and features: to be announced"],
+		id: "pro",
+		name: "Pro",
+		price: "$25",
+		priceUnit: "a month",
+		tagline: "For a product with customers.",
+		features: [
+			["25,000 monthly active users included", "$0.02 for each one more"],
+			"Any number of applications and connected apps",
+			"Your own domain for each application",
+			"Sign-in pages without “Secured by Entro Auth”",
+			"Sentinel can refuse a sign-up or sign-in",
+			"90 days of audit log",
+		],
 	},
 	{
-		id: "enterprise",
-		name: "Enterprise",
-		price: "TBD",
+		id: "business",
+		name: "Business",
+		price: "Planned",
 		priceUnit: null,
-		tagline: "Terms for larger organizations: to be announced.",
-		features: ["Limits and features: to be announced"],
+		tagline: "For a product sold to companies. Not for sale yet.",
+		features: [
+			"Single sign-on for each customer organization",
+			"SCIM directory sync",
+			"Your application as a SAML identity provider",
+			"Audit log export, dashboard seats and roles",
+		],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
 		title: "Usage",
-		rows: [{ label: "Usage limits", values: ["TBD", "TBD", "TBD"] }],
+		rows: [
+			{
+				label: "Monthly active users",
+				tip: "A user counts once a month, the first time they sign in to any application.",
+				values: [
+					"10,000",
+					["25,000 included", "then $0.02 each"],
+					"To be announced",
+				],
+			},
+			{ label: "Hosted applications", values: ["2", "Unlimited", "Unlimited"] },
+			{ label: "Connected apps", values: ["1", "Unlimited", "Unlimited"] },
+		],
 	},
 	{
 		title: "Features",
-		rows: [{ label: "Included features", values: ["TBD", "TBD", "TBD"] }],
+		rows: [
+			{
+				label: "Hosted sign-in pages and an OpenID Connect issuer",
+				values: [true, true, true],
+			},
+			{ label: "Your own domain", values: [false, true, true] },
+			{
+				label: "Sign-in pages without the Entro Auth badge",
+				values: [false, true, true],
+			},
+			{
+				label: "Sentinel",
+				values: ["Notes", "Notes or refuses", "Notes or refuses"],
+			},
+			{
+				label: "Audit log shown",
+				values: ["7 days", "90 days", "To be announced"],
+			},
+		],
 	},
 	{
-		title: "Support",
-		rows: [{ label: "Support", values: ["TBD", "TBD", "TBD"] }],
+		title: "Business, planned",
+		rows: [
+			{
+				label: "Single sign-on per customer organization",
+				values: [false, false, "Planned"],
+			},
+			{ label: "SCIM directory sync", values: [false, false, "Planned"] },
+			{
+				label: "SAML identity provider and provisioning",
+				values: [false, false, "Planned"],
+			},
+			{
+				label: "Audit log export, seats and roles",
+				values: [false, false, "Planned"],
+			},
+		],
 	},
 ];
 
@@ -390,11 +452,11 @@ export const en = {
 		meta: {
 			title: "Pricing",
 			description:
-				"Entro Auth is free and open source under the MIT license. Entro Auth Infrastructure, the hosted add-on, is in an invite-only preview; its prices are not announced yet.",
+				"Entro Auth is free and open source under the MIT license. The hosted service has a Free plan and Pro at $25 a month. It is invite-only, and nothing is charged yet.",
 		},
 		eyebrow: "Pricing",
 		title: "The framework is free. The dashboard is in preview.",
-		lead: "Entro Auth is free and open source. Entro Auth Infrastructure, a hosted add-on for apps that run Entro Auth themselves, is in preview and invite-only. Its plans, prices and limits are not decided: the plans below are placeholders.",
+		lead: "Entro Auth is free and open source. The hosted service is in preview and invite-only. It runs sign-in pages and keeps users for the applications you host with us, and gives the apps that run Entro Auth themselves a dashboard, an audit log and Sentinel. Nothing is charged yet.",
 		frameworkTitle: "Framework",
 		free: "free and open source",
 		framework: [
@@ -405,12 +467,13 @@ export const en = {
 		],
 		install: "Read the installation guide",
 		readFramework: "Read about the framework",
-		plansTitle: "Infrastructure plans",
+		plansTitle: "Hosted service plans",
 		status: "Invite-only preview",
 		contactSales: "Contact sales",
 		requestAccess: "Request access",
+		planned: "Planned",
 		plansNote:
-			"Plan names, prices, limits and features will be published here once they are decided. Nothing on this page can be bought yet. To try the preview, ask for an invitation.",
+			"A hosted application is a sign-in page, its users and an OpenID Connect issuer that we run for you. A connected app is your own Entro Auth instance, reporting to the dashboard. Billing is not open yet: every workspace is on Free for now and its limits are not enforced. To try the preview, ask for an invitation.",
 		compareTitle: "Compare plans",
 		previewTitle: "What the dashboard shows",
 		aboutInfrastructure: "About Infrastructure",
@@ -421,7 +484,7 @@ export const en = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Infrastructure plans compared (placeholders)",
+			caption: "Hosted service plans compared",
 			feature: "Feature",
 			included: "Included",
 			notIncluded: "Not included",
@@ -435,16 +498,16 @@ export const en = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth for larger organizations. The Enterprise plan is not announced yet; write to us about your requirements.",
+				"Entro Auth for larger organizations: the planned Business plan, or terms of your own. Write to us about your requirements.",
 		},
 		eyebrow: "Enterprise",
 		title: "Entro Auth for your organization.",
-		lead: "The open-source framework runs on your own servers, with SSO, organizations and role-based access built in. Paid support and the Enterprise plan are not available yet; tell us what you need.",
+		lead: "The open-source framework runs on your own servers, with SSO, organizations and role-based access built in. Paid support and the Business plan are not available yet; tell us what you need.",
 		viewPricing: "View pricing",
-		planTitle: "The Enterprise plan",
-		inDevelopment: "In development",
+		planTitle: "The Business plan",
+		planned: "Planned",
 		planLead:
-			"Enterprise is a planned plan of Entro Auth Infrastructure, which is in an invite-only preview. What the plan will include is not decided yet.",
+			"Business, the plan above Pro, is planned and not for sale yet. Tell us which of these you need.",
 		contactTitle: "Get in touch",
 		contactLead:
 			"Tell us what you are building, and someone from our team will reply by email.",
@@ -642,7 +705,7 @@ export const en = {
 			status: "Invite-only preview",
 			title: "Dashboard, security and audit logs for your auth.",
 			lead: "A hosted add-on for apps that run the open-source framework: a dashboard, audit logs, Sentinel sign-in checks and e-mail sending. Your instance stays on your server and your database. The service is in preview and invite-only, and the tour below uses sample data.",
-			pricing: "See planned pricing",
+			pricing: "See the plans",
 			requestAccess: "Request access",
 			preview: "Preview",
 			sampleData: "sample data",
@@ -670,8 +733,10 @@ export const en = {
 					],
 				},
 				enterprise: {
-					title: "Enterprise",
-					details: ["Planned scope: to be announced"],
+					title: "Business",
+					details: [
+						"Planned: single sign-on for each customer organization, SCIM and audit log export",
+					],
 				},
 			},
 			howTitle: "How it works",

@@ -112,7 +112,7 @@ export function ComparePlans({
 	sections: readonly CompareSection[];
 	labels: Labels;
 }) {
-	const [selected, setSelected] = useState<string>("plan-2");
+	const [selected, setSelected] = useState<string>("pro");
 	const selectedIndex = Math.max(
 		plans.findIndex((plan) => plan.id === selected),
 		0,

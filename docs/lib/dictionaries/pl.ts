@@ -3,48 +3,126 @@ import type { Dictionary } from "./en";
 import type { PluralForms } from "./format";
 
 /**
- * Placeholders: the Infrastructure plans' names, prices, limits and features are not decided yet. Replace each
- * "TBD" when they are announced, in every language.
+ * The plans of the hosted service, as they were settled on 2026-12-21. The service's own plan table holds the
+ * same numbers: change both together, and every language with them. Business is named and not for sale yet.
  */
 const plans: readonly Plan[] = [
 	{
-		id: "plan-1",
-		name: "Plan 1 (nazwa TBD)",
-		price: "TBD",
+		id: "free",
+		name: "Free",
+		price: "$0",
 		priceUnit: null,
-		tagline: "Dla kogo: do ogłoszenia.",
-		features: ["Limity i funkcje: do ogłoszenia"],
+		tagline: "Dla produktu, który zdobywa pierwszych użytkowników.",
+		features: [
+			"10 000 aktywnych użytkowników miesięcznie",
+			"2 hostowane aplikacje i 1 połączona aplikacja",
+			"Hostowane strony logowania i wystawca OpenID Connect",
+			"Sentinel odnotowuje to, co wykryje",
+			"7 dni logu audytu",
+		],
 	},
 	{
-		id: "plan-2",
-		name: "Plan 2 (nazwa TBD)",
-		price: "TBD",
-		priceUnit: null,
-		tagline: "Dla kogo: do ogłoszenia.",
-		features: ["Limity i funkcje: do ogłoszenia"],
+		id: "pro",
+		name: "Pro",
+		price: "$25",
+		priceUnit: "miesięcznie",
+		tagline: "Dla produktu, który ma klientów.",
+		features: [
+			[
+				"25 000 aktywnych użytkowników miesięcznie w cenie",
+				"$0.02 za każdego kolejnego",
+			],
+			"Dowolna liczba aplikacji i połączonych aplikacji",
+			"Własna domena dla każdej aplikacji",
+			"Strony logowania bez „Secured by Entro Auth”",
+			"Sentinel może odrzucić rejestrację lub logowanie",
+			"90 dni logu audytu",
+		],
 	},
 	{
-		id: "enterprise",
-		name: "Enterprise",
-		price: "TBD",
+		id: "business",
+		name: "Business",
+		price: "W planach",
 		priceUnit: null,
-		tagline: "Warunki dla większych organizacji: do ogłoszenia.",
-		features: ["Limity i funkcje: do ogłoszenia"],
+		tagline: "Dla produktu sprzedawanego firmom. Jeszcze niedostępny.",
+		features: [
+			"Single sign-on dla każdej organizacji klienta",
+			"Synchronizacja katalogu przez SCIM",
+			"Twoja aplikacja jako dostawca tożsamości SAML",
+			"Eksport logu audytu, miejsca i role w panelu",
+		],
 	},
 ];
 
 const compareSections: readonly CompareSection[] = [
 	{
 		title: "Użycie",
-		rows: [{ label: "Limity użycia", values: ["TBD", "TBD", "TBD"] }],
+		rows: [
+			{
+				label: "Aktywni użytkownicy miesięcznie",
+				tip: "Użytkownik liczy się raz w miesiącu, przy pierwszym logowaniu do dowolnej aplikacji.",
+				values: [
+					"10 000",
+					["25 000 w cenie", "potem $0.02 za każdego"],
+					"Do ogłoszenia",
+				],
+			},
+			{
+				label: "Hostowane aplikacje",
+				values: ["2", "Bez limitu", "Bez limitu"],
+			},
+			{
+				label: "Połączone aplikacje",
+				values: ["1", "Bez limitu", "Bez limitu"],
+			},
+		],
 	},
 	{
 		title: "Funkcje",
-		rows: [{ label: "Funkcje w planie", values: ["TBD", "TBD", "TBD"] }],
+		rows: [
+			{
+				label: "Hostowane strony logowania i wystawca OpenID Connect",
+				values: [true, true, true],
+			},
+			{ label: "Własna domena", values: [false, true, true] },
+			{
+				label: "Strony logowania bez znaku Entro Auth",
+				values: [false, true, true],
+			},
+			{
+				label: "Sentinel",
+				values: [
+					"Odnotowuje",
+					"Odnotowuje lub odrzuca",
+					"Odnotowuje lub odrzuca",
+				],
+			},
+			{
+				label: "Widoczny log audytu",
+				values: ["7 dni", "90 dni", "Do ogłoszenia"],
+			},
+		],
 	},
 	{
-		title: "Wsparcie",
-		rows: [{ label: "Wsparcie", values: ["TBD", "TBD", "TBD"] }],
+		title: "Business, w planach",
+		rows: [
+			{
+				label: "Single sign-on dla organizacji klienta",
+				values: [false, false, "W planach"],
+			},
+			{
+				label: "Synchronizacja katalogu przez SCIM",
+				values: [false, false, "W planach"],
+			},
+			{
+				label: "Dostawca tożsamości SAML i provisioning",
+				values: [false, false, "W planach"],
+			},
+			{
+				label: "Eksport logu audytu, miejsca i role",
+				values: [false, false, "W planach"],
+			},
+		],
 	},
 ];
 
@@ -392,11 +470,11 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Cennik",
 			description:
-				"Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, hostowany dodatek, jest dostępny w wersji zapoznawczej tylko na zaproszenie; jego ceny nie zostały jeszcze ogłoszone.",
+				"Entro Auth jest darmowy i open source na licencji MIT. Usługa hostowana ma plan Free oraz Pro za $25 miesięcznie. Jest dostępna tylko na zaproszenie i nic nie jest jeszcze naliczane.",
 		},
 		eyebrow: "Cennik",
 		title: "Framework jest darmowy. Panel jest w wersji zapoznawczej.",
-		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, hostowany dodatek dla aplikacji, które same uruchamiają Entro Auth, jest w wersji zapoznawczej i dostępny tylko na zaproszenie. Jego plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
+		lead: "Entro Auth jest darmowy i open source. Usługa hostowana jest w wersji zapoznawczej i dostępna tylko na zaproszenie. Prowadzi strony logowania i przechowuje użytkowników aplikacji, które hostujesz u nas, a aplikacjom, które same uruchamiają Entro Auth, daje panel, log audytu i Sentinel. Nic nie jest jeszcze naliczane.",
 		frameworkTitle: "Framework",
 		free: "darmowy i open source",
 		framework: [
@@ -407,12 +485,13 @@ export const pl: Dictionary = {
 		],
 		install: "Przeczytaj przewodnik instalacji",
 		readFramework: "Przeczytaj o frameworku",
-		plansTitle: "Plany Infrastructure",
+		plansTitle: "Plany usługi hostowanej",
 		status: "Wersja zapoznawcza, na zaproszenie",
 		contactSales: "Kontakt ze sprzedażą",
 		requestAccess: "Poproś o dostęp",
+		planned: "W planach",
 		plansNote:
-			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić. Aby wypróbować wersję zapoznawczą, poproś o zaproszenie.",
+			"Hostowana aplikacja to strona logowania, jej użytkownicy i wystawca OpenID Connect, które prowadzimy za ciebie. Połączona aplikacja to twoja własna instancja Entro Auth, która raportuje do panelu. Rozliczenia jeszcze nie ruszyły: każdy workspace jest na razie w planie Free, a jego limity nie są egzekwowane. Aby wypróbować wersję zapoznawczą, poproś o zaproszenie.",
 		compareTitle: "Porównaj plany",
 		previewTitle: "Co pokazuje panel",
 		aboutInfrastructure: "O Infrastructure",
@@ -423,7 +502,7 @@ export const pl: Dictionary = {
 		plans,
 		compare: {
 			sections: compareSections,
-			caption: "Porównanie planów Infrastructure (placeholdery)",
+			caption: "Porównanie planów usługi hostowanej",
 			feature: "Funkcja",
 			included: "W cenie",
 			notIncluded: "Brak",
@@ -437,16 +516,16 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth dla większych organizacji. Plan Enterprise nie został jeszcze ogłoszony; napisz do nas o swoich wymaganiach.",
+				"Entro Auth dla większych organizacji: planowany plan Business albo własne warunki. Napisz do nas o swoich wymaganiach.",
 		},
 		eyebrow: "Enterprise",
 		title: "Entro Auth dla twojej organizacji.",
-		lead: "Framework open source działa na twoich serwerach, z wbudowanym SSO, organizacjami i kontrolą dostępu opartą na rolach. Płatne wsparcie i plan Enterprise nie są jeszcze dostępne; napisz, czego potrzebujesz.",
+		lead: "Framework open source działa na twoich serwerach, z wbudowanym SSO, organizacjami i kontrolą dostępu opartą na rolach. Płatne wsparcie i plan Business nie są jeszcze dostępne; napisz, czego potrzebujesz.",
 		viewPricing: "Zobacz cennik",
-		planTitle: "Plan Enterprise",
-		inDevelopment: "W trakcie prac",
+		planTitle: "Plan Business",
+		planned: "W planach",
 		planLead:
-			"Enterprise to planowany plan Entro Auth Infrastructure, który jest w wersji zapoznawczej dostępnej tylko na zaproszenie. Co plan będzie obejmował, nie zostało jeszcze ustalone.",
+			"Business, plan powyżej Pro, jest w planach i nie jest jeszcze sprzedawany. Napisz, których z tych rzeczy potrzebujesz.",
 		contactTitle: "Skontaktuj się z nami",
 		contactLead:
 			"Napisz, co budujesz, a ktoś z naszego zespołu odpowie ci e-mailem.",
@@ -645,7 +724,7 @@ export const pl: Dictionary = {
 			title:
 				"Panel, bezpieczeństwo i logi audytu dla twojego uwierzytelniania.",
 			lead: "Hostowany dodatek dla aplikacji, które uruchamiają framework open source: panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili. Twoja instancja zostaje na twoim serwerze i w twojej bazie danych. Usługa jest w wersji zapoznawczej i dostępna tylko na zaproszenie, a poniższa prezentacja korzysta z przykładowych danych.",
-			pricing: "Zobacz planowany cennik",
+			pricing: "Zobacz plany",
 			requestAccess: "Poproś o dostęp",
 			preview: "Podgląd",
 			sampleData: "przykładowe dane",
@@ -673,8 +752,10 @@ export const pl: Dictionary = {
 					],
 				},
 				enterprise: {
-					title: "Enterprise",
-					details: ["Planowany zakres: do ogłoszenia"],
+					title: "Business",
+					details: [
+						"W planach: single sign-on dla każdej organizacji klienta, SCIM i eksport logu audytu",
+					],
 				},
 			},
 			howTitle: "Jak to działa",

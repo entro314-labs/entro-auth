@@ -27,8 +27,8 @@ export default async function EnterprisePage({
 }) {
 	const dictionary = getDictionary(resolveLang((await params).lang));
 	const t = dictionary.enterprise;
-	const enterprise = dictionary.pricing.plans.find(
-		(plan) => plan.id === "enterprise",
+	const business = dictionary.pricing.plans.find(
+		(plan) => plan.id === "business",
 	);
 	return (
 		<section className="relative isolate -mt-16 overflow-hidden pt-16">
@@ -53,19 +53,19 @@ export default async function EnterprisePage({
 						</Button>
 					</div>
 
-					{enterprise ? (
+					{business ? (
 						<div className="grid gap-4 pt-4">
 							<div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
 								<h2 className="voice text-[17px] text-ink">{t.planTitle}</h2>
 								<Badge tone="warning" variant="soft" size="sm">
-									{t.inDevelopment}
+									{t.planned}
 								</Badge>
 							</div>
 							<p className="max-w-[56ch] text-sm leading-body text-ink-2">
 								{t.planLead}
 							</p>
 							<ol className="grid grid-cols-2 gap-x-8 max-[600px]:grid-cols-1">
-								{enterprise.features.map((feature, index) => {
+								{business.features.map((feature, index) => {
 									const [main, note] =
 										typeof feature === "string" ? [feature, null] : feature;
 									return (

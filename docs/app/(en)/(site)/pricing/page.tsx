@@ -83,13 +83,9 @@ function PlanCard({ plan, t }: { plan: Plan; t: Dictionary["pricing"] }) {
 				})}
 			</ul>
 			<div className="mt-6 flex min-h-control-md items-center">
-				{plan.id === "enterprise" ? (
-					<Button href="/enterprise" variant="secondary" className="w-full">
-						{t.contactSales}
-					</Button>
-				) : (
-					<StatusPill tone="orange">{t.status}</StatusPill>
-				)}
+				<StatusPill tone={plan.id === "business" ? "neutral" : "orange"}>
+					{plan.id === "business" ? t.planned : t.status}
+				</StatusPill>
 			</div>
 		</article>
 	);

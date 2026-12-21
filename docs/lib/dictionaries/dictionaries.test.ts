@@ -53,9 +53,9 @@ describe("site dictionaries", () => {
 
 		it(`${lang} keeps the plan slots in order`, () => {
 			expect(dictionaries[lang].pricing.plans.map((plan) => plan.id)).toEqual([
-				"plan-1",
-				"plan-2",
-				"enterprise",
+				"free",
+				"pro",
+				"business",
 			]);
 		});
 	}

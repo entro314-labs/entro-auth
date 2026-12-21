@@ -1,9 +1,8 @@
 /**
- * The shapes of the planned Entro Auth Infrastructure plans. The plans themselves are text, so each
- * language's dictionary holds them (`pricing.plans`, `pricing.compare.sections`); the pricing page, the
- * Infrastructure product page and the enterprise page read them from there. Infrastructure is in
- * development, so none of these can be bought yet, and their names, prices and contents are placeholders
- * until they are announced.
+ * The shapes of the hosted service's plans. The plans themselves are text, so each language's dictionary
+ * holds them (`pricing.plans`, `pricing.compare.sections`); the pricing page, the Infrastructure product
+ * page and the enterprise page read them from there. The service is invite-only and charges nothing yet;
+ * Business is named and not for sale.
  */
 
 /** A plan feature: a line, or a line with a note under it. */
@@ -11,7 +10,7 @@ export type PlanFeature = string | readonly [string, string];
 
 export interface Plan {
 	/** The plan's slot, which the pages key on; it stays the same when the shown name changes. */
-	id: "plan-1" | "plan-2" | "enterprise";
+	id: "free" | "pro" | "business";
 	name: string;
 	price: string;
 	priceUnit: string | null;
