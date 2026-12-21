@@ -1,12 +1,7 @@
-import { hostMatch, queryHostname, registrableDomain } from "./hosts";
+import { hostMatch, queryHostname } from "./hosts";
 import type { ListingSummary, SqlDatabase } from "./store";
 import { hostCandidates, searchForm, textCandidates } from "./store";
 
-/**
- * Rows a host query reads: listings on one registrable domain, which the
- * per-domain cap keeps small.
- */
-const HOST_CANDIDATES = 50;
 /** Words a text query keeps, and the length each is cut to. */
 const MAX_TOKENS = 8;
 const MAX_TOKEN_LENGTH = 32;
@@ -59,16 +54,12 @@ function hostQuery(intent: string): string | null {
 /**
  * Ranked verified listings for an intent, at most `limit`.
  *
- * A host query returns the listing on exactly that host first, then
- * listings on its subdomains within the same registrable domain (shorter
- * hosts first), and nothing when the host is a public suffix.
- *
- * A text query is ranked in SQL (see `textCandidates` in store.ts): a word
- * that is a listing's registrable-domain label first, then the field score,
- * then the older listing. When the intent is a single word, listings whose
- * host ends with `.<word>` are left out: the SDK's `lookupByUrl` would take
- * them as the provider for that word read as a hostname (an `x.dev`
- * listing for `dev`), and no host rule allows that for a one-label name.
+ * A host query (one word with a dot, or a URL) is an exact-host lookup:
+ * the listing on that host, or nothing. A word query is ranked by the
+ * listing's own text (see `textCandidates` in store.ts); nothing ranks by
+ * the host. When the intent is a single word, listings whose host ends with
+ * `.<word>` are left out: the SDK's `lookupByUrl` would take them as the
+ * provider for that word read as a hostname (an `x.dev` listing for `dev`).
  */
 export async function search(
 	db: SqlDatabase,
@@ -77,18 +68,10 @@ export async function search(
 ): Promise<ListingSummary[]> {
 	const host = hostQuery(intent);
 	if (host !== null) {
-		const domain = registrableDomain(host);
-		if (domain === null) return [];
-		const candidates = await hostCandidates(db, host, domain, HOST_CANDIDATES);
+		const candidates = await hostCandidates(db, host);
 		return candidates
-			.map((listing) => ({ listing, match: hostMatch(listing.host, host) }))
-			.filter((entry) => entry.match !== null)
-			.sort(
-				(a, b) =>
-					Number(a.match === "subdomain") - Number(b.match === "subdomain"),
-			)
-			.slice(0, limit)
-			.map((entry) => entry.listing);
+			.filter((listing) => hostMatch(listing.host, host))
+			.slice(0, limit);
 	}
 	const word = queryHostname(intent.trim());
 	const excludeSuffix = word !== null && !word.includes(".") ? word : null;

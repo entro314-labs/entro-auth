@@ -63,23 +63,6 @@ export function registrableDomain(hostname: string): string | null {
 }
 
 /**
- * The brand a hostname's registrable domain names, for ranking: `github`
- * for `api.github.com`. Only for a domain registered under an ICANN suffix
- * (`.com`, `.co.uk`): a name under a platform suffix (`github.pages.dev`,
- * `github.workers.dev`) or a tenant of the directory's own zone is chosen
- * by whoever signs up first, so it names no brand. `null` otherwise.
- *
- * Two ICANN domains with the same label (`github.com`, `github.xyz`) both
- * count; search ranks the older listing first between them.
- */
-export function brandLabel(hostname: string): string | null {
-	const domain = registrableDomain(hostname);
-	if (domain === null || domain.endsWith(`.${OWN_ZONE}`)) return null;
-	if (parse(hostname, PSL).isPrivate) return null;
-	return domain.split(".")[0] ?? null;
-}
-
-/**
  * Why the directory will not fetch from or list a hostname, or `null` when
  * it is a public DNS name under a known public suffix.
  *
@@ -127,12 +110,23 @@ export function refuseHost(hostname: string): string | null {
 }
 
 /**
+ * Characters that read as a full stop in a name: the ideographic, fullwidth
+ * and halfwidth ideographic full stops, the one dot leader and the small
+ * full stop. NFKC folds some of them to "." and not others.
+ */
+const DOT_LOOKALIKES = /[\u3002\uFF0E\uFF61\u2024\uFE52]/g;
+
+/**
  * Whether a word reads as a domain name: a label, a dot, and a known public
  * suffix (`stripe.com`, `example.co.uk`, `x.pages.dev`), with any scheme or
- * `www.` in front ignored.
+ * `www.` in front ignored. The word is read in its NFKC form with every
+ * look-alike full stop taken as a dot, so `stripe．com` and `stripe。com`
+ * count.
  */
 export function looksLikeDomain(word: string): boolean {
 	const candidate = word
+		.normalize("NFKC")
+		.replace(DOT_LOOKALIKES, ".")
 		.toLowerCase()
 		.replace(/^[a-z][a-z0-9+.-]*:\/*/, "")
 		.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -171,27 +165,58 @@ export function queryHostname(input: string): string | null {
 }
 
 /**
- * The directory's own rule for answering a hostname query: the listing's host
- * equals the queried host, or is a subdomain of it inside the same registrable
- * domain, and the queried host is not a public suffix.
- *
- * So `pages.dev` matches nothing (it is a public suffix), `example.com`
- * matches `api.example.com`, and `amazonaws.com` does not match
- * `bucket.s3.amazonaws.com` (whose registrable domain is the bucket's own).
- * A parent is never returned for a child: `example.com` is not an answer for
- * `api.example.com`. `entroauth.com` counts as a suffix, so a tenant never
- * answers for it.
+ * Scripts that may share one word of a name, as groups: Han with the
+ * Japanese kana and with Hangul (Japanese and Korean words mix them);
+ * every other script stands alone. A letter in none of these is its own
+ * group, so it does not mix with them either.
  */
-export function hostMatch(
-	listingHost: string,
-	queried: string,
-): "exact" | "subdomain" | null {
-	const queryDomain = registrableDomain(queried);
-	if (queryDomain === null) return null;
-	const host = listingHost.replace(/^www\./, "");
-	if (host === queried) return "exact";
-	if (host.endsWith(`.${queried}`) && registrableDomain(host) === queryDomain) {
-		return "subdomain";
+const SCRIPT_GROUPS: [string, RegExp][] = [
+	["Latin", /\p{Script=Latin}/u],
+	["Greek", /\p{Script=Greek}/u],
+	["Cyrillic", /\p{Script=Cyrillic}/u],
+	["Armenian", /\p{Script=Armenian}/u],
+	["Georgian", /\p{Script=Georgian}/u],
+	["Hebrew", /\p{Script=Hebrew}/u],
+	["Arabic", /\p{Script=Arabic}/u],
+	[
+		"CJK",
+		/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}]/u,
+	],
+	["Thai", /\p{Script=Thai}/u],
+	["Devanagari", /\p{Script=Devanagari}/u],
+];
+
+/**
+ * Whether one word mixes letters of different scripts, such as a Cyrillic
+ * "а" inside "PayPal": the usual way to make a look-alike name. Words of one
+ * script each may follow one another (a Cyrillic word, then a Latin one).
+ */
+export function mixesScripts(word: string): boolean {
+	const groups = new Set<string>();
+	for (const char of word.normalize("NFKC")) {
+		// Marks shared by scripts (the Japanese long-vowel mark "ー", say) belong to none.
+		if (
+			!/\p{L}/u.test(char) ||
+			/[\p{Script=Common}\p{Script=Inherited}]/u.test(char)
+		) {
+			continue;
+		}
+		groups.add(
+			SCRIPT_GROUPS.find(([, pattern]) => pattern.test(char))?.[0] ??
+				`other:${char}`,
+		);
+		if (groups.size > 1) return true;
 	}
-	return null;
+	return false;
+}
+
+/**
+ * The directory's rule for answering a hostname query: only the listing on
+ * exactly that host (`www.` aside), and nothing for a public suffix. No
+ * parent answers for its subdomains or the other way round, so a shared
+ * parent such as `glitch.me` does not return its tenants.
+ */
+export function hostMatch(listingHost: string, queried: string): boolean {
+	if (registrableDomain(queried) === null) return false;
+	return listingHost.replace(/^www\./, "") === queried;
 }

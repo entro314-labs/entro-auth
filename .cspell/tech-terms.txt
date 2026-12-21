@@ -141,3 +141,4 @@ SIIT
 ipcountry
 healthz
 nfkc
+bopomofo

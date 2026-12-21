@@ -18,6 +18,20 @@ export const D1_LIMITS = {
 	functionArg: 127,
 };
 
+/** D1's limit on one query's result (developers.cloudflare.com/d1/platform/limits/). */
+export const D1_MAX_RESULT_BYTES = 50_000_000;
+
+function checkResultSize(rows: unknown[]): void {
+	// Rows as JSON: close to the bytes D1 sends back, and enough to catch a
+	// query that would cross the limit by an order of magnitude.
+	const size = JSON.stringify(rows).length;
+	if (size > D1_MAX_RESULT_BYTES) {
+		throw new Error(
+			`D1_ERROR: the result is ${size} bytes, over D1's ${D1_MAX_RESULT_BYTES}.`,
+		);
+	}
+}
+
 /**
  * The D1 calls the Worker makes, over an in-memory SQLite database (Node's
  * `node:sqlite`) with the migrations in `../migrations` applied. D1 is
@@ -55,12 +69,14 @@ export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 				const row = sqlite.prepare(query).get(...values);
 				return row === undefined ? null : { ...row };
 			},
-			all: async () => ({
-				results: sqlite
+			all: async () => {
+				const results = sqlite
 					.prepare(query)
 					.all(...values)
-					.map((row) => ({ ...row })),
-			}),
+					.map((row) => ({ ...row }));
+				checkResultSize(results);
+				return { results };
+			},
 			run: async () => sqlite.prepare(query).run(...values),
 		};
 		sources.set(created, { query, values });

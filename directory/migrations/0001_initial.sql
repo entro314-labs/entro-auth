@@ -9,10 +9,8 @@ CREATE TABLE listings (
 	host TEXT NOT NULL UNIQUE,
 	origin TEXT NOT NULL,
 	-- The host's registrable domain (entroauth.com counts as a public suffix),
-	-- for the per-domain cap, and its brand label for ranking: the domain's
-	-- first label under an ICANN suffix, empty under a platform suffix.
+	-- for the per-domain cap. Nothing ranks by it.
 	domain TEXT NOT NULL,
-	domain_label TEXT NOT NULL,
 	-- Only 'verified' listings are returned by search.
 	state TEXT NOT NULL CHECK (state IN ('verified', 'stale', 'removed')),
 	-- The URL the discovery document was read from.
@@ -46,7 +44,12 @@ CREATE TABLE listings (
 	-- and the last reason (cleaned, capped).
 	failures INTEGER NOT NULL DEFAULT 0,
 	failing_since INTEGER,
-	last_error TEXT
+	last_error TEXT,
+	-- When the key thumbprints last changed, and when a field that tells an
+	-- agent where or how to connect last changed (issuer, endpoints, jwks_uri,
+	-- algorithms, modes, approval methods, name). NULL: not since listed.
+	keys_changed_at INTEGER,
+	document_changed_at INTEGER
 );
 
 CREATE INDEX listings_due ON listings (next_check_at)
@@ -63,8 +66,6 @@ CREATE INDEX listings_listed ON listings (listed_at);
 -- the triggers below (an external-content FTS5 table).
 CREATE VIRTUAL TABLE listings_fts USING fts5 (
 	name_search,
-	domain_label,
-	host,
 	description_search,
 	capability_search,
 	content = 'listings',
@@ -77,8 +78,6 @@ INSERT INTO
 	listings_fts (
 		rowid,
 		name_search,
-		domain_label,
-		host,
 		description_search,
 		capability_search
 	)
@@ -86,8 +85,6 @@ VALUES
 	(
 		new.id,
 		new.name_search,
-		new.domain_label,
-		new.host,
 		new.description_search,
 		new.capability_search
 	);
@@ -100,8 +97,6 @@ INSERT INTO
 		listings_fts,
 		rowid,
 		name_search,
-		domain_label,
-		host,
 		description_search,
 		capability_search
 	)
@@ -110,8 +105,6 @@ VALUES
 		'delete',
 		old.id,
 		old.name_search,
-		old.domain_label,
-		old.host,
 		old.description_search,
 		old.capability_search
 	);
@@ -120,8 +113,6 @@ END;
 
 CREATE TRIGGER listings_fts_update AFTER
 UPDATE OF name_search,
-domain_label,
-host,
 description_search,
 capability_search ON listings BEGIN
 INSERT INTO
@@ -129,8 +120,6 @@ INSERT INTO
 		listings_fts,
 		rowid,
 		name_search,
-		domain_label,
-		host,
 		description_search,
 		capability_search
 	)
@@ -139,8 +128,6 @@ VALUES
 		'delete',
 		old.id,
 		old.name_search,
-		old.domain_label,
-		old.host,
 		old.description_search,
 		old.capability_search
 	);
@@ -149,8 +136,6 @@ INSERT INTO
 	listings_fts (
 		rowid,
 		name_search,
-		domain_label,
-		host,
 		description_search,
 		capability_search
 	)
@@ -158,8 +143,6 @@ VALUES
 	(
 		new.id,
 		new.name_search,
-		new.domain_label,
-		new.host,
 		new.description_search,
 		new.capability_search
 	);
@@ -188,7 +171,8 @@ CREATE TABLE listing_events (
 CREATE INDEX listing_events_host ON listing_events (host, at);
 
 -- Fixed-window counters: client submissions (when no Rate Limiting binding
--- is configured), failed verifications per host, new listings per client.
+-- is configured), failed verifications per host, new listings per client,
+-- per network (autonomous system) and per address block.
 CREATE TABLE rate_limits (
 	key TEXT PRIMARY KEY NOT NULL,
 	window_start INTEGER NOT NULL,

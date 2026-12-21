@@ -17,7 +17,7 @@
  * named export of the main module as an entrypoint.
  */
 
-import type { DirectoryOptions, RateLimiter } from "./directory";
+import type { DirectoryOptions, EdgeCache, RateLimiter } from "./directory";
 import { createDirectory } from "./directory";
 import type { SqlDatabase } from "./store";
 
@@ -30,21 +30,53 @@ interface Env {
 	SEARCH_LIMITER?: RateLimiter;
 }
 
-function fromEnv(env: Env): DirectoryOptions {
+interface Context {
+	waitUntil(promise: Promise<unknown>): void;
+}
+
+/** The network a request came from: Cloudflare's `request.cf.asn`, which a client cannot set. */
+function networkOf(request: Request): string | null {
+	const cf: unknown = Reflect.get(request, "cf");
+	if (typeof cf !== "object" || cf === null) return null;
+	const asn: unknown = Reflect.get(cf, "asn");
+	return typeof asn === "number" ? `AS${asn}` : null;
+}
+
+function isEdgeCache(value: unknown): value is EdgeCache {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		typeof Reflect.get(value, "match") === "function" &&
+		typeof Reflect.get(value, "put") === "function"
+	);
+}
+
+/** Workers' default cache (`caches.default`); absent outside Workers. */
+function edgeCache(): EdgeCache | undefined {
+	const storage: unknown = Reflect.get(globalThis, "caches");
+	if (typeof storage !== "object" || storage === null) return undefined;
+	const cache: unknown = Reflect.get(storage, "default");
+	return isEdgeCache(cache) ? cache : undefined;
+}
+
+function fromEnv(env: Env, ctx: Context): DirectoryOptions {
 	return {
 		db: env.DB,
 		fetch: (input, init) => fetch(input, init),
 		now: Date.now,
 		submitLimiter: env.SUBMIT_LIMITER,
 		searchLimiter: env.SEARCH_LIMITER,
+		networkOf,
+		edgeCache: edgeCache(),
+		waitUntil: (promise) => ctx.waitUntil(promise),
 	};
 }
 
 export default {
-	fetch(request: Request, env: Env): Promise<Response> {
-		return createDirectory(fromEnv(env)).handle(request);
+	fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
+		return createDirectory(fromEnv(env, ctx)).handle(request);
 	},
-	async scheduled(_controller: unknown, env: Env): Promise<void> {
-		await createDirectory(fromEnv(env)).refresh();
+	async scheduled(_controller: unknown, env: Env, ctx: Context): Promise<void> {
+		await createDirectory(fromEnv(env, ctx)).refresh();
 	},
 };

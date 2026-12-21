@@ -38,6 +38,12 @@ export interface RateLimiter {
 	limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+/** The part of the Workers Cache API (`caches.default`) the directory uses. */
+export interface EdgeCache {
+	match(request: Request): Promise<Response | undefined>;
+	put(request: Request, response: Response): Promise<void>;
+}
+
 export interface DirectoryOptions {
 	db: SqlDatabase;
 	/** Every outgoing request goes through this. */
@@ -47,9 +53,19 @@ export interface DirectoryOptions {
 	limits?: FetchLimits;
 	/** Limits submissions per client; without it a D1 counter does. */
 	submitLimiter?: RateLimiter;
-	/** Limits searches per client; without it searches are not limited. */
+	/** Limits reads (search, the recent list, a listing) per client; without it reads are not limited. */
 	searchLimiter?: RateLimiter;
-	/** Where operational alarms go (the Worker's log by default). */
+	/**
+	 * The network a request comes from: on Workers its autonomous system
+	 * number (`request.cf.asn`), which the client cannot set. `null` when
+	 * unknown (local development), which skips the per-network cap.
+	 */
+	networkOf?: (request: Request) => string | null;
+	/** Caches successful reads at the edge; without it nothing is cached by the Worker. */
+	edgeCache?: EdgeCache;
+	/** Keeps work going after the response (`ctx.waitUntil`); without it the work is awaited. */
+	waitUntil?: (promise: Promise<unknown>) => void;
+	/** Where operational alarms and errors go (the Worker's log by default). */
 	alarm?: (message: string) => void;
 }
 
@@ -84,6 +100,18 @@ export const MAX_LISTINGS_PER_DOMAIN = 5;
  */
 export const NEW_LISTINGS_PER_CLIENT = 10;
 /**
+ * New listings per day from one address block: an IPv4 /24 or an IPv6
+ * /48, the blocks one customer usually gets. Bounds what one actor with
+ * many addresses can add before the per-network and global caps.
+ */
+export const NEW_LISTINGS_PER_BLOCK = 20;
+/**
+ * New listings per day from one network (autonomous system). Ten networks'
+ * worth reach the daily total, so one actor cannot use it up and stop new
+ * listings for everyone; the total is the last resort.
+ */
+export const NEW_LISTINGS_PER_NETWORK = 50;
+/**
  * New listings per day across the directory. Reaching it raises an alarm
  * in the Worker's log and refuses further new listings until the day's
  * count falls; refreshes of existing listings go on.
@@ -100,18 +128,21 @@ export const STALE_RETRY_MS = 30 * 60 * 1000;
 /** A listing failing every check for this long is removed. */
 export const REMOVE_AFTER_FAILING_MS = 7 * DAY;
 /**
- * Checks claimed per Cron Trigger run. On Workers Paid an invocation may make
- * 1,000 D1 queries and 10,000 subrequests (developers.cloudflare.com/d1/
- * platform/limits/, /workers/platform/limits/). A check makes at most four
- * outgoing requests and one D1 batch, and a run needs a few queries of its
- * own, so 900 stays inside both.
+ * Checks per Cron Trigger run. On Workers Paid an invocation may make 1,000
+ * D1 queries and 10,000 subrequests (developers.cloudflare.com/d1/platform/
+ * limits/, /workers/platform/limits/). A check reads its listing (one query)
+ * and saves the result in one batch (one query) and makes at most three
+ * outgoing requests; a run adds one claim per round and one prune. 400
+ * checks are about 820 queries and at most 1,200 subrequests.
  */
-export const MAX_CHECKS_PER_RUN = 900;
+export const MAX_CHECKS_PER_RUN = 400;
 /** Checks in flight at once: Workers allow six open connections per invocation. */
 const CHECK_CONCURRENCY = 5;
-/** A claimed check that never finished is due again after this. */
-const CLAIM_MS = HOUR;
-/** No new check starts after this much of a run (Cron Triggers get 15 minutes). */
+/** Listings claimed per round; a round is checked before the next is claimed. */
+const CLAIM_BATCH = 20;
+/** A claimed listing whose run died is due again after this. */
+const CLAIM_MS = 15 * 60 * 1000;
+/** No round starts once less than its worst case is left of this (Cron Triggers get 15 minutes of wall time). */
 const RUN_BUDGET_MS = 12 * 60 * 1000;
 
 const MAX_SUBMISSION_BYTES = 4096;
@@ -123,7 +154,12 @@ const HISTORY_ENTRIES = 50;
 
 const CORS = { "access-control-allow-origin": "*" };
 const NO_STORE = { "cache-control": "no-store" };
-const PUBLIC_CACHE = { "cache-control": "public, max-age=60" };
+/**
+ * Reads are public and the same for everyone (CORS is `*`, no cookies), so
+ * the edge may keep them for a minute; errors and rate-limit answers are
+ * `no-store` and never cached.
+ */
+const PUBLIC_CACHE = { "cache-control": "public, max-age=60, s-maxage=60" };
 
 function json(
 	body: unknown,
@@ -267,6 +303,12 @@ function providerResult(listing: ListingSummary) {
 			listed_at: iso(listing.listedAt),
 			verified_at: iso(listing.verifiedAt),
 			checked_at: iso(listing.checkedAt),
+			keys_changed_at:
+				listing.keysChangedAt === null ? null : iso(listing.keysChangedAt),
+			document_changed_at:
+				listing.documentChangedAt === null
+					? null
+					: iso(listing.documentChangedAt),
 		},
 	};
 }
@@ -277,6 +319,18 @@ export function retryDelay(failures: number): number {
 		STALE_RETRY_MS * 2 ** Math.max(0, failures - 1),
 		REFRESH_INTERVAL_MS,
 	);
+}
+
+/**
+ * The address block a client address belongs to, for the per-block cap:
+ * the /24 of an IPv4 address, the /48 of an IPv6 one (from its /64 bucket).
+ */
+export function addressBlock(client: string): string {
+	if (client.endsWith("::/64")) {
+		return `${client.split(":").slice(0, 3).join(":")}::/48`;
+	}
+	const octets = client.split(".");
+	return octets.length === 4 ? `${octets.slice(0, 3).join(".")}.0/24` : client;
 }
 
 function windowStart(now: number, size: number): number {
@@ -301,6 +355,8 @@ export function createDirectory(options: DirectoryOptions) {
 		limits: options.limits ?? DEFAULT_LIMITS,
 	};
 	const alarm = options.alarm ?? ((message: string) => console.error(message));
+	const later = (work: Promise<unknown>) =>
+		options.waitUntil ? options.waitUntil(work) : work;
 
 	async function listingDetail(listing: Listing) {
 		const history = await listEvents(db, listing.host, HISTORY_ENTRIES);
@@ -328,24 +384,49 @@ export function createDirectory(options: DirectoryOptions) {
 		};
 	}
 
-	function rateLimited(message: string, retryAfterSeconds: number): Response {
+	function rateLimited(
+		message: string,
+		retryAfterSeconds: number,
+		headers: Record<string, string> = {},
+	): Response {
 		return failure(429, "rate_limited", message, {
 			"retry-after": String(Math.max(1, Math.ceil(retryAfterSeconds))),
+			...headers,
 		});
 	}
 
-	async function handleSearch(request: Request, url: URL): Promise<Response> {
-		if (options.searchLimiter) {
-			const { success } = await options.searchLimiter.limit({
-				key: `search:${clientBucket(request.headers.get("cf-connecting-ip"))}`,
-			});
-			if (!success) {
-				return failure(429, "rate_limited", "Too many searches; slow down.", {
-					...CORS,
-					"retry-after": "60",
-				});
-			}
+	/** A refusal when the client has read too much, or `null`. */
+	async function readLimited(request: Request): Promise<Response | null> {
+		if (!options.searchLimiter) return null;
+		const { success } = await options.searchLimiter.limit({
+			key: `search:${clientBucket(request.headers.get("cf-connecting-ip"))}`,
+		});
+		return success
+			? null
+			: rateLimited("Too many requests; slow down.", 60, CORS);
+	}
+
+	/**
+	 * Answers a read from the edge cache when it can; otherwise rate-limits,
+	 * answers, and keeps a successful answer for the next reader. Only 200
+	 * answers are kept, so errors and refusals never are.
+	 */
+	async function cachedRead(
+		request: Request,
+		answer: () => Promise<Response>,
+	): Promise<Response> {
+		const cached = await options.edgeCache?.match(request);
+		if (cached) return cached;
+		const limited = await readLimited(request);
+		if (limited) return limited;
+		const response = await answer();
+		if (response.status === 200 && options.edgeCache) {
+			await later(options.edgeCache.put(request, response.clone()));
 		}
+		return response;
+	}
+
+	async function handleSearch(url: URL): Promise<Response> {
 		const intent = url.searchParams.get("intent")?.trim() ?? "";
 		if (intent === "" || intent.length > MAX_INTENT) {
 			return failure(
@@ -404,10 +485,36 @@ export function createDirectory(options: DirectoryOptions) {
 		return count <= SUBMISSIONS_PER_CLIENT;
 	}
 
-	/** Why a new listing may not be created now, or `null`. */
+	/** The daily new-listing counters a submission from this client counts against. */
+	function newListingKeys(client: string, network: string | null) {
+		return [
+			{
+				key: `new:client:${client}`,
+				limit: NEW_LISTINGS_PER_CLIENT,
+				what: "one address",
+			},
+			{
+				key: `new:block:${addressBlock(client)}`,
+				limit: NEW_LISTINGS_PER_BLOCK,
+				what: "one address block (an IPv4 /24 or IPv6 /48)",
+			},
+			...(network === null
+				? []
+				: [
+						{
+							key: `new:network:${network}`,
+							limit: NEW_LISTINGS_PER_NETWORK,
+							what: "one network",
+						},
+					]),
+		];
+	}
+
+	/** Why a new listing (or a removed one coming back) may not be created now, or `null`. */
 	async function refuseNewListing(
 		host: string,
 		client: string,
+		network: string | null,
 		now: number,
 	): Promise<Response | null> {
 		const domain = registrableDomain(host);
@@ -422,14 +529,13 @@ export function createDirectory(options: DirectoryOptions) {
 			);
 		}
 		const dayStart = windowStart(now, DAY);
-		if (
-			(await readHits(db, `new:client:${client}`, dayStart)) >=
-			NEW_LISTINGS_PER_CLIENT
-		) {
-			return rateLimited(
-				`At most ${NEW_LISTINGS_PER_CLIENT} new listings a day from one address; refreshing existing listings is not limited by this.`,
-				(dayStart + DAY - now) / 1000,
-			);
+		for (const counter of newListingKeys(client, network)) {
+			if ((await readHits(db, counter.key, dayStart)) >= counter.limit) {
+				return rateLimited(
+					`At most ${counter.limit} new listings a day from ${counter.what}; refreshing existing listings is not limited by this.`,
+					(dayStart + DAY - now) / 1000,
+				);
+			}
 		}
 		const listedToday = await countListedSince(db, now - DAY);
 		if (listedToday >= NEW_LISTINGS_PER_DAY) {
@@ -446,6 +552,35 @@ export function createDirectory(options: DirectoryOptions) {
 		return null;
 	}
 
+	/**
+	 * Records a failed check of an existing listing: `stale` at once, `removed`
+	 * after {@link REMOVE_AFTER_FAILING_MS} of failures, the next check after
+	 * {@link retryDelay}.
+	 */
+	async function recordFailure(listing: Listing, error: string, now: number) {
+		const failures = listing.failures + 1;
+		const failingSince = listing.failingSince ?? now;
+		const state =
+			now - failingSince >= REMOVE_AFTER_FAILING_MS ? "removed" : "stale";
+		await saveFailure(
+			db,
+			listing.host,
+			{
+				state,
+				failures,
+				failingSince,
+				nextCheckAt: now + retryDelay(failures),
+				error,
+			},
+			now,
+			state === listing.state ? [] : [{ kind: state, detail: { error } }],
+		);
+	}
+
+	function issuerChanged(listing: Listing, issuer: string): string {
+		return `The issuer changed from ${listing.provider.issuer} to ${issuer}. The listing stays out of search; to move it to the new issuer, serve the document once with X-Robots-Tag: noindex (which removes the listing), then submit the origin again.`;
+	}
+
 	async function handleSubmission(request: Request): Promise<Response> {
 		const contentType = request.headers.get("content-type") ?? "";
 		if (!/^application\/json\s*(;|$)/i.test(contentType)) {
@@ -456,6 +591,7 @@ export function createDirectory(options: DirectoryOptions) {
 			);
 		}
 		const client = clientBucket(request.headers.get("cf-connecting-ip"));
+		const network = options.networkOf?.(request) ?? null;
 		if (!(await clientAllowed(client, options.now()))) {
 			return rateLimited("Too many submissions; try again later.", 3600);
 		}
@@ -514,15 +650,17 @@ export function createDirectory(options: DirectoryOptions) {
 			);
 		}
 
-		const existing = await getListing(db, host);
+		const stored = await getListing(db, host);
 		if (
-			existing?.state === "verified" &&
-			now - existing.verifiedAt < RECHECK_COOLDOWN_MS
+			stored?.state === "verified" &&
+			now - stored.verifiedAt < RECHECK_COOLDOWN_MS
 		) {
-			return json(await listingDetail(existing), 200, NO_STORE);
+			return json(await listingDetail(stored), 200, NO_STORE);
 		}
+		// A removed listing comes back under the rules for a new one.
+		const existing = stored?.state === "removed" ? null : stored;
 		if (!existing) {
-			const refusedNew = await refuseNewListing(host, client, now);
+			const refusedNew = await refuseNewListing(host, client, network, now);
 			if (refusedNew) return refusedNew;
 		}
 
@@ -536,7 +674,7 @@ export function createDirectory(options: DirectoryOptions) {
 				return failure(422, "verification_failed", result.message);
 			case "opted_out":
 				// The origin's own answer: an existing listing is removed now.
-				if (existing && existing.state !== "removed") {
+				if (existing) {
 					await saveFailure(
 						db,
 						host,
@@ -562,8 +700,24 @@ export function createDirectory(options: DirectoryOptions) {
 					`${result.discoveryUrl} is served with X-Robots-Tag: noindex, so the origin is not listed.`,
 				);
 			case "verified": {
+				// The same rule as a scheduled check: a new issuer is not accepted
+				// on anyone's say-so.
+				if (
+					existing &&
+					result.listing.provider.issuer !== existing.provider.issuer
+				) {
+					const message = issuerChanged(
+						existing,
+						result.listing.provider.issuer,
+					);
+					await countHit(db, failKey, hourStart);
+					await recordFailure(existing, message, finished);
+					return failure(422, "issuer_changed", message);
+				}
 				if (!existing) {
-					await countHit(db, `new:client:${client}`, windowStart(now, DAY));
+					for (const counter of newListingKeys(client, network)) {
+						await countHit(db, counter.key, windowStart(now, DAY));
+					}
 				}
 				await saveVerified(
 					db,
@@ -578,8 +732,7 @@ export function createDirectory(options: DirectoryOptions) {
 		}
 	}
 
-	/** Answers one request to the API. Everything else is static assets. */
-	async function handle(request: Request): Promise<Response> {
+	async function route(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 		const { pathname } = url;
 		const method = request.method;
@@ -593,11 +746,11 @@ export function createDirectory(options: DirectoryOptions) {
 		if (pathname === "/api/search") {
 			if (method === "OPTIONS") return preflight();
 			if (method !== "GET") return methodNotAllowed("GET", CORS);
-			return handleSearch(request, url);
+			return cachedRead(request, () => handleSearch(url));
 		}
 		if (pathname === "/api/providers") {
 			if (method === "POST") return handleSubmission(request);
-			if (method === "GET") return handleRecent(url);
+			if (method === "GET") return cachedRead(request, () => handleRecent(url));
 			return methodNotAllowed("GET, POST");
 		}
 		if (pathname.startsWith("/api/providers/")) {
@@ -607,16 +760,38 @@ export function createDirectory(options: DirectoryOptions) {
 			if (segment.includes("/")) {
 				return failure(404, "not_found", "No listing on that host.", CORS);
 			}
-			return handleListing(segment);
+			return cachedRead(request, () => handleListing(segment));
 		}
 		return failure(404, "not_found", "Not found.");
 	}
 
-	/** Checks one claimed listing and records the outcome. */
-	async function check(listing: Listing): Promise<void> {
+	/**
+	 * Answers one request to the API (everything else is static assets). A
+	 * failure inside (a D1 error, say) is logged and answered in the API's
+	 * own JSON shape, with CORS, and without internals.
+	 */
+	async function handle(request: Request): Promise<Response> {
+		try {
+			return await route(request);
+		} catch (error) {
+			alarm(
+				`directory error on ${request.method} ${new URL(request.url).pathname}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+			return failure(
+				500,
+				"internal",
+				"The directory could not answer just now; try again.",
+				CORS,
+			);
+		}
+	}
+
+	/** Checks one claimed listing, read as the check starts, and records the outcome. */
+	async function check(host: string): Promise<void> {
+		const listing = await getListing(db, host);
+		if (!listing || listing.state === "removed") return;
 		const result = await verifyOrigin(listing.origin, fetchOptions);
 		const now = options.now();
-		let error: string;
 		if (result.kind === "verified") {
 			if (result.listing.provider.issuer === listing.provider.issuer) {
 				await saveVerified(
@@ -627,8 +802,14 @@ export function createDirectory(options: DirectoryOptions) {
 				);
 				return;
 			}
-			error = `The issuer changed from ${listing.provider.issuer} to ${result.listing.provider.issuer}; submit the origin again to accept it.`;
-		} else if (result.kind === "opted_out") {
+			await recordFailure(
+				listing,
+				issuerChanged(listing, result.listing.provider.issuer),
+				now,
+			);
+			return;
+		}
+		if (result.kind === "opted_out") {
 			await saveFailure(
 				db,
 				listing.host,
@@ -648,33 +829,18 @@ export function createDirectory(options: DirectoryOptions) {
 				],
 			);
 			return;
-		} else {
-			error = result.message;
 		}
-		const failures = listing.failures + 1;
-		const failingSince = listing.failingSince ?? now;
-		const state =
-			now - failingSince >= REMOVE_AFTER_FAILING_MS ? "removed" : "stale";
-		await saveFailure(
-			db,
-			listing.host,
-			{
-				state,
-				failures,
-				failingSince,
-				nextCheckAt: now + retryDelay(failures),
-				error,
-			},
-			now,
-			state === listing.state ? [] : [{ kind: state, detail: { error } }],
-		);
+		await recordFailure(listing, result.message, now);
 	}
 
 	/**
-	 * Re-checks every due listing, up to {@link MAX_CHECKS_PER_RUN}, oldest
-	 * first, {@link CHECK_CONCURRENCY} at a time. Each listing is claimed
-	 * before it is checked (see `claimDue`), so a run that is cut short does
-	 * not keep retrying the same listing first.
+	 * Re-checks due listings, the longest-unchecked first, in rounds: claim
+	 * {@link CLAIM_BATCH} listings, check them {@link CHECK_CONCURRENCY} at a
+	 * time, repeat. A round starts only while its worst case (every check
+	 * running to the whole-check deadline) still fits in
+	 * {@link RUN_BUDGET_MS}, and the run stops at {@link MAX_CHECKS_PER_RUN},
+	 * so nothing is claimed that the run cannot check. A check that throws is
+	 * logged and does not end the run.
 	 *
 	 * A failed check, or a document whose `issuer` changed, makes the listing
 	 * `stale` (out of search, re-checked after {@link retryDelay}); a listing
@@ -684,39 +850,42 @@ export function createDirectory(options: DirectoryOptions) {
 	 */
 	async function refresh(): Promise<{ checked: number }> {
 		const started = options.now();
-		const due = await claimDue(
-			db,
-			{ now: started, claimUntil: started + CLAIM_MS },
-			MAX_CHECKS_PER_RUN,
-		);
-		// RETURNING gives no order; check the longest-unchecked first.
-		due.sort(
-			(a, b) =>
-				a.checkedAt - b.checkedAt ||
-				(a.host < b.host ? -1 : a.host > b.host ? 1 : 0),
-		);
-		let next = 0;
+		const roundWorstCase =
+			Math.ceil(CLAIM_BATCH / CHECK_CONCURRENCY) * fetchOptions.limits.totalMs;
+		let claimed = 0;
 		let checked = 0;
-		async function worker(): Promise<void> {
-			for (;;) {
-				if (options.now() - started > RUN_BUDGET_MS) return;
-				const listing = due[next++];
-				if (!listing) return;
-				try {
-					await check(listing);
-					checked++;
-				} catch (error) {
-					// One failing check (a D1 error, say) must not end the run: the
-					// listing stays claimed and is tried again when its claim ends.
-					alarm(
-						`directory refresh: the check of ${listing.host} failed: ${error instanceof Error ? error.message : String(error)}`,
-					);
+		while (
+			claimed < MAX_CHECKS_PER_RUN &&
+			options.now() - started + roundWorstCase <= RUN_BUDGET_MS
+		) {
+			const now = options.now();
+			const hosts = await claimDue(
+				db,
+				{ now, claimUntil: now + CLAIM_MS },
+				Math.min(CLAIM_BATCH, MAX_CHECKS_PER_RUN - claimed),
+			);
+			if (hosts.length === 0) break;
+			let next = 0;
+			const worker = async () => {
+				for (;;) {
+					const host = hosts[next++];
+					if (host === undefined) return;
+					try {
+						await check(host);
+						checked++;
+					} catch (error) {
+						// The listing stays claimed and is tried again when its claim ends.
+						alarm(
+							`directory refresh: the check of ${host} failed: ${error instanceof Error ? error.message : String(error)}`,
+						);
+					}
 				}
-			}
+			};
+			await Promise.all(
+				Array.from({ length: CHECK_CONCURRENCY }, () => worker()),
+			);
+			claimed += hosts.length;
 		}
-		await Promise.all(
-			Array.from({ length: CHECK_CONCURRENCY }, () => worker()),
-		);
 		await pruneRateLimits(db, started - 2 * DAY);
 		return { checked };
 	}

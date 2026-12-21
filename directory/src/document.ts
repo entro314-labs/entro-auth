@@ -1,5 +1,5 @@
 import type { JsonObject } from "./fetch";
-import { looksLikeDomain } from "./hosts";
+import { looksLikeDomain, mixesScripts } from "./hosts";
 
 /**
  * A provider as the directory stores and returns it: the fields of the Agent
@@ -30,14 +30,29 @@ export type Checked<T> =
 	| { ok: true; value: T }
 	| { ok: false; message: string };
 
+/*
+ * What one listing may hold. Every field is stored, searched and returned
+ * on every read and refresh, so the caps keep a maximal row near 23 KB
+ * (a test holds it under 32 KB). Each is generous for the protocol:
+ * an Entro Auth server publishes 12 endpoints of about 60 characters, two
+ * or three modes, algorithms and approval methods, and one to three keys.
+ */
 const MAX_NAME = 100;
 const MAX_DESCRIPTION = 500;
-const MAX_CAPABILITIES = 50;
-const MAX_CAPABILITY_DESCRIPTION = 200;
-const MAX_LIST = 16;
-const MAX_ENDPOINTS = 32;
+/** Capabilities kept for search; more are ignored, not refused. */
+const MAX_CAPABILITIES = 30;
+const MAX_CAPABILITY_NAME = 64;
+const MAX_CAPABILITY_DESCRIPTION = 160;
+/** Algorithms, modes and approval methods: at most this many, each this long. */
+const MAX_LIST = 8;
+const MAX_LIST_ITEM = 32;
+const MAX_ENDPOINTS = 24;
+/** Endpoints and `jwks_uri`. */
+const MAX_ENDPOINT_URL = 256;
 const MAX_URL = 2048;
 const MAX_ISSUER_PATH = 256;
+/** Keys in the JWK Set: enough for a current key and a few being rotated in or out. */
+const MAX_KEYS = 10;
 
 /** Short protocol identifiers: versions, algorithm, mode and approval method names. */
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:+/-]{0,63}$/;
@@ -75,15 +90,25 @@ export function cleanText(value: string, max: number): string {
 	return chars.length > max ? chars.slice(0, max).join("").trimEnd() : text;
 }
 
-function tokenList(value: unknown, field: string): Checked<string[]> {
+function tokenList(
+	value: unknown,
+	field: string,
+	required: boolean,
+): Checked<string[]> {
 	if (
 		!Array.isArray(value) ||
 		value.length > MAX_LIST ||
-		!value.every((item) => typeof item === "string" && TOKEN.test(item))
+		(required && value.length === 0) ||
+		!value.every(
+			(item) =>
+				typeof item === "string" &&
+				item.length <= MAX_LIST_ITEM &&
+				TOKEN.test(item),
+		)
 	) {
 		return {
 			ok: false,
-			message: `"${field}" must be an array of at most ${MAX_LIST} short identifiers.`,
+			message: `"${field}" must be an array of ${required ? "1" : "0"} to ${MAX_LIST} identifiers of at most ${MAX_LIST_ITEM} characters.`,
 		};
 	}
 	return { ok: true, value: value.map(String) };
@@ -122,7 +147,7 @@ function normalizedUrl(raw: string): string | null {
  * credentials, port or fragment, in its normalized form; `null` otherwise.
  */
 function scopedUrl(value: unknown, host: string): string | null {
-	if (typeof value !== "string") return null;
+	if (typeof value !== "string" || value.length > MAX_ENDPOINT_URL) return null;
 	const normalized = normalizedUrl(value);
 	if (normalized === null) return null;
 	const url = new URL(normalized);
@@ -194,12 +219,19 @@ export function validateDocument(
 	// A name that reads as an address lets a listing pass for another
 	// service wherever names and URLs meet (a search box, an agent's
 	// `provider` argument). Names are words; the host speaks for itself.
+	const words = providerName.split(/\s+/);
 	if (
-		providerName.includes("://") ||
-		providerName.split(/\s+/).some((word) => looksLikeDomain(word))
+		providerName.normalize("NFKC").includes("://") ||
+		words.some((word) => looksLikeDomain(word))
 	) {
 		return fail(
 			'"provider_name" must be a name, not a URL or a domain name such as "example.com".',
+		);
+	}
+	// "PаyPal" with a Cyrillic "а" reads as PayPal and is not.
+	if (words.some((word) => mixesScripts(word))) {
+		return fail(
+			'"provider_name" mixes scripts within one word, as look-alike names do; write each word in one script.',
 		);
 	}
 
@@ -209,11 +241,18 @@ export function validateDocument(
 	}
 	const description = cleanText(rawDescription ?? "", MAX_DESCRIPTION);
 
-	const algorithms = tokenList(json.algorithms, "algorithms");
+	// An agent needs at least one key algorithm and one registration mode
+	// it can use; a provider may list no approval method (autonomous agents
+	// need none).
+	const algorithms = tokenList(json.algorithms, "algorithms", true);
 	if (!algorithms.ok) return algorithms;
-	const modes = tokenList(json.modes, "modes");
+	const modes = tokenList(json.modes, "modes", true);
 	if (!modes.ok) return modes;
-	const approvalMethods = tokenList(json.approval_methods, "approval_methods");
+	const approvalMethods = tokenList(
+		json.approval_methods,
+		"approval_methods",
+		false,
+	);
 	if (!approvalMethods.ok) return approvalMethods;
 
 	const rawEndpoints = json.endpoints;
@@ -240,7 +279,7 @@ export function validateDocument(
 		const url = scopedUrl(value, host);
 		if (url === null) {
 			return fail(
-				`Endpoint "${name}" must be an https URL on ${host} or a subdomain of it.`,
+				`Endpoint "${name}" must be an https URL of at most ${MAX_ENDPOINT_URL} characters on ${host} or a subdomain of it.`,
 			);
 		}
 		endpoints[name] = url;
@@ -260,7 +299,7 @@ export function validateDocument(
 		const jwksUri = scopedUrl(json.jwks_uri, host);
 		if (jwksUri === null) {
 			return fail(
-				`"jwks_uri" must be an https URL on ${host} or a subdomain of it.`,
+				`"jwks_uri" must be an https URL of at most ${MAX_ENDPOINT_URL} characters on ${host} or a subdomain of it.`,
 			);
 		}
 		document.jwks_uri = jwksUri;
@@ -299,10 +338,10 @@ export async function jwkThumbprints(
 	set: JsonObject,
 ): Promise<Checked<string[]>> {
 	const keys = set.keys;
-	if (!Array.isArray(keys) || keys.length === 0 || keys.length > 32) {
+	if (!Array.isArray(keys) || keys.length === 0 || keys.length > MAX_KEYS) {
 		return {
 			ok: false,
-			message: 'The JWK Set must have a "keys" array of 1 to 32 keys.',
+			message: `The JWK Set must have a "keys" array of 1 to ${MAX_KEYS} keys.`,
 		};
 	}
 	const thumbprints = new Set<string>();
@@ -366,7 +405,7 @@ export function capabilitySummaries(json: JsonObject): CapabilitySummary[] {
 		const fields: JsonObject = { ...entry };
 		const { name, description } = fields;
 		if (typeof name !== "string") continue;
-		const cleanName = cleanText(name, MAX_NAME);
+		const cleanName = cleanText(name, MAX_CAPABILITY_NAME);
 		if (cleanName === "") continue;
 		summaries.push({
 			name: cleanName,

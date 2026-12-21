@@ -50,5 +50,12 @@
 	// Re-checks every due listing (src/directory.ts, refresh). Needs Workers
 	// Paid: a run makes up to about 900 D1 queries and 3,600 subrequests.
 	"triggers": { "crons": ["*/15 * * * *"] },
+	// CPU per invocation. Cron Triggers on a schedule shorter than an hour may
+	// use up to 5 minutes, HTTP requests likewise; the default is 30 seconds
+	// (developers.cloudflare.com/workers/platform/limits/). 400 checks of JSON
+	// parsing, key hashing and suffix lookups are expected to need far less;
+	// this is set so a run has room and a runaway invocation still stops.
+	// Not yet measured on Workers (README, post-deploy checks).
+	"limits": { "cpu_ms": 60000 },
 	"observability": { "enabled": true }
 }

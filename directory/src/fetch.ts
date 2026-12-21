@@ -3,16 +3,23 @@ import { refuseHost } from "./hosts";
 /** A `fetch` with the standard signature; injected so tests never reach the network. */
 export type FetchFn = (input: string, init: RequestInit) => Promise<Response>;
 
-/** Bounds on one outgoing request. */
+/** Bounds on outgoing requests. */
 export interface FetchLimits {
-	/** Covers the whole exchange, body included. */
+	/** One request: covers the whole exchange, body included. */
 	timeoutMs: number;
+	/**
+	 * One verification: the document, the JWK Set and the capability list
+	 * together. A check never takes longer than this, whatever each request
+	 * takes.
+	 */
+	totalMs: number;
 	/** The body is read as a stream and abandoned past this many bytes. */
 	maxBytes: number;
 }
 
 export const DEFAULT_LIMITS: FetchLimits = {
 	timeoutMs: 10_000,
+	totalMs: 20_000,
 	maxBytes: 256 * 1024,
 };
 
@@ -143,18 +150,24 @@ async function discard(response: Response): Promise<void> {
  */
 export async function fetchJson(
 	url: URL,
-	options: { fetch: FetchFn; limits: FetchLimits },
+	options: { fetch: FetchFn; limits: FetchLimits; deadline?: AbortSignal },
 ): Promise<FetchResult> {
 	const refused = refuseUrl(url);
 	if (refused) return { ok: false, reason: "url", message: refused };
 
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), options.limits.timeoutMs);
-	const timedOut: FetchResult = {
+	// The whole verification's deadline ends this request too.
+	const onDeadline = () => controller.abort();
+	if (options.deadline?.aborted) controller.abort();
+	options.deadline?.addEventListener("abort", onDeadline, { once: true });
+	const timedOut = (): FetchResult => ({
 		ok: false,
 		reason: "timeout",
-		message: `No complete answer within ${options.limits.timeoutMs / 1000} seconds.`,
-	};
+		message: options.deadline?.aborted
+			? `No complete answer within ${options.limits.totalMs / 1000} seconds for the whole check (document, keys and capability list).`
+			: `No complete answer within ${options.limits.timeoutMs / 1000} seconds.`,
+	});
 	try {
 		let response: Response;
 		try {
@@ -165,7 +178,7 @@ export async function fetchJson(
 				headers: { accept: "application/json", "user-agent": USER_AGENT },
 			});
 		} catch (error) {
-			if (controller.signal.aborted) return timedOut;
+			if (controller.signal.aborted) return timedOut();
 			return {
 				ok: false,
 				reason: "network",
@@ -189,7 +202,10 @@ export async function fetchJson(
 			return {
 				ok: false,
 				reason: "status",
-				message: `Answered with status ${response.status}.`,
+				message:
+					response.status === 409
+						? "Answered with status 409. For an origin behind Cloudflare this is usually Cloudflare refusing a request from a Worker (error 1024), not the origin's own answer, so the directory cannot read the document there."
+						: `Answered with status ${response.status}.`,
 			};
 		}
 		if (!isJsonMediaType(response.headers.get("content-type"))) {
@@ -219,7 +235,7 @@ export async function fetchJson(
 				controller.signal,
 			);
 		} catch (error) {
-			if (controller.signal.aborted) return timedOut;
+			if (controller.signal.aborted) return timedOut();
 			return {
 				ok: false,
 				reason: "network",
@@ -250,5 +266,6 @@ export async function fetchJson(
 		return { ok: true, json: { ...value }, headers: response.headers };
 	} finally {
 		clearTimeout(timer);
+		options.deadline?.removeEventListener("abort", onDeadline);
 	}
 }

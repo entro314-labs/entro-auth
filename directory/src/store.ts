@@ -1,6 +1,6 @@
 import type { CapabilitySummary, ProviderDocument } from "./document";
 import { cleanText } from "./document";
-import { brandLabel, registrableDomain } from "./hosts";
+import { registrableDomain } from "./hosts";
 
 /** A value bound to a statement parameter. */
 export type SqlValue = string | number | null;
@@ -59,6 +59,13 @@ export interface ListingSummary {
 	listedAt: number;
 	verifiedAt: number;
 	checkedAt: number;
+	/** When the key thumbprints last changed; `null`: not since it was listed. */
+	keysChangedAt: number | null;
+	/**
+	 * When a field that tells an agent where or how to connect last changed
+	 * (see `CONNECTION_FIELDS`); `null`: not since it was listed.
+	 */
+	documentChangedAt: number | null;
 }
 
 /** A stored listing. */
@@ -156,7 +163,8 @@ function listingState(row: SqlRow): ListingState {
 
 /** The columns {@link readSummary} reads: what search and the recent list select. */
 const SUMMARY_COLUMNS = `host, origin, state, version, provider_name, description, issuer,
-	algorithms, modes, approval_methods, endpoints, jwks_uri, listed_at, verified_at, checked_at`;
+	algorithms, modes, approval_methods, endpoints, jwks_uri, listed_at, verified_at, checked_at,
+	keys_changed_at, document_changed_at`;
 
 function readSummary(row: SqlRow): ListingSummary {
 	const provider: ProviderDocument = {
@@ -179,6 +187,8 @@ function readSummary(row: SqlRow): ListingSummary {
 		listedAt: integer(row, "listed_at"),
 		verifiedAt: integer(row, "verified_at"),
 		checkedAt: integer(row, "checked_at"),
+		keysChangedAt: optionalInteger(row, "keys_changed_at"),
+		documentChangedAt: optionalInteger(row, "document_changed_at"),
 	};
 }
 
@@ -200,24 +210,88 @@ export function searchForm(value: string): string {
 	return value.normalize("NFKC").toLowerCase();
 }
 
+/** Events kept per host; older ones are dropped as new ones arrive. */
+const MAX_EVENTS = 50;
+/** How far back an event may be merged into an earlier one of its kind. */
+const COALESCE_MS = 24 * 60 * 60 * 1000;
+/** The two states a flapping listing moves between. */
+const FLAP: Partial<Record<EventKind, EventKind>> = {
+	stale: "restored",
+	restored: "stale",
+};
+
+/**
+ * The statements that record events and keep the history bounded, run in
+ * the same batch as the change they describe (no extra round trip).
+ *
+ * An event is merged into the latest event of its kind from the last 24
+ * hours instead of adding a row when nothing has happened since, or (for a
+ * listing flapping between failing and verified) only the opposite flap
+ * state: the merged event takes the new time and detail, counts `repeats`,
+ * and keeps `first_at` and, for key changes, the first `before`. Then only
+ * the latest {@link MAX_EVENTS} events of the host are kept.
+ */
 function eventStatements(
 	db: SqlDatabase,
 	host: string,
 	at: number,
 	events: ListingEvent[],
 ): SqlStatement[] {
-	return events.map((event) =>
-		db
+	if (events.length === 0) return [];
+	const statements = events.flatMap((event) => {
+		const detail = event.detail === null ? null : JSON.stringify(event.detail);
+		const merge = db
 			.prepare(
-				"INSERT INTO listing_events (host, at, kind, detail) VALUES (?1, ?2, ?3, ?4)",
+				`UPDATE listing_events SET
+					detail = CASE WHEN kind = 'keys_changed'
+						THEN json_set(
+							coalesce(?4, '{}'),
+							'$.repeats', coalesce(json_extract(detail, '$.repeats'), 1) + 1,
+							'$.first_at', coalesce(json_extract(detail, '$.first_at'), at),
+							'$.before', json(coalesce(json_extract(detail, '$.before'), '[]'))
+						)
+						ELSE json_set(
+							coalesce(?4, '{}'),
+							'$.repeats', coalesce(json_extract(detail, '$.repeats'), 1) + 1,
+							'$.first_at', coalesce(json_extract(detail, '$.first_at'), at)
+						) END,
+					at = ?2
+				WHERE id = (
+					SELECT e.id FROM listing_events e
+					WHERE e.host = ?1 AND e.kind = ?3 AND e.at >= ?5
+						AND (SELECT count(*) FROM listing_events f WHERE f.host = ?1 AND f.id > e.id) <= 1
+						AND (SELECT count(*) FROM listing_events f
+							WHERE f.host = ?1 AND f.id > e.id AND f.kind IS NOT ?6) = 0
+					ORDER BY e.id DESC LIMIT 1
+				)`,
 			)
 			.bind(
 				host,
 				at,
 				event.kind,
-				event.detail === null ? null : JSON.stringify(event.detail),
-			),
-	);
+				detail,
+				at - COALESCE_MS,
+				FLAP[event.kind] ?? null,
+			);
+		// Added only when nothing was merged: a merged event now has this
+		// kind and this time.
+		const insert = db
+			.prepare(
+				`INSERT INTO listing_events (host, at, kind, detail)
+				SELECT ?1, ?2, ?3, ?4
+				WHERE NOT EXISTS (SELECT 1 FROM listing_events WHERE host = ?1 AND kind = ?3 AND at = ?2)`,
+			)
+			.bind(host, at, event.kind, detail);
+		return [merge, insert];
+	});
+	const prune = db
+		.prepare(
+			`DELETE FROM listing_events WHERE host = ?1 AND id NOT IN (
+				SELECT id FROM listing_events WHERE host = ?1 ORDER BY id DESC LIMIT ?2
+			)`,
+		)
+		.bind(host, MAX_EVENTS);
+	return [...statements, prune];
 }
 
 /**
@@ -323,6 +397,12 @@ export interface VerifiedListing {
  * Inserts or refreshes a listing as `verified`, clearing its failures and
  * scheduling its next check, and records the given events, in one
  * transaction.
+ *
+ * On a refresh it notes when the keys changed and when a connection field
+ * changed (the issuer, endpoints, `jwks_uri`, algorithms, modes, approval
+ * methods or the name; not the description or capabilities). A listing that
+ * was removed comes back as a new one: `listed_at` is reset and the change
+ * times are cleared.
  */
 export async function saveVerified(
 	db: SqlDatabase,
@@ -335,27 +415,24 @@ export async function saveVerified(
 	if (domain === null) {
 		throw new Error(`${listing.host} has no registrable domain.`);
 	}
-	// Empty when the domain names no brand (see brandLabel): it then never
-	// takes the top rank in text search.
-	const label = brandLabel(listing.host) ?? "";
 	const capabilitySearch = searchForm(
 		listing.capabilities.map((c) => `${c.name} ${c.description}`).join(" "),
 	);
 	const upsert = db
 		.prepare(
 			`INSERT INTO listings (
-				host, origin, domain, domain_label, state, discovery_url, version, provider_name,
+				host, origin, domain, state, discovery_url, version, provider_name,
 				description, issuer, algorithms, modes, approval_methods, endpoints, jwks_uri,
 				jwk_thumbprints, capabilities, name_search, description_search, capability_search,
-				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error
+				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error,
+				keys_changed_at, document_changed_at
 			) VALUES (
-				?1, ?2, ?3, ?4, 'verified', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-				?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL
+				?1, ?2, ?3, 'verified', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
+				?16, ?17, ?18, ?19, ?19, ?19, ?20, 0, NULL, NULL, NULL, NULL
 			)
 			ON CONFLICT (host) DO UPDATE SET
 				origin = excluded.origin,
 				domain = excluded.domain,
-				domain_label = excluded.domain_label,
 				state = 'verified',
 				discovery_url = excluded.discovery_url,
 				version = excluded.version,
@@ -372,18 +449,34 @@ export async function saveVerified(
 				name_search = excluded.name_search,
 				description_search = excluded.description_search,
 				capability_search = excluded.capability_search,
+				listed_at = CASE WHEN listings.state = 'removed'
+					THEN excluded.listed_at ELSE listings.listed_at END,
 				verified_at = excluded.verified_at,
 				checked_at = excluded.checked_at,
 				next_check_at = excluded.next_check_at,
 				failures = 0,
 				failing_since = NULL,
-				last_error = NULL`,
+				last_error = NULL,
+				keys_changed_at = CASE
+					WHEN listings.state = 'removed' THEN NULL
+					WHEN listings.jwk_thumbprints IS NOT excluded.jwk_thumbprints THEN excluded.verified_at
+					ELSE listings.keys_changed_at END,
+				document_changed_at = CASE
+					WHEN listings.state = 'removed' THEN NULL
+					WHEN listings.issuer IS NOT excluded.issuer
+						OR listings.endpoints IS NOT excluded.endpoints
+						OR listings.jwks_uri IS NOT excluded.jwks_uri
+						OR listings.algorithms IS NOT excluded.algorithms
+						OR listings.modes IS NOT excluded.modes
+						OR listings.approval_methods IS NOT excluded.approval_methods
+						OR listings.provider_name IS NOT excluded.provider_name
+						THEN excluded.verified_at
+					ELSE listings.document_changed_at END`,
 		)
 		.bind(
 			listing.host,
 			listing.origin,
 			domain,
-			label,
 			listing.discoveryUrl,
 			p.version,
 			p.provider_name,
@@ -447,16 +540,17 @@ export async function saveFailure(
 /**
  * Claims up to `limit` listings that are due (verified or stale, with
  * `next_check_at` reached), most overdue first, by moving their
- * `next_check_at` to `claimUntil` in one statement, and returns them. A run
- * that dies after claiming leaves them to be retried at `claimUntil`
- * instead of being picked first again, and two overlapping runs never take
- * the same listing. `checked_at` still says when each was last checked.
+ * `next_check_at` to `claimUntil` in one statement, and returns their hosts
+ * only: each listing is read when its check starts, so a claim's result
+ * stays small however large rows are. A run that dies after claiming leaves
+ * them to be retried at `claimUntil` instead of being picked first again,
+ * and two overlapping runs never take the same listing.
  */
 export async function claimDue(
 	db: SqlDatabase,
 	times: { now: number; claimUntil: number },
 	limit: number,
-): Promise<Listing[]> {
+): Promise<string[]> {
 	const { results } = await db
 		.prepare(
 			`UPDATE listings SET next_check_at = ?2
@@ -465,50 +559,43 @@ export async function claimDue(
 				WHERE state IN ('verified', 'stale') AND next_check_at <= ?1
 				ORDER BY next_check_at, id LIMIT ?3
 			)
-			RETURNING *`,
+			RETURNING host, checked_at`,
 		)
 		.bind(times.now, times.claimUntil, limit)
 		.all();
-	return results.map(readListing);
+	// RETURNING gives no order; the longest-unchecked go first.
+	return results
+		.map((row) => ({
+			host: text(row, "host"),
+			checkedAt: integer(row, "checked_at"),
+		}))
+		.sort((a, b) => a.checkedAt - b.checkedAt || (a.host < b.host ? -1 : 1))
+		.map((row) => row.host);
 }
 
-/**
- * Verified listings on `host` or on its subdomains inside `domain` (at most
- * the per-domain cap), compared with `substr`, not `LIKE`, so nothing in the
- * query acts as a wildcard.
- */
+/** The verified listing on exactly `host` or `www.<host>`. */
 export async function hostCandidates(
 	db: SqlDatabase,
 	host: string,
-	domain: string,
-	limit: number,
 ): Promise<ListingSummary[]> {
 	const { results } = await db
 		.prepare(
 			`SELECT ${SUMMARY_COLUMNS} FROM listings
-			WHERE state = 'verified' AND (
-				host = ?1 OR host = 'www.' || ?1
-				OR (domain = ?2 AND substr(host, -(length(?1) + 1)) = '.' || ?1)
-			)
-			ORDER BY length(host), listed_at, host LIMIT ?3`,
+			WHERE state = 'verified' AND (host = ?1 OR host = 'www.' || ?1)
+			ORDER BY length(host) LIMIT 2`,
 		)
-		.bind(host, domain, limit)
+		.bind(host)
 		.all();
 	return results.map(readSummary);
 }
 
 /**
  * Ranked verified listings for search words, best first, limited after
- * ranking. Candidates come from the full-text index (each word as a prefix,
- * any word matching); the ranking is done in SQL:
- *
- * 1. a word equal to the listing's brand label (`github` for `github.com`;
- *    none for a host under a platform suffix, see `brandLabel`) puts the
- *    listing above every listing without one;
- * 2. then a score: per word, its best field (name 4, host 3, description
- *    2, capabilities 1), plus 8 when all the words appear together in the
- *    name;
- * 3. then the older listing, then the host.
+ * ranking. Candidates come from the full-text index over the listing's own
+ * text (name, description, capabilities; never its host), each word as a
+ * prefix, any word matching. The ranking is done in SQL: per word, its best
+ * field (name 4, description 2, capabilities 1), plus 8 when all the words
+ * appear together in the name; then the older listing, then the host.
  *
  * `excludeSuffix`, when given, drops listings whose host ends with
  * `.<excludeSuffix>`: see `search` in search.ts.
@@ -531,7 +618,6 @@ export async function textCandidates(
 		.map(
 			(param) => `(CASE
 				WHEN instr(name_search, ${param}) > 0 THEN 4
-				WHEN instr(host, ${param}) > 0 THEN 3
 				WHEN instr(description_search, ${param}) > 0 THEN 2
 				WHEN instr(capability_search, ${param}) > 0 THEN 1
 				ELSE 0 END)`,
@@ -544,7 +630,6 @@ export async function textCandidates(
 				AND id IN (SELECT rowid FROM listings_fts WHERE listings_fts MATCH ?1)
 				AND (${suffixParam} IS NULL OR substr(host, -(length(${suffixParam}) + 1)) != '.' || ${suffixParam})
 			ORDER BY
-				(domain_label IN (${wordParams.join(", ")})) DESC,
 				(${score} + (CASE WHEN instr(name_search, ${phraseParam}) > 0 THEN 8 ELSE 0 END)) DESC,
 				listed_at ASC,
 				host ASC

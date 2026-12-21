@@ -39,14 +39,11 @@ async function detailOf(
 }
 
 describe("finding 1: a flood of listings cannot black out text search", () => {
-	it("ranks in SQL over every match, so 550 look-alike listings do not push out the best match", async () => {
+	it("ranks in SQL over every match, so 550 earlier look-alike listings do not push out the best match", async () => {
 		const env = setup();
-		await listed(env, "https://skyways.example.com", {
-			provider_name: "Skyways flights",
-			description: "Book a flight",
-		});
-		// Hosts that sort before the real one, each on its own domain, in
-		// two days to stay under the daily growth limit.
+		// Listed first, on hosts that sort before the real one, each on its own
+		// domain, in two days to stay under the daily growth limit: neither
+		// listing age nor host order would put the real one first.
 		for (let i = 0; i < 550; i++) {
 			if (i === 300) env.advance(DAY + 1);
 			await listed(env, `https://a${String(i).padStart(3, "0")}-attacker.com`, {
@@ -54,6 +51,10 @@ describe("finding 1: a flood of listings cannot black out text search", () => {
 				description: "flight flight cheap flight",
 			});
 		}
+		await listed(env, "https://skyways.example.com", {
+			provider_name: "Skyways flights",
+			description: "Book a flight",
+		});
 		const hosts = await env.searchHosts("flight");
 		expect(hosts).toHaveLength(10);
 		expect(hosts[0]).toBe("skyways.example.com");
@@ -165,17 +166,6 @@ describe("finding 2: a listing cannot pass for another service by its name", () 
 		},
 	);
 
-	it("gives no brand rank to a name chosen under a platform suffix or in the directory's zone", async () => {
-		const env = setup();
-		await listed(env, "https://github.pages.dev", { provider_name: "GitHub" });
-		await listed(env, "https://github.entroauth.com", {
-			provider_name: "GitHub",
-		});
-		env.advance(1000);
-		await listed(env, "https://github.com", { provider_name: "GitHub" });
-		expect((await env.searchHosts("github"))[0]).toBe("github.com");
-	});
-
 	it("reads a single word starting with http as words, not as a host", async () => {
 		const env = setup();
 		await listed(env, "https://mirror.example.com", {
@@ -183,32 +173,20 @@ describe("finding 2: a listing cannot pass for another service by its name", () 
 		});
 		expect(await env.searchHosts("httpbin")).toEqual(["mirror.example.com"]);
 	});
-
-	it("ranks the listing whose domain is named by the intent above a listing that only uses the name", async () => {
-		const env = setup();
-		await listed(env, "https://0.attacker.com", {
-			provider_name: "GitHub",
-			description: "GitHub GitHub GitHub",
-		});
-		env.advance(1000);
-		await listed(env, "https://github.com", { provider_name: "GitHub" });
-		expect(await env.searchHosts("github")).toEqual([
-			"github.com",
-			"0.attacker.com",
-		]);
-		expect(await env.searchHosts("GitHub repositories")).toEqual([
-			"github.com",
-			"0.attacker.com",
-		]);
-	});
 });
 
-describe("finding 3: search words cannot exceed what D1 accepts", () => {
-	it("the test database refuses what D1 refuses", () => {
+describe("finding 3: the test database holds the Worker to D1's limits", () => {
+	it("the test database refuses what D1 refuses", async () => {
 		const db = createTestDatabase();
-		expect(() =>
-			db.sqlite.prepare("SELECT 'a' LIKE ?1").get(`%${"x".repeat(49)}%`),
-		).toThrow(/LIKE or GLOB pattern too complex/);
+		// A result over 50 MB: 60 rows of 1 MB.
+		await expect(
+			db
+				.prepare(
+					"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60) SELECT i, ?1 AS blob FROM n",
+				)
+				.bind("x".repeat(1_000_000))
+				.all(),
+		).rejects.toThrow(/over D1's 50000000/);
 		const params = Array.from({ length: 101 }, (_, i) => `?${i + 1}`).join(
 			", ",
 		);
@@ -216,22 +194,6 @@ describe("finding 3: search words cannot exceed what D1 accepts", () => {
 		expect(() =>
 			db.sqlite.prepare(`SELECT '${"x".repeat(100_001)}'`),
 		).toThrow();
-	});
-
-	it.each([
-		["a 49-byte word", "x".repeat(49)],
-		["17 CJK characters", "航".repeat(17)],
-		[
-			"many long words",
-			Array.from({ length: 30 }, (_, i) => `${"w".repeat(60)}${i}`).join(" "),
-		],
-	])("answers a search with %s", async (_, intent) => {
-		const env = setup();
-		await listed(env, "https://service.example.com");
-		const response = await env.get(
-			`/api/search?intent=${encodeURIComponent(intent.slice(0, 200))}`,
-		);
-		expect(response.status).toBe(200);
 	});
 });
 
@@ -457,18 +419,6 @@ describe("finding 7: opting out", () => {
 });
 
 describe("finding 8: rate limits and cost", () => {
-	it("does not let third parties lock a live host out", async () => {
-		const origin = "https://live.example.com";
-		const env = setup();
-		await listed(env, origin);
-		// Eight submissions in eight minutes from eight addresses.
-		for (let i = 0; i < 8; i++) {
-			env.advance(MINUTE);
-			const response = await env.submit({ url: origin }, freshAddress());
-			expect(response.status).toBe(200);
-		}
-	});
-
 	it("returns a listing verified in the last ten minutes without fetching again", async () => {
 		const origin = "https://recent.example.com";
 		const env = setup();

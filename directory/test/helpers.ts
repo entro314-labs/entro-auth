@@ -1,6 +1,6 @@
 // cspell:ignore AQAB Papi Mlrw
 import { expect } from "vitest";
-import type { RateLimiter } from "../src/directory";
+import type { EdgeCache, RateLimiter } from "../src/directory";
 import { createDirectory } from "../src/directory";
 import type { FetchFn } from "../src/fetch";
 import { createTestDatabase } from "./sqlite-d1";
@@ -79,6 +79,9 @@ export interface SetupOptions {
 	searchLimiter?: RateLimiter;
 	alarm?: (message: string) => void;
 	timeoutMs?: number;
+	/** The deadline across one whole verification (document, keys, capabilities). */
+	totalMs?: number;
+	edgeCache?: EdgeCache;
 }
 
 export function setup(
@@ -104,7 +107,15 @@ export function setup(
 		db,
 		fetch,
 		now: () => now,
-		limits: { timeoutMs: options.timeoutMs ?? 50, maxBytes: 256 * 1024 },
+		limits: {
+			timeoutMs: options.timeoutMs ?? 50,
+			totalMs: options.totalMs ?? 500,
+			maxBytes: 256 * 1024,
+		},
+		// Requests in tests carry their network in a header; on Workers it is
+		// request.cf.asn, which a client cannot set.
+		networkOf: (request) => request.headers.get("x-test-asn"),
+		edgeCache: options.edgeCache,
 		submitLimiter: options.submitLimiter,
 		searchLimiter: options.searchLimiter,
 		alarm: options.alarm,
@@ -131,13 +142,14 @@ export function setup(
 		advance(ms: number) {
 			now += ms;
 		},
-		submit(body: unknown, ip = "203.0.113.7") {
+		submit(body: unknown, ip = "203.0.113.7", asn = "AS64500") {
 			return directory.handle(
 				new Request(`${DIRECTORY}/api/providers`, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
 						"cf-connecting-ip": ip,
+						"x-test-asn": asn,
 					},
 					body: typeof body === "string" ? body : JSON.stringify(body),
 				}),
@@ -167,12 +179,20 @@ export function setup(
 let nextAddress = 0;
 
 /**
- * A fresh client address for each call, so tests about other rules are not
- * held up by the per-client caps.
+ * A fresh client address, in a fresh /24, for each call, so tests about
+ * other rules are not held up by the per-client and per-network caps.
  */
 export function freshAddress(): string {
 	nextAddress++;
-	return `198.18.${Math.floor(nextAddress / 250)}.${nextAddress % 250}`;
+	return `198.${18 + Math.floor(nextAddress / 62_500)}.${nextAddress % 250}.${Math.floor(nextAddress / 250) % 250}`;
+}
+
+let nextNetwork = 0;
+
+/** A fresh network (autonomous system number) for each call. */
+export function freshNetwork(): string {
+	nextNetwork++;
+	return `AS${65_000 + nextNetwork}`;
 }
 
 export async function listed(
@@ -180,9 +200,10 @@ export async function listed(
 	origin: string,
 	overrides: Record<string, unknown> = {},
 	address = freshAddress(),
+	network = freshNetwork(),
 ) {
 	env.serve(origin, entroDocument(origin, overrides));
-	const response = await env.submit({ url: origin }, address);
+	const response = await env.submit({ url: origin }, address, network);
 	expect(response.status).toBe(201);
 }
 

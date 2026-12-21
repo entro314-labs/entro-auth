@@ -5,24 +5,18 @@ import {
 	jwkThumbprints,
 	validateDocument,
 } from "./document";
-import type { FetchFailure, FetchFn, FetchLimits } from "./fetch";
+import type { FetchFn, FetchLimits } from "./fetch";
 import { fetchJson } from "./fetch";
 import type { VerifiedListing } from "./store";
 
 /**
- * Where an origin's discovery document is read from, in order. The first is
- * the protocol's origin-level path. The second is where an Entro Auth server
- * with `agentAuth()` answers without any route added by the app (its default
- * `basePath` is `/api/auth`); it is tried only when the first serves nothing.
- * Either way the document's `issuer` must be on the submitted origin.
+ * Where an origin's discovery document is read from: the protocol's
+ * origin-level path, and nowhere else. A path under the origin such as
+ * `/api/auth/...` can belong to someone other than the origin's owner on a
+ * shared host (a storage bucket named `api`), so it cannot speak for the
+ * whole origin.
  */
-const DISCOVERY_PATHS = [
-	"/.well-known/agent-configuration",
-	"/api/auth/agent-configuration",
-] as const;
-
-/** Outcomes that mean "no document is served at this path". */
-const ABSENT = new Set<FetchFailure>(["status", "redirect", "content_type"]);
+const DISCOVERY_PATH = "/.well-known/agent-configuration";
 
 /** The robots token the opt-out may be scoped to. */
 const ROBOT_NAME = "entro-auth-directory";
@@ -91,16 +85,21 @@ export async function verifyOrigin(
 	origin: string,
 	options: { fetch: FetchFn; limits: FetchLimits },
 ): Promise<Verification> {
-	const absent: string[] = [];
-	for (const path of DISCOVERY_PATHS) {
-		const discoveryUrl = `${origin}${path}`;
-		const fetched = await fetchJson(new URL(discoveryUrl), options);
+	// One deadline for the whole check, whatever each request takes.
+	const deadline = new AbortController();
+	const timer = setTimeout(() => deadline.abort(), options.limits.totalMs);
+	const fetchOptions = { ...options, deadline: deadline.signal };
+	try {
+		const discoveryUrl = `${origin}${DISCOVERY_PATH}`;
+		const fetched = await fetchJson(new URL(discoveryUrl), fetchOptions);
 		if (!fetched.ok) {
-			if (ABSENT.has(fetched.reason)) {
-				absent.push(`${discoveryUrl}: ${fetched.message}`);
-				continue;
-			}
-			return failed(`${discoveryUrl}: ${fetched.message}`);
+			return failed(
+				fetched.reason === "status" ||
+					fetched.reason === "redirect" ||
+					fetched.reason === "content_type"
+					? `No discovery document found. ${discoveryUrl}: ${fetched.message}`
+					: `${discoveryUrl}: ${fetched.message}`,
+			);
 		}
 		if (optedOut(fetched.headers)) return { kind: "opted_out", discoveryUrl };
 
@@ -112,7 +111,7 @@ export async function verifyOrigin(
 
 		let thumbprints: string[] = [];
 		if (provider.jwks_uri !== undefined) {
-			const jwks = await fetchJson(new URL(provider.jwks_uri), options);
+			const jwks = await fetchJson(new URL(provider.jwks_uri), fetchOptions);
 			if (!jwks.ok) {
 				return failed(`${provider.jwks_uri}: ${jwks.message}`);
 			}
@@ -123,10 +122,11 @@ export async function verifyOrigin(
 			thumbprints = keys.value;
 		}
 
+		// Best effort, within what is left of the deadline.
 		let capabilities: CapabilitySummary[] = [];
 		const capabilitiesUrl = provider.endpoints.capabilities;
 		if (capabilitiesUrl !== undefined) {
-			const list = await fetchJson(new URL(capabilitiesUrl), options);
+			const list = await fetchJson(new URL(capabilitiesUrl), fetchOptions);
 			if (list.ok) capabilities = capabilitySummaries(list.json);
 		}
 
@@ -141,6 +141,7 @@ export async function verifyOrigin(
 				capabilities,
 			},
 		};
+	} finally {
+		clearTimeout(timer);
 	}
-	return failed(`No discovery document found. ${absent.join(" ")}`);
 }

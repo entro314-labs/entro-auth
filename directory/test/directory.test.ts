@@ -90,7 +90,9 @@ describe("the search contract of the agent SDK", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get("access-control-allow-origin")).toBe("*");
 		expect(response.headers.get("access-control-allow-credentials")).toBeNull();
-		expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+		expect(response.headers.get("cache-control")).toBe(
+			"public, max-age=60, s-maxage=60",
+		);
 		const body: { providers: Record<string, unknown>[] } =
 			await response.json();
 		expect(body.providers).toHaveLength(1);
@@ -166,12 +168,10 @@ describe("the search contract of the agent SDK", () => {
 });
 
 describe("listing a provider", () => {
-	it("lists an origin from the Entro Auth fallback path and refreshes it on resubmission", async () => {
+	it("lists an origin from its well-known document and refreshes it on resubmission", async () => {
 		const origin = "https://service.example.com";
 		const env = setup();
-		env.serve(origin, entroDocument(origin), {
-			path: "/api/auth/agent-configuration",
-		});
+		env.serve(origin, entroDocument(origin));
 
 		const first = await env.submit({
 			url: `${origin}/`,
@@ -190,16 +190,16 @@ describe("listing a provider", () => {
 		expect(listing).toMatchObject({
 			host: "service.example.com",
 			state: "verified",
-			discovery_url: `${origin}/api/auth/agent-configuration`,
+			discovery_url: `${origin}/.well-known/agent-configuration`,
 			provider: { provider_name: "Provider", issuer: `${origin}/api/auth` },
 		});
 		expect(listing.history.map((event) => event.kind)).toEqual(["listed"]);
 
-		// The well-known path was asked first, and every request was a GET that
-		// does not follow redirects.
+		// Only the well-known path was asked for the document, and every
+		// request was a GET that does not follow redirects.
 		expect(env.calls.map((call) => call.url).slice(0, 2)).toEqual([
 			`${origin}/.well-known/agent-configuration`,
-			`${origin}/api/auth/agent-configuration`,
+			`${origin}/api/auth/capability/list`,
 		]);
 		for (const call of env.calls) {
 			expect(call.init.redirect).toBe("manual");
@@ -222,7 +222,7 @@ describe("listing a provider", () => {
 		expect(refreshed.history[0]).toEqual({
 			at: expect.any(String),
 			kind: "document_changed",
-			detail: { fields: ["discovery_url", "provider_name"] },
+			detail: { fields: ["provider_name"] },
 		});
 		const rows = env.db.sqlite
 			.prepare("SELECT count(*) AS n FROM listings")
@@ -354,19 +354,12 @@ describe("what a submission may make the directory fetch", () => {
 					status: 302,
 					headers: { location: "https://127.0.0.1/" },
 				}),
-			[`${origin}/api/auth/agent-configuration`]: () =>
-				new Response(null, {
-					status: 301,
-					headers: { location: "https://evil.example/" },
-				}),
 		});
 		const failure = await errorOf(await env.submit({ url: origin }));
 		expect(failure.status).toBe(422);
 		expect(failure.message).toContain("redirect (302)");
-		expect(failure.message).toContain("redirect (301)");
 		expect(env.calls.map((call) => call.url)).toEqual([
 			`${origin}/.well-known/agent-configuration`,
-			`${origin}/api/auth/agent-configuration`,
 		]);
 	});
 
@@ -737,7 +730,8 @@ describe("refresh and removal", () => {
 			await env.submit({ url: origin })
 		).json();
 		expect(restored.state).toBe("verified");
-		expect(restored.history[0]?.kind).toBe("restored");
+		// It comes back as a new listing, under the rules for one.
+		expect(restored.history[0]?.kind).toBe("listed");
 	});
 
 	it("brings a stale listing back when the document validates again", async () => {
@@ -900,14 +894,13 @@ describe("hostname queries and public suffixes", () => {
 		]);
 	});
 
-	it("returns the exact host first, then its subdomains in the same registrable domain", async () => {
+	it("answers a host with that exact host only", async () => {
 		const env = await world();
-		expect(await env.searchHosts("example.com")).toEqual([
-			"example.com",
-			"api.example.com",
-		]);
+		expect(await env.searchHosts("example.com")).toEqual(["example.com"]);
 		expect(await env.searchHosts("https://www.example.com/x")).toEqual([
 			"example.com",
+		]);
+		expect(await env.searchHosts("api.example.com")).toEqual([
 			"api.example.com",
 		]);
 		const config = await lookupByUrl(DIRECTORY, "https://example.com", {
