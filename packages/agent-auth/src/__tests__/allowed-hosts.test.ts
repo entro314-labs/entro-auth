@@ -243,6 +243,66 @@ describe("a dynamic baseURL.allowedHosts", () => {
 		expect(ok.status).toBe(200);
 	});
 
+	it("keeps a host found by its key to its base URL too (register and claim)", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { agentId, hostId, iss } = await s.selfRegister(A, host, "first");
+		// A row an earlier version wrote: its kid is not the key's thumbprint,
+		// so the host is found by its key, not by iss.
+		const context = await s.t.auth.$context;
+		await context.adapter.update({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+			update: { kid: "client-chosen-kid" },
+		});
+
+		const send = async (
+			base: string,
+			path: string,
+			body: string,
+			claims = {},
+		) =>
+			s.send(
+				base,
+				path,
+				await sign(
+					host,
+					"host+jwt",
+					{ host_public_key: host.publicKey, ...claims },
+					{
+						iss,
+						sub: iss,
+						aud: base,
+						url: `${base}${path}`,
+						method: "POST",
+						body,
+					},
+				),
+				{ method: "POST", body },
+			);
+		const registerBody = JSON.stringify({ name: "second", mode: "autonomous" });
+		const other = (await generateTestKeypair()).publicKey;
+		const underB = await send(B, "/agent/register", registerBody, {
+			agent_public_key: other,
+		});
+		expect(underB.status).toBe(401);
+		expect((await json<{ message?: string }>(underB)).message).toMatch(
+			/registered under another base URL/,
+		);
+		const claimUnderB = await send(
+			B,
+			"/agent/claim",
+			JSON.stringify({ agent_id: agentId }),
+		);
+		expect(claimUnderB.status).toBe(401);
+
+		// Under its own base URL the same host still registers.
+		const underA = await send(A, "/agent/register", registerBody, {
+			agent_public_key: other,
+		});
+		expect(underA.status).toBe(200);
+	});
+
 	it("reports an agent of a host registered under one base URL as inactive when introspected under another", async () => {
 		const s = await setup();
 		const host = await generateTestKeypair();

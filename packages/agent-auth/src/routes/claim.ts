@@ -222,6 +222,7 @@ export function claimAgent(
 				if (!hostRecord) {
 					throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
 				}
+				checkHostAudience(ctx, opts, hostRecord);
 			}
 
 			// ── Claim logic ──

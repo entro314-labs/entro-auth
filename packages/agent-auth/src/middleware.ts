@@ -462,6 +462,20 @@ export function createAgentAuthBeforeHook(
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.JWT_REPLAY);
 				}
 
+				// The agent's host, and its base URL, before anything is written.
+				const host = agent.hostId
+					? await ctx.context.adapter.findOne<AgentHost>({
+							model: TABLE.host,
+							where: [
+								{
+									field: "id",
+									value: agent.hostId,
+								},
+							],
+						})
+					: null;
+				if (host) checkHostAudience(ctx, opts, host);
+
 				if (needsReactivation) {
 					const reactivated = await db.transparentReactivation(agent);
 					if (!reactivated) {
@@ -483,19 +497,6 @@ export function createAgentAuthBeforeHook(
 						ctx,
 					);
 				}
-
-				const host = agent.hostId
-					? await ctx.context.adapter.findOne<AgentHost>({
-							model: TABLE.host,
-							where: [
-								{
-									field: "id",
-									value: agent.hostId,
-								},
-							],
-						})
-					: null;
-				if (host) checkHostAudience(ctx, opts, host);
 
 				const [user, grants] = await Promise.all([
 					resolveSessionUser({ opts, ctx, agent, host }),
