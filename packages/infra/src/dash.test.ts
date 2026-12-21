@@ -107,6 +107,7 @@ describe("dash() events", () => {
 
 		const batches = service.batches();
 		expect(batches).toHaveLength(1);
+		expect(service.endpoints()).toEqual(["http://localhost:3000/api/auth"]);
 		const [signedUp, signedIn] = batches[0] ?? [];
 		expect(signedUp?.type).toBe("user.signed_up");
 		expect(signedIn?.type).toBe("user.signed_in");
@@ -404,6 +405,65 @@ describe("dash() events", () => {
 			user: { id: graceId },
 			metadata: { role: "member" },
 		});
+	});
+});
+
+describe("dash() and the app's endpoint", () => {
+	it("reports the address a dynamic base URL resolves to for the request", async () => {
+		const { auth, service, settle } = await setup({
+			auth: {
+				baseURL: { allowedHosts: ["app.example.com"], protocol: "https" },
+			},
+		});
+		service.requests.length = 0;
+
+		const response = await auth.handler(
+			new Request("https://app.example.com/api/auth/sign-up/email", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "https://app.example.com",
+					...visitor,
+				},
+				body: JSON.stringify({
+					email: "ada@example.com",
+					password: PASSWORD,
+					name: "Ada",
+				}),
+			}),
+		);
+		expect(response.status).toBe(200);
+		await settle();
+
+		expect(service.endpoints()).toEqual(["https://app.example.com/api/auth"]);
+	});
+
+	it("leaves the endpoint out where the service could not call it", async () => {
+		const { auth, service, settle } = await setup({
+			auth: { baseURL: "http://app.example.com" },
+		});
+		service.requests.length = 0;
+
+		const response = await auth.handler(
+			new Request("http://app.example.com/api/auth/sign-up/email", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "http://app.example.com",
+					...visitor,
+				},
+				body: JSON.stringify({
+					email: "ada@example.com",
+					password: PASSWORD,
+					name: "Ada",
+				}),
+			}),
+		);
+		expect(response.status).toBe(200);
+		await settle();
+
+		expect(service.batches()).toHaveLength(1);
+		expect(service.endpoints()).toEqual([undefined]);
 	});
 });
 

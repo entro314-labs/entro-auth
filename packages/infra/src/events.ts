@@ -130,18 +130,24 @@ const acceptedSchema = z.object({ accepted: z.number() });
 const MAX_EVENTS_PER_REQUEST = 100;
 
 /**
- * Records events, 100 to a request. Resolves how many were new.
+ * Records events, 100 to a request. Resolves how many were new. `endpoint`
+ * is where the app's auth handler is served, which the service sends
+ * commands to.
  */
 export async function postEvents(
 	events: InfraEvent[],
 	options: InfraOptions | undefined,
+	endpoint?: string | undefined,
 ): Promise<number> {
 	let accepted = 0;
 	for (let start = 0; start < events.length; start += MAX_EVENTS_PER_REQUEST) {
 		const answer = await infraRequest(options, {
 			method: "POST",
 			path: "/infra/v1/events",
-			body: { events: events.slice(start, start + MAX_EVENTS_PER_REQUEST) },
+			body: {
+				events: events.slice(start, start + MAX_EVENTS_PER_REQUEST),
+				endpoint,
+			},
 			schema: acceptedSchema,
 		});
 		accepted += answer.accepted;

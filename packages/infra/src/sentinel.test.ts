@@ -1,4 +1,4 @@
-import { magicLink } from "entro-auth/plugins";
+import { genericOAuth, magicLink } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { errorAnswer, fakeService } from "./fake-service";
@@ -72,7 +72,11 @@ async function setup(
 }
 
 async function userExists(
-	auth: Awaited<ReturnType<typeof setup>>["auth"],
+	auth: {
+		$context: Promise<{
+			internalAdapter: { findUserByEmail(email: string): Promise<unknown> };
+		}>;
+	},
 	email: string,
 ) {
 	const context = await auth.$context;
@@ -271,5 +275,151 @@ describe("sentinel() without a key", () => {
 		expect(response.status).toBe(503);
 		expect(service.requests).toEqual([]);
 		vi.unstubAllEnvs();
+	});
+});
+
+describe("sentinel() and provider sign-ins", () => {
+	let providerEmail = "ada@example.com";
+
+	async function providerSetup(answer?: Parameters<typeof fakeService>[0]) {
+		const service = fakeService(answer);
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					sentinel({ apiKey: "ei_test", fetch: service.fetch }),
+					genericOAuth({
+						config: [
+							{
+								providerId: "acme",
+								clientId: "acme-client",
+								clientSecret: "acme-secret",
+								authorizationUrl: "https://idp.example.com/authorize",
+								tokenUrl: "https://idp.example.com/token",
+								getToken: async () => ({ accessToken: "acme-access" }),
+								getUserInfo: async () => ({
+									id: `acme-${providerEmail}`,
+									email: providerEmail,
+									name: "Ada",
+									emailVerified: true,
+								}),
+							},
+						],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const checks = () =>
+			service.requests.filter(
+				(request) => request.path === "/infra/v1/sentinel/check",
+			);
+		return { auth, service, checks };
+	}
+
+	/** Starts at `/sign-in/social` and comes back to `/callback/acme`. */
+	async function signInWithAcme(
+		auth: Awaited<ReturnType<typeof providerSetup>>["auth"],
+	) {
+		const start = await post(auth, "/sign-in/social", {
+			provider: "acme",
+			callbackURL: "/dashboard",
+			errorCallbackURL: "/auth-error",
+		});
+		expect(start.status).toBe(200);
+		const { url } = (await start.json()) as { url: string };
+		const state = new URL(url).searchParams.get("state") ?? "";
+		const cookie = start.headers
+			.getSetCookie()
+			.map((value) => value.split(";")[0])
+			.join("; ");
+		return auth.handler(
+			new Request(
+				`${BASE}/callback/acme?code=abc&state=${encodeURIComponent(state)}`,
+				{
+					headers: {
+						cookie,
+						"user-agent": "Vitest/1.0",
+						"x-forwarded-for": "198.51.100.4",
+					},
+				},
+			),
+		);
+	}
+
+	it("asks once, with the provider's address, for a sign-up and then a sign-in", async () => {
+		providerEmail = "Ada@Example.com";
+		const { auth, checks } = await providerSetup();
+
+		const first = await signInWithAcme(auth);
+		const second = await signInWithAcme(auth);
+
+		expect(first.status).toBe(302);
+		expect(first.headers.get("location")).not.toContain("error=");
+		expect(second.headers.get("location")).not.toContain("error=");
+		// The start at /sign-in/social asks nothing: the address is not known there.
+		expect(checks().map((check) => check.body)).toEqual([
+			{
+				action: "sign-up",
+				email: "ada@example.com",
+				ip: "198.51.100.4",
+				userAgent: "Vitest/1.0",
+			},
+			{
+				action: "sign-in",
+				email: "ada@example.com",
+				ip: "198.51.100.4",
+				userAgent: "Vitest/1.0",
+			},
+		]);
+	});
+
+	it("sends a blocked provider sign-up to the error page with the code, creating no user", async () => {
+		providerEmail = "grace@mailinator.com";
+		const { auth, checks } = await providerSetup((request) =>
+			request.path === "/infra/v1/sentinel/check"
+				? decision("block", ["disposable_email"])
+				: undefined,
+		);
+
+		const response = await signInWithAcme(auth);
+
+		expect(checks()).toHaveLength(1);
+		expect(response.status).toBe(302);
+		const location = new URL(
+			response.headers.get("location") ?? "",
+			"http://localhost:3000",
+		);
+		expect(location.pathname).toBe("/auth-error");
+		expect(location.searchParams.get("error")).toBe("SENTINEL_BLOCKED");
+		expect(response.headers.getSetCookie().join(";")).not.toContain(
+			"entro-auth.session_token=",
+		);
+		expect(await userExists(auth, "grace@mailinator.com")).toBe(false);
+	});
+
+	it("sends a blocked provider sign-in to the error page without a session", async () => {
+		providerEmail = "ada@example.com";
+		let block = false;
+		const { auth, checks } = await providerSetup((request) =>
+			request.path === "/infra/v1/sentinel/check" && block
+				? decision("block", ["impossible_travel"])
+				: undefined,
+		);
+		await signInWithAcme(auth);
+		block = true;
+
+		const response = await signInWithAcme(auth);
+
+		expect(
+			checks().map((check) => Reflect.get(Object(check.body), "action")),
+		).toEqual(["sign-up", "sign-in"]);
+		const location = new URL(
+			response.headers.get("location") ?? "",
+			"http://localhost:3000",
+		);
+		expect(location.searchParams.get("error")).toBe("SENTINEL_BLOCKED");
+		expect(response.headers.getSetCookie().join(";")).not.toContain(
+			"entro-auth.session_token=",
+		);
 	});
 });

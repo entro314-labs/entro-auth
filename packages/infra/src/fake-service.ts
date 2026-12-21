@@ -40,6 +40,11 @@ const eventSchema = z.strictObject({
 
 const eventsBodySchema = z.strictObject({
 	events: z.array(eventSchema).min(1).max(100),
+	/** The app's auth handler: https, or http on localhost, no trailing slash. */
+	endpoint: z
+		.string()
+		.regex(/^(https:\/\/|http:\/\/localhost[:/])[^\s]*[^/]$/)
+		.optional(),
 });
 
 /**
@@ -72,6 +77,10 @@ export function fakeService(
 					{ accepted: eventsBodySchema.parse(request.body).events.length },
 					{ status: 202 },
 				);
+			case "/infra/v1/app":
+				return Response.json({ id: "ca_test", name: "Test app" });
+			case "/infra/v1/command-keys":
+				return Response.json({ keys: [] });
 			case "/infra/v1/sentinel/check":
 				return Response.json({
 					decision: "allow",
@@ -93,6 +102,9 @@ export function fakeService(
 		/** Each call to `POST /infra/v1/events`, with the events it carried. */
 		batches: () =>
 			posts().map((request) => eventsBodySchema.parse(request.body).events),
+		/** The `endpoint` each call to `POST /infra/v1/events` carried. */
+		endpoints: () =>
+			posts().map((request) => eventsBodySchema.parse(request.body).endpoint),
 		events: () =>
 			posts().flatMap((request) => eventsBodySchema.parse(request.body).events),
 	};

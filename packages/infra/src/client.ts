@@ -101,6 +101,8 @@ interface InfraRequest<T> {
 	path: `/infra/v1/${string}`;
 	body?: unknown;
 	query?: URLSearchParams | undefined;
+	/** Sent without the key, for the service's public answers. */
+	anonymous?: boolean | undefined;
 	/** What a successful answer must look like. */
 	schema: z.ZodType<T>;
 }
@@ -113,8 +115,8 @@ export async function infraRequest<T>(
 	options: InfraOptions | undefined,
 	request: InfraRequest<T>,
 ): Promise<T> {
-	const apiKey = resolveApiKey(options);
-	if (!apiKey) {
+	const apiKey = request.anonymous ? undefined : resolveApiKey(options);
+	if (!apiKey && !request.anonymous) {
 		throw infraError(
 			null,
 			"missing_api_key",
@@ -125,7 +127,7 @@ export async function infraRequest<T>(
 	const search = request.query?.size ? `?${request.query}` : "";
 	const timeout = options?.apiOptions?.timeout ?? DEFAULT_TIMEOUT;
 	const headers = new Headers(options?.apiOptions?.headers);
-	headers.set("authorization", `Bearer ${apiKey}`);
+	if (apiKey) headers.set("authorization", `Bearer ${apiKey}`);
 	headers.set("accept", "application/json");
 	if (request.body !== undefined) {
 		headers.set("content-type", "application/json");

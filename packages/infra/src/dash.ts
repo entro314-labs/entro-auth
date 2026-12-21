@@ -9,6 +9,7 @@ import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import * as z from "zod";
 import type { InfraOptions } from "./client";
 import { isInfraError, resolveApiKey } from "./client";
+import { appIdentity, commandEndpoint, commandKeys } from "./commands";
 import type { InfraEvent, InfraEventType } from "./events";
 import { postEvents } from "./events";
 import type { RequestDetails } from "./request";
@@ -23,8 +24,16 @@ declare module "@entro-auth/core" {
 	}
 }
 
-/** Options of {@link dash}: where the events go. */
-export type DashOptions = InfraOptions;
+/** Options of {@link dash}. */
+export interface DashOptions extends InfraOptions {
+	/**
+	 * Serve `POST /dash/command`, through which the dashboard lists and
+	 * manages the app's users. The service signs every command; set it to
+	 * `false` to turn the endpoint off (it then answers 404).
+	 * @default true
+	 */
+	commands?: boolean | undefined;
+}
 
 /**
  * How long the events of one request wait for the request to end. Events
@@ -46,6 +55,8 @@ type EventContext = Parameters<typeof requestDetails>[0] & {
 
 interface Batch {
 	events: InfraEvent[];
+	/** Where the app's auth handler is served, as this request resolved it. */
+	endpoint: string | undefined;
 	closed: boolean;
 	close(): void;
 }
@@ -173,6 +184,28 @@ function resetTokenOwner(value: string): string | undefined {
 	}
 }
 
+/**
+ * The app's auth handler address (base URL and base path, no trailing
+ * slash), when the service may call it: https, or http on localhost.
+ */
+function endpointOf(baseURL: string): string | undefined {
+	let url: URL;
+	try {
+		url = new URL(baseURL);
+	} catch {
+		return undefined;
+	}
+	const local =
+		url.hostname === "localhost" ||
+		url.hostname.endsWith(".localhost") ||
+		url.hostname === "127.0.0.1" ||
+		url.hostname === "[::1]";
+	if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+		return undefined;
+	}
+	return baseURL.replace(/\/+$/, "");
+}
+
 function event(
 	type: InfraEventType,
 	details: RequestDetails,
@@ -205,8 +238,14 @@ function event(
  * down never delays or fails a request: the failure is logged and the events
  * are dropped.
  *
+ * It also serves `POST /dash/command`, through which the dashboard lists,
+ * bans, lifts bans on and deletes users and ends their sessions. Each command is
+ * signed by the service (Ed25519, checked against its published keys, a
+ * 300-second window, the app's own address and the app's own id at the
+ * service, which it reads with its key); nothing else authenticates it. `commands: false` turns the endpoint off.
+ *
  * Without a key (`apiKey` or `ENTRO_AUTH_API_KEY`) it logs one warning when
- * the instance starts and does nothing.
+ * the instance starts and does nothing; the command endpoint answers 404.
  *
  * @example
  * ```ts
@@ -229,11 +268,19 @@ export const dash = (options?: DashOptions | undefined) => {
 	const userUpdates = defineRequestState<UserUpdate[]>(() => []);
 	/** Sessions created in this request: a refreshed cookie is not a sign-in. */
 	const createdSessions = defineRequestState<Set<string>>(() => new Set());
+	/** The request is a command from the dashboard. */
+	const commanding = defineRequestState<boolean>(() => false);
+	const keys = commandKeys(options);
+	const app = appIdentity(options);
 
-	async function deliver(context: AuthContext, events: InfraEvent[]) {
+	async function deliver(
+		context: AuthContext,
+		events: InfraEvent[],
+		endpoint: string | undefined,
+	) {
 		if (!events.length) return;
 		try {
-			await postEvents(events, options);
+			await postEvents(events, options, endpoint);
 		} catch (error) {
 			// An audit trail must not break sign-in: say so and go on.
 			context.logger.error(
@@ -251,6 +298,7 @@ export const dash = (options?: DashOptions | undefined) => {
 		});
 		const batch: Batch = {
 			events: [],
+			endpoint: endpointOf(context.baseURL),
 			closed: false,
 			close() {
 				if (batch.closed) return;
@@ -260,7 +308,9 @@ export const dash = (options?: DashOptions | undefined) => {
 			},
 		};
 		const timer = setTimeout(() => batch.close(), BATCH_DEADLINE);
-		context.runInBackground(done.then(() => deliver(context, batch.events)));
+		context.runInBackground(
+			done.then(() => deliver(context, batch.events, batch.endpoint)),
+		);
 		return batch;
 	}
 
@@ -268,8 +318,15 @@ export const dash = (options?: DashOptions | undefined) => {
 	async function enqueue(context: AuthContext, events: InfraEvent[]) {
 		if (!events.length) return;
 		if (!(await hasRequestState())) {
-			context.runInBackground(deliver(context, events));
+			context.runInBackground(
+				deliver(context, events, endpointOf(context.baseURL)),
+			);
 			return;
+		}
+		if (await commanding.get()) {
+			for (const item of events) {
+				item.metadata = { ...item.metadata, actor: "dashboard" };
+			}
 		}
 		let batch = await pending.get();
 		if (!batch || batch.closed) {
@@ -456,6 +513,22 @@ export const dash = (options?: DashOptions | undefined) => {
 	return {
 		id: "dash",
 		version: PACKAGE_VERSION,
+		endpoints: {
+			dashCommand: commandEndpoint({
+				options,
+				keys,
+				app,
+				isOn: () => enabled && options?.commands !== false,
+				begin: () => commanding.set(true),
+				revoked: (ctx, user) =>
+					enqueue(ctx.context, [
+						event("session.revoked", requestDetails(ctx), {
+							user: { id: user.id, email: user.email.toLowerCase() },
+							metadata: { scope: "all" },
+						}),
+					]),
+			}),
+		},
 		init(ctx) {
 			if (!resolveApiKey(options)) {
 				ctx.logger.warn(
@@ -595,8 +668,12 @@ export const dash = (options?: DashOptions | undefined) => {
 							try {
 								await enqueue(ctx.context, await eventsAfter(ctx));
 							} finally {
-								// The request is over: what it recorded is sent now.
+								// The request is over: what it recorded is sent now, with
+								// the address this request resolved (a dynamic baseURL
+								// is known only here).
 								const batch = await pending.get();
+								const endpoint = endpointOf(ctx.context.baseURL);
+								if (batch && endpoint) batch.endpoint = endpoint;
 								batch?.close();
 								await pending.set(null);
 							}

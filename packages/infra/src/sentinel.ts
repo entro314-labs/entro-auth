@@ -1,5 +1,6 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
+import { defineRequestState } from "@entro-auth/core/context";
 import { APIError } from "@entro-auth/core/error";
 import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 import * as z from "zod";
@@ -81,32 +82,45 @@ const decisionSchema: z.ZodType<SentinelDecision> = z.object({
 });
 
 /**
- * The endpoints checked. A two-step sign-in (an e-mail code, a magic link) is
- * checked where the address is given, before anything is sent to it.
+ * The endpoints checked where they start: the address is in the request. A
+ * two-step sign-in (an e-mail code, a magic link) is checked where the
+ * address is given, before anything is sent to it.
  */
-const COVERED_PATHS = new Set([
+const ENTRY_PATHS = new Set([
 	"/sign-up/email",
 	"/sign-in/email",
 	"/email-otp/send-verification-otp",
 	"/sign-in/magic-link",
-	"/sign-in/social",
+]);
+
+/**
+ * Provider sign-ins, whose address is known only once the provider has
+ * answered. They are checked from the database hooks: before the user row is
+ * made (a sign-up) or before the session is made (a sign-in).
+ */
+const PROVIDER_PATHS = new Set([
 	"/callback/:id",
+	"/sign-in/social",
+	"/one-tap/callback",
 ]);
 
 /**
  * Asks Entro Auth Infrastructure's Sentinel whether a sign-up or sign-in
- * should go on, before the endpoint runs, and refuses it with `FORBIDDEN`
- * (`SENTINEL_BLOCKED`) when the answer is "block". Which checks block is set
- * per connected app in the dashboard.
+ * should go on, and refuses it with `FORBIDDEN` (`SENTINEL_BLOCKED`) when the
+ * answer is "block". Which checks block is set per connected app in the
+ * dashboard.
  *
- * Checked endpoints:
- * - `/sign-up/email` (sign-up) and `/sign-in/email` (sign-in), with the address;
+ * Checked:
+ * - `/sign-up/email` (sign-up) and `/sign-in/email` (sign-in), before the
+ *   endpoint runs;
  * - `/email-otp/send-verification-otp` with `type: "sign-in"` and
- *   `/sign-in/magic-link`, with the address: a sign-up when no user has it,
- *   else a sign-in;
- * - `/sign-in/social` with an `idToken` and `/callback/:id` (social and
- *   generic OAuth providers): a sign-in, without an address, which the
- *   provider gives only later.
+ *   `/sign-in/magic-link`, before the code or link is sent: a sign-up when no
+ *   user has the address, else a sign-in;
+ * - provider sign-ins (`/callback/:id` for social and generic OAuth
+ *   providers, `/sign-in/social` with an ID token, `/one-tap/callback`) once
+ *   the provider has named the address: before the user is created (a
+ *   sign-up) or before the session is created (a sign-in). A refused callback
+ *   redirects to the app's error page with `error=SENTINEL_BLOCKED`.
  *
  * Sentinel reads the events `dash()` sends (failed sign-ins for credential
  * stuffing, sign-ins with a country for impossible travel), so use both.
@@ -127,6 +141,72 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 		options?.actions ?? ["sign-up", "sign-in"],
 	);
 	let hasKey = false;
+	/** A provider sign-up was checked in this request: its session is not. */
+	const checkedSignUp = defineRequestState<boolean>(() => false);
+
+	/**
+	 * Asks the service and throws the refusal: `FORBIDDEN` on a block, and
+	 * `SERVICE_UNAVAILABLE` when the check cannot be made and `failOpen` is
+	 * false. A provider's callback turns either into a redirect to the app's
+	 * error page with the code.
+	 */
+	async function check(
+		ctx: Parameters<typeof requestDetails>[0] & {
+			context: {
+				logger: { warn(message: string): void; error(message: string): void };
+			};
+		},
+		path: string,
+		action: SentinelAction,
+		email: string | undefined,
+	) {
+		if (!actions.has(action)) return;
+		const asked: SentinelCheck = {
+			action,
+			path,
+			email,
+			...requestDetails(ctx),
+		};
+		const unavailable = (reason: string) => {
+			if (failOpen) {
+				ctx.context.logger.warn(
+					`sentinel: ${path} was let through unchecked: ${reason}`,
+				);
+				return;
+			}
+			ctx.context.logger.error(
+				`sentinel: ${path} was refused because it could not be checked: ${reason}`,
+			);
+			throw APIError.from(
+				"SERVICE_UNAVAILABLE",
+				SENTINEL_ERROR_CODES.SENTINEL_UNAVAILABLE,
+			);
+		};
+		if (!hasKey) {
+			return unavailable("no API key");
+		}
+		let decision: SentinelDecision;
+		try {
+			decision = await infraRequest(options, {
+				method: "POST",
+				path: "/infra/v1/sentinel/check",
+				body: {
+					action,
+					email,
+					ip: asked.ip,
+					userAgent: asked.userAgent,
+					country: asked.country,
+				},
+				schema: decisionSchema,
+			});
+		} catch (error) {
+			return unavailable(isInfraError(error) ? error.message : String(error));
+		}
+		await options?.onDecision?.(decision, asked);
+		if (decision.decision === "block") {
+			throw APIError.from("FORBIDDEN", SENTINEL_ERROR_CODES.SENTINEL_BLOCKED);
+		}
+	}
 
 	return {
 		id: "sentinel",
@@ -134,34 +214,65 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 		$ERROR_CODES: SENTINEL_ERROR_CODES,
 		init(ctx) {
 			hasKey = Boolean(resolveApiKey(options));
-			if (hasKey) return;
-			if (failOpen) {
+			if (!hasKey && failOpen) {
 				ctx.logger.warn(
 					"sentinel: no API key for Entro Auth Infrastructure (pass `apiKey` or set ENTRO_AUTH_API_KEY), so sign-ups and sign-ins are not checked",
 				);
-			} else {
+			} else if (!hasKey) {
 				ctx.logger.error(
 					"sentinel: no API key for Entro Auth Infrastructure (pass `apiKey` or set ENTRO_AUTH_API_KEY), and `failOpen` is false, so every checked sign-up and sign-in is refused",
 				);
 			}
+			return {
+				options: {
+					databaseHooks: {
+						user: {
+							create: {
+								before: async (user, context) => {
+									const path = context?.path ?? "";
+									if (!context || !PROVIDER_PATHS.has(path)) return;
+									await checkedSignUp.set(true);
+									await check(
+										context,
+										path,
+										"sign-up",
+										user.email.toLowerCase(),
+									);
+								},
+							},
+						},
+						session: {
+							create: {
+								before: async (session, context) => {
+									const path = context?.path ?? "";
+									if (!context || !PROVIDER_PATHS.has(path)) return;
+									if (await checkedSignUp.get()) return;
+									const user = await ctx.internalAdapter.findUserById(
+										session.userId,
+									);
+									await check(
+										context,
+										path,
+										"sign-in",
+										user?.email.toLowerCase(),
+									);
+								},
+							},
+						},
+					},
+				},
+			};
 		},
 		hooks: {
 			before: [
 				{
-					matcher: (context) => COVERED_PATHS.has(context.path ?? ""),
+					matcher: (context) => ENTRY_PATHS.has(context.path ?? ""),
 					handler: createAuthMiddleware(async (ctx) => {
 						const path = ctx.path ?? "";
-						let action: SentinelAction = "sign-in";
-						let email: string | undefined;
-						if (path === "/sign-in/social") {
-							// Only a sign-in with the provider's ID token is completed
-							// here; otherwise it goes on in the callback.
-							const idToken: unknown =
-								typeof ctx.body === "object" && ctx.body !== null
-									? Reflect.get(ctx.body, "idToken")
-									: undefined;
-							if (!idToken) return;
-						} else if (
+						let action: SentinelAction =
+							path === "/sign-up/email" ? "sign-up" : "sign-in";
+						const email = stringField(ctx.body, "email")?.trim().toLowerCase();
+						if (
 							path === "/email-otp/send-verification-otp" ||
 							path === "/sign-in/magic-link"
 						) {
@@ -171,67 +282,12 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 							) {
 								return;
 							}
-							email = stringField(ctx.body, "email")?.trim().toLowerCase();
 							const existing = email
 								? await ctx.context.internalAdapter.findUserByEmail(email)
 								: null;
 							action = existing ? "sign-in" : "sign-up";
-						} else if (path !== "/callback/:id") {
-							action = path === "/sign-up/email" ? "sign-up" : "sign-in";
-							email = stringField(ctx.body, "email")?.trim().toLowerCase();
 						}
-						if (!actions.has(action)) return;
-
-						const check: SentinelCheck = {
-							action,
-							path,
-							email,
-							...requestDetails(ctx),
-						};
-						const unavailable = (reason: string) => {
-							if (failOpen) {
-								ctx.context.logger.warn(
-									`sentinel: ${path} was let through unchecked: ${reason}`,
-								);
-								return;
-							}
-							ctx.context.logger.error(
-								`sentinel: ${path} was refused because it could not be checked: ${reason}`,
-							);
-							throw APIError.from(
-								"SERVICE_UNAVAILABLE",
-								SENTINEL_ERROR_CODES.SENTINEL_UNAVAILABLE,
-							);
-						};
-						if (!hasKey) {
-							return unavailable("no API key");
-						}
-						let decision: SentinelDecision;
-						try {
-							decision = await infraRequest(options, {
-								method: "POST",
-								path: "/infra/v1/sentinel/check",
-								body: {
-									action,
-									email,
-									ip: check.ip,
-									userAgent: check.userAgent,
-									country: check.country,
-								},
-								schema: decisionSchema,
-							});
-						} catch (error) {
-							return unavailable(
-								isInfraError(error) ? error.message : String(error),
-							);
-						}
-						await options?.onDecision?.(decision, check);
-						if (decision.decision === "block") {
-							throw APIError.from(
-								"FORBIDDEN",
-								SENTINEL_ERROR_CODES.SENTINEL_BLOCKED,
-							);
-						}
+						await check(ctx, path, action, email);
 					}),
 				},
 			],
