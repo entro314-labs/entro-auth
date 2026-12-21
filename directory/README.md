@@ -2,7 +2,7 @@
 
 A public list of services that implement the [Agent Auth Protocol](https://agentauthprotocol.com): an Entro Auth server with the `agentAuth()` plugin, or any other implementation. An AI agent asks it for a provider by intent ("book a flight") or by host ("github.com") instead of being given the provider's URL.
 
-It is a Cloudflare Worker (`src/`, no framework) with a D1 database (`migrations/`), meant for `https://directory.entroauth.com`. **It is not deployed yet**; see [Deployment checklist](#deployment-checklist).
+It is a Cloudflare Worker (`src/`, no framework) with a D1 database (`migrations/`) and a web front end (`web/`, React on Iris UI, served by the same Worker as static assets), meant for `https://directory.entroauth.com`. **It is not deployed yet**; see [Deployment checklist](#deployment-checklist).
 
 The agent SDK (`@entro-auth/agent`) already reads a directory when `directoryUrl` is set. This Worker implements the contract that client fixes: `searchDirectoryFull`, `lookupByUrl` and `discoverProvider` in `packages/agent/src/discovery.ts`.
 
@@ -69,7 +69,7 @@ The most recently verified listings, in the same shape as search (default 12, at
 
 ### `GET /healthz`
 
-`ok`. Any other path is a 404.
+`ok`. Every other path is the web front end: a static asset, or `index.html` for a page path (see [Web front end](#web-front-end)). The Worker answers `/api/*` and `/healthz` only.
 
 ## How a listing is verified
 
@@ -179,6 +179,8 @@ directory/
   src/search.ts      host and text search, ranking
   src/store.ts       D1 queries
   migrations/        D1 schema (plain SQL)
+  web/               the front end (Vite, React, Tailwind, Iris UI), built to web/dist
+  web/scripts/sync-iris.mjs   re-syncs the Iris UI components from the registry
   test/              vitest, over Node's in-memory SQLite
 ```
 
@@ -205,6 +207,27 @@ curl 'http://localhost:8787/__scheduled?cron=*/15+*+*+*+*'
 
 A `POST` under `wrangler dev` fetches real origins.
 
+The front end:
+
+```sh
+pnpm --filter @entro-auth-services/directory web:build   # web/dist, which wrangler dev and deploy serve
+pnpm --filter @entro-auth-services/directory web:dev     # Vite on :5173; /api and /healthz go to wrangler dev on :8787
+```
+
+## Web front end
+
+A small single-page app in `web/`: React 19, Vite 8 and Tailwind 4 (the versions the docs site uses), built on [Iris UI](https://irisui.dev) with Entro Auth's brand (the mark blue as the one accent, amber for index numbers and log markers, Unbounded for display headings, Martian Mono for labels, hosts and numbers, Inter for text, a 32px hairline grid behind the hero; the same tokens as the docs site, in `web/src/styles.css`). Fonts are bundled from `@fontsource-variable`; nothing is loaded from another origin.
+
+**Pages:** home (search with results as you type, how it works, recently verified listings), `/search?q=` (the query is in the URL), `/p/<host>` (record, endpoints, keys, capabilities, history, and a "check again now" action), `/submit` (live validation with the Worker's own `refuseUrl`, then the verification steps with the server's real result), `/about` (listing, removal and the API with copyable examples), a 404 page, and an error screen for render errors and pages that fail to load (React 19's `onUncaughtError`; no class component). ⌘K or Ctrl K opens a palette that searches listings. Light and dark follow the system until a choice is made.
+
+**The API is the source of truth.** The front end calls `/api/search`, `GET /api/providers` (recent), `/api/providers/<host>` and `POST /api/providers`, and checks the shape of every answer (`web/src/api.ts`). Every listing value is rendered as text; a URL becomes a link only when it is https (`httpsHref`). `web/public/_headers` sets a Content-Security-Policy (`script-src 'self'`, no inline scripts: the theme is set before first paint by `web/public/theme-init.js`), `X-Frame-Options: DENY` and long caching for hashed assets.
+
+**Iris components** are vendored into `web/src/components/iris/` by `web/scripts/sync-iris.mjs`, which fetches the items it names, and everything they depend on, from `https://irisui.dev/r/<item>.json` and writes them where their `target` says; it records the registry's `Last-Modified`, the time, the items and the npm packages they need in `web/src/components/iris/registry-sync.json`. Run `pnpm --filter @entro-auth-services/directory web:sync-iris` to re-sync, then check the diff and `package.json`. The files are kept exactly as Iris ships them (oxlint, oxfmt, cspell and knip skip the folder); change them in Iris. The current set was synced on 2026-12-21 from the registry built at 08:21 UTC that day, after Iris commit `b501286`. Used: `site-header`, `site-footer`, `search-field`, `command-palette` in a `dialog`, `badge`, `status-pill`, `skeleton`, `spinner`, `empty-state`, `alert`, `copy-field`, `code-block`, `tabs`, `timeline`, `stepper`, `input`, `button`, `section-header` and `theme-switch`, with their dependencies. The registry lists `@fontsource-variable/geist` for Iris's `foundation.css`; the app imports Iris's token, theme and animation files directly instead (as the docs site does) and uses the brand's fonts, so Geist is not installed.
+
+Built from Iris pieces rather than taken whole: a result row is a link around Iris's `status-pill` and `badge` (Iris's `card` is an article with its own title, action and quick-look layout, not a whole-row link); the listing's record is a plain definition list. `site-header` has no slot for extra controls, so the theme switch sits in the footer and in the ⌘K palette, and the palette opens from the header's secondary action.
+
+**Built sizes** (`vite build`, gzip): main bundle 141 KB (React, Motion, Base UI, the header and footer), CSS 21 KB, one chunk per page (home 2 KB, search 1 KB, listing 8 KB, submit 6 KB, about 15 KB), the palette 22 KB on first ⌘K, and the submit page's origin check 119 KB, which is the Worker's own hostname rules with the Public Suffix List and loads after the page. Fonts load only for the scripts a page uses.
+
 ## Backups
 
 The full-text index is an FTS5 virtual table. Cloudflare's import and export page says "Export is not supported for virtual tables" (developers.cloudflare.com/d1/best-practices/import-export-data/); a later changelog adds that `wrangler d1 export --compatibility sqlite3_cli_only` exports such a database for the SQLite command line, and that the result "cannot import … back into D1" (developers.cloudflare.com/changelog/post/2026-11-12-d1-export-virtual-tables/). Recovery is therefore D1 Time Travel; to move the data to another D1 database, drop `listings_fts` and its triggers, export, import, and recreate them from the migration (the index rebuilds with `INSERT INTO listings_fts(listings_fts) VALUES ('rebuild')`).
@@ -218,9 +241,10 @@ The full-text index is an FTS5 virtual table. Cloudflare's import and export pag
 3. Reserve the host. The `entroauth.com` zone has a wildcard route `*.entroauth.com/*` to the hosted service's Worker, and a route runs in front of a custom domain. Before deploying:
    - add a route `directory.entroauth.com/*` with **no Worker** (an exclusion route), as `mcp.` and `demo.` have;
    - reserve the label `directory` in the hosted service, as `mcp` and `demo` are, so no tenant can claim it.
-4. The account must be on Workers Paid (see [Refresh and removal](#refresh-and-removal)). The two Rate Limiting bindings in `wrangler.jsonc` use namespace ids `4101` and `4102`; change them if those are taken in the account.
-5. Deploy: `wrangler deploy` from `directory/`. This attaches the custom domain `directory.entroauth.com`, the Cron Trigger (`*/15 * * * *`), the Rate Limiting bindings and the `global_fetch_strictly_public` flag from `wrangler.jsonc`, with `workers_dev` and `preview_urls` off.
-6. Check: `curl https://directory.entroauth.com/healthz`; list a known provider with `POST /api/providers` and search for it; submit a tenant of the hosted service (`https://<slug>.entroauth.com` with an agent-auth document) to confirm that same-zone fetches reach the tenant Worker (see [The directory's own zone](#the-directorys-own-zone)).
-7. Add an alert on the log line `directory growth alarm` (Workers Logs or a Logpush destination).
+4. Build the front end: `pnpm --filter @entro-auth-services/directory web:build` (it writes `web/dist`, which `assets` in `wrangler.jsonc` serves; `wrangler deploy` fails without it). `/api/*` and `/healthz` run the Worker first; every other path is a static asset, with `index.html` for unknown page paths (`not_found_handling: "single-page-application"`, developers.cloudflare.com/workers/static-assets/routing/single-page-application/).
+5. The account must be on Workers Paid (see [Refresh and removal](#refresh-and-removal)). The two Rate Limiting bindings in `wrangler.jsonc` use namespace ids `4101` and `4102`; change them if those are taken in the account.
+6. Deploy: `wrangler deploy` from `directory/`. This uploads the static assets and attaches the custom domain `directory.entroauth.com`, the Cron Trigger (`*/15 * * * *`), the Rate Limiting bindings and the `global_fetch_strictly_public` flag from `wrangler.jsonc`, with `workers_dev` and `preview_urls` off.
+7. Check: open `https://directory.entroauth.com`, `curl https://directory.entroauth.com/healthz`; list a known provider with `POST /api/providers` and search for it; submit a tenant of the hosted service (`https://<slug>.entroauth.com` with an agent-auth document) to confirm that same-zone fetches reach the tenant Worker (see [The directory's own zone](#the-directorys-own-zone)).
+8. Add an alert on the log line `directory growth alarm` (Workers Logs or a Logpush destination).
 
 Pointing the SDK at the directory by default is a separate decision: once `directoryUrl` is set, the SDK turns direct discovery off unless `allowDirectDiscovery` is set, which changes released callers' behavior.
