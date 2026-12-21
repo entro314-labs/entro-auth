@@ -2,6 +2,7 @@ import type {
 	CapabilityConstraints,
 	CapabilityRequestItem,
 } from "@entro-auth/agent";
+import { DEFAULT_DIRECTORY_URL, getAgentAuthTools } from "@entro-auth/agent";
 import { Command, Option } from "commander";
 import {
 	createClient,
@@ -9,6 +10,7 @@ import {
 	KEY_ALGORITHMS,
 	parseKeyAlgorithm,
 } from "./client.js";
+import { checkListable, submitToDirectory } from "./directory-check.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 function json<T>(data: T): void {
@@ -99,13 +101,75 @@ export function buildCli(): Command {
 			}),
 		);
 
+	/** Runs one of the SDK's tools, so the CLI prints what the MCP tool returns. */
+	async function tool(name: string, args: Record<string, unknown>) {
+		const found = getAgentAuthTools(client()).find((t) => t.name === name);
+		if (!found) throw new Error(`No tool ${name}.`);
+		return found.execute(args);
+	}
+
 	program
 		.command("search <intent>")
-		.description("Search the directory for providers by intent")
+		.description(
+			"Search the agent directory for providers by intent (same as directory search)",
+		)
 		.action((intent: string) =>
 			run(async () => {
-				const results = await client().searchProviders(intent);
-				json(results);
+				json(await tool("search_providers", { intent }));
+			}),
+		);
+
+	const directory = program
+		.command("directory")
+		.description(
+			"The agent directory: find providers (unverified pointers with self-declared names), or check and submit your own origin",
+		);
+
+	directory
+		.command("search <intent>")
+		.description(
+			"Search listings by intent or exact host; prints each name with its host and any change warning",
+		)
+		.action((intent: string) =>
+			run(async () => {
+				json(await tool("search_providers", { intent }));
+			}),
+		);
+
+	directory
+		.command("show <host>")
+		.description(
+			"Show the listing for one exact host (www.example.com and example.com are different)",
+		)
+		.action((host: string) =>
+			run(async () => {
+				json(await tool("get_directory_listing", { host }));
+			}),
+		);
+
+	directory
+		.command("check <origin>")
+		.description(
+			"Check that an origin serves a discovery document the directory would list; with --submit, ask the directory to list it",
+		)
+		.option(
+			"--submit",
+			"submit the origin to the directory after the checks pass (it is published there)",
+		)
+		.action((origin: string, opts: { submit?: boolean }) =>
+			run(async () => {
+				const report = await checkListable(origin, globalThis.fetch);
+				if (opts.submit && report.ok) {
+					report.submitted = await submitToDirectory(
+						program.opts().directoryUrl ?? DEFAULT_DIRECTORY_URL,
+						report.origin,
+						globalThis.fetch,
+					);
+				}
+				json(report);
+				if (!report.ok || (report.submitted && !report.submitted.listed)) {
+					process.exitCode = 1;
+				}
 			}),
 		);
 
