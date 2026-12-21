@@ -2,7 +2,7 @@ import { env } from "@entro-auth/core/env";
 import * as z from "zod";
 
 /** Where the package sends its requests when `apiUrl` is not set. */
-export const DEFAULT_API_URL = "https://dash.entroauth.com";
+const DEFAULT_API_URL = "https://dash.entroauth.com";
 
 const DEFAULT_TIMEOUT = 3000;
 
