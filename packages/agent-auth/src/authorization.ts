@@ -48,7 +48,9 @@ import type {
 	AdapterFindOne,
 	Agent,
 	AgentHost,
+	ApprovalRequest,
 } from "./types";
+import { hashToken, normalizeUserCode } from "./utils/approval";
 
 type Adapter = AdapterFindOne & AdapterFindMany;
 
@@ -175,4 +177,156 @@ export async function authorizeUserAgent(
 		throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
 	}
 	return agent;
+}
+
+/**
+ * What a signed-in user proved about an approval: that a request reached them
+ * (`request`: a device `user_code`, or a CIBA request addressed to them), or
+ * only that they own the agent (`ownership`).
+ */
+export type ApprovalProof = "request" | "ownership";
+
+function isPendingRow(row: ApprovalRequest, now: Date): boolean {
+	return (
+		row.status === "pending" &&
+		!(row.expiresAt && new Date(row.expiresAt) < now)
+	);
+}
+
+async function userCodeMatches(
+	row: ApprovalRequest,
+	userCode: string,
+): Promise<boolean> {
+	return (
+		!!row.userCodeHash &&
+		row.userCodeHash === (await hashToken(normalizeUserCode(userCode)))
+	);
+}
+
+/**
+ * Checks that a signed-in user may approve or deny (or, for an active
+ * autonomous agent, claim) the request they name, by the rules at the top of
+ * this module, and loads the agent. A claim needs a `request` proof.
+ */
+export async function authorizeApproval(
+	ctx: GenericEndpointContext,
+	params: {
+		userId: string;
+		action: "approve" | "deny";
+		approvalId: string | undefined;
+		agentId: string | undefined;
+		userCode: string | undefined;
+	},
+): Promise<{ agent: Agent; proof: ApprovalProof; claim: boolean }> {
+	const { adapter } = ctx.context;
+	const now = new Date();
+	let agentId: string;
+	let proof: ApprovalProof | null = null;
+
+	if (params.approvalId) {
+		const row = await adapter.findOne<ApprovalRequest>({
+			model: TABLE.approval,
+			where: [{ field: "id", value: params.approvalId }],
+		});
+		if (!row || !row.agentId) {
+			throw agentError("NOT_FOUND", ERR.CAPABILITY_REQUEST_NOT_FOUND);
+		}
+		if (row.status !== "pending") {
+			throw agentError(
+				"PRECONDITION_FAILED",
+				ERR.CAPABILITY_REQUEST_ALREADY_RESOLVED,
+			);
+		}
+		if (row.expiresAt && new Date(row.expiresAt) < now) {
+			throw agentError("FORBIDDEN", ERR.APPROVAL_EXPIRED);
+		}
+		if (row.method === "ciba") {
+			if (row.userId !== params.userId) {
+				throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
+			}
+		} else if (row.method === "device_authorization") {
+			if (!params.userCode) {
+				throw agentError("BAD_REQUEST", ERR.INVALID_USER_CODE);
+			}
+			if (!(await userCodeMatches(row, params.userCode))) {
+				throw agentError("FORBIDDEN", ERR.INVALID_USER_CODE);
+			}
+		} else {
+			throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
+		}
+		agentId = row.agentId;
+		proof = "request";
+	} else if (params.agentId) {
+		agentId = params.agentId;
+		const rows = await adapter.findMany<ApprovalRequest>({
+			model: TABLE.approval,
+			where: [
+				{ field: "agentId", value: agentId },
+				{ field: "status", value: "pending" },
+			],
+		});
+		const deviceRows = rows.filter((r) => r.method === "device_authorization");
+		if (deviceRows.some((r) => r.expiresAt && new Date(r.expiresAt) < now)) {
+			throw agentError("FORBIDDEN", ERR.APPROVAL_EXPIRED);
+		}
+		if (params.userCode) {
+			let matched = false;
+			for (const row of deviceRows) {
+				if (
+					isPendingRow(row, now) &&
+					(await userCodeMatches(row, params.userCode))
+				) {
+					matched = true;
+				}
+			}
+			if (!matched) throw agentError("FORBIDDEN", ERR.INVALID_USER_CODE);
+			proof = "request";
+		} else if (params.action === "approve" && deviceRows.length > 0) {
+			// A device request is approved with the code shown at the device.
+			throw agentError("BAD_REQUEST", ERR.INVALID_USER_CODE);
+		} else if (
+			rows.some(
+				(r) =>
+					r.method === "ciba" &&
+					r.userId === params.userId &&
+					isPendingRow(r, now),
+			)
+		) {
+			proof = "request";
+		}
+	} else {
+		throw agentError(
+			"BAD_REQUEST",
+			ERR.INVALID_REQUEST,
+			"Either agent_id or approval_id is required.",
+		);
+	}
+
+	const agent = await adapter.findOne<Agent>({
+		model: TABLE.agent,
+		where: [{ field: "id", value: agentId }],
+	});
+	if (!agent) {
+		throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
+	}
+
+	// A request for an agent another user already owns is that user's to answer.
+	if (agent.userId && agent.userId !== params.userId) {
+		throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
+	}
+	const owner = await agentOwner(adapter, agent);
+	if (!proof && owner === params.userId) {
+		proof = "ownership";
+	}
+	if (!proof) {
+		throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
+	}
+
+	// An active autonomous agent nobody owns yet is claimed by its approval.
+	const claim =
+		agent.mode === "autonomous" && agent.status === "active" && owner === null;
+	if (claim && proof !== "request") {
+		throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
+	}
+	return { agent, proof, claim };
 }

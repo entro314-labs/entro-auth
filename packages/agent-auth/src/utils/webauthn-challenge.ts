@@ -16,20 +16,27 @@ function identifier(userId: string, agentId: string): string {
 }
 
 /**
- * What an approval does, as a digest a challenge is bound to: the agent's
- * activation, and the outcome of each pending grant (an approval activates
- * the grants it names and denies the other pending ones). A grant added after
- * the challenge was issued, or an answer for other capabilities, changes it.
+ * What an approval does, as a digest a challenge is bound to: the kind of
+ * approval (approving pending grants, claiming an autonomous agent, or
+ * granting capabilities directly), the agent's activation, the outcome of each
+ * grant it touches (an approval activates the grants it names and denies the
+ * other pending ones), and the lifetime it gives them. A grant added after the
+ * challenge was issued, an answer for other capabilities, or another `ttl`
+ * changes it.
  */
 export async function approvalScope(approval: {
+	action: "approve" | "claim" | "grant";
 	activatesAgent: boolean;
 	grants: Array<{ id: string; approve: boolean }>;
+	ttl: number | null;
 }): Promise<string> {
 	const canonical = JSON.stringify({
+		action: approval.action,
 		activatesAgent: approval.activatesAgent,
 		grants: approval.grants
 			.map((g) => `${g.id}:${g.approve ? "approve" : "deny"}`)
 			.sort(),
+		ttl: approval.ttl,
 	});
 	const digest = await globalThis.crypto.subtle.digest(
 		"SHA-256",

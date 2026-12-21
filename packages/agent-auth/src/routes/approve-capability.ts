@@ -1,36 +1,20 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { sessionMiddleware } from "entro-auth/api";
 
 import * as z from "zod";
+import { authorizeApproval } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentHost,
-	ApprovalRequest,
-	Capability,
 	ResolvedAgentAuthOptions,
 } from "../types";
-import { hashToken, normalizeUserCode } from "../utils/approval";
 import { findBlockedCapabilities } from "../utils/capabilities";
 import { constraintsCover } from "../utils/constraints";
 import { resolveGrantExpiresAt } from "../utils/grant-ttl";
-import type {
-	AuthenticationResponseJSON,
-	StoredPasskey,
-} from "../utils/webauthn";
-import {
-	generateApprovalChallenge,
-	verifyApprovalResponse,
-} from "../utils/webauthn";
-import {
-	approvalScope,
-	consumeApprovalChallenge,
-	storeApprovalChallenge,
-} from "../utils/webauthn-challenge";
+import { runApprovalGate } from "./_approval-gate";
 import {
 	activatePendingAgent,
 	deliverApprovalNotifications,
@@ -85,87 +69,17 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				webauthn_response: webauthnResponse,
 			} = ctx.body;
 
-			let agentId: string;
-			let approvalRequest: ApprovalRequest | null = null;
-
-			if (approvalId) {
-				approvalRequest = await ctx.context.adapter.findOne<ApprovalRequest>({
-					model: TABLE.approval,
-					where: [{ field: "id", value: approvalId }],
-				});
-				if (!approvalRequest || !approvalRequest.agentId) {
-					throw agentError("NOT_FOUND", ERR.CAPABILITY_REQUEST_NOT_FOUND);
-				}
-				agentId = approvalRequest.agentId;
-			} else if (directAgentId) {
-				agentId = directAgentId;
-			} else {
-				throw agentError(
-					"BAD_REQUEST",
-					ERR.INVALID_REQUEST,
-					"Either agent_id or approval_id is required.",
-				);
-			}
-
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: agentId }],
+			// Who may answer this request, and how they proved it: see
+			// authorization.ts. Nothing below takes effect without it.
+			const { agent, claim: isClaim } = await authorizeApproval(ctx, {
+				userId: session.user.id,
+				action,
+				approvalId,
+				agentId: directAgentId,
+				userCode,
 			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
-
-			const isClaim = agent.mode === "autonomous" && agent.status === "active";
-
-			if (!isClaim && agent.userId && agent.userId !== session.user.id) {
-				throw agentError("FORBIDDEN", ERR.CAPABILITY_REQUEST_OWNER_MISMATCH);
-			}
-
-			// Resolve device_authorization approval requests for user_code verification
-			let deviceApprovalRequests: ApprovalRequest[] = [];
-			if (approvalRequest) {
-				deviceApprovalRequests =
-					approvalRequest.method === "device_authorization"
-						? [approvalRequest]
-						: [];
-			} else {
-				deviceApprovalRequests =
-					await ctx.context.adapter.findMany<ApprovalRequest>({
-						model: TABLE.approval,
-						where: [
-							{ field: "agentId", value: agentId },
-							{ field: "status", value: "pending" },
-							{ field: "method", value: "device_authorization" },
-						],
-					});
-			}
-
-			// Check expiry on any resolved approval request
+			const agentId = agent.id;
 			const now = new Date();
-			for (const req of deviceApprovalRequests) {
-				if (req.expiresAt && new Date(req.expiresAt) < now) {
-					throw agentError("FORBIDDEN", ERR.APPROVAL_EXPIRED);
-				}
-			}
-
-			// Verify user_code for device_authorization approvals (approve only — deny is safe)
-			const hasDeviceApproval = deviceApprovalRequests.some(
-				(r) => r.userCodeHash,
-			);
-			if (action === "approve" && hasDeviceApproval) {
-				if (!userCode) {
-					throw agentError("BAD_REQUEST", ERR.INVALID_USER_CODE);
-				}
-				const normalized = normalizeUserCode(userCode);
-				const submittedHash = await hashToken(normalized);
-				const matched = deviceApprovalRequests.some(
-					(r) => r.userCodeHash === submittedHash,
-				);
-				if (!matched) {
-					throw agentError("FORBIDDEN", ERR.INVALID_USER_CODE);
-				}
-			}
 
 			const allGrants =
 				await ctx.context.adapter.findMany<AgentCapabilityGrant>({
@@ -202,6 +116,30 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 						ctx,
 					);
 					return ctx.json({ status: "denied", agentId });
+				}
+
+				// Claiming links an agent nobody owned to this user, like a host's
+				// first approval: it passes the same gate first.
+				const claimGate = await runApprovalGate(ctx, opts, {
+					userId: session.user.id,
+					sessionCreatedAt: session.session?.createdAt,
+					agentId,
+					capabilities: allGrants
+						.filter((g) => g.status === "active")
+						.map((g) => g.capability),
+					requiresWebAuthn: true,
+					scope: {
+						action: "claim",
+						activatesAgent: false,
+						grants: allGrants
+							.filter((g) => g.status === "active")
+							.map((g) => ({ id: g.id, approve: true })),
+						ttl: explicitTTL ?? null,
+					},
+					webauthnResponse,
+				});
+				if (claimGate) {
+					return ctx.json(claimGate.body, { status: claimGate.status });
 				}
 
 				await ctx.context.adapter.update({
@@ -317,9 +255,9 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				}
 
 				const agentUpdate: Record<string, unknown> = { updatedAt: now };
+				// A denial never changes who owns the agent.
 				if (agentIsPending) {
 					agentUpdate.status = "rejected";
-					agentUpdate.userId = session.user.id;
 				}
 				if (denyReason) {
 					const existing = agent.metadata ?? {};
@@ -375,182 +313,41 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				: new Set(pendingGrants.map((g) => g.capability));
 
 			const capabilities = [...approvedCapIds];
-			const freshWindow =
-				typeof opts.freshSessionWindow === "function"
-					? await opts.freshSessionWindow({ ctx, capabilities })
-					: opts.freshSessionWindow;
 
-			if (freshWindow > 0) {
-				const sessionCreated = session.session?.createdAt
-					? new Date(session.session.createdAt).getTime()
-					: 0;
-				const age = (Date.now() - sessionCreated) / 1000;
-				if (age > freshWindow) {
-					const description =
-						"A fresh authentication session is required for this operation. Please re-authenticate and try again.";
-					return ctx.json(
-						{
-							error: "fresh_session_required",
-							message: description,
-							max_age: freshWindow,
-							session_age: Math.floor(age),
-						},
-						{ status: 403 },
-					);
-				}
+			// Context-aware approval strength:
+			//   host pending  → webauthn  (first-time host approval)
+			//   agent active + new grants → webauthn  (new scope request)
+			//   agent pending + host active → session  (agent creation under trusted host)
+			let requiresWebAuthn = false;
+			if (agentIsPending && agent.hostId) {
+				const host = await ctx.context.adapter.findOne<AgentHost>({
+					model: TABLE.host,
+					where: [{ field: "id", value: agent.hostId }],
+				});
+				requiresWebAuthn = !host || host.status === "pending";
+			} else if (!agentIsPending && pendingGrants.length > 0) {
+				requiresWebAuthn = true;
 			}
 
-			if (opts.proofOfPresence.enabled) {
-				// Context-aware approval strength:
-				//   host pending  → webauthn  (first-time host approval)
-				//   agent active + new grants → webauthn  (new scope request)
-				//   agent pending + host active → session  (agent creation under trusted host)
-				let requiresWebAuthn = false;
-
-				if (agentIsPending && agent.hostId) {
-					const host = await ctx.context.adapter.findOne<AgentHost>({
-						model: TABLE.host,
-						where: [{ field: "id", value: agent.hostId }],
-					});
-					requiresWebAuthn = !host || host.status === "pending";
-				} else if (!agentIsPending && pendingGrants.length > 0) {
-					requiresWebAuthn = true;
-				}
-
-				// Per-capability overrides can still escalate to webauthn
-				if (!requiresWebAuthn) {
-					const capDefs = opts.capabilities ?? [];
-					const capDefMap = new Map<string, Capability>(
-						capDefs.map((c) => [c.name, c]),
-					);
-					requiresWebAuthn = capabilities.some((capId) => {
-						const def = capDefMap.get(capId);
-						return def?.approvalStrength === "webauthn";
-					});
-				}
-
-				if (requiresWebAuthn) {
-					// What this request would do; the challenge is bound to it.
-					const scope = await approvalScope({
-						activatesAgent: agentIsPending,
-						grants: pendingGrants.map((grant) => ({
-							id: grant.id,
-							approve: approvedCapIds.has(grant.capability),
-						})),
-					});
-
-					let passkeys: StoredPasskey[] = [];
-					try {
-						passkeys = await ctx.context.adapter.findMany<StoredPasskey>({
-							model: "passkey",
-							where: [{ field: "userId", value: session.user.id }],
-						});
-					} catch {
-						// passkey table doesn't exist (passkey plugin not installed)
-					}
-
-					if (passkeys.length === 0) {
-						return ctx.json(
-							{
-								error: "webauthn_not_enrolled",
-								message:
-									"No passkeys registered. Register a passkey before approving capabilities that require proof of physical presence.",
-							},
-							{ status: 403 },
-						);
-					}
-
-					if (!webauthnResponse) {
-						const { options } = await generateApprovalChallenge(
-							opts.proofOfPresence,
-							passkeys,
-						);
-
-						await storeApprovalChallenge(
-							ctx.context.internalAdapter,
-							{ userId: session.user.id, agentId },
-							{ challenge: options.challenge, scope },
-						);
-
-						return ctx.json(
-							{
-								error: "webauthn_required",
-								message:
-									"This approval requires proof of physical presence. Complete the WebAuthn challenge.",
-								webauthn_options: options,
-							},
-							{ status: 403 },
-						);
-					}
-
-					const issued = await consumeApprovalChallenge(
-						ctx.context.internalAdapter,
-						{ userId: session.user.id, agentId },
-					);
-
-					if (!issued) {
-						throw agentError(
-							"FORBIDDEN",
-							ERR.WEBAUTHN_VERIFICATION_FAILED,
-							"WebAuthn challenge expired or not found. Request a new challenge.",
-						);
-					}
-					// The challenge is spent: an answer for another approval needs a new one.
-					if (issued.scope !== scope) {
-						throw agentError(
-							"FORBIDDEN",
-							ERR.WEBAUTHN_VERIFICATION_FAILED,
-							"WebAuthn challenge was issued for a different approval. Request a new challenge.",
-						);
-					}
-					const expectedChallenge = issued.challenge;
-
-					const assertionResponse =
-						webauthnResponse as unknown as AuthenticationResponseJSON;
-					const matchingPasskey = passkeys.find(
-						(pk) => pk.credentialID === assertionResponse.id,
-					);
-
-					if (!matchingPasskey) {
-						throw agentError(
-							"FORBIDDEN",
-							ERR.WEBAUTHN_VERIFICATION_FAILED,
-							"WebAuthn credential not recognized.",
-						);
-					}
-
-					try {
-						const verification = await verifyApprovalResponse(
-							opts.proofOfPresence,
-							assertionResponse,
-							expectedChallenge,
-							matchingPasskey,
-						);
-
-						if (!verification.verified) {
-							throw agentError(
-								"FORBIDDEN",
-								ERR.WEBAUTHN_VERIFICATION_FAILED,
-								"WebAuthn verification failed.",
-							);
-						}
-
-						await ctx.context.adapter.update({
-							model: "passkey",
-							where: [{ field: "id", value: matchingPasskey.id }],
-							update: {
-								counter: verification.authenticationInfo.newCounter,
-							},
-						});
-					} catch (error) {
-						if (isAPIError(error)) throw error;
-						throw agentError(
-							"FORBIDDEN",
-							ERR.WEBAUTHN_VERIFICATION_FAILED,
-							"WebAuthn assertion verification failed.",
-						);
-					}
-				}
+			const gate = await runApprovalGate(ctx, opts, {
+				userId: session.user.id,
+				sessionCreatedAt: session.session?.createdAt,
+				agentId,
+				capabilities,
+				requiresWebAuthn,
+				scope: {
+					action: "approve",
+					activatesAgent: agentIsPending,
+					grants: pendingGrants.map((grant) => ({
+						id: grant.id,
+						approve: approvedCapIds.has(grant.capability),
+					})),
+					ttl: explicitTTL ?? null,
+				},
+				webauthnResponse,
+			});
+			if (gate) {
+				return ctx.json(gate.body, { status: gate.status });
 			}
 
 			if (opts.blockedCapabilities.length > 0) {

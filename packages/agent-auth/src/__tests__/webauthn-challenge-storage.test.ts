@@ -412,6 +412,26 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 		expect(await grantStatus(target.agentId, "export_data")).toBe("pending");
 	});
 
+	it("is refused for another grant lifetime", async () => {
+		const { first, issueChallenge, answer, agent, cookie, grantStatus } =
+			await setup();
+		const challenge = await issueChallenge(first, {});
+		const res = await first.authedPost(
+			"/agent/approve-capability",
+			{
+				agent_id: agent.agentId,
+				action: "approve",
+				user_code: agent.userCode,
+				ttl: 3600,
+				webauthn_response: await answer(challenge),
+			},
+			cookie,
+		);
+		expect(res.ok).toBe(false);
+		expect((await json<{ message: string }>(res)).message).toBe(OTHER_APPROVAL);
+		expect(await grantStatus(agent.agentId, "delete_project")).toBe("pending");
+	});
+
 	it("does not approve a grant added after it was issued", async () => {
 		const {
 			first,
