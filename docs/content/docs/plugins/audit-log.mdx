@@ -1,0 +1,164 @@
+---
+icon: pluginsAuditLog
+title: Audit Log
+description: An append-only, hash-chained record of what happens to accounts, kept in your own database
+---
+
+The audit log plugin writes a row for each thing that happens to an account: sign-ups, changes, verified addresses, passwords, bans, two-factor, sessions and organization membership. Each row says who did it, from which address and user agent, and carries a hash that chains it to the row before, so a changed or removed row can be found.
+
+This log lives in your own database; the [audit log of Entro Auth Infrastructure](/docs/infrastructure/plugins/audit-logs), the hosted add-on, lives in the hosted service.
+
+## Installation
+
+<Steps>
+  <Step>
+    ### Add the plugin to your auth config
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth"
+    import { auditLog } from "entro-auth/plugins/audit-log" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            auditLog({ retentionDays: 365 }), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Migrate the database
+
+    The plugin adds the `auditLog` table.
+
+    ```bash
+    npx @entro-auth/cli@latest migrate
+    ```
+  </Step>
+
+  <Step>
+    ### Add the client plugin
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "entro-auth/client"
+    import { auditLogClient } from "entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [auditLogClient()], // [!code highlight]
+    })
+    ```
+  </Step>
+</Steps>
+
+## What is recorded
+
+Every event of the [account events catalogue](/docs/plugins/account-events#events), observed in the same places and with the same gaps (listed there under "Where each event is seen"). The two plugins share that definition; you can use either or both.
+
+| Column           | What it holds                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `sequence`       | The row's place in the chain, from 1. Unique.                                                                       |
+| `type`           | The event, such as `user.password_changed`, or `audit_log.pruned` for a removal of old rows                         |
+| `occurredAt`     | When it happened                                                                                                    |
+| `actorId`        | The signed-in user of the request that caused it; empty for a sign-up, a sign-in, a reset by link, or server code   |
+| `impersonatorId` | The administrator impersonating `actorId`, with the [admin plugin](/docs/plugins/admin)                             |
+| `agentId`        | The agent the request was authenticated as, with the [agent auth plugin](/docs/plugins/agent-auth)                  |
+| `userId`         | The user the event is about                                                                                         |
+| `organizationId` | The organization, for membership events                                                                             |
+| `sessionId`      | The session, for `session.created` and `session.ended`                                                              |
+| `ipAddress`      | The address as [`advanced.ipAddress`](/docs/reference/options#advanced) resolves it; empty with `disableIpTracking` |
+| `userAgent`      | The user agent, up to 512 characters                                                                                |
+| `payload`        | The event's `metadata` as JSON, for example `{"fields":"image,name"}` or `{"method":"reset"}`                       |
+| `previousHash`   | The hash of the row before                                                                                          |
+| `hash`           | The hash of this row                                                                                                |
+
+No row holds a password or its hash, a token, a two-factor secret or a backup code, nor the values of changed fields. Email addresses and names are not copied into the log: a row names the user by id.
+
+A row is written after the change it records. One that cannot be written is logged as an error and does not fail the request, which has already happened.
+
+## Reading the log
+
+`listAuditLog` answers entries newest first, a page at a time.
+
+```ts
+const { data } = await authClient.auditLog.list({
+    query: { type: "user.password_changed", limit: 20 },
+})
+// data.entries, data.nextCursor
+```
+
+| Query            | Meaning                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| `type`           | Only entries of this type                                       |
+| `userId`         | Only entries about this user                                    |
+| `organizationId` | Only entries about this organization                            |
+| `from`, `to`     | Only entries in this time range (ISO 8601, both ends included)  |
+| `limit`          | 1 to 200, default 50                                            |
+| `cursor`         | The `nextCursor` of the page before; `null` means the last page |
+
+Who reads what is decided on the server from the session and the database on every call. A filter can only narrow it: one that reaches beyond it is answered 403 (`NOT_ALLOWED_TO_READ_AUDIT_LOG`), not quietly replaced.
+
+| Caller                                                                                                     | Reads                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A signed-in user                                                                                           | Their own entries (`userId` may only be their own id) |
+| An owner or administrator of an organization (a role that may update it), with `organizationId`            | That organization's entries                           |
+| An administrator: a user the admin plugin lets list users (the `admin` role by default, or `adminUserIds`) | Every entry                                           |
+| Server code calling `auth.api.listAuditLog` without `headers`                                              | Every entry                                           |
+| A request, or `auth.api.listAuditLog` given `headers`, without a session                                   | Nothing: 401                                          |
+
+```ts title="server"
+// Everything, from your own code:
+const page = await auth.api.listAuditLog({ query: { userId, limit: 100 } })
+
+// As the person making the request:
+const own = await auth.api.listAuditLog({ headers: await headers(), query: {} })
+```
+
+## Checking the chain
+
+Each row's `hash` is SHA-256 (hex) of a JSON array of the row's values in a fixed order, the hash of the row before among them. `verifyAuditLog` reads the whole table in order and reports the first row that does not hold:
+
+```ts
+const result = await auth.api.verifyAuditLog({})
+// { valid: true, checked: 1042, head: { sequence: 1042, hash: "…" } }
+// { valid: false, checked: 17, broken: { sequence: 18, reason: "hash" } }
+```
+
+| `reason`  | Meaning                                                                                 |
+| --------- | --------------------------------------------------------------------------------------- |
+| `hash`    | The row's values are not the ones its hash was made from: it was changed                |
+| `missing` | The row before it is gone                                                               |
+| `link`    | It names another row as the one before it                                               |
+| `start`   | The first row left is neither the first ever nor the one right after a recorded removal |
+| `anchor`  | A recorded removal names this row with another hash                                     |
+
+What this tells you, and what it does not:
+
+* **Changed, inserted or removed rows are found**, except at the end of the chain. Removing the newest rows leaves a shorter chain that still checks.
+* **The hash has no key.** Someone who can write the table can compute a new chain over it. To notice either of these, keep `head` (its sequence and hash) somewhere else from time to time: a log, a ticket, another system. A later `head` that does not continue it means the log was cut or rewritten.
+* **Order.** A writer reads the last row, takes the next place and inserts; the place is unique, so of two writers that read the same last row, one insert fails and that writer reads again. On every database that enforces the unique index, rows written at the same moment by any number of processes each get their own place, in the order their inserts succeed, with no gap. `occurredAt` is when the event happened and can run a few milliseconds out of that order. The memory adapter does not enforce unique indexes, and on MongoDB the index has to exist: without it two writers can take one place, which `verifyAuditLog` then reports.
+* A writer that loses the race 25 times in a row gives up and logs the entry as not recorded.
+
+## Retention
+
+With `retentionDays`, `pruneAuditLog` removes older rows. Call it from a schedule (a cron job, a scheduled Worker):
+
+```ts
+await auth.api.pruneAuditLog({ body: { limit: 500 } }) // { deleted: 500 }
+```
+
+It removes at most `limit` rows (500 by default, at most 5000) per call, oldest first, and stops at the first row that is not old enough, so only a run from the start of the chain goes. Before removing them it appends an `audit_log.pruned` row that names the last row removed and its hash. That row is part of the chain, so `verifyAuditLog` accepts a first row that follows it and still reports any row removed beyond it. Without `retentionDays` nothing is removed.
+
+## Options
+
+**`retentionDays`**: how many days a row is kept. Default: kept until you remove it.
+
+**`schema`**: rename the table or its columns, as for [other plugins](/docs/concepts/database#plugins-schema).
+
+## Server endpoints
+
+| Endpoint         | Over HTTP                                                |
+| ---------------- | -------------------------------------------------------- |
+| `listAuditLog`   | `GET /audit-log/list`, client `authClient.auditLog.list` |
+| `verifyAuditLog` | Server code only                                         |
+| `pruneAuditLog`  | Server code only                                         |

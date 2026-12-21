@@ -21,6 +21,7 @@ import {
 	Mailbox,
 	Phone,
 	ScanFace,
+	ScrollText,
 	Send,
 	ShieldAlert,
 	ShieldCheck,
@@ -439,6 +440,7 @@ export const pluginIcons = {
 		</svg>
 	),
 	pluginsOutbox: () => <Send className="size-4" />,
+	pluginsAuditLog: () => <ScrollText className="size-4" />,
 	pluginsOpsisID: () => <IdCardLanyard className="size-4" />,
 	pluginsTestUtils: () => <FlaskConical className="w-4 h-4" />,
 	pluginsStripe: () => (

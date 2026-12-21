@@ -43,6 +43,7 @@
     "one-time-token",
     "session-hint",
     "account-events",
+    "audit-log",
     "outbox",
     "additional-emails",
     "open-api",
