@@ -1,13 +1,13 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeUserHost } from "../../authorization";
 import { TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { parseCapabilityIds } from "../../utils/capabilities";
 import {
-	checkSharedOrg,
 	hostKeyThumbprint,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
@@ -60,25 +60,13 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 				default_capabilities: defaultCapabilityIds,
 			} = ctx.body;
 
-			const host = await ctx.context.adapter.findOne<AgentHost>({
-				model: TABLE.host,
-				where: [{ field: "id", value: hostId }],
-			});
-
-			if (!host) {
-				throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-			}
-
-			if (host.userId !== session.user.id && host.userId !== null) {
-				const sameOrg = await checkSharedOrg(
-					ctx.context.adapter,
-					session.user.id,
-					host.userId,
-				);
-				if (!sameOrg) {
-					throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-				}
-			}
+			// Replacing the key or the JWKS URL replaces what the host signs with.
+			const host = await authorizeUserHost(
+				ctx.context.adapter,
+				hostId,
+				session.user.id,
+				publicKey || jwksUrl !== undefined ? "replaceKey" : "manage",
+			);
 
 			if (host.status === "revoked") {
 				throw agentError("FORBIDDEN", ERR.HOST_REVOKED);

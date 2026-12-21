@@ -1,6 +1,7 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeUserHost } from "../../authorization";
 import { TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
@@ -11,7 +12,6 @@ import type {
 	HostSession,
 	ResolvedAgentAuthOptions,
 } from "../../types";
-import { checkSharedOrg } from "../_helpers";
 
 /**
  * POST /host/revoke (§6.10).
@@ -63,26 +63,22 @@ export function revokeHost(opts: ResolvedAgentAuthOptions) {
 				throw agentError("UNAUTHORIZED", ERR.UNAUTHORIZED_SESSION);
 			}
 
-			const host = await ctx.context.adapter.findOne<AgentHost>({
-				model: TABLE.host,
-				where: [{ field: "id", value: targetHostId }],
-			});
-
-			if (!host) {
-				throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-			}
-
-			if (userSession && !hostSession) {
-				if (host.userId !== userSession.user.id && host.userId !== null) {
-					const sameOrg = await checkSharedOrg(
-						ctx.context.adapter,
-						userSession.user.id,
-						host.userId,
-					);
-					if (!sameOrg) {
-						throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-					}
+			let host: AgentHost | null;
+			if (hostSession) {
+				host = await ctx.context.adapter.findOne<AgentHost>({
+					model: TABLE.host,
+					where: [{ field: "id", value: targetHostId }],
+				});
+				if (!host) {
+					throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
 				}
+			} else {
+				host = await authorizeUserHost(
+					ctx.context.adapter,
+					targetHostId,
+					userSession!.user.id,
+					"manage",
+				);
 			}
 
 			if (host.status === "revoked") {

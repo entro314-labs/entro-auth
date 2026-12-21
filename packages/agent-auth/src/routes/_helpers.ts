@@ -180,40 +180,6 @@ export async function findHostByKey(
 		: null;
 }
 
-const MEMBER_TABLE = "member";
-
-export async function checkSharedOrg(
-	adapter: AdapterFindMany,
-	userA: string,
-	userB: string,
-): Promise<boolean> {
-	try {
-		const membershipsA = await adapter.findMany<{
-			organizationId: string;
-		}>({
-			model: MEMBER_TABLE,
-			where: [{ field: "userId", value: userA }],
-		});
-		if (membershipsA.length === 0) return false;
-
-		for (const m of membershipsA) {
-			const membershipsB = await adapter.findMany<{
-				organizationId: string;
-			}>({
-				model: MEMBER_TABLE,
-				where: [
-					{ field: "userId", value: userB },
-					{ field: "organizationId", value: m.organizationId },
-				],
-			});
-			if (membershipsB.length > 0) return true;
-		}
-		return false;
-	} catch {
-		return false;
-	}
-}
-
 export async function createGrantRows(
 	adapter: AdapterCreate & AdapterDelete & AdapterFindMany,
 	agentId: string,

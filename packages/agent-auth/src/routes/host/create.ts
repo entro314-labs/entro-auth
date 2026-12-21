@@ -92,23 +92,17 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 					: null;
 
 			if (publicKey) {
+				// A key another host holds is never linked here, owned or not: an
+				// unowned host becomes the user's only through an approval.
 				const existing = await findHostByKey(ctx.context.adapter, publicKey);
+				if (existing && existing.userId !== session.user.id) {
+					throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
+				}
 				if (existing && existing.status === "revoked") {
 					throw agentError("FORBIDDEN", ERR.HOST_REVOKED);
 				}
 
 				if (existing) {
-					if (existing.userId && existing.userId !== session.user.id) {
-						throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
-					}
-					if (!existing.userId) {
-						await opts.onHostClaimed?.({
-							ctx,
-							hostId: existing.id,
-							userId: session.user.id,
-							previousUserId: null,
-						});
-					}
 					const reactivateUpdate: Record<string, unknown> = {
 						defaultCapabilities: defaultCapabilityIds,
 						publicKey: JSON.stringify(publicKey),

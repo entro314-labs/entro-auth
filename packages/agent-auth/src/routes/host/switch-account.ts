@@ -1,16 +1,16 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeUserHost } from "../../authorization";
 import { TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type {
 	Agent,
 	AgentCapabilityGrant,
-	AgentHost,
 	ResolvedAgentAuthOptions,
 } from "../../types";
-import { checkSharedOrg, claimAutonomousAgents } from "../_helpers";
+import { claimAutonomousAgents } from "../_helpers";
 
 /**
  * POST /host/switch-account (§2.9).
@@ -41,29 +41,17 @@ export function switchHostAccount(opts: ResolvedAgentAuthOptions) {
 			const session = ctx.context.session;
 			const { host_id: hostId } = ctx.body;
 
-			const host = await ctx.context.adapter.findOne<AgentHost>({
-				model: TABLE.host,
-				where: [{ field: "id", value: hostId }],
-			});
-
-			if (!host) {
-				throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-			}
+			// The current owner, or an owner or admin of an organization the
+			// owner belongs to. An unowned host is linked only by approval.
+			const host = await authorizeUserHost(
+				ctx.context.adapter,
+				hostId,
+				session.user.id,
+				"manage",
+			);
 
 			if (host.status === "revoked") {
 				throw agentError("FORBIDDEN", ERR.HOST_REVOKED);
-			}
-
-			// Must be the current owner or in the same org
-			if (host.userId && host.userId !== session.user.id) {
-				const sameOrg = await checkSharedOrg(
-					ctx.context.adapter,
-					session.user.id,
-					host.userId,
-				);
-				if (!sameOrg) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
 			}
 
 			const previousUserId = host.userId;

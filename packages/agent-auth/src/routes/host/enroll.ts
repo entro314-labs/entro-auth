@@ -3,11 +3,10 @@ import * as z from "zod";
 import { TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
-import type { Agent, AgentHost, ResolvedAgentAuthOptions } from "../../types";
+import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { hashToken } from "../../utils/approval";
 import { parseCapabilityIds } from "../../utils/capabilities";
 import {
-	claimAutonomousAgents,
 	findHostByKey,
 	hostKeyThumbprint,
 	validatePublicKey,
@@ -78,78 +77,11 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 					? new Date(now.getTime() + opts.agentSessionTTL * 1000)
 					: null;
 
+			// A key another host holds is never linked here, owned or not: an
+			// unowned host becomes a user's only through an approval.
 			const existing = await findHostByKey(ctx.context.adapter, publicKey);
 			if (existing && existing.id !== host.id) {
-				if (existing.status === "revoked") {
-					throw agentError("FORBIDDEN", ERR.HOST_REVOKED);
-				}
-				if (existing.userId && existing.userId !== host.userId) {
-					throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
-				}
-				if (!existing.userId && host.userId) {
-					await claimAutonomousAgents(ctx.context.adapter, opts, ctx, {
-						hostId: existing.id,
-						userId: host.userId,
-					});
-					await opts.onHostClaimed?.({
-						ctx,
-						hostId: existing.id,
-						userId: host.userId,
-						previousUserId: null,
-					});
-				}
-
-				await ctx.context.adapter.update({
-					model: TABLE.host,
-					where: [{ field: "id", value: existing.id }],
-					update: {
-						name: name ?? host.name ?? existing.name,
-						userId: existing.userId ?? host.userId,
-						publicKey: JSON.stringify(publicKey),
-						kid,
-						status: "active",
-						activatedAt: now,
-						expiresAt,
-						enrollmentTokenHash: null,
-						enrollmentTokenExpiresAt: null,
-						updatedAt: now,
-					},
-				});
-
-				if (!existing.userId && host.userId) {
-					const hostAgents = await ctx.context.adapter.findMany<Agent>({
-						model: TABLE.agent,
-						where: [{ field: "hostId", value: existing.id }],
-					});
-					for (const agent of hostAgents) {
-						if (agent.status === "claimed") continue;
-						await ctx.context.adapter.update({
-							model: TABLE.agent,
-							where: [{ field: "id", value: agent.id }],
-							update: { userId: host.userId, updatedAt: now },
-						});
-					}
-				}
-
-				await ctx.context.adapter.update({
-					model: TABLE.host,
-					where: [{ field: "id", value: host.id }],
-					update: {
-						status: "rejected",
-						enrollmentTokenHash: null,
-						enrollmentTokenExpiresAt: null,
-						updatedAt: now,
-					},
-				});
-
-				return ctx.json({
-					hostId: existing.id,
-					name: name ?? host.name ?? existing.name,
-					default_capabilities: parseCapabilityIds(
-						existing.defaultCapabilities,
-					),
-					status: "active",
-				});
+				throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
 			}
 
 			const update: Record<string, unknown> = {
