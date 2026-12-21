@@ -233,9 +233,28 @@ A key with an algorithm outside the list is refused with `unsupported_algorithm`
 
 A host is identified by its key: the JWK thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) that the server computes from the key that verified the host JWT. A `kid` that the client puts in the key is not used to find a host. When a host registers itself (`allowDynamicHostRegistration`), its JWT's `iss` must be that thumbprint, which is what `@entro-auth/agent` sends. A known host may also use its server-assigned ID as `iss`.
 
-A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it. The middleware accepts each host JWT once (its `jti`), as it does agent JWTs, so a client signs a new one per request.
+A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it.
 
-A host that registers itself must carry its key in the JWT (`host_public_key`). It may also name a `host_jwks_url`, which the server stores and uses for that host's later requests. The server never fetches a JWKS on the word of a JWT it has not verified.
+A host that registers itself must carry its key in the JWT (`host_public_key`). It may also name a `host_jwks_url`; the server keeps it only if that URL serves the key that verified the JWT, and never fetches a JWKS on the word of a JWT it has not verified.
+
+### What a JWT is bound to
+
+Every agent JWT, host JWT and host key proof names this server in `aud`: the base URL the framework resolved (the `baseURL` option or `ENTRO_AUTH_URL`, or a host that `baseURL.allowedHosts` allows), its origin, or for an agent JWT the execute endpoint or a capability's `location`. The request's `Host` and `X-Forwarded-*` headers are never used, and the plugin refuses to start without a configured base URL.
+
+A JWT can also name the endpoint it is for: `htu` (the base URL plus the endpoint's path, without query) and `htm` (the HTTP method). A JWT that names another endpoint is refused. `@entro-auth/agent` from this release sends both on every host JWT.
+
+| Request                                        | What the JWT must carry                                                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any host or agent JWT                          | `aud`, `iat`, `exp` (at most `jwtMaxAge` old), `jti`; `htu`/`htm` checked when present                                                                                        |
+| `/host/rotate-key`                             | a host JWT signed by the current key with `htu`, `htm` and `new_key_thumbprint` (the new key's JWK thumbprint), plus a proof of the new key whose `nonce` is that JWT's `jti` |
+| `/agent/rotate-key`                            | a host JWT with `htu`, `htm` and `new_key_thumbprint` (the agent's new key)                                                                                                   |
+| `/host/create`, `/host/update`, `/host/enroll` | a host key proof (below)                                                                                                                                                      |
+
+A JWT from `@entro-auth/agent` 2.2.0 and earlier carries no `htu`. The server still accepts it where `htu` is optional; key rotation and the proof routes already refuse those clients. A later release will require `htu` on every request.
+
+### Replay protection
+
+Each `jti` is accepted once per signer: a host JWT used on `/agent/register` cannot be used again on any other route. The check and the record are one step. The record is kept in process memory by default (`jtiCacheStorage: "memory"`), so on serverless functions, Workers or several instances a JWT could be accepted once per instance. Configure `secondaryStorage` on Entro Auth and set `jtiCacheStorage: "secondary-storage"` there; the plugin then records each `jti` with the storage's atomic counter, shared by every instance. `jwksCacheStorage` does the same for fetched key sets and the once-a-minute fetch limit.
 
 ### Registering a host key: proof of possession
 
@@ -243,20 +262,23 @@ A key is stored for a host only when the caller proves it holds the key. Without
 
 * `typ: "host-key-proof+jwt"` in its header (no other endpoint accepts it, and it accepts no host JWT)
 * `host_public_key`: the key
-* `iss`: the key's JWK thumbprint, `aud`: your server's base URL
+* `iss`: the key's JWK thumbprint, `aud`: this server's base URL (as above)
+* `htu` and `htm`: the endpoint it is sent to, so a proof for `/host/enroll` does not work on `/host/create`
 * `iat` and `exp` at most 60 seconds apart, and a `jti` (each proof is accepted once)
-* `nonce`: what the request binds it to — the signed-in user's id on `/host/create` and `/host/update`, the enrollment token on `/host/enroll`, and the current key's JWK thumbprint on `/host/rotate-key`
+* `nonce`: what the request binds it to — the signed-in user's id on `/host/create` and `/host/update`, the enrollment token on `/host/enroll`, and the `jti` of the host JWT that authorizes `/host/rotate-key`
 
-`@entro-auth/agent` sends the proof with `enrollHost` and `rotateHostKey`, and `signHostKeyProof` signs one. For a dashboard that registers a device's host, show the signed-in user's id, run the CLI on the device, and paste what it prints into the form that calls `/host/create` with `{ proof }`:
+`@entro-auth/agent` sends the proof with `enrollHost` and `rotateHostKey`, and `signHostKeyProof` signs one. Prefer letting a device register itself and approving its request with the code it shows (device authorization): nothing is pasted. If your dashboard registers a device's host instead, show the signed-in user's id, run the CLI on the device, and paste what it prints into the form that calls `/host/create` with `{ proof }`:
 
 ```bash
 npx @entro-auth/agent-cli host-key-proof --provider https://example.com --user-id <user id>
 ```
 
-A key that another host already holds is refused with `409 host_already_linked`, on every one of these endpoints. A key sent without a proof gets `400 host_key_proof_required`.
+The CLI says which server and which user the proof is for before it prints it. Anyone it is pasted to can use it on that server for that user within 60 seconds, so paste it only into that provider's own dashboard, signed in to your own account.
+
+A key that another host already holds is refused with `409 host_already_linked`, on every one of these endpoints. A key sent without a proof gets `400 host_key_proof_required`. Setting a JWKS URL on `/host/create` or `/host/update` takes a proof signed by a key that URL serves.
 
 <Callout type="warn">
-  `@entro-auth/agent` 2.2.0 and earlier send no proof, so their `enrollHost` and `rotateHostKey` fail against a server that requires it. Upgrade the SDK with the server. If old clients must keep working for a while, set `requireHostKeyProof: false`: a bare `public_key` is then accepted, but only for a key that no host holds yet. In that mode someone who learns a host's public key before the host first registers can still register it first, and own that host when it registers itself, so turn the option off again once your clients are upgraded.
+  `@entro-auth/agent` 2.2.0 and earlier send no proof, so their `enrollHost` and `rotateHostKey` fail against a server that requires it. Upgrade the SDK with the server. If old clients must keep working for a while, set `requireHostKeyProof: false`: a bare `public_key` is then accepted on `/host/create` and `/host/enroll`, but only for a key that no host holds yet. In that mode someone who learns a host's public key before the host first registers can still register it first, and own that host when it registers itself, so turn the option off again once your clients are upgraded. Replacing a key (`/host/update`, `/host/rotate-key`) and setting a JWKS URL always need a proof, whatever the option says.
 </Callout>
 
 The host table's `kid` column holds the key's thumbprint and is unique on databases created with this version, so two hosts cannot hold one key. `migrate` does not add that constraint to an existing table. On an existing deployment the plugin refuses a new duplicate, but rows written by earlier versions keep the `kid` the client sent. To add the constraint yourself, find duplicates with `SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`, resolve them, then create a unique index on `kid` (on SQL Server, a filtered index `WHERE kid IS NOT NULL`).
@@ -514,7 +536,7 @@ The JWT **`aud`** must match what the server expects for the URL being called:
 
 **Multiple capabilities in the JWT** — Per-capability **`location`** values are not accepted as **`aud`**; use the issuer, base path, or default execute endpoint instead.
 
-Behind a reverse proxy, set **`trustProxy`** if you need **`Host`** / **`X-Forwarded-Proto`** to line up with **`aud`** validation.
+**`aud`** is compared with the base URL Entro Auth resolved, never with the request's **`Host`** or **`X-Forwarded-*`** headers. Behind a reverse proxy, configure `baseURL` (or `baseURL.allowedHosts`) to the public URL.
 
 ### Filter visible capabilities
 
@@ -553,14 +575,7 @@ Every endpoint that acts on a host or an agent named by id applies one ownership
 * A host belongs to its `userId`. A host with no user yet (one that registered itself) is **unowned**.
 * An agent belongs to its `userId`, or, when that is empty, to its host's user. An agent whose host is unowned is unowned too.
 
-| Signed-in user acting on a host                                             | Rename, default capabilities | Replace key or JWKS URL          | Revoke   | Switch account |
-| --------------------------------------------------------------------------- | ---------------------------- | -------------------------------- | -------- | -------------- |
-| Their own host                                                              | yes                          | yes, with a proof of the new key | yes      | yes            |
-| A colleague's host, as `owner` or `admin` of an organization both belong to | yes                          | no (403)                         | yes      | yes            |
-| A colleague's host, as a plain member                                       | no (404)                     | no (404)                         | no (404) | no (404)       |
-| Anyone else's host, or an unowned host                                      | no (404)                     | no (404)                         | no (404) | no (404)       |
-
-Reading a host and acting on an agent by id (get, update, grant capabilities) is for the owner only. A host signing its own JWT acts on itself and its own agents only, and can still revoke itself.
+A signed-in user manages only hosts and agents they own: reading, updating (a new key or JWKS URL with a proof) and revoking a host, and reading, updating, revoking and granting capabilities to an agent. Anything else, including a host or agent nobody owns and one owned by a member of the same organization, is answered `404`, the same as for one that does not exist. Hosts are not scoped to an organization, so organization roles give no rights over another member's host. A host signing its own JWT acts on itself and its own agents only, and can still revoke itself.
 
 An unowned host or agent becomes owned only through an approval that proves the request reached the user: the `user_code` the host shows (device authorization), or a CIBA request addressed to them. `/host/create` and `/host/enroll` never link a host that already exists.
 
@@ -697,10 +712,16 @@ export const agentAuthOptionsType = {
     type: "string[]",
     required: false,
   },
-  trustProxy: {
+  jtiCacheStorage: {
     description:
-      "Trust `X-Forwarded-Proto` when validating JWT `aud` against request host (use behind a reverse proxy). Defaults to `false`.",
-    type: "boolean",
+      'Where each JWT `jti` is recorded so it is accepted once: `"memory"` (per process, the default) or `"secondary-storage"` (shared by every instance; needs Entro Auth\'s `secondaryStorage`). Use `"secondary-storage"` on serverless, Workers or several instances.',
+    type: '"memory" | "secondary-storage"',
+    required: false,
+  },
+  jwksCacheStorage: {
+    description:
+      'Where fetched JWKS key sets, and the once-a-minute fetch limit, are kept: `"memory"` (the default) or `"secondary-storage"`.',
+    type: '"memory" | "secondary-storage"',
     required: false,
   },
 }
