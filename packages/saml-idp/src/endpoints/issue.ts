@@ -5,6 +5,7 @@ import { warnUserWritableFields } from "../attributes";
 import { ERROR_STATUS, SAML_IDP_ERROR_CODES } from "../errors";
 import type { SamlIdpErrorCode } from "../errors";
 import { emit } from "../events";
+import { identifierSecret } from "../identifier-secret";
 import { nameIdFieldProblem } from "../nameid";
 import {
 	hasOrganizationPlugin,
@@ -369,14 +370,14 @@ async function eligiblePrincipal(
 /**
  * NameID per format when the host supplies no `nameId` function (review finding #11):
  * persistent → opaque, stable, per-SP, never re-assigned (HMAC of user id, keyed with the
- * Entro Auth secret); transient → one-time random; otherwise the (verified) email.
+ * identifier secret, which outlives a rotation of Entro Auth's own); transient → one-time random; otherwise the (verified) email.
  *
  * A tenant SP's persistent NameID also covers the tenant (D-052): one SP (AWS) registered in two
  * tenants would otherwise get the same value for a member of both organizations, letting the two
  * link the person across them. The root IdP's derivation is unchanged, so existing values stay.
  */
 function defaultNameId(
-	ctx: GenericEndpointContext,
+	secret: string,
 	sp: ResolvedServiceProvider,
 	user: SamlIdpUser,
 ): string {
@@ -385,7 +386,7 @@ function defaultNameId(
 			sp.tenantId === undefined
 				? `saml-idp:persistent\u0000${sp.entityId}\u0000${user.id}`
 				: `saml-idp:persistent\u0000${sp.tenantId}\u0000${sp.entityId}\u0000${user.id}`;
-		const mac = createHmac("sha256", ctx.context.secret).update(input).digest();
+		const mac = createHmac("sha256", secret).update(input).digest();
 		return base64url(new Uint8Array(mac));
 	}
 	if (sp.nameIdFormat === NAMEID_FORMAT.transient) return newSamlId();
@@ -696,7 +697,13 @@ export async function issueResponse(
 	let nameId: unknown;
 	let attributes: ReturnType<ResolvedServiceProvider["attributes"]>;
 	try {
-		nameId = sp.nameId ? sp.nameId(user) : defaultNameId(ctx, sp, user);
+		nameId = sp.nameId
+			? sp.nameId(user)
+			: defaultNameId(
+					identifierSecret(ctx, state.options.identifierSecret),
+					sp,
+					user,
+				);
 		attributes = sp.attributes(user, { organizations, organization }, (field) =>
 			warnMissingField(ctx, sp, field),
 		);
@@ -751,7 +758,7 @@ export async function issueResponse(
 	}
 
 	const sessionIndex = sessionIndexOf(
-		ctx.context.secret,
+		identifierSecret(ctx, state.options.identifierSecret),
 		session.session.id,
 		sp.id,
 	);
@@ -765,6 +772,7 @@ export async function issueResponse(
 			nameId,
 			nameIdFormat: sp.nameIdFormat,
 			attributes,
+			attributeNameFormat: sp.attributeNameFormat,
 			authnInstant: new Date(session.session.createdAt),
 			sessionIndex,
 			sessionNotOnOrAfter: sessionEnd(

@@ -209,6 +209,7 @@ const serviceProviderShape = z.object({
 	allowedRelayStates: z.array(z.string().min(1)).optional(),
 	authorize: fn<ResolvedServiceProvider["authorize"]>().optional(),
 	sign: z.enum(["both", "response", "assertion"]).optional(),
+	attributeNameFormat: z.enum(["basic", "uri", "unspecified"]).optional(),
 	organization: z
 		.object({
 			slug: z.string().min(1).max(256).optional(),
@@ -368,6 +369,7 @@ const optionsSchema = z
 				message: "must be an absolute http(s) URL without query or fragment",
 			})
 			.optional(),
+		identifierSecret: z.string().min(32).optional(),
 		loginPage: z
 			.string()
 			// Browsers treat "\" like "/" in URLs ("/\\evil.example" → "//evil.example"), so reject it
@@ -1066,6 +1068,7 @@ function resolveServiceProvider(
 			d.authorize ??
 			(() => true),
 		sign: sp.sign ?? d.sign,
+		attributeNameFormat: sp.attributeNameFormat ?? "basic",
 		sessionNotOnOrAfter: sp.sessionNotOnOrAfter ?? d.sessionNotOnOrAfter,
 		...(encryption ? { encryption } : {}),
 		tenantId: sp.tenant,
@@ -1264,6 +1267,7 @@ export function resolveOptions(input: SamlIdpOptions): ResolvedSamlIdpOptions {
 		entityId: o.entityId,
 		baseURL: o.baseURL === undefined ? undefined : trimSlashes(o.baseURL),
 		loginPage: o.loginPage,
+		identifierSecret: o.identifierSecret,
 		signing,
 		assertionLifetimeSeconds: lifetime,
 		clockSkewSeconds: o.clockSkewSeconds ?? 60,

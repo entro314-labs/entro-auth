@@ -9,6 +9,7 @@ import * as z from "zod";
 //    through the browser, one hop at a time (state in a single-use verification value named by
 //    the RelayState); finally the originator gets a LogoutResponse (or the browser returnTo).
 import { emit } from "../events";
+import { identifierSecret } from "../identifier-secret";
 import { idpBaseURL } from "../saml/idp";
 import {
 	buildLogoutRequest,
@@ -192,6 +193,7 @@ async function endSession(
  */
 async function sessionByIndex(
 	ctx: GenericEndpointContext,
+	secret: string,
 	sp: ResolvedServiceProvider,
 	sessionIndexes: string[],
 ): Promise<{ id: string; token: string; userId: string } | null> {
@@ -210,7 +212,7 @@ async function sessionByIndex(
 		const found = sessions.find(
 			(s) =>
 				new Date(s.expiresAt).getTime() > now &&
-				sessionIndexOf(ctx.context.secret, s.id, sp.id) === index,
+				sessionIndexOf(secret, s.id, sp.id) === index,
 		);
 		if (found) return found;
 	}
@@ -358,7 +360,7 @@ async function handleLogoutRequest(
 	if (session) {
 		// The value issued to THIS SP (the Issuer) for this session; no other SP knows it.
 		const expectedIndex = sessionIndexOf(
-			ctx.context.secret,
+			identifierSecret(ctx, state.options.identifierSecret),
 			session.session.id,
 			sp.id,
 		);
@@ -382,7 +384,12 @@ async function handleLogoutRequest(
 	}
 	let found: Awaited<ReturnType<typeof sessionByIndex>>;
 	try {
-		found = await sessionByIndex(ctx, sp, req.sessionIndexes);
+		found = await sessionByIndex(
+			ctx,
+			identifierSecret(ctx, state.options.identifierSecret),
+			sp,
+			req.sessionIndexes,
+		);
 	} catch (e) {
 		ctx.context.logger.error(
 			"[saml-idp] logout: could not look up the session by its SessionIndex",

@@ -166,6 +166,14 @@ export const samlIdp = (options: SamlIdpOptions) => {
 		version: PACKAGE_VERSION,
 		init(ctx) {
 			for (const w of resolved.warnings) ctx.logger.warn(`[saml-idp] ${w}`);
+			if (
+				resolved.identifierSecret === undefined &&
+				typeof (ctx as unknown as { secretConfig: unknown }).secretConfig !==
+					"string"
+			)
+				ctx.logger.warn(
+					"[saml-idp] persistent NameIDs and SessionIndex values are derived from the oldest of Entro Auth's secrets (the legacy `secret`, else the lowest version in `secrets`). Removing that secret changes them for every user at every service provider. Set samlIdp({ identifierSecret }) to keep them.",
+				);
 			for (const sp of resolved.serviceProviders) {
 				warnClaimableOrganizations(ctx.logger, ctx.options.plugins as any, sp);
 				warnUserWritableFields(ctx.logger, ctx.options.user as any, sp);

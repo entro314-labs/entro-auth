@@ -50,12 +50,12 @@ Relaxing the policy is possible, but think about what the service provider does 
 
 The NameID is the service provider's main identifier for the user. Each service provider sets `nameIdFormat`:
 
-| `nameIdFormat`             | URN                                                      | NameID value                                                                                                                                                                                                                 |
-| -------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"emailAddress"` (default) | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | The user's email.                                                                                                                                                                                                            |
-| `"persistent"`             | `urn:oasis:names:tc:SAML:2.0:nameid-format:persistent`   | An opaque, stable identifier: an HMAC of the user ID and the service provider's entity ID, keyed with Entro Auth's secret. The same user gets the same value at one service provider and different values at different ones. |
-| `"transient"`              | `urn:oasis:names:tc:SAML:2.0:nameid-format:transient`    | A new random value for every assertion.                                                                                                                                                                                      |
-| `"unspecified"`            | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified`  | The user's email.                                                                                                                                                                                                            |
+| `nameIdFormat`             | URN                                                      | NameID value                                                                                                                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"emailAddress"` (default) | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | The user's email.                                                                                                                                                                                                                                        |
+| `"persistent"`             | `urn:oasis:names:tc:SAML:2.0:nameid-format:persistent`   | An opaque, stable identifier: an HMAC of the user ID and the service provider's entity ID, keyed with the [identifier secret](#the-identifier-secret). The same user gets the same value at one service provider and different values at different ones. |
+| `"transient"`              | `urn:oasis:names:tc:SAML:2.0:nameid-format:transient`    | A new random value for every assertion.                                                                                                                                                                                                                  |
+| `"unspecified"`            | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified`  | The user's email.                                                                                                                                                                                                                                        |
 
 You can give the short name or the full URN. `NAMEID_FORMAT` exports the URNs. Another URN is kept as it is. A value that is neither a short name nor a URN logs a warning, because a service provider that asks for a format is then refused.
 
@@ -72,8 +72,28 @@ The request can constrain the NameID:
 * A `Subject` that names someone other than the signed-in user gets `Responder` / `UnknownPrincipal`.
 
 <Callout type="warn">
-  Changing a service provider's `nameIdFormat` changes every user's identifier at that service provider, and so does rotating Entro Auth's secret for persistent NameIDs. Treat either as a migration.
+  Changing a service provider's `nameIdFormat` changes every user's identifier at that service provider, and so does changing the identifier secret for persistent NameIDs. Treat either as a migration.
 </Callout>
+
+### The identifier secret
+
+Persistent NameIDs, and the `SessionIndex` values Single Logout matches on, are derived from one secret. A service provider knows each user by their persistent NameID, so that secret has to stay the same for as long as the accounts should.
+
+By default it is the oldest of Entro Auth's secrets:
+
+* With `secret` alone, that secret.
+* With [`secrets`](/docs/reference/options#secrets), the legacy `secret` when you keep one beside the list, else the entry with the lowest version.
+
+So rotating in a new secret changes no identifier, and removing the oldest one changes all of them. To make the identifiers independent of both, set `identifierSecret`, at least 32 characters, and keep it:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  identifierSecret: process.env.SAML_IDP_IDENTIFIER_SECRET,
+});
+```
+
+When `secrets` is set and `identifierSecret` is not, the plugin logs a warning at startup.
 
 ## Attributes
 
@@ -127,7 +147,7 @@ The function is synchronous and returns strings or arrays of strings. If it thro
 
 ### How attributes are sent
 
-Each attribute is sent with `NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"` and one `AttributeValue` per value, escaped for XML. Characters XML 1.0 cannot carry are removed from values, and line endings become LF, so every service provider reads the same text that was signed.
+Each attribute is sent with `NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"` and one `AttributeValue` per value, escaped for XML. For a service provider that wants its attribute names declared as URIs, such as `urn:oid:` names, set `attributeNameFormat: "uri"` on it; `"unspecified"` is the third choice. Characters XML 1.0 cannot carry are removed from values, and line endings become LF, so every service provider reads the same text that was signed.
 
 ## Organizations
 

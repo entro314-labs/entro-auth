@@ -344,6 +344,12 @@ export interface ServiceProviderConfig {
 	/** Override the global `signing.sign` for this SP. */
 	sign?: SignedParts | undefined;
 	/**
+	 * The `NameFormat` this SP's attributes are declared with. Default `"basic"`. Use `"uri"` for
+	 * an SP that wants attribute names that are URIs (such as `urn:oid:` names) declared as such,
+	 * and `"unspecified"` for one that rejects the other two.
+	 */
+	attributeNameFormat?: AttributeNameFormat | undefined;
+	/**
 	 * Encrypt the assertion to this SP (`<saml:EncryptedAssertion>`, XML Encryption 1.1).
 	 * The assertion is signed first, then encrypted, then the Response is signed
 	 * ("sign-then-encrypt"), as `sign` says. Omit to send plaintext assertions.
@@ -515,6 +521,9 @@ export interface NameIdSource {
 /** Sign the whole `<Response>`, only the `<Assertion>` inside it, or both (the default). */
 export type SignedParts = "both" | "response" | "assertion";
 
+/** The `NameFormat` an SP's attributes are declared with (Core §2.7.3.1). */
+export type AttributeNameFormat = "basic" | "uri" | "unspecified";
+
 /**
  * Signatures on an SP's AuthnRequests and LogoutRequests:
  * - `"require"`: every request must be signed by one of the SP's certificates.
@@ -538,6 +547,15 @@ export interface SamlIdpOptions {
 	baseURL?: string | undefined;
 	/** Where unauthenticated users are sent. Path on this origin, or an absolute URL. */
 	loginPage: string;
+	/**
+	 * The secret persistent NameIDs and SessionIndex values are derived from. A service provider
+	 * knows each user by their persistent NameID, so a changed value is a different user there.
+	 * Default: the oldest of Entro Auth's secrets (`secret`; with `secrets`, the legacy `secret`
+	 * when one is set, else the lowest version), so rotating in a new secret changes nothing and
+	 * removing the oldest one does. Set this to keep the identifiers whatever happens to those.
+	 * At least 32 characters.
+	 */
+	identifierSecret?: string | undefined;
 	/** The IdP's signing key: given as PEM, or `{ managed: true }` for one the plugin generates, stores and rotates (D-080). */
 	signing: SigningConfig | ManagedSigningConfig;
 	/** Assertion validity window. Default 300 s. */
@@ -826,6 +844,7 @@ export interface ResolvedServiceProvider {
 	) => AuthorizeResult | Promise<AuthorizeResult>;
 	/** Effective signing for this SP (per-SP override, else the global setting). */
 	sign: SignedParts;
+	attributeNameFormat: AttributeNameFormat;
 	/** Present when assertions to this SP are encrypted; the certificate is parsed at startup. */
 	encryption?: import("./saml/encrypt").AssertionEncryption | undefined;
 	/** Effective `sessionNotOnOrAfter` (per-SP override, else the global setting). */
@@ -840,6 +859,7 @@ export interface ResolvedSamlIdpOptions {
 	entityId: string;
 	baseURL: string | undefined;
 	loginPage: string;
+	identifierSecret: string | undefined;
 	signing: ResolvedSigningOptions;
 	assertionLifetimeSeconds: number;
 	clockSkewSeconds: number;

@@ -29,7 +29,13 @@ Open:
 - `SAML_IDP_ERROR_CODES` are exported from both entry points but are not in the i18n packs.
 - The docs pages (`docs/content/docs/plugins/saml-idp/`) are in English only and were checked by the docs validators and the formatter, not by a site build. The provider guides' console paths, field labels and "verified" lines come from the source's guides and were not re-run here. Three JSDoc comments in `src/types.ts` are behind the code (`tenants`, `registry.canManage`, `events`); the pages follow the code.
 - `backfillMongoServiceProviderKeys` is exported though this tree ships no MongoDB adapter.
-- Inherited defaults to decide (spec section 4.5): `verify-if-signed` for a service provider with certificates, identifiers derived from the auth secret, the sweep of the core `verification` table, attribute `NameFormat` fixed to `basic`.
+- Four inherited behaviors were looked at on 2026-12-21. Two were changed:
+  - Persistent NameIDs and `SessionIndex` values were derived from `ctx.context.secret`, the newest secret, so rotating `secrets` gave every user a new identity at every service provider. They are now derived from `identifierSecret`, or by default from the oldest secret (the legacy `secret`, else the lowest version), with a warning at startup when `secrets` is set and `identifierSecret` is not (`src/identifier-secret.ts`).
+  - The attributes' `NameFormat` was fixed to `basic`. `attributeNameFormat` on a service provider now chooses `basic`, `uri` or `unspecified`.
+
+  Two were left, on purpose:
+  - `verify-if-signed` stays the default for a service provider with certificates. Requiring signatures by default would lock out the many service providers that publish a signing certificate for logout and send unsigned AuthnRequests. A provider whose metadata declares `AuthnRequestsSigned="true"` is already set to `require` by `serviceProviderFromMetadata`, and logout messages already need a signature. Not covered: a provider configured with `metadata.url` alone keeps `verify-if-signed` even when the fetched metadata declares that it signs; the cache (`saml/sp-metadata-refresh.ts`) keeps certificates only.
+  - The cleanup still deletes every expired row of the core `verification` table. Expired values are treated as absent by every flow, so nothing is lost, and limiting the delete to this plugin's identifiers cannot work when `verification.storeIdentifier` hashes them.
 - Assertion-for-token exchange overlaps the OAuth provider's ID-JAG grant: decide whether it stays.
 - Outbound provisioning to the service providers (the same author's `better-auth-scim-provisioning`, MIT) is the next package.
 

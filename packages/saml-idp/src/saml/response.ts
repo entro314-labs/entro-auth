@@ -1,6 +1,7 @@
 import type { KeyObject } from "node:crypto";
 import { SignedXml } from "xml-crypto";
 import type {
+	AttributeNameFormat,
 	DigestAlgorithm,
 	ResolvedSamlIdpOptions,
 	SamlAttributeValue,
@@ -87,6 +88,8 @@ export interface BuildResponseInput {
 	nameId: string;
 	nameIdFormat: string;
 	attributes: Record<string, SamlAttributeValue>;
+	/** The attributes' `NameFormat`; default `"basic"`. */
+	attributeNameFormat?: AttributeNameFormat | undefined;
 	authnInstant: Date;
 	sessionIndex: string;
 	/** The class this session achieved (step-up, D-047); default `options.authnContextClassRef`. */
@@ -98,6 +101,7 @@ export interface BuildResponseInput {
 
 function attributeStatement(
 	attributes: Record<string, SamlAttributeValue>,
+	nameFormat: AttributeNameFormat = "basic",
 ): string {
 	const entries = Object.entries(attributes).filter(
 		([, v]) => v !== undefined && v !== null,
@@ -114,7 +118,7 @@ function attributeStatement(
 						`<saml:AttributeValue>${escapeXml(String(v))}</saml:AttributeValue>`,
 				)
 				.join("");
-			return `<saml:Attribute Name="${escapeXml(name)}" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic">${values}</saml:Attribute>`;
+			return `<saml:Attribute Name="${escapeXml(name)}" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:${nameFormat}">${values}</saml:Attribute>`;
 		})
 		.join("");
 	return `<saml:AttributeStatement>${attrs}</saml:AttributeStatement>`;
@@ -160,7 +164,7 @@ export function buildResponseXml(
 		`<saml:AuthnStatement AuthnInstant="${instant(input.authnInstant)}" SessionIndex="${e(input.sessionIndex)}"${input.sessionNotOnOrAfter ? ` SessionNotOnOrAfter="${instant(input.sessionNotOnOrAfter)}"` : ""}>` +
 		`<saml:AuthnContext><saml:AuthnContextClassRef>${e(input.authnContextClassRef ?? options.authnContextClassRef)}</saml:AuthnContextClassRef></saml:AuthnContext>` +
 		`</saml:AuthnStatement>` +
-		attributeStatement(input.attributes) +
+		attributeStatement(input.attributes, input.attributeNameFormat) +
 		`</saml:Assertion>` +
 		`</samlp:Response>`;
 	// As written in the XML (whole seconds), for the exchange record (D-071).
