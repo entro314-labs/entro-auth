@@ -42,12 +42,11 @@ A check that lacks what it needs is skipped.
 | `/email-otp/send-verification-otp` with `type: "sign-in"` | `sign-up` when no user has the address, else `sign-in` | Yes          |
 | `/sign-in/magic-link`                                     | `sign-up` when no user has the address, else `sign-in` | Yes          |
 | `/sign-in/social` with an `idToken`                       | `sign-in`                                              | No           |
-| `/callback/:id` (social sign-in)                          | `sign-in`                                              | No           |
-| `/oauth2/callback/:providerId` (generic OAuth)            | `sign-in`                                              | No           |
+| `/callback/:id` (social and generic OAuth sign-in)        | `sign-in`                                              | No           |
 
 An e-mail code or a magic link is checked when it is asked for, so a blocked request gets no e-mail; the step that uses the code or the link is not checked again. A social sign-in is checked in the callback, where the provider has not yet named the address: the disposable-address and impossible-travel checks do not apply to it, and a refused callback answers with the JSON error, not a redirect to your error page. Every request also sends the client address, the user agent and the country header, when there are any.
 
-Not checked: sign-in with a username or a phone number, passkeys, anonymous sign-in, SSO and SIWE.
+Not checked: sign-in with a username or a phone number, passkeys, anonymous sign-in, Google One Tap, the OAuth proxy's callbacks, SSO and SIWE.
 
 ## Options
 
