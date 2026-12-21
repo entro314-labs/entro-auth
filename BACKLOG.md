@@ -2,6 +2,16 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## SCIM package (taken 2026-12-21)
+
+`packages/scim`, `docs/content/docs/plugins/scim` and `packages/test-utils/src/scim-lifecycle.ts` are upstream's at `3c1bb70cf` (`main`, `@better-auth/scim` 1.7.30; `next` differs only in the changelog), run through `scripts/entro-rename.mjs`. The package had been stripped on 2026-11-24; the script's strip lists no longer name it, so a sync keeps it. It typechecked and its 391 tests passed against this tree with no source change beyond lint fixes.
+
+Open:
+
+- No `SCIM_ERROR_CODES`. The protocol endpoints answer with RFC 7644 error bodies (`scimType`, `detail`), which stay as they are; the management endpoints (`managed-connections.ts`) raise `APIError`s with a message and, in one place, an inline code. They need declared codes and the i18n packs.
+- The docs pages exist in English only.
+- Outbound provisioning (this server creating accounts at other applications) is a separate piece: see `.nope/specs/identity-provider-expansion.md`.
+
 ## Security fixes from upstream (taken 2026-12-15)
 
 Upstream's `main` reverted 160 PRs merged after v1.7.30 on 2026-12-14 (#13387: too broad for a patch release, most marked "Redo"), so these were taken from the reverted commits and from open PR branches, each ported by hand:

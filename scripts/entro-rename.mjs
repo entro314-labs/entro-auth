@@ -61,7 +61,6 @@ const STRIPPED_PATHS = [
 	// Upstream's release-notes tooling, which only those workflows ran.
 	"packages/release-tooling",
 	"packages/stripe",
-	"packages/scim",
 	"packages/electron",
 	"packages/telemetry",
 	"packages/redis-storage",
@@ -81,11 +80,9 @@ const STRIPPED_PATHS = [
 	"packages/cli/test/__snapshots__/schema-prisma-use-plural.prisma",
 	"packages/cli/test/__snapshots__/schema-uuid.prisma",
 	"packages/cli/test/__snapshots__/schema.prisma",
-	"packages/test-utils/src/scim-lifecycle.ts",
 	"docs/content/docs/adapters/prisma.mdx",
 	"docs/content/docs/adapters/mongo.mdx",
 	"docs/content/docs/integrations/electron.mdx",
-	"docs/content/docs/plugins/scim",
 	"docs/content/docs/plugins/stripe.mdx",
 	"docs/content/docs/reference/telemetry.mdx",
 	// Upstream's logo.
@@ -121,12 +118,11 @@ const MOVED_FILES = [
 
 /** Directories whose tsconfig references go with them. */
 const STRIPPED_PROJECTS =
-	/[ \t]*\{\s*"path": "(?:\.\.?\/)+(?:packages\/)?(?:stripe|scim|electron|telemetry|redis-storage|prisma-adapter|mongo-adapter|release-tooling|e2e|demo)\/[^"]*"\s*\},?\n/g;
+	/[ \t]*\{\s*"path": "(?:\.\.?\/)+(?:packages\/)?(?:stripe|electron|telemetry|redis-storage|prisma-adapter|mongo-adapter|release-tooling|e2e|demo)\/[^"]*"\s*\},?\n/g;
 
 /** Workspace package names that disappear with STRIPPED_PATHS. */
 const STRIPPED_PACKAGES = [
 	"@better-auth/stripe",
-	"@better-auth/scim",
 	"@better-auth/electron",
 	"@better-auth/telemetry",
 	"@better-auth/redis-storage",
