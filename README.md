@@ -265,6 +265,7 @@ Each package is on npm under the name shown, and all of them are released togeth
 | [`@entro-auth/cli`](packages/cli) | `init`, `generate`, `migrate`, `check`, `secret`, `upgrade`, `info` and `create-admin` |
 | **Plugins** | |
 | [`@entro-auth/passkey`](packages/passkey) | Passkeys for sign-in or as the second step, ML-DSA where the runtime verifies it |
+| [`@entro-auth/dbsc`](packages/dbsc) | Device Bound Session Credentials: a copied session cookie stops working on another device |
 | [`@entro-auth/api-key`](packages/api-key) | API keys with permissions, rate limits and expiry |
 | [`@entro-auth/i18n`](packages/i18n) | Error messages in the user's language |
 | [`@entro-auth/infra`](packages/infra) | The client of Entro Auth Infrastructure (hosted, in preview): audit events, Sentinel sign-in checks, e-mail and SMS |

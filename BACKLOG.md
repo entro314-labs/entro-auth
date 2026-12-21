@@ -247,8 +247,9 @@ Done 2026-12-03:
 
 Still open:
 
-1. **A short secret refused in production.** A contract change: a changeset, and the owner's call.
-2. **Watch**: composite JOSE signatures reaching an RFC; SAML signing and identity providers; PyJWT and other verifiers.
+1. **Watch**: composite JOSE signatures reaching an RFC; SAML signing and identity providers; PyJWT and other verifiers.
+
+A secret shorter than 32 characters is refused in production since 2026-12-15 (`packages/entro-auth/src/context/create-context.ts`); outside production it logs a warning.
 
 Upstream has nothing on this. Kept in the `passkey`, `jwt` and `oauth-provider` plugins, it stays out of the way of the syncs.
 
