@@ -498,7 +498,9 @@ function membershipChange(ctx: HookEndpointContext) {
  * observed here read their session first, which deletes an expired one).
  * Read only, so the answer's cookies are left as they are.
  */
-async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
+async function requestSession(
+	ctx: GenericEndpointContext | HookEndpointContext,
+): Promise<SessionLike> {
 	if (ctx.context.session) return ctx.context.session;
 	if (!ctx.getSignedCookie) return null;
 	try {
@@ -592,7 +594,17 @@ export function observeAccountEvents(
 		session?: SessionLike,
 	) {
 		await guarded(auth, "an event was not observed", async () => {
-			const circumstances = circumstancesOf(context, auth, session);
+			// A self-service route such as `/sign-up/email` loads no session,
+			// but the request may still carry one: server code passing on a
+			// signed-in administrator's request. That person acted, not the
+			// account the event is about.
+			const acting =
+				session ??
+				context?.context.session ??
+				(context && isSelfService(context.path)
+					? await requestSession(context)
+					: null);
+			const circumstances = circumstancesOf(context, auth, acting);
 			for (const event of events(circumstances)) {
 				if (!wants(event.type)) continue;
 				await emit(auth, { event, circumstances });

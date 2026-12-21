@@ -8,7 +8,13 @@ import { accountEvents } from "../account-events";
 import { admin } from "../admin";
 import { organization } from "../organization";
 import type { AuditLogRow } from ".";
-import { AUDIT_LOG_ERROR_CODES, auditLog, auditLogClient } from ".";
+import {
+	AUDIT_LOG_ERROR_CODES,
+	AUDIT_WRITE_WAIT_MS,
+	auditLog,
+	auditLogClient,
+	storedPayload,
+} from ".";
 
 const PASSWORD = "a-password-for-the-trail";
 const VISITOR = {
@@ -180,7 +186,7 @@ describe("audit log", () => {
 	});
 
 	describe("writing", () => {
-		it("records every event when many are written at once on a slow database", async () => {
+		it("records all 60 events of 30 concurrent sign-ups when each audit insert is delayed 40 ms", async () => {
 			const { auth, context, rows } = await setup();
 			// Each audit write takes a while, as on a busy database.
 			const write = context.adapter.create.bind(context.adapter);
@@ -254,7 +260,7 @@ describe("audit log", () => {
 			expect(refused).toHaveLength(1);
 		});
 
-		it("stores the longest free text whole, emoji included, and reads it back unchanged", async () => {
+		it("stores a ban reason of 600 emoji cut to 512 and a 606-character user agent cut to 512, Unicode intact", async () => {
 			const { auth, client, context, signUp } = await setup();
 			const boss = await signUp("boss@example.com");
 			await context.internalAdapter.updateUser(boss.user.id, { role: "admin" });
@@ -278,7 +284,95 @@ describe("audit log", () => {
 		});
 	});
 
+	describe("waiting for a write", () => {
+		it("stops waiting for a hung insert after the bound, and the row still appears when it completes", async () => {
+			const warnings: string[] = [];
+			const instance = await getTestInstance(
+				{
+					plugins: [auditLog()],
+					logger: {
+						level: "warn",
+						log: (level, message) => {
+							if (level === "warn") warnings.push(message);
+						},
+					},
+				},
+				{ disableTestUser: true },
+			);
+			const context = await instance.auth.$context;
+			await instance.auth.api.signUpEmail({
+				body: { email: "hung@example.com", password: PASSWORD, name: "Hung" },
+			});
+			const write = context.adapter.create.bind(context.adapter);
+			let release = () => {};
+			const released = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			vi.spyOn(context.adapter, "create").mockImplementation(async (query) => {
+				// The table is locked: the insert waits until it is released.
+				if (query.model === "auditLog") await released;
+				return write(query);
+			});
+			const count = () =>
+				context.adapter.count({
+					model: "auditLog",
+					where: [{ field: "type", value: "session.created" }],
+				});
+			const before = await count();
+
+			const started = Date.now();
+			await instance.auth.api.signInEmail({
+				body: { email: "hung@example.com", password: PASSWORD },
+			});
+			const waited = Date.now() - started;
+
+			expect(waited).toBeLessThan(AUDIT_WRITE_WAIT_MS + 500);
+			expect(
+				warnings.some((message) => message.includes("session.created")),
+			).toBe(true);
+			expect(await count()).toBe(before);
+			release();
+			await vi.waitFor(async () => expect(await count()).toBe(before + 1));
+		});
+	});
+
+	describe("a payload too long to store", () => {
+		it("cuts each long value and says so, keeping valid JSON", () => {
+			const stored = storedPayload({
+				fields: "f".repeat(5000),
+				role: "member",
+			});
+
+			const parsed: unknown = JSON.parse(stored);
+			expect(stored.length).toBeLessThanOrEqual(4000);
+			expect(parsed).toEqual({
+				fields: "f".repeat(256),
+				role: "member",
+				truncated: true,
+			});
+		});
+
+		it("keeps only the marker when cutting each value is not enough", () => {
+			const stored = storedPayload(
+				Object.fromEntries(
+					Array.from({ length: 30 }, (_, index) => [
+						`key${index}`,
+						"v".repeat(300),
+					]),
+				),
+			);
+
+			expect(JSON.parse(stored)).toEqual({ truncated: true });
+		});
+	});
+
 	describe("retention", () => {
+		it("refuses a retention that is not a whole number of days, 1 or more", () => {
+			expect(() => auditLog({ retentionDays: 0.5 })).toThrow(/retentionDays/);
+			expect(() => auditLog({ retentionDays: 0 })).toThrow(/retentionDays/);
+			expect(() => auditLog({ retentionDays: 1 })).not.toThrow();
+		});
+
 		it("deletes the entries older than the retention and answers how many", async () => {
 			const { auth, rows, signUp } = await setup({
 				auditLog: { retentionDays: 30 },
@@ -719,6 +813,31 @@ describe("audit log", () => {
 			expect(JSON.stringify(own.data?.entries)).not.toContain("192.0.2.50");
 		});
 
+		it("does not show a new user the address of the administrator whose request server code forwarded", async () => {
+			const { auth, client, context, signUp, signInWithUser } = await setup();
+			const boss = await signUp("boss@example.com");
+			await context.internalAdapter.updateUser(boss.user.id, { role: "admin" });
+			// An "add a user" page: server code passes on the admin's request.
+			const forwarded = new Headers(boss.headers);
+			forwarded.set("x-forwarded-for", "198.51.100.10");
+			forwarded.set("user-agent", "AdminUA");
+			await auth.api.signUpEmail({
+				headers: forwarded,
+				body: { email: "added@example.com", password: PASSWORD, name: "Added" },
+			});
+			const { headers } = await signInWithUser("added@example.com", PASSWORD);
+
+			const own = await client.auditLog.list({
+				query: { type: "user.signed_up" },
+				fetchOptions: { headers },
+			});
+
+			expect(own.data?.entries).toMatchObject([
+				{ actor: "other", actorId: null, ipAddress: null, userAgent: null },
+			]);
+			expect(JSON.stringify(own.data?.entries)).not.toContain("198.51.100.10");
+		});
+
 		it("shows a user the address of their own sign-up", async () => {
 			const { auth, client, signInWithUser } = await setup();
 			await auth.api.signUpEmail({
@@ -853,6 +972,43 @@ describe("audit log", () => {
 				query: { from: new Date(Date.now() + 60_000).toISOString() },
 			});
 			expect(future.entries).toEqual([]);
+		});
+
+		it("lists entries written in one millisecond in the order they were written", async () => {
+			const { auth, context, signUp } = await setup();
+			const boss = await signUp("boss@example.com");
+			await context.internalAdapter.updateUser(boss.user.id, { role: "admin" });
+			const target = await signUp("ordered@example.com");
+			vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+			// All in one millisecond: a ban, then the ban lifted.
+			await auth.api.banUser({
+				headers: boss.headers,
+				body: { userId: target.user.id, banReason: "spam" },
+			});
+			await auth.api.unbanUser({
+				headers: boss.headers,
+				body: { userId: target.user.id },
+			});
+
+			const page = await auth.api.listAuditLog({
+				query: { userId: target.user.id, limit: 200 },
+			});
+			const instant = new Date().toISOString();
+			// Oldest first, the user's own events of that millisecond.
+			const written = page.entries
+				.filter(
+					(entry) =>
+						new Date(entry.occurredAt).toISOString() === instant &&
+						entry.type.startsWith("user."),
+				)
+				.map((entry) => entry.type)
+				.reverse();
+			expect(written).toEqual([
+				"user.banned",
+				"user.updated",
+				"user.unbanned",
+				"user.updated",
+			]);
 		});
 
 		it("pages through entries that share one millisecond, each exactly once", async () => {

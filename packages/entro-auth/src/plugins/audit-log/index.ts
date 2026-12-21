@@ -103,17 +103,48 @@ const LIST_MAX = 200;
  * column (MSSQL) and MySQL's `text`.
  */
 const PAYLOAD_MAX = 4000;
+/** How many characters of each value a payload over `PAYLOAD_MAX` keeps. */
+const PAYLOAD_VALUE_MAX = 256;
 
-const ORDER_KEY = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z~[0-9a-f]{32}$/;
+/**
+ * How long a request waits for its audit row, in milliseconds. An insert of
+ * one row takes milliseconds: on PostgreSQL, 300 concurrent sign-ins took
+ * 136 ms each at the median, each writing its row. A second is several times
+ * that, so a healthy database never reaches it, and it is the most a locked
+ * table or a stuck connection pool can add to a request for each event.
+ * Past it the request goes on and the insert keeps running in the
+ * background; its failure, if it fails, is still logged.
+ *
+ * @internal
+ */
+export const AUDIT_WRITE_WAIT_MS = 1000;
+
+const ORDER_KEY = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z~[0-9a-f]{36}$/;
 
 const MODEL = "auditLog";
 
-function orderKeyAt(at: Date) {
-	const random = Array.from(
-		crypto.getRandomValues(new Uint8Array(16)),
-		(byte) => byte.toString(16).padStart(2, "0"),
-	).join("");
-	return `${at.toISOString()}~${random}`;
+/**
+ * Order keys of one plugin instance: the ISO time, `~`, a counter of the
+ * entries this instance wrote in that same millisecond (4 hex digits), and a
+ * random part. Entries one process writes in one millisecond so keep the
+ * order they were written in; entries from different processes in one
+ * millisecond are ordered by the random part. The counter starts again at
+ * every new millisecond, so it only orders, and tells a reader nothing beyond
+ * how many entries one process wrote in that millisecond.
+ */
+function orderKeys() {
+	let lastTime = "";
+	let count = 0;
+	return (at: Date) => {
+		const time = at.toISOString();
+		count = time === lastTime ? Math.min(count + 1, 0xffff) : 0;
+		lastTime = time;
+		const random = Array.from(
+			crypto.getRandomValues(new Uint8Array(16)),
+			(byte) => byte.toString(16).padStart(2, "0"),
+		).join("");
+		return `${time}~${count.toString(16).padStart(4, "0")}${random}`;
+	};
 }
 
 /** The order key a cursor names, or `null` when it names none. */
@@ -131,21 +162,25 @@ function cursorOf(key: string) {
 }
 
 /**
- * The payload as stored: within `PAYLOAD_MAX`, by cutting long strings, or,
- * failing that, saying it was cut.
+ * The payload as stored, as JSON within `PAYLOAD_MAX` characters. One that is
+ * longer keeps each string value cut to `PAYLOAD_VALUE_MAX` characters, and
+ * says so with `truncated: true`; if that is still too long, it is only
+ * `{"truncated":true}`.
+ *
+ * @internal
  */
-function storedPayload(payload: Record<string, unknown>) {
+export function storedPayload(payload: Record<string, unknown>) {
 	const whole = JSON.stringify(payload);
 	if (whole.length <= PAYLOAD_MAX) return whole;
 	const cut = Object.fromEntries(
 		Object.entries(payload).map(([key, value]) => [
 			key,
 			typeof value === "string"
-				? Array.from(value).slice(0, 256).join("")
+				? Array.from(value).slice(0, PAYLOAD_VALUE_MAX).join("")
 				: value,
 		]),
 	);
-	const shorter = JSON.stringify(cut);
+	const shorter = JSON.stringify({ ...cut, truncated: true });
 	return shorter.length <= PAYLOAD_MAX
 		? shorter
 		: JSON.stringify({ truncated: true });
@@ -416,12 +451,13 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 	const retentionDays = options.retentionDays;
 	if (
 		retentionDays !== undefined &&
-		!(Number.isFinite(retentionDays) && retentionDays > 0)
+		!(Number.isInteger(retentionDays) && retentionDays >= 1)
 	) {
 		throw new EntroAuthError(
-			"auditLog: `retentionDays` must be a positive number",
+			"auditLog: `retentionDays` must be a whole number of days, 1 or more",
 		);
 	}
+	const orderKeyAt = orderKeys();
 
 	const observer = observeAccountEvents(
 		async (ctx: AuthContext, { event, circumstances }) => {
@@ -448,15 +484,35 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 					...(subject.sessionId ? { sessionId: subject.sessionId } : {}),
 				}),
 			};
-			try {
-				await ctx.adapter.create<Omit<AuditLogRow, "id">, AuditLogRow>({
+			// What the entry records has already happened: a failure is said
+			// and leaves the request alone.
+			const insert = ctx.adapter
+				.create<Omit<AuditLogRow, "id">, AuditLogRow>({
 					model: MODEL,
 					data: row,
-				});
-			} catch (error) {
-				// What the entry records has already happened: say so and leave
-				// the request alone.
-				ctx.logger.error(`auditLog: ${event.type} was not recorded`, error);
+				})
+				.then(
+					() => "written" as const,
+					(error: unknown) => {
+						ctx.logger.error(`auditLog: ${event.type} was not recorded`, error);
+						return "failed" as const;
+					},
+				);
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const waited = await Promise.race([
+				insert,
+				new Promise<"waiting">((resolve) => {
+					timer = setTimeout(() => resolve("waiting"), AUDIT_WRITE_WAIT_MS);
+				}),
+			]);
+			clearTimeout(timer);
+			if (waited === "waiting") {
+				ctx.logger.warn(
+					`auditLog: ${event.type} is taking more than ${AUDIT_WRITE_WAIT_MS} ms to record; the request goes on and the row is still being written`,
+				);
+				// Kept alive where the platform would end the work with the
+				// response (`waitUntil`).
+				ctx.runInBackground(insert);
 			}
 		},
 		// Every event of the catalogue.
