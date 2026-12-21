@@ -233,7 +233,33 @@ A key with an algorithm outside the list is refused with `unsupported_algorithm`
 
 A host is identified by its key: the JWK thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) that the server computes from the key that verified the host JWT. A `kid` that the client puts in the key is not used to find a host. When a host registers itself (`allowDynamicHostRegistration`), its JWT's `iss` must be that thumbprint, which is what `@entro-auth/agent` sends. A known host may also use its server-assigned ID as `iss`.
 
-A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it.
+A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it. The middleware accepts each host JWT once (its `jti`), as it does agent JWTs, so a client signs a new one per request.
+
+A host that registers itself must carry its key in the JWT (`host_public_key`). It may also name a `host_jwks_url`, which the server stores and uses for that host's later requests. The server never fetches a JWKS on the word of a JWT it has not verified.
+
+### Registering a host key: proof of possession
+
+A key is stored for a host only when the caller proves it holds the key. Without this proof, anyone who learned a host's public key could register it first, and then own that host when it registered itself. `/host/create`, `/host/update` (a new key), `/host/enroll` and `/host/rotate-key` (the new key) take a `proof`: a JWT signed by the key, with:
+
+* `typ: "host-key-proof+jwt"` in its header (no other endpoint accepts it, and it accepts no host JWT)
+* `host_public_key`: the key
+* `iss`: the key's JWK thumbprint, `aud`: your server's base URL
+* `iat` and `exp` at most 60 seconds apart, and a `jti` (each proof is accepted once)
+* `nonce`: what the request binds it to — the signed-in user's id on `/host/create` and `/host/update`, the enrollment token on `/host/enroll`, and the current key's JWK thumbprint on `/host/rotate-key`
+
+`@entro-auth/agent` sends the proof with `enrollHost` and `rotateHostKey`, and `signHostKeyProof` signs one. For a dashboard that registers a device's host, show the signed-in user's id, run the CLI on the device, and paste what it prints into the form that calls `/host/create` with `{ proof }`:
+
+```bash
+npx @entro-auth/agent-cli host-key-proof --provider https://example.com --user-id <user id>
+```
+
+A key that another host already holds is refused with `409 host_already_linked`, on every one of these endpoints. A key sent without a proof gets `400 host_key_proof_required`.
+
+<Callout type="warn">
+  `@entro-auth/agent` 2.2.0 and earlier send no proof, so their `enrollHost` and `rotateHostKey` fail against a server that requires it. Upgrade the SDK with the server. If old clients must keep working for a while, set `requireHostKeyProof: false`: a bare `public_key` is then accepted, but only for a key that no host holds yet. In that mode someone who learns a host's public key before the host first registers can still register it first, and own that host when it registers itself, so turn the option off again once your clients are upgraded.
+</Callout>
+
+The host table's `kid` column holds the key's thumbprint and is unique on databases created with this version, so two hosts cannot hold one key. `migrate` does not add that constraint to an existing table. On an existing deployment the plugin refuses a new duplicate, but rows written by earlier versions keep the `kid` the client sent. To add the constraint yourself, find duplicates with `SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`, resolve them, then create a unique index on `kid` (on SQL Server, a filtered index `WHERE kid IS NOT NULL`).
 
 ### Key checks
 
@@ -245,7 +271,11 @@ The plugin imports every key when it arrives, so a key that could not verify any
 * its `alg` does not match its `kty` and `crv`, for example an `OKP` key with `alg: "ML-DSA-65"` or an `AKP` key with no `alg` (`invalid_public_key`)
 * its key type is unknown (`invalid_public_key`)
 
-A key already stored by an earlier version that fails these checks is refused when it is used: the JWT gets `401 invalid_public_key`, and introspection reports it as inactive.
+A key already stored by an earlier version that fails these checks, or a stored value that is not a JWK at all, is refused when it is used: the JWT gets `401 invalid_public_key`, and introspection reports it as inactive.
+
+### JWKS URLs
+
+A host or an agent may publish its keys at a JWKS URL instead of storing one key. The server fetches it only for a host or agent registered with that URL, never for a JWT it has not verified. A JWKS URL must be HTTPS on a public host: loopback, private, link-local, shared, reserved and cloud-metadata addresses (IPv4-mapped IPv6 included) and `.local` names are refused with `400` when the URL is submitted. Each redirect is checked the same way. One 5-second deadline covers the whole exchange including the body, which is read as it arrives up to 1 MiB. Keys are cached for five minutes, and a key id the cached set lacks triggers a new fetch at most once a minute per URL. The host check is on the name as written: a public name that resolves to a private address is not detected, because Workers and other runtimes give the plugin no DNS lookup.
 
 ### ML-DSA (post-quantum)
 
@@ -516,6 +546,24 @@ agentAuth({
 });
 ```
 
+## Ownership
+
+Every endpoint that acts on a host or an agent named by id applies one ownership model (it is written out in `authorization.ts`):
+
+* A host belongs to its `userId`. A host with no user yet (one that registered itself) is **unowned**.
+* An agent belongs to its `userId`, or, when that is empty, to its host's user. An agent whose host is unowned is unowned too.
+
+| Signed-in user acting on a host                                             | Rename, default capabilities | Replace key or JWKS URL          | Revoke   | Switch account |
+| --------------------------------------------------------------------------- | ---------------------------- | -------------------------------- | -------- | -------------- |
+| Their own host                                                              | yes                          | yes, with a proof of the new key | yes      | yes            |
+| A colleague's host, as `owner` or `admin` of an organization both belong to | yes                          | no (403)                         | yes      | yes            |
+| A colleague's host, as a plain member                                       | no (404)                     | no (404)                         | no (404) | no (404)       |
+| Anyone else's host, or an unowned host                                      | no (404)                     | no (404)                         | no (404) | no (404)       |
+
+Reading a host and acting on an agent by id (get, update, grant capabilities) is for the owner only. A host signing its own JWT acts on itself and its own agents only, and can still revoke itself.
+
+An unowned host or agent becomes owned only through an approval that proves the request reached the user: the `user_code` the host shows (device authorization), or a CIBA request addressed to them. `/host/create` and `/host/enroll` never link a host that already exists.
+
 ## Approval Flows
 
 The plugin supports two approval methods:
@@ -542,13 +590,22 @@ agentAuth({
   The plugin does not render the device approval UI for you. Your app must provide the page referenced by `deviceAuthorizationPage`.
 </Callout>
 
+`/agent/approve-capability` approves, denies, or (for an autonomous agent nobody owns yet) claims. Each call needs one of these:
+
+* `approval_id` of a pending, unexpired request: a device request also needs its `user_code`, and a CIBA request must be addressed to the signed-in user.
+* `agent_id`: the `user_code` of the agent's pending device request (always required to approve when one exists), a pending CIBA request for it addressed to the user, or the user owning the agent. Owning the agent never proves a claim: a claim needs the request that `/agent/claim` created.
+
+A denial never makes the user the agent's owner. A claim passes the fresh-session check and proof of presence before it takes effect. A claim must come from the agent's own host, so `claimAgent` from another host gets `403`.
+
+`/agent/grant-capability` is for the agent's owner only, and passes the same fresh-session check and proof of presence as an approval.
+
 ### Proof of presence
 
 With `proofOfPresence: { enabled: true }` and the [passkey plugin](/docs/plugins/passkey) installed, approving a capability with `approvalStrength: "webauthn"` (or a new host's first agent) takes a passkey assertion. The first call to `/agent/approve-capability` answers `webauthn_required` with `webauthn_options`; the app runs the ceremony and calls it again with `webauthn_response`.
 
 The challenge is stored as a verification value (identifier `agent-auth:webauthn:<userId>:<agentId>`) for two minutes, and can be answered once. Any instance that shares the database (or the secondary storage that holds verification values) can take the answer, so the two requests may land on different Workers isolates, serverless functions or processes. A `databaseHooks.verification.create.before` hook that refuses these rows makes the approval request fail.
 
-The challenge is bound to the user, the agent and the approval it was issued for: the agent's activation, and which pending grants the request approves and which it denies. The answer must make the same request. An answer that names other capabilities, or that would approve a grant the agent added after the challenge was issued, is refused and spends the challenge; request a new one.
+The challenge is bound to the user, the agent and the approval it was issued for: the kind of approval (approve, claim or grant), the agent's activation, which pending grants it approves and which it denies, and the `ttl`. The answer must make the same request, so your approval page must send the same `capabilities` and `ttl` on the call that returns the challenge and on the call that answers it. An answer that differs, or that would approve a grant the agent added after the challenge was issued, is refused with a message naming what differs, and the challenge is spent; request a new one.
 
 ## Events and Auditing
 
@@ -626,6 +683,12 @@ export const agentAuthOptionsType = {
   onEvent: {
     description: "Callback for audit and lifecycle events.",
     type: "function",
+    required: false,
+  },
+  requireHostKeyProof: {
+    description:
+      "Require a host key proof (host-key-proof+jwt) before a host key is stored on create, update, enroll or rotation. Set to `false` only while clients that send none are in use; a bare key is then accepted only when no host holds it. Defaults to `true`.",
+    type: "boolean",
     required: false,
   },
   allowedKeyAlgorithms: {
