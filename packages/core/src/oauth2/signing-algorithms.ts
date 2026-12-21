@@ -1,8 +1,8 @@
 /**
  * The asymmetric JWS algorithms Entro Auth verifies a provider's ID token
- * with: those its JWT plugin and `private_key_jwt` sign with, and ML-DSA.
- * `none` and the symmetric `HS*` algorithms are never among them. ML-DSA
- * verifies only where the runtime's Web Crypto API has it.
+ * with: those its JWT plugin and `private_key_jwt` sign with, `Ed25519`, and
+ * ML-DSA. `none` and the symmetric `HS*` algorithms are never among them.
+ * ML-DSA verifies only where the runtime's Web Crypto API has it.
  */
 export const ASYMMETRIC_SIGNING_ALGORITHMS = [
 	"RS256",
@@ -15,6 +15,8 @@ export const ASYMMETRIC_SIGNING_ALGORITHMS = [
 	"ES384",
 	"ES512",
 	"EdDSA",
+	// RFC 9864's fully-specified name for EdDSA over Ed25519; Ed448 is left out, as jose cannot verify it.
+	"Ed25519",
 	"ML-DSA-44",
 	"ML-DSA-65",
 	"ML-DSA-87",
@@ -33,8 +35,8 @@ export function isAsymmetricSigningAlgorithm(
 /**
  * The algorithms to verify an ID token with: those a discovery document's
  * `id_token_signing_alg_values_supported` names that are in
- * {@link ASYMMETRIC_SIGNING_ALGORITHMS}, or `fallback` when it names none of
- * them (or is not a list).
+ * {@link ASYMMETRIC_SIGNING_ALGORITHMS}, in its order and without repeats, or
+ * `fallback` when it names none of them (or is not a list).
  *
  * @param advertised - The discovery document's `id_token_signing_alg_values_supported`.
  * @param fallback - Defaults to the whole allow-list.
@@ -44,7 +46,7 @@ export function idTokenAlgorithmsFromDiscovery(
 	fallback: readonly AsymmetricSigningAlgorithm[] = ASYMMETRIC_SIGNING_ALGORITHMS,
 ): AsymmetricSigningAlgorithm[] {
 	const usable = Array.isArray(advertised)
-		? advertised.filter(isAsymmetricSigningAlgorithm)
+		? [...new Set(advertised.filter(isAsymmetricSigningAlgorithm))]
 		: [];
 	return usable.length > 0 ? usable : [...fallback];
 }
