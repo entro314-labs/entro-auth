@@ -52,7 +52,7 @@ async function setUp(h: Host) {
 const groupAt = (h: Host, email: string) =>
 	[...h.google.groups.values()].find((g) => g.email === email);
 const spare = (externalId: string) =>
-	`ba-${createHash("sha256").update(externalId).digest("hex").slice(0, 32)}@example.com`;
+	`ea-${createHash("sha256").update(externalId).digest("hex").slice(0, 32)}@example.com`;
 
 it("two roles whose addresses come out the same both get a group: the second at its spare address", async () => {
 	const h = await createHost({ targets: [{ ...G, roleGroups: ROLES }] });
@@ -62,7 +62,7 @@ it("two roles whose addresses come out the same both get a group: the second at 
 	expect(await h.jobs()).toEqual([]);
 	const first = groupAt(
 		h,
-		`ba-role-${org.id.toLowerCase()}-billing-admin@example.com`,
+		`ea-role-${org.id.toLowerCase()}-billing-admin@example.com`,
 	)!;
 	const second = groupAt(h, spare(`role:${org.id}:billing-admin`))!;
 	expect(first).toMatchObject({
@@ -108,7 +108,7 @@ it("a group whose own address is free is made there, whatever is at its spare ad
 	const ada = await join("Ada Lovelace", "admin");
 	expect(await h.jobs()).toEqual([]);
 	expect([
-		...groupAt(h, `ba-role-${org.id.toLowerCase()}-admin@example.com`)!.members,
+		...groupAt(h, `ea-role-${org.id.toLowerCase()}-admin@example.com`)!.members,
 	]).toEqual([ada]);
 	expect(h.google.groups.get("hand")).toMatchObject({
 		name: "Someone's",

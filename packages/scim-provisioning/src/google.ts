@@ -532,12 +532,12 @@ export function googleWorkspaceClient(
 	/** A group's address: stable, from its externalId, so it's found again after a rename. */
 	async function groupEmail(externalId: string): Promise<string> {
 		if (google?.groupEmail) return google.groupEmail(externalId);
-		let local = `ba-${externalId
+		let local = `ea-${externalId
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^-+|-+$/g, "")}`;
 		// An address's local part is at most 64 characters.
-		if (local.length > 60) local = `ba-${(await hex(externalId)).slice(0, 32)}`;
+		if (local.length > 60) local = `ea-${(await hex(externalId)).slice(0, 32)}`;
 		return `${local}@${groupDomain}`;
 	}
 	const markerOf = (description: string | undefined) =>
@@ -605,7 +605,7 @@ export function googleWorkspaceClient(
 	 */
 	async function spareEmail(externalId: string): Promise<string | null> {
 		if (google?.groupEmail) return null;
-		const email = `ba-${(await hex(externalId)).slice(0, 32)}@${groupDomain}`;
+		const email = `ea-${(await hex(externalId)).slice(0, 32)}@${groupDomain}`;
 		return email === (await groupEmail(externalId)) ? null : email;
 	}
 

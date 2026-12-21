@@ -50,7 +50,7 @@ describe("Google Workspace groups", () => {
 		});
 		await h.settle();
 		expect(await h.jobs()).toEqual([]);
-		const g = groupAt(h, `ba-${org!.id.toLowerCase()}@example.com`);
+		const g = groupAt(h, `ea-${org!.id.toLowerCase()}@example.com`);
 		expect(g).toMatchObject({
 			name: "Acme",
 			description: expect.stringContaining(`externalId: ${org!.id}`),
@@ -89,14 +89,14 @@ describe("Google Workspace groups", () => {
 		});
 		await h.settle();
 		expect(await h.jobs()).toEqual([]);
-		const orgGroup = groupAt(h, `ba-${org!.id.toLowerCase()}@example.com`)!;
+		const orgGroup = groupAt(h, `ea-${org!.id.toLowerCase()}@example.com`)!;
 		const teamGroup = groupAt(
 			h,
-			`ba-team-${team.id.toLowerCase()}@example.com`,
+			`ea-team-${team.id.toLowerCase()}@example.com`,
 		)!;
 		const adminGroup = groupAt(
 			h,
-			`ba-role-${org!.id.toLowerCase()}-admin@example.com`,
+			`ea-role-${org!.id.toLowerCase()}-admin@example.com`,
 		)!;
 		expect(teamGroup).toMatchObject({ name: "Acme / Red" });
 		expect([...teamGroup.members]).toEqual([googleId(h, ada.email)]);

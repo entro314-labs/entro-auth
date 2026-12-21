@@ -912,7 +912,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 								type: { type: "string", required: true },
 								/** Its settings, as JSON: data only. */
 								config: { type: "string", required: true },
-								/** Its credentials, encrypted with Entro Auth's secret, bound to this target and organization. */
+								/** Its credentials, encrypted with a key derived from Entro Auth's secret, bound to this target and organization. */
 								sealed: { type: "string", required: true },
 								enabled: { type: "boolean", required: true },
 								createdAt: { type: "date", required: true },

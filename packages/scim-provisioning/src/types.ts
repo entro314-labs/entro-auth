@@ -325,7 +325,7 @@ export interface GoogleWorkspaceTarget extends TargetOptions {
 		/**
 		 * A group's email address, from its externalId (an organization's id, `team:<id>` or
 		 * `role:<organization id>:<role>`). Keep it stable: it's how the group is found again. Default
-		 * `ba-<externalId as a slug>@<groupDomain>`, or `ba-<hash>@<groupDomain>` when another of our
+		 * `ea-<externalId as a slug>@<groupDomain>`, or `ea-<hash>@<groupDomain>` when another of our
 		 * groups already has that one ("billing_admin" and "billing-admin"). Your own must keep the
 		 * groups apart: a second group given one address is refused.
 		 */
@@ -453,7 +453,7 @@ export interface ScimProvisioningOptions {
 	/**
 	 * Let organizations connect their own apps at runtime: SCIM apps, Google Workspace domains and
 	 * webhooks stored in the database (the `scimProvisioningTarget` table, which exists only with
-	 * this option), their credentials encrypted with Entro Auth's secret. A stored target always
+	 * this option), their credentials encrypted with a key derived from Entro Auth's secret. A stored target always
 	 * belongs to one organization and only ever receives its members and groups.
 	 */
 	registry?: TargetRegistryOptions | undefined;
