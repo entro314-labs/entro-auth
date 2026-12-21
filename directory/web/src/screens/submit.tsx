@@ -34,7 +34,7 @@ const STEP_HINTS = [
 /** What to do about a failure, by the step it stopped at. */
 const FIXES = [
 	"Serve the document at https://<your host>/.well-known/agent-configuration with status 200 and Content-Type application/json, without a redirect, within 10 seconds and under 256 KiB. The directory does not read any other path.",
-	"Set the issuer to your server's base URL on this origin (for Entro Auth, its baseURL), keep every endpoint on the same host or a subdomain, name at least one algorithm and one mode, and give provider_name as a plain name in one script per word, not a URL.",
+	"Set the issuer to your server's base URL on this origin (for Entro Auth, its baseURL), keep every endpoint on the same host or a subdomain, name at least one algorithm and one mode, and give provider_name as a plain name: letters, digits, spaces and a little punctuation, no word mixing scripts, and nothing that reads as an address.",
 	"Serve the JWK Set at jwks_uri with public keys only: no private members such as d, and no symmetric keys.",
 	"",
 ];

@@ -223,7 +223,7 @@ function checkName(raw: string): Checked<string> {
 			continue;
 		}
 		return fail(
-			`"provider_name" contains "${char}" (${codePoint(char)}), which a name may not contain: use letters, digits, spaces and & - ' + ! , ( ) /.`,
+			`"provider_name" contains "${char}" (${codePoint(char)}), which a name may not contain: use letters, digits, spaces and & - ' \u2019 + ! , ( ) /.`,
 		);
 	}
 	const words: string[] = [];
