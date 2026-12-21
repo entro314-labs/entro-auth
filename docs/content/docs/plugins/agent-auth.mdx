@@ -477,6 +477,12 @@ agentAuth({
   The plugin does not render the device approval UI for you. Your app must provide the page referenced by `deviceAuthorizationPage`.
 </Callout>
 
+### Proof of presence
+
+With `proofOfPresence: { enabled: true }` and the [passkey plugin](/docs/plugins/passkey) installed, approving a capability with `approvalStrength: "webauthn"` (or a new host's first agent) takes a passkey assertion. The first call to `/agent/approve-capability` answers `webauthn_required` with `webauthn_options`; the app runs the ceremony and calls it again with `webauthn_response`.
+
+The challenge is stored as a verification value, bound to the user and the agent, for two minutes, and can be answered once. Any instance that shares the database (or the secondary storage that holds verification values) can take the answer, so the two requests may land on different Workers isolates, serverless functions or processes.
+
 ## Events and Auditing
 
 Use `onEvent` to capture important lifecycle events such as:

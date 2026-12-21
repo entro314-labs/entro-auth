@@ -26,7 +26,10 @@ import {
 	generateApprovalChallenge,
 	verifyApprovalResponse,
 } from "../utils/webauthn";
-import type { WebAuthnChallengeCache } from "../utils/webauthn-challenge-cache";
+import {
+	consumeApprovalChallenge,
+	storeApprovalChallenge,
+} from "../utils/webauthn-challenge";
 import {
 	activatePendingAgent,
 	deliverApprovalNotifications,
@@ -44,10 +47,7 @@ import {
  * approval request record (for CIBA flows where the UI shows the
  * approval request ID).
  */
-export function approveCapability(
-	opts: ResolvedAgentAuthOptions,
-	challengeCache: WebAuthnChallengeCache | null = null,
-) {
+export function approveCapability(opts: ResolvedAgentAuthOptions) {
 	return createAuthEndpoint(
 		"/agent/approve-capability",
 		{
@@ -399,7 +399,7 @@ export function approveCapability(
 				}
 			}
 
-			if (opts.proofOfPresence.enabled && challengeCache) {
+			if (opts.proofOfPresence.enabled) {
 				// Context-aware approval strength:
 				//   host pending  → webauthn  (first-time host approval)
 				//   agent active + new grants → webauthn  (new scope request)
@@ -456,7 +456,11 @@ export function approveCapability(
 							passkeys,
 						);
 
-						challengeCache.set(session.user.id, agentId, options.challenge);
+						await storeApprovalChallenge(
+							ctx.context.internalAdapter,
+							{ userId: session.user.id, agentId },
+							options.challenge,
+						);
 
 						return ctx.json(
 							{
@@ -469,9 +473,9 @@ export function approveCapability(
 						);
 					}
 
-					const expectedChallenge = challengeCache.consume(
-						session.user.id,
-						agentId,
+					const expectedChallenge = await consumeApprovalChallenge(
+						ctx.context.internalAdapter,
+						{ userId: session.user.id, agentId },
 					);
 
 					if (!expectedChallenge) {

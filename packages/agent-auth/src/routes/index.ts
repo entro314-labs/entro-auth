@@ -1,7 +1,6 @@
 import type { ResolvedAgentAuthOptions } from "../types";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
-import { WebAuthnChallengeCache } from "../utils/webauthn-challenge-cache";
 import { approveCapability } from "./approve-capability";
 import { batchExecuteCapability } from "./batch-execute-capability";
 import { cibaAuthorize } from "./ciba/authorize";
@@ -40,10 +39,6 @@ export function createAgentRoutes(
 	jtiCache?: JtiCacheStore,
 	jwksCache?: JwksCacheStore,
 ) {
-	const webauthnChallengeCache = opts.proofOfPresence.enabled
-		? new WebAuthnChallengeCache()
-		: null;
-
 	return {
 		getAgentConfiguration: agentConfiguration(opts), // §6.1
 		listCapabilities: listCapabilities(opts), // §6.2
@@ -60,7 +55,7 @@ export function createAgentRoutes(
 		introspect: introspect(opts, jtiCache, jwksCache), // §6.10
 		reactivateAgent: reactivateAgent(opts), // §6.12
 		cleanupAgents: cleanupAgents(opts), // not in spec
-		approveCapability: approveCapability(opts, webauthnChallengeCache), // §9.1
+		approveCapability: approveCapability(opts), // §9.1
 		grantCapability: grantCapability(opts), // §4
 		listAgents: listAgents(opts), // §8
 		getAgent: getAgent(opts), // §8
