@@ -1,4 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 
 /** How long an approval's WebAuthn challenge can be answered. */
 const CHALLENGE_TTL_MS = 120_000; // 2 minutes
@@ -14,11 +16,35 @@ function identifier(userId: string, agentId: string): string {
 }
 
 /**
+ * What an approval does, as a digest a challenge is bound to: the agent's
+ * activation, and the outcome of each pending grant (an approval activates
+ * the grants it names and denies the other pending ones). A grant added after
+ * the challenge was issued, or an answer for other capabilities, changes it.
+ */
+export async function approvalScope(approval: {
+	activatesAgent: boolean;
+	grants: Array<{ id: string; approve: boolean }>;
+}): Promise<string> {
+	const canonical = JSON.stringify({
+		activatesAgent: approval.activatesAgent,
+		grants: approval.grants
+			.map((g) => `${g.id}:${g.approve ? "approve" : "deny"}`)
+			.sort(),
+	});
+	const digest = await globalThis.crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(canonical),
+	);
+	return base64Url.encode(new Uint8Array(digest), { padding: false });
+}
+
+/**
  * Stores the WebAuthn challenge of an approval as a verification value, so
  * whichever instance receives the answer can read it: Workers isolates,
  * serverless functions and processes behind a load balancer share no memory.
  *
- * The challenge is bound to the user and the agent it was issued for. Issuing
+ * The challenge is bound to the user and the agent it was issued for (its
+ * identifier) and to the approval's {@link approvalScope} (its value). Issuing
  * a new one supersedes the last: {@link consumeApprovalChallenge} returns only
  * the latest and discards older ones.
  *
@@ -30,11 +56,11 @@ function identifier(userId: string, agentId: string): string {
 export async function storeApprovalChallenge(
 	adapter: InternalAdapter,
 	binding: { userId: string; agentId: string },
-	challenge: string,
+	challenge: { challenge: string; scope: string },
 ): Promise<void> {
 	const stored = await adapter.createVerificationValue({
 		identifier: identifier(binding.userId, binding.agentId),
-		value: challenge,
+		value: JSON.stringify(challenge),
 		expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
 	});
 	if (!stored) {
@@ -45,17 +71,28 @@ export async function storeApprovalChallenge(
 }
 
 /**
- * Reads the approval's challenge exactly once, through the framework's
- * single-use `consumeVerificationValue`: of concurrent answers, one gets the
- * challenge and the rest get null. Returns null for a challenge that was never
- * issued, already answered or has expired.
+ * Reads the approval's challenge and its scope exactly once, through the
+ * framework's single-use `consumeVerificationValue`: of concurrent answers,
+ * one gets the challenge and the rest get null. Returns null for a challenge
+ * that was never issued, already answered or has expired. The caller compares
+ * the scope; a mismatch has spent the challenge all the same.
  */
 export async function consumeApprovalChallenge(
 	adapter: InternalAdapter,
 	binding: { userId: string; agentId: string },
-): Promise<string | null> {
+): Promise<{ challenge: string; scope: string } | null> {
 	const row = await adapter.consumeVerificationValue(
 		identifier(binding.userId, binding.agentId),
 	);
-	return row?.value ?? null;
+	if (!row) return null;
+	try {
+		const parsed: unknown = JSON.parse(row.value);
+		return isRecord(parsed) &&
+			typeof parsed.challenge === "string" &&
+			typeof parsed.scope === "string"
+			? { challenge: parsed.challenge, scope: parsed.scope }
+			: null;
+	} catch {
+		return null;
+	}
 }

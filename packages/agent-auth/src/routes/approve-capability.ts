@@ -27,6 +27,7 @@ import {
 	verifyApprovalResponse,
 } from "../utils/webauthn";
 import {
+	approvalScope,
 	consumeApprovalChallenge,
 	storeApprovalChallenge,
 } from "../utils/webauthn-challenge";
@@ -429,6 +430,15 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 				}
 
 				if (requiresWebAuthn) {
+					// What this request would do; the challenge is bound to it.
+					const scope = await approvalScope({
+						activatesAgent: agentIsPending,
+						grants: pendingGrants.map((grant) => ({
+							id: grant.id,
+							approve: approvedCapIds.has(grant.capability),
+						})),
+					});
+
 					let passkeys: StoredPasskey[] = [];
 					try {
 						passkeys = await ctx.context.adapter.findMany<StoredPasskey>({
@@ -459,7 +469,7 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 						await storeApprovalChallenge(
 							ctx.context.internalAdapter,
 							{ userId: session.user.id, agentId },
-							options.challenge,
+							{ challenge: options.challenge, scope },
 						);
 
 						return ctx.json(
@@ -473,18 +483,27 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 						);
 					}
 
-					const expectedChallenge = await consumeApprovalChallenge(
+					const issued = await consumeApprovalChallenge(
 						ctx.context.internalAdapter,
 						{ userId: session.user.id, agentId },
 					);
 
-					if (!expectedChallenge) {
+					if (!issued) {
 						throw agentError(
 							"FORBIDDEN",
 							ERR.WEBAUTHN_VERIFICATION_FAILED,
 							"WebAuthn challenge expired or not found. Request a new challenge.",
 						);
 					}
+					// The challenge is spent: an answer for another approval needs a new one.
+					if (issued.scope !== scope) {
+						throw agentError(
+							"FORBIDDEN",
+							ERR.WEBAUTHN_VERIFICATION_FAILED,
+							"WebAuthn challenge was issued for a different approval. Request a new challenge.",
+						);
+					}
+					const expectedChallenge = issued.challenge;
 
 					const assertionResponse =
 						webauthnResponse as unknown as AuthenticationResponseJSON;
