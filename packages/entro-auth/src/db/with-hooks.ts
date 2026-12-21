@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions, IndependentAfterHook } from "@entro-auth/core";
 import {
 	getCurrentAdapter,
 	queueAfterTransactionHook,
@@ -23,10 +23,74 @@ export function getWithHooks(
 	ctx: {
 		options: EntroAuthOptions;
 		hooks: DatabaseHooksEntry[];
+		logger?:
+			| { error: (message: string, ...args: unknown[]) => void }
+			| undefined;
 	},
 ) {
 	const withSpan = createWithSpan(ctx.options);
 	const hooksEntries = ctx.hooks;
+
+	/**
+	 * The `after` hooks of one write, queued in order. Outside a transaction
+	 * each runs at once; inside one, at commit.
+	 *
+	 * A hook without `independentAfter` keeps the rule every `after` hook has
+	 * always had: once one has failed, the later ones are skipped, and the
+	 * failure is thrown, here once the write's hooks are queued (`finish`), or
+	 * at commit inside a transaction. A hook with `independentAfter` runs for
+	 * every committed write whatever an earlier hook did; it is queued as
+	 * handled, so a transaction runs it after a failure too, and its own
+	 * failure goes to its `onError`, or the log, never to the caller.
+	 */
+	function afterHookQueue() {
+		let failure: { error: unknown } | undefined;
+		return {
+			async add(
+				independent: IndependentAfterHook | undefined,
+				run: () => Promise<void>,
+			) {
+				if (independent) {
+					const onError =
+						typeof independent === "object" ? independent.onError : undefined;
+					await queueAfterTransactionHook(
+						async () => {
+							try {
+								await run();
+							} catch (error) {
+								try {
+									if (onError) await onError(error);
+									else
+										ctx.logger?.error(
+											"An independent after hook failed",
+											error,
+										);
+								} catch (handlerError) {
+									ctx.logger?.error(
+										"The error handler of an independent after hook failed",
+										handlerError,
+									);
+								}
+							}
+						},
+						// Never throws, so nothing is for the queue to handle.
+						{ onError: () => {} },
+					);
+					return;
+				}
+				if (failure) return;
+				try {
+					await queueAfterTransactionHook(run);
+				} catch (error) {
+					// Only outside a transaction, where the hook ran at once.
+					failure = { error };
+				}
+			},
+			finish() {
+				if (failure) throw failure.error;
+			},
+		};
+	}
 	async function createWithHooks<T extends Record<string, any>>(
 		data: T,
 		model: BaseModelNames,
@@ -80,25 +144,30 @@ export function getWithHooks(
 			created = await customCreateFn.fn(created ?? actualData);
 		}
 
+		const afterHooks = afterHookQueue();
 		for (const { source, hooks } of hooksEntries) {
 			const toRun = hooks[model]?.create?.after;
 			if (toRun) {
-				await queueAfterTransactionHook(async () => {
-					await withSpan(
-						`db create.after ${model}`,
-						{
-							[ATTR_HOOK_TYPE]: "create.after",
-							[ATTR_DB_COLLECTION_NAME]: model,
-							[ATTR_CONTEXT]: source,
-						},
-						() =>
-							// @ts-expect-error context type mismatch
-							toRun(created as any, context),
-					);
-				});
+				await afterHooks.add(
+					hooks[model]?.create?.independentAfter,
+					async () => {
+						await withSpan(
+							`db create.after ${model}`,
+							{
+								[ATTR_HOOK_TYPE]: "create.after",
+								[ATTR_DB_COLLECTION_NAME]: model,
+								[ATTR_CONTEXT]: source,
+							},
+							() =>
+								// @ts-expect-error context type mismatch
+								toRun(created as any, context),
+						);
+					},
+				);
 			}
 		}
 
+		afterHooks.finish();
 		return created;
 	}
 
@@ -173,28 +242,33 @@ export function getWithHooks(
 			}
 		}
 
+		const afterHooks = afterHookQueue();
 		for (const { source, hooks } of hooksEntries) {
 			const toRun = hooks[model]?.update?.after;
 			if (toRun) {
-				await queueAfterTransactionHook(async () => {
-					await withSpan(
-						`db update.after ${model}`,
-						{
-							[ATTR_HOOK_TYPE]: "update.after",
-							[ATTR_DB_COLLECTION_NAME]: model,
-							[ATTR_CONTEXT]: source,
-						},
-						() =>
-							// @ts-expect-error context type mismatch
-							toRun(updated as any, context, {
-								// Each hook gets its own copy of what was written.
-								data: { ...actualData },
-								where,
-							}),
-					);
-				});
+				await afterHooks.add(
+					hooks[model]?.update?.independentAfter,
+					async () => {
+						await withSpan(
+							`db update.after ${model}`,
+							{
+								[ATTR_HOOK_TYPE]: "update.after",
+								[ATTR_DB_COLLECTION_NAME]: model,
+								[ATTR_CONTEXT]: source,
+							},
+							() =>
+								// @ts-expect-error context type mismatch
+								toRun(updated as any, context, {
+									// Each hook gets its own copy of what was written.
+									data: { ...actualData },
+									where,
+								}),
+						);
+					},
+				);
 			}
 		}
+		afterHooks.finish();
 		if (onUpdatedError) throw onUpdatedError.error;
 		return updated;
 	}
@@ -255,28 +329,33 @@ export function getWithHooks(
 					})
 				: customUpdated;
 
+		const afterHooks = afterHookQueue();
 		for (const { source, hooks } of hooksEntries) {
 			const toRun = hooks[model]?.update?.after;
 			if (toRun) {
-				await queueAfterTransactionHook(async () => {
-					await withSpan(
-						`db updateMany.after ${model}`,
-						{
-							[ATTR_HOOK_TYPE]: "updateMany.after",
-							[ATTR_DB_COLLECTION_NAME]: model,
-							[ATTR_CONTEXT]: source,
-						},
-						() =>
-							// @ts-expect-error context type mismatch
-							toRun(updated as any, context, {
-								data: { ...actualData },
-								where,
-							}),
-					);
-				});
+				await afterHooks.add(
+					hooks[model]?.update?.independentAfter,
+					async () => {
+						await withSpan(
+							`db updateMany.after ${model}`,
+							{
+								[ATTR_HOOK_TYPE]: "updateMany.after",
+								[ATTR_DB_COLLECTION_NAME]: model,
+								[ATTR_CONTEXT]: source,
+							},
+							() =>
+								// @ts-expect-error context type mismatch
+								toRun(updated as any, context, {
+									data: { ...actualData },
+									where,
+								}),
+						);
+					},
+				);
 			}
 		}
 
+		afterHooks.finish();
 		return updated;
 	}
 
@@ -337,27 +416,32 @@ export function getWithHooks(
 					})
 				: customDeleted;
 
+		const afterHooks = afterHookQueue();
 		if (entityToDelete) {
 			for (const { source, hooks } of hooksEntries) {
 				const toRun = hooks[model]?.delete?.after;
 				if (toRun) {
-					await queueAfterTransactionHook(async () => {
-						await withSpan(
-							`db delete.after ${model}`,
-							{
-								[ATTR_HOOK_TYPE]: "delete.after",
-								[ATTR_DB_COLLECTION_NAME]: model,
-								[ATTR_CONTEXT]: source,
-							},
-							() =>
-								// @ts-expect-error context type mismatch
-								toRun(entityToDelete as any, context),
-						);
-					});
+					await afterHooks.add(
+						hooks[model]?.delete?.independentAfter,
+						async () => {
+							await withSpan(
+								`db delete.after ${model}`,
+								{
+									[ATTR_HOOK_TYPE]: "delete.after",
+									[ATTR_DB_COLLECTION_NAME]: model,
+									[ATTR_CONTEXT]: source,
+								},
+								() =>
+									// @ts-expect-error context type mismatch
+									toRun(entityToDelete as any, context),
+							);
+						},
+					);
 				}
 			}
 		}
 
+		afterHooks.finish();
 		return deleted;
 	}
 
@@ -414,28 +498,33 @@ export function getWithHooks(
 					})
 				: customDeleted;
 
+		const afterHooks = afterHookQueue();
 		for (const entity of entitiesToDelete) {
 			for (const { source, hooks } of hooksEntries) {
 				const toRun = hooks[model]?.delete?.after;
 				if (toRun) {
 					// Queue after hooks to run post-transaction
-					await queueAfterTransactionHook(async () => {
-						await withSpan(
-							`db delete.after ${model}`,
-							{
-								[ATTR_HOOK_TYPE]: "delete.after",
-								[ATTR_DB_COLLECTION_NAME]: model,
-								[ATTR_CONTEXT]: source,
-							},
-							() =>
-								// @ts-expect-error context type mismatch
-								toRun(entity as any, context),
-						);
-					});
+					await afterHooks.add(
+						hooks[model]?.delete?.independentAfter,
+						async () => {
+							await withSpan(
+								`db delete.after ${model}`,
+								{
+									[ATTR_HOOK_TYPE]: "delete.after",
+									[ATTR_DB_COLLECTION_NAME]: model,
+									[ATTR_CONTEXT]: source,
+								},
+								() =>
+									// @ts-expect-error context type mismatch
+									toRun(entity as any, context),
+							);
+						},
+					);
 				}
 			}
 		}
 
+		afterHooks.finish();
 		return deleted;
 	}
 
@@ -505,25 +594,30 @@ export function getWithHooks(
 		const consumed = await consumeFn();
 		if (!consumed) return null;
 
+		const afterHooks = afterHookQueue();
 		for (const { source, hooks } of hooksEntries) {
 			const toRun = hooks[model]?.delete?.after;
 			if (toRun) {
-				await queueAfterTransactionHook(async () => {
-					await withSpan(
-						`db delete.after ${model}`,
-						{
-							[ATTR_HOOK_TYPE]: "delete.after",
-							[ATTR_DB_COLLECTION_NAME]: model,
-							[ATTR_CONTEXT]: source,
-						},
-						() =>
-							// @ts-expect-error context type mismatch
-							toRun(consumed as any, context),
-					);
-				});
+				await afterHooks.add(
+					hooks[model]?.delete?.independentAfter,
+					async () => {
+						await withSpan(
+							`db delete.after ${model}`,
+							{
+								[ATTR_HOOK_TYPE]: "delete.after",
+								[ATTR_DB_COLLECTION_NAME]: model,
+								[ATTR_CONTEXT]: source,
+							},
+							() =>
+								// @ts-expect-error context type mismatch
+								toRun(consumed as any, context),
+						);
+					},
+				);
 			}
 		}
 
+		afterHooks.finish();
 		return consumed;
 	}
 

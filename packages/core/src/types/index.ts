@@ -31,6 +31,7 @@ export type {
 	EntroAuthRateLimitRule,
 	EntroAuthRateLimitStorage,
 	GenerateIdFn,
+	IndependentAfterHook,
 	StoreIdentifierOption,
 	UserProvisioningSource,
 	ValidateUserInfoAction,

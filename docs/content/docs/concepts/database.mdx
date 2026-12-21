@@ -916,6 +916,27 @@ export const auth = entroAuth({
 });
 ```
 
+After hooks run one after another, in the order of the plugins and then yours, and the first that throws stops those after it: outside a transaction for the same write, inside one for every write still to report at commit. The error is thrown to the caller. For an after hook that must run for every write that committed whatever another hook does, such as an audit trail, set `independentAfter` next to it. Its own failure then goes to `onError` (or the log) and never to the caller; it still runs only for a write that committed, never for a transaction that rolled back.
+
+```typescript title="auth.ts"
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      update: {
+        after: async (user, ctx, { data }) => {
+          await recordChange(user.id, Object.keys(data));
+        },
+        independentAfter: {
+          onError: (error) => reportToMonitoring(error),
+        },
+      },
+    },
+  },
+});
+```
+
+`independentAfter: true` does the same and logs its failure. Hooks without it behave as before.
+
 **Example Usage**
 
 ```typescript title="auth.ts"

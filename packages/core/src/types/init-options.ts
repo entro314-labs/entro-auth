@@ -68,6 +68,16 @@ export interface DatabaseHookWrite<T> {
 	/** The conditions that chose the rows the update wrote. */
 	where: Where[];
 }
+
+/**
+ * Makes a database operation's `after` hook independent of the other `after`
+ * hooks: `true`, or an `onError` that is handed the hook's own failure in
+ * place of the log. For work that must happen for every committed write,
+ * such as an audit trail, whatever another hook does.
+ */
+export type IndependentAfterHook =
+	| boolean
+	| { onError: (error: unknown) => void | Promise<void> };
 /**
  * What Entro Auth is about to do with an incoming identity when
  * {@link EntroAuthOptions.user}'s `validateUserInfo` runs.
@@ -1569,6 +1579,13 @@ export type EntroAuthOptions = {
 							user: User & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					update?: {
 						/**
@@ -1597,6 +1614,13 @@ export type EntroAuthOptions = {
 							context: GenericEndpointContext | null,
 							written: DatabaseHookWrite<User>,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					delete?: {
 						/**
@@ -1614,6 +1638,13 @@ export type EntroAuthOptions = {
 							user: User & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 				};
 				/**
@@ -1643,6 +1674,13 @@ export type EntroAuthOptions = {
 							session: Session & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					/**
 					 * Update hook
@@ -1674,6 +1712,13 @@ export type EntroAuthOptions = {
 							context: GenericEndpointContext | null,
 							written: DatabaseHookWrite<Session>,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					delete?: {
 						/**
@@ -1691,6 +1736,13 @@ export type EntroAuthOptions = {
 							session: Session & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 				};
 				/**
@@ -1720,6 +1772,13 @@ export type EntroAuthOptions = {
 							account: Account,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					/**
 					 * Update hook
@@ -1751,6 +1810,13 @@ export type EntroAuthOptions = {
 							context: GenericEndpointContext | null,
 							written: DatabaseHookWrite<Account>,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					delete?: {
 						/**
@@ -1768,6 +1834,13 @@ export type EntroAuthOptions = {
 							account: Account & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 				};
 				/**
@@ -1797,6 +1870,13 @@ export type EntroAuthOptions = {
 							verification: Verification & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					update?: {
 						/**
@@ -1825,6 +1905,13 @@ export type EntroAuthOptions = {
 							context: GenericEndpointContext | null,
 							written: DatabaseHookWrite<Verification>,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 					delete?: {
 						/**
@@ -1842,6 +1929,13 @@ export type EntroAuthOptions = {
 							verification: Verification & Record<string, unknown>,
 							context: GenericEndpointContext | null,
 						) => Promise<void>;
+						/**
+						 * Runs `after` for every write that committed, also when an `after`
+						 * hook before it failed, and keeps its own failure from the caller:
+						 * that goes to `onError`, or to the log. Without it, an `after` hook is
+						 * skipped once an earlier one failed, and its own failure is thrown.
+						 */
+						independentAfter?: IndependentAfterHook;
 					};
 				};
 		  }
