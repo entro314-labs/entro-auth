@@ -107,6 +107,53 @@ export async function generateKeypair(
 	};
 }
 
+/**
+ * JOSE `typ` of a host key proof: a server accepts it only as proof of a host
+ * key, never as a host JWT.
+ */
+export const HOST_KEY_PROOF_TYP = "host-key-proof+jwt";
+
+export interface SignHostKeyProofOptions {
+	/** The host key pair whose possession the proof shows. */
+	hostKeypair: Keypair;
+	/** JWT `aud` claim: the server's issuer URL. */
+	audience: string;
+	/**
+	 * What the proof is bound to: the signed-in user's id for `/host/create`
+	 * and `/host/update`, the enrollment token for `/host/enroll`, the current
+	 * host key's JWK thumbprint for `/host/rotate-key`.
+	 */
+	nonce: string;
+	/** Expiry in seconds; a server refuses more than 60. @default 60 */
+	expiresInSeconds?: number;
+}
+
+/**
+ * Sign a host key proof: a short-lived JWT, signed by the host key and
+ * carrying it in `host_public_key`, that shows a server the caller holds the
+ * key before the server registers it. `iss` is the key's JWK thumbprint and
+ * `typ` is {@link HOST_KEY_PROOF_TYP}.
+ */
+export async function signHostKeyProof(
+	opts: SignHostKeyProofOptions,
+): Promise<string> {
+	const alg = resolveAlgorithm(opts.hostKeypair.privateKey);
+	const key = await importJWK(opts.hostKeypair.privateKey, alg);
+	return new SignJWT({
+		host_public_key: opts.hostKeypair.publicKey,
+		nonce: opts.nonce,
+	})
+		.setProtectedHeader({ alg, typ: HOST_KEY_PROOF_TYP })
+		.setIssuer(
+			await calculateJwkThumbprint(opts.hostKeypair.publicKey, "sha256"),
+		)
+		.setAudience(opts.audience)
+		.setIssuedAt()
+		.setExpirationTime(`${opts.expiresInSeconds ?? 60}s`)
+		.setJti(globalThis.crypto.randomUUID())
+		.sign(key);
+}
+
 export interface SignHostJWTOptions {
 	hostKeypair: Keypair;
 	/**

@@ -3,7 +3,13 @@ export { createAgentAuthClient } from "./client";
 export { createMemoryStorage } from "./storage";
 export type { KVStorageOptions, KVStore } from "./kv-storage";
 export { createKVStorage } from "./kv-storage";
-export { generateKeypair, signHostJWT, signAgentJWT } from "./crypto";
+export {
+	generateKeypair,
+	HOST_KEY_PROOF_TYP,
+	signAgentJWT,
+	signHostJWT,
+	signHostKeyProof,
+} from "./crypto";
 export { discoverProvider } from "./discovery";
 export { detectHostName, detectTool } from "./host-name";
 export { matchQuery, matchQueryScored } from "./search";
@@ -57,6 +63,7 @@ export type {
 export type {
 	GenerateKeypairOptions,
 	SignHostJWTOptions,
+	SignHostKeyProofOptions,
 	SignAgentJWTOptions,
 } from "./crypto";
 

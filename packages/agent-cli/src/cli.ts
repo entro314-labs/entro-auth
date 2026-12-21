@@ -351,5 +351,26 @@ export function buildCli(): Command {
 			}),
 		);
 
+	program
+		.command("host-key-proof")
+		.description(
+			"Print a host key proof (valid for 60 seconds) to paste where a provider's dashboard registers this host",
+		)
+		.requiredOption("--provider <url>", "provider URL or name")
+		.requiredOption(
+			"--user-id <id>",
+			"id of the signed-in user the dashboard registers the host for",
+		)
+		.action((opts) =>
+			run(async () => {
+				console.log(
+					await client().createHostKeyProof({
+						provider: opts.provider,
+						userId: opts.userId,
+					}),
+				);
+			}),
+		);
+
 	return program;
 }

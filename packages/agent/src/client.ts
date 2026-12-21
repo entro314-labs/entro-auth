@@ -1,4 +1,10 @@
-import { generateKeypair, signAgentJWT, signHostJWT } from "./crypto";
+import { calculateJwkThumbprint } from "jose";
+import {
+	generateKeypair,
+	signAgentJWT,
+	signHostJWT,
+	signHostKeyProof,
+} from "./crypto";
 import {
 	discoverProvider as discoverProviderConfig,
 	lookupByUrl,
@@ -274,6 +280,16 @@ export interface AgentAuthClient {
 		enrollmentToken: string;
 		name?: string;
 	}): Promise<EnrollHostResponse>;
+	/**
+	 * Sign a host key proof for this client's host key, bound to a signed-in
+	 * user of the provider, for an app that registers the host on its
+	 * dashboard: the app sends it to `/host/create` as `proof`. It is valid
+	 * for 60 seconds and once. The host key is created when there is none.
+	 */
+	createHostKeyProof(opts: {
+		provider: string;
+		userId: string;
+	}): Promise<string>;
 	/**
 	 * Claim an autonomous agent — §3.4.
 	 *
@@ -1305,7 +1321,16 @@ export function createAgentAuthClient(
 				"content-type": "application/json",
 				authorization: `Bearer ${hostJWT}`,
 			},
-			body: JSON.stringify({ public_key: newKeypair.publicKey }),
+			// The new key's id is its thumbprint: prove it is held here, bound to
+			// the key it replaces.
+			body: JSON.stringify({
+				public_key: newKeypair.publicKey,
+				proof: await signHostKeyProof({
+					hostKeypair: newKeypair,
+					audience: config.issuer,
+					nonce: await calculateJwkThumbprint(host.keypair.publicKey, "sha256"),
+				}),
+			}),
 		});
 
 		if (!res.ok) {
@@ -1338,6 +1363,11 @@ export function createAgentAuthClient(
 			body: JSON.stringify({
 				token: opts.enrollmentToken,
 				public_key: host.keypair.publicKey,
+				proof: await signHostKeyProof({
+					hostKeypair: host.keypair,
+					audience: config.issuer,
+					nonce: opts.enrollmentToken,
+				}),
 				name: opts.name ?? hostName,
 			}),
 		});
@@ -1351,6 +1381,19 @@ export function createAgentAuthClient(
 		await storage.setHostIdentity(host);
 
 		return body;
+	}
+
+	async function createHostKeyProof(opts: {
+		provider: string;
+		userId: string;
+	}): Promise<string> {
+		const config = await resolveConfig(opts.provider);
+		const host = await resolveHost();
+		return signHostKeyProof({
+			hostKeypair: host.keypair,
+			audience: config.issuer,
+			nonce: opts.userId,
+		});
 	}
 
 	// ─── Claim Autonomous Agent ─────────────────────────────────
@@ -1974,6 +2017,7 @@ export function createAgentAuthClient(
 		rotateAgentKey,
 		rotateHostKey,
 		enrollHost,
+		createHostKeyProof,
 		claimAgent,
 		getConnection,
 		getProviderConfig,
