@@ -14,7 +14,7 @@ import type {
 import { verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
-import { MemoryJwksCache } from "../utils/jwks-cache";
+import { createMemoryJwksCache } from "../utils/jwks-cache";
 import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
@@ -44,7 +44,7 @@ export function claimAgent(
 	jtiCache?: JtiCacheStore,
 	jwksCache?: JwksCacheStore,
 ) {
-	const cache = jwksCache ?? new MemoryJwksCache();
+	const cache = jwksCache ?? createMemoryJwksCache();
 
 	return createAuthEndpoint(
 		"/agent/claim",

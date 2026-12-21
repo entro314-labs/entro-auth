@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryJwksCache } from "../utils/jwks-cache";
+import { createMemoryJwksCache } from "../utils/jwks-cache";
 
 const VALID_JWKS_URL = "https://example.com/.well-known/jwks.json";
 const TEST_KEY = {
@@ -11,7 +11,7 @@ const TEST_KEY = {
 const VALID_JWKS_RESPONSE = JSON.stringify({ keys: [TEST_KEY] });
 
 describe("MemoryJwksCache — URL validation", () => {
-	const cache = new MemoryJwksCache();
+	const cache = createMemoryJwksCache();
 
 	it("rejects non-HTTPS URLs", async () => {
 		const result = await cache.getKeyByKid("http://example.com/jwks", "kid");
@@ -110,7 +110,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 			}),
 		);
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		expect(key).toEqual(TEST_KEY);
 	});
@@ -120,7 +120,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 			new Response("not found", { status: 404 }),
 		);
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		expect(key).toBeNull();
 	});
@@ -133,7 +133,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 			}),
 		);
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		expect(key).toBeNull();
 	});
@@ -141,7 +141,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 	it("returns null on fetch timeout/error", async () => {
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("timeout"));
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		expect(key).toBeNull();
 	});
@@ -152,7 +152,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 			new Response(VALID_JWKS_RESPONSE, { status: 200 }),
 		);
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		const key = await cache.getKeyByKid(VALID_JWKS_URL, "nonexistent-kid");
 		expect(key).toBeNull();
 	});
@@ -176,7 +176,7 @@ describe("MemoryJwksCache — caching behavior", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response(VALID_JWKS_RESPONSE, { status: 200 }));
 
-		const cache = new MemoryJwksCache(60_000);
+		const cache = createMemoryJwksCache(60_000);
 
 		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		const callCount = fetchMock.mock.calls.length;
@@ -191,7 +191,7 @@ describe("MemoryJwksCache — caching behavior", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response(VALID_JWKS_RESPONSE, { status: 200 }));
 
-		const cache = new MemoryJwksCache(60_000);
+		const cache = createMemoryJwksCache(60_000);
 
 		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		const callsAfterFirst = fetchMock.mock.calls.length;
@@ -207,7 +207,7 @@ describe("MemoryJwksCache — caching behavior", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response(VALID_JWKS_RESPONSE, { status: 200 }));
 
-		const cache = new MemoryJwksCache();
+		const cache = createMemoryJwksCache();
 		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
 		const callsAfterFirst = fetchMock.mock.calls.length;
 

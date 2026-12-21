@@ -14,7 +14,7 @@ import type {
 import { verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
-import { MemoryJwksCache } from "../../utils/jwks-cache";
+import { createMemoryJwksCache } from "../../utils/jwks-cache";
 import { validateKeyAlgorithm } from "../_helpers";
 
 export function rotateHostKey(
@@ -22,7 +22,7 @@ export function rotateHostKey(
 	jtiCache?: JtiCacheStore,
 	jwksCache?: JwksCacheStore,
 ) {
-	const cache = jwksCache ?? new MemoryJwksCache();
+	const cache = jwksCache ?? createMemoryJwksCache();
 	return createAuthEndpoint(
 		"/host/rotate-key",
 		{

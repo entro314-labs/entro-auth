@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	JtiCacheProxy,
-	MemoryJtiCache,
-	SecondaryStorageJtiCache,
+	createJtiCacheProxy,
+	createMemoryJtiCache,
+	createSecondaryStorageJtiCache,
 } from "../utils/jti-cache";
 
 describe("MemoryJtiCache", () => {
@@ -19,13 +19,13 @@ describe("MemoryJtiCache", () => {
 	 */
 	it("starts no timer when it is constructed", () => {
 		const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		expect(setIntervalSpy).not.toHaveBeenCalled();
 		cache.destroy();
 	});
 
 	it("drops expired entries as new ones arrive", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		cache.add("old", 10);
 		vi.advanceTimersByTime(60_000);
 		cache.add("new", 10);
@@ -34,20 +34,20 @@ describe("MemoryJtiCache", () => {
 	});
 
 	it("returns false for unseen JTI", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		expect(cache.has("abc")).toBe(false);
 		cache.destroy();
 	});
 
 	it("returns true after add", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		cache.add("abc", 60);
 		expect(cache.has("abc")).toBe(true);
 		cache.destroy();
 	});
 
 	it("returns false after TTL expires", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		cache.add("abc", 60);
 		vi.advanceTimersByTime(61_000);
 		expect(cache.has("abc")).toBe(false);
@@ -55,7 +55,7 @@ describe("MemoryJtiCache", () => {
 	});
 
 	it("returns true within TTL", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		cache.add("abc", 60);
 		vi.advanceTimersByTime(30_000);
 		expect(cache.has("abc")).toBe(true);
@@ -63,7 +63,7 @@ describe("MemoryJtiCache", () => {
 	});
 
 	it("destroy clears all entries", () => {
-		const cache = new MemoryJtiCache();
+		const cache = createMemoryJtiCache();
 		cache.add("abc", 60);
 		cache.destroy();
 		expect(cache.has("abc")).toBe(false);
@@ -79,7 +79,7 @@ describe("JtiCacheProxy", () => {
 	});
 
 	it("starts with memory cache", async () => {
-		const proxy = new JtiCacheProxy();
+		const proxy = createJtiCacheProxy();
 		await proxy.add("test", 60);
 		expect(proxy.has("test")).toBe(true);
 	});
@@ -107,7 +107,7 @@ describe("JtiCacheProxy", () => {
 			},
 		};
 
-		const proxy = new JtiCacheProxy();
+		const proxy = createJtiCacheProxy();
 		await proxy.add("old-key", 60);
 		expect(proxy.has("old-key")).toBe(true);
 
@@ -135,7 +135,7 @@ describe("SecondaryStorageJtiCache", () => {
 			},
 		};
 
-		const cache = new SecondaryStorageJtiCache(secondaryStorage);
+		const cache = createSecondaryStorageJtiCache(secondaryStorage);
 		expect(await cache.has("jti-1")).toBe(false);
 		await cache.add("jti-1", 60);
 		expect(await cache.has("jti-1")).toBe(true);

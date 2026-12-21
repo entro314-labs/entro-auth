@@ -97,115 +97,118 @@ function validateUrl(url: string): boolean {
 	}
 }
 
-export class MemoryJwksCache implements JwksCacheStore {
-	private cache = new Map<string, { keys: AgentJWK[]; fetchedAt: number }>();
-	private ttlMs: number;
+/** A JWKS cache kept in process memory. */
+export interface MemoryJwksCache extends JwksCacheStore {
+	clear(): void;
+}
 
-	constructor(ttlMs = DEFAULT_TTL_MS) {
-		this.ttlMs = ttlMs;
-	}
+/** The JWKS cache the plugin holds, moved to secondary storage by `init`. */
+export interface JwksCacheProxy extends JwksCacheStore {
+	useSecondaryStorage(storage: SecondaryStorage): void;
+}
 
-	async getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null> {
-		if (!validateUrl(jwksUrl)) return null;
+/** JWKS cache kept in process memory, each URL's keys held for `ttlMs`. */
+export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
+	const cache = new Map<string, { keys: AgentJWK[]; fetchedAt: number }>();
 
-		let entry = this.cache.get(jwksUrl);
-		const now = Date.now();
+	return {
+		async getKeyByKid(jwksUrl, kid) {
+			if (!validateUrl(jwksUrl)) return null;
 
-		if (!entry || now - entry.fetchedAt > this.ttlMs) {
-			const keys = await fetchKeys(jwksUrl);
-			if (!keys) return null;
-			entry = { keys, fetchedAt: now };
-			this.cache.set(jwksUrl, entry);
-		}
+			let entry = cache.get(jwksUrl);
+			const now = Date.now();
 
-		const match = entry.keys.find((k) => k.kid === kid);
-		if (match) return match;
+			if (!entry || now - entry.fetchedAt > ttlMs) {
+				const keys = await fetchKeys(jwksUrl);
+				if (!keys) return null;
+				entry = { keys, fetchedAt: now };
+				cache.set(jwksUrl, entry);
+			}
 
-		const freshKeys = await fetchKeys(jwksUrl);
-		if (!freshKeys) return null;
-		entry = { keys: freshKeys, fetchedAt: Date.now() };
-		this.cache.set(jwksUrl, entry);
+			const match = entry.keys.find((k) => k.kid === kid);
+			if (match) return match;
 
-		return entry.keys.find((k) => k.kid === kid) ?? null;
-	}
+			const freshKeys = await fetchKeys(jwksUrl);
+			if (!freshKeys) return null;
+			entry = { keys: freshKeys, fetchedAt: Date.now() };
+			cache.set(jwksUrl, entry);
 
-	clear(): void {
-		this.cache.clear();
-	}
+			return entry.keys.find((k) => k.kid === kid) ?? null;
+		},
+		clear() {
+			cache.clear();
+		},
+	};
 }
 
 const JWKS_PREFIX = "agent-auth:jwks:";
 
-class SecondaryStorageJwksCache implements JwksCacheStore {
-	private ttlSec: number;
+function createSecondaryStorageJwksCache(
+	storage: SecondaryStorage,
+	ttlMs = DEFAULT_TTL_MS,
+): JwksCacheStore {
+	const ttlSec = Math.ceil(ttlMs / 1000);
 
-	constructor(
-		private storage: SecondaryStorage,
-		ttlMs = DEFAULT_TTL_MS,
-	) {
-		this.ttlSec = Math.ceil(ttlMs / 1000);
-	}
+	return {
+		async getKeyByKid(jwksUrl, kid) {
+			if (!validateUrl(jwksUrl)) return null;
 
-	async getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null> {
-		if (!validateUrl(jwksUrl)) return null;
+			const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
+			const cached = await storage.get(cacheKey);
 
-		const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
-		const cached = await this.storage.get(cacheKey);
-
-		let keys: AgentJWK[] | null = null;
-		if (cached) {
-			try {
-				keys =
-					typeof cached === "string"
-						? (JSON.parse(cached) as AgentJWK[])
-						: (cached as AgentJWK[] | null);
-			} catch {
-				keys = null;
+			let keys: AgentJWK[] | null = null;
+			if (cached) {
+				try {
+					keys =
+						typeof cached === "string"
+							? (JSON.parse(cached) as AgentJWK[])
+							: (cached as AgentJWK[] | null);
+				} catch {
+					keys = null;
+				}
 			}
-		}
 
-		if (!keys) {
-			keys = await fetchKeys(jwksUrl);
-			if (!keys) return null;
-			await this.storage.set(cacheKey, JSON.stringify(keys), this.ttlSec);
-		}
+			if (!keys) {
+				keys = await fetchKeys(jwksUrl);
+				if (!keys) return null;
+				await storage.set(cacheKey, JSON.stringify(keys), ttlSec);
+			}
 
-		const match = keys.find((k) => k.kid === kid);
-		if (match) return match;
+			const match = keys.find((k) => k.kid === kid);
+			if (match) return match;
 
-		const freshKeys = await fetchKeys(jwksUrl);
-		if (!freshKeys) return null;
-		await this.storage.set(cacheKey, JSON.stringify(freshKeys), this.ttlSec);
+			const freshKeys = await fetchKeys(jwksUrl);
+			if (!freshKeys) return null;
+			await storage.set(cacheKey, JSON.stringify(freshKeys), ttlSec);
 
-		return freshKeys.find((k) => k.kid === kid) ?? null;
-	}
-
-	async clear(): Promise<void> {
-		// Secondary storage doesn't support prefix deletion;
-		// entries expire via TTL.
-	}
+			return freshKeys.find((k) => k.kid === kid) ?? null;
+		},
+		async clear() {
+			// Secondary storage doesn't support prefix deletion;
+			// entries expire via TTL.
+		},
+	};
 }
 
-export class JwksCacheProxy implements JwksCacheStore {
-	inner: JwksCacheStore;
+/**
+ * JWKS cache that starts in memory and moves to secondary storage when
+ * {@link JwksCacheProxy.useSecondaryStorage} is called.
+ */
+export function createJwksCacheProxy(ttlMs = DEFAULT_TTL_MS): JwksCacheProxy {
+	let memory: MemoryJwksCache | null = createMemoryJwksCache(ttlMs);
+	let inner: JwksCacheStore = memory;
 
-	constructor(ttlMs = DEFAULT_TTL_MS) {
-		this.inner = new MemoryJwksCache(ttlMs);
-	}
-
-	useSecondaryStorage(storage: SecondaryStorage): void {
-		if (this.inner instanceof MemoryJwksCache) {
-			// Synchronous for the memory cache; the linter reads the interface type.
-			void this.inner.clear();
-		}
-		this.inner = new SecondaryStorageJwksCache(storage);
-	}
-
-	getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null> {
-		return this.inner.getKeyByKid(jwksUrl, kid);
-	}
-
-	clear(): void | Promise<void> {
-		return this.inner.clear();
-	}
+	return {
+		useSecondaryStorage(storage) {
+			memory?.clear();
+			memory = null;
+			inner = createSecondaryStorageJwksCache(storage);
+		},
+		getKeyByKid(jwksUrl, kid) {
+			return inner.getKeyByKid(jwksUrl, kid);
+		},
+		clear() {
+			return inner.clear();
+		},
+	};
 }

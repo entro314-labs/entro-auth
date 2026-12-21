@@ -5,8 +5,8 @@ import { createAgentAuthBeforeHook } from "./middleware";
 import { createAgentRoutes } from "./routes";
 import { agentSchema } from "./schema";
 import type { AgentAuthOptions, ResolvedAgentAuthOptions } from "./types";
-import { JtiCacheProxy } from "./utils/jti-cache";
-import { JwksCacheProxy } from "./utils/jwks-cache";
+import { createJtiCacheProxy } from "./utils/jti-cache";
+import { createJwksCacheProxy } from "./utils/jwks-cache";
 import { buildRateLimits } from "./utils/rate-limit";
 
 declare module "@entro-auth/core" {
@@ -88,8 +88,8 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		}
 	}
 
-	const jtiCache = new JtiCacheProxy();
-	const jwksCache = new JwksCacheProxy();
+	const jtiCache = createJtiCacheProxy();
+	const jwksCache = createJwksCacheProxy();
 	const schema = mergeSchema(agentSchema(), opts.schema);
 	const routes = createAgentRoutes(opts, jtiCache, jwksCache);
 
