@@ -1,5 +1,3 @@
-import type { GenericEndpointContext } from "entro-auth";
-
 type SecretConfig =
 	| string
 	| { keys: Map<number, string>; legacySecret?: string | undefined };
@@ -24,14 +22,17 @@ export function oldestSecret(config: SecretConfig, current: string): string {
  * The key persistent NameIDs and SessionIndex values are derived from. A service provider knows
  * each user by their persistent NameID, so the key must outlive a rotation of Entro Auth's
  * secret: `identifierSecret` when set, else the oldest secret.
+ *
+ * Takes an endpoint context, or anything with the auth context (`{ context: await auth.$context }`),
+ * so an application can derive the same values outside a request, with `persistentNameId`.
+ *
+ * @param ctx - An endpoint context, or `{ context }` with Entro Auth's auth context.
+ * @param configured - The plugin's `identifierSecret` option, if set.
  */
 export function identifierSecret(
-	ctx: GenericEndpointContext,
+	ctx: { context: { secret: string; secretConfig: string | SecretConfig } },
 	configured: string | undefined,
 ): string {
 	if (configured !== undefined) return configured;
-	return oldestSecret(
-		(ctx.context as unknown as { secretConfig: SecretConfig }).secretConfig,
-		ctx.context.secret,
-	);
+	return oldestSecret(ctx.context.secretConfig, ctx.context.secret);
 }

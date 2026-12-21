@@ -47,6 +47,8 @@ import { trimSlashes } from "./url";
 import { PACKAGE_VERSION } from "./version";
 
 export { SAML_IDP_ERROR_CODES } from "./errors";
+export { identifierSecret } from "./identifier-secret";
+export { persistentNameId } from "./persistent-nameid";
 export { NAMEID_FORMAT } from "./types";
 export { SamlIdpConfigError } from "./options";
 export {

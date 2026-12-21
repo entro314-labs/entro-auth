@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import type { GenericEndpointContext } from "entro-auth";
 import { isStateful } from "entro-auth/api";
 import { warnUserWritableFields } from "../attributes";
@@ -13,6 +12,7 @@ import {
 	matchOrganization,
 	warnClaimableOrganizations,
 } from "../organizations";
+import { persistentNameId } from "../persistent-nameid";
 import {
 	identityFor,
 	keySecretsFor,
@@ -37,7 +37,6 @@ import { TenantKeyError } from "../saml/tenant-keys";
 import type { KeySecret, TenantKeyStore } from "../saml/tenant-keys";
 import { recordExchangeable } from "../storage/exchange-record";
 import { recordParticipant, sessionIndexOf } from "../storage/participants";
-import { base64url } from "../storage/pending";
 import type { ValidatedRequest } from "../storage/pending";
 import { NAMEID_FORMAT } from "../types";
 import type {
@@ -381,14 +380,8 @@ function defaultNameId(
 	sp: ResolvedServiceProvider,
 	user: SamlIdpUser,
 ): string {
-	if (sp.nameIdFormat === NAMEID_FORMAT.persistent) {
-		const input =
-			sp.tenantId === undefined
-				? `saml-idp:persistent\u0000${sp.entityId}\u0000${user.id}`
-				: `saml-idp:persistent\u0000${sp.tenantId}\u0000${sp.entityId}\u0000${user.id}`;
-		const mac = createHmac("sha256", secret).update(input).digest();
-		return base64url(new Uint8Array(mac));
-	}
+	if (sp.nameIdFormat === NAMEID_FORMAT.persistent)
+		return persistentNameId(secret, sp.entityId, sp.tenantId, user.id);
 	if (sp.nameIdFormat === NAMEID_FORMAT.transient) return newSamlId();
 	return user.email;
 }
