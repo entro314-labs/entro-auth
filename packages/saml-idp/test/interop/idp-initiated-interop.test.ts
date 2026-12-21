@@ -1,13 +1,17 @@
 // IdP-initiated SSO (D-021): independent SPs accept our unsolicited Response only when they are
 // configured for unsolicited Responses, which proves the Response really is unsolicited.
+//  - @node-saml/node-saml: accepted with validateInResponseTo "never", rejected with "always"
 //  - @entro-auth/sso: accepted with saml.allowIdpInitiated, rejected without it
 // (The strict samlify SP accepts it too: test/integration/idp-initiated.test.ts.)
 import { sso } from "@entro-auth/sso";
+import { SAML } from "@node-saml/node-saml";
 import { entroAuth } from "entro-auth";
 import { memoryAdapter } from "entro-auth/adapters/memory";
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import { AUTH_BASE, createHost } from "../support/host";
 import { Browser, readAutoPost, SSO_URL } from "../support/sp";
+
+const keys = inject("keys");
 
 const BA_SP_BASE = "https://sp.test";
 const BA_SP_ISSUER = `${BA_SP_BASE}/api/auth/sso/saml2/sp/metadata`;
@@ -45,6 +49,50 @@ async function idp() {
 	).text();
 	return { ...host, metadata };
 }
+
+describe("interop: IdP-initiated SSO with @node-saml/node-saml", () => {
+	const nodeSaml = (validateInResponseTo: "never" | "always") =>
+		new SAML({
+			issuer: NS_ISSUER,
+			callbackUrl: NS_ACS,
+			entryPoint: SSO_URL,
+			idpCert: keys.idp.certificate,
+			audience: NS_ISSUER,
+			wantAssertionsSigned: true,
+			wantAuthnResponseSigned: true,
+			validateInResponseTo: validateInResponseTo as any,
+			acceptedClockSkewMs: 60_000,
+		});
+
+	it("accepts the unsolicited Response with validateInResponseTo: never", async () => {
+		const { auth } = await idp();
+		const browser = new Browser(auth);
+		const user = await browser.signUp();
+		const form = await readAutoPost(await browser.fetch(init("node-saml")));
+		expect(form.action).toBe(NS_ACS);
+		expect(form.relayState).toBe("/app/home");
+		expect(form.xml).not.toContain("InResponseTo");
+		const { profile, loggedOut } = await nodeSaml(
+			"never",
+		).validatePostResponseAsync({ SAMLResponse: form.samlResponse });
+		expect(loggedOut).toBe(false);
+		expect(profile?.nameID).toBe(user.email);
+		expect(profile?.email).toBe(user.email);
+		expect(profile?.inResponseTo).toBeUndefined();
+	});
+
+	it("rejects it with validateInResponseTo: always, because InResponseTo is missing", async () => {
+		const { auth } = await idp();
+		const browser = new Browser(auth);
+		await browser.signUp();
+		const form = await readAutoPost(await browser.fetch(init("node-saml")));
+		await expect(
+			nodeSaml("always").validatePostResponseAsync({
+				SAMLResponse: form.samlResponse,
+			}),
+		).rejects.toThrow(/^InResponseTo is missing from response$/);
+	});
+});
 
 describe("interop: IdP-initiated SSO with @entro-auth/sso", () => {
 	const spAuth = (metadata: string, allowIdpInitiated: boolean) =>

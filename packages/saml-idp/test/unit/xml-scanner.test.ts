@@ -2,10 +2,12 @@
 // xmldom does. It must be linear in the input, cap nesting depth (xmldom is quadratic in nested
 // namespace declarations), keep tracking namespace scopes correctly, and never refuse a
 // well-formed document.
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MAX_XML_DEPTH, parseXmlStrict } from "../../src/saml/xml";
 
 const MiB = 1024 * 1024;
+const RUNS = Number(process.env.FUZZ_RUNS ?? 150);
 
 /** Milliseconds to parse (or refuse) `xml`. */
 function time(xml: string): number {
@@ -83,6 +85,61 @@ describe("xml scanner: namespace scopes", () => {
 		expect(() =>
 			parseXmlStrict(`<a x="1>2" xmlns:p="u" xmlns:q="u" p:z="1" q:z="2"/>`),
 		).toThrow(/duplicates/);
+	});
+});
+
+describe("xml scanner: never refuses a well-formed document", () => {
+	const name = fc.stringMatching(/^[a-z][a-z0-9]{0,5}$/);
+	const text = fc.string({ maxLength: 20 }).map((s) =>
+		// oxlint-disable-next-line no-control-regex -- removing the characters XML can't carry (D-036)
+		s.replace(/[<&\]\u0000-\u001f\ud800-\udfff\ufffd-\uffff]/g, ""),
+	);
+	const value = text.map((s) => s.replace(/"/g, ""));
+	type Node = string;
+	const tree: fc.Arbitrary<Node> = fc.letrec<{ node: Node }>((tie) => ({
+		node: fc.oneof(
+			{ depthSize: "small", withCrossShrink: true },
+			text,
+			text.map((t) => `<!--${t.replace(/-/g, "")}-->`),
+			text.map((t) => `<![CDATA[${t}]]>`),
+			fc
+				.tuple(
+					name,
+					fc.uniqueArray(fc.tuple(name, value), {
+						selector: ([n]) => n,
+						maxLength: 3,
+					}),
+					fc.option(
+						fc.tuple(
+							fc.constantFrom("p", "q"),
+							fc.constantFrom("urn:a", "urn:b"),
+						),
+					),
+					fc.array(tie("node"), { maxLength: 4 }),
+					fc.constantFrom(" ", "\n", "\t", ""),
+				)
+				.map(([el, attrs, ns, children, ws]) => {
+					const a = attrs
+						.map(
+							([k, v], i) =>
+								` ${k}${i % 2 ? " = " : "="}${i % 2 ? `'${v.replace(/'/g, "")}'` : `"${v}"`}`,
+						)
+						.join("");
+					const decl = ns ? ` xmlns:${ns[0]}="${ns[1]}" ${ns[0]}:only="1"` : "";
+					return children.length
+						? `<${el}${a}${decl}${ws}>${children.join("")}</${el}>`
+						: `<${el}${a}${decl}${ws}/>`;
+				}),
+		),
+	})).node;
+
+	it("any generated well-formed tree parses", async () => {
+		await fc.assert(
+			fc.property(tree, (body) => {
+				parseXmlStrict(`<?xml version="1.0"?><root>${body}</root>`);
+			}),
+			{ numRuns: RUNS * 2 },
+		);
 	});
 });
 

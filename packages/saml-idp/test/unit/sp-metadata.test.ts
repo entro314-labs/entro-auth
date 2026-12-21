@@ -1,3 +1,4 @@
+import { SAML } from "@node-saml/node-saml";
 import * as samlify from "samlify";
 import { describe, expect, inject, it } from "vitest";
 import {
@@ -73,6 +74,34 @@ describe("serviceProviderFromMetadata", () => {
 			b64Body(keys.sp.certificate),
 		);
 		expect(r.warnings.some((w) => w.includes("HTTP-Redirect"))).toBe(true);
+	});
+
+	it("reads node-saml-generated SP metadata, separating encryption and signing certificates", async () => {
+		const saml = new SAML({
+			issuer: "https://node-saml.test/sp",
+			callbackUrl: "https://node-saml.test/acs",
+			idpCert: keys.idp.certificate,
+			entryPoint: "https://idp.test/sso",
+			identifierFormat: NAMEID_FORMAT.emailAddress,
+			decryptionPvk: keys.idpNext.privateKey,
+			privateKey: keys.sp.privateKey,
+		});
+		const xml = saml.generateServiceProviderMetadata(
+			keys.idpNext.certificate,
+			keys.sp.certificate,
+		);
+		const r = await serviceProviderFromMetadata(xml, { id: "n" });
+		expect(r.serviceProvider).toMatchObject({
+			entityId: "https://node-saml.test/sp",
+			acsUrls: ["https://node-saml.test/acs"],
+			nameIdFormat: NAMEID_FORMAT.emailAddress,
+		});
+		expect((r.serviceProvider.spCertificates as string[]).map(b64Body)).toEqual(
+			[b64Body(keys.sp.certificate)],
+		);
+		expect(r.encryptionCertificates.map(b64Body)).toEqual([
+			b64Body(keys.idpNext.certificate),
+		]);
 	});
 
 	it("picks up the SingleLogoutService (HTTP-Redirect preferred)", async () => {

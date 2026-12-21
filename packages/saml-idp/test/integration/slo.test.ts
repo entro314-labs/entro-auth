@@ -1,5 +1,6 @@
 // SAML Single Logout (D-028): SP- and IdP-initiated, front-channel propagation, authentication.
 import { createPrivateKey } from "node:crypto";
+import { SAML } from "@node-saml/node-saml";
 import { describe, expect, inject, it, vi } from "vitest";
 import {
 	buildLogoutResponse,
@@ -18,6 +19,7 @@ import { authnRequestXml, Browser, readAutoPost, SSO_URL } from "../support/sp";
 
 const keys = inject("keys");
 const SLO = `${AUTH_BASE}/saml2/idp/slo`;
+const IDP_ENTITY = "https://auth.test/api/auth/saml2/idp";
 const A = {
 	id: "sp-a",
 	entityId: SP_ENTITY_ID,
@@ -688,6 +690,37 @@ describe("IdP-initiated logout", () => {
 });
 
 describe("Single Logout: interop and metadata", () => {
+	it("node-saml SP: its signed LogoutRequest is accepted, and it validates our LogoutResponse", async () => {
+		const { browser } = await host();
+		const a = await signIn(browser, A);
+		const sp = new SAML({
+			issuer: A.entityId,
+			callbackUrl: A.acs,
+			entryPoint: SSO_URL,
+			logoutUrl: SLO,
+			idpCert: keys.idp.certificate,
+			privateKey: keys.sp.privateKey,
+			signatureAlgorithm: "sha256",
+			validateInResponseTo: "never" as any,
+		});
+		const url = await sp.getLogoutUrlAsync(
+			{
+				issuer: IDP_ENTITY,
+				nameID: a.nameId,
+				nameIDFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+				sessionIndex: a.sessionIndex,
+			} as any,
+			"rs",
+			{},
+		);
+		const res = await browser.fetch(url);
+		expect(await signedIn(browser)).toBe(false);
+		const location = new URL(res.headers.get("location")!);
+		const query = Object.fromEntries(location.searchParams) as any;
+		const r = await sp.validateRedirectAsync(query, location.search.slice(1));
+		expect(r.loggedOut).toBe(true);
+	});
+
 	it("metadata advertises SingleLogoutService only when enabled", async () => {
 		const { auth } = await host();
 		const md = await (

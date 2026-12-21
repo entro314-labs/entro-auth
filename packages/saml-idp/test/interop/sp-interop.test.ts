@@ -1,12 +1,16 @@
 // Phase 3 (amended): independent SP implementations must accept our assertions end to end.
 //  - @entro-auth/sso — Entro Auth's own SAML SP (dogfooding)
+//  - @node-saml/node-saml — a second, unrelated implementation with strict settings
 // The IdP runs on the ADDENDUM-01 host (workerd: withCloudflare + D1/Drizzle; node: node:sqlite).
 import { sso } from "@entro-auth/sso";
+import { SAML } from "@node-saml/node-saml";
 import { entroAuth } from "entro-auth";
 import { memoryAdapter } from "entro-auth/adapters/memory";
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import { AUTH_BASE, createHost } from "../support/host";
 import { Browser, readAutoPost, SSO_URL } from "../support/sp";
+
+const keys = inject("keys");
 
 // Entro Auth SP
 const BA_SP_BASE = "https://sp.test";
@@ -126,5 +130,74 @@ describe("interop: @entro-auth/sso as the SP", () => {
 		const session = await spBrowser.fetch(`${BA_SP_BASE}/api/auth/get-session`);
 		const body = (await session.json()) as { user?: { email: string } } | null;
 		expect(body?.user?.email).toBe(user.email);
+	});
+});
+
+describe("interop: @node-saml/node-saml as the SP", () => {
+	const nodeSaml = (idpCert: string) =>
+		new SAML({
+			issuer: NS_ISSUER,
+			callbackUrl: NS_ACS,
+			entryPoint: SSO_URL,
+			idpCert,
+			audience: NS_ISSUER,
+			wantAssertionsSigned: true,
+			wantAuthnResponseSigned: true,
+			validateInResponseTo: "always" as any,
+			acceptedClockSkewMs: 60_000,
+			signatureAlgorithm: "sha256",
+		});
+
+	it("validates our Response, InResponseTo included", async () => {
+		const { auth } = await idp();
+		const sp = nodeSaml(keys.idp.certificate);
+		const url = await sp.getAuthorizeUrlAsync("ns-relay", undefined, {});
+		const browser = new Browser(auth);
+		const user = await browser.signUp("dave@example.com");
+		const res = await browser.fetch(url);
+		expect(res.status).toBe(200);
+		const form = await readAutoPost(res);
+		expect(form.action).toBe(NS_ACS);
+		expect(form.relayState).toBe("ns-relay");
+		const { profile, loggedOut } = await sp.validatePostResponseAsync({
+			SAMLResponse: form.samlResponse,
+		});
+		expect(loggedOut).toBe(false);
+		expect(profile?.nameID).toBe(user.email);
+		expect(profile?.issuer).toBe("https://auth.test/api/auth/saml2/idp");
+		expect(profile?.email).toBe(user.email);
+	});
+
+	it("receives a signed NoAuthnContext error when the IdP can't satisfy RequestedAuthnContext", async () => {
+		const { auth } = await idp({
+			authnContextClassRef:
+				"urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified",
+		});
+		const sp = nodeSaml(keys.idp.certificate);
+		const browser = new Browser(auth);
+		await browser.signUp();
+		const form = await readAutoPost(
+			await browser.fetch(await sp.getAuthorizeUrlAsync("", undefined, {})),
+		);
+		expect(form.xml).toContain(
+			"urn:oasis:names:tc:SAML:2.0:status:NoAuthnContext",
+		);
+		expect(form.xml).not.toContain("<saml:Assertion");
+		await expect(
+			sp.validatePostResponseAsync({ SAMLResponse: form.samlResponse }),
+		).rejects.toThrow(/Responder error/);
+	});
+
+	it("rejects our Response when configured with a different IdP certificate", async () => {
+		const { auth } = await idp();
+		const sp = nodeSaml(keys.sp.certificate);
+		const browser = new Browser(auth);
+		await browser.signUp();
+		const form = await readAutoPost(
+			await browser.fetch(await sp.getAuthorizeUrlAsync("", undefined, {})),
+		);
+		await expect(
+			sp.validatePostResponseAsync({ SAMLResponse: form.samlResponse }),
+		).rejects.toThrow();
 	});
 });

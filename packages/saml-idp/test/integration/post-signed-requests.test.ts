@@ -1,7 +1,8 @@
-import { describe, expect, inject, it } from "vitest";
 // Signed AuthnRequests over HTTP-POST (D-025): enveloped XML signatures, with the XSW rules in
 // src/saml/xmldsig.ts. Each attack below is stopped by one specific rule; see the mutation notes
 // in DECISIONS.md D-025.
+import { SAML } from "@node-saml/node-saml";
+import { describe, expect, inject, it } from "vitest";
 import { SignedXml } from "xml-crypto";
 import { SP_ACS, SP_ENTITY_ID } from "../support/config";
 import { createHost } from "../support/host";
@@ -11,6 +12,7 @@ import {
 	Browser,
 	postBinding,
 	readAutoPost,
+	SSO_URL,
 } from "../support/sp";
 
 const keys = inject("keys");
@@ -123,6 +125,38 @@ describe("signed AuthnRequests over HTTP-POST", () => {
 				}),
 			),
 		);
+	});
+
+	it("interop: node-saml's signed POST AuthnRequest is accepted", async () => {
+		const browser = await host();
+		const saml = new SAML({
+			issuer: SP_ENTITY_ID,
+			callbackUrl: SP_ACS,
+			entryPoint: SSO_URL,
+			idpCert: keys.idp.certificate,
+			authnRequestBinding: "HTTP-POST",
+			privateKey: keys.sp.privateKey,
+			signatureAlgorithm: "sha256",
+			digestAlgorithm: "sha256",
+			disableRequestedAuthnContext: true,
+		});
+		const html = await saml.getAuthorizeFormAsync("rs", undefined, {});
+		const samlRequest = /name="SAMLRequest" value="([^"]+)"/.exec(html)![1]!;
+		const res = await browser.follow(
+			await browser.fetch(SSO_URL, {
+				method: "POST",
+				crossSite: true,
+				headers: {
+					"content-type": "application/x-www-form-urlencoded",
+					origin: "https://sp.test",
+				},
+				body: new URLSearchParams({
+					SAMLRequest: samlRequest,
+					RelayState: "rs",
+				}).toString(),
+			}),
+		);
+		await expectAccepted(res);
 	});
 
 	it("rejects an unsigned request when signatures are required", async () => {

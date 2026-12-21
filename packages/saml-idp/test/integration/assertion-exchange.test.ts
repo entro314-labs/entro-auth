@@ -2,6 +2,7 @@
 // and `getSamlIdpExchange(ctx).verifyIssuedAssertion` vouches for it once, to the mapped client.
 // Each refusal is produced with only its one defect. Both runtimes.
 import { createPrivateKey } from "node:crypto";
+import { SAML } from "@node-saml/node-saml";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { organization } from "entro-auth/plugins";
 import { describe, expect, inject, it, vi } from "vitest";
@@ -16,7 +17,7 @@ import { SP_ACS, SP_ENTITY_ID } from "../support/config";
 import type { TestSamlOptions } from "../support/config";
 import { AUTH_BASE, createHost, createHostDatabase } from "../support/host";
 import type { HostDatabase } from "../support/host";
-import { Browser, readAutoPost } from "../support/sp";
+import { Browser, readAutoPost, SSO_URL } from "../support/sp";
 
 const keys = inject("keys");
 const CLIENT = "agent-client";
@@ -160,6 +161,27 @@ describe("assertion exchange (D-071)", () => {
 			clientId: CLIENT,
 		});
 		expect(s.exchanged[0].tenantId).toBeUndefined();
+	});
+
+	it("the assertion as node-saml extracts it (getAssertionXml) verifies too", async () => {
+		const s = await setup();
+		const { samlResponse } = await s.issue();
+		const sp = new SAML({
+			issuer: SP_ENTITY_ID,
+			callbackUrl: SP_ACS,
+			entryPoint: SSO_URL,
+			idpCert: keys.idp.certificate,
+			audience: SP_ENTITY_ID,
+			wantAssertionsSigned: true,
+			validateInResponseTo: "never" as any,
+			acceptedClockSkewMs: 60_000,
+		});
+		const { profile } = await sp.validatePostResponseAsync({
+			SAMLResponse: samlResponse,
+		});
+		const xml = profile?.getAssertionXml?.();
+		expect(typeof xml).toBe("string");
+		expect((await s.exchange(xml as string)).userId).toBe(s.user.id);
 	});
 
 	it("exchange is off unless an SP opts in, or tokenExchange.enabled: no capability on the context", async () => {

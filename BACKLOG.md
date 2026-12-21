@@ -18,11 +18,11 @@ What changed from the source:
 - `Buffer` replaced by `Uint8Array` in `saml/certificate.ts` and `saml/xmldsig.ts`.
 - The test host runs on plain Entro Auth with node:sqlite in place of a Cloudflare host.
 - A banned user: the admin plugin here refuses the session when it is looked up (`validateSession`), so the plugin sees nobody signed in and redirects to the sign-in page (401 on the registry API) where the source answered 403 `ACCOUNT_INACTIVE`. The plugin's own check stays as a second line.
+- `@node-saml/node-saml` and `fast-check` are dev dependencies of `packages/saml-idp`, so the tests that use node-saml as a second, unrelated service provider and the property tests run as in the source. fast-check 5's `assert` returns a promise, so the two property tests await it.
 - `wasm/xsd.wasm` (libxml2 2.15.4) was rebuilt from `wasm-validator/` in the pinned emsdk container on 2026-12-21: byte-identical, sha256 `cfef04b6…0103`.
 
 Open:
 
-- Tests that used `@node-saml/node-saml` as a second, unrelated service provider and the property tests on `fast-check` were removed with those two packages: no test dependency was added. Adding the two as dev dependencies would restore them unchanged.
 - The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
 - The tests are not typechecked (`tsconfig.json` includes `src` only).
 - Repository rules the source does not meet yet: 10 classes (error classes used through `instanceof`, `SpDirectory`, `SpMetadataCache`), about 90 `any`, `node:zlib` `deflateRawSync` in `saml/logout.ts` (replace with `CompressionStream`). `node:crypto` stays, as in the SSO plugin: Workers need `nodejs_compat`.
