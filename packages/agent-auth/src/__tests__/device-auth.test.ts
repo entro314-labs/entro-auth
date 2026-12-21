@@ -378,7 +378,7 @@ describe("/agent/device/code endpoint", () => {
 		});
 
 		expect(res.ok).toBe(false);
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(404);
 	});
 });
 

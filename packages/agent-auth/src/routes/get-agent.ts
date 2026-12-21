@@ -1,10 +1,9 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
-import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentMetadata,
 	ResolvedAgentAuthOptions,
@@ -49,17 +48,12 @@ export function getAgent(opts: ResolvedAgentAuthOptions) {
 		async (ctx) => {
 			const session = ctx.context.session;
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [
-					{ field: "id", value: ctx.query.agent_id },
-					{ field: "userId", value: session.user.id },
-				],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
+			// The agent's owner only (its user, or its host's): see authorization.ts.
+			const agent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				ctx.query.agent_id,
+				{ kind: "user", userId: session.user.id },
+			);
 
 			const grants = await ctx.context.adapter.findMany<AgentCapabilityGrant>({
 				model: TABLE.grant,

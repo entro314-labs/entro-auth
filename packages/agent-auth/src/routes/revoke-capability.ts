@@ -1,13 +1,12 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
-	AgentHost,
 	AgentSession,
 	HostSession,
 	ResolvedAgentAuthOptions,
@@ -72,14 +71,16 @@ export function revokeCapability(opts: ResolvedAgentAuthOptions) {
 
 			const { agent_id: agentId, capabilities: capabilityNames } = ctx.body;
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: agentId }],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
+			// See authorization.ts: 404 for an agent the caller may not act on.
+			const agent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				agentId,
+				agentSession
+					? { kind: "agent", agentId: agentSession.agent.id }
+					: hostSession
+						? { kind: "host", hostId: hostSession.host.id }
+						: { kind: "user", userId: userSession!.user.id },
+			);
 
 			// Symmetric with /agent/grant-capability: revoking capabilities on a
 			// revoked agent is a no-op semantically (all grants already revoked
@@ -87,34 +88,6 @@ export function revokeCapability(opts: ResolvedAgentAuthOptions) {
 			// clearer for callers than returning a silent empty diff.
 			if (agent.status === "revoked") {
 				throw agentError("FORBIDDEN", ERR.AGENT_REVOKED);
-			}
-
-			// Authorisation: each session type must prove ownership of the agent.
-			// We mirror /agent/revoke and use opaque errors to avoid enumeration.
-			if (agentSession) {
-				if (agent.id !== agentSession.agent.id) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
-			} else if (hostSession) {
-				if (agent.hostId !== hostSession.host.id) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
-			} else if (userSession) {
-				if (agent.userId !== userSession.user.id) {
-					// Fall back to host ownership: a host owner can revoke caps for
-					// agents on that host even if the agent has no userId yet
-					// (autonomous / pending claim).
-					if (!agent.hostId) {
-						throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-					}
-					const host = await ctx.context.adapter.findOne<AgentHost>({
-						model: TABLE.host,
-						where: [{ field: "id", value: agent.hostId }],
-					});
-					if (!host || host.userId !== userSession.user.id) {
-						throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-					}
-				}
 			}
 
 			const now = new Date();

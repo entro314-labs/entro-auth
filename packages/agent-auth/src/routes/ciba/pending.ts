@@ -1,5 +1,6 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
+import { ownedBy } from "../../authorization";
 import { TABLE } from "../../constants";
 import type { Agent, AgentCapabilityGrant, ApprovalRequest } from "../../types";
 
@@ -21,7 +22,7 @@ export function cibaPending() {
 			const requests = await ctx.context.adapter.findMany<ApprovalRequest>({
 				model: TABLE.approval,
 				where: [
-					{ field: "userId", value: session.user.id },
+					...ownedBy(session.user.id),
 					{ field: "status", value: "pending" },
 				],
 				sortBy: { field: "createdAt", direction: "desc" },

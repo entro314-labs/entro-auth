@@ -1,13 +1,12 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
-	AgentHost,
 	AgentSession,
 	HostSession,
 	ResolvedAgentAuthOptions,
@@ -53,41 +52,16 @@ export function revokeAgent(opts: ResolvedAgentAuthOptions) {
 				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST);
 			}
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: agentId }],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
-
-			if (agentSession) {
-				if (agent.id !== agentSession.agent.id) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
-			} else if (hostSession) {
-				if (agent.hostId !== hostSession.host.id) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-				}
-			} else if (userSession) {
-				if (agent.userId !== userSession.user.id) {
-					// Fall back to host ownership: a host owner can revoke agents on
-					// their host even when the agent has no userId yet (autonomous /
-					// pending claim). Symmetric with /agent/grant-capability and
-					// /agent/revoke-capability.
-					if (!agent.hostId) {
-						throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-					}
-					const host = await ctx.context.adapter.findOne<AgentHost>({
-						model: TABLE.host,
-						where: [{ field: "id", value: agent.hostId }],
-					});
-					if (!host || host.userId !== userSession.user.id) {
-						throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-					}
-				}
-			}
+			// See authorization.ts: 404 for an agent the caller may not act on.
+			const agent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				agentId,
+				agentSession
+					? { kind: "agent", agentId: agentSession.agent.id }
+					: hostSession
+						? { kind: "host", hostId: hostSession.host.id }
+						: { kind: "user", userId: userSession!.user.id },
+			);
 
 			const now = new Date();
 			await ctx.context.adapter.update({

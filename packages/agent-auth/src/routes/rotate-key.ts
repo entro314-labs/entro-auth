@@ -1,10 +1,11 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { calculateJwkThumbprint, decodeJwt } from "jose";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
-import type { Agent, HostSession, ResolvedAgentAuthOptions } from "../types";
+import type { HostSession, ResolvedAgentAuthOptions } from "../types";
 import { validatePublicKey } from "./_helpers";
 
 /**
@@ -56,24 +57,17 @@ export function rotateKey(opts: ResolvedAgentAuthOptions) {
 				);
 			}
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: agentId }],
+			// A host acts on its own agents only: see authorization.ts.
+			const agent = await authorizeAgentAccess(ctx.context.adapter, agentId, {
+				kind: "host",
+				hostId: hostSession.host.id,
 			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
 
 			if (agent.status !== "active") {
 				throw agentError(
 					"FORBIDDEN",
 					agent.status === "revoked" ? ERR.AGENT_REVOKED : ERR.AGENT_PENDING,
 				);
-			}
-
-			if (agent.hostId !== hostSession.host.id) {
-				throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
 			}
 
 			const kid = typeof publicKey.kid === "string" ? publicKey.kid : null;

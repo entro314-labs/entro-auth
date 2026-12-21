@@ -1,6 +1,7 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { ownedBy } from "../../authorization";
 import { TABLE } from "../../constants";
 import type { AgentHost } from "../../types";
 import { parseCapabilityIds } from "../../utils/capabilities";
@@ -35,7 +36,7 @@ export function listHosts() {
 			const session = ctx.context.session;
 
 			const where: Array<{ field: string; value: string }> = [
-				{ field: "userId", value: session.user.id },
+				...ownedBy(session.user.id),
 			];
 			if (ctx.query?.status) {
 				where.push({ field: "status", value: ctx.query.status });

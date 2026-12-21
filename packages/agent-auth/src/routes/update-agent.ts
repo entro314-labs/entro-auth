@@ -1,10 +1,10 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
-import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
-import type { Agent, ResolvedAgentAuthOptions } from "../types";
+import type { ResolvedAgentAuthOptions } from "../types";
 
 /**
  * POST /agent/update
@@ -38,17 +38,11 @@ export function updateAgent(opts: ResolvedAgentAuthOptions) {
 
 			const { agent_id: agentId, name, metadata } = ctx.body;
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [
-					{ field: "id", value: agentId },
-					{ field: "userId", value: session.user.id },
-				],
+			// The agent's owner only (its user, or its host's): see authorization.ts.
+			const agent = await authorizeAgentAccess(ctx.context.adapter, agentId, {
+				kind: "user",
+				userId: session.user.id,
 			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
 
 			const update: Record<string, unknown> = {
 				updatedAt: new Date(),

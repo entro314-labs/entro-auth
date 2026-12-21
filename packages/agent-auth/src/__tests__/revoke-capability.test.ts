@@ -242,7 +242,9 @@ describe("POST /agent/revoke-capability", () => {
 				capabilities: ["check_balance"],
 			}),
 		});
-		await expectError(res, "unauthorized", 403);
+		// 404, as for an agent that does not exist: no answer reveals another
+		// party's agent.
+		await expectError(res, "agent_not_found", 404);
 	});
 
 	it("allows the host to revoke capabilities on an agent it owns via host JWT", async () => {
@@ -286,7 +288,9 @@ describe("POST /agent/revoke-capability", () => {
 				capabilities: ["transfer"],
 			}),
 		});
-		await expectError(res, "unauthorized", 403);
+		// 404, as for an agent that does not exist: no answer reveals another
+		// party's agent.
+		await expectError(res, "agent_not_found", 404);
 	});
 
 	it("emits a capability.revoked audit event with the affected capabilities", async () => {

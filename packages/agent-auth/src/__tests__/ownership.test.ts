@@ -269,3 +269,108 @@ describe("organization colleagues", () => {
 		});
 	}
 });
+
+describe("an agent named by id", () => {
+	it("that belongs to another user answers like one that does not exist", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{ name: "victim host", public_key: host.publicKey },
+			s.victim.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+		});
+		// Revoked, so a route that reported the status before checking access
+		// would answer agent_revoked.
+		await s.context.adapter.update({
+			model: "agent",
+			where: [{ field: "id", value: agentId }],
+			update: { status: "revoked" },
+		});
+		for (const [path, body] of [
+			["/agent/revoke", { agent_id: agentId }],
+			[
+				"/agent/revoke-capability",
+				{ agent_id: agentId, capabilities: ["read_data"] },
+			],
+			["/agent/revoke", { agent_id: "does-not-exist" }],
+		] as const) {
+			const res = await s.client.authedPost(path, body, s.attacker.cookie);
+			expect(res.status).toBe(404);
+			expect((await json<{ error: string }>(res)).error).toBe(
+				"agent_not_found",
+			);
+		}
+		const read = await s.client.authedGet(
+			`/agent/get?agent_id=${agentId}`,
+			s.attacker.cookie,
+		);
+		expect(read.status).toBe(404);
+	});
+
+	it("without a user is its host owner's to read and update", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{ name: "own host", public_key: host.publicKey },
+			s.victim.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+		});
+		await s.context.adapter.update({
+			model: "agent",
+			where: [{ field: "id", value: agentId }],
+			update: { userId: null },
+		});
+		const read = await s.client.authedGet(
+			`/agent/get?agent_id=${agentId}`,
+			s.victim.cookie,
+		);
+		expect(read.status).toBe(200);
+		const listed = await s.client.authedGet("/agent/list", s.victim.cookie);
+		expect(
+			(await json<{ agents: Array<{ agent_id: string }> }>(listed)).agents.map(
+				(a) => a.agent_id,
+			),
+		).toContain(agentId);
+	});
+
+	it("whose user is someone else is not its host owner's to revoke", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const created = await s.client.authedPost(
+			"/host/create",
+			{ name: "shared host", public_key: host.publicKey },
+			s.attacker.cookie,
+		);
+		const { hostId } = await json<{ hostId: string }>(created);
+		const { agentId } = await s.client.registerAgentViaHost({
+			hostKeypair: host,
+			agentKeypair: await generateTestKeypair(),
+			hostId,
+		});
+		// The agent belongs to the victim although it runs on the attacker's host.
+		await s.context.adapter.update({
+			model: "agent",
+			where: [{ field: "id", value: agentId }],
+			update: { userId: s.victim.id },
+		});
+		const res = await s.client.authedPost(
+			"/agent/revoke",
+			{ agent_id: agentId },
+			s.attacker.cookie,
+		);
+		expect(res.status).toBe(404);
+		expect((await s.row("agent", agentId))?.status).not.toBe("revoked");
+	});
+});

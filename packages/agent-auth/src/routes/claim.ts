@@ -1,11 +1,11 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentHost,
 	AgentJWK,
@@ -227,7 +227,7 @@ export function claimAgent(
 					resolvedHostPubKey,
 				);
 				if (!hostRecord) {
-					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
+					throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
 				}
 			}
 
@@ -244,19 +244,13 @@ export function claimAgent(
 				? sanitizeDisplayText(rawBindingMessage, DISPLAY_LIMITS.bindingMessage)
 				: undefined;
 
-			const targetAgent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: targetAgentId }],
-			});
-
-			if (!targetAgent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
-
-			// The claim comes from the host the agent runs on: the host verified above.
-			if (targetAgent.hostId !== hostRecord.id) {
-				throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-			}
+			// The claim comes from the host the agent runs on: the host verified
+			// above. See authorization.ts.
+			const targetAgent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				targetAgentId,
+				{ kind: "host", hostId: hostRecord.id },
+			);
 
 			if (targetAgent.mode !== "autonomous") {
 				throw agentError(

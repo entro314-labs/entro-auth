@@ -347,7 +347,7 @@ describe("claiming an autonomous agent", () => {
 			}),
 			victim.agentId,
 		);
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(404);
 	});
 
 	it("still works from the agent's own host", async () => {
@@ -411,6 +411,6 @@ describe("CIBA requests", () => {
 				agent_id: victimAgentId,
 			}),
 		});
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(404);
 	});
 });

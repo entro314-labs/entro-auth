@@ -1,12 +1,9 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
+import { findUserAgents, ownedBy } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
-import type {
-	Agent,
-	ApprovalRequest,
-	ResolvedAgentAuthOptions,
-} from "../types";
+import type { ApprovalRequest, ResolvedAgentAuthOptions } from "../types";
 
 export function cleanupAgents(opts: ResolvedAgentAuthOptions) {
 	return createAuthEndpoint(
@@ -26,13 +23,11 @@ export function cleanupAgents(opts: ResolvedAgentAuthOptions) {
 
 			const now = new Date();
 
-			const activeAgents = await ctx.context.adapter.findMany<Agent>({
-				model: TABLE.agent,
-				where: [
-					{ field: "userId", value: session.user.id },
-					{ field: "status", value: "active" },
-				],
-			});
+			const activeAgents = await findUserAgents(
+				ctx.context.adapter,
+				session.user.id,
+				[{ field: "status", value: "active" }],
+			);
 
 			const expired = activeAgents.filter(
 				(a) => a.expiresAt && new Date(a.expiresAt) <= now,
@@ -52,7 +47,7 @@ export function cleanupAgents(opts: ResolvedAgentAuthOptions) {
 				await ctx.context.adapter.findMany<ApprovalRequest>({
 					model: TABLE.approval,
 					where: [
-						{ field: "userId", value: session.user.id },
+						...ownedBy(session.user.id),
 						{ field: "status", value: "pending" },
 					],
 				});

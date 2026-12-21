@@ -86,6 +86,93 @@ export async function agentOwner(
 }
 
 /**
+ * The condition that selects only rows a signed-in user owns: their hosts, and
+ * the approval requests addressed to them.
+ */
+export function ownedBy(
+	userId: string,
+): Array<{ field: string; value: string }> {
+	return [{ field: "userId", value: userId }];
+}
+
+/**
+ * The agents a signed-in user owns, by {@link agentOwner}: those whose user is
+ * them, and those of their hosts that have no user yet, matching `filters`,
+ * newest first.
+ */
+export async function findUserAgents(
+	adapter: Adapter,
+	userId: string,
+	filters: Array<{ field: string; value: string }> = [],
+	limit?: number,
+): Promise<Agent[]> {
+	const sortBy = { field: "createdAt", direction: "desc" as const };
+	const own = await adapter.findMany<Agent>({
+		model: TABLE.agent,
+		where: [...ownedBy(userId), ...filters],
+		sortBy,
+		limit,
+	});
+	const hosts = await adapter.findMany<AgentHost>({
+		model: TABLE.host,
+		where: ownedBy(userId),
+	});
+	const viaHosts = (
+		await Promise.all(
+			hosts.map((host) =>
+				adapter.findMany<Agent>({
+					model: TABLE.agent,
+					where: [{ field: "hostId", value: host.id }, ...filters],
+					sortBy,
+					limit,
+				}),
+			),
+		)
+	)
+		.flat()
+		.filter((agent) => !agent.userId);
+	const agents = [...own, ...viaHosts].sort(
+		(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+	);
+	return limit === undefined ? agents : agents.slice(0, limit);
+}
+
+/** Who is asking: an agent (its JWT), a host (its JWT), or a signed-in user. */
+export type AgentCaller =
+	| { kind: "agent"; agentId: string }
+	| { kind: "host"; hostId: string }
+	| { kind: "user"; userId: string };
+
+/**
+ * Loads the agent named by id and checks the caller may act on it: an agent
+ * on itself, a host on its own agents, a signed-in user on agents they own
+ * (see {@link agentOwner}). Answers 404 alike for an agent that does not
+ * exist and one the caller may not act on, so the answer says nothing about
+ * other users' agents.
+ */
+export async function authorizeAgentAccess(
+	adapter: Adapter,
+	agentId: string,
+	caller: AgentCaller,
+): Promise<Agent> {
+	const agent = await adapter.findOne<Agent>({
+		model: TABLE.agent,
+		where: [{ field: "id", value: agentId }],
+	});
+	const allowed =
+		!!agent &&
+		(caller.kind === "agent"
+			? agent.id === caller.agentId
+			: caller.kind === "host"
+				? agent.hostId === caller.hostId
+				: (await agentOwner(adapter, agent)) === caller.userId);
+	if (!agent || !allowed) {
+		throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
+	}
+	return agent;
+}
+
+/**
  * Loads the agent a signed-in user names by id and checks that the user owns
  * it. Answers 404 for an agent that does not exist, is unowned, or is owned by
  * someone else.
@@ -95,14 +182,10 @@ export async function authorizeUserAgent(
 	agentId: string,
 	userId: string,
 ): Promise<Agent> {
-	const agent = await ctx.context.adapter.findOne<Agent>({
-		model: TABLE.agent,
-		where: [{ field: "id", value: agentId }],
+	return authorizeAgentAccess(ctx.context.adapter, agentId, {
+		kind: "user",
+		userId,
 	});
-	if (!agent || (await agentOwner(ctx.context.adapter, agent)) !== userId) {
-		throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-	}
-	return agent;
 }
 
 /**

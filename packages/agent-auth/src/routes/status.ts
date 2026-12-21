@@ -1,9 +1,9 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentSession,
 	ApprovalRequest,
@@ -58,18 +58,14 @@ export function agentStatus(opts: ResolvedAgentAuthOptions) {
 				throw agentError("UNAUTHORIZED", ERR.UNAUTHORIZED_SESSION);
 			}
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: targetAgentId }],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
-
-			if (hostSession && agent.hostId !== hostSession.host.id) {
-				throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-			}
+			// An agent asks about itself, a host about its own agents.
+			const agent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				targetAgentId,
+				agentSession
+					? { kind: "agent", agentId: agentSession.agent.id }
+					: { kind: "host", hostId: hostSession!.host.id },
+			);
 
 			const grants = await ctx.context.adapter.findMany<AgentCapabilityGrant>({
 				model: TABLE.grant,

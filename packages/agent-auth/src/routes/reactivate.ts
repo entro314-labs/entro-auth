@@ -1,10 +1,10 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import * as z from "zod";
+import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentHost,
 	HostSession,
@@ -46,18 +46,12 @@ export function reactivateAgent(opts: ResolvedAgentAuthOptions) {
 				throw agentError("UNAUTHORIZED", ERR.UNAUTHORIZED_SESSION);
 			}
 
-			const agent = await ctx.context.adapter.findOne<Agent>({
-				model: TABLE.agent,
-				where: [{ field: "id", value: ctx.body.agent_id }],
-			});
-
-			if (!agent) {
-				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
-			}
-
-			if (agent.hostId !== hostSession.host.id) {
-				throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
-			}
+			// A host acts on its own agents only: see authorization.ts.
+			const agent = await authorizeAgentAccess(
+				ctx.context.adapter,
+				ctx.body.agent_id,
+				{ kind: "host", hostId: hostSession.host.id },
+			);
 
 			// §5.6: active → return current status (no-op), same shape as §5.5
 			if (agent.status === "active") {

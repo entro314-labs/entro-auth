@@ -1,9 +1,9 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
+import { findUserAgents } from "../authorization";
 import { TABLE } from "../constants";
 import type {
-	Agent,
 	AgentCapabilityGrant,
 	AgentHost,
 	ResolvedAgentAuthOptions,
@@ -52,9 +52,7 @@ export function listAgents(opts: ResolvedAgentAuthOptions) {
 			const limit = Math.min(ctx.query?.limit ?? 50, 200);
 			const offset = ctx.query?.offset ?? 0;
 
-			const where: Array<{ field: string; value: string }> = [
-				{ field: "userId", value: session.user.id },
-			];
+			const where: Array<{ field: string; value: string }> = [];
 
 			if (ctx.query?.status) {
 				where.push({ field: "status", value: ctx.query.status });
@@ -66,12 +64,13 @@ export function listAgents(opts: ResolvedAgentAuthOptions) {
 				where.push({ field: "hostId", value: ctx.query.host_id });
 			}
 
-			const allAgents = await ctx.context.adapter.findMany<Agent>({
-				model: TABLE.agent,
+			// The agents this user owns: see authorization.ts.
+			const allAgents = await findUserAgents(
+				ctx.context.adapter,
+				session.user.id,
 				where,
-				sortBy: { field: "createdAt", direction: "desc" },
-				limit: offset + limit,
-			});
+				offset + limit,
+			);
 
 			const agents = allAgents.slice(offset, offset + limit);
 

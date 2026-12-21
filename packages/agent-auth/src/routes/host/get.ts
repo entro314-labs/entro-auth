@@ -1,9 +1,7 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
-import { TABLE } from "../../constants";
-import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
-import type { AgentHost } from "../../types";
+import { authorizeUserHost } from "../../authorization";
 import { parseCapabilityIds } from "../../utils/capabilities";
 import { displayName } from "../_helpers";
 
@@ -26,17 +24,12 @@ export function getHost() {
 			const session = ctx.context.session;
 			const { host_id: hostId } = ctx.query;
 
-			const host = await ctx.context.adapter.findOne<AgentHost>({
-				model: TABLE.host,
-				where: [
-					{ field: "id", value: hostId },
-					{ field: "userId", value: session.user.id },
-				],
-			});
-
-			if (!host) {
-				throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
-			}
+			// The host's own user only: see authorization.ts.
+			const host = await authorizeUserHost(
+				ctx.context.adapter,
+				hostId,
+				session.user.id,
+			);
 
 			return ctx.json({
 				id: host.id,
