@@ -1,5 +1,5 @@
 /**
- * The documentation MCP server at https://mcp.auth.entro314.com/mcp.
+ * The documentation MCP server at https://mcp.entroauth.com/mcp.
  *
  * A stateless MCP server over Streamable HTTP: every request is one JSON-RPC
  * message answered with JSON, with no session and no server-sent events. It
@@ -13,7 +13,9 @@ interface Env {
 	DOCS: { fetch(request: Request): Promise<Response> };
 }
 
-const SITE = "https://auth.entro314.com";
+const SITE = "https://entroauth.com";
+/** The site's host before 2026-12-21; its page URLs are still accepted. */
+const FORMER_HOST = "auth.entro314.com";
 const SERVER_INFO = { name: "entro-auth-docs", version: "1.0.0" };
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const LANGUAGES = ["en", "el", "pl"] as const;
@@ -56,7 +58,7 @@ const TOOLS = [
 		name: "get_doc",
 		title: "Read a documentation page",
 		description:
-			"Returns one documentation page as Markdown. Pass the page URL or path, e.g. 'https://auth.entro314.com/docs/plugins/passkey' or '/docs/plugins/passkey'.",
+			"Returns one documentation page as Markdown. Pass the page URL or path, e.g. 'https://entroauth.com/docs/plugins/passkey' or '/docs/plugins/passkey'.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -354,7 +356,8 @@ function markdownPath(input: string): string | undefined {
 	let path = input.trim();
 	if (/^https?:\/\//i.test(path)) {
 		const url = new URL(path);
-		if (url.host !== new URL(SITE).host) return undefined;
+		if (url.host !== new URL(SITE).host && url.host !== FORMER_HOST)
+			return undefined;
 		path = url.pathname;
 	}
 	path = path
@@ -557,7 +560,7 @@ export default {
 		if (pathname === "/mcp") return handleMcp(request, env);
 		if (pathname === "/") {
 			return new Response(
-				`Entro Auth documentation MCP server.\n\nEndpoint: https://mcp.auth.entro314.com/mcp (Streamable HTTP)\nSetup: ${SITE}/docs/ai-resources/mcp\n`,
+				`Entro Auth documentation MCP server.\n\nEndpoint: https://mcp.entroauth.com/mcp (Streamable HTTP)\nSetup: ${SITE}/docs/ai-resources/mcp\n`,
 				{ headers: { "Content-Type": "text/plain; charset=utf-8" } },
 			);
 		}

@@ -17,13 +17,13 @@ describe("LLM routes", () => {
 	it("keeps the root index focused on discovery", () => {
 		const content = getRootLLMsIndex(docsVersions);
 
-		expect(content).toContain("https://auth.entro314.com/docs/llms.txt");
+		expect(content).toContain("https://entroauth.com/docs/llms.txt");
 		// One version: no index of an older or a beta line is advertised.
 		expect(content).not.toMatch(/\/docs\/[^/]+\/llms\.txt/);
-		expect(content).toContain("https://mcp.auth.entro314.com/mcp");
+		expect(content).toContain("https://mcp.entroauth.com/mcp");
 		expect(content).not.toContain("/llms.txt/docs/");
-		expect(content).toContain("https://auth.entro314.com/el/docs/llms.txt");
-		expect(content).toContain("https://auth.entro314.com/pl/docs/llms.txt");
+		expect(content).toContain("https://entroauth.com/el/docs/llms.txt");
+		expect(content).toContain("https://entroauth.com/pl/docs/llms.txt");
 	});
 
 	it("maps documentation pages to Markdown endpoints", () => {
@@ -37,9 +37,9 @@ describe("LLM routes", () => {
 		expect(
 			getMarkdownPageUrl(
 				"/docs/introduction",
-				new URL("https://auth.entro314.com"),
+				new URL("https://entroauth.com"),
 			),
-		).toBe("https://auth.entro314.com/docs/introduction.md");
+		).toBe("https://entroauth.com/docs/introduction.md");
 		expect(getMarkdownPageUrl("/llms.txt")).toBe("/llms.txt");
 		expect(getMarkdownPageUrl("/el/docs/introduction")).toBe(
 			"/el/docs/introduction.md",
@@ -171,6 +171,6 @@ interface ListUsers {}
 
 		expect(content).toContain("# Documentation Page Not Found");
 		expect(content).toContain("/docs/missing.md");
-		expect(content).toContain("https://auth.entro314.com/docs/llms.txt");
+		expect(content).toContain("https://entroauth.com/docs/llms.txt");
 	});
 });

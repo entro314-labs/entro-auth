@@ -1156,7 +1156,7 @@ describe("oauth back-channel logout", async () => {
 			});
 
 			/**
-			 * @see https://auth.entro314.com/docs/reference/options#wildcard-support
+			 * @see https://entroauth.com/docs/reference/options#wildcard-support
 			 */
 			describe("wildcard entries", () => {
 				it.each([

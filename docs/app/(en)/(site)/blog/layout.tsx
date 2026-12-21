@@ -30,7 +30,7 @@ export async function generateMetadata({
 				"application/rss+xml": [
 					{
 						title: meta.feedTitle,
-						url: "https://auth.entro314.com/blog/rss.xml",
+						url: "https://entroauth.com/blog/rss.xml",
 					},
 				],
 			},

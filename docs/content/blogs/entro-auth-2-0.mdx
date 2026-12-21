@@ -78,7 +78,7 @@ Then:
 npx @entro-auth/cli@latest login
 ```
 
-That signs your terminal in with the device authorization flow, against a small demo server on Cloudflare D1. The demo deletes accounts after 24 hours, so please don't reuse a real password. And if you'd rather your editor read the docs for you, there's an MCP server at `https://mcp.auth.entro314.com/mcp`.
+That signs your terminal in with the device authorization flow, against a small demo server on Cloudflare D1. The demo deletes accounts after 24 hours, so please don't reuse a real password. And if you'd rather your editor read the docs for you, there's an MCP server at `https://mcp.entroauth.com/mcp`.
 
 Found something that breaks, reads badly, or that I got wrong? Open an issue. Honest bug reports beat any star count.
 
@@ -138,7 +138,7 @@ Every change from 1.8.0 to 2.0.0, grouped by area. The version after each line i
 * <Tag kind="minor" /> Email OTP and phone number OTP send no code when a database hook blocked storing it. The same applies to phone sign-in and the One Tap nonce endpoint, which now fail with `FAILED_TO_CREATE_VERIFICATION`. (1.8.0)
 * <Tag kind="minor" /> Magic-link verification URLs are built correctly when `basePath` is `"/"` or ends in a slash. (2.0.0)
 * <Tag kind="cosmetic" /> The OpenAPI document is titled "Entro Auth", the reference page shows the Entro Auth padlock, the client's JSON parser prefixes messages with `[entro-auth]`, and the README badges point to this package. (1.8.0)
-* <Tag kind="cosmetic" /> Error messages, the error page and the CLI link to `https://auth.entro314.com`. (1.8.0)
+* <Tag kind="cosmetic" /> Error messages, the error page and the CLI link to `https://entroauth.com`. (1.8.0)
 
 ### Security
 
@@ -341,16 +341,16 @@ Every change from 1.8.0 to 2.0.0, grouped by area. The version after each line i
 * <Tag kind="minor" /> `auth info` redacts more secret shapes: snake_case, kebab-case and uppercase names, plural names, passphrases and nested private keys. (1.8.0)
 * <Tag kind="minor" /> The Agent Auth CLI checks provider configs from `AGENT_AUTH_PROVIDERS`/`AGENT_AUTH_PROVIDERS_FILE` and ignores invalid ones with a warning that names the field. (1.8.0)
 * <Tag kind="minor" /> `getTestInstance` keeps the `fetchOptions` a test passes in `clientOptions`. (1.8.0)
-* <Tag kind="cosmetic" /> The CLI's `mcp` command uses `https://mcp.auth.entro314.com/mcp` and `login` uses `https://demo.auth.entro314.com`. `entro-auth-agent --version` reports the real version. (1.8.0)
+* <Tag kind="cosmetic" /> The CLI's `mcp` command uses `https://mcp.entroauth.com/mcp` and `login` uses `https://demo.entroauth.com`. `entro-auth-agent --version` reports the real version. (1.8.0)
 
 ### Docs & site
 
-* <Tag kind="ui/ux" /> The site moves to Iris UI with Entro Auth's own type, colors and landing page, built with vinext and served from Cloudflare Workers at auth.entro314.com. (1.8.0)
+* <Tag kind="ui/ux" /> The site moves to Iris UI with Entro Auth's own type, colors and landing page, built with vinext and served from Cloudflare Workers at entroauth.com. (1.8.0)
 * <Tag kind="ui/ux" /> A new landing page, in chapters with animated feature illustrations that respect reduced motion. (1.8.0)
 * <Tag kind="ui/ux" /> The docs site is in English, Greek and Polish (`/el/`, `/pl/`), with a language switcher and a search index, `llms.txt` and Markdown pages for each language. (1.8.0)
 * <Tag kind="ui/ux" /> All 204 docs pages are translated into Greek and Polish. (1.9.0)
 * <Tag kind="ui/ux" /> Upgrade guides for 1.8, 1.9 and 2.0. (2.0.0)
-* <Tag kind="ui/ux" /> A documentation MCP server at `mcp.auth.entro314.com` with `search_docs`, `get_doc` and `list_docs`. (2.0.0)
+* <Tag kind="ui/ux" /> A documentation MCP server at `mcp.entroauth.com` with `search_docs`, `get_doc` and `list_docs`. (2.0.0)
 * <Tag kind="ui/ux" /> The Ask AI chat is removed from the docs. `llms.txt` and the Markdown copies of each page remain. (1.9.0)
 * <Tag kind="cosmetic" /> A new brand: a quadrant padlock mark, an Unbounded wordmark and a new tagline across the site, favicon and share images. (1.9.0)
 * <Tag kind="cosmetic" /> Facts, commands and examples corrected across the plugin, provider, integration and guide pages. Docs commands use `@latest`. (1.9.0)

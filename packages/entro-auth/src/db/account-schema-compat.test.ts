@@ -227,7 +227,7 @@ describe("schema check with the adapter passed as a function", () => {
 
 describe("schema check timing", () => {
 	/**
-	 * @see https://auth.entro314.com/docs/concepts/database#programmatic-migrations
+	 * @see https://entroauth.com/docs/concepts/database#programmatic-migrations
 	 */
 	it("rechecks the schema after programmatic migrations", async ({
 		onTestFinished,

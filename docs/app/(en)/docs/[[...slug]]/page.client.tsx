@@ -74,7 +74,7 @@ export function ViewOptions(props: { markdownUrl: string; githubUrl: string }) {
 		props.markdownUrl,
 		typeof window !== "undefined"
 			? window.location.origin
-			: "https://auth.entro314.com",
+			: "https://entroauth.com",
 	);
 	const q = format(t.askAbout, { url: markdownUrl.toString() });
 	const link = (base: string, params: Record<string, string>) => {

@@ -1,6 +1,6 @@
 # Entro Auth SSO Plugin
 
-Single Sign-On plugin for [Entro Auth](https://auth.entro314.com) — add SAML and OIDC enterprise SSO to your application.
+Single Sign-On plugin for [Entro Auth](https://entroauth.com) — add SAML and OIDC enterprise SSO to your application.
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install @entro-auth/sso
 
 ## Documentation
 
-For full documentation, visit [auth.entro314.com/docs/plugins/sso](https://auth.entro314.com/docs/plugins/sso).
+For full documentation, visit [entroauth.com/docs/plugins/sso](https://entroauth.com/docs/plugins/sso).
 
 ## License
 

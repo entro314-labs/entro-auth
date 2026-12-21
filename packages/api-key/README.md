@@ -1,6 +1,6 @@
 # Entro Auth API Key Plugin
 
-API Key plugin for [Entro Auth](https://auth.entro314.com) — manage API keys for your users.
+API Key plugin for [Entro Auth](https://entroauth.com) — manage API keys for your users.
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install @entro-auth/api-key
 
 ## Documentation
 
-For full documentation, visit [auth.entro314.com/docs/plugins/api-key](https://auth.entro314.com/docs/plugins/api-key).
+For full documentation, visit [entroauth.com/docs/plugins/api-key](https://entroauth.com/docs/plugins/api-key).
 
 ## License
 

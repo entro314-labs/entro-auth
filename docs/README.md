@@ -1,6 +1,6 @@
 # Entro Auth website and docs
 
-The website and documentation at [auth.entro314.com](https://auth.entro314.com).
+The website and documentation at [entroauth.com](https://entroauth.com).
 
 ***
 

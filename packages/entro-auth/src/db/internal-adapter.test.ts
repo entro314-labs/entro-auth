@@ -2104,7 +2104,7 @@ describe("internal adapter test", async () => {
 		});
 
 		/**
-		 * @see https://auth.entro314.com/docs/concepts/database#database-hooks
+		 * @see https://entroauth.com/docs/concepts/database#database-hooks
 		 */
 		it.for([
 			{ mode: "database", secondary: false, storeInDatabase: false },
@@ -2150,7 +2150,7 @@ describe("internal adapter test", async () => {
 		);
 
 		/**
-		 * @see https://auth.entro314.com/docs/concepts/database#database-hooks
+		 * @see https://entroauth.com/docs/concepts/database#database-hooks
 		 */
 		it.for([{ transaction: false }, { transaction: true }])(
 			"shows an update.after hook the updated value with both stores enabled (transaction: $transaction)",

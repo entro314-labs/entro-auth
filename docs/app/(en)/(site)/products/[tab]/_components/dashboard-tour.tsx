@@ -313,14 +313,14 @@ const tabs = [
 /**
  * A walk through the planned Entro Auth Infrastructure dashboard: overview, users, sessions, organizations
  * and the audit log, built from working Iris components with sample data. It is marked as in development
- * because dash.auth.entro314.com does not run yet.
+ * because dash.entroauth.com does not run yet.
  */
 export function DashboardTour() {
 	return (
 		<div className="rounded-window bg-canvas p-2 shadow-raised">
 			<div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
 				<span className="voice text-xs text-ink-2">
-					dash.auth.entro314.com · preview with sample data
+					dash.entroauth.com · preview with sample data
 				</span>
 				<Badge tone="warning" variant="soft" size="sm">
 					In development

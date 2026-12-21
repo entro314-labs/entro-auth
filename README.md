@@ -4,7 +4,7 @@
 
 <br><br>
 
-<a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-install-dark.svg"><img src=".github/readme/pill-install-light.svg" height="40" alt="Install"></picture></a>&nbsp;<a href="https://auth.entro314.com/docs/introduction"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-docs-dark.svg"><img src=".github/readme/pill-docs-light.svg" height="40" alt="Docs"></picture></a>&nbsp;<a href="https://www.npmjs.com/package/entro-auth"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-npm-dark.svg"><img src=".github/readme/pill-npm-light.svg" height="40" alt="npm"></picture></a>&nbsp;<a href="https://github.com/entro314-labs/entro-auth/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-releases-dark.svg"><img src=".github/readme/pill-releases-light.svg" height="40" alt="Releases"></picture></a>
+<a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-install-dark.svg"><img src=".github/readme/pill-install-light.svg" height="40" alt="Install"></picture></a>&nbsp;<a href="https://entroauth.com/docs/introduction"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-docs-dark.svg"><img src=".github/readme/pill-docs-light.svg" height="40" alt="Docs"></picture></a>&nbsp;<a href="https://www.npmjs.com/package/entro-auth"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-npm-dark.svg"><img src=".github/readme/pill-npm-light.svg" height="40" alt="npm"></picture></a>&nbsp;<a href="https://github.com/entro314-labs/entro-auth/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/pill-releases-dark.svg"><img src=".github/readme/pill-releases-light.svg" height="40" alt="Releases"></picture></a>
 
 </div>
 
@@ -29,7 +29,7 @@ Encrypted cookies, session and state tokens, password hashes and stored tokens a
 symmetric keys, which known quantum algorithms don't break. Signatures are the exposed part: a token signed
 with EdDSA, ECDSA or RSA could be forged by a large enough quantum computer.
 
-The [JWT plugin](https://auth.entro314.com/docs/plugins/jwt) signs with **ML-DSA-65** ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html))
+The [JWT plugin](https://entroauth.com/docs/plugins/jwt) signs with **ML-DSA-65** ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html))
 on every runtime whose Web Crypto has it: Node.js 24.7 and later, Deno 2.8.2 and later, and Cloudflare
 Workers with `webcrypto_modern_algorithms`. That covers every token the plugin signs: session JWTs, the
 JWT cookie cache when you turn it on, and the OAuth provider's ID tokens and access tokens. Where the runtime lacks ML-DSA, Bun
@@ -50,10 +50,10 @@ deployment that already holds an EdDSA key keeps signing with it. To keep EdDSA 
 jwt({ jwks: { keyPairConfig: { alg: "EdDSA" } } });
 ```
 
-[The security reference](https://auth.entro314.com/docs/reference/security) and
-[the 1.8 upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide)
+[The security reference](https://entroauth.com/docs/reference/security) and
+[the 1.8 upgrade guide](https://entroauth.com/docs/guides/1-8-upgrade-guide)
 cover verifiers, token size and moving an existing key. A site that signs with ML-DSA can show
-[the post-quantum badge](https://auth.entro314.com/docs/reference/security#post-quantum-badge).
+[the post-quantum badge](https://entroauth.com/docs/reference/security#post-quantum-badge).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/badges/pq-signatures-dark.svg"><img src="docs/public/badges/pq-signatures-light.svg" height="44" alt="Secured by Entro Auth: post-quantum signatures with ML-DSA (FIPS 204)."></picture>
 
@@ -79,7 +79,7 @@ after it leaked, a second factor one sign-in path forgot to ask for. These are c
 - **A phone number counts only once it's verified**, and only a verified number can reset a password.
 
 18 security advisories each have a regression test that names them. The
-[upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide) explains each change and what to do about it.
+[upgrade guide](https://entroauth.com/docs/guides/1-8-upgrade-guide) explains each change and what to do about it.
 
 ## Verified identity with OpsisID
 
@@ -221,7 +221,7 @@ migrations, `generate` writes the schema instead.
 npx @entro-auth/cli@latest migrate
 ```
 
-**3 · Mount the handler.** Next.js shown; [the integration guides](https://auth.entro314.com/docs/integrations/next) cover Hono,
+**3 · Mount the handler.** Next.js shown; [the integration guides](https://entroauth.com/docs/integrations/next) cover Hono,
 Express, Fastify, Elysia, SvelteKit, Nuxt, Astro, TanStack Start, Expo and more.
 
 ```ts
@@ -250,8 +250,8 @@ export const authClient = createAuthClient({
 export const { signIn, signUp, useSession } = authClient;
 ```
 
-The [installation guide](https://auth.entro314.com/docs/installation) covers every database and framework, and
-the [docs](https://auth.entro314.com/docs/introduction) cover each plugin.
+The [installation guide](https://entroauth.com/docs/installation) covers every database and framework, and
+the [docs](https://entroauth.com/docs/introduction) cover each plugin.
 
 ## Packages
 
@@ -311,12 +311,12 @@ Each package is on npm under the name shown, and all of them are released togeth
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/stats-dark.svg"><img src=".github/readme/stats-light.svg" width="100%" alt="Measured December 2026: 206,268 lines of TypeScript, 11,723 passing tests, 18 regression-tested advisories, 26 packages released at one version. MIT licensed."></picture>
 
-Upgrading from 1.8, where the packages had other names: [the 1.9 upgrade guide](https://auth.entro314.com/docs/guides/1-9-upgrade-guide). From 1.7: [the 1.8 upgrade guide](https://auth.entro314.com/docs/guides/1-8-upgrade-guide). Moving from
-another provider: guides for [Clerk](https://auth.entro314.com/docs/guides/clerk-migration-guide),
-[Auth0](https://auth.entro314.com/docs/guides/auth0-migration-guide),
-[Supabase](https://auth.entro314.com/docs/guides/supabase-migration-guide),
-[WorkOS](https://auth.entro314.com/docs/guides/workos-migration-guide) and
-[Auth.js](https://auth.entro314.com/docs/guides/next-auth-migration-guide).
+Upgrading from 1.8, where the packages had other names: [the 1.9 upgrade guide](https://entroauth.com/docs/guides/1-9-upgrade-guide). From 1.7: [the 1.8 upgrade guide](https://entroauth.com/docs/guides/1-8-upgrade-guide). Moving from
+another provider: guides for [Clerk](https://entroauth.com/docs/guides/clerk-migration-guide),
+[Auth0](https://entroauth.com/docs/guides/auth0-migration-guide),
+[Supabase](https://entroauth.com/docs/guides/supabase-migration-guide),
+[WorkOS](https://entroauth.com/docs/guides/workos-migration-guide) and
+[Auth.js](https://entroauth.com/docs/guides/next-auth-migration-guide).
 
 ## Develop
 

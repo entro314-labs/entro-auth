@@ -8,7 +8,7 @@ If you believe you’ve found a security vulnerability, please follow these step
    team.
 2. Report the vulnerability through one of the following channels:
     * GitHub: [Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new)
-    * Email: [labs@entro314.com](mailto:labs@entro314.com)
+    * Email: [labs@entroauth.com](mailto:labs@entroauth.com)
 
    Include:
     * A description of the vulnerability

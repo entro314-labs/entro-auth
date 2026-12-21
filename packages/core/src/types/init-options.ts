@@ -313,7 +313,7 @@ export type EntroAuthAdvancedOptions = {
 				 * @example ["cf-connecting-ip"]
 				 *
 				 * @default ["x-forwarded-for"]
-				 * @link https://auth.entro314.com/docs/concepts/rate-limit#connecting-ip-address
+				 * @link https://entroauth.com/docs/concepts/rate-limit#connecting-ip-address
 				 */
 				ipAddressHeaders?: string[];
 				/**
@@ -1492,8 +1492,8 @@ export type EntroAuthOptions = {
 	 * ```ts
 	 * trustedOrigins: async (request) => {
 	 *   return [
-	 *    "https://auth.entro314.com",
-	 *    "https://*.auth.entro314.com",
+	 *    "https://entroauth.com",
+	 *    "https://*.entroauth.com",
 	 *    request.headers.get("x-custom-origin")
 	 *   ];
 	 * }

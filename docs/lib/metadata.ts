@@ -7,7 +7,7 @@ export function createMetadata(override: Metadata): Metadata {
 		openGraph: {
 			title: override.title ?? undefined,
 			description: override.description ?? undefined,
-			url: "https://auth.entro314.com",
+			url: "https://entroauth.com",
 			images: "/api/og",
 			siteName: "Entro Auth",
 			...override.openGraph,

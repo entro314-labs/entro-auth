@@ -46,10 +46,10 @@ export async function getAsyncLocalStorage(): Promise<
 				"[entro-auth] Warning: AsyncLocalStorage is not available in this environment. Some features may not work as expected.",
 			);
 			console.warn(
-				"[entro-auth] Please read more about this warning at https://auth.entro314.com/docs/installation#mount-handler",
+				"[entro-auth] Please read more about this warning at https://entroauth.com/docs/installation#mount-handler",
 			);
 			console.warn(
-				"[entro-auth] If you are using Cloudflare Workers, please see: https://auth.entro314.com/docs/guides/cloudflare#nodejs-compatibility",
+				"[entro-auth] If you are using Cloudflare Workers, please see: https://entroauth.com/docs/guides/cloudflare#nodejs-compatibility",
 			);
 		}
 		throw err;

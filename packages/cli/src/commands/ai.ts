@@ -10,7 +10,7 @@ import * as z from "zod";
 import { requireInteractive } from "../utils/interactive";
 import { prompt } from "../utils/prompt";
 
-const PROTOCOL_URL = "https://auth.entro314.com/docs/plugins/agent-auth";
+const PROTOCOL_URL = "https://entroauth.com/docs/plugins/agent-auth";
 const AGENT_CLI_PKG = "@entro-auth/agent-cli";
 const AGENT_PLUGIN_PKG = "@entro-auth/agent-auth";
 /** No directory of providers runs yet; empty means find providers by URL. */
@@ -632,7 +632,7 @@ function showServerOutro() {
 		),
 	);
 	console.log(
-		chalk.cyan("     https://auth.entro314.com/docs/concepts/database\n"),
+		chalk.cyan("     https://entroauth.com/docs/concepts/database\n"),
 	);
 	console.log(chalk.white("  3. Run database migrations:"));
 	console.log(chalk.cyan("     npx @entro-auth/cli migrate\n"));
