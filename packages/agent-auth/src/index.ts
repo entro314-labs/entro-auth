@@ -252,3 +252,4 @@ export { asyncResult, streamResult } from "./execute-helpers";
 export type { BatchResponseItem } from "./routes/batch-execute-capability";
 export type * from "./types";
 export { verifyAgentRequest } from "./verify-agent-request";
+export { agentConfigurationHandler } from "./well-known";
