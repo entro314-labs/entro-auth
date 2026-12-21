@@ -165,6 +165,13 @@ export interface EventCircumstances {
 	/** As `advanced.ipAddress` resolves it; absent with `disableIpTracking`. */
 	ipAddress?: string | undefined;
 	userAgent?: string | undefined;
+	/**
+	 * Nobody was signed in and the request came to a route a person uses for
+	 * themselves (signing up or in, an email link, a reset by code or link):
+	 * the request was the subject's own. A request to any other route with no
+	 * session (provisioning, server code) may have been someone else's.
+	 */
+	selfService: boolean;
 }
 
 export interface ObservedEvent {
@@ -268,6 +275,36 @@ function operationOf(ctx: unknown) {
 
 type SessionLike = { session: object; user: { id: string } } | null;
 
+/** Routes a person calls for themselves, as hooks see their paths. */
+const SELF_SERVICE_PATHS = new Set([
+	"/sign-up/email",
+	"/callback/:id",
+	"/callback/:id/oauth-proxy",
+	"/one-tap/callback",
+	"/siwe/verify",
+	"/magic-link/verify",
+	"/verify-email",
+	"/email-otp/verify-email",
+	"/phone-number/verify",
+	"/passkey/verify-authentication",
+	"/reset-password",
+	"/email-otp/reset-password",
+	"/phone-number/reset-password",
+	"/sso/callback",
+	"/sso/callback/:providerId",
+	"/sso/saml2/sp/acs/:providerId",
+]);
+
+function isSelfService(path: string | undefined) {
+	if (!path) return false;
+	return (
+		SELF_SERVICE_PATHS.has(path) ||
+		path.startsWith("/sign-in/") ||
+		path.startsWith("/oauth2/callback/") ||
+		path.startsWith("/two-factor/verify")
+	);
+}
+
 /** Who did it, from where, as the request says. */
 export function circumstancesOf(
 	context: HookContext | HookEndpointContext,
@@ -290,6 +327,7 @@ export function circumstancesOf(
 		agentId: stringOf(agent, "agentId"),
 		ipAddress: (headers && getIP(headers, options)) || undefined,
 		userAgent: cleanAgent || undefined,
+		selfService: !session && isSelfService(context?.path),
 	};
 }
 

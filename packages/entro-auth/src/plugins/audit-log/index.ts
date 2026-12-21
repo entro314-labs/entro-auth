@@ -5,6 +5,8 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
 import { getSessionFromCtx } from "../../api";
 import { mergeSchema } from "../../db/schema";
@@ -19,20 +21,12 @@ import { hasPermission as adminHasPermission } from "../admin/has-permission";
 import type { AdminOptions } from "../admin/types";
 import { hasPermission as organizationHasPermission } from "../organization/has-permission";
 import type { OrganizationOptions } from "../organization/types";
-import type { AuditLogEntryInput, VerifyResult } from "./chain";
-import { MODEL, asciiText, createChain } from "./chain";
 import { AUDIT_LOG_ERROR_CODES } from "./error-codes";
 import type { AuditLogEntryType, AuditLogRow } from "./schema";
-import { PRUNED_TYPE, schema } from "./schema";
+import { schema } from "./schema";
 
 export * from "./client";
 export * from "./error-codes";
-export type {
-	AcceptedRemoval,
-	BrokenLinkReason,
-	ChainMode,
-	VerifyResult,
-} from "./chain";
 export type { AuditLogEntryType, AuditLogRow } from "./schema";
 
 declare module "@entro-auth/core" {
@@ -46,17 +40,9 @@ declare module "@entro-auth/core" {
 export interface AuditLogOptions {
 	/**
 	 * How many days an entry is kept. `auth.api.pruneAuditLog`, run on a
-	 * schedule, removes older ones. Without it nothing is removed.
+	 * schedule, deletes older ones. Without it nothing is deleted.
 	 */
 	retentionDays?: number | undefined;
-	/**
-	 * Turns on keyed hashes: each entry's hash is an HMAC under a key derived
-	 * from this secret, so someone who can write the table but does not have
-	 * the secret cannot add or change entries, removal records included,
-	 * without `verifyAuditLog` noticing. At least 32 characters. Keep it apart
-	 * from the database. Changing it makes earlier keyed entries uncheckable.
-	 */
-	secret?: string | undefined;
 	/**
 	 * What readers who are not administrators see. Server code and
 	 * administrators always see every field.
@@ -74,7 +60,8 @@ export interface AuditLogOptions {
 				revealActorToUser?: boolean | undefined;
 				/**
 				 * Show an organization's owners and administrators the address
-				 * and user agent of the organization's entries.
+				 * and user agent of the organization's entries, except those made
+				 * while an administrator impersonated someone.
 				 * @default false
 				 */
 				revealNetworkToOrganization?: boolean | undefined;
@@ -89,13 +76,13 @@ export interface AuditLogOptions {
 /** One entry as `listAuditLog` answers it. */
 export interface AuditLogEntry {
 	id: string;
-	sequence: number;
 	type: AuditLogEntryType;
 	occurredAt: Date;
 	/**
 	 * Who acted, relative to the user the entry is about: themselves, someone
-	 * else, or nobody signed in (a sign-up, a sign-in, a link from an email,
-	 * server code).
+	 * else (another user, or an administrator impersonating them), or nobody
+	 * signed in on a request that was not their own (provisioning, server
+	 * code).
 	 */
 	actor: "self" | "other" | null;
 	actorId: string | null;
@@ -103,26 +90,71 @@ export interface AuditLogEntry {
 	agentId: string | null;
 	userId: string | null;
 	organizationId: string | null;
-	sessionId: string | null;
 	ipAddress: string | null;
 	userAgent: string | null;
 	payload: Record<string, string | number | boolean | null>;
-	/** Absent for users and organizations: it would let them test guesses of the hidden fields. */
-	hash: string | null;
 }
 
-const PRUNE_DEFAULT = 500;
-const PRUNE_MAX = 5000;
 const LIST_DEFAULT = 50;
 const LIST_MAX = 200;
+/**
+ * The most characters a stored payload has. Every free-text value in it is
+ * already capped; this bounds the rest, so a row fits a `varchar(8000)`
+ * column (MSSQL) and MySQL's `text`.
+ */
+const PAYLOAD_MAX = 4000;
 
-const ENTRY_TYPES: readonly string[] = [...ACCOUNT_EVENT_TYPES, PRUNED_TYPE];
+const ORDER_KEY = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z~[0-9a-f]{32}$/;
+
+const MODEL = "auditLog";
+
+function orderKeyAt(at: Date) {
+	const random = Array.from(
+		crypto.getRandomValues(new Uint8Array(16)),
+		(byte) => byte.toString(16).padStart(2, "0"),
+	).join("");
+	return `${at.toISOString()}~${random}`;
+}
+
+/** The order key a cursor names, or `null` when it names none. */
+function keyOfCursor(cursor: string) {
+	try {
+		const key = new TextDecoder().decode(base64Url.decode(cursor));
+		return ORDER_KEY.test(key) ? key : null;
+	} catch {
+		return null;
+	}
+}
+
+function cursorOf(key: string) {
+	return base64Url.encode(key, { padding: false });
+}
+
+/**
+ * The payload as stored: within `PAYLOAD_MAX`, by cutting long strings, or,
+ * failing that, saying it was cut.
+ */
+function storedPayload(payload: Record<string, unknown>) {
+	const whole = JSON.stringify(payload);
+	if (whole.length <= PAYLOAD_MAX) return whole;
+	const cut = Object.fromEntries(
+		Object.entries(payload).map(([key, value]) => [
+			key,
+			typeof value === "string"
+				? Array.from(value).slice(0, 256).join("")
+				: value,
+		]),
+	);
+	const shorter = JSON.stringify(cut);
+	return shorter.length <= PAYLOAD_MAX
+		? shorter
+		: JSON.stringify({ truncated: true });
+}
 
 const listQuerySchema = z
 	.object({
 		type: z
-			.string()
-			.refine((type) => ENTRY_TYPES.includes(type), "Unknown entry type")
+			.enum(ACCOUNT_EVENT_TYPES)
 			.optional()
 			.meta({ description: "Only entries of this type" }),
 		userId: z
@@ -144,65 +176,82 @@ const listQuerySchema = z
 		limit: z.coerce.number().int().min(1).max(LIST_MAX).optional(),
 		cursor: z
 			.string()
-			.regex(/^\d+$/)
+			.refine((cursor) => keyOfCursor(cursor) !== null, "Not a cursor")
 			.optional()
 			.meta({ description: "The `nextCursor` of the page before" }),
 	})
 	.optional();
 
 function payloadOf(row: AuditLogRow): AuditLogEntry["payload"] {
-	try {
-		const value: unknown = JSON.parse(row.payload);
-		if (value && typeof value === "object" && !Array.isArray(value)) {
-			return value as AuditLogEntry["payload"];
+	// A string where the column is text; parsed already where a driver does it.
+	let value: unknown = row.payload;
+	if (typeof value === "string") {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return {};
 		}
-	} catch {
-		// A payload that is not JSON was not written here; `verify` says so.
 	}
-	return {};
+	if (!isRecord(value)) return {};
+	const payload: AuditLogEntry["payload"] = {};
+	for (const [key, item] of Object.entries(value)) {
+		if (
+			item === null ||
+			typeof item === "string" ||
+			typeof item === "number" ||
+			typeof item === "boolean"
+		) {
+			payload[key] = item;
+		}
+	}
+	return payload;
 }
 
 /** Who reads: everything, a user their own entries, or an organization's. */
 type Reader = "all" | "user" | "organization";
 
-/**
- * Entries no signed-in user caused that are, by their nature, the subject's
- * own request: signing up, signing in, following an email link, resetting a
- * password with a code or link sent to them. Any other entry with no actor
- * (server code, a request whose session could not be read) may have come
- * from someone else, so a user is not shown its address.
- */
-function ownRequest(entry: AuditLogEntry) {
-	switch (entry.type) {
-		case "user.signed_up":
-		case "session.created":
-		case "user.email_verified":
-			return true;
-		case "user.password_changed":
-			return (
-				entry.payload.method === "reset" ||
-				entry.payload.method === "email-code" ||
-				entry.payload.method === "sms-code"
-			);
-		default:
-			return false;
-	}
-}
-
 /** Keys of a payload that name the person who acted. */
-const ACTOR_KEYS = new Set(["actorId", "impersonatedBy"]);
+const ACTOR_KEYS = ["actorId", "impersonatedBy"];
+
+function entryOf(row: AuditLogRow): AuditLogEntry {
+	const actorId = row.actorId ?? null;
+	const userId = row.userId ?? null;
+	const impersonatorId = row.impersonatorId ?? null;
+	return {
+		id: row.id,
+		type: row.type,
+		occurredAt: new Date(row.occurredAt),
+		// Acting while impersonating someone is the administrator's act.
+		actor:
+			impersonatorId !== null
+				? "other"
+				: actorId === null
+					? null
+					: actorId === userId
+						? "self"
+						: "other",
+		actorId,
+		impersonatorId,
+		agentId: row.agentId ?? null,
+		userId,
+		organizationId: row.organizationId ?? null,
+		ipAddress: row.ipAddress ?? null,
+		userAgent: row.userAgent ?? null,
+		payload: payloadOf(row),
+	};
+}
 
 /**
  * An entry as one reader may see it. This is the one place that decides it.
  *
  * - `all` (server code, administrators): every field.
- * - `user`: the id of someone else who acted (and of one impersonating) only
- *   with `revealActorToUser`, and never their address or user agent: those
- *   are shown only where the user acted themselves, or on an entry that is by
- *   its nature their own request (`ownRequest`), and nobody was impersonating
- *   them. No hash.
- * - `organization`: no address or user agent without
- *   `revealNetworkToOrganization`, no impersonating administrator, no hash.
+ * - `user`: who acted, when it was someone else (another user, or an
+ *   administrator impersonating them), only with `revealActorToUser`; the
+ *   address, user agent and agent only where they acted themselves.
+ * - `organization`: who acted, except while impersonating, when the
+ *   impersonator is a platform administrator and is not named; never the
+ *   impersonator; the address and user agent only with
+ *   `revealNetworkToOrganization`, and never for an impersonated act.
  */
 function entryFor(
 	reader: Reader,
@@ -211,55 +260,26 @@ function entryFor(
 ): AuditLogEntry {
 	const entry = entryOf(row);
 	if (reader === "all") return entry;
+	const impersonated = entry.impersonatorId !== null;
+	const reveal = reader === "user" && privacy?.revealActorToUser === true;
 	const network =
 		reader === "user"
-			? !entry.impersonatorId &&
-				(entry.actor === "self" || (entry.actor === null && ownRequest(entry)))
-			: privacy?.revealNetworkToOrganization === true;
+			? entry.actor === "self"
+			: !impersonated && privacy?.revealNetworkToOrganization === true;
 	const showActor =
-		reader === "organization" ||
-		entry.actor !== "other" ||
-		privacy?.revealActorToUser === true;
-	const showImpersonator =
-		reader === "user" && privacy?.revealActorToUser === true;
+		reader === "user" ? entry.actor !== "other" || reveal : !impersonated;
 	const payload = { ...entry.payload };
-	if (reader === "user" && !privacy?.revealActorToUser) {
+	if (reader === "user" && !reveal) {
 		for (const key of ACTOR_KEYS) delete payload[key];
 	}
 	return {
 		...entry,
 		actorId: showActor ? entry.actorId : null,
-		impersonatorId: showImpersonator ? entry.impersonatorId : null,
-		agentId:
-			showActor && (network || reader === "organization")
-				? entry.agentId
-				: null,
+		impersonatorId: reveal ? entry.impersonatorId : null,
+		agentId: network ? entry.agentId : null,
 		ipAddress: network ? entry.ipAddress : null,
 		userAgent: network ? entry.userAgent : null,
 		payload,
-		hash: null,
-	};
-}
-
-function entryOf(row: AuditLogRow): AuditLogEntry {
-	const actorId = row.actorId ?? null;
-	const userId = row.userId ?? null;
-	return {
-		id: row.id,
-		sequence: Number(row.sequence),
-		type: row.type,
-		occurredAt: new Date(row.occurredAt),
-		actor: actorId === null ? null : actorId === userId ? "self" : "other",
-		actorId,
-		impersonatorId: row.impersonatorId ?? null,
-		agentId: row.agentId ?? null,
-		userId: row.userId ?? null,
-		organizationId: row.organizationId ?? null,
-		sessionId: row.sessionId ?? null,
-		ipAddress: row.ipAddress ?? null,
-		userAgent: row.userAgent ?? null,
-		payload: payloadOf(row),
-		hash: row.hash,
 	};
 }
 
@@ -378,17 +398,18 @@ async function readableScope(
 }
 
 /**
- * Keeps an append-only trail of what happens to accounts in the app's own
- * database: the events of `accountEvents`, each with who did it, from where,
- * and a hash that chains it to the entry before.
+ * Keeps a record of what happens to accounts in the app's own database: the
+ * events of `accountEvents`, each with who did it and from where.
  *
  * Users read their own entries, owners and administrators of an organization
  * read the organization's, administrators (admin plugin) and server code read
- * everything (`listAuditLog`). `verifyAuditLog` walks the chain and reports the
- * first broken link; `pruneAuditLog` removes entries past `retentionDays`.
+ * everything (`listAuditLog`). `pruneAuditLog` deletes entries past
+ * `retentionDays`; nothing else is ever deleted or changed by the plugin.
  *
- * An entry that cannot be written is logged and does not fail the request that
- * caused it, which has already happened.
+ * Each entry is one insert, awaited after the change it records has been
+ * committed. One the database refuses is logged with its event type and the
+ * cause, and does not fail the request that caused it, which has already
+ * happened.
  */
 export const auditLog = (options: AuditLogOptions = {}) => {
 	const retentionDays = options.retentionDays;
@@ -401,47 +422,41 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 		);
 	}
 
-	if (options.secret !== undefined && options.secret.length < 32) {
-		throw new EntroAuthError(
-			"auditLog: `secret` must be at least 32 characters",
-		);
-	}
-	const chain = createChain({
-		secret: options.secret,
-		retentionDays,
-	});
-
 	const observer = observeAccountEvents(
 		async (ctx: AuthContext, { event, circumstances }) => {
 			const subject = subjectOf(event);
-			const entry: AuditLogEntryInput = {
+			const metadata = "metadata" in event.data ? event.data.metadata : {};
+			const occurredAt = circumstances.occurredAt;
+			const row: Omit<AuditLogRow, "id"> = {
 				type: event.type,
-				occurredAt: circumstances.occurredAt,
-				actorId: circumstances.actorId ?? null,
-				impersonatorId: circumstances.impersonatorId ?? null,
-				agentId: circumstances.agentId ?? null,
+				occurredAt,
+				orderKey: orderKeyAt(occurredAt),
 				userId: subject.userId,
 				organizationId: subject.organizationId ?? null,
-				sessionId: subject.sessionId ?? null,
+				// On their own sign-up, sign-in, email link or reset, the person
+				// acted though nobody was signed in yet.
+				actorId:
+					circumstances.actorId ??
+					(circumstances.selfService ? subject.userId : null),
+				impersonatorId: circumstances.impersonatorId ?? null,
+				agentId: circumstances.agentId ?? null,
 				ipAddress: circumstances.ipAddress ?? null,
-				userAgent: circumstances.userAgent
-					? asciiText(circumstances.userAgent)
-					: null,
-				payload: asciiText(
-					JSON.stringify("metadata" in event.data ? event.data.metadata : {}),
-				),
+				userAgent: circumstances.userAgent ?? null,
+				payload: storedPayload({
+					...metadata,
+					...(subject.sessionId ? { sessionId: subject.sessionId } : {}),
+				}),
 			};
-			await ctx.runInBackgroundOrAwait(
-				(async () => {
-					try {
-						await chain.append(ctx, entry);
-					} catch (error) {
-						// What the entry records has already happened: say so and
-						// leave the request alone.
-						ctx.logger.error(`auditLog: ${event.type} was not recorded`, error);
-					}
-				})(),
-			);
+			try {
+				await ctx.adapter.create<Omit<AuditLogRow, "id">, AuditLogRow>({
+					model: MODEL,
+					data: row,
+				});
+			} catch (error) {
+				// What the entry records has already happened: say so and leave
+				// the request alone.
+				ctx.logger.error(`auditLog: ${event.type} was not recorded`, error);
+			}
 		},
 		// Every event of the catalogue.
 		() => true,
@@ -498,7 +513,7 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 					};
 					const where: {
 						field: string;
-						value: string | number | Date;
+						value: string | Date;
 						operator?: "lt" | "gte" | "lte";
 					}[] = [];
 					if (filter.type) where.push({ field: "type", value: filter.type });
@@ -525,70 +540,66 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 							value: new Date(query.to),
 						});
 					}
-					if (query.cursor) {
-						where.push({
-							field: "sequence",
-							operator: "lt",
-							value: Number(query.cursor),
-						});
-					}
-					const limit = query.limit ?? LIST_DEFAULT;
-					const rows = await ctx.context.adapter.findMany<AuditLogRow>({
-						model: MODEL,
-						where,
-						sortBy: { field: "sequence", direction: "desc" },
-						limit: limit + 1,
-					});
-					const page = rows.slice(0, limit);
 					// Exact matches only: a case-insensitive collation must not
 					// widen a filter, least of all the one the scope set.
-					const entries = page
-						.filter(
-							(row) =>
-								(!filter.type || row.type === filter.type) &&
-								(!filter.userId || row.userId === filter.userId) &&
-								(!filter.organizationId ||
-									row.organizationId === filter.organizationId),
-						)
-						.map((row) => entryFor(scope.reader, row, options.privacy));
+					const exact = (row: AuditLogRow) =>
+						(!filter.type || row.type === filter.type) &&
+						(!filter.userId || row.userId === filter.userId) &&
+						(!filter.organizationId ||
+							row.organizationId === filter.organizationId);
+					const limit = query.limit ?? LIST_DEFAULT;
+					const visible: AuditLogRow[] = [];
+					let before = query.cursor ? keyOfCursor(query.cursor) : null;
+					for (;;) {
+						const rows: AuditLogRow[] =
+							await ctx.context.adapter.findMany<AuditLogRow>({
+								model: MODEL,
+								where: before
+									? [
+											...where,
+											{ field: "orderKey", operator: "lt", value: before },
+										]
+									: where,
+								sortBy: { field: "orderKey", direction: "desc" },
+								limit: limit + 1,
+							});
+						visible.push(...rows.filter(exact));
+						const last = rows.at(-1);
+						if (visible.length > limit || rows.length <= limit || !last) break;
+						before = last.orderKey;
+					}
+					const page = visible.slice(0, limit);
+					// The cursor names the last entry this reader was given, and
+					// nothing they were not.
 					const last = page.at(-1);
 					return ctx.json({
-						entries,
+						entries: page.map((row) =>
+							entryFor(scope.reader, row, options.privacy),
+						),
 						nextCursor:
-							rows.length > limit && last
-								? String(Number(last.sequence))
-								: null,
+							visible.length > limit && last ? cursorOf(last.orderKey) : null,
 					});
 				},
 			),
 			/**
-			 * Walks the chain from its first entry and reports the first broken
-			 * link, or the last entry when there is none. Server code only:
-			 * `auth.api.verifyAuditLog`.
-			 */
-			verifyAuditLog: createAuthEndpoint.serverOnly(
-				{ method: "POST" },
-				async (ctx) => ctx.json<VerifyResult>(await chain.verify(ctx.context)),
-			),
-			/**
-			 * Removes entries older than `retentionDays`, at most `limit` of them
-			 * (500 by default), oldest first, and records the removal in the
-			 * chain. Server code only, for a schedule: `auth.api.pruneAuditLog`.
+			 * Deletes the entries older than `retentionDays` and answers how
+			 * many. The only deletion the plugin makes. Server code only, for a
+			 * schedule: `auth.api.pruneAuditLog`.
 			 */
 			pruneAuditLog: createAuthEndpoint.serverOnly(
-				{
-					method: "POST",
-					body: z
-						.object({
-							limit: z.number().int().positive().max(PRUNE_MAX).optional(),
-						})
-						.optional(),
-				},
+				{ method: "POST" },
 				async (ctx) => {
-					const deleted = await chain.prune(
-						ctx.context,
-						ctx.body?.limit ?? PRUNE_DEFAULT,
-					);
+					if (retentionDays === undefined) return ctx.json({ deleted: 0 });
+					const deleted = await ctx.context.adapter.deleteMany({
+						model: MODEL,
+						where: [
+							{
+								field: "occurredAt",
+								operator: "lt",
+								value: new Date(Date.now() - retentionDays * 86_400_000),
+							},
+						],
+					});
 					return ctx.json({ deleted });
 				},
 			),

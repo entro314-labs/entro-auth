@@ -36,7 +36,6 @@ const SERVER_ONLY_ENDPOINTS = [
 	"verifyJWT",
 	"enqueueOutboxEvent",
 	"deliverOutbox",
-	"verifyAuditLog",
 	"pruneAuditLog",
 	"listVerifiedEmails",
 ] as const;
