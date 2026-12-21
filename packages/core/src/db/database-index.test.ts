@@ -338,7 +338,7 @@ describe("database indexes", () => {
 				fields,
 				indexes,
 			}),
-		).toBe(255);
+		).toBe(170);
 	});
 
 	it("rejects duplicate field-level and table-level index metadata", () => {

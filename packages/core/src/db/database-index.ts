@@ -222,7 +222,9 @@ export function getDatabaseIndexStringLength({
 	if (containingIndexes.length === 0) return undefined;
 
 	const byteBudget = dialect === "mysql" ? 3072 : 1700;
-	const bytesPerCharacter = dialect === "mysql" ? 4 : 1;
+	// MySQL's utf8mb4 takes up to 4 bytes per character; SQL Server's
+	// `nvarchar` takes 2 per UTF-16 code unit.
+	const bytesPerCharacter = dialect === "mysql" ? 4 : 2;
 	const defaultLength = dialect === "mysql" ? 191 : 255;
 	return containingIndexes.reduce((length, index) => {
 		const stringColumnCount = index.columns.filter((column) => {

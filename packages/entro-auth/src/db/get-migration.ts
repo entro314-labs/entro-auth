@@ -476,7 +476,8 @@ function assertExistingTableIndexFits({
 					fields,
 					indexes,
 				});
-				requiredBytes += (generatedLength ?? 0) * (dbType === "mysql" ? 4 : 1);
+				// Generated MySQL strings are utf8mb4, SQL Server strings `nvarchar`.
+				requiredBytes += (generatedLength ?? 0) * (dbType === "mysql" ? 4 : 2);
 				continue;
 			}
 			const bound = columnBounds.get(createDatabaseColumnKey(table, column));
@@ -871,16 +872,18 @@ export async function getMigrations(
 								: field.index
 									? "varchar(255)"
 									: "text",
+				// `nvarchar` keeps Unicode under any collation; `varchar` keeps only
+				// the collation's code page and stores `?` for everything else.
+				// Indexed columns stay bounded: `nvarchar(max)` cannot be a key.
 				mssql: tableIndexStringLength
-					? `varchar(${tableIndexStringLength})`
+					? sql.raw(`nvarchar(${tableIndexStringLength})`)
 					: field.unique || field.sortable
-						? "varchar(255)"
+						? sql.raw("nvarchar(255)")
 						: field.references
 							? "varchar(36)"
-							: // mssql deprecated `text`, and the alternative is `varchar(max)`.
-								// Kysely type interface doesn't support `text`, so we set this to `varchar(8000)` as
-								// that's the max length for `varchar`
-								"varchar(8000)",
+							: field.index
+								? sql.raw("nvarchar(255)")
+								: sql.raw("nvarchar(max)"),
 			},
 			boolean: {
 				sqlite: "integer",
@@ -904,7 +907,7 @@ export async function getMigrations(
 				sqlite: "text",
 				postgres: "jsonb",
 				mysql: "json",
-				mssql: "varchar(8000)",
+				mssql: sql.raw("nvarchar(max)"),
 			},
 			id: {
 				postgres: useNumberId
@@ -942,13 +945,13 @@ export async function getMigrations(
 				sqlite: "text",
 				postgres: "jsonb",
 				mysql: "json",
-				mssql: "varchar(8000)",
+				mssql: sql.raw("nvarchar(max)"),
 			},
 			"number[]": {
 				sqlite: "text",
 				postgres: "jsonb",
 				mysql: "json",
-				mssql: "varchar(8000)",
+				mssql: sql.raw("nvarchar(max)"),
 			},
 		} as const;
 		if (fieldName === "id" || field.references?.field === "id") {
@@ -962,7 +965,9 @@ export async function getMigrations(
 			if (referencedType) return referencedType;
 		}
 		if (Array.isArray(type)) {
-			return "text";
+			// SQL Server's `text` is not Unicode and cannot be compared with the
+			// `nvarchar` parameters the driver sends.
+			return provider === "mssql" ? typeMap.string.mssql : "text";
 		}
 		if (!(type in typeMap)) {
 			throw new Error(

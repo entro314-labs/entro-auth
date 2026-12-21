@@ -104,6 +104,70 @@ your database schema based on your Entro Auth configuration and plugins.
   </Tab>
 </Tabs>
 
+## Unicode text
+
+The migration creates string columns as `nvarchar`, which stores any Unicode text whatever the database collation:
+
+* `nvarchar(255)` for strings that are unique, sortable or indexed, such as `user.email`, `user.name` and `organization.slug`. At 2 bytes a character, these fit SQL Server's index key limits.
+* `nvarchar(max)` for other text, JSON, arrays and enum fields, such as `user.image` and `organization.metadata`.
+* `varchar(36)` for ids and for the columns that reference them. Generated ids are ASCII.
+
+A column that references a field other than `id` gets the same type and length as the column it references, because SQL Server rejects a foreign key between columns of different types or lengths.
+
+### Databases created by earlier versions
+
+Earlier versions created these columns as `varchar(255)` and `varchar(8000)`, and enum fields as `text`. Under the default collation (`SQL_Latin1_General_CP1_CI_AS`), a `varchar` column keeps only the Windows-1252 characters: Greek, Cyrillic, CJK and emoji are stored as `?`, and letters such as `ż` lose their accent. The original text of those rows cannot be recovered.
+
+`migrate` does not change existing columns: it leaves `varchar` columns in place and adds new columns and tables as `nvarchar`. To store Unicode in an existing column, convert it yourself, in a maintenance window, after a backup. `ALTER COLUMN` rewrites the table and fails while an index, a unique constraint or a foreign key uses the column. Find them first:
+
+```sql title="dependents.sql"
+SELECT OBJECT_NAME(ic.object_id) AS table_name, i.name AS index_name, i.is_unique_constraint
+FROM sys.index_columns AS ic
+INNER JOIN sys.indexes AS i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+WHERE ic.object_id = OBJECT_ID(N'dbo.[user]') AND COL_NAME(ic.object_id, ic.column_id) = N'email';
+
+SELECT name, OBJECT_NAME(parent_object_id) AS referencing_table
+FROM sys.foreign_keys
+WHERE referenced_object_id = OBJECT_ID(N'dbo.[organization]');
+```
+
+Then drop what depends on the column, convert it with the same nullability, and recreate what you dropped:
+
+```sql title="convert.sql"
+-- A column with no index: restate NOT NULL, or the column becomes nullable.
+ALTER TABLE [user] ALTER COLUMN [name] nvarchar(255) NOT NULL;
+
+-- A column with a unique constraint: SQL Server generated its name
+-- (UQ__user__...); use the name the first query returned.
+ALTER TABLE [user] DROP CONSTRAINT [uq_name];
+ALTER TABLE [user] ALTER COLUMN [email] nvarchar(255) NOT NULL;
+ALTER TABLE [user] ADD CONSTRAINT [uq_name] UNIQUE ([email]);
+
+-- A column with an index.
+DROP INDEX [verification_identifier_idx] ON [verification];
+ALTER TABLE [verification] ALTER COLUMN [identifier] nvarchar(255) NOT NULL;
+CREATE INDEX [verification_identifier_idx] ON [verification] ([identifier]);
+
+-- Long text, and an enum field stored as text.
+ALTER TABLE [organization] ALTER COLUMN [metadata] nvarchar(max) NULL;
+
+-- A column that a foreign key references, such as organization.slug referenced
+-- by a plugin table: drop the foreign keys the second query returned and the
+-- unique constraint, convert both sides to the same type and length, then add
+-- them back with the same ON DELETE action.
+ALTER TABLE [referencing_table] DROP CONSTRAINT [fk_name];
+ALTER TABLE [organization] DROP CONSTRAINT [uq_name];
+ALTER TABLE [organization] ALTER COLUMN [slug] nvarchar(255) NOT NULL;
+ALTER TABLE [referencing_table] ALTER COLUMN [orgSlug] nvarchar(255) NOT NULL;
+ALTER TABLE [organization] ADD CONSTRAINT [uq_name] UNIQUE ([slug]);
+ALTER TABLE [referencing_table] ADD CONSTRAINT [fk_name]
+  FOREIGN KEY ([orgSlug]) REFERENCES [organization] ([slug]) ON DELETE CASCADE;
+```
+
+Leave the `varchar(36)` id columns as they are. Converting a `varchar(8000)` column that is indexed to `nvarchar(255)` fails if a row holds a longer value; check with `SELECT MAX(LEN([identifier])) FROM [verification]` first.
+
+A UTF-8 collation such as `Latin1_General_100_CI_AS_SC_UTF8` (SQL Server 2019 and later) also lets `varchar` hold Unicode, but only for columns created or altered under it: changing the database collation leaves existing columns on their old collation, so it needs the same `ALTER COLUMN` work. Under UTF-8, `varchar(255)` holds 255 bytes, so 128 Greek letters or 64 emoji no longer fit.
+
 ## Joins
 
 Database joins are useful when Entro Auth needs to fetch related data from multiple tables in a single query.

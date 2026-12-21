@@ -49,6 +49,26 @@ describe("copySchema indexes", () => {
 		}
 	});
 
+	it("writes Unicode SQL Server string columns", () => {
+		const mssql = copySchema(
+			{
+				...schema,
+				fields: [
+					...schema.fields,
+					{ fieldName: "note", type: "string", required: false },
+					{ fieldName: "scopes", type: "string[]", required: false },
+				],
+			},
+			{ dialect: "mssql", mode: "create" },
+		).result;
+
+		expect(mssql).toContain("[deviceCode] nvarchar(255) NOT NULL");
+		expect(mssql).toContain("[uniqueCode] nvarchar(255) NOT NULL UNIQUE");
+		expect(mssql).toContain("[note] nvarchar(max)");
+		expect(mssql).toContain("[scopes] nvarchar(max)");
+		expect(mssql).not.toMatch(/\bvarchar\((255|8000)\)|jsonb/);
+	});
+
 	it("preserves the same index contract in Prisma and Drizzle", () => {
 		const prisma = copySchema(schema, {
 			dialect: prismaResolver({ provider: "mysql" }),

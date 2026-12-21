@@ -65,19 +65,23 @@ const formatIndex = (field: DBFieldAttribute, tableName: string) => {
 
 export const mssqlResolver = {
 	handler: (ctx) => {
+		// `nvarchar` keeps Unicode under any collation, as the migration
+		// generator creates it; `varchar` stores `?` outside the code page.
 		const getType = getTypeFactory((field) => ({
 			string:
 				field.unique || field.sortable
-					? "varchar(255)"
+					? "nvarchar(255)"
 					: field.references
 						? "varchar(36)"
 						: field.index
-							? "varchar(255)"
-							: "varchar(8000)",
+							? "nvarchar(255)"
+							: "nvarchar(max)",
 			boolean: "smallint",
 			number: field.bigint ? "bigint" : "integer",
 			date: "datetime2(3)",
-			json: "varchar(8000)",
+			json: "nvarchar(max)",
+			"string[]": "nvarchar(max)",
+			"number[]": "nvarchar(max)",
 			id: ctx.useNumberId ? "integer" : "varchar(36)",
 			foreignKeyId: ctx.useNumberId ? "integer" : "varchar(36)",
 		}));
