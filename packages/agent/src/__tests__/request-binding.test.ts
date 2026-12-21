@@ -145,6 +145,92 @@ describe("key rotation through the SDK", () => {
 	});
 });
 
+describe("disconnectAgent", () => {
+	async function connected(refuseRevoke: false | "401" | "network") {
+		const t = await getTestInstance({
+			plugins: [
+				agentAuth({
+					allowDynamicHostRegistration: true,
+					modes: ["delegated", "autonomous"],
+					resolveAutonomousUser: async ({ hostId }) => ({
+						id: `auto-${hostId}`,
+						name: "auto",
+						email: `auto-${hostId}@example.com`,
+						emailVerified: false,
+						image: null,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					}),
+				}),
+			],
+		});
+		const revokes: string[] = [];
+		const fetchFn: FetchFn = async (input, init) => {
+			const req =
+				input instanceof Request ? input : new Request(String(input), init);
+			if (req.url.endsWith("/agent/revoke")) {
+				revokes.push(req.url);
+				if (refuseRevoke === "network") throw new TypeError("fetch failed");
+				if (refuseRevoke === "401") {
+					return Response.json(
+						{ error: "request_binding_mismatch", message: "refused" },
+						{ status: 401 },
+					);
+				}
+			}
+			return t.auth.handler(req);
+		};
+		const storage = createMemoryStorage();
+		const client = createAgentAuthClient({
+			storage,
+			fetch: fetchFn,
+			approvalTimeoutMs: 1_000,
+		});
+		const { agentId } = await client.connectAgent({
+			provider: BASE,
+			mode: "autonomous",
+		});
+		const status = async () =>
+			(
+				await (
+					await t.auth.$context
+				).adapter.findOne<{ status: string }>({
+					model: "agent",
+					where: [{ field: "id", value: agentId }],
+				})
+			)?.status;
+		return { client, storage, agentId, revokes, status };
+	}
+
+	it("revokes the agent on the server, then forgets it", async () => {
+		const c = await connected(false);
+		await c.client.disconnectAgent(c.agentId);
+		expect(await c.status()).toBe("revoked");
+		expect(await c.storage.getAgentConnection(c.agentId)).toBeNull();
+	});
+
+	it("keeps the agent, and reports the error, when the server refuses or cannot be reached", async () => {
+		for (const refusal of ["401", "network"] as const) {
+			const c = await connected(refusal);
+			await expect(
+				c.client.disconnectAgent(c.agentId),
+				refusal,
+			).rejects.toThrow();
+			expect(c.revokes).toHaveLength(1);
+			expect(await c.status()).toBe("active");
+			expect(await c.storage.getAgentConnection(c.agentId)).not.toBeNull();
+		}
+	});
+
+	it("removes only the local record when asked to, and says nothing to the server", async () => {
+		const c = await connected("401");
+		await c.client.disconnectAgent(c.agentId, { localOnly: true });
+		expect(c.revokes).toEqual([]);
+		expect(await c.storage.getAgentConnection(c.agentId)).toBeNull();
+		expect(await c.status()).toBe("active");
+	});
+});
+
 describe("listing capabilities when the server refuses the JWT", () => {
 	it("throws the server's error for an agent, and falls back to the anonymous list for a host the server does not know", async () => {
 		const t = await getTestInstance({

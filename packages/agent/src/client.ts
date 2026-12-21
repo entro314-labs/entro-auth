@@ -209,9 +209,18 @@ export interface AgentAuthClient {
 	}>;
 	/**
 	 * Disconnect (revoke) an agent — §7.6.
-	 * Revokes on the server and removes the local connection.
+	 *
+	 * Revokes the agent on the server, then removes the local connection. If
+	 * the server refuses or cannot be reached, it throws and keeps the
+	 * connection, so the agent is never forgotten while still active; an
+	 * answer of 404 (the server has no such agent) also removes it. Pass
+	 * `{ localOnly: true }` to remove only the local connection, without
+	 * telling the server: the agent stays active there.
 	 */
-	disconnectAgent(agentId: string): Promise<void>;
+	disconnectAgent(
+		agentId: string,
+		opts?: { localOnly?: boolean },
+	): Promise<void>;
 	/**
 	 * Reactivate an expired agent — §7.7.
 	 */
@@ -934,32 +943,38 @@ export function createAgentAuthClient(
 
 	// ─── Disconnect (§7.6) ──────────────────────────────────────
 
-	async function disconnectAgent(agentId: string): Promise<void> {
+	async function disconnectAgent(
+		agentId: string,
+		opts?: { localOnly?: boolean },
+	): Promise<void> {
 		const conn = await requireConnection(agentId);
+		if (opts?.localOnly) {
+			await storage.deleteAgentConnection(agentId);
+			return;
+		}
 		const config = await requireConfig(conn.issuer);
-		const host = await storage.getHostIdentity();
+		const host = await requireHost();
 
-		if (host) {
-			const url = resolveEndpoint(config, "revoke", "/agent/revoke");
-			const body = JSON.stringify({ agent_id: agentId });
-			const hostJWT = await signHostJWT({
-				hostKeypair: host.keypair,
-				audience: config.issuer,
-				request: { url, method: "POST", body },
-			});
-
-			try {
-				await fetchFn(url, {
-					method: "POST",
-					headers: {
-						"content-type": "application/json",
-						authorization: `Bearer ${hostJWT}`,
-					},
-					body,
-				});
-			} catch {
-				// Best-effort revocation — still remove locally
-			}
+		const url = resolveEndpoint(config, "revoke", "/agent/revoke");
+		const body = JSON.stringify({ agent_id: agentId });
+		const hostJWT = await signHostJWT({
+			hostKeypair: host.keypair,
+			audience: config.issuer,
+			request: { url, method: "POST", body },
+		});
+		// A failed request throws: the connection is kept, so an agent still
+		// active on the server is not forgotten here.
+		const res = await fetchFn(url, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				authorization: `Bearer ${hostJWT}`,
+			},
+			body,
+		});
+		// 404: the server has no such agent of this host, so nothing to revoke.
+		if (!res.ok && res.status !== 404) {
+			throw await toError(res);
 		}
 
 		await storage.deleteAgentConnection(agentId);

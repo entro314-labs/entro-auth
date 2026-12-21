@@ -267,11 +267,19 @@ export function buildCli(): Command {
 
 	program
 		.command("disconnect <agent-id>")
-		.description("Disconnect (revoke) an agent")
-		.action((agentId: string) =>
+		.description(
+			"Disconnect (revoke) an agent. If the server refuses, the agent is kept here and the error is printed.",
+		)
+		.option(
+			"--local-only",
+			"Only forget the agent on this machine; it stays active on the server",
+		)
+		.action((agentId: string, opts: { localOnly?: boolean }) =>
 			run(async () => {
-				await client().disconnectAgent(agentId);
-				json({ ok: true, agentId });
+				await client().disconnectAgent(agentId, {
+					localOnly: opts.localOnly === true,
+				});
+				json({ ok: true, agentId, revoked: opts.localOnly !== true });
 			}),
 		);
 
