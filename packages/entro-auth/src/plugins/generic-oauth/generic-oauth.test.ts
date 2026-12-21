@@ -5766,8 +5766,8 @@ describe("oauth2", async () => {
 		describe("algorithms advertised by discovery", () => {
 			/**
 			 * Serves discovery advertising `advertised` (or no list) and a key set
-			 * with an RS256 and an Ed25519 key, and returns a test instance with
-			 * the provider and a signer for its ID tokens.
+			 * with an RS256, an ES256 and an Ed25519 key, and returns a test
+			 * instance with the provider and a signer for its ID tokens.
 			 */
 			async function algorithmIdp(
 				name: string,
@@ -5775,9 +5775,11 @@ describe("oauth2", async () => {
 			) {
 				const origin = `https://${name}.test`;
 				const rsa = await generateKeyPair("RS256");
+				const ecdsa = await generateKeyPair("ES256");
 				const ed25519 = await generateKeyPair("Ed25519");
 				const keys = [
 					{ ...(await exportJWK(rsa.publicKey)), kid: "rs", alg: "RS256" },
+					{ ...(await exportJWK(ecdsa.publicKey)), kid: "es", alg: "ES256" },
 					{
 						...(await exportJWK(ed25519.publicKey)),
 						kid: "ed",
@@ -5817,6 +5819,7 @@ describe("oauth2", async () => {
 				);
 				const signers = {
 					RS256: { key: rsa.privateKey, kid: "rs" },
+					ES256: { key: ecdsa.privateKey, kid: "es" },
 					Ed25519: { key: ed25519.privateKey, kid: "ed" },
 					// A token a holder of the client secret could forge.
 					HS256: {
@@ -5860,23 +5863,36 @@ describe("oauth2", async () => {
 				expect(forged.error?.status).toBe(401);
 			});
 
+			it("refuses a valid token signed with an algorithm discovery does not advertise", async () => {
+				const { signIn } = await algorithmIdp("alg-restricted", ["RS256"]);
+				// The key set holds a matching ES256 key, so only the advertised
+				// list stands between this token and a session.
+				const unadvertised = await signIn("ES256");
+				expect(unadvertised.data).toBeNull();
+				expect(unadvertised.error?.status).toBe(401);
+
+				const advertised = await signIn("RS256");
+				expect(advertised.error).toBeNull();
+				expect(advertised.data).toMatchObject({
+					user: { email: "alg-restricted-rs256@test.com" },
+				});
+			});
+
+			/**
+			 * @see https://www.rfc-editor.org/rfc/rfc9864
+			 */
 			it.for([
-				{ name: "alg-outside", advertised: ["Ed25519"] },
-				{ name: "alg-outside-mixed", advertised: ["RS256", "Ed25519"] },
+				{ name: "alg-ed25519", advertised: ["Ed25519"] },
+				{ name: "alg-ed25519-mixed", advertised: ["RS256", "Ed25519"] },
 				{ name: "alg-unadvertised", advertised: undefined },
 			])(
-				"refuses an algorithm outside the allow-list when discovery advertises $advertised",
+				"accepts Ed25519 when discovery advertises $advertised",
 				async ({ name, advertised }) => {
 					const { signIn } = await algorithmIdp(name, advertised);
-					const outside = await signIn("Ed25519");
-					expect(outside.data).toBeNull();
-					expect(outside.error?.status).toBe(401);
-
-					// The provider still verifies tokens signed with an allowed algorithm.
-					const allowed = await signIn("RS256");
-					expect(allowed.error).toBeNull();
-					expect(allowed.data).toMatchObject({
-						user: { email: `${name}-rs256@test.com` },
+					const res = await signIn("Ed25519");
+					expect(res.error).toBeNull();
+					expect(res.data).toMatchObject({
+						user: { email: `${name}-ed25519@test.com` },
 					});
 				},
 			);
