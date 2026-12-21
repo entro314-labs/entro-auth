@@ -248,8 +248,9 @@ function entryOf(row: AuditLogRow): AuditLogEntry {
  * - `user`: who acted, when it was someone else (another user, or an
  *   administrator impersonating them), only with `revealActorToUser`; the
  *   address, user agent and agent only where they acted themselves.
- * - `organization`: who acted, except while impersonating, when the
- *   impersonator is a platform administrator and is not named; never the
+ * - `organization`: who acted (in `actorId` and the payload), except while
+ *   impersonating, when the impersonator is a platform administrator and
+ *   neither is named; never the
  *   impersonator; the address and user agent only with
  *   `revealNetworkToOrganization`, and never for an impersonated act.
  */
@@ -269,7 +270,7 @@ function entryFor(
 	const showActor =
 		reader === "user" ? entry.actor !== "other" || reveal : !impersonated;
 	const payload = { ...entry.payload };
-	if (reader === "user" && !reveal) {
+	if (!showActor || (reader === "user" && !reveal)) {
 		for (const key of ACTOR_KEYS) delete payload[key];
 	}
 	return {

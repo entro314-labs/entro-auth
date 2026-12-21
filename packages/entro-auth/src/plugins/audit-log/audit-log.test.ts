@@ -562,79 +562,98 @@ describe("audit log", () => {
 			});
 		});
 
-		it("tells each reader that an impersonated action was someone else's, and hides the impersonator's address", async () => {
-			const { auth, client, boss, alice, bob, a } = await world();
-			const FROM_BOSS = {
-				"x-forwarded-for": "198.51.100.66",
-				"user-agent": "Boss-Laptop/1.0",
-			};
-			const as = async (userId: string) => {
-				const impersonating = await auth.api.impersonateUser({
-					headers: boss.headers,
-					body: { userId },
-					asResponse: true,
+		it.each([
+			["by default", undefined],
+			[
+				"with every reveal option on but revealActorToUser",
+				{ revealNetworkToOrganization: true },
+			],
+		])(
+			"tells each reader that an impersonated action was someone else's, and hides the impersonator's address (%s)",
+			async (_, privacy) => {
+				const { auth, client, boss, alice, bob, a } = await world(
+					privacy ? { privacy } : undefined,
+				);
+				const FROM_BOSS = {
+					"x-forwarded-for": "198.51.100.66",
+					"user-agent": "Boss-Laptop/1.0",
+				};
+				const as = async (userId: string) => {
+					const impersonating = await auth.api.impersonateUser({
+						headers: boss.headers,
+						body: { userId },
+						asResponse: true,
+					});
+					const headers = convertSetCookieToCookie(impersonating.headers);
+					for (const [name, value] of Object.entries(FROM_BOSS)) {
+						headers.set(name, value);
+					}
+					return headers;
+				};
+				// As Bob, a change to his own account; as Alice, a change in her
+				// organization.
+				await auth.api.updateUser({
+					headers: await as(bob.user.id),
+					body: { name: "Not Bob" },
 				});
-				const headers = convertSetCookieToCookie(impersonating.headers);
-				for (const [name, value] of Object.entries(FROM_BOSS)) {
-					headers.set(name, value);
-				}
-				return headers;
-			};
-			// As Bob, a change to his own account; as Alice, a change in her
-			// organization.
-			await auth.api.updateUser({
-				headers: await as(bob.user.id),
-				body: { name: "Not Bob" },
-			});
-			const members = await auth.api.listMembers({
-				headers: alice.headers,
-				query: { organizationId: a },
-			});
-			const bobs = members.members.find(
-				(entry) => entry.userId === bob.user.id,
-			);
-			await auth.api.updateMemberRole({
-				headers: await as(alice.user.id),
-				body: { memberId: bobs!.id, role: "admin", organizationId: a },
-			});
+				const members = await auth.api.listMembers({
+					headers: alice.headers,
+					query: { organizationId: a },
+				});
+				const bobs = members.members.find(
+					(entry) => entry.userId === bob.user.id,
+				);
+				await auth.api.updateMemberRole({
+					headers: await as(alice.user.id),
+					body: { memberId: bobs!.id, role: "admin", organizationId: a },
+				});
 
-			const forBob = await client.auditLog.list({
-				query: { type: "user.updated" },
-				fetchOptions: { headers: bob.headers },
-			});
-			const forAlice = await client.auditLog.list({
-				query: { organizationId: a, type: "organization.member_role_changed" },
-				fetchOptions: { headers: alice.headers },
-			});
-			const forAll = await auth.api.listAuditLog({
-				query: { type: "user.updated", userId: bob.user.id },
-			});
-			// Newest first: the impersonated change.
-			const [bobSees] = forBob.data?.entries ?? [];
-			const [aliceSees] = forAlice.data?.entries ?? [];
-			const [serverSees] = forAll.entries;
+				const forBob = await client.auditLog.list({
+					query: { type: "user.updated" },
+					fetchOptions: { headers: bob.headers },
+				});
+				const forAlice = await client.auditLog.list({
+					query: {
+						organizationId: a,
+						type: "organization.member_role_changed",
+					},
+					fetchOptions: { headers: alice.headers },
+				});
+				const forAll = await auth.api.listAuditLog({
+					query: { type: "user.updated", userId: bob.user.id },
+				});
+				// Newest first: the impersonated change.
+				const [bobSees] = forBob.data?.entries ?? [];
+				const [aliceSees] = forAlice.data?.entries ?? [];
+				const [serverSees] = forAll.entries;
 
-			expect(serverSees).toMatchObject({
-				actor: "other",
-				actorId: bob.user.id,
-				impersonatorId: boss.user.id,
-				ipAddress: "198.51.100.66",
-				userAgent: "Boss-Laptop/1.0",
-			});
-			for (const seen of [bobSees, aliceSees]) {
-				expect(seen).toMatchObject({
+				expect(serverSees).toMatchObject({
 					actor: "other",
-					actorId: null,
-					impersonatorId: null,
-					ipAddress: null,
-					userAgent: null,
+					actorId: bob.user.id,
+					impersonatorId: boss.user.id,
+					ipAddress: "198.51.100.66",
+					userAgent: "Boss-Laptop/1.0",
 				});
-			}
-			expect(JSON.stringify([bobSees, aliceSees])).not.toContain(boss.user.id);
-			expect(JSON.stringify([bobSees, aliceSees])).not.toContain(
-				"198.51.100.66",
-			);
-		});
+				for (const seen of [bobSees, aliceSees]) {
+					expect(seen).toMatchObject({
+						actor: "other",
+						actorId: null,
+						impersonatorId: null,
+						ipAddress: null,
+						userAgent: null,
+					});
+				}
+				// Nor does the payload name who acted.
+				expect(aliceSees?.payload).not.toHaveProperty("actorId");
+				expect(bobSees?.payload).not.toHaveProperty("actorId");
+				expect(JSON.stringify([bobSees, aliceSees])).not.toContain(
+					boss.user.id,
+				);
+				expect(JSON.stringify([bobSees, aliceSees])).not.toContain(
+					"198.51.100.66",
+				);
+			},
+		);
 
 		it("does not show a user the address of the service that created their account", async () => {
 			// What SCIM or any other provisioning code does: an account made on
