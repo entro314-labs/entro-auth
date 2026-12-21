@@ -191,7 +191,7 @@ export async function GET() {
   The agent directory at `https://directory.entroauth.com` is not live yet. This section describes the contract it implements.
 </Callout>
 
-An agent directory lets an agent find your provider by what it does ("book a flight") or by its host ("example.com") instead of being given your URL. The agent SDK searches a directory when its `directoryUrl` option is set: `GET {directoryUrl}/api/search?intent=<text>&limit=<n>` answers `{ "providers": [...] }`, each entry holding your discovery document's `version`, `provider_name`, `description`, `issuer`, `algorithms`, `modes`, `approval_methods`, `endpoints` and `jwks_uri`, plus `url`, your origin.
+An agent directory lets an agent find your provider by what it does ("book a flight") or by its host ("example.com") instead of being given your URL. The agent SDK searches a directory when its `directoryUrl` option is set: `GET {directoryUrl}/api/search?intent=<text>&limit=<n>` answers `{ "providers": [...] }`, each entry holding your discovery document's `version`, `provider_name`, `description`, `issuer`, `algorithms`, `modes`, `approval_methods`, `endpoints` and `jwks_uri`, plus `url`, your origin, and `directory`, the directory's record of the listing (including when its keys or connection details last changed). A name is the provider's own claim: an agent should confirm the host with its user before connecting.
 
 To be listed, serve your discovery document and ask the directory to read it:
 
@@ -201,12 +201,13 @@ curl -X POST https://directory.entroauth.com/api/providers \
   -d '{"url":"https://your-app.example"}'
 ```
 
-The directory fetches `https://your-app.example/.well-known/agent-configuration` itself, or `/api/auth/agent-configuration` when nothing is served at the well-known path. It lists you when:
+The directory fetches `https://your-app.example/.well-known/agent-configuration` itself, and reads the document from that path only, so expose it there as shown in [Discovery](#discovery). It lists you when:
 
 * the document's `issuer` is on the origin you submitted (the plugin's default issuer, your `baseURL` with `/api/auth`, qualifies)
 * every endpoint, and `jwks_uri` if you set one, is an https URL on that host or one of its subdomains
 * the JWK Set at `jwks_uri`, if any, holds public keys only
-* `provider_name` is a name, not a URL or a domain name such as `example.com`
+* `provider_name` is a name, not a URL or a domain name such as `example.com`, and no word in it mixes scripts
+* the document names at least one algorithm and one mode
 
 The directory sends no redirects onward, reads at most 256 KiB, and refuses IP addresses, internal names and public suffixes such as `github.io`. A listing proves that your origin serves the document; it does not vouch for your name or description, which agents see as your own words.
 

@@ -29,7 +29,9 @@ The agent SDK (`@entro-auth/agent`) already reads a directory when `directoryUrl
         "state": "verified",
         "listed_at": "2026-12-21T12:00:00.000Z",
         "verified_at": "2026-12-21T18:00:00.000Z",
-        "checked_at": "2026-12-21T18:00:00.000Z"
+        "checked_at": "2026-12-21T18:00:00.000Z",
+        "keys_changed_at": null,
+        "document_changed_at": "2026-12-20T06:00:00.000Z"
       }
     }
   ]
@@ -38,16 +40,16 @@ The agent SDK (`@entro-auth/agent`) already reads a directory when `directoryUrl
 
 Each provider carries the fields of its discovery document that the SDK reads, as the directory last verified them, `url`, the origin it was listed under, and `directory`, the directory's own record (clients that only read the document fields ignore it). `jwks_uri` is left out when the document has none. URLs are returned in the URL parser's normalized form. Only listings in state `verified` are returned. `limit` defaults to 10 and is clamped to 1–50; `intent` is required, at most 200 characters.
 
+**Names are self-declared.** `provider_name` and `description` are the provider's own words; the directory checks only that the origin served the document. An agent must confirm the host (`directory.host`) with its user before it connects, never just the name.
+
+**Changes to watch.** `directory.keys_changed_at` is when the key thumbprints at `jwks_uri` last changed, and `directory.document_changed_at` when a field that says where or how to connect last changed (the issuer, endpoints, `jwks_uri`, algorithms, modes, approval methods or the name; not the description or capabilities). Both are `null` when nothing changed since the listing was made. A legitimate rotation looks the same as a takeover of the origin, so an agent that registered with a provider before one of these times should treat the provider as changed: confirm with its user before it trusts endpoints or keys it had cached, and compare the thumbprints with those it pinned. The web front end shows "Keys changed" or "Document changed" on a listing for 7 days after such a change, which covers several refresh cycles and a weekly review.
+
 The intent is read one of two ways:
 
-- **A host.** One word with a dot, or a URL (`github.com`, `https://www.example.com/x`). The host is derived as the SDK's `extractHostname` does it (lowercased, `www.` dropped), except that only a leading `http://` or `https://` counts as a scheme (the SDK reads anything starting with `http` as a URL, which would let `http-gateway.example.com` fail to parse and fall through to text search), and matched on hosts only, never on names or descriptions: the listing on that host first, then listings on its subdomains inside the same registrable domain, shorter hosts first. A public suffix (`github.io`, `pages.dev`, `co.uk`) matches nothing. See [Public suffixes](#public-suffixes).
-- **Text.** Anything else is split into lowercase words (letters and digits, two characters or more, a few stopwords dropped, at most eight, each cut to 32 characters). Candidates come from an SQLite FTS5 index (each word as a prefix); the ranking is done in SQL over every candidate and the limit applies after it:
-  1. a word equal to the listing's brand label ranks the listing above every listing without one: the first label of its registrable domain (`github` for `api.github.com`), but only for a domain registered directly under an ICANN suffix. A host under a platform suffix (`github.pages.dev`, `github.workers.dev`) or a tenant of `entroauth.com` has none, since whoever signs up first chooses that name. So a brand search finds the brand's own domain before listings that merely use the name. Two ICANN domains with the same label (`github.com`, `github.xyz`) both rank there, and the older listing comes first;
-  2. then a score per word, its best field: name 4, host 3, description 2, capability names and descriptions 1, plus 8 when all the words appear together in the name;
-  3. then the older listing first, then the host.
-  For a one-word intent, listings whose host ends with `.<word>` are left out: the SDK would take them for that word read as a hostname (a listing on `x.dev` for the word `dev`).
+- **A host.** One word with a dot, or a URL (`github.com`, `https://www.example.com/x`). The host is derived as the SDK's `extractHostname` does it (lowercased, `www.` dropped), except that only a leading `http://` or `https://` counts as a scheme. It is an exact-host lookup: the listing on that host (or on `www.` and that host), or nothing. No parent answers for its subdomains or the other way round, so `glitch.me` does not return `t1.glitch.me`, and a public suffix (`github.io`, `pages.dev`, `co.uk`) matches nothing. See [Public suffixes](#public-suffixes).
+- **Words.** Anything else is split into lowercase words (letters and digits, two characters or more, a few stopwords dropped, at most eight, each cut to 32 characters). Candidates come from an SQLite FTS5 index of each listing's own text (name, description, capability names and descriptions; never its host), each word as a prefix. The ranking is done in SQL over every candidate and the limit applies after it: per word, its best field (name 4, description 2, capabilities 1), plus 8 when all the words appear together in the name; then the older listing first, then the host. Nothing ranks by the listing's domain: a squatter's `github.xyz` gains nothing from its name, and `book.top` nothing for "book a flight". For a one-word intent, listings whose host ends with `.<word>` are left out: the SDK would take them for that word read as a hostname (a listing on `x.dev` for the word `dev`).
 
-Responses carry `Access-Control-Allow-Origin: *` (no credentials) and `Cache-Control: public, max-age=60`.
+Responses carry `Access-Control-Allow-Origin: *` (no credentials) and `Cache-Control: public, max-age=60, s-maxage=60`: the Worker keeps successful reads in the edge cache for a minute (Workers Cache API), so repeated reads do not reach D1. Errors and rate-limit answers are `no-store` and never cached. Reads are rate-limited per client by `SEARCH_LIMITER` when it is configured (see [Limits and cost](#limits-and-cost)). A storage failure answers `500` with `{ "error": "internal" }` and CORS headers, never the platform's error page or internals.
 
 ### `GET /api/providers/<host>`
 
@@ -61,7 +63,7 @@ curl -X POST https://directory.entroauth.com/api/providers \
   -d '{"url":"https://service.example"}'
 ```
 
-Asks the directory to read an origin's discovery document and list it. `201` with the listing when new; `200` when an existing listing was refreshed, or returned as it is because it was verified in the last 10 minutes; `422` with `{ error, message }` when verification failed or the origin opted out; `400` for a URL the directory will not fetch; `409` when the domain already has five listings; `429` with `Retry-After` past a rate limit; `503` while new listings are paused (see [Limits](#limits-and-cost)). Only `url` is read from the body; no field of a submission reaches storage.
+Asks the directory to read an origin's discovery document and list it. `201` with the listing when new (or when a removed listing comes back); `200` when an existing listing was refreshed, or returned as it is because it was verified in the last 10 minutes; `422` with `{ error, message }` when verification failed, the origin opted out, or the document names a different issuer than the listing (`issuer_changed`); `400` for a URL the directory will not fetch; `409` when the domain already has five listings; `429` with `Retry-After` past a rate limit; `503` while new listings are paused (see [Limits and cost](#limits-and-cost)). Only `url` is read from the body; no field of a submission reaches storage.
 
 ### `GET /api/providers?limit=<n>`
 
@@ -75,38 +77,40 @@ The most recently verified listings, in the same shape as search (default 12, at
 
 The submission names an origin; the origin's own document is the proof.
 
-1. The directory fetches `{origin}/.well-known/agent-configuration`. When nothing is served there (a non-200 status, a redirect, or a non-JSON content type such as an HTML catch-all), it fetches `{origin}/api/auth/agent-configuration`, where an Entro Auth server with `agentAuth()` answers by default: the plugin does not serve the well-known path itself, the app adds that route (`docs/content/docs/plugins/agent-auth.mdx`). No other path is tried.
+1. The directory fetches `{origin}/.well-known/agent-configuration`, and nowhere else. A path below the origin, such as `/api/auth/...`, can belong to someone other than the origin's owner on a shared host (a storage bucket named `api` on a shared storage domain), so it cannot speak for the whole origin. An Entro Auth app serves the document at that path with a route that returns `auth.api.getAgentConfiguration()`, as the agent auth docs page shows; a helper for that is planned separately.
 2. The document must be a JSON object with:
    - `version`: a short identifier;
    - `issuer`: an https URL whose origin equals the submitted origin, without credentials, query or fragment. It may have a path, since an Entro Auth server's issuer is its `baseURL` (`https://host/api/auth` by default);
-   - `provider_name` (required) and `description` (optional): cleaned as untrusted text (see [Untrusted text](#untrusted-text)) and capped at 100 and 500 characters. A `provider_name` that contains `://` or a word that reads as a domain name (`stripe.com`, `www.github.com`, `x.pages.dev`) is refused: a name that looks like an address could pass for another service wherever names and URLs meet;
-   - `algorithms`, `modes`, `approval_methods`: arrays of at most 16 short identifiers;
-   - `endpoints`: 1–32 snake_case names, each an https URL on the issuer's host or a subdomain of it, without credentials, port or fragment;
-   - `jwks_uri` (optional): the same rule as an endpoint.
+   - `provider_name` (required) and `description` (optional): cleaned as untrusted text (see [Untrusted text](#untrusted-text)) and capped at 100 and 500 characters. A `provider_name` that contains `://`, or a word that reads as a domain name (`stripe.com`, `www.github.com`, `x.pages.dev`; read in NFKC form with the look-alike full stops U+3002, U+FF0E, U+FF61, U+2024 and U+FE52 taken as dots, so `stripe．com` counts), is refused, and so is a word that mixes scripts (a Cyrillic "а" in "PayPal"; Han, kana and Hangul may share a word). The host is shown next to the name wherever the front end shows a name;
+   - `algorithms` and `modes`: 1–8 identifiers of at most 32 characters each (an agent needs at least one algorithm and one mode it can use); `approval_methods`: 0–8 of the same;
+   - `endpoints`: 1–24 snake_case names, each an https URL of at most 256 characters on the issuer's host or a subdomain of it, without credentials, port or fragment;
+   - `jwks_uri` (optional): the same rule as an endpoint. The protocol makes it optional (it is the provider's key set for responses it signs), so a document without keys is listable.
    Other members are ignored and not stored. Every URL (`issuer`, endpoints, `jwks_uri`) is stored in the URL parser's normalized form, and refused when its raw form differs from that in anything but letter case, an explicit `:443` or the trailing slash of an empty path: so nothing the parser strips (tabs, newlines, surrounding spaces), rewrites (`\` to `/`) or percent-encodes (a space, U+202E in a path) gets through.
-3. When `jwks_uri` is present it is fetched under the same rules and must be a JWK Set of 1–32 keys with at least one RSA, EC or OKP public key, and no key may carry private or symmetric material (`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`, `k`, or `kty: "oct"`). The RFC 7638 SHA-256 thumbprints of the public keys are stored; a change shows up as a `keys_changed` event in the listing's history.
-4. When `endpoints.capabilities` is present, its first page is fetched (best effort; a 401 from a provider with `requireAuthForCapabilities` is fine) and up to 50 capability names and descriptions are kept for search.
+3. When `jwks_uri` is present it is fetched under the same rules and must be a JWK Set of 1–10 keys with at least one RSA, EC or OKP public key, and no key may carry private or symmetric material (`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`, `k`, or `kty: "oct"`). The RFC 7638 SHA-256 thumbprints of the public keys are stored; a change sets `keys_changed_at` and shows up as a `keys_changed` event in the listing's history.
+4. When `endpoints.capabilities` is present, its first page is fetched (best effort; a 401 from a provider with `requireAuthForCapabilities` is fine) and up to 30 capability names (64 characters) and descriptions (160) are kept for search.
+
+The three requests share one deadline of 20 seconds (each also has its own 10). With these caps a listing's row stays near 24 KB at most (a test holds it under 32 KB).
 
 **What this proves:** at the time of the check, whoever answers https requests for that origin served a well-formed discovery document naming that origin as its issuer, with endpoints on that host. **What it does not prove:** who runs the origin, that the provider's name or description is true, that the endpoints work, or anything about the service's behavior. A name is self-declared and proves nothing: "GitHub" on `github-tools.example` is a valid listing. The directory refuses names that read as addresses and ranks a listing whose own registered domain is named by the search above listings that only use the name, but the only identity it checks is the host, and a look-alike domain under another ICANN suffix (`github.xyz`) ranks with the real one, by age.
 
-Submitting the same origin again re-verifies it and refreshes the listing (or returns it as it is, when it was verified in the last 10 minutes). A failed submission leaves an existing listing as it was; only the scheduled re-check demotes listings. An opt-out found by a submission removes an existing listing at once.
+Submitting the same origin again re-verifies it and refreshes the listing (or returns it as it is, when it was verified in the last 10 minutes). A failed submission leaves an existing listing as it was; only the scheduled re-check demotes listings. A document with a different `issuer` is refused on submission as on refresh (the listing goes `stale`); to move a listing to a new issuer, serve the document once with `X-Robots-Tag: noindex` (which removes it), then submit again. An opt-out found by a submission removes an existing listing at once. A removed listing that is submitted again comes back as a new listing: every new-listing cap applies and `listed_at` starts again.
 
 ## Refresh and removal
 
-A Cron Trigger runs every 15 minutes and checks every due listing, up to 900 per run, the longest-unchecked first, five at a time. Before a run checks a listing it claims it by moving its `next_check_at` an hour ahead in the same statement that selects it, so a run that is cut short neither repeats nor blocks: its unfinished listings are due again an hour later.
+A Cron Trigger runs every 15 minutes and re-checks due listings in rounds: it claims 20 listings (moving their `next_check_at` 15 minutes ahead in the statement that selects them, and taking only their hosts), checks them five at a time, reading each listing when its check starts, then claims the next 20. A round starts only while its worst case (four rounds of five checks, each at the 20-second deadline: 80 seconds) still fits in 12 minutes, and a run stops at 400 checks, so a run never claims what it cannot check. A check that throws is logged as `directory refresh: the check of <host> failed: …` and does not end the run; a run that dies leaves its claimed listings due again 15 minutes later.
 
-- A verified listing is due 6 hours after its last check. With 900 checks per 15-minute run (86,400 a day), that interval holds for up to about 21,000 listings; with more, listings wait longer, oldest first.
+- A verified listing is due 6 hours after its last check. At 400 checks per 15-minute run (38,400 a day), that interval holds for about 9,600 listings; with more, listings wait longer, longest-unchecked first. In the worst case, when every check runs to its 20-second deadline, a run checks 180 (nine rounds of 20).
 - A failed check, or a document whose `issuer` differs from the stored one, makes the listing `stale`: out of search at once, and re-checked after 30 minutes, then 1, 2 and 4 hours, then every 6 hours.
-- A listing that has failed every check for 7 days is `removed`: no longer re-checked; the row and its history stay. Submitting the origin again restores it.
+- A listing that has failed every check for 7 days is `removed`: no longer re-checked; the row and its history stay.
 - A successful check makes it `verified` again and clears the failures.
 
-900 is sized from the Workers Paid limits for one invocation: 1,000 D1 queries (a check makes one D1 batch, which counts as one query) and 10,000 subrequests (a check makes at most four outgoing requests), with six connections open at once and 15 minutes of wall time for a Cron Trigger (developers.cloudflare.com/workers/platform/limits/, developers.cloudflare.com/d1/platform/limits/). The CPU a check uses has not been measured on Workers; a run stops starting checks after 12 minutes of wall time, and one check that throws (a D1 error, say) is logged as `directory refresh: the check of <host> failed: …` and does not end the run. **The directory needs Workers Paid:** on Workers Free (50 subrequests, 50 D1 queries, 10 ms of CPU per invocation) a run would stop after a dozen checks.
+400 is sized from the Workers Paid limits for one invocation (developers.cloudflare.com/workers/platform/limits/, developers.cloudflare.com/d1/platform/limits/): 1,000 D1 queries, of which a check uses two (it reads its listing, then saves the result and its events in one batch) and a run about 20 more (claims, a prune), so about 820; 10,000 subrequests, of which a check makes at most three outgoing requests; six connections open at once; 15 minutes of wall time for a Cron Trigger. `limits.cpu_ms` is 60,000 in `wrangler.jsonc` (Cron Triggers on a schedule under an hour may use up to 5 minutes; the default is 30 seconds); CPU per check has not been measured on Workers (see [After deployment](#after-deployment)). **The directory needs Workers Paid:** on Workers Free (50 subrequests, 50 D1 queries, 10 ms of CPU per invocation) a run would stop after a few checks.
 
-Every state change is an event in the listing's history (`listed`, `restored`, `document_changed`, `keys_changed`, `stale`, `removed`, `opted_out`).
+Every state change is an event in the listing's history (`listed`, `restored`, `document_changed`, `keys_changed`, `stale`, `removed`, `opted_out`). The history keeps the latest 50 events per host. An event repeated within 24 hours, with nothing else in between, or a listing flapping between `stale` and `restored`, updates the earlier event instead of adding rows (`repeats` counts them, `first_at` keeps the first time, and a key change keeps its first `before`).
 
 There is no public `DELETE`. An origin leaves the directory by:
 
-- **no longer serving the document** at either path: out of search at the first failed check, removed after 7 days of failed checks; or
+- **no longer serving the document**: out of search at the first failed check, removed after 7 days of failed checks; or
 - **opting out**: serving the document with the response header `X-Robots-Tag: noindex` (or `none`), unscoped or scoped to this directory (`X-Robots-Tag: entro-auth-directory: noindex`). A new submission is refused. An existing listing is removed at its next scheduled check, or at once when someone submits the origin, with an `opted_out` event. This is the header's existing meaning ("do not list this in an index"); the protocol document needs no new field.
   - A robot scope applies to its own directive only: `googlebot: noindex` is ignored, while `googlebot: nofollow` followed by `noindex` (on the same or another header line) opts out. Several header lines reach a Worker joined into one value, so a scope cannot be told from a separate line that follows it; reading each directive on its own errs toward honoring an opt-out (`googlebot: nofollow, noindex` opts out too).
   - A site that sends `noindex` on every response (some hosts do so on API routes or preview deployments) opts out by doing so; honoring only the scoped form is the alternative, and is a decision for the owner.
@@ -138,12 +142,12 @@ Tenants are served by another Worker on the route `*.entroauth.com/*` in this sa
 
 ### Limits and cost
 
-- **Per client** (the `CF-Connecting-IP` address; IPv6 by /64; a missing header shares one bucket): submissions through the `SUBMIT_LIMITER` Rate Limiting binding (5 a minute, counted at each Cloudflare location, approximately, without a D1 write, so up to about 300 an hour per location); without the binding, a D1 counter of 20 an hour. Searches through `SEARCH_LIMITER` (120 a minute); without it searches are not limited, and responses carry `Cache-Control: public, max-age=60`. The bindings are documented at developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ (periods of 10 or 60 seconds; counts "are eventually consistent"); which plans include them is not documented.
+- **Per client** (the `CF-Connecting-IP` address; IPv6 by /64; a missing header shares one bucket): submissions through the `SUBMIT_LIMITER` Rate Limiting binding (5 a minute, counted at each Cloudflare location, approximately, without a D1 write, so up to about 300 an hour per location); without the binding, a D1 counter of 20 an hour. Reads (search, the recent list, a listing) through `SEARCH_LIMITER` (120 a minute) after the edge cache; without it reads are not limited. The bindings are documented at developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ (periods of 10 or 60 seconds; counts "are eventually consistent"); which plans include them is not documented.
 - **Per host:** only failed verifications count, 6 an hour; past that, submissions for the host are refused without a fetch until the hour ends. A third party cannot use up a live host's allowance, because its submissions succeed. A listing verified in the last 10 minutes is returned as it is, without fetching, so submissions make the directory fetch a live host at most once per 10 minutes.
-- **Per registrable domain:** at most 5 listings that are not removed. A provider rarely runs more than a few separate services on subdomains; five leaves room for that while one domain cannot fill a page of results.
-- **Per client, new listings:** 10 a day. Under a platform suffix such as `pages.dev` each tenant is its own registrable domain, so the domain cap does not bound one person with many tenants; this does, per address.
-- **Growth alarm:** at 500 new listings in 24 hours across the directory, new listings are refused (`503`) and the Worker logs `directory growth alarm: …` (visible in Workers Logs; an alert on it is a deployment step). Refreshes and re-submissions of existing listings go on.
-- Search and the recent list select only the columns they return. The submission body is capped at 4 KiB. `POST` sends no CORS headers and requires `Content-Type: application/json`, so other sites' pages cannot submit from a visitor's browser.
+- **Per registrable domain:** at most 5 listings that are not removed. A provider rarely runs more than a few separate services on subdomains; five leaves room for that while one domain cannot fill a page of results. On a shared parent that is not in the Public Suffix List (`glitch.me`), five tenants fill the domain and a sixth cannot be listed; that is not closed.
+- **New listings per day**, counted on success, for new listings and for removed listings coming back: 10 per client address, 20 per address block (an IPv4 /24 or an IPv6 /48), and 50 per network (the autonomous system in `request.cf.asn`, which a client cannot set). Under a platform suffix such as `pages.dev` each tenant is its own registrable domain, so these bound one actor with many tenants or many addresses, and ten networks' worth are needed to reach the daily total below.
+- **Growth alarm (last resort):** at 500 new listings in 24 hours across the directory, new listings are refused (`503`) and the Worker logs `directory growth alarm: …` (visible in Workers Logs; an alert on it is a deployment step). Refreshes and re-submissions of existing listings go on.
+- Search and the recent list select only the columns they return; a refresh claims hosts only and reads one listing at a time. The submission body is capped at 4 KiB. `POST` sends no CORS headers and requires `Content-Type: application/json`, so other sites' pages cannot submit from a visitor's browser.
 
 ### Untrusted text
 
@@ -155,12 +159,12 @@ The SDK's `lookupByUrl` asks the directory with a hostname and accepts the first
 
 | Request | Listing | SDK rule alone | This directory |
 | --- | --- | --- | --- |
-| `pages.dev` | `attacker.pages.dev` | accepted (subdomain) | not returned: `pages.dev` is a public suffix |
-| `github.io` | `evil.github.io` | accepted (subdomain) | not returned: `github.io` is a public suffix |
-| `victim.github.io` | `github.io` | accepted (parent) | cannot exist: a public suffix cannot be listed, and parents are never returned |
-| `amazonaws.com` | `bucket.s3.amazonaws.com` | accepted (subdomain) | not returned: different registrable domain |
+| `pages.dev` | `attacker.pages.dev` | accepted (subdomain) | not returned: exact host only, and `pages.dev` is a public suffix |
+| `github.io` | `evil.github.io` | accepted (subdomain) | not returned |
+| `victim.github.io` | `github.io` | accepted (parent) | cannot exist: a public suffix cannot be listed |
+| `glitch.me` | `t1.glitch.me` | accepted (subdomain) | not returned: exact host only |
 | `auth.example.com` | `auth.example.com.attacker.net` | rejected | not returned |
-| `dev` (one word) | `attacker.pages.dev` | accepted (subdomain) | left out of text results |
+| `dev` (one word) | `x.pages.dev` | accepted (subdomain) | left out of word results |
 
 The rule uses the Public Suffix List with its private section, with `entroauth.com` added (see above), through `tldts` (the same library and version `packages/sso` uses, about 140 KB minified in the bundle). The list covers what it lists: a shared-hosting service that is not in the list is not protected, and a newly added suffix is only known after `tldts` is updated.
 
@@ -193,7 +197,7 @@ pnpm vitest run --project directory           # the tests
 pnpm --filter @entro-auth-services/directory typecheck
 ```
 
-The tests run the Worker's handler with injected `fetch` (no network) against an in-memory SQLite database with `migrations/` applied, through a D1-shaped wrapper (`test/sqlite-d1.ts`) that enforces D1's documented per-query limits through SQLite's own limits (50-byte LIKE patterns, 100 bound parameters, 100 KB statements, 2 MB rows, 100 columns, 127 function arguments), so a query D1 would refuse fails in the tests too. That exercises the SQL as written on SQLite, not D1 itself. They include the SDK's own `searchDirectoryFull` and `lookupByUrl` running against the handler. Against a real local D1 under `wrangler dev --local` (workerd, Wrangler 4.176.x, no login), a scratch Worker wrapping `createDirectory` with a stand-in provider ran the migration (FTS5 table and triggers included), three submissions (the listing upsert and event inserts in one `batch`, with the FTS triggers), text search over the index, a scheduled refresh (`claimDue`'s `UPDATE … RETURNING`, `saveVerified` and `saveFailure` batches) and the recent list.
+The tests run the Worker's handler with injected `fetch` (no network) against an in-memory SQLite database with `migrations/` applied, through a D1-shaped wrapper (`test/sqlite-d1.ts`) that enforces D1's documented per-query limits through SQLite's own limits (50-byte LIKE patterns, 100 bound parameters, 100 KB statements, 2 MB rows, 100 columns, 127 function arguments, and 50 MB per result), so a query D1 would refuse fails in the tests too. That exercises the SQL as written on SQLite, not D1 itself. They include the SDK's own `searchDirectoryFull` and `lookupByUrl` running against the handler. Against a real local D1 under `wrangler dev --local` (workerd, Wrangler 4.176.x, no login), a scratch Worker wrapping `createDirectory` with a stand-in provider ran the migration (FTS5 table and triggers included), three submissions (the listing upsert and event inserts in one `batch`, with the FTS triggers), text search over the index, a scheduled refresh (`claimDue`'s `UPDATE … RETURNING`, `saveVerified` and `saveFailure` batches) and the recent list.
 
 Wrangler is not a dependency of this repository. With a Wrangler you have installed, a local D1 and `wrangler dev` need no Cloudflare login:
 
@@ -245,6 +249,20 @@ The full-text index is an FTS5 virtual table. Cloudflare's import and export pag
 5. The account must be on Workers Paid (see [Refresh and removal](#refresh-and-removal)). The two Rate Limiting bindings in `wrangler.jsonc` use namespace ids `4101` and `4102`; change them if those are taken in the account.
 6. Deploy: `wrangler deploy` from `directory/`. This uploads the static assets and attaches the custom domain `directory.entroauth.com`, the Cron Trigger (`*/15 * * * *`), the Rate Limiting bindings and the `global_fetch_strictly_public` flag from `wrangler.jsonc`, with `workers_dev` and `preview_urls` off.
 7. Check: open `https://directory.entroauth.com`, `curl https://directory.entroauth.com/healthz`; list a known provider with `POST /api/providers` and search for it; submit a tenant of the hosted service (`https://<slug>.entroauth.com` with an agent-auth document) to confirm that same-zone fetches reach the tenant Worker (see [The directory's own zone](#the-directorys-own-zone)).
-8. Add an alert on the log line `directory growth alarm` (Workers Logs or a Logpush destination).
+8. Add alerts on the log lines `directory growth alarm`, `directory refresh:` and `directory error on` (Workers Logs or a Logpush destination).
+9. Work through [After deployment](#after-deployment).
+
+## After deployment
+
+These can only be confirmed on Cloudflare, in this order:
+
+1. **The route.** `curl -i https://directory.entroauth.com/healthz` answers `ok` from this Worker: the zone's wildcard route `*.entroauth.com/*` does not capture the host (checklist step 3).
+2. **The static headers.** A page path served by the SPA fallback (`/p/example.com`) carries the `Content-Security-Policy` and `X-Frame-Options` from `web/public/_headers`, and `/_headers` itself answers 404, not the file.
+3. **HSTS** is on for the zone (SSL/TLS, Edge Certificates), so the site is never reached over plain http.
+4. **Pseudo IPv4** is not set to "Overwrite headers" (Network settings): with it, `CF-Connecting-IP` holds a made-up IPv4 address for IPv6 clients and the per-client and per-block caps count the wrong thing.
+5. **Fetching other Cloudflare sites.** Submit a provider that is behind Cloudflare and is not on this account. It must not answer 409 (Cloudflare's error 1024, which the directory reports as such in the error text).
+6. **The tenant fetch.** Submit a hosted-service tenant (`https://<slug>.entroauth.com` serving an agent-auth document) and confirm it is listed, which shows that `global_fetch_strictly_public` routes same-zone fetches to the tenant Worker (see [The directory's own zone](#the-directorys-own-zone)).
+7. **FTS5 on D1.** Search for listings whose names use accents, CJK and capability words, and compare with local results: the tokenizer (`unicode61 remove_diacritics 2`) should behave as in local SQLite.
+8. **CPU per check.** From Workers Logs, divide a scheduled run's CPU time by the checks it made (the run returns `{ checked }`). Lower `limits.cpu_ms` towards a few times the measured need, or raise `MAX_CHECKS_PER_RUN` if there is room in both CPU and D1 queries.
 
 Pointing the SDK at the directory by default is a separate decision: once `directoryUrl` is set, the SDK turns direct discovery off unless `allowDirectDiscovery` is set, which changes released callers' behavior.

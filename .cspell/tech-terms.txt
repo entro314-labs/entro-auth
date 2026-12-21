@@ -142,3 +142,4 @@ ipcountry
 healthz
 nfkc
 bopomofo
+hsts
