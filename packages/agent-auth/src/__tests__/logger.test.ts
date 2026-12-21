@@ -27,6 +27,16 @@ function secondaryStorage() {
 		delete: async (key: string) => {
 			store.delete(key);
 		},
+		getAndDelete: async (key: string) => {
+			const value = store.get(key) ?? null;
+			store.delete(key);
+			return value;
+		},
+		increment: async (key: string) => {
+			const next = Number(store.get(key) ?? 0) + 1;
+			store.set(key, String(next));
+			return next;
+		},
 	};
 }
 
