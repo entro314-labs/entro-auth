@@ -190,6 +190,24 @@ LEFTHOOK_EXCLUDE=spell git commit -m "your message"
 
 Run `pnpm typecheck` and make sure it passes before opening your PR.
 
+### Checks on a Pull Request
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
+request and every push to `main`. Each job can be run locally from the
+repository root:
+
+| Job | Locally |
+| --- | --- |
+| Lint and format | `pnpm lint` and `pnpm format:check` |
+| Typecheck | `pnpm typecheck` |
+| Build and package checks | `pnpm build`, then `pnpm check:declarations`, `pnpm typecheck:packed`, `pnpm -r --filter "./packages/*" run lint:package` and `pnpm -r --filter "./packages/*" run lint:types` |
+| Dependencies | `pnpm lint:dependencies` (knip, then knip in production mode) |
+| Test | `docker compose up -d postgres postgres-kysely mysql mysql-kysely`, `pnpm build`, then `pnpm test` |
+| Docs | `pnpm build`, then `pnpm -F docs build`, `pnpm -F docs validate:docs` and `pnpm vitest run --project docs` |
+
+Without those containers some database tests fail and others skip themselves,
+so a local run is comparable with CI only when they are up.
+
 ### Branch Targeting
 
 - **`main` is the stable track.** It ships bug fixes, security work, additive
