@@ -320,6 +320,10 @@ export function commandEndpoint(host: CommandHost) {
 			const adapter = ctx.context.internalAdapter;
 			const params = parsed.data.params ?? {};
 			const notFound = () => answer(404, "user_not_found", "No such user");
+			// A database hook of the app may veto the change; the contract has no
+			// code for that, so it is answered as a command the app cannot do.
+			const vetoed = () =>
+				answer(400, "not_supported", `The app refused ${name} for this user`);
 			const invalid = () =>
 				answer(400, "invalid_command", `The params of ${name} are not valid`);
 
@@ -377,9 +381,10 @@ export function commandEndpoint(host: CommandHost) {
 						banExpires: null,
 						updatedAt: new Date(),
 					});
+					if (!banned) return vetoed();
 					await adapter.deleteUserSessions(userId);
 					await host.revoked(ctx, user);
-					return ctx.json({ user: userOutput(banned ?? user) });
+					return ctx.json({ user: userOutput(banned) });
 				}
 				case "user.unban": {
 					const unbanned = await adapter.updateUser(userId, {
@@ -388,7 +393,8 @@ export function commandEndpoint(host: CommandHost) {
 						banExpires: null,
 						updatedAt: new Date(),
 					});
-					return ctx.json({ user: userOutput(unbanned ?? user) });
+					if (!unbanned) return vetoed();
+					return ctx.json({ user: userOutput(unbanned) });
 				}
 				case "user.revoke_sessions":
 					await adapter.deleteUserSessions(userId);
@@ -396,6 +402,7 @@ export function commandEndpoint(host: CommandHost) {
 					return ctx.json({ revoked: true });
 				case "user.delete":
 					await adapter.deleteUser(userId);
+					if (await adapter.findUserById(userId)) return vetoed();
 					await adapter.deleteUserSessions(userId);
 					return ctx.json({ deleted: true });
 			}

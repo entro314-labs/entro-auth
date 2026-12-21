@@ -281,12 +281,15 @@ describe("sentinel() without a key", () => {
 describe("sentinel() and provider sign-ins", () => {
 	let providerEmail = "ada@example.com";
 
-	async function providerSetup(answer?: Parameters<typeof fakeService>[0]) {
+	async function providerSetup(
+		answer?: Parameters<typeof fakeService>[0],
+		failOpen?: boolean,
+	) {
 		const service = fakeService(answer);
 		const { auth } = await getTestInstance(
 			{
 				plugins: [
-					sentinel({ apiKey: "ei_test", fetch: service.fetch }),
+					sentinel({ apiKey: "ei_test", fetch: service.fetch, failOpen }),
 					genericOAuth({
 						config: [
 							{
@@ -395,6 +398,42 @@ describe("sentinel() and provider sign-ins", () => {
 			"entro-auth.session_token=",
 		);
 		expect(await userExists(auth, "grace@mailinator.com")).toBe(false);
+	});
+
+	it("lets a provider sign-up through when the service fails, by default", async () => {
+		providerEmail = "ada@example.com";
+		const { auth, checks } = await providerSetup((request) =>
+			request.path === "/infra/v1/sentinel/check"
+				? errorAnswer(500, "internal", "down")
+				: undefined,
+		);
+
+		const response = await signInWithAcme(auth);
+
+		expect(checks()).toHaveLength(1);
+		expect(response.headers.get("location")).not.toContain("error=");
+		expect(await userExists(auth, "ada@example.com")).toBe(true);
+	});
+
+	it("ends a provider sign-up on the error page when the service fails and failOpen is false", async () => {
+		providerEmail = "ada@example.com";
+		const { auth, checks } = await providerSetup(
+			(request) =>
+				request.path === "/infra/v1/sentinel/check"
+					? errorAnswer(500, "internal", "down")
+					: undefined,
+			false,
+		);
+
+		const response = await signInWithAcme(auth);
+
+		expect(checks()).toHaveLength(1);
+		const location = new URL(
+			response.headers.get("location") ?? "",
+			"http://localhost:3000",
+		);
+		expect(location.searchParams.get("error")).toBe("SENTINEL_UNAVAILABLE");
+		expect(await userExists(auth, "ada@example.com")).toBe(false);
 	});
 
 	it("sends a blocked provider sign-in to the error page without a session", async () => {

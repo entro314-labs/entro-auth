@@ -61,6 +61,8 @@ async function setup(
 		answer?: Parameters<typeof fakeService>[0];
 		/** Keep the origin and CSRF checks on, as in production. */
 		productionChecks?: boolean;
+		/** Refuse every deletion, as an app's own hook may. */
+		vetoDeletes?: boolean;
 	} = {},
 ) {
 	const service_ = await signer();
@@ -85,6 +87,9 @@ async function setup(
 					},
 				},
 			},
+			...(options.vetoDeletes
+				? { databaseHooks: { user: { delete: { before: async () => false } } } }
+				: {}),
 			plugins: [
 				dash({ apiKey: "ei_test", fetch: service.fetch, ...options.dash }),
 				...(options.admin === false ? [] : [admin()]),
@@ -244,6 +249,18 @@ describe("dashboard commands", () => {
 			["session.revoked", "dashboard"],
 			["user.deleted", "dashboard"],
 		]);
+	});
+
+	it("does not report a deletion the app's own hook refused", async () => {
+		const { context, send, signUp } = await setup({ vetoDeletes: true });
+		const userId = await signUp("ada@example.com");
+
+		expect(await send("user.delete", { userId })).toMatchObject({
+			status: 400,
+			body: { error: { code: "not_supported" } },
+		});
+		expect(await context.internalAdapter.findUserById(userId)).not.toBeNull();
+		expect(await context.internalAdapter.listSessions(userId)).toHaveLength(1);
 	});
 
 	it("answers invalid_command for an unknown command or params", async () => {
