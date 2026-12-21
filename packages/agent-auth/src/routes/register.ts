@@ -15,7 +15,7 @@ import type {
 } from "../types";
 import { normalizeCapabilityRequests } from "../types";
 import { hasCapability, parseCapabilityIds } from "../utils/capabilities";
-import { verifyJWT } from "../utils/crypto";
+import { parseStoredPublicKey, verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
 import {
@@ -223,11 +223,7 @@ export function register(
 					}
 					hostPubKey = key;
 				} else {
-					try {
-						hostPubKey = JSON.parse(hostRecord.publicKey!) as AgentJWK;
-					} catch {
-						throw agentError("FORBIDDEN", ERR.INVALID_PUBLIC_KEY);
-					}
+					hostPubKey = parseStoredPublicKey(hostRecord.publicKey);
 				}
 
 				const payload = await verifyJWT({

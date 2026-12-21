@@ -16,7 +16,11 @@ import {
 	verifyAudience,
 } from "./routes/_helpers";
 import { parseCapabilityIds } from "./utils/capabilities";
-import { hashRequestBody, verifyJWT } from "./utils/crypto";
+import {
+	hashRequestBody,
+	parseStoredPublicKey,
+	verifyJWT,
+} from "./utils/crypto";
 import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
 
@@ -201,14 +205,7 @@ export function createAgentAuthBeforeHook(
 						}
 					}
 					if (!hostPubKey && host.publicKey) {
-						try {
-							hostPubKey = JSON.parse(host.publicKey) as AgentJWK;
-						} catch {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,
-							);
-						}
+						hostPubKey = parseStoredPublicKey(host.publicKey);
 					}
 					if (!hostPubKey) {
 						throw agentError(
@@ -226,6 +223,28 @@ export function createAgentAuthBeforeHook(
 						throw agentError(
 							"UNAUTHORIZED",
 							AGENT_AUTH_ERROR_CODES.INVALID_JWT,
+						);
+					}
+					// JTI replay (§3.5), as for agent JWTs. Routes that check a host
+					// JWT's jti themselves keep their own record, so this one is
+					// kept apart.
+					if (!opts.dangerouslySkipJtiCheck) {
+						if (typeof hostPayload.jti !== "string" || !hostPayload.jti) {
+							throw agentError(
+								"UNAUTHORIZED",
+								AGENT_AUTH_ERROR_CODES.INVALID_JWT,
+							);
+						}
+						const jtiKey = `host-request:${host.id}:${hostPayload.jti}`;
+						if (await jtiCache.has(jtiKey)) {
+							throw agentError(
+								"UNAUTHORIZED",
+								AGENT_AUTH_ERROR_CODES.JWT_REPLAY,
+							);
+						}
+						await jtiCache.add(
+							jtiKey,
+							opts.jwtMaxAge + CLOCK_SKEW_TOLERANCE_SEC,
 						);
 					}
 					const hostCaps = parseCapabilityIds(host.defaultCapabilities);
@@ -351,14 +370,7 @@ export function createAgentAuthBeforeHook(
 					}
 				}
 				if (!publicKey && agent.publicKey) {
-					try {
-						publicKey = JSON.parse(agent.publicKey) as AgentJWK;
-					} catch {
-						throw agentError(
-							"UNAUTHORIZED",
-							AGENT_AUTH_ERROR_CODES.INVALID_PUBLIC_KEY,
-						);
-					}
+					publicKey = parseStoredPublicKey(agent.publicKey);
 				}
 				if (!publicKey) {
 					throw agentError(

@@ -125,8 +125,7 @@ async function storedKeyHasThumbprint(
  * `iss` is the host's server-assigned `id`, or its key thumbprint (§4.2, what
  * the SDK sends). A thumbprint selects only a host whose stored key has that
  * thumbprint, so a `kid` column written from a client's claim (rows from before
- * the server computed it) cannot steer the lookup to another host. A host with
- * no stored key is verified against its own JWKS, so its `kid` may select it.
+ * the server computed it) cannot steer the lookup to another host.
  */
 export async function findHostByIdOrKid(
 	adapter: AdapterFindOne & AdapterFindMany,
@@ -145,10 +144,9 @@ export async function findHostByIdOrKid(
 	for (const candidate of candidates) {
 		if (await storedKeyHasThumbprint(candidate, iss)) return candidate;
 	}
-	return (
-		candidates.find((candidate) => !candidate.publicKey && candidate.jwksUrl) ??
-		null
-	);
+	// A host with no stored key (keys only in its JWKS) is selected by id only:
+	// a kid on such a row was chosen by a client.
+	return null;
 }
 
 /**

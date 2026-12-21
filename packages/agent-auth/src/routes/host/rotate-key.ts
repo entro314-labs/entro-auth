@@ -5,17 +5,16 @@ import * as z from "zod";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
-import type {
-	Agent,
-	AgentHost,
-	AgentJWK,
-	ResolvedAgentAuthOptions,
-} from "../../types";
-import { verifyJWT } from "../../utils/crypto";
+import type { Agent, AgentJWK, ResolvedAgentAuthOptions } from "../../types";
+import { parseStoredPublicKey, verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { createMemoryJwksCache } from "../../utils/jwks-cache";
-import { findHostByKey, hostKeyThumbprint } from "../_helpers";
+import {
+	findHostByIdOrKid,
+	findHostByKey,
+	hostKeyThumbprint,
+} from "../_helpers";
 import { submittedHostKey } from "../_host-key-proof";
 
 export function rotateHostKey(
@@ -75,10 +74,9 @@ export function rotateHostKey(
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
-			const host = await ctx.context.adapter.findOne<AgentHost>({
-				model: TABLE.host,
-				where: [{ field: "id", value: hostId }],
-			});
+			// By id, or by the thumbprint of the host's stored key (what the SDK
+			// sends), as every other host JWT is resolved.
+			const host = await findHostByIdOrKid(ctx.context.adapter, hostId);
 
 			if (!host) {
 				throw agentError("NOT_FOUND", ERR.HOST_NOT_FOUND);
@@ -104,11 +102,7 @@ export function rotateHostKey(
 				}
 				currentPubKey = key as AgentJWK;
 			} else {
-				try {
-					currentPubKey = JSON.parse(host.publicKey!) as AgentJWK;
-				} catch {
-					throw agentError("FORBIDDEN", ERR.INVALID_PUBLIC_KEY);
-				}
+				currentPubKey = parseStoredPublicKey(host.publicKey);
 			}
 
 			const payload = await verifyJWT({
@@ -119,7 +113,7 @@ export function rotateHostKey(
 			});
 
 			// §4.2: iss identifies the host
-			if (!payload || payload.iss !== host.id) {
+			if (!payload || (payload.iss !== host.id && payload.iss !== host.kid)) {
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
@@ -127,7 +121,7 @@ export function rotateHostKey(
 				if (!payload.jti) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
-				const jtiKey = `host:${hostId}:${payload.jti}`;
+				const jtiKey = `host:${host.id}:${payload.jti}`;
 				if (jtiCache && (await jtiCache.has(jtiKey))) {
 					throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
 				}

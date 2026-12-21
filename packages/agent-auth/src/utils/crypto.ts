@@ -1,5 +1,6 @@
 import { hasPrivateJwkMember } from "@entro-auth/core/oauth2/internal";
 import { base64Url } from "@entro-auth/core/utils/base64";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import {
 	exportJWK,
 	generateKeyPair,
@@ -62,9 +63,14 @@ function hasMember(key: Record<string, unknown>, member: string): boolean {
  * curves) is refused, so the algorithm never comes from the JWT header or a
  * guess (§5.1).
  */
-export function resolveKeyAlgorithm(
-	key: Record<string, unknown>,
-): KeyResolution {
+export function resolveKeyAlgorithm(key: unknown): KeyResolution {
+	if (!isRecord(key)) {
+		return {
+			ok: false,
+			error: "invalid_public_key",
+			reason: "Key is not a JWK object",
+		};
+	}
 	const kty = key.kty;
 	const crv = key.crv;
 	const alg = key.alg;
@@ -212,6 +218,34 @@ export async function importPublicKey(
 		};
 	}
 	return { ok: true, key: imported };
+}
+
+/**
+ * Reads a key stored as JSON in a host or agent row. A value that is not JSON
+ * or not a JWK object (rows from earlier versions, or edited by hand) is
+ * refused with 401 `invalid_public_key`, like any other unusable key.
+ */
+export function parseStoredPublicKey(
+	value: string | null | undefined,
+): AgentJWK {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(value ?? "");
+	} catch {
+		throw agentError(
+			"UNAUTHORIZED",
+			ERR.INVALID_PUBLIC_KEY,
+			"The stored key is not valid JSON.",
+		);
+	}
+	if (!isRecord(parsed) || typeof parsed.kty !== "string") {
+		throw agentError(
+			"UNAUTHORIZED",
+			ERR.INVALID_PUBLIC_KEY,
+			"The stored key is not a JWK object.",
+		);
+	}
+	return { ...parsed, kty: parsed.kty };
 }
 
 export interface VerifyJWTOptions {

@@ -11,7 +11,7 @@ import type {
 	AgentJWK,
 	ResolvedAgentAuthOptions,
 } from "../types";
-import { verifyJWT } from "../utils/crypto";
+import { parseStoredPublicKey, verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
 import { createMemoryJwksCache } from "../utils/jwks-cache";
@@ -138,11 +138,7 @@ export function claimAgent(
 					if (!key) throw agentError("UNAUTHORIZED", ERR.INVALID_PUBLIC_KEY);
 					hostPubKey = key;
 				} else {
-					try {
-						hostPubKey = JSON.parse(hostRecord.publicKey!) as AgentJWK;
-					} catch {
-						throw agentError("FORBIDDEN", ERR.INVALID_PUBLIC_KEY);
-					}
+					hostPubKey = parseStoredPublicKey(hostRecord.publicKey);
 				}
 
 				const payload = await verifyJWT({
