@@ -5,7 +5,7 @@ import { wordsOf } from "./words";
 /**
  * A provider as the directory stores and returns it: the fields of the Agent
  * Auth discovery document that the agent SDK reads from a search result
- * (`searchDirectoryFull` in `packages/agent/src/discovery.ts`), after
+ * (`searchDirectory` in `packages/agent/src/directory.ts`), after
  * validation. Every string is plain text, never markup.
  */
 export interface ProviderDocument {

@@ -98,16 +98,13 @@ It gives AI agents a standard way to discover your service, register themselves,
   <Step>
     ### Expose the discovery document
 
-    The plugin provides `auth.api.getAgentConfiguration()`, but you should expose it from your app root at `/.well-known/agent-configuration`.
+    Agents and the agent directory read the document at your origin root, `/.well-known/agent-configuration`. Mount `agentConfigurationHandler(auth)` there: it answers what `auth.api.getAgentConfiguration()` returns for that request.
 
     ```ts title="app/.well-known/agent-configuration/route.ts"
+    import { agentConfigurationHandler } from "@entro-auth/agent-auth";
     import { auth } from "@/lib/auth";
-    import { NextResponse } from "next/server";
 
-    export async function GET() {
-      const configuration = await auth.api.getAgentConfiguration();
-      return NextResponse.json(configuration);
-    }
+    export const GET = agentConfigurationHandler(auth);
     ```
   </Step>
 
@@ -219,17 +216,16 @@ Important fields for execution:
 * **`endpoints`** — Absolute URLs for each route (for example `execute` points at `POST /capability/execute` on that base).
 * **`default_location`** — The full URL of the default execute endpoint. It always matches `endpoints.execute`. Agents use it as the request URL (and `htu`) for capabilities without a custom URL; their JWT's **`aud`** is the `issuer`.
 
-Expose it from your app root:
+Expose it from your app root with `agentConfigurationHandler(auth, opts?)`, a `(request: Request) => Promise<Response>` handler for any framework that speaks `Request` and `Response`:
 
 ```ts title="app/.well-known/agent-configuration/route.ts"
+import { agentConfigurationHandler } from "@entro-auth/agent-auth";
 import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
 
-export async function GET() {
-  const configuration = await auth.api.getAgentConfiguration();
-  return NextResponse.json(configuration);
-}
+export const GET = agentConfigurationHandler(auth);
 ```
+
+It answers exactly what `auth.api.getAgentConfiguration()` returns for the request it is given (so with `baseURL.allowedHosts` the issuer follows the request's host), as `application/json` with `Cache-Control: public, max-age=3600`. Options: `headers` (added to every answer) and `listInDirectory` (`false` sends `X-Robots-Tag: entro-auth-directory: noindex`; see below).
 
 <Callout>
   The discovery route should live at `/.well-known/agent-configuration`, even if your Entro Auth base path is `/api/auth`.
@@ -238,20 +234,25 @@ export async function GET() {
 ## Being listed in the directory
 
 <Callout type="warn">
-  The agent directory at `https://directory.entroauth.com` is not live yet. This section describes the contract it implements.
+  The agent directory at `https://directory.entroauth.com` is not live yet. Until it is, that host name is answered by another service: the SDK treats whatever it answers as "directory unavailable", and discovery by URL works as always.
 </Callout>
 
-An agent directory lets an agent find your provider by what it does ("book a flight") or by its host ("example.com") instead of being given your URL. The agent SDK searches a directory when its `directoryUrl` option is set: `GET {directoryUrl}/api/search?intent=<text>&limit=<n>` answers `{ "providers": [...] }`, each entry holding your discovery document's `version`, `provider_name`, `description`, `issuer`, `algorithms`, `modes`, `approval_methods`, `endpoints` and `jwks_uri`, plus `url`, your origin, and `directory`, the directory's record of the listing (including when its keys or connection details last changed). A name is the provider's own claim: an agent should confirm the host with its user before connecting.
+An agent directory lets an agent find your provider by what it does ("book a flight") or by its host ("example.com") instead of being given your URL. It is optional on both sides: an app works without being listed, and an agent can always discover a provider from its URL.
 
-To be listed, serve your discovery document and ask the directory to read it:
+### Becoming listed
+
+The directory reads one thing: `https://<your origin>/.well-known/agent-configuration`, served with `agentConfigurationHandler` as shown in [Discovery](#discovery). A path under your auth base path does not count, because on a shared host it can belong to someone other than the origin's owner.
+
+Check your origin the way the directory reads it, then submit it, from a machine with the agent CLI:
 
 ```bash
-curl -X POST https://directory.entroauth.com/api/providers \
-  -H 'content-type: application/json' \
-  -d '{"url":"https://your-app.example"}'
+npx @entro-auth/agent-cli directory check https://your-app.example
+npx @entro-auth/agent-cli directory check https://your-app.example --submit
 ```
 
-The directory fetches `https://your-app.example/.well-known/agent-configuration` itself, and reads the document from that path only, so expose it there as shown in [Discovery](#discovery). It lists you when:
+`check` fetches the document (no redirects, JSON, at most 256 KiB) and prints what the directory would refuse: an `X-Robots-Tag` opt-out, an `issuer` on another origin, a missing name, algorithms or modes, endpoints or `jwks_uri` off your host, and the like. It is a subset of the directory's checks: the directory also applies the Public Suffix List, its rules for names and the JWK Set at `jwks_uri`, and its rate limits. `--submit` asks the directory to list the origin (`POST /api/providers` with `{ "url": "<origin>" }`), only after the local checks pass, and prints the directory's answer; nothing is submitted without the flag. It reports a listing only when the directory answers with one for your host.
+
+The directory lists you when:
 
 * the document's `issuer` is on the origin you submitted (the plugin's default issuer, your `baseURL` with `/api/auth`, qualifies)
 * every endpoint, and `jwks_uri` if you set one, is an https URL on that host or one of its subdomains
@@ -259,11 +260,29 @@ The directory fetches `https://your-app.example/.well-known/agent-configuration`
 * `provider_name` is a name: letters, digits, spaces and `& - ' ’ + ! , ( ) /`, with a full stop only at the end of a word (it is dropped, so "Acme Inc." is listed as "Acme Inc"); no word mixes scripts other than Latin with Han, kana or Hangul; and the words do not read as an address ("stripe com")
 * the document names at least one algorithm and one mode
 
-The directory sends no redirects onward, reads at most 256 KiB, and refuses IP addresses, internal names and public suffixes such as `github.io`. A listing proves that your origin serves the document; it does not vouch for your name or description, which agents see as your own words.
+The directory sends no redirects onward, reads at most 256 KiB, and refuses IP addresses, internal names and public suffixes such as `github.io`.
 
-Listings are re-checked every few hours; a listing that fails a check leaves search until it passes again, and one that fails for seven days is removed. To be removed sooner, serve the document with the `X-Robots-Tag: noindex` response header. There is no delete request.
+**Not being listed.** Pass `listInDirectory: false` to `agentConfigurationHandler`: it sends `X-Robots-Tag: entro-auth-directory: noindex`, which the directory reads as your request not to be listed. A new submission is refused, and an existing listing is removed at its next check, or at once when the origin is submitted. An unscoped `X-Robots-Tag: noindex` (or `none`) on the document opts out too. Agents can still use the document; only the directory leaves you out. There is no delete request.
 
-A listing keeps the `issuer` it was verified with. A document that names another issuer takes the listing out of search, and after seven days it is removed; for 90 days after a removal, the host can only be listed again with the issuer it had. When a listing's keys or connection details change, including when a removed listing comes back, the directory records when, and agents and the directory's pages show it.
+**What "verified" means.** At the last check, whoever answers https requests for your origin served a well-formed document naming that origin as its issuer. It does not mean anyone checked who runs the origin, that your name or description is true, or that your service works. Names are self-declared, so the directory and the SDK always show the host beside the name.
+
+Listings are re-checked every few hours; a listing that fails a check leaves search until it passes again (state `stale`), and one that fails for seven days is removed. A listing keeps the `issuer` it was verified with: a document that names another issuer takes the listing out of search, and for 90 days after a removal the host can only be listed again with the issuer it had. When a listing's keys (`keys_changed_at`) or connection details (`document_changed_at`) change, the directory records when.
+
+### How an agent finds a provider
+
+`@entro-auth/agent` reads `https://directory.entroauth.com` by default (`directoryUrl`; `directoryUrl: null` turns it off), and only when asked:
+
+* `searchProviders(intent)` returns candidates, never a connection: each with its exact `host`, the self-declared `name` and `description`, `state`, `keysChangedAt`, `documentChangedAt` and `warnings`. Nothing is cached or contacted.
+* `getDirectoryListing(host)` returns the listing for exactly that host, in any state. `www.example.com` and `example.com` are different listings.
+* `discoverFromDirectory(host)` uses a listing, and `discoverProvider(url)` or a URL passed as a provider discovers an origin directly.
+
+A listing is only a pointer. The SDK takes its host and nothing else: to use it, it fetches that origin's own `/.well-known/agent-configuration`, checks it as direct discovery does (issuer and endpoints on the origin it was fetched from), refuses a listing that is not `verified` (`directory_listing_not_verified`) and one whose issuer differs from the origin's document (`directory_listing_mismatch`), and uses the origin's document. Requests go only to the origin, never to anything the directory's copy names.
+
+A change to a listing's keys or connection details in the last 7 days is a warning on the listing (`warnings`, with `keys_changed` or `document_changed` and the time): a rotation looks the same as a takeover of the origin, so confirm with the user before trusting a provider that changed. The SDK reports the warning and does not refuse; it refuses only listings that are not `verified`.
+
+The MCP tools `search_providers` and `get_directory_listing`, and the CLI's `directory search <intent>` and `directory show <host>`, show listings the same way, labelled "name (host)", with any warning and a notice that names are self-declared. A model is told to confirm the host with the user before it calls `discover_provider` with a candidate's url.
+
+A directory that is unreachable, slower than 5 seconds, redirects, or answers anything but its documented JSON (or more than 2 MiB) is treated as unavailable: `searchProviders` and `getDirectoryListing` throw `directory_unavailable`, and nothing else changes. Discovery by URL never contacts the directory. With `allowDirectDiscovery: false`, only origins the directory lists as verified are discovered, still from the origin itself.
 
 ## Key algorithms
 

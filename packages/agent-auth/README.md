@@ -59,16 +59,17 @@ const auth = entroAuth({
 });
 ```
 
-**Important:** You must expose the discovery document at `/.well-known/agent-configuration` in your app for agents to discover your provider. For example, in Next.js:
+**Important:** Expose the discovery document at `/.well-known/agent-configuration` on your origin, where agents and the agent directory read it. Mount `agentConfigurationHandler(auth)` there; for example, in Next.js:
 
 ```ts
 // app/.well-known/agent-configuration/route.ts
+import { agentConfigurationHandler } from "@entro-auth/agent-auth";
 import { auth } from "@/lib/auth";
 
-export async function GET(req: Request) {
-  return auth.api.getAgentConfiguration({ headers: req.headers });
-}
+export const GET = agentConfigurationHandler(auth);
 ```
+
+`agentConfigurationHandler(auth, { listInDirectory: false })` asks the agent directory not to list the origin (`X-Robots-Tag: entro-auth-directory: noindex`). To check what the directory would read, and to submit the origin, run `npx @entro-auth/agent-cli directory check https://your-app.example` (add `--submit` to submit).
 
 ## Constraints (Section 2.13)
 

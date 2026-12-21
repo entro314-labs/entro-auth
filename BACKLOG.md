@@ -809,8 +809,8 @@ A Worker and web front end that list services implementing the Agent Auth Protoc
 
 - The ordered post-deploy checks are in `directory/README.md` (the zone's wildcard route, `_headers` on the fallback page, HSTS, Pseudo IPv4, a 409 from other proxied providers, fetching a hosted-service tenant on the same zone, FTS5 on D1, CPU per check).
 - The write-id and reservation SQL ran on SQLite only. Run the concurrency cases on a local D1 before deploying.
-- `@entro-auth/agent` still drops `www.` before asking the directory and matches a provider by name before by URL. The directory answers for the exact host only, so the client has to ask for the exact host and confirm against the origin's own document.
-- An Entro Auth app has no helper yet that serves the document at the well-known path; it serves `auth.api.getAgentConfiguration()` from a route of its own.
+- Done (`@entro-auth/agent`): the SDK asks for the exact host (`www.` included), uses a listing only as a pointer to the origin's own document (refusing a non-verified listing or a different issuer), never resolves a URL by name, and selects by name only when exactly one stored provider has it.
+- Done: `agentConfigurationHandler(auth)` from `@entro-auth/agent-auth` serves the document at the well-known path (with `listInDirectory: false` as the opt-out), and `entro-auth-agent directory check <origin> [--submit]` checks and submits an origin.
 - Across midnight UTC one address can make twice its daily number of new listings (fixed windows); the 500-a-day total is a rolling 24 hours.
 - On a shared parent domain that is not in the Public Suffix List, five tenants fill the domain's allowance.
 - Names are self-declared. A name ending in a common suffix word is refused, but "stripe io" is accepted; the host is shown beside every name.

@@ -5,7 +5,7 @@
  * agent can find a provider by intent or by host instead of being given its
  * URL. The agent SDK (`packages/agent`) reads it through `directoryUrl`:
  * `GET /api/search?intent=&limit=` answers `{ providers: [...] }` in the
- * shape `searchDirectoryFull` in `packages/agent/src/discovery.ts` expects.
+ * shape `searchDirectory` in `packages/agent/src/directory.ts` expects.
  *
  * A listing is made by `POST /api/providers` with an origin; the directory
  * fetches that origin's discovery document itself, and the document is the
