@@ -615,6 +615,9 @@ export function observeAccountEvents(
 				...(wants("user.signed_up")
 					? {
 							create: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								after: async (
 									row: Record<string, unknown> & { id: string },
 									context: HookContext,
@@ -633,6 +636,9 @@ export function observeAccountEvents(
 				...(USER_UPDATE_EVENTS.some(wants)
 					? {
 							update: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								after: async (
 									row: Record<string, unknown> & { id: string },
 									context: HookContext,
@@ -650,6 +656,9 @@ export function observeAccountEvents(
 				...(wants("user.deleted")
 					? {
 							delete: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								after: async (row: { id: string }, context: HookContext) => {
 									await send(auth, context, () => [
 										{ type: "user.deleted", data: { id: row.id } },
@@ -663,6 +672,9 @@ export function observeAccountEvents(
 				...(wants("session.created")
 					? {
 							create: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								after: async (
 									row: Record<string, unknown> & { id: string; userId: string },
 									context: HookContext,
@@ -685,6 +697,9 @@ export function observeAccountEvents(
 				...(wants("session.ended")
 					? {
 							delete: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								after: async (
 									row: { id: string; userId: string },
 									context: HookContext,
@@ -704,6 +719,9 @@ export function observeAccountEvents(
 				? {
 						account: {
 							create: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								/**
 								 * A credential account made with a password on a route that
 								 * sets one for an existing user: a first password
@@ -727,6 +745,9 @@ export function observeAccountEvents(
 								},
 							},
 							update: {
+								// Recorded for every committed write, whatever another
+								// plugin's after hook does; a failure here is caught below.
+								independentAfter: true,
 								/**
 								 * Any write of a password: one account (`updateAccount`), or
 								 * every credential account of one user at once

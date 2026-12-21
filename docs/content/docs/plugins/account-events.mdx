@@ -121,7 +121,7 @@ The events say what a write set, not what it changed, since a hook is told the c
 
 One account's change is never reported for another.
 
-The framework runs the database after hooks of all plugins in a row, and one that throws stops those after it, this plugin's among them. List `accountEvents()` before plugins whose hooks may throw. A failure inside this plugin is logged and never fails the request.
+The plugin's database hooks are [independent](/docs/concepts/database#2-after-hook): another plugin's after hook that throws does not stop them, wherever `accountEvents()` is listed, and inside a transaction they still run for every write that committed. Organization membership events come from endpoint after hooks, which run one after another, so another plugin's endpoint after hook that throws before them stops them. A failure inside this plugin is logged and never fails the request.
 
 To let the receiver match a session, put its id in the token it exchanges. With the JWT plugin:
 

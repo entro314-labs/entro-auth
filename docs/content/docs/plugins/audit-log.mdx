@@ -51,8 +51,6 @@ This log lives in your own database; the [audit log of Entro Auth Infrastructure
   </Step>
 </Steps>
 
-List `auditLog()` before plugins whose database hooks may throw; see [what is guaranteed](#what-is-guaranteed).
-
 ## What is recorded
 
 Every event of the [account events catalogue](/docs/plugins/account-events#events), observed in the same places and with the same gaps (listed there under "Where each event is seen"). The two plugins share that definition; you can use either or both.
@@ -92,8 +90,7 @@ Recording is best effort after the commit:
 
 * **An insert the database refuses** (the database unreachable, a full disk, the table dropped while the app runs) is logged at error level, with the event type and the database's error, for example `auditLog: session.created was not recorded` with `relation "auditLog" does not exist` on PostgreSQL, and the request that caused the event still succeeds: what it did has already happened. During an outage of the database every event is lost this way, and each one is logged.
 * **A table missing when the app starts** is a schema mismatch the framework itself reports, refusing requests before this plugin is involved. Run the migration.
-* **Another plugin's database hook that throws** stops the hooks after it, because the framework runs the database after hooks of all plugins in a row. List `auditLog()` before plugins whose hooks may throw. The request then fails with the other plugin's error.
-* **Inside a transaction**, the after hooks of all its writes run at the end, one after another, and one that throws skips all those after it. So another plugin's after hook that throws for one write loses the audit rows of every later write in that transaction, even with `auditLog()` listed first.
+* **Another plugin's after hook that throws** does not stop the audit log. Its database hooks are [independent](/docs/concepts/database#2-after-hook): they run for every write that committed, wherever `auditLog()` is listed and inside a transaction for every write in it, and the request then fails with the other plugin's error. Membership entries (`organization.member_*`) come from the organization endpoints' after hooks instead, which run one after another: another plugin's endpoint after hook that throws before them stops them.
 
 The log is not tamper-evident: anyone who can write the table can change or delete rows, and nothing here would show it. To protect it, give the application's database user only the rights it needs on the `auditLog` table (`INSERT`, `SELECT`, and `DELETE` for retention), or copy the rows to an append-only store.
 

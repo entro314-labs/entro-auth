@@ -1,5 +1,9 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import {
+	runWithRequestState,
+	runWithTransaction,
+} from "@entro-auth/core/context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
@@ -25,6 +29,8 @@ const VISITOR = {
 async function setup(
 	options: {
 		auditLog?: Parameters<typeof auditLog>[0];
+		/** Plugins listed before the audit log. */
+		before?: NonNullable<Parameters<typeof getTestInstance>[0]>["plugins"];
 		plugins?: NonNullable<Parameters<typeof getTestInstance>[0]>["plugins"];
 		advanced?: NonNullable<Parameters<typeof getTestInstance>[0]>["advanced"];
 	} = {},
@@ -33,6 +39,7 @@ async function setup(
 		{
 			advanced: options.advanced,
 			plugins: [
+				...(options.before ?? []),
 				admin(),
 				organization(),
 				auditLog(options.auditLog),
@@ -281,6 +288,109 @@ describe("audit log", () => {
 			const [banned] = page.data?.entries ?? [];
 			expect(banned?.payload.reason).toBe("🛑".repeat(512));
 			expect(banned?.userAgent).toBe(agent.slice(0, 512));
+		});
+	});
+
+	describe("another plugin's failing after hook", () => {
+		const failingFor = (userId: () => string) => ({
+			id: "failing-after-hook",
+			init: () => ({
+				options: {
+					databaseHooks: {
+						user: {
+							update: {
+								after: async (user: { id: string }) => {
+									if (user.id === userId()) {
+										throw new Error("the other plugin failed");
+									}
+								},
+							},
+						},
+					},
+				},
+			}),
+		});
+
+		it("in a transaction, loses neither write's row nor event, and the caller gets its error", async () => {
+			const RECEIVER = "https://api.receiver.test/independent";
+			const sent: string[] = [];
+			const realFetch = globalThis.fetch;
+			vi.stubGlobal(
+				"fetch",
+				async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+					const url = input instanceof Request ? input.url : String(input);
+					if (url !== RECEIVER) return realFetch(input, init);
+					sent.push(String(init?.body));
+					return new Response(null, { status: 200 });
+				},
+			);
+			let failOn = "";
+			try {
+				const { rows, context, auth } = await setup({
+					plugins: [
+						accountEvents({
+							url: RECEIVER,
+							secret: `whsec_${btoa("independent-hooks")}`,
+							events: ["user.updated"],
+						}),
+					],
+					// Listed first, so its hook runs before theirs.
+					before: [failingFor(() => failOn)],
+				});
+				const make = async (email: string) =>
+					(
+						await auth.api.signUpEmail({
+							body: { email, password: PASSWORD, name: "P" },
+						})
+					).user.id;
+				const a = await make("a@example.com");
+				const b = await make("b@example.com");
+				failOn = a;
+
+				await expect(
+					runWithRequestState(new WeakMap(), () =>
+						runWithTransaction(context.adapter, async () => {
+							await context.internalAdapter.updateUser(a, { name: "A" });
+							await context.internalAdapter.updateUser(b, { name: "B" });
+						}),
+					),
+				).rejects.toThrow("the other plugin failed");
+
+				const updated = (await rows())
+					.filter((row) => row.type === "user.updated")
+					.map((row) => row.userId);
+				expect(updated).toEqual([a, b]);
+				expect(
+					sent
+						.map(
+							(body) => JSON.parse(body) as { data: { user: { id: string } } },
+						)
+						.map((event) => event.data.user.id),
+				).toEqual([a, b]);
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it("outside a transaction, with auditLog() listed last, still records the write, and the caller gets its error", async () => {
+			let failOn = "";
+			const { rows, context, auth } = await setup({
+				before: [failingFor(() => failOn)],
+			});
+			const { user } = await auth.api.signUpEmail({
+				body: { email: "last@example.com", password: PASSWORD, name: "L" },
+			});
+			failOn = user.id;
+
+			await expect(
+				context.internalAdapter.updateUser(user.id, { name: "Changed" }),
+			).rejects.toThrow("the other plugin failed");
+
+			expect(
+				(await rows()).filter(
+					(row) => row.type === "user.updated" && row.userId === user.id,
+				),
+			).toHaveLength(1);
 		});
 	});
 
