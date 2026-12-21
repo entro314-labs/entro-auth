@@ -826,9 +826,11 @@ describe("account events: attributing a change to the right account", () => {
 
 		const forTarget = eventsFor(deliveries, target.id);
 		expect(forTarget.map((event) => event.type)).toEqual(["user.updated"]);
-		// Nothing says the target was banned, or that its name was the change.
+		// Nothing says the target was banned.
 		expect(JSON.stringify(forTarget)).not.toContain("banned");
+		// The other account's own ban is reported as its own.
 		expect(eventsFor(deliveries, other.id).map((event) => event.type)).toEqual([
+			"user.banned",
 			"user.updated",
 		]);
 	});
