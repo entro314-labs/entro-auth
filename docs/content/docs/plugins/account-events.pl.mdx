@@ -1,12 +1,14 @@
 ---
 icon: pluginsJWT
 title: Zdarzenia konta
-description: Powiadamiaj inną usługę, gdy sesja się kończy lub konto zostaje usunięte
+description: Powiadamiaj inną usługę, gdy sesja się kończy, konto zostaje usunięte albo z kontem dzieje się coś innego
 ---
 
-Backend, który wymienia token z Entro Auth na własną sesję, nie ma jak się dowiedzieć, że dana osoba wylogowała się tutaj. Jego sesja trwa dalej, aż upłynie jej własny czas. Wtyczka account events mu o tym mówi: za każdym razem, gdy sesja się kończy lub konto zostaje usunięte, wysyła jedno podpisane żądanie POST na podany przez ciebie adres.
+Backend, który wymienia token z Entro Auth na własną sesję, nie ma jak się dowiedzieć, że dana osoba wylogowała się tutaj. Jego sesja trwa dalej, aż upłynie jej własny czas. Wtyczka account events mu o tym mówi: za każdym razem, gdy sesja się kończy lub konto zostaje usunięte, wysyła jedno podpisane żądanie na podany przez ciebie adres. Na życzenie zgłasza też rejestracje, zmiany konta, zmiany hasła i uwierzytelniania dwuskładnikowego, blokady, nowe sesje oraz członkostwo w organizacjach.
 
-Używaj jej dla usługi, która ufa tej usłudze, nie będąc jej klientem OAuth, na przykład dla API, które weryfikuje token [wtyczki JWT](/docs/plugins/jwt), a potem utrzymuje własną sesję. Klienty [wtyczki OAuth provider](/docs/plugins/oauth-provider/openid-connect) mają do tego samego celu wylogowanie back-channel z OpenID Connect.
+Używaj jej dla usługi, która ufa tej usłudze, nie będąc jej klientem OAuth, na przykład dla API, które weryfikuje token [wtyczki JWT](/docs/plugins/jwt), a potem utrzymuje własną sesję, albo dla usługi, która trzyma własną kopię swoich użytkowników. Klienty [wtyczki OAuth provider](/docs/plugins/oauth-provider/openid-connect) mają do kończenia sesji wylogowanie back-channel z OpenID Connect.
+
+Jeśli chcesz zapisywać te same zdarzenia we własnej bazie danych, użyj [wtyczki audit log](/docs/plugins/audit-log).
 
 ## Instalacja \[#installation]
 
@@ -35,6 +37,18 @@ Sekret w innej postaci zostanie odrzucony przy starcie serwera.
 
 ## Zdarzenia \[#events]
 
+Domyślnie odbiorca dostaje `session.ended` i `user.deleted`. Zdarzenia, które ma dostawać, wskaż w `events`; aktualizacja nigdy nie dodaje zdarzenia, o które nie prosił.
+
+```ts title="auth.ts"
+accountEvents({
+    url: "https://api.example.com/auth/events",
+    secret: process.env.ACCOUNT_EVENTS_SECRET!,
+    events: ["session.ended", "user.deleted", "user.updated", "user.password_changed"], // [!code highlight]
+})
+```
+
+Treścią każdego żądania jest `{ "type": ..., "data": ... }`. Pierwsze dwa zdarzenia zachowują kształt, w jakim zostały wydane:
+
 | Zdarzenie       | `data`          | Kiedy jest wysyłane                                                                             |
 | --------------- | --------------- | ----------------------------------------------------------------------------------------------- |
 | `session.ended` | `id`, `user_id` | sesja zostaje usunięta: wylogowanie, unieważnienie jednej lub wszystkich, usunięcie użytkownika |
@@ -43,6 +57,71 @@ Sekret w innej postaci zostanie odrzucony przy starcie serwera.
 ```json
 { "type": "session.ended", "data": { "id": "<session id>", "user_id": "<user id>" } }
 ```
+
+Pozostałe zawierają `user` (`id` oraz `email` i `name` tam, gdzie zdarzenie miało konto pod ręką), `organizationId` lub `sessionId` tam, gdzie mają zastosowanie, i płaski obiekt `metadata`:
+
+| Zdarzenie                          | `metadata`                       | Kiedy jest wysyłane                                                                                                                 |
+| ---------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                   | `actorId`                        | powstaje konto, przez dowolny rodzaj rejestracji albo przez administratora                                                          |
+| `user.updated`                     | `fields`, `actorId`              | zapisywane są pola konta                                                                                                            |
+| `user.email_verified`              | `actorId`                        | zapis oznacza adres jako zweryfikowany                                                                                              |
+| `user.password_changed`            | `method`, `actorId`              | hasło zostaje zmienione, ustawione po raz pierwszy, zresetowane albo ustawione przez administratora                                 |
+| `user.banned`                      | `reason`, `expiresAt`, `actorId` | konto zostaje zablokowane (wtyczka admin)                                                                                           |
+| `user.unbanned`                    | `actorId`                        | blokada zostaje zdjęta, przez administratora albo dlatego, że wygasła, gdy dana osoba się loguje                                    |
+| `two_factor.enabled`               | `actorId`                        | uwierzytelnianie dwuskładnikowe zostaje włączone                                                                                    |
+| `two_factor.disabled`              | `actorId`                        | uwierzytelnianie dwuskładnikowe zostaje wyłączone                                                                                   |
+| `session.created`                  | `impersonatedBy`                 | powstaje sesja: dowolny rodzaj logowania, sesja odnowiona przy zmianie hasła, podszywanie się (impersonation)                       |
+| `organization.member_added`        | `role`, `via`, `actorId`         | ktoś zostaje członkiem: tworzy organizację (`via: "create"`), przyjmuje zaproszenie albo zostaje dodany przez kod serwera (`"add"`) |
+| `organization.member_removed`      | `role`, `actorId`                | członek zostaje usunięty albo odchodzi                                                                                              |
+| `organization.member_role_changed` | `role` (nowa), `actorId`         | zmienia się rola członka                                                                                                            |
+
+```json
+{
+  "type": "user.updated",
+  "data": {
+    "user": { "id": "<user id>", "email": "ada@example.com", "name": "Ada" },
+    "metadata": { "fields": "image,name" }
+  }
+}
+```
+
+* **`actorId`** pojawia się, gdy żądanie wysłał zalogowany użytkownik inny niż ten, którego dotyczy zdarzenie: administrator, właściciel organizacji. Sesja, która wygasła, nikogo nie wskazuje.
+* **`fields`** wymienia pola, które zapisał dany zapis, posortowane i rozdzielone przecinkami, bez `updatedAt`, `emailVerified` i `lastLoginMethod`. `user` zawiera aktualne `email` i `name` konta, więc zmiana któregoś z nich jest tam widoczna; wartości pozostałych pól nigdy nie są wysyłane. Odczytaj je przez API. Blokada albo zmiana uwierzytelniania dwuskładnikowego to też `user.updated`, bo zapisuje konto.
+* **`method`** to `change`, `set` (pierwsze hasło), `reset`, `email-code`, `sms-code` albo `admin` i jest pomijane, gdy zapis pochodzi z kodu, który nie jest żadnym z nich.
+* Żadne zdarzenie nie zawiera hasła ani jego skrótu, tokenu, sekretu uwierzytelniania dwuskładnikowego ani kodu zapasowego.
+* Tekst dowolny (imię, powód blokady, rola) traci znaki sterujące i znaki kierunku tekstu i jest przycinany: imiona do 256 znaków, powody blokady do 512, role do 128.
+* Zdarzenie oznacza zapis, a nie zmianę stanu: administrator, który zdejmuje blokadę, która już wygasła, i tak wysyła `user.unbanned`.
+
+<Callout type="info">
+  Odbiorca dostaje dane osobowe: zdarzenia powstające z wiersza konta (`user.signed_up`, `user.updated`, `user.email_verified`, `user.banned`, `user.unbanned`, `two_factor.enabled`, `two_factor.disabled`) zawierają jego aktualny adres e-mail i imię, a zdarzenia `organization.*` wskazują członka i jego rolę. Wysyłaj zdarzenia tylko do usługi, której dałbyś też swoją tabelę użytkowników, i subskrybuj tylko te zdarzenia, których potrzebuje.
+</Callout>
+
+W TypeScript `AccountEvent` to dwa domyślne zdarzenia. Pozostałe wskaż, podając te, które subskrybuje dany odbiorca:
+
+```ts
+import type { AccountEvent } from "entro-auth/plugins"
+
+type Received = AccountEvent<"session.ended" | "user.password_changed">
+```
+
+### Gdzie widać każde zdarzenie \[#where-each-event-is-seen]
+
+Zdarzenia pochodzą z zapisów samej biblioteki, więc zmiana zrobiona przez `auth.api` z kodu serwera, przez wtyczkę admin albo przez inną wtyczkę jest zgłaszana tak samo jak zmiana zrobiona przez daną osobę przez HTTP. Zdarzenia kont, sesji i haseł pochodzą z after hooków wierszy user, session i account, które dowiadują się, co zapisał każdy zapis ([argument `{ data, where }`](/docs/concepts/database#2-after-hook)), więc każde zdarzenie dotyczy konta, które ten zapis zmienił, w żądaniu i poza nim. Członkowie organizacji nie są zapisywani przez hooki bazy danych, więc ich zdarzenia pochodzą z after hooków endpointów wtyczki organization.
+
+Nie są zgłaszane:
+
+* członek usunięty, bo usunięto organizację albo użytkownika, oraz członkowie, których inny kod zapisuje bezpośrednio do tabeli `member` (na przykład provisioning przez SSO lub SCIM);
+* numer telefonu odebrany innym kontom: gdy ktoś weryfikuje numer telefonu, który inne konta zgłosiły bez weryfikacji, wtyczka phone number czyści go na tych kontach bezpośrednim zapisem do bazy, więc nie dostają `user.updated`;
+* pierwsze hasło utworzone przez twój własny kod poza trasą, która ustawia hasło (tworzenie konta nie wie, czy to rejestracja).
+
+Zdarzenia mówią, co zapisał zapis, a nie co zmienił, bo hook dowiaduje się o zmianie, a nie o tym, jak wiersz wyglądał wcześniej:
+
+* `user.unbanned` następuje po zapisie `banned: false`, także dla użytkownika, który nie był zablokowany (administrator zdejmujący blokadę, która już wygasła);
+* `user.email_verified` następuje po zapisie `emailVerified: true`. Biblioteka zapisuje to tylko w niezweryfikowanym koncie, z wyjątkiem logowania przez dostawcę z włączonym `overrideUserInfo`, które zapisuje to przy każdym logowaniu.
+
+Zmiana jednego konta nigdy nie jest zgłaszana dla innego.
+
+Hooki bazy danych tej wtyczki są [niezależne](/docs/concepts/database#2-after-hook): after hook innej wtyczki, który rzuca błąd, ich nie zatrzymuje, niezależnie od tego, gdzie jest wpisane `accountEvents()`, a w transakcji nadal wykonują się dla każdego zatwierdzonego zapisu. Zdarzenia członkostwa w organizacjach pochodzą z after hooków endpointów, które wykonują się jeden po drugim, więc after hook endpointu innej wtyczki, który rzuci błąd przed nimi, je zatrzymuje. Błąd wewnątrz tej wtyczki jest zapisywany w logu i nigdy nie powoduje błędu żądania.
 
 Aby odbiorca mógł dopasować sesję, umieść jej id w tokenie, który wymienia. Z wtyczką JWT:
 
@@ -61,7 +140,7 @@ Odbiorca zapisuje `sid` razem z sesją, którą otwiera, i kończy tę sesję, g
 
 ### Zmiana hasła \[#a-changed-password]
 
-Nie ma zdarzenia dla zmiany hasła. Gdy `emailAndPassword.revokeSessionsOnPasswordReset` jest włączone, co jest ustawieniem domyślnym, resetowanie hasła kończy każdą sesję danej osoby, co wysyła po jednym `session.ended` dla każdej z nich.
+Subskrybuj `user.password_changed`, aby się o niej dowiadywać. Gdy `emailAndPassword.revokeSessionsOnPasswordReset` jest włączone, co jest ustawieniem domyślnym, resetowanie hasła kończy też każdą sesję danej osoby, co wysyła po jednym `session.ended` dla każdej z nich.
 
 ## Weryfikacja dostarczenia \[#verifying-a-delivery]
 
@@ -92,7 +171,7 @@ Odrzucaj dostarczenie, którego znacznik czasu jest starszy niż kilka minut, ab
 ## Czego wtyczka nie robi \[#what-it-does-not-do]
 
 <Callout type="warn">
-  Dostarczenie, którego odbiorca nie przyjmie (status błędu, przekroczenie czasu, brak połączenia), jest zapisywane w logu razem z typem zdarzenia. Nigdy nie powoduje błędu żądania, które je wywołało: sesja lub konto już tutaj nie istnieje. Sama ta wtyczka nie wysyła go ponownie. Dodaj [wtyczkę outbox](/docs/plugins/outbox), a dostarczenie zostanie zachowane i ponowione pod tym samym `webhook-id`, z nowym znacznikiem czasu i podpisem. Tak czy inaczej, nadaj sesji odbiorcy czas życia, który jest dla ciebie do przyjęcia.
+  Dostarczenie, którego odbiorca nie przyjmie (status błędu, przekroczenie czasu, brak połączenia), jest zapisywane w logu razem z typem zdarzenia. Nigdy nie powoduje błędu żądania, które je wywołało: to, co zgłasza, już się tutaj wydarzyło. Sama ta wtyczka nie wysyła go ponownie. Dodaj [wtyczkę outbox](/docs/plugins/outbox), a dostarczenie zostanie zachowane i ponowione pod tym samym `webhook-id`, z nowym znacznikiem czasu i podpisem. Tak czy inaczej, nadaj sesji odbiorcy czas życia, który jest dla ciebie do przyjęcia.
 </Callout>
 
 * **Wygasła sesja nic nie wysyła.** Zdarzenia powstają przy usunięciu sesji. Sesja, która po prostu wygasa, nie jest w tym momencie usuwana, więc sesja odbiorcy potrzebuje własnego czasu wygaśnięcia.
@@ -104,5 +183,7 @@ Odrzucaj dostarczenie, którego znacznik czasu jest starszy niż kilka minut, ab
 **`url`**: adres, na który wysyłane jest każde zdarzenie.
 
 **`secret`**: sekret podpisujący, `whsec_`, po którym następuje wartość base64.
+
+**`events`**: zdarzenia, które dostaje ten odbiorca. Domyślnie `["session.ended", "user.deleted"]`. Nieznana nazwa zostanie odrzucona przy starcie serwera.
 
 **`timeout`**: ile może trwać jedno dostarczenie, w milisekundach. Domyślnie `5000`.
