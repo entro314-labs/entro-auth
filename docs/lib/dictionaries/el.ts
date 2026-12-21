@@ -395,7 +395,7 @@ export const el: Dictionary = {
 		},
 		eyebrow: "Τιμολόγηση",
 		title: "Το framework είναι δωρεάν. Το dashboard είναι σε προεπισκόπηση.",
-		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Το Entro Auth Infrastructure, ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν οι ίδιες το Entro Auth, βρίσκεται σε προεπισκόπηση και λειτουργεί μόνο με πρόσκληση. Τα πακέτα, οι τιμές και τα όριά του δεν έχουν αποφασιστεί: τα παρακάτω πακέτα είναι placeholders.",
+		lead: "Το Entro Auth είναι δωρεάν και ανοιχτού κώδικα. Το Entro Auth Infrastructure, ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν οι ίδιες το Entro Auth, βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση. Τα πακέτα, οι τιμές και τα όριά του δεν έχουν αποφασιστεί: τα παρακάτω πακέτα είναι placeholders.",
 		frameworkTitle: "Framework",
 		free: "δωρεάν και ανοιχτού κώδικα",
 		framework: [
@@ -631,21 +631,21 @@ export const el: Dictionary = {
 			infraEyebrow: "Infrastructure",
 			infraTitle: "Ένα φιλοξενούμενο dashboard από πάνω, σε προεπισκόπηση.",
 			infraLead:
-				"Το Entro Auth Infrastructure προσθέτει dashboard, audit logs, ελέγχους σύνδεσης Sentinel και αποστολή e-mail και SMS σε μια εφαρμογή που τρέχει η ίδια το Entro Auth. Βρίσκεται σε προεπισκόπηση και λειτουργεί μόνο με πρόσκληση.",
+				"Το Entro Auth Infrastructure προσθέτει dashboard, audit logs, ελέγχους σύνδεσης Sentinel και αποστολή e-mail σε μια εφαρμογή που τρέχει η ίδια το Entro Auth. Βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση.",
 			readInfra: "Διαβάστε για το Infrastructure",
 		},
 		infrastructure: {
 			meta: {
 				title: "Infrastructure",
 				description:
-					"Entro Auth Infrastructure: φιλοξενούμενο dashboard, audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή e-mail και SMS για εφαρμογές που τρέχουν το Entro Auth. Σε προεπισκόπηση μόνο με πρόσκληση.",
+					"Entro Auth Infrastructure: φιλοξενούμενο dashboard, audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή e-mail για εφαρμογές που τρέχουν το Entro Auth. Σε προεπισκόπηση μόνο με πρόσκληση.",
 			},
 			tab: "Infrastructure",
 			eyebrow: "Infrastructure",
 			status: "Προεπισκόπηση με πρόσκληση",
 			title:
 				"Dashboard, ασφάλεια και audit logs για τον έλεγχο ταυτότητάς σας.",
-			lead: "Ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν το framework ανοιχτού κώδικα: dashboard, audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή e-mail και SMS. Το instance σας μένει στον server και στη βάση δεδομένων σας. Η υπηρεσία βρίσκεται σε προεπισκόπηση και λειτουργεί μόνο με πρόσκληση, και η παρακάτω περιήγηση χρησιμοποιεί δείγματα δεδομένων.",
+			lead: "Ένα φιλοξενούμενο πρόσθετο για εφαρμογές που τρέχουν το framework ανοιχτού κώδικα: dashboard, audit logs, έλεγχοι σύνδεσης Sentinel και αποστολή e-mail. Το instance σας μένει στον server και στη βάση δεδομένων σας. Η υπηρεσία βρίσκεται σε προεπισκόπηση και διατίθεται μόνο με πρόσκληση, και η παρακάτω περιήγηση χρησιμοποιεί δείγματα δεδομένων.",
 			pricing: "Δείτε την προγραμματισμένη τιμολόγηση",
 			requestAccess: "Ζητήστε πρόσβαση",
 			preview: "Προεπισκόπηση",

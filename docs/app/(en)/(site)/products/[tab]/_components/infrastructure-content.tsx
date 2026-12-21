@@ -4,6 +4,7 @@ import { Button } from "@/components/iris/button/button";
 import { Link } from "@/components/locale-link";
 import type { Dictionary } from "@/lib/dictionaries";
 import type { Plan } from "@/lib/plans";
+import { site } from "@/lib/site";
 import { DashboardTour } from "./dashboard-tour";
 
 type InfrastructureWords = Dictionary["products"]["infrastructure"];
@@ -53,7 +54,7 @@ export function InfrastructureContent({
 					{t.lead}
 				</p>
 				<div className="flex flex-wrap gap-3">
-					<Button href="/enterprise" variant="primary" size="lg">
+					<Button href={site.previewRequest} variant="primary" size="lg">
 						{t.requestAccess}
 					</Button>
 					<Button href="/pricing" variant="secondary" size="lg">

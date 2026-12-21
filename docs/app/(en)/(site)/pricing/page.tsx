@@ -11,6 +11,7 @@ import type { LangParams } from "@/lib/i18n";
 import { getAlternates, resolveLang } from "@/lib/i18n";
 import { createMetadata } from "@/lib/metadata";
 import type { Plan } from "@/lib/plans";
+import { site } from "@/lib/site";
 import { ComparePlans } from "./_components/compare-plans";
 
 export async function generateMetadata({
@@ -185,7 +186,7 @@ export default async function PricingPage({
 					{t.plansNote}
 				</p>
 				<div className="mt-5">
-					<Button href="/enterprise" variant="secondary">
+					<Button href={site.previewRequest} variant="secondary">
 						{t.requestAccess}
 					</Button>
 				</div>

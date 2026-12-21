@@ -461,7 +461,7 @@ export const en = {
 			descriptionPlaceholder: "Tell us about your project and requirements",
 			failedTitle: "Your message wasn’t sent",
 			genericFailure:
-				"The form could not reach us. Try again, or write to labs@entroauth.com.",
+				"Your message could not be sent. Try again, or write to labs@entroauth.com.",
 			send: "Send message",
 			consentBefore: "By sending this form you agree to our",
 			terms: "terms of service",
@@ -628,20 +628,20 @@ export const en = {
 			infraEyebrow: "Infrastructure",
 			infraTitle: "A hosted dashboard on top, in preview.",
 			infraLead:
-				"Entro Auth Infrastructure adds a dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending to an app that runs Entro Auth itself. It is in preview and invite-only.",
+				"Entro Auth Infrastructure adds a dashboard, audit logs, Sentinel sign-in checks and e-mail sending to an app that runs Entro Auth itself. It is in preview and invite-only.",
 			readInfra: "Read about Infrastructure",
 		},
 		infrastructure: {
 			meta: {
 				title: "Infrastructure",
 				description:
-					"Entro Auth Infrastructure: a hosted dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending for apps that run Entro Auth. In invite-only preview.",
+					"Entro Auth Infrastructure: a hosted dashboard, audit logs, Sentinel sign-in checks and e-mail sending for apps that run Entro Auth. In invite-only preview.",
 			},
 			tab: "Infrastructure",
 			eyebrow: "Infrastructure",
 			status: "Invite-only preview",
 			title: "Dashboard, security and audit logs for your auth.",
-			lead: "A hosted add-on for apps that run the open-source framework: a dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending. Your instance stays on your server and your database. The service is in preview and invite-only, and the tour below uses sample data.",
+			lead: "A hosted add-on for apps that run the open-source framework: a dashboard, audit logs, Sentinel sign-in checks and e-mail sending. Your instance stays on your server and your database. The service is in preview and invite-only, and the tour below uses sample data.",
 			pricing: "See planned pricing",
 			requestAccess: "Request access",
 			preview: "Preview",

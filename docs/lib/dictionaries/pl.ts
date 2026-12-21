@@ -351,7 +351,7 @@ export const pl: Dictionary = {
 				navLabel: "Nadużycia",
 				title: "Odrzucaj ruch botów, reaguj na nieuczciwych użytkowników.",
 				intro:
-					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, i daj operatorom natychmiastowe blokady oraz ograniczoną w czasie impersonację. Kontrole logowania Sentinel są częścią Entro Auth Infrastructure, dostępnego w wersji podglądowej tylko na zaproszenie.",
+					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, i daj operatorom natychmiastowe blokady oraz ograniczoną w czasie impersonację. Kontrole logowania Sentinel są częścią Entro Auth Infrastructure, dostępnego w wersji zapoznawczej tylko na zaproszenie.",
 				cards: {
 					captcha: {
 						title: "Captcha na poziomie trasy",
@@ -364,7 +364,7 @@ export const pl: Dictionary = {
 							"Unieważniaj wszystkie aktywne sesje przy blokowaniu konta albo otwieraj audytowaną, godzinną sesję wsparcia jako użytkownik.",
 					},
 					sentinel: {
-						title: "Sentinel · wersja podglądowa",
+						title: "Sentinel · wersja zapoznawcza",
 						description:
 							"Sprawdza rejestracje i logowania pod kątem adresów jednorazowych, credential stuffingu, niemożliwych podróży i botów, przez Entro Auth Infrastructure. Tutaj pokazany na przykładowych danych.",
 					},
@@ -392,11 +392,11 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Cennik",
 			description:
-				"Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, hostowany dodatek, jest dostępny w wersji podglądowej tylko na zaproszenie; jego ceny nie zostały jeszcze ogłoszone.",
+				"Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, hostowany dodatek, jest dostępny w wersji zapoznawczej tylko na zaproszenie; jego ceny nie zostały jeszcze ogłoszone.",
 		},
 		eyebrow: "Cennik",
-		title: "Framework jest darmowy. Panel jest w wersji podglądowej.",
-		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, hostowany dodatek dla aplikacji, które same uruchamiają Entro Auth, jest w wersji podglądowej i dostępny tylko na zaproszenie. Jego plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
+		title: "Framework jest darmowy. Panel jest w wersji zapoznawczej.",
+		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, hostowany dodatek dla aplikacji, które same uruchamiają Entro Auth, jest w wersji zapoznawczej i dostępny tylko na zaproszenie. Jego plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
 		frameworkTitle: "Framework",
 		free: "darmowy i open source",
 		framework: [
@@ -408,11 +408,11 @@ export const pl: Dictionary = {
 		install: "Przeczytaj przewodnik instalacji",
 		readFramework: "Przeczytaj o frameworku",
 		plansTitle: "Plany Infrastructure",
-		status: "Podgląd na zaproszenie",
+		status: "Wersja zapoznawcza, na zaproszenie",
 		contactSales: "Kontakt ze sprzedażą",
 		requestAccess: "Poproś o dostęp",
 		plansNote:
-			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić. Aby wypróbować wersję podglądową, poproś o zaproszenie.",
+			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić. Aby wypróbować wersję zapoznawczą, poproś o zaproszenie.",
 		compareTitle: "Porównaj plany",
 		previewTitle: "Co pokazuje panel",
 		aboutInfrastructure: "O Infrastructure",
@@ -446,7 +446,7 @@ export const pl: Dictionary = {
 		planTitle: "Plan Enterprise",
 		inDevelopment: "W trakcie prac",
 		planLead:
-			"Enterprise to planowany plan Entro Auth Infrastructure, który jest w wersji podglądowej dostępnej tylko na zaproszenie. Co plan będzie obejmował, nie zostało jeszcze ustalone.",
+			"Enterprise to planowany plan Entro Auth Infrastructure, który jest w wersji zapoznawczej dostępnej tylko na zaproszenie. Co plan będzie obejmował, nie zostało jeszcze ustalone.",
 		contactTitle: "Skontaktuj się z nami",
 		contactLead:
 			"Napisz, co budujesz, a ktoś z naszego zespołu odpowie ci e-mailem.",
@@ -628,23 +628,23 @@ export const pl: Dictionary = {
 				},
 			},
 			infraEyebrow: "Infrastructure",
-			infraTitle: "Hostowany panel jako nadbudowa, w wersji podglądowej.",
+			infraTitle: "Hostowany panel jako nadbudowa, w wersji zapoznawczej.",
 			infraLead:
-				"Entro Auth Infrastructure dodaje panel, logi audytu, kontrole logowania Sentinel oraz wysyłkę e-maili i SMS-ów do aplikacji, która sama uruchamia Entro Auth. Jest w wersji podglądowej i dostępny tylko na zaproszenie.",
+				"Entro Auth Infrastructure dodaje panel, logi audytu, kontrole logowania Sentinel oraz wysyłkę e-maili do aplikacji, która sama uruchamia Entro Auth. Jest w wersji zapoznawczej i dostępny tylko na zaproszenie.",
 			readInfra: "Przeczytaj o Infrastructure",
 		},
 		infrastructure: {
 			meta: {
 				title: "Infrastructure",
 				description:
-					"Entro Auth Infrastructure: hostowany panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów dla aplikacji, które uruchamiają Entro Auth. Wersja podglądowa tylko na zaproszenie.",
+					"Entro Auth Infrastructure: hostowany panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili dla aplikacji, które uruchamiają Entro Auth. Wersja zapoznawcza tylko na zaproszenie.",
 			},
 			tab: "Infrastructure",
 			eyebrow: "Infrastructure",
-			status: "Podgląd na zaproszenie",
+			status: "Wersja zapoznawcza, na zaproszenie",
 			title:
 				"Panel, bezpieczeństwo i logi audytu dla twojego uwierzytelniania.",
-			lead: "Hostowany dodatek dla aplikacji, które uruchamiają framework open source: panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów. Twoja instancja zostaje na twoim serwerze i w twojej bazie danych. Usługa jest w wersji podglądowej i dostępna tylko na zaproszenie, a poniższa prezentacja korzysta z przykładowych danych.",
+			lead: "Hostowany dodatek dla aplikacji, które uruchamiają framework open source: panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili. Twoja instancja zostaje na twoim serwerze i w twojej bazie danych. Usługa jest w wersji zapoznawczej i dostępna tylko na zaproszenie, a poniższa prezentacja korzysta z przykładowych danych.",
 			pricing: "Zobacz planowany cennik",
 			requestAccess: "Poproś o dostęp",
 			preview: "Podgląd",
@@ -669,7 +669,7 @@ export const pl: Dictionary = {
 					title: "Sentinel",
 					details: [
 						"Sprawdza rejestracje i logowania pod kątem adresów jednorazowych, credential stuffingu, niemożliwych podróży i botów",
-						"Każda kontrola jest wyłączona, tylko logowana albo blokująca, osobno dla każdej podłączonej aplikacji",
+						"Każda kontrola jest wyłączona, tylko logowana albo blokująca, osobno dla każdej połączonej aplikacji",
 					],
 				},
 				enterprise: {
@@ -685,7 +685,7 @@ export const pl: Dictionary = {
 				},
 				{
 					label: "Dodaj wtyczki",
-					text: "Zainstaluj @entro-auth/infra, ustaw klucz podłączonej aplikacji i dodaj dash() oraz sentinel().",
+					text: "Zainstaluj @entro-auth/infra, ustaw klucz połączonej aplikacji i dodaj dash() oraz sentinel().",
 				},
 				{
 					label: "Obserwuj i działaj z panelu",
@@ -701,6 +701,6 @@ export const pl: Dictionary = {
 		englishOnly:
 			"Nasze dokumenty prawne są publikowane w języku angielskim. Sprawdzone tłumaczenie pojawi się później; do tego czasu obowiązuje tekst angielski.",
 		draft:
-			"Wersja robocza do weryfikacji prawnej. Te dokumenty nie zostały sprawdzone przez prawnika i mogą się zmienić. Hostowana usługa jest w wersji podglądowej dostępnej tylko na zaproszenie.",
+			"Wersja robocza do weryfikacji prawnej. Te dokumenty nie zostały sprawdzone przez prawnika i mogą się zmienić. Hostowana usługa jest w wersji zapoznawczej dostępnej tylko na zaproszenie.",
 	},
 };

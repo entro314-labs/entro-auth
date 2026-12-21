@@ -455,19 +455,21 @@ export async function generateMetadata({
 }) {
 	const { slug, lang: langParam } = await params;
 	const lang = resolveLang(langParam);
+	const meta = getDictionary(lang).blog.meta;
+	// The feed is offered from the index and from every post.
+	const feed = {
+		"application/rss+xml": [
+			{ title: meta.feedTitle, url: `${siteOrigin}/blog/rss.xml` },
+		],
+	};
 	if (!slug) {
-		const meta = getDictionary(lang).blog.meta;
 		const cover = `/api/og-blog?${new URLSearchParams({ title: meta.feedTitle })}`;
 		return createMetadata({
 			title: meta.title,
 			description: meta.description,
 			alternates: {
 				...getAlternates("/blog", lang),
-				types: {
-					"application/rss+xml": [
-						{ title: meta.feedTitle, url: `${siteOrigin}/blog/rss.xml` },
-					],
-				},
+				types: feed,
 			},
 			openGraph: {
 				title: meta.socialTitle,
@@ -491,7 +493,7 @@ export async function generateMetadata({
 	return createMetadata({
 		title,
 		description: postDescription,
-		alternates: { canonical: postUrl(post) },
+		alternates: { canonical: postUrl(post), types: feed },
 		openGraph: {
 			title,
 			description: postDescription,

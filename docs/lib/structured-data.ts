@@ -83,8 +83,8 @@ export function homeGraph(lang: Lang, description: string): JsonLdGraph {
 }
 
 /**
- * A documentation page. `crumbs` is the trail from the docs' first page to this one; a trail of one step
- * (the first page itself) is left out.
+ * A documentation page. `crumbs` holds the steps of the page's visible trail that are pages, then the page
+ * itself; a trail of one step is left out, since a breadcrumb needs somewhere to lead back to.
  */
 export function docsGraph(page: {
 	url: string;

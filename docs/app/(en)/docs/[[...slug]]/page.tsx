@@ -24,7 +24,6 @@ import {
 	i18n,
 	isFallbackPage,
 	languageInfo,
-	localizePath,
 	resolveLang,
 	siteOrigin,
 	splitLangPath,
@@ -66,19 +65,32 @@ const MIN_DESCRIPTION_LENGTH = 50;
 const MAX_DESCRIPTION_LENGTH = 155;
 
 /**
- * The description for search results and link previews: the page's own when it is a sentence, otherwise
- * the opening paragraph of its text, cut at a sentence or a word.
+ * The description for search results and link previews. A page's own description is used when it is a
+ * sentence. A label ("GitHub provider setup and usage.") is followed by the opening paragraph of the page,
+ * so pages that open with the same words still differ; a description that only repeats the title is left
+ * out. The result is cut at a sentence or a word.
  */
 async function metaDescription(page: DocsPage): Promise<string | undefined> {
-	const own = page.data.description;
+	const own = page.data.description?.trim();
 	if (own && own.length >= MIN_DESCRIPTION_LENGTH) return own;
 	const { contents } = await page.data.structuredData();
 	const opening = contents
-		.map((block) => block.content.replace(/\s+/g, " ").trim())
+		// Inline code and bold text arrive with their Markdown marks, which a search result would show as they are.
+		.map((block) =>
+			block.content
+				.replace(/`|\*\*/g, "")
+				.replace(/\s+/g, " ")
+				.trim(),
+		)
 		.find((text) => text.length >= MIN_DESCRIPTION_LENGTH);
 	if (!opening) return own;
-	if (opening.length <= MAX_DESCRIPTION_LENGTH) return opening;
-	const cut = opening.slice(0, MAX_DESCRIPTION_LENGTH);
+	const label =
+		own && own !== page.data.title
+			? `${/[.!?]$/.test(own) ? own : `${own}.`} `
+			: "";
+	const text = `${label}${opening}`;
+	if (text.length <= MAX_DESCRIPTION_LENGTH) return text;
+	const cut = text.slice(0, MAX_DESCRIPTION_LENGTH);
 	const sentenceEnd = cut.lastIndexOf(". ");
 	if (sentenceEnd >= MIN_DESCRIPTION_LENGTH)
 		return cut.slice(0, sentenceEnd + 1);
@@ -135,20 +147,13 @@ export default async function Page({ params }: { params: DocsParams }) {
 				description: await metaDescription(page),
 				lang,
 				modified: lastModified,
-				crumbs: [
-					{
-						name: t.navigation,
-						url: `${siteOrigin}${localizePath("/docs/introduction", lang)}`,
-					},
-					...getBreadcrumbItems(page.url, tree, { includePage: true }).flatMap(
-						(item) =>
-							item.url
-								? [{ name: textOf(item.name), url: `${siteOrigin}${item.url}` }]
-								: [],
-					),
-				].filter(
-					(crumb, index, trail) =>
-						trail.findIndex((other) => other.url === crumb.url) === index,
+				// The steps of the trail above the title that are pages, then this page.
+				crumbs: getBreadcrumbItems(page.url, tree, {
+					includePage: true,
+				}).flatMap((item) =>
+					item.url
+						? [{ name: textOf(item.name), url: `${siteOrigin}${item.url}` }]
+						: [],
 				),
 			});
 
