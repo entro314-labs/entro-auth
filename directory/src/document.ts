@@ -1,0 +1,337 @@
+import type { JsonObject } from "./fetch";
+
+/**
+ * A provider as the directory stores and returns it: the fields of the Agent
+ * Auth discovery document that the agent SDK reads from a search result
+ * (`searchDirectoryFull` in `packages/agent/src/discovery.ts`), after
+ * validation. Every string is plain text, never markup.
+ */
+export interface ProviderDocument {
+	version: string;
+	provider_name: string;
+	description: string;
+	issuer: string;
+	algorithms: string[];
+	modes: string[];
+	approval_methods: string[];
+	/** Endpoint name to absolute URL; names vary by implementation. */
+	endpoints: Record<string, string>;
+	jwks_uri?: string;
+}
+
+/** One entry of the provider's public capability list, kept for search. */
+export interface CapabilitySummary {
+	name: string;
+	description: string;
+}
+
+export type Checked<T> =
+	| { ok: true; value: T }
+	| { ok: false; message: string };
+
+const MAX_NAME = 100;
+const MAX_DESCRIPTION = 500;
+const MAX_CAPABILITIES = 50;
+const MAX_CAPABILITY_DESCRIPTION = 200;
+const MAX_LIST = 16;
+const MAX_ENDPOINTS = 32;
+const MAX_URL = 2048;
+const MAX_ISSUER_PATH = 256;
+
+/** Short protocol identifiers: versions, algorithm, mode and approval method names. */
+const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:+/-]{0,63}$/;
+/** Endpoint names are snake_case (`register`, `describe_capability`); this also rules out `__proto__`. */
+const ENDPOINT_NAME = /^[a-z][a-z0-9_]{0,63}$/;
+
+// C0 and C1 control characters, then bidirectional-text controls and
+// invisible formatting characters that can disguise text.
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+const BIDI_AND_INVISIBLE =
+	/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/**
+ * Untrusted text as one plain line: Unicode-normalized (NFC), control
+ * characters turned into spaces, bidirectional controls and zero-width
+ * characters removed, whitespace collapsed, and cut to `max` code points.
+ */
+function cleanText(value: string, max: number): string {
+	const text = value
+		.toWellFormed()
+		.normalize("NFC")
+		.replace(CONTROL, " ")
+		.replace(BIDI_AND_INVISIBLE, "")
+		.replace(/\s+/g, " ")
+		.trim();
+	const chars = Array.from(text);
+	return chars.length > max ? chars.slice(0, max).join("").trimEnd() : text;
+}
+
+function tokenList(value: unknown, field: string): Checked<string[]> {
+	if (
+		!Array.isArray(value) ||
+		value.length > MAX_LIST ||
+		!value.every((item) => typeof item === "string" && TOKEN.test(item))
+	) {
+		return {
+			ok: false,
+			message: `"${field}" must be an array of at most ${MAX_LIST} short identifiers.`,
+		};
+	}
+	return { ok: true, value: value.map(String) };
+}
+
+/**
+ * An absolute https URL on `host` or one of its subdomains, without
+ * credentials, port or fragment; `null` otherwise.
+ */
+function scopedUrl(value: unknown, host: string): string | null {
+	if (typeof value !== "string" || value.length > MAX_URL) return null;
+	let url: URL;
+	try {
+		url = new URL(value);
+	} catch {
+		return null;
+	}
+	if (
+		url.protocol !== "https:" ||
+		url.username !== "" ||
+		url.password !== "" ||
+		url.port !== "" ||
+		url.hash !== ""
+	) {
+		return null;
+	}
+	if (url.hostname !== host && !url.hostname.endsWith(`.${host}`)) return null;
+	return value;
+}
+
+/**
+ * Checks a fetched discovery document against the origin it was fetched
+ * from. The `issuer` must be an https URL on exactly that origin; it may
+ * carry a path, because an Entro Auth server's issuer is its `baseURL`
+ * (`https://host/api/auth` by default). Every endpoint, and `jwks_uri`, must
+ * be an https URL on the issuer's host or a subdomain of it. Members the
+ * directory does not use are ignored and not stored.
+ */
+export function validateDocument(
+	json: JsonObject,
+	origin: string,
+): Checked<ProviderDocument> {
+	const fail = (message: string): Checked<ProviderDocument> => ({
+		ok: false,
+		message,
+	});
+	const host = new URL(origin).hostname;
+
+	if (typeof json.version !== "string" || !TOKEN.test(json.version)) {
+		return fail('"version" must be a short identifier such as "1.0-draft".');
+	}
+
+	if (typeof json.issuer !== "string" || json.issuer.length > MAX_URL) {
+		return fail('"issuer" must be a URL.');
+	}
+	let issuer: URL;
+	try {
+		issuer = new URL(json.issuer);
+	} catch {
+		return fail('"issuer" must be a URL.');
+	}
+	if (issuer.origin !== origin) {
+		return fail(
+			`"issuer" is on ${issuer.origin}, not on ${origin}: a listing must be served by its issuer's own origin.`,
+		);
+	}
+	if (
+		issuer.username !== "" ||
+		issuer.password !== "" ||
+		issuer.search !== "" ||
+		issuer.hash !== "" ||
+		issuer.pathname.length > MAX_ISSUER_PATH
+	) {
+		return fail(
+			'"issuer" must be an https URL without credentials, query or fragment.',
+		);
+	}
+
+	if (typeof json.provider_name !== "string") {
+		return fail('"provider_name" must be a string.');
+	}
+	const providerName = cleanText(json.provider_name, MAX_NAME);
+	if (providerName === "") return fail('"provider_name" is empty.');
+
+	const rawDescription = json.description;
+	if (rawDescription !== undefined && typeof rawDescription !== "string") {
+		return fail('"description" must be a string.');
+	}
+	const description = cleanText(rawDescription ?? "", MAX_DESCRIPTION);
+
+	const algorithms = tokenList(json.algorithms, "algorithms");
+	if (!algorithms.ok) return algorithms;
+	const modes = tokenList(json.modes, "modes");
+	if (!modes.ok) return modes;
+	const approvalMethods = tokenList(json.approval_methods, "approval_methods");
+	if (!approvalMethods.ok) return approvalMethods;
+
+	const rawEndpoints = json.endpoints;
+	if (
+		typeof rawEndpoints !== "object" ||
+		rawEndpoints === null ||
+		Array.isArray(rawEndpoints)
+	) {
+		return fail('"endpoints" must be an object.');
+	}
+	const entries = Object.entries(rawEndpoints);
+	if (entries.length === 0 || entries.length > MAX_ENDPOINTS) {
+		return fail(
+			`"endpoints" must name between 1 and ${MAX_ENDPOINTS} endpoints.`,
+		);
+	}
+	const endpoints: Record<string, string> = {};
+	for (const [name, value] of entries) {
+		if (!ENDPOINT_NAME.test(name)) {
+			return fail(
+				`Endpoint name "${cleanText(name, 64)}" is not a snake_case identifier.`,
+			);
+		}
+		const url = scopedUrl(value, host);
+		if (url === null) {
+			return fail(
+				`Endpoint "${name}" must be an https URL on ${host} or a subdomain of it.`,
+			);
+		}
+		endpoints[name] = url;
+	}
+
+	const document: ProviderDocument = {
+		version: json.version,
+		provider_name: providerName,
+		description,
+		issuer: json.issuer,
+		algorithms: algorithms.value,
+		modes: modes.value,
+		approval_methods: approvalMethods.value,
+		endpoints,
+	};
+	if (json.jwks_uri !== undefined) {
+		const jwksUri = scopedUrl(json.jwks_uri, host);
+		if (jwksUri === null) {
+			return fail(
+				`"jwks_uri" must be an https URL on ${host} or a subdomain of it.`,
+			);
+		}
+		document.jwks_uri = jwksUri;
+	}
+	return { ok: true, value: document };
+}
+
+/** JWK members that carry private or symmetric key material (RFC 7518 §6). */
+const PRIVATE_MEMBERS = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"];
+
+/** The required members of each public key type, in lexicographic order (RFC 7638 §3.2). */
+const THUMBPRINT_MEMBERS: Record<string, readonly string[]> = {
+	EC: ["crv", "kty", "x", "y"],
+	OKP: ["crv", "kty", "x"],
+	RSA: ["e", "kty", "n"],
+};
+
+const BASE64URL = /^[A-Za-z0-9_-]+$/;
+
+function base64url(bytes: ArrayBuffer): string {
+	let binary = "";
+	for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+}
+
+/**
+ * Validates a JWK Set and returns the RFC 7638 SHA-256 thumbprints of its
+ * public keys, sorted. The set is refused if any key carries private or
+ * symmetric material, or if it holds no RSA, EC or OKP public key; keys of
+ * other types are skipped, as RFC 7517 §5 asks.
+ */
+export async function jwkThumbprints(
+	set: JsonObject,
+): Promise<Checked<string[]>> {
+	const keys = set.keys;
+	if (!Array.isArray(keys) || keys.length === 0 || keys.length > 32) {
+		return {
+			ok: false,
+			message: 'The JWK Set must have a "keys" array of 1 to 32 keys.',
+		};
+	}
+	const thumbprints = new Set<string>();
+	for (const key of keys) {
+		if (typeof key !== "object" || key === null || Array.isArray(key)) {
+			return { ok: false, message: "Every JWK must be an object." };
+		}
+		const jwk: JsonObject = { ...key };
+		if (PRIVATE_MEMBERS.some((member) => member in jwk) || jwk.kty === "oct") {
+			return {
+				ok: false,
+				message: "The JWK Set contains private or symmetric key material.",
+			};
+		}
+		const members =
+			typeof jwk.kty === "string" ? THUMBPRINT_MEMBERS[jwk.kty] : undefined;
+		if (!members) continue;
+		const canonical: Record<string, string> = {};
+		for (const member of members) {
+			const value = jwk[member];
+			const valid =
+				typeof value === "string" &&
+				value.length <= 2048 &&
+				(member === "kty" || member === "crv"
+					? TOKEN.test(value)
+					: BASE64URL.test(value));
+			if (!valid) {
+				return {
+					ok: false,
+					message: `A ${String(jwk.kty)} key has a missing or malformed "${member}".`,
+				};
+			}
+			canonical[member] = value;
+		}
+		const digest = await crypto.subtle.digest(
+			"SHA-256",
+			new TextEncoder().encode(JSON.stringify(canonical)),
+		);
+		thumbprints.add(base64url(digest));
+	}
+	if (thumbprints.size === 0) {
+		return {
+			ok: false,
+			message: "The JWK Set holds no RSA, EC or OKP public key.",
+		};
+	}
+	return { ok: true, value: [...thumbprints].sort() };
+}
+
+/**
+ * The first page of a provider's public capability list
+ * (`{ capabilities: [{ name, description }] }`), cleaned and capped for
+ * search. Entries that are not shaped like capabilities are skipped.
+ */
+export function capabilitySummaries(json: JsonObject): CapabilitySummary[] {
+	if (!Array.isArray(json.capabilities)) return [];
+	const summaries: CapabilitySummary[] = [];
+	for (const entry of json.capabilities) {
+		if (summaries.length >= MAX_CAPABILITIES) break;
+		if (typeof entry !== "object" || entry === null) continue;
+		const fields: JsonObject = { ...entry };
+		const { name, description } = fields;
+		if (typeof name !== "string") continue;
+		const cleanName = cleanText(name, MAX_NAME);
+		if (cleanName === "") continue;
+		summaries.push({
+			name: cleanName,
+			description:
+				typeof description === "string"
+					? cleanText(description, MAX_CAPABILITY_DESCRIPTION)
+					: "",
+		});
+	}
+	return summaries;
+}

@@ -1,0 +1,22 @@
+{
+	// The agent directory (src/index.ts). Not deployed yet: see the deployment
+	// checklist in README.md before running `wrangler deploy` in this folder.
+	"name": "entro-auth-directory",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"routes": [{ "pattern": "directory.entroauth.com", "custom_domain": true }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "entro-auth-directory",
+			// Replace with the id `wrangler d1 create entro-auth-directory` prints.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": { "DIRECTORY_HOST": "directory.entroauth.com" },
+	// Re-checks the listings checked longest ago (src/index.ts, refresh).
+	"triggers": { "crons": ["*/15 * * * *"] },
+	"observability": { "enabled": true }
+}
