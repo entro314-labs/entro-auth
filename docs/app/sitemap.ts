@@ -6,7 +6,7 @@ import {
 	siteOrigin,
 	splitLangPath,
 } from "@/lib/i18n";
-import { blogs, source } from "@/lib/source";
+import { blogs, legal, source } from "@/lib/source";
 
 /** Site pages that exist in every language, with how often they change and their weight. */
 const sitePages: ReadonlyArray<{
@@ -20,11 +20,19 @@ const sitePages: ReadonlyArray<{
 	{ path: "/community", changeFrequency: "weekly", priority: 0.8 },
 	{ path: "/enterprise", changeFrequency: "weekly", priority: 0.8 },
 	{ path: "/pricing", changeFrequency: "weekly", priority: 0.8 },
+	{ path: "/products/framework", changeFrequency: "weekly", priority: 0.8 },
+	{
+		path: "/products/infrastructure",
+		changeFrequency: "weekly",
+		priority: 0.8,
+	},
 ];
 
 /**
- * Every site page in every language, every English docs page, and the docs pages translated into Greek and
- * Polish. A docs page shown in English under another language is left out: its canonical URL is the English page.
+ * Every site page in every language, every English docs page, the docs pages translated into Greek and
+ * Polish, the blog posts and the legal documents. A docs page or legal document shown in English under
+ * another language is left out: its canonical URL is the English page. A page carries a date only when the
+ * date of its last change is known.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const basePages: MetadataRoute.Sitemap = i18n.languages.flatMap((lang) =>
@@ -32,7 +40,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			const { canonical, languages } = getAlternates(page.path, lang);
 			return {
 				url: canonical,
-				lastModified: new Date(),
 				changeFrequency: page.changeFrequency,
 				priority: page.priority,
 				alternates: { languages },
@@ -61,7 +68,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 				);
 				return {
 					url: canonical,
-					lastModified: page.data.lastModified ?? new Date(),
+					lastModified: page.data.lastModified,
 					changeFrequency: "weekly" as const,
 					priority: 0.7,
 					alternates: { languages },
@@ -71,10 +78,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
 	const blogPages: MetadataRoute.Sitemap = blogs.getPages().map((page) => ({
 		url: `${siteOrigin}${page.url.replace("/blogs/", "/blog/")}`,
-		lastModified: page.data.date ? new Date(page.data.date) : new Date(),
+		lastModified: page.data.date,
 		changeFrequency: "monthly",
 		priority: 0.6,
 	}));
 
-	return [...basePages, ...docPages, ...blogPages];
+	const legalPages: MetadataRoute.Sitemap = legal.getPages().map((page) => ({
+		url: `${siteOrigin}${page.url}`,
+		changeFrequency: "monthly",
+		priority: 0.3,
+	}));
+
+	return [...basePages, ...docPages, ...blogPages, ...legalPages];
 }

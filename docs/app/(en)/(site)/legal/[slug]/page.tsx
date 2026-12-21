@@ -6,6 +6,7 @@ import { Link } from "@/components/locale-link";
 import { getDictionary } from "@/lib/dictionaries";
 import type { LangParams } from "@/lib/i18n";
 import { getAlternates, i18n, resolveLang } from "@/lib/i18n";
+import { createMetadata } from "@/lib/metadata";
 import { legal } from "@/lib/source";
 
 const order = ["privacy", "terms", "dpa"];
@@ -95,8 +96,12 @@ export async function generateMetadata({
 	const { slug, lang } = await params;
 	const page = legal.getPage([slug]);
 	if (!page) notFound();
-	return {
+	// The documents are English in every language, so every copy names the English page as canonical.
+	return createMetadata({
 		title: page.data.title,
-		alternates: getAlternates(`/legal/${slug}`, resolveLang(lang)),
-	};
+		description: page.data.description,
+		alternates: getAlternates(`/legal/${slug}`, resolveLang(lang), [
+			i18n.defaultLanguage,
+		]),
+	});
 }

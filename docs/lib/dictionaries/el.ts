@@ -62,6 +62,7 @@ const publishedCount: PluralForms = {
 /** The site's Greek words; see `en.ts` for the conventions. */
 export const el: Dictionary = {
 	meta: {
+		title: "Entro Auth: έλεγχος ταυτότητας ανοιχτού κώδικα για TypeScript",
 		description:
 			"Έλεγχος ταυτότητας για TypeScript: θωρακισμένες προεπιλογές, μετα-κβαντικές υπογραφές, EU eID και έλεγχος ταυτότητας για AI agents, μέσα στην εφαρμογή σας και στη βάση δεδομένων σας.",
 	},

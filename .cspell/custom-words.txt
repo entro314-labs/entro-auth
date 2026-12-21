@@ -39,6 +39,7 @@ tion
 webauthn
 entro314labs
 entroauth
+Bingbot
 clazz
 dbsc
 IDJAG

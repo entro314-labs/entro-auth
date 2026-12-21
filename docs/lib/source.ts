@@ -58,7 +58,7 @@ const legalCollection = defineCollections({
 	type: "doc",
 	dir: "content/legal",
 	async: false,
-	schema: z.object({ title: z.string() }),
+	schema: z.object({ title: z.string(), description: z.string() }),
 });
 
 const docsPlugins = [pageTreePlugin(), lucideIconsPlugin()];

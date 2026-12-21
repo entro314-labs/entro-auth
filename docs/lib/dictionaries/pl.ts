@@ -64,6 +64,7 @@ const publishedCount: PluralForms = {
 /** The site's Polish words; see `en.ts` for the conventions. */
 export const pl: Dictionary = {
 	meta: {
+		title: "Entro Auth: uwierzytelnianie open source dla TypeScriptu",
 		description:
 			"Uwierzytelnianie dla TypeScriptu: wzmocnione ustawienia domyślne, podpisy postkwantowe, EU eID i uwierzytelnianie agentów. Działa w twojej aplikacji, na twojej bazie danych.",
 	},

@@ -13,13 +13,21 @@ import { Avatar } from "@/components/iris/avatar/avatar";
 import { Button } from "@/components/iris/button/button";
 import { cn } from "@/components/iris/lib/utils";
 import { Prose } from "@/components/iris/prose/prose";
+import { JsonLd } from "@/components/json-ld";
 import { Link } from "@/components/locale-link";
 import type { Dictionary } from "@/lib/dictionaries";
 import { format, getDictionary, plural } from "@/lib/dictionaries";
 import type { Lang, LangParams } from "@/lib/i18n";
-import { getAlternates, i18n, languageInfo, resolveLang } from "@/lib/i18n";
+import {
+	getAlternates,
+	i18n,
+	languageInfo,
+	resolveLang,
+	siteOrigin,
+} from "@/lib/i18n";
 import { createMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
+import { postGraph } from "@/lib/structured-data";
 
 function generatedCoverUrl(title: string, date: Date | undefined) {
 	const params = new URLSearchParams();
@@ -36,6 +44,20 @@ function generatedCoverUrl(title: string, date: Date | undefined) {
 	}
 	params.set("theme", "dark");
 	return `/api/og-blog?${params.toString()}`;
+}
+
+/** The post's image for link previews. They have no theme preference, so the dark variant is used. */
+function socialImage(post: BlogPost): string {
+	const { image, title, date } = post.data;
+	return (
+		(typeof image === "string" ? image : image?.dark) ??
+		generatedCoverUrl(title, date)
+	);
+}
+
+/** A post's address. Posts are written in English, so every language's copy names this one as canonical. */
+function postUrl(post: BlogPost): string {
+	return `${siteOrigin}/blog/${post.slugs.join("/")}`;
 }
 
 function SectionHead({ title, aside }: { title: string; aside?: ReactNode }) {
@@ -295,6 +317,17 @@ function BlogArticle({ slug, t }: { slug: string[]; t: BlogWords }) {
 
 	return (
 		<article className="mx-auto max-w-[1120px] px-8 pt-12 pb-24 max-[900px]:px-5 max-[900px]:pt-8">
+			<JsonLd
+				data={postGraph({
+					url: postUrl(post),
+					title,
+					description,
+					published: date,
+					image: new URL(socialImage(post), siteOrigin).toString(),
+					author: author?.name,
+					blog: { name: t.meta.title, url: `${siteOrigin}/blog` },
+				})}
+			/>
 			<Link
 				href="/blog"
 				className="voice text-xs text-ink-3 no-underline transition-colors hover:text-ink"
@@ -423,31 +456,47 @@ export async function generateMetadata({
 	const { slug, lang: langParam } = await params;
 	const lang = resolveLang(langParam);
 	if (!slug) {
-		const { title, description } = getDictionary(lang).blog.meta;
+		const meta = getDictionary(lang).blog.meta;
+		const cover = `/api/og-blog?${new URLSearchParams({ title: meta.feedTitle })}`;
 		return createMetadata({
-			title,
-			description,
-			alternates: getAlternates("/blog", lang),
+			title: meta.title,
+			description: meta.description,
+			alternates: {
+				...getAlternates("/blog", lang),
+				types: {
+					"application/rss+xml": [
+						{ title: meta.feedTitle, url: `${siteOrigin}/blog/rss.xml` },
+					],
+				},
+			},
+			openGraph: {
+				title: meta.socialTitle,
+				description: meta.description,
+				images: [cover],
+			},
+			twitter: {
+				title: meta.socialTitle,
+				description: meta.description,
+				images: [cover],
+			},
 		});
 	}
 	const post = publishedPosts().find(
 		(p) => p.slugs.join("/") === slug.join("/"),
 	);
 	if (!post) notFound();
-	const { title, description: postDescription, image, date } = post.data;
-
-	// Social cards have no theme preference; always use the dark variant.
-	const ogImage =
-		(typeof image === "string" ? image : image?.dark) ??
-		generatedCoverUrl(title, date);
+	const { title, description: postDescription, date } = post.data;
+	const ogImage = socialImage(post);
 
 	return createMetadata({
 		title,
 		description: postDescription,
+		alternates: { canonical: postUrl(post) },
 		openGraph: {
 			title,
 			description: postDescription,
 			type: "article",
+			publishedTime: date.toISOString(),
 			images: [ogImage],
 		},
 		twitter: {

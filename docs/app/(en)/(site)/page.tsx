@@ -21,6 +21,7 @@ import { WaitlistInviteCard } from "@/components/examples/waitlist-invite";
 import { WebhookOutboxCard } from "@/components/examples/webhook-outbox";
 import { Button } from "@/components/iris/button/button";
 import { PackageCommand } from "@/components/iris/package-command/package-command";
+import { JsonLd } from "@/components/json-ld";
 import { Capabilities } from "@/components/landing/capabilities";
 import { ChapterNav } from "@/components/landing/chapter-nav";
 import type { ChapterNavItem } from "@/components/landing/chapter-nav";
@@ -36,6 +37,7 @@ import type { LangParams } from "@/lib/i18n";
 import { getAlternates, resolveLang } from "@/lib/i18n";
 import { createMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
+import { homeGraph } from "@/lib/structured-data";
 
 const AUTH_TS = `import { entroAuth } from "entro-auth";
 import { drizzleAdapter } from "entro-auth/adapters/drizzle";
@@ -334,9 +336,11 @@ export default async function HomePage({
 	params: Promise<LangParams>;
 }) {
 	const lang = resolveLang((await params).lang);
-	const t = getDictionary(lang).home;
+	const dictionary = getDictionary(lang);
+	const t = dictionary.home;
 	return (
 		<>
+			<JsonLd data={homeGraph(lang, dictionary.meta.description)} />
 			<section className="relative isolate -mt-16 overflow-hidden pt-16">
 				<div className="grid-paper absolute inset-0 -z-1" aria-hidden="true" />
 				<div className="mx-auto grid max-w-[1120px] grid-cols-[1fr_1.05fr] items-center gap-14 px-8 pt-20 pb-24 max-[900px]:grid-cols-1 max-[900px]:gap-10 max-[900px]:px-5 max-[900px]:pt-12 max-[900px]:pb-16">
@@ -621,8 +625,10 @@ export async function generateMetadata({
 	params: Promise<LangParams>;
 }): Promise<Metadata> {
 	const lang = resolveLang((await params).lang);
+	const { meta } = getDictionary(lang);
 	return createMetadata({
-		description: getDictionary(lang).meta.description,
+		title: { absolute: meta.title },
+		description: meta.description,
 		alternates: getAlternates("/", lang),
 	});
 }

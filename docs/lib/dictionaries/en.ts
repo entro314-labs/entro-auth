@@ -64,6 +64,7 @@ const publishedCount: PluralForms = {
 
 export const en = {
 	meta: {
+		title: "Entro Auth: open-source authentication for TypeScript",
 		description:
 			"Authentication for TypeScript: hardened defaults, post-quantum signatures, EU eID and agent auth, running in your app on your database.",
 	},

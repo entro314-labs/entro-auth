@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { siteOrigin } from "./i18n";
 
+/** A page's title followed by the site's name: the title of every page but the home page. */
+export const titleTemplate = "%s | Entro Auth";
+
 export function createMetadata(override: Metadata): Metadata {
+	const canonical = override.alternates?.canonical;
 	return {
 		...override,
 		metadataBase: baseUrl,
 		openGraph: {
 			title: override.title ?? undefined,
 			description: override.description ?? undefined,
-			url: "https://entroauth.com",
+			// The page's own address, so a shared link opens the page it was copied from.
+			url: typeof canonical === "string" ? canonical : siteOrigin,
 			images: "/api/og",
 			siteName: "Entro Auth",
 			...override.openGraph,

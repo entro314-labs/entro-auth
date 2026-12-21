@@ -9,6 +9,7 @@ import { DocsToc } from "@/components/docs/toc";
 import { Alert } from "@/components/iris/alert/alert";
 import { Prose } from "@/components/iris/prose/prose";
 import type { TocHeading } from "@/components/iris/table-of-contents/table-of-contents";
+import { JsonLd } from "@/components/json-ld";
 import { Link } from "@/components/locale-link";
 import { format, getDictionary } from "@/lib/dictionaries";
 import { docsVersionSources } from "@/lib/docs-version-sources";
@@ -23,12 +24,15 @@ import {
 	i18n,
 	isFallbackPage,
 	languageInfo,
+	localizePath,
 	resolveLang,
+	siteOrigin,
 	splitLangPath,
 } from "@/lib/i18n";
 import { getMarkdownPageUrl } from "@/lib/llm-text";
 import { createMetadata } from "@/lib/metadata";
 import { getSourceFor } from "@/lib/source";
+import { docsGraph } from "@/lib/structured-data";
 import { LLMCopyButton, ViewOptions } from "./page.client";
 
 type DocsParams = Promise<LangParams & { slug?: string[] }>;
@@ -54,6 +58,33 @@ function translatedLanguages(
 	});
 }
 
+type DocsPage = NonNullable<Awaited<ReturnType<typeof resolvePage>>["page"]>;
+
+/** Under this length a page's own description is a label ("Passkey"), not a sentence for a search result. */
+const MIN_DESCRIPTION_LENGTH = 50;
+/** About what a search result shows of a description. */
+const MAX_DESCRIPTION_LENGTH = 155;
+
+/**
+ * The description for search results and link previews: the page's own when it is a sentence, otherwise
+ * the opening paragraph of its text, cut at a sentence or a word.
+ */
+async function metaDescription(page: DocsPage): Promise<string | undefined> {
+	const own = page.data.description;
+	if (own && own.length >= MIN_DESCRIPTION_LENGTH) return own;
+	const { contents } = await page.data.structuredData();
+	const opening = contents
+		.map((block) => block.content.replace(/\s+/g, " ").trim())
+		.find((text) => text.length >= MIN_DESCRIPTION_LENGTH);
+	if (!opening) return own;
+	if (opening.length <= MAX_DESCRIPTION_LENGTH) return opening;
+	const cut = opening.slice(0, MAX_DESCRIPTION_LENGTH);
+	const sentenceEnd = cut.lastIndexOf(". ");
+	if (sentenceEnd >= MIN_DESCRIPTION_LENGTH)
+		return cut.slice(0, sentenceEnd + 1);
+	return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
+}
+
 /** Plain text of a heading's rendered title (it may contain inline code). */
 function textOf(node: ReactNode): string {
 	if (typeof node === "string" || typeof node === "number") return String(node);
@@ -64,7 +95,7 @@ function textOf(node: ReactNode): string {
 }
 
 export default async function Page({ params }: { params: DocsParams }) {
-	const { lang, version, src, page } = await resolvePage(params);
+	const { lang, version, relSlug, src, page } = await resolvePage(params);
 	if (!page) notFound();
 	const t = getDictionary(lang).docs;
 	const fallback = isFallbackPage(page.path, lang);
@@ -94,8 +125,36 @@ export default async function Page({ params }: { params: DocsParams }) {
 		}));
 	const { previous, next } = findNeighbour(tree, page.url);
 
+	// A page shown in English under another language is a copy of the English page, which carries the data.
+	const structuredData = fallback
+		? null
+		: docsGraph({
+				url: getAlternates(englishUrl, lang, translatedLanguages(src, relSlug))
+					.canonical,
+				title: page.data.title,
+				description: await metaDescription(page),
+				lang,
+				modified: lastModified,
+				crumbs: [
+					{
+						name: t.navigation,
+						url: `${siteOrigin}${localizePath("/docs/introduction", lang)}`,
+					},
+					...getBreadcrumbItems(page.url, tree, { includePage: true }).flatMap(
+						(item) =>
+							item.url
+								? [{ name: textOf(item.name), url: `${siteOrigin}${item.url}` }]
+								: [],
+					),
+				].filter(
+					(crumb, index, trail) =>
+						trail.findIndex((other) => other.url === crumb.url) === index,
+				),
+			});
+
 	return (
 		<div className="px-10 pt-10 pb-20 max-[1024px]:px-5 max-[1024px]:pt-6">
+			{structuredData ? <JsonLd data={structuredData} /> : null}
 			<DocsToc headings={headings}>
 				<article className="mx-auto min-w-0 max-w-[780px]">
 					<header className="mb-8 border-b border-line pb-6">
@@ -245,10 +304,11 @@ export async function generateMetadata({ params }: { params: DocsParams }) {
 	if (version.id !== "latest") ogSearchParams.set("version", version.label);
 
 	const ogUrl = `/api/og?${ogSearchParams.toString()}`;
+	const description = await metaDescription(page);
 
 	return createMetadata({
 		title,
-		description: page.data.description,
+		description,
 		alternates: {
 			...alternates,
 			types: {
@@ -257,7 +317,7 @@ export async function generateMetadata({ params }: { params: DocsParams }) {
 		},
 		openGraph: {
 			title,
-			description: page.data.description,
+			description,
 			type: "article",
 			images: [
 				{
@@ -271,7 +331,7 @@ export async function generateMetadata({ params }: { params: DocsParams }) {
 		twitter: {
 			card: "summary_large_image",
 			title,
-			description: page.data.description,
+			description,
 			images: [ogUrl],
 		},
 	});
