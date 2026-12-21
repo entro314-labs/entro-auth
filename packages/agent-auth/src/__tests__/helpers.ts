@@ -5,7 +5,7 @@ import {
 	importJWK,
 	SignJWT,
 } from "jose";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { agentAuthClient } from "../client";
 import { agentAuth as _agentAuth } from "../index";
 import type { AgentAuthOptions, AgentJWK } from "../types";
@@ -216,4 +216,53 @@ export async function computeThumbprint(publicKey: AgentJWK): Promise<string> {
 	return calculateJwkThumbprint(
 		publicKey as Parameters<typeof calculateJwkThumbprint>[0],
 	);
+}
+
+/**
+ * Creates a host whose key the server reads from a JWKS URL serving
+ * `hostKeypair`'s public key (fetch is mocked), then registers an agent with a
+ * host JWT signed by that key. Returns the registration response.
+ */
+export async function registerAgentViaJwksHost(opts: {
+	client: ReturnType<typeof createTestClient>;
+	cookie: string;
+	hostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
+	capabilities?: string[];
+}): Promise<Response> {
+	const kid = await computeThumbprint(opts.hostKeypair.publicKey);
+	const jwksUrl = "https://host.example.com/.well-known/jwks.json";
+	vi.spyOn(globalThis, "fetch").mockImplementation(
+		async () =>
+			new Response(
+				JSON.stringify({ keys: [{ ...opts.hostKeypair.publicKey, kid }] }),
+				{ status: 200 },
+			),
+	);
+	const created = await opts.client.authedPost(
+		"/host/create",
+		{ name: "JWKS host", jwks_url: jwksUrl, default_capabilities: [] },
+		opts.cookie,
+	);
+	expect(created.ok).toBe(true);
+	const { hostId } = await json<{ hostId: string }>(created);
+
+	const hostJWT = await signTestJWT({
+		privateKey: opts.hostKeypair.privateKey,
+		subject: hostId,
+		issuer: hostId,
+		typ: "host+jwt",
+		audience: BASE,
+		kid,
+		additionalClaims: {
+			agent_public_key: (await generateTestKeypair()).publicKey,
+		},
+	});
+	return opts.client.api("/agent/register", {
+		method: "POST",
+		headers: { authorization: `Bearer ${hostJWT}` },
+		body: JSON.stringify({
+			name: "Agent",
+			capabilities: opts.capabilities ?? [],
+		}),
+	});
 }

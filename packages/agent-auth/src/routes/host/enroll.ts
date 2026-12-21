@@ -28,7 +28,7 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 					)
 					.meta({
 						description:
-							"Host Ed25519 public key as JWK, generated on the device.",
+							"Host public key as JWK, generated on the device: Ed25519, or another algorithm the server's allowedKeyAlgorithms lists.",
 					}),
 				name: z.string().optional().meta({
 					description: "Override the host name set during provisioning.",

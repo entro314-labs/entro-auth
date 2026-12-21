@@ -233,6 +233,7 @@ export function createAgentAuthBeforeHook(
 						jwt: bearer,
 						publicKey: hostPubKey,
 						maxAge: opts.jwtMaxAge,
+						allowedAlgorithms: opts.allowedKeyAlgorithms,
 					});
 					if (!hostPayload) {
 						throw agentError(
@@ -388,6 +389,7 @@ export function createAgentAuthBeforeHook(
 					jwt: bearer,
 					publicKey,
 					maxAge: opts.jwtMaxAge,
+					allowedAlgorithms: opts.allowedKeyAlgorithms,
 				});
 
 				if (!payload) {

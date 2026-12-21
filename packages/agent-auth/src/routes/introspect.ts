@@ -97,6 +97,7 @@ export function introspect(
 				jwt: token,
 				publicKey,
 				maxAge: opts.jwtMaxAge,
+				allowedAlgorithms: opts.allowedKeyAlgorithms,
 			}).catch((error: unknown) => {
 				if (isAPIError(error)) return null;
 				throw error;

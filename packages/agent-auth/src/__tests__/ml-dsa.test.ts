@@ -3,7 +3,7 @@ import { getTestInstance } from "entro-auth/test";
 import { calculateJwkThumbprint } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentAuthOptions, AgentJWK } from "../types";
-import { verifyJWT } from "../utils/crypto";
+import { ML_DSA_ALGORITHMS, verifyJWT } from "../utils/crypto";
 import type { TestKeyAlgorithm } from "./helpers";
 import {
 	agentAuth,
@@ -14,6 +14,7 @@ import {
 	expectError,
 	generateTestKeypair,
 	json,
+	registerAgentViaJwksHost,
 	signTestJWT,
 } from "./helpers";
 
@@ -289,6 +290,36 @@ describe("ML-DSA keys", () => {
 		expect(fetchSpy).toHaveBeenCalled();
 	});
 
+	it("are refused from a host's JWKS by a deployment that keeps the default algorithms", async () => {
+		const { client, cookie } = await setup();
+		const res = await registerAgentViaJwksHost({
+			client,
+			cookie,
+			hostKeypair: await generateTestKeypair("ML-DSA-65"),
+		});
+		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe(
+			"unsupported_algorithm",
+		);
+	});
+
+	it("introspect as inactive from an agent's JWKS on a deployment that keeps the default algorithms", async () => {
+		const { client, createHost } = await setup();
+		const { sign } = await registerJwksAgent(
+			client,
+			createHost,
+			(keypair) => keypair.publicKey,
+		);
+		const introspected = await client.api("/agent/introspect", {
+			method: "POST",
+			body: JSON.stringify({ token: await sign() }),
+		});
+		expect(introspected.status).toBe(200);
+		expect(await json<{ active: boolean }>(introspected)).toEqual({
+			active: false,
+		});
+	});
+
 	it("become the host's identity, its JWK thumbprint, when a host rotates to one", async () => {
 		const { client, createHost } = await setup({
 			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
@@ -371,7 +402,12 @@ describe("ML-DSA keys", () => {
 describe("verifyJWT", () => {
 	async function refusal(publicKey: AgentJWK, jwt: string) {
 		try {
-			await verifyJWT({ jwt, publicKey, maxAge: 60 });
+			await verifyJWT({
+				jwt,
+				publicKey,
+				maxAge: 60,
+				allowedAlgorithms: [...ML_DSA_ALGORITHMS, "Ed25519"],
+			});
 		} catch (error) {
 			if (isAPIError(error)) return error.body;
 			throw error;
@@ -388,7 +424,12 @@ describe("verifyJWT", () => {
 		] satisfies TestKeyAlgorithm[]) {
 			const { publicKey, privateKey } = await generateTestKeypair(alg);
 			const jwt = await createAgentJWT(privateKey, "agent");
-			const payload = await verifyJWT({ jwt, publicKey, maxAge: 60 });
+			const payload = await verifyJWT({
+				jwt,
+				publicKey,
+				maxAge: 60,
+				allowedAlgorithms: [...ML_DSA_ALGORITHMS, "Ed25519"],
+			});
 			expect(payload?.sub).toBe("agent");
 		}
 	});
@@ -409,6 +450,18 @@ describe("verifyJWT", () => {
 				),
 			});
 		}
+	});
+
+	it("refuses an ML-DSA key whose parameter set the deployment does not list", async () => {
+		const { publicKey, privateKey } = await generateTestKeypair("ML-DSA-65");
+		const jwt = await createAgentJWT(privateKey, "agent");
+		const error = await verifyJWT({
+			jwt,
+			publicKey,
+			maxAge: 60,
+			allowedAlgorithms: ["Ed25519", "ML-DSA-44"],
+		}).catch((e: unknown) => (isAPIError(e) ? e.body : e));
+		expect(error).toMatchObject({ error: "unsupported_algorithm" });
 	});
 
 	it("refuses an ML-DSA key that carries its private seed", async () => {

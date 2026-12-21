@@ -109,6 +109,7 @@ export function rotateHostKey(
 				jwt: bearer,
 				publicKey: currentPubKey,
 				maxAge: opts.jwtMaxAge,
+				allowedAlgorithms: opts.allowedKeyAlgorithms,
 			});
 
 			// §4.2: iss identifies the host

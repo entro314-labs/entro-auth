@@ -32,7 +32,7 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 					.optional()
 					.meta({
 						description:
-							"Host Ed25519 public key as JWK. Optional when jwks_url is provided or for enrollment flow.",
+							"Host public key as JWK (Ed25519, or another algorithm the server's allowedKeyAlgorithms lists). Optional when jwks_url is provided or for enrollment flow.",
 					}),
 				jwks_url: z.string().url().optional().meta({
 					description:

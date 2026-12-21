@@ -153,6 +153,7 @@ export function claimAgent(
 					jwt: hostJWT,
 					publicKey: hostPubKey,
 					maxAge: opts.jwtMaxAge,
+					allowedAlgorithms: opts.allowedKeyAlgorithms,
 				});
 				// §4.2: iss identifies the host by either its registered id or
 				// its JWK thumbprint (stored in the `kid` column for pre-enrolled hosts).
@@ -203,6 +204,7 @@ export function claimAgent(
 					jwt: hostJWT,
 					publicKey: resolvedHostPubKey,
 					maxAge: opts.jwtMaxAge,
+					allowedAlgorithms: opts.allowedKeyAlgorithms,
 				});
 				if (!payload) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);

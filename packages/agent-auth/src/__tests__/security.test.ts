@@ -287,6 +287,7 @@ describe("Algorithm Security", () => {
 				jwt: "not.a.jwt",
 				publicKey: badKey,
 				maxAge: 60,
+				allowedAlgorithms: ["Ed25519"],
 			}),
 		).rejects.toThrow();
 	});

@@ -7,6 +7,7 @@ import {
 	expectError,
 	generateTestKeypair,
 	json,
+	registerAgentViaJwksHost,
 } from "./helpers";
 
 // A runtime whose Web Crypto API has no ML-DSA, for every test in this file.
@@ -29,6 +30,7 @@ vi.mock("jose", async (importOriginal) => {
 describe("ML-DSA keys on a runtime without ML-DSA", () => {
 	it("are neither advertised nor accepted, and the deployment says why", async () => {
 		const { publicKey } = await generateTestKeypair("ML-DSA-65");
+		const jwksHostKeypair = await generateTestKeypair("ML-DSA-65");
 		runtime.refuseMlDsa = true;
 
 		const warnings: string[] = [];
@@ -80,5 +82,17 @@ describe("ML-DSA keys on a runtime without ML-DSA", () => {
 			cookie,
 		);
 		expect(created.ok).toBe(true);
+
+		// A key read from a JWKS URL is refused too, not handed to a Web Crypto
+		// API that cannot import it.
+		const res = await registerAgentViaJwksHost({
+			client,
+			cookie,
+			hostKeypair: jwksHostKeypair,
+		});
+		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe(
+			"unsupported_algorithm",
+		);
 	});
 });

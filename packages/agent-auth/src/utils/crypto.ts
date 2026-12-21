@@ -160,6 +160,13 @@ export interface VerifyJWTOptions {
 	publicKey: AgentJWK;
 	/** Maximum acceptable age in seconds. */
 	maxAge: number;
+	/**
+	 * The deployment's `allowedKeyAlgorithms`, as `init` left them. An ML-DSA
+	 * key is verified only when its parameter set is listed, wherever the key
+	 * came from, so ML-DSA stays opt-in and is never handed to a runtime that
+	 * cannot verify it.
+	 */
+	allowedAlgorithms: string[];
 }
 
 /**
@@ -182,6 +189,16 @@ export async function verifyJWT(
 				? ERR.INVALID_PUBLIC_KEY
 				: ERR.UNSUPPORTED_ALGORITHM,
 			resolved.reason,
+		);
+	}
+	if (
+		isMlDsaAlgorithm(resolved.alg) &&
+		!opts.allowedAlgorithms.includes(resolved.name)
+	) {
+		throw agentError(
+			"UNAUTHORIZED",
+			ERR.UNSUPPORTED_ALGORITHM,
+			`Key algorithm "${resolved.name}" is not allowed. Accepted: ${opts.allowedAlgorithms.join(", ")}`,
 		);
 	}
 	try {

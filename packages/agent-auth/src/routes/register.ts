@@ -223,6 +223,7 @@ export function register(
 					jwt: hostJWT,
 					publicKey: hostPubKey,
 					maxAge: opts.jwtMaxAge,
+					allowedAlgorithms: opts.allowedKeyAlgorithms,
 				});
 
 				// §4.2: iss identifies the host by either its registered id or
@@ -374,6 +375,7 @@ export function register(
 					jwt: hostJWT,
 					publicKey: resolvedHostPubKey,
 					maxAge: opts.jwtMaxAge,
+					allowedAlgorithms: opts.allowedKeyAlgorithms,
 				});
 
 				if (!payload) {
