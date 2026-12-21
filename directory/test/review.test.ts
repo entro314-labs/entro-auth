@@ -138,14 +138,18 @@ describe("finding 1: a flood of listings cannot black out text search", () => {
 
 describe("finding 2: a listing cannot pass for another service by its name", () => {
 	it.each([
-		"https://stripe.com",
-		"stripe.com",
-		"Stripe (stripe.com)",
-		"www.github.com",
-		"https:stripe.com",
-		"Pay at example.co.uk",
-		"evil.pages.dev",
-	])("refuses the provider_name %j", async (name) => {
+		["https://stripe.com", '":" (U+003A)'],
+		["stripe.com", '"." inside the word "stripe.com"'],
+		["Stripe (stripe.com)", '"." inside the word "(stripe.com)"'],
+		["www.github.com", '"." inside the word "www.github.com"'],
+		["https:stripe.com", '":" (U+003A)'],
+		["Pay at example.co.uk", '"." inside the word "example.co.uk"'],
+		["evil.pages.dev", '"." inside the word "evil.pages.dev"'],
+		// A full stop inside a word is refused even where it could not end a
+		// domain name: the rule is simple to state and to check.
+		["Node.js tools", '"." inside the word "Node.js"'],
+		["Flights v2.1", '"." inside the word "v2.1"'],
+	])("refuses the provider_name %j", async (name, why) => {
 		const env = setup();
 		env.serve(
 			"https://pay.example.com",
@@ -155,10 +159,10 @@ describe("finding 2: a listing cannot pass for another service by its name", () 
 			await env.submit({ url: "https://pay.example.com" }),
 		);
 		expect(refused.status).toBe(422);
-		expect(refused.message).toContain('"provider_name" must be a name');
+		expect(refused.message).toContain(why);
 	});
 
-	it.each(["GitHub", "Node.js tools", "Stripe", "Flights v2.1"])(
+	it.each(["GitHub", "NodeJS tools", "Stripe", "Flights v2"])(
 		"accepts the provider_name %j",
 		async (name) => {
 			const env = setup();

@@ -29,8 +29,11 @@ CREATE TABLE listings (
 	jwk_thumbprints TEXT NOT NULL,
 	-- The first page of the public capability list (JSON array of {name, description}).
 	capabilities TEXT NOT NULL,
-	-- NFKC-normalized, lowercased copies for search and ranking.
+	-- Search words (NFKC, lowercased, letters and digits) joined by spaces,
+	-- for the index and for matching words from their start; name_phrase is
+	-- the name's words without stopwords, for the phrase bonus.
 	name_search TEXT NOT NULL,
+	name_phrase TEXT NOT NULL,
 	description_search TEXT NOT NULL,
 	capability_search TEXT NOT NULL,
 	-- Unix milliseconds.
@@ -49,7 +52,14 @@ CREATE TABLE listings (
 	-- agent where or how to connect last changed (issuer, endpoints, jwks_uri,
 	-- algorithms, modes, approval methods, name). NULL: not since listed.
 	keys_changed_at INTEGER,
-	document_changed_at INTEGER
+	document_changed_at INTEGER,
+	-- When the listing was removed; for 90 days after, the removed row still
+	-- guards the host (a re-listing must name the same issuer).
+	removed_at INTEGER,
+	-- A different issuer the origin has been serving, and since when; it
+	-- replaces the listed one once served for 7 days.
+	pending_issuer TEXT,
+	pending_issuer_since INTEGER
 );
 
 CREATE INDEX listings_due ON listings (next_check_at)
@@ -169,6 +179,17 @@ CREATE TABLE listing_events (
 );
 
 CREATE INDEX listing_events_host ON listing_events (host, at);
+
+-- Every key set (RFC 7638 thumbprints, sorted, as JSON) seen for a host,
+-- kept apart from the event history so no busy history can push one out.
+-- At most 20 per host; the first and the latest are never dropped.
+CREATE TABLE listing_key_sets (
+	host TEXT NOT NULL REFERENCES listings (host),
+	thumbprints TEXT NOT NULL,
+	first_seen INTEGER NOT NULL,
+	last_seen INTEGER NOT NULL,
+	PRIMARY KEY (host, thumbprints)
+);
 
 -- Fixed-window counters: client submissions (when no Rate Limiting binding
 -- is configured), failed verifications per host, new listings per client,

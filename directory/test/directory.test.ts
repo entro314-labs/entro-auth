@@ -90,9 +90,7 @@ describe("the search contract of the agent SDK", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get("access-control-allow-origin")).toBe("*");
 		expect(response.headers.get("access-control-allow-credentials")).toBeNull();
-		expect(response.headers.get("cache-control")).toBe(
-			"public, max-age=60, s-maxage=60",
-		);
+		expect(response.headers.get("cache-control")).toBe("public, s-maxage=60");
 		const body: { providers: Record<string, unknown>[] } =
 			await response.json();
 		expect(body.providers).toHaveLength(1);
@@ -544,7 +542,7 @@ describe("validating the discovery document", () => {
 	it("stores names and descriptions as clean plain text", async () => {
 		const env = setup();
 		await listed(env, origin, {
-			provider_name: "  Pay\u202e\u2066moc.evil\u2069\u0000\n<b>Now</b>  ",
+			provider_name: "  Pay\u202e\u2066Now\u2069\u0000\nToday  ",
 			description: `Line one\r\nline\ttwo ${"x".repeat(600)}`,
 		});
 		const response = await env.get("/api/search?intent=service.example.com");
@@ -556,7 +554,7 @@ describe("validating the discovery document", () => {
 			providers: { provider_name: string; description: string }[];
 		} = await response.json();
 		const provider = body.providers[0];
-		expect(provider?.provider_name).toBe("Paymoc.evil <b>Now</b>");
+		expect(provider?.provider_name).toBe("PayNow Today");
 		expect(provider?.description.startsWith("Line one line two xxx")).toBe(
 			true,
 		);
@@ -778,7 +776,9 @@ describe("refresh and removal", () => {
 			await env.get("/api/providers/flaky.example.com")
 		).json();
 		expect(detail.state).toBe("stale");
-		expect(detail.last_error).toContain("The issuer changed");
+		expect(detail.last_error).toContain(
+			`names the issuer ${origin}/auth, not ${origin}/api/auth as listed`,
+		);
 	});
 
 	it("re-checks every due listing in one run and leaves fresh listings alone", async () => {

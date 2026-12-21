@@ -1,6 +1,7 @@
 import type { CapabilitySummary, ProviderDocument } from "./document";
 import { cleanText } from "./document";
 import { registrableDomain } from "./hosts";
+import { significantWords, wordsOf } from "./words";
 
 /** A value bound to a statement parameter. */
 export type SqlValue = string | number | null;
@@ -22,8 +23,8 @@ export interface SqlStatement {
  */
 export interface SqlDatabase {
 	prepare(query: string): SqlStatement;
-	/** Runs the statements in order, in one transaction. */
-	batch(statements: SqlStatement[]): Promise<unknown>;
+	/** Runs the statements in order, in one transaction; one result per statement. */
+	batch(statements: SqlStatement[]): Promise<{ results: SqlRow[] }[]>;
 }
 
 export type ListingState = "verified" | "stale" | "removed";
@@ -77,6 +78,11 @@ export interface Listing extends ListingSummary {
 	failures: number;
 	failingSince: number | null;
 	lastError: string | null;
+	/** When it was removed; `null` unless its state is `removed`. */
+	removedAt: number | null;
+	/** A different issuer the origin has been serving, and since when. */
+	pendingIssuer: string | null;
+	pendingIssuerSince: number | null;
 }
 
 /** The longest `last_error` kept. */
@@ -202,44 +208,57 @@ function readListing(row: SqlRow): Listing {
 		failures: integer(row, "failures"),
 		failingSince: optionalInteger(row, "failing_since"),
 		lastError: optionalText(row, "last_error"),
+		removedAt: optionalInteger(row, "removed_at"),
+		pendingIssuer: optionalText(row, "pending_issuer"),
+		pendingIssuerSince: optionalInteger(row, "pending_issuer_since"),
 	};
-}
-
-/** Text as search compares it: NFKC-normalized and lowercased. */
-export function searchForm(value: string): string {
-	return value.normalize("NFKC").toLowerCase();
 }
 
 /** Events kept per host; older ones are dropped as new ones arrive. */
 const MAX_EVENTS = 50;
 /** How far back an event may be merged into an earlier one of its kind. */
 const COALESCE_MS = 24 * 60 * 60 * 1000;
-/** The two states a flapping listing moves between. */
-const FLAP: Partial<Record<EventKind, EventKind>> = {
-	stale: "restored",
-	restored: "stale",
-};
+/** Kinds that repeat and are merged; `listed`, `removed` and `opted_out` always get their own row. */
+const MERGED_KINDS = new Set<EventKind>([
+	"document_changed",
+	"keys_changed",
+	"stale",
+	"restored",
+]);
 
 /**
  * The statements that record events and keep the history bounded, run in
  * the same batch as the change they describe (no extra round trip).
  *
- * An event is merged into the latest event of its kind from the last 24
- * hours instead of adding a row when nothing has happened since, or (for a
- * listing flapping between failing and verified) only the opposite flap
- * state: the merged event takes the new time and detail, counts `repeats`,
- * and keeps `first_at` and, for key changes, the first `before`. Then only
- * the latest {@link MAX_EVENTS} events of the host are kept.
+ * A change, a failure or a recovery is merged into the latest event of its
+ * kind from the last 24 hours, whatever happened in between: that event
+ * takes the new time and detail, counts `repeats`, and keeps `first_at` and,
+ * for a key change, the first `before` (every key set itself is kept in
+ * `listing_key_sets`, see {@link keySetStatements}). Then the latest
+ * {@link MAX_EVENTS} events are kept, and never dropped are the first
+ * `listed` event, the first key change and the latest key change.
  */
 function eventStatements(
 	db: SqlDatabase,
 	host: string,
 	at: number,
 	events: ListingEvent[],
+	onlyIfSaved = false,
 ): SqlStatement[] {
 	if (events.length === 0) return [];
+	// In the batch of a conditional save: record only when the listing was saved.
+	const saved = onlyIfSaved ? SAVED_NOW : "1";
 	const statements = events.flatMap((event) => {
 		const detail = event.detail === null ? null : JSON.stringify(event.detail);
+		const insert = db
+			.prepare(
+				`INSERT INTO listing_events (host, at, kind, detail)
+				SELECT ?1, ?2, ?3, ?4
+				WHERE NOT EXISTS (SELECT 1 FROM listing_events WHERE host = ?1 AND kind = ?3 AND at = ?2)
+					AND ${saved}`,
+			)
+			.bind(host, at, event.kind, detail);
+		if (!MERGED_KINDS.has(event.kind)) return [insert];
 		const merge = db
 			.prepare(
 				`UPDATE listing_events SET
@@ -257,41 +276,152 @@ function eventStatements(
 						) END,
 					at = ?2
 				WHERE id = (
-					SELECT e.id FROM listing_events e
-					WHERE e.host = ?1 AND e.kind = ?3 AND e.at >= ?5
-						AND (SELECT count(*) FROM listing_events f WHERE f.host = ?1 AND f.id > e.id) <= 1
-						AND (SELECT count(*) FROM listing_events f
-							WHERE f.host = ?1 AND f.id > e.id AND f.kind IS NOT ?6) = 0
-					ORDER BY e.id DESC LIMIT 1
-				)`,
+					SELECT id FROM listing_events
+					WHERE host = ?1 AND kind = ?3 AND at >= ?5
+					ORDER BY at DESC, id DESC LIMIT 1
+				) AND ${saved}`,
 			)
-			.bind(
-				host,
-				at,
-				event.kind,
-				detail,
-				at - COALESCE_MS,
-				FLAP[event.kind] ?? null,
-			);
-		// Added only when nothing was merged: a merged event now has this
-		// kind and this time.
-		const insert = db
-			.prepare(
-				`INSERT INTO listing_events (host, at, kind, detail)
-				SELECT ?1, ?2, ?3, ?4
-				WHERE NOT EXISTS (SELECT 1 FROM listing_events WHERE host = ?1 AND kind = ?3 AND at = ?2)`,
-			)
-			.bind(host, at, event.kind, detail);
+			.bind(host, at, event.kind, detail, at - COALESCE_MS);
+		// The insert adds a row only when nothing was merged: a merged event
+		// now has this kind and this time.
 		return [merge, insert];
 	});
 	const prune = db
 		.prepare(
-			`DELETE FROM listing_events WHERE host = ?1 AND id NOT IN (
-				SELECT id FROM listing_events WHERE host = ?1 ORDER BY id DESC LIMIT ?2
-			)`,
+			`DELETE FROM listing_events WHERE host = ?1
+				AND id NOT IN (
+					SELECT id FROM listing_events WHERE host = ?1 ORDER BY at DESC, id DESC LIMIT ?2
+				)
+				AND id IS NOT (SELECT min(id) FROM listing_events WHERE host = ?1 AND kind = 'listed')
+				AND id IS NOT (SELECT min(id) FROM listing_events WHERE host = ?1 AND kind = 'keys_changed')
+				AND id IS NOT (
+					SELECT id FROM listing_events WHERE host = ?1 AND kind = 'keys_changed'
+					ORDER BY at DESC, id DESC LIMIT 1
+				)`,
 		)
 		.bind(host, MAX_EVENTS);
 	return [...statements, prune];
+}
+
+/** True in a statement bound with the host as ?1 and the time as ?2 when that listing was just saved as verified. */
+const SAVED_NOW =
+	"EXISTS (SELECT 1 FROM listings WHERE host = ?1 AND state = 'verified' AND verified_at = ?2)";
+
+/** Key sets kept per host. */
+const MAX_KEY_SETS = 20;
+
+/**
+ * The statements that record the key set a check saw (or refresh when it
+ * was last seen) and keep at most {@link MAX_KEY_SETS} per host, never
+ * dropping the first one seen or the latest. Run in the batch that saves
+ * the listing, and only record when it was saved.
+ */
+function keySetStatements(
+	db: SqlDatabase,
+	host: string,
+	at: number,
+	thumbprints: string[],
+): SqlStatement[] {
+	if (thumbprints.length === 0) return [];
+	return [
+		db
+			.prepare(
+				`INSERT INTO listing_key_sets (host, thumbprints, first_seen, last_seen)
+				SELECT ?1, ?3, ?2, ?2 WHERE ${SAVED_NOW}
+				ON CONFLICT (host, thumbprints) DO UPDATE SET last_seen = excluded.last_seen`,
+			)
+			.bind(host, at, JSON.stringify(thumbprints)),
+		db
+			.prepare(
+				`DELETE FROM listing_key_sets WHERE host = ?1
+					AND thumbprints NOT IN (
+						SELECT thumbprints FROM listing_key_sets WHERE host = ?1 ORDER BY last_seen DESC LIMIT ?2
+					)
+					AND thumbprints IS NOT (
+						SELECT thumbprints FROM listing_key_sets WHERE host = ?1 ORDER BY first_seen ASC LIMIT 1
+					)`,
+			)
+			.bind(host, MAX_KEY_SETS - 1),
+	];
+}
+
+export interface KeySet {
+	thumbprints: string[];
+	firstSeen: number;
+	lastSeen: number;
+}
+
+/** Every key set kept for a host, first seen first. */
+export async function listKeySets(
+	db: SqlDatabase,
+	host: string,
+): Promise<KeySet[]> {
+	const { results } = await db
+		.prepare(
+			"SELECT thumbprints, first_seen, last_seen FROM listing_key_sets WHERE host = ?1 ORDER BY first_seen, thumbprints",
+		)
+		.bind(host)
+		.all();
+	return results.map((row) => ({
+		thumbprints: stringArray(row, "thumbprints"),
+		firstSeen: integer(row, "first_seen"),
+		lastSeen: integer(row, "last_seen"),
+	}));
+}
+
+/**
+ * Takes one unit of a bucket's allowance in a fixed window, only while the
+ * bucket is under `cap`, in one statement: the upsert updates only when the
+ * window is new or the count is under the cap, and `RETURNING` reports
+ * whether it did. Concurrent requests cannot both take the last unit.
+ *
+ * ```sql
+ * INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
+ * ON CONFLICT (key) DO UPDATE SET
+ *   count = CASE WHEN rate_limits.window_start = excluded.window_start
+ *     THEN rate_limits.count + 1 ELSE 1 END,
+ *   window_start = excluded.window_start
+ * WHERE rate_limits.window_start != excluded.window_start OR rate_limits.count < ?3
+ * RETURNING count
+ * ```
+ */
+export async function reserve(
+	db: SqlDatabase,
+	key: string,
+	windowStart: number,
+	cap: number,
+): Promise<boolean> {
+	const row = await db
+		.prepare(
+			`INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
+			ON CONFLICT (key) DO UPDATE SET
+				count = CASE WHEN rate_limits.window_start = excluded.window_start
+					THEN rate_limits.count + 1 ELSE 1 END,
+				window_start = excluded.window_start
+			WHERE rate_limits.window_start != excluded.window_start OR rate_limits.count < ?3
+			RETURNING count`,
+		)
+		.bind(key, windowStart, cap)
+		.first();
+	return row !== null;
+}
+
+/**
+ * Gives back one unit taken by {@link reserve} in the same window. The
+ * caller gives back only what it took, once; a unit from an earlier window
+ * is not given back (that window's count no longer applies).
+ */
+export async function release(
+	db: SqlDatabase,
+	key: string,
+	windowStart: number,
+): Promise<void> {
+	await db
+		.prepare(
+			"UPDATE rate_limits SET count = count - 1 WHERE key = ?1 AND window_start = ?2 AND count > 0",
+		)
+		.bind(key, windowStart)
+		.run();
 }
 
 /**
@@ -393,43 +523,64 @@ export interface VerifiedListing {
 	capabilities: CapabilitySummary[];
 }
 
+/** Caps a new listing must fit under, checked in the statement that inserts it. */
+export interface NewListingCaps {
+	/** Listings per registrable domain, not counting removed ones. */
+	perDomain: number;
+	/** Listings first listed in the 24 hours up to `now`. */
+	perDay: number;
+}
+
 /**
  * Inserts or refreshes a listing as `verified`, clearing its failures and
- * scheduling its next check, and records the given events, in one
- * transaction.
+ * any pending issuer and scheduling its next check, then records the
+ * events and the key set seen. Returns `false`, having stored nothing, when
+ * `caps` is given and the listing would not fit under them.
  *
- * On a refresh it notes when the keys changed and when a connection field
- * changed (the issuer, endpoints, `jwks_uri`, algorithms, modes, approval
- * methods or the name; not the description or capabilities). A listing that
- * was removed comes back as a new one: `listed_at` is reset and the change
- * times are cleared.
+ * The caps are a condition of the insert itself (`INSERT … SELECT … WHERE
+ * (count) < cap`), so concurrent submissions cannot together pass a cap:
+ * SQLite and D1 run one statement at a time. The listing, its events and
+ * its key set are saved in one batch (one transaction), and the events and
+ * key set only when the listing was.
+ *
+ * The change times compare the new document with the stored row, a removed
+ * row included: `keys_changed_at` when the thumbprints differ,
+ * `document_changed_at` when a field that tells an agent where or how to
+ * connect differs (the issuer, endpoints, `jwks_uri`, algorithms, modes,
+ * approval methods or the name; not the description or capabilities). A
+ * removed listing coming back is a new listing: `listed_at` starts again.
  */
 export async function saveVerified(
 	db: SqlDatabase,
 	listing: VerifiedListing,
 	times: { now: number; nextCheckAt: number },
 	events: ListingEvent[],
-): Promise<void> {
+	caps?: NewListingCaps,
+): Promise<boolean> {
 	const p = listing.provider;
 	const domain = registrableDomain(listing.host);
 	if (domain === null) {
 		throw new Error(`${listing.host} has no registrable domain.`);
 	}
-	const capabilitySearch = searchForm(
-		listing.capabilities.map((c) => `${c.name} ${c.description}`).join(" "),
-	);
+	const capabilityText = listing.capabilities
+		.map((c) => `${c.name} ${c.description}`)
+		.join(" ");
+	const unlimited = Number.MAX_SAFE_INTEGER;
 	const upsert = db
 		.prepare(
 			`INSERT INTO listings (
 				host, origin, domain, state, discovery_url, version, provider_name,
 				description, issuer, algorithms, modes, approval_methods, endpoints, jwks_uri,
-				jwk_thumbprints, capabilities, name_search, description_search, capability_search,
+				jwk_thumbprints, capabilities, name_search, name_phrase, description_search, capability_search,
 				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error,
-				keys_changed_at, document_changed_at
-			) VALUES (
-				?1, ?2, ?3, 'verified', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-				?16, ?17, ?18, ?19, ?19, ?19, ?20, 0, NULL, NULL, NULL, NULL
+				keys_changed_at, document_changed_at, removed_at, pending_issuer, pending_issuer_since
 			)
+			SELECT ?1, ?2, ?3, 'verified', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
+				?16, ?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+			WHERE (SELECT count(*) FROM listings
+					WHERE domain = ?3 AND host != ?1 AND state != 'removed') < ?22
+				AND (SELECT count(*) FROM listings
+					WHERE listed_at > ?20 - 86400000 AND host != ?1) < ?23
 			ON CONFLICT (host) DO UPDATE SET
 				origin = excluded.origin,
 				domain = excluded.domain,
@@ -447,6 +598,7 @@ export async function saveVerified(
 				jwk_thumbprints = excluded.jwk_thumbprints,
 				capabilities = excluded.capabilities,
 				name_search = excluded.name_search,
+				name_phrase = excluded.name_phrase,
 				description_search = excluded.description_search,
 				capability_search = excluded.capability_search,
 				listed_at = CASE WHEN listings.state = 'removed'
@@ -457,12 +609,13 @@ export async function saveVerified(
 				failures = 0,
 				failing_since = NULL,
 				last_error = NULL,
+				removed_at = NULL,
+				pending_issuer = NULL,
+				pending_issuer_since = NULL,
 				keys_changed_at = CASE
-					WHEN listings.state = 'removed' THEN NULL
 					WHEN listings.jwk_thumbprints IS NOT excluded.jwk_thumbprints THEN excluded.verified_at
 					ELSE listings.keys_changed_at END,
 				document_changed_at = CASE
-					WHEN listings.state = 'removed' THEN NULL
 					WHEN listings.issuer IS NOT excluded.issuer
 						OR listings.endpoints IS NOT excluded.endpoints
 						OR listings.jwks_uri IS NOT excluded.jwks_uri
@@ -471,7 +624,8 @@ export async function saveVerified(
 						OR listings.approval_methods IS NOT excluded.approval_methods
 						OR listings.provider_name IS NOT excluded.provider_name
 						THEN excluded.verified_at
-					ELSE listings.document_changed_at END`,
+					ELSE listings.document_changed_at END
+			RETURNING host`,
 		)
 		.bind(
 			listing.host,
@@ -489,16 +643,22 @@ export async function saveVerified(
 			p.jwks_uri ?? null,
 			JSON.stringify(listing.jwkThumbprints),
 			JSON.stringify(listing.capabilities),
-			searchForm(p.provider_name),
-			searchForm(p.description),
-			capabilitySearch,
+			wordsOf(p.provider_name).join(" "),
+			significantWords(p.provider_name).join(" "),
+			wordsOf(p.description).join(" "),
+			wordsOf(capabilityText).join(" "),
 			times.now,
 			times.nextCheckAt,
+			caps?.perDomain ?? unlimited,
+			caps?.perDay ?? unlimited,
 		);
-	await db.batch([
+	const [saved] = await db.batch([
 		upsert,
-		...eventStatements(db, listing.host, times.now, events),
+		...eventStatements(db, listing.host, times.now, events, true),
+		...keySetStatements(db, listing.host, times.now, listing.jwkThumbprints),
 	]);
+	if (!saved || saved.results.length === 0) return false;
+	return true;
 }
 
 /**
@@ -516,6 +676,8 @@ export async function saveFailure(
 		failingSince: number | null;
 		nextCheckAt: number;
 		error: string;
+		/** A different issuer seen, and since when; omitted: the pending issuer is kept as it is. */
+		pendingIssuer?: { issuer: string; since: number };
 	},
 	now: number,
 	events: ListingEvent[],
@@ -523,7 +685,11 @@ export async function saveFailure(
 	const statement = db
 		.prepare(
 			`UPDATE listings SET state = ?2, failures = ?3, failing_since = ?4, next_check_at = ?5,
-				last_error = ?6, checked_at = ?7 WHERE host = ?1`,
+				last_error = ?6, checked_at = ?7,
+				removed_at = CASE WHEN ?2 = 'removed' THEN coalesce(removed_at, ?7) ELSE NULL END,
+				pending_issuer = CASE WHEN ?8 IS NULL THEN pending_issuer ELSE ?8 END,
+				pending_issuer_since = CASE WHEN ?8 IS NULL THEN pending_issuer_since ELSE ?9 END
+			WHERE host = ?1`,
 		)
 		.bind(
 			host,
@@ -533,6 +699,8 @@ export async function saveFailure(
 			update.nextCheckAt,
 			cleanText(update.error, MAX_ERROR),
 			now,
+			update.pendingIssuer?.issuer ?? null,
+			update.pendingIssuer?.since ?? null,
 		);
 	await db.batch([statement, ...eventStatements(db, host, now, events)]);
 }
@@ -593,9 +761,13 @@ export async function hostCandidates(
  * Ranked verified listings for search words, best first, limited after
  * ranking. Candidates come from the full-text index over the listing's own
  * text (name, description, capabilities; never its host), each word as a
- * prefix, any word matching. The ranking is done in SQL: per word, its best
- * field (name 4, description 2, capabilities 1), plus 8 when all the words
- * appear together in the name; then the older listing, then the host.
+ * prefix, any word matching. The ranking is done in SQL, matching each word
+ * at the start of a word of the field (so "book" matches "booking" but not
+ * "facebook"): per word, its best field (name 4, description 2,
+ * capabilities 1), plus 8 when the query's significant words appear, in
+ * order and as whole words, among the name's (stopwords and single letters
+ * are left out of both, so "Book a flight" gets it for "book a flight" as
+ * "Book flight" does); then the older listing, then the host.
  *
  * `excludeSuffix`, when given, drops listings whose host ends with
  * `.<excludeSuffix>`: see `search` in search.ts.
@@ -607,19 +779,21 @@ export async function textCandidates(
 	excludeSuffix: string | null,
 ): Promise<ListingSummary[]> {
 	if (words.length === 0) return [];
-	// Words are letters and digits only (see `tokenize`), so quoting them
-	// is enough to keep them from being read as FTS5 syntax.
+	// Words are letters and digits only (see words.ts), so quoting them is
+	// enough to keep them from being read as FTS5 syntax.
 	const match = words.map((word) => `"${word}"*`).join(" OR ");
 	const wordParams = words.map((_, i) => `?${i + 2}`);
 	const phraseParam = `?${words.length + 2}`;
 	const limitParam = `?${words.length + 3}`;
 	const suffixParam = `?${words.length + 4}`;
+	const startsAWord = (column: string, param: string) =>
+		`instr(' ' || ${column}, ' ' || ${param}) > 0`;
 	const score = wordParams
 		.map(
 			(param) => `(CASE
-				WHEN instr(name_search, ${param}) > 0 THEN 4
-				WHEN instr(description_search, ${param}) > 0 THEN 2
-				WHEN instr(capability_search, ${param}) > 0 THEN 1
+				WHEN ${startsAWord("name_search", param)} THEN 4
+				WHEN ${startsAWord("description_search", param)} THEN 2
+				WHEN ${startsAWord("capability_search", param)} THEN 1
 				ELSE 0 END)`,
 		)
 		.join(" + ");
@@ -630,7 +804,7 @@ export async function textCandidates(
 				AND id IN (SELECT rowid FROM listings_fts WHERE listings_fts MATCH ?1)
 				AND (${suffixParam} IS NULL OR substr(host, -(length(${suffixParam}) + 1)) != '.' || ${suffixParam})
 			ORDER BY
-				(${score} + (CASE WHEN instr(name_search, ${phraseParam}) > 0 THEN 8 ELSE 0 END)) DESC,
+				(${score} + (CASE WHEN instr(' ' || name_phrase || ' ', ' ' || ${phraseParam} || ' ') > 0 THEN 8 ELSE 0 END)) DESC,
 				listed_at ASC,
 				host ASC
 			LIMIT ${limitParam}`,
@@ -676,6 +850,22 @@ export async function listEvents(
 	return results.map((row) => {
 		const detail = optionalText(row, "detail");
 		const parsed: unknown = detail === null ? null : JSON.parse(detail);
+		// `first_at` is kept as milliseconds; the API gives every time in ISO form.
+		if (
+			typeof parsed === "object" &&
+			parsed !== null &&
+			!Array.isArray(parsed)
+		) {
+			const fields: Record<string, unknown> = { ...parsed };
+			if (typeof fields.first_at === "number") {
+				fields.first_at = new Date(fields.first_at).toISOString();
+			}
+			return {
+				at: integer(row, "at"),
+				kind: text(row, "kind"),
+				detail: fields,
+			};
+		}
 		return {
 			at: integer(row, "at"),
 			kind: text(row, "kind"),

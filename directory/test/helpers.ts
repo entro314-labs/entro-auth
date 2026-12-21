@@ -211,3 +211,29 @@ export async function errorOf(response: Response) {
 	const body: { error: string; message: string } = await response.json();
 	return { status: response.status, ...body };
 }
+
+/**
+ * Adds `count` listings first listed at the start time straight to the
+ * database: pressure on the day's total without going through submissions.
+ */
+export function prefill(env: ReturnType<typeof setup>, count: number) {
+	const insert = env.db.sqlite.prepare(
+		`INSERT INTO listings (host, origin, domain, state, discovery_url, version, provider_name, description,
+			issuer, algorithms, modes, approval_methods, endpoints, jwk_thumbprints, capabilities, name_search,
+			name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
+		VALUES (?1, ?2, ?1, 'verified', ?3, '1.0-draft', 'Filler', '', ?4, '["Ed25519"]', '["delegated"]', '[]',
+			?5, '[]', '[]', 'filler', 'filler', '', '', ?6, ?6, ?6, ?7)`,
+	);
+	for (let i = 0; i < count; i++) {
+		const origin = `https://p${i}-example.com`;
+		insert.run(
+			`p${i}-example.com`,
+			origin,
+			`${origin}/.well-known/agent-configuration`,
+			`${origin}/api/auth`,
+			JSON.stringify({ register: `${origin}/api/auth/agent/register` }),
+			Date.UTC(2026, 11, 21, 12, 0, 0),
+			Date.UTC(2026, 11, 21, 12, 0, 0) + 6 * HOUR,
+		);
+	}
+}

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import type { SqlDatabase, SqlStatement, SqlValue } from "../src/store";
+import type { SqlDatabase, SqlRow, SqlStatement, SqlValue } from "../src/store";
 
 /** D1's limits that SQLite can enforce per connection. */
 export const D1_LIMITS = {
@@ -88,18 +88,23 @@ export function createTestDatabase(): SqlDatabase & { sqlite: DatabaseSync } {
 		prepare: (query) => statement(query, []),
 		batch: async (statements) => {
 			sqlite.exec("BEGIN");
+			const results: { results: SqlRow[] }[] = [];
 			try {
 				for (const each of statements) {
 					const source = sources.get(each);
 					if (!source) throw new Error("Not a statement of this database.");
-					sqlite.prepare(source.query).run(...source.values);
+					const rows = sqlite
+						.prepare(source.query)
+						.all(...source.values)
+						.map((row) => ({ ...row }));
+					results.push({ results: rows });
 				}
 				sqlite.exec("COMMIT");
 			} catch (error) {
 				sqlite.exec("ROLLBACK");
 				throw error;
 			}
-			return [];
+			return results;
 		},
 	};
 }

@@ -1,41 +1,7 @@
 import { hostMatch, queryHostname } from "./hosts";
 import type { ListingSummary, SqlDatabase } from "./store";
-import { hostCandidates, searchForm, textCandidates } from "./store";
-
-/** Words a text query keeps, and the length each is cut to. */
-const MAX_TOKENS = 8;
-const MAX_TOKEN_LENGTH = 32;
-
-/** Words that would match nearly every listing. */
-const STOPWORDS = new Set([
-	"an",
-	"and",
-	"for",
-	"from",
-	"in",
-	"me",
-	"my",
-	"of",
-	"on",
-	"or",
-	"the",
-	"to",
-	"with",
-]);
-
-/**
- * Search words: lowercased runs of letters and digits, two characters or
- * longer, without stopwords, each cut to {@link MAX_TOKEN_LENGTH} code
- * points, at most {@link MAX_TOKENS}. Letters and digits only, so no word
- * can carry SQL or FTS5 syntax.
- */
-function tokenize(intent: string): string[] {
-	const tokens = searchForm(intent)
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter((token) => token.length >= 2 && !STOPWORDS.has(token))
-		.map((token) => Array.from(token).slice(0, MAX_TOKEN_LENGTH).join(""));
-	return [...new Set(tokens)].slice(0, MAX_TOKENS);
-}
+import { hostCandidates, textCandidates } from "./store";
+import { queryWords } from "./words";
 
 /**
  * Whether an intent names a host rather than describing a task: one word
@@ -75,5 +41,5 @@ export async function search(
 	}
 	const word = queryHostname(intent.trim());
 	const excludeSuffix = word !== null && !word.includes(".") ? word : null;
-	return textCandidates(db, tokenize(intent), limit, excludeSuffix);
+	return textCandidates(db, queryWords(intent), limit, excludeSuffix);
 }

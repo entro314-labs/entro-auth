@@ -1,5 +1,6 @@
 import type { JsonObject } from "./fetch";
-import { looksLikeDomain, mixesScripts } from "./hosts";
+import { mixesScripts, readsAsAddress } from "./hosts";
+import { wordsOf } from "./words";
 
 /**
  * A provider as the directory stores and returns it: the fields of the Agent
@@ -165,6 +166,77 @@ function scopedUrl(value: unknown, host: string): string | null {
 }
 
 /**
+ * Punctuation a name may hold besides letters, marks, digits and spaces,
+ * each from real product names and none able to read as the dot of a
+ * domain name: "&" (AT&T), "-" (Coca-Cola), "'" and "’" (McDonald's), "+"
+ * (Disney+), "!" (Yahoo!), "," (lists), "(" and ")" (an environment), "/"
+ * (AC/DC). A full stop is allowed only at the end of a word, and dropped
+ * ("Acme Inc." is kept as "Acme Inc").
+ */
+const NAME_PUNCTUATION = new Set([
+	"&",
+	"-",
+	"'",
+	"\u2019",
+	"+",
+	"!",
+	",",
+	"(",
+	")",
+	"/",
+]);
+
+function codePoint(char: string): string {
+	return `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}`;
+}
+
+/**
+ * A `provider_name` as stored and shown, or why it is refused.
+ *
+ * Names are words: after NFKC, only letters, marks, digits, spaces and
+ * {@link NAME_PUNCTUATION} are allowed (a refusal names the character), and
+ * a full stop only at the end of a word, where it is dropped. So no
+ * character can stand in for the dot of a domain name, whatever it looks
+ * like. Then the name is refused when a word mixes scripts as look-alike
+ * names do ("PаyPal" with a Cyrillic "а"; see `mixesScripts`), or when its
+ * words read as an address (see `readsAsAddress`: "stripe com").
+ */
+export function checkName(raw: string): Checked<string> {
+	const fail = (message: string): Checked<string> => ({ ok: false, message });
+	const cleaned = cleanText(raw, MAX_NAME).normalize("NFKC");
+	for (const char of cleaned) {
+		if (/[\p{L}\p{M}\p{N} .]/u.test(char) || NAME_PUNCTUATION.has(char))
+			continue;
+		return fail(
+			`"provider_name" contains "${char}" (${codePoint(char)}), which a name may not contain: use letters, digits, spaces and & - ' + ! , ( ) /.`,
+		);
+	}
+	const words: string[] = [];
+	for (const word of cleaned.split(" ")) {
+		const kept = word.replace(/\.+$/, "");
+		if (kept.includes(".")) {
+			return fail(
+				`"provider_name" has "." inside the word "${word}"; a full stop may only end a word, so a name cannot read as a domain name.`,
+			);
+		}
+		if (kept !== "") words.push(kept);
+	}
+	const name = words.join(" ");
+	if (name === "") return fail('"provider_name" is empty.');
+	if (words.some((word) => mixesScripts(word))) {
+		return fail(
+			'"provider_name" mixes scripts within one word, as look-alike names do; write each word in one script.',
+		);
+	}
+	if (readsAsAddress(wordsOf(name))) {
+		return fail(
+			`"provider_name" "${name}" reads as the address of a website; give the service's name, not an address.`,
+		);
+	}
+	return { ok: true, value: name };
+}
+
+/**
  * Checks a fetched discovery document against the origin it was fetched
  * from. The `issuer` must be an https URL on exactly that origin; it may
  * carry a path, because an Entro Auth server's issuer is its `baseURL`
@@ -214,26 +286,9 @@ export function validateDocument(
 	if (typeof json.provider_name !== "string") {
 		return fail('"provider_name" must be a string.');
 	}
-	const providerName = cleanText(json.provider_name, MAX_NAME);
-	if (providerName === "") return fail('"provider_name" is empty.');
-	// A name that reads as an address lets a listing pass for another
-	// service wherever names and URLs meet (a search box, an agent's
-	// `provider` argument). Names are words; the host speaks for itself.
-	const words = providerName.split(/\s+/);
-	if (
-		providerName.normalize("NFKC").includes("://") ||
-		words.some((word) => looksLikeDomain(word))
-	) {
-		return fail(
-			'"provider_name" must be a name, not a URL or a domain name such as "example.com".',
-		);
-	}
-	// "PаyPal" with a Cyrillic "а" reads as PayPal and is not.
-	if (words.some((word) => mixesScripts(word))) {
-		return fail(
-			'"provider_name" mixes scripts within one word, as look-alike names do; write each word in one script.',
-		);
-	}
+	const checkedName = checkName(json.provider_name);
+	if (!checkedName.ok) return checkedName;
+	const providerName = checkedName.value;
 
 	const rawDescription = json.description;
 	if (rawDescription !== undefined && typeof rawDescription !== "string") {

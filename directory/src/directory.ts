@@ -15,9 +15,12 @@ import {
 	countListedSince,
 	getListing,
 	listEvents,
+	listKeySets,
 	pruneRateLimits,
 	readHits,
 	recentVerified,
+	release,
+	reserve,
 	saveFailure,
 	saveVerified,
 } from "./store";
@@ -106,11 +109,24 @@ export const NEW_LISTINGS_PER_CLIENT = 10;
  */
 export const NEW_LISTINGS_PER_BLOCK = 20;
 /**
- * New listings per day from one network (autonomous system). Ten networks'
- * worth reach the daily total, so one actor cannot use it up and stop new
- * listings for everyone; the total is the last resort.
+ * New listings per day from one network (autonomous system), applied only
+ * once the day's total is under pressure (see
+ * {@link NETWORK_CAP_FROM_DAILY_TOTAL}). Ten networks' worth reach the
+ * daily total, so one actor cannot use it up and stop new listings for
+ * everyone.
  */
 export const NEW_LISTINGS_PER_NETWORK = 50;
+/**
+ * The day's total (half of {@link NEW_LISTINGS_PER_DAY}) from which the
+ * per-network cap applies. Below it the total is far from being used up,
+ * and a cap would only stop everyone on a large cloud or carrier because one
+ * customer there listed 50; above it, what is left is shared out.
+ */
+export const NETWORK_CAP_FROM_DAILY_TOTAL = 250;
+/** How long a removed listing still guards its host: a re-listing must name the same issuer. */
+export const REMOVED_GUARD_MS = 90 * DAY;
+/** How long an origin must serve a different issuer before its listing moves to it. */
+export const ISSUER_CHANGE_MS = 7 * DAY;
 /**
  * New listings per day across the directory. Reaching it raises an alarm
  * in the Worker's log and refuses further new listings until the day's
@@ -156,10 +172,11 @@ const CORS = { "access-control-allow-origin": "*" };
 const NO_STORE = { "cache-control": "no-store" };
 /**
  * Reads are public and the same for everyone (CORS is `*`, no cookies), so
- * the edge may keep them for a minute; errors and rate-limit answers are
- * `no-store` and never cached.
+ * the edge keeps them for a minute; browsers do not keep them. A change or
+ * a removal therefore reaches readers within 60 seconds. Errors and
+ * rate-limit answers are `no-store` and never cached.
  */
-const PUBLIC_CACHE = { "cache-control": "public, max-age=60, s-maxage=60" };
+const PUBLIC_CACHE = { "cache-control": "public, s-maxage=60" };
 
 function json(
 	body: unknown,
@@ -214,6 +231,9 @@ function preflight(): Response {
  */
 export function clientBucket(address: string | null): string {
 	if (!address) return "unknown";
+	// An IPv4 address carried in IPv6 (::ffff:a.b.c.d) is that IPv4 address.
+	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+	if (mapped?.[1]) return mapped[1];
 	if (!address.includes(":")) return address;
 	const [head = "", tail] = address.toLowerCase().split("::");
 	const headGroups = head === "" ? [] : head.split(":");
@@ -244,20 +264,19 @@ function changeEvents(
 	previous: Listing | null,
 	next: VerifiedListing,
 ): ListingEvent[] {
-	if (!previous) {
-		return [
-			{
-				kind: "listed",
-				detail: {
-					issuer: next.provider.issuer,
-					discovery_url: next.discoveryUrl,
-					jwk_thumbprints: next.jwkThumbprints,
-				},
-			},
-		];
-	}
+	const listed: ListingEvent = {
+		kind: "listed",
+		detail: {
+			issuer: next.provider.issuer,
+			discovery_url: next.discoveryUrl,
+			jwk_thumbprints: next.jwkThumbprints,
+		},
+	};
+	if (!previous) return [listed];
 	const events: ListingEvent[] = [];
-	if (previous.state !== "verified") {
+	// A removed listing comes back as a new one, compared with what it was.
+	if (previous.state === "removed") events.push(listed);
+	else if (previous.state !== "verified") {
 		events.push({ kind: "restored", detail: { from: previous.state } });
 	}
 	const before: Record<string, unknown> = {
@@ -333,6 +352,21 @@ export function addressBlock(client: string): string {
 	return octets.length === 4 ? `${octets.slice(0, 3).join(".")}.0/24` : client;
 }
 
+/**
+ * The network to count a request against when Cloudflare gives no
+ * autonomous system: the IPv4 /16 or IPv6 /32 around the client, about the
+ * size a network operator holds, so a missing ASN never skips the cap.
+ */
+export function addressNetwork(client: string): string {
+	if (client.endsWith("::/64")) {
+		return `${client.split(":").slice(0, 2).join(":")}::/32`;
+	}
+	const octets = client.split(".");
+	return octets.length === 4
+		? `${octets.slice(0, 2).join(".")}.0.0/16`
+		: client;
+}
+
 function windowStart(now: number, size: number): number {
 	return now - (now % size);
 }
@@ -360,6 +394,7 @@ export function createDirectory(options: DirectoryOptions) {
 
 	async function listingDetail(listing: Listing) {
 		const history = await listEvents(db, listing.host, HISTORY_ENTRIES);
+		const keySets = await listKeySets(db, listing.host);
 		return {
 			host: listing.host,
 			url: listing.origin,
@@ -376,6 +411,11 @@ export function createDirectory(options: DirectoryOptions) {
 			provider: providerResult(listing),
 			capabilities: listing.capabilities,
 			jwk_thumbprints: listing.jwkThumbprints,
+			key_sets: keySets.map((set) => ({
+				thumbprints: set.thumbprints,
+				first_seen: iso(set.firstSeen),
+				last_seen: iso(set.lastSeen),
+			})),
 			history: history.map((event) => ({
 				at: iso(event.at),
 				kind: event.kind,
@@ -485,71 +525,96 @@ export function createDirectory(options: DirectoryOptions) {
 		return count <= SUBMISSIONS_PER_CLIENT;
 	}
 
-	/** The daily new-listing counters a submission from this client counts against. */
-	function newListingKeys(client: string, network: string | null) {
-		return [
-			{
-				key: `new:client:${client}`,
-				limit: NEW_LISTINGS_PER_CLIENT,
-				what: "one address",
-			},
-			{
-				key: `new:block:${addressBlock(client)}`,
-				limit: NEW_LISTINGS_PER_BLOCK,
-				what: "one address block (an IPv4 /24 or IPv6 /48)",
-			},
-			...(network === null
-				? []
-				: [
-						{
-							key: `new:network:${network}`,
-							limit: NEW_LISTINGS_PER_NETWORK,
-							what: "one network",
-						},
-					]),
-		];
+	/** Units of allowance a submission took, to give back if it lists nothing. */
+	type Reservation = { key: string; windowStart: number }[];
+
+	/** Gives back what a submission took, once. */
+	async function releaseAll(reserved: Reservation): Promise<void> {
+		const taken = reserved.splice(0);
+		for (const unit of taken) await release(db, unit.key, unit.windowStart);
 	}
 
-	/** Why a new listing (or a removed one coming back) may not be created now, or `null`. */
-	async function refuseNewListing(
+	/**
+	 * Takes, before the verification starts, one new listing from each daily
+	 * allowance the submission counts against: the address, its block (an
+	 * IPv4 /24 or IPv6 /48) and its network (the autonomous system, or the
+	 * IPv4 /16 or IPv6 /32 when there is none). Each is taken with
+	 * {@link reserve}, so concurrent submissions cannot together pass a cap;
+	 * the network's count is kept always but capped only once the day's
+	 * total is under pressure. The per-domain and daily totals are checked
+	 * here for an early answer and again, atomically, when the listing is
+	 * inserted. Returns the refusal, or what was taken.
+	 */
+	async function reserveNewListing(
 		host: string,
 		client: string,
 		network: string | null,
 		now: number,
-	): Promise<Response | null> {
+	): Promise<{ refusal: Response } | { reserved: Reservation }> {
 		const domain = registrableDomain(host);
 		if (domain === null) throw new Error(`${host} has no registrable domain.`);
 		if (
 			(await countDomainListings(db, domain, host)) >= MAX_LISTINGS_PER_DOMAIN
 		) {
-			return failure(
-				409,
-				"domain_limit",
-				`${domain} already has ${MAX_LISTINGS_PER_DOMAIN} listings; a domain can have at most ${MAX_LISTINGS_PER_DOMAIN}.`,
-			);
-		}
-		const dayStart = windowStart(now, DAY);
-		for (const counter of newListingKeys(client, network)) {
-			if ((await readHits(db, counter.key, dayStart)) >= counter.limit) {
-				return rateLimited(
-					`At most ${counter.limit} new listings a day from ${counter.what}; refreshing existing listings is not limited by this.`,
-					(dayStart + DAY - now) / 1000,
-				);
-			}
+			return { refusal: domainLimit(domain) };
 		}
 		const listedToday = await countListedSince(db, now - DAY);
 		if (listedToday >= NEW_LISTINGS_PER_DAY) {
-			alarm(
-				`directory growth alarm: ${listedToday} listings created in the last 24 hours (limit ${NEW_LISTINGS_PER_DAY}); new listings are refused until the count falls`,
-			);
-			return failure(
-				503,
-				"not_accepting",
-				"The directory is not accepting new listings right now; try again later.",
-				{ "retry-after": "3600" },
-			);
+			return { refusal: notAccepting(listedToday) };
 		}
-		return null;
+		const underPressure = listedToday >= NETWORK_CAP_FROM_DAILY_TOTAL;
+		const dayStart = windowStart(now, DAY);
+		const buckets = [
+			{
+				key: `new:client:${client}`,
+				cap: NEW_LISTINGS_PER_CLIENT,
+				what: "one address",
+			},
+			{
+				key: `new:block:${addressBlock(client)}`,
+				cap: NEW_LISTINGS_PER_BLOCK,
+				what: "one address block (an IPv4 /24 or IPv6 /48)",
+			},
+			{
+				key: `new:network:${network ?? addressNetwork(client)}`,
+				cap: underPressure ? NEW_LISTINGS_PER_NETWORK : Number.MAX_SAFE_INTEGER,
+				what: "one network while many new listings are coming in",
+			},
+		];
+		const reserved: Reservation = [];
+		for (const bucket of buckets) {
+			if (!(await reserve(db, bucket.key, dayStart, bucket.cap))) {
+				await releaseAll(reserved);
+				return {
+					refusal: rateLimited(
+						`At most ${bucket.cap} new listings a day from ${bucket.what}; refreshing existing listings is not limited by this.`,
+						(dayStart + DAY - now) / 1000,
+					),
+				};
+			}
+			reserved.push({ key: bucket.key, windowStart: dayStart });
+		}
+		return { reserved };
+	}
+
+	function domainLimit(domain: string): Response {
+		return failure(
+			409,
+			"domain_limit",
+			`${domain} already has ${MAX_LISTINGS_PER_DOMAIN} listings; a domain can have at most ${MAX_LISTINGS_PER_DOMAIN}.`,
+		);
+	}
+
+	function notAccepting(listedToday: number): Response {
+		alarm(
+			`directory growth alarm: ${listedToday} listings created in the last 24 hours (limit ${NEW_LISTINGS_PER_DAY}); new listings are refused until the count falls`,
+		);
+		return failure(
+			503,
+			"not_accepting",
+			"The directory is not accepting new listings right now; try again later.",
+			{ "retry-after": "3600" },
+		);
 	}
 
 	/**
@@ -557,7 +622,12 @@ export function createDirectory(options: DirectoryOptions) {
 	 * after {@link REMOVE_AFTER_FAILING_MS} of failures, the next check after
 	 * {@link retryDelay}.
 	 */
-	async function recordFailure(listing: Listing, error: string, now: number) {
+	async function recordFailure(
+		listing: Listing,
+		error: string,
+		now: number,
+		pendingIssuer?: { issuer: string; since: number },
+	) {
 		const failures = listing.failures + 1;
 		const failingSince = listing.failingSince ?? now;
 		const state =
@@ -571,14 +641,42 @@ export function createDirectory(options: DirectoryOptions) {
 				failingSince,
 				nextCheckAt: now + retryDelay(failures),
 				error,
+				pendingIssuer,
 			},
 			now,
 			state === listing.state ? [] : [{ kind: state, detail: { error } }],
 		);
 	}
 
-	function issuerChanged(listing: Listing, issuer: string): string {
-		return `The issuer changed from ${listing.provider.issuer} to ${issuer}. The listing stays out of search; to move it to the new issuer, serve the document once with X-Robots-Tag: noindex (which removes the listing), then submit the origin again.`;
+	/**
+	 * A verified document that names a different issuer than the listing.
+	 * The listing goes `stale` and the new issuer is noted; once the origin
+	 * has served that same issuer for {@link ISSUER_CHANGE_MS}, the listing
+	 * moves to it (with `document_changed_at` set). Returns `true` when it
+	 * moved, otherwise the message the failure was recorded with.
+	 */
+	async function issuerChange(
+		listing: Listing,
+		next: VerifiedListing,
+		now: number,
+	): Promise<true | string> {
+		const issuer = next.provider.issuer;
+		const since =
+			listing.pendingIssuer === issuer && listing.pendingIssuerSince !== null
+				? listing.pendingIssuerSince
+				: now;
+		if (now - since >= ISSUER_CHANGE_MS) {
+			await saveVerified(
+				db,
+				next,
+				{ now, nextCheckAt: now + REFRESH_INTERVAL_MS },
+				changeEvents(listing, next),
+			);
+			return true;
+		}
+		const message = `The document names the issuer ${issuer}, not ${listing.provider.issuer} as listed. The listing stays out of search while the directory keeps checking; once the origin has served the new issuer for 7 days, the listing moves to it.`;
+		await recordFailure(listing, message, now, { issuer, since });
+		return message;
 	}
 
 	async function handleSubmission(request: Request): Promise<Response> {
@@ -659,13 +757,16 @@ export function createDirectory(options: DirectoryOptions) {
 		}
 		// A removed listing comes back under the rules for a new one.
 		const existing = stored?.state === "removed" ? null : stored;
+		let reserved: Reservation = [];
 		if (!existing) {
-			const refusedNew = await refuseNewListing(host, client, network, now);
-			if (refusedNew) return refusedNew;
+			const reservation = await reserveNewListing(host, client, network, now);
+			if ("refusal" in reservation) return reservation.refusal;
+			reserved = reservation.reserved;
 		}
 
 		const result = await verifyOrigin(url.origin, fetchOptions);
 		const finished = options.now();
+		if (result.kind !== "verified") await releaseAll(reserved);
 		switch (result.kind) {
 			case "failed":
 				// A failed submission leaves an existing listing as it is; only the
@@ -700,34 +801,68 @@ export function createDirectory(options: DirectoryOptions) {
 					`${result.discoveryUrl} is served with X-Robots-Tag: noindex, so the origin is not listed.`,
 				);
 			case "verified": {
+				const issuer = result.listing.provider.issuer;
 				// The same rule as a scheduled check: a new issuer is not accepted
 				// on anyone's say-so.
-				if (
-					existing &&
-					result.listing.provider.issuer !== existing.provider.issuer
-				) {
-					const message = issuerChanged(
+				if (existing && issuer !== existing.provider.issuer) {
+					const outcome = await issuerChange(
 						existing,
-						result.listing.provider.issuer,
+						result.listing,
+						finished,
 					);
-					await countHit(db, failKey, hourStart);
-					await recordFailure(existing, message, finished);
-					return failure(422, "issuer_changed", message);
-				}
-				if (!existing) {
-					for (const counter of newListingKeys(client, network)) {
-						await countHit(db, counter.key, windowStart(now, DAY));
+					if (outcome !== true) {
+						await countHit(db, failKey, hourStart);
+						return failure(422, "issuer_changed", outcome);
 					}
+					const saved = await getListing(db, host);
+					if (!saved) throw new Error(`The listing on ${host} was not saved.`);
+					return json(await listingDetail(saved), 200, NO_STORE);
 				}
-				await saveVerified(
+				// A removed listing keeps guarding its host for a while.
+				if (
+					stored?.state === "removed" &&
+					issuer !== stored.provider.issuer &&
+					stored.removedAt !== null &&
+					finished - stored.removedAt < REMOVED_GUARD_MS
+				) {
+					await releaseAll(reserved);
+					await countHit(db, failKey, hourStart);
+					const until = new Date(stored.removedAt + REMOVED_GUARD_MS)
+						.toISOString()
+						.slice(0, 10);
+					return failure(
+						422,
+						"issuer_changed",
+						`${host} was listed with the issuer ${stored.provider.issuer}; this document names ${issuer}. A listing for this host with a different issuer can be made from ${until}, 90 days after the last one was removed.`,
+					);
+				}
+				const saved = await saveVerified(
 					db,
 					result.listing,
 					{ now: finished, nextCheckAt: finished + REFRESH_INTERVAL_MS },
-					changeEvents(existing, result.listing),
+					changeEvents(stored, result.listing),
+					existing
+						? undefined
+						: {
+								perDomain: MAX_LISTINGS_PER_DOMAIN,
+								perDay: NEW_LISTINGS_PER_DAY,
+							},
 				);
-				const saved = await getListing(db, host);
-				if (!saved) throw new Error(`The listing on ${host} was not saved.`);
-				return json(await listingDetail(saved), existing ? 200 : 201, NO_STORE);
+				if (!saved) {
+					await releaseAll(reserved);
+					const domain = registrableDomain(host) ?? host;
+					return (await countDomainListings(db, domain, host)) >=
+						MAX_LISTINGS_PER_DOMAIN
+						? domainLimit(domain)
+						: notAccepting(await countListedSince(db, finished - DAY));
+				}
+				const listing = await getListing(db, host);
+				if (!listing) throw new Error(`The listing on ${host} was not saved.`);
+				return json(
+					await listingDetail(listing),
+					existing ? 200 : 201,
+					NO_STORE,
+				);
 			}
 		}
 	}
@@ -802,11 +937,7 @@ export function createDirectory(options: DirectoryOptions) {
 				);
 				return;
 			}
-			await recordFailure(
-				listing,
-				issuerChanged(listing, result.listing.provider.issuer),
-				now,
-			);
+			await issuerChange(listing, result.listing, now);
 			return;
 		}
 		if (result.kind === "opted_out") {

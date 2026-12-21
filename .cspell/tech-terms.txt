@@ -143,3 +143,5 @@ healthz
 nfkc
 bopomofo
 hsts
+thaana
+gurmukhi

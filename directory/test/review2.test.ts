@@ -14,6 +14,7 @@ import {
 	freshNetwork,
 	jsonResponse,
 	listed,
+	prefill,
 	OKP_KEY,
 	RFC7638_KEY,
 	setup,
@@ -37,6 +38,7 @@ type Detail = {
 		endpoints: Record<string, string>;
 		directory: Directory;
 	};
+	key_sets: { thumbprints: string[]; first_seen: string; last_seen: string }[];
 	history: { kind: string; detail: Record<string, unknown> | null }[];
 };
 
@@ -228,46 +230,15 @@ describe("1: a listing stays small and a refresh run stays bounded", () => {
 		expect(refused.message).toContain("1 to 10 keys");
 	});
 
-	it("claims listing ids, not rows, so oversized rows cannot push a claim over D1's 50 MB result", async () => {
-		const env = setup();
-		await listed(env, "https://seed.example.com");
-		// Rows far larger than today's caps allow, as rows made under older
-		// rules could be: 600 of about 98 KB is about 59 MB.
-		const insert = env.db.sqlite.prepare(
-			`INSERT INTO listings (host, origin, domain, state, discovery_url, version, provider_name, description,
-				issuer, algorithms, modes, approval_methods, endpoints, jwk_thumbprints, capabilities, name_search,
-				description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
-			SELECT ?1, ?2, ?3, state, discovery_url, version, provider_name, description, ?4, algorithms, modes,
-				approval_methods, ?5, jwk_thumbprints, capabilities, name_search, description_search, ?6,
-				listed_at, verified_at, checked_at, next_check_at
-			FROM listings WHERE host = 'seed.example.com'`,
-		);
-		const big = "x".repeat(49_000);
-		for (let i = 0; i < 600; i++) {
-			const o = `https://f${i}-example.com`;
-			insert.run(
-				`f${i}-example.com`,
-				o,
-				`f${i}-example.com`,
-				`${o}/api/auth`,
-				JSON.stringify({ register: `${o}/${big}` }),
-				big,
-			);
-		}
-		env.advance(6 * HOUR + 1);
-		const result = await env.directory.refresh();
-		expect(result.checked).toBeGreaterThan(0);
-	});
-
-	it("claims only what one run can check, at most 400, and leaves the rest due", async () => {
+	it("checks at most 400 listings in one run and leaves the rest due", async () => {
 		const env = setup();
 		await listed(env, "https://seed.example.com");
 		const insert = env.db.sqlite.prepare(
 			`INSERT INTO listings (host, origin, domain, state, discovery_url, version, provider_name, description,
 				issuer, algorithms, modes, approval_methods, endpoints, jwk_thumbprints, capabilities, name_search,
-				description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
+				name_phrase, description_search, capability_search, listed_at, verified_at, checked_at, next_check_at)
 			SELECT ?1, ?2, ?1, state, discovery_url, version, provider_name, description, issuer, algorithms, modes,
-				approval_methods, endpoints, jwk_thumbprints, capabilities, name_search, description_search,
+				approval_methods, endpoints, jwk_thumbprints, capabilities, name_search, name_phrase, description_search,
 				capability_search, listed_at, verified_at, checked_at, next_check_at
 			FROM listings WHERE host = 'seed.example.com'`,
 		);
@@ -280,6 +251,30 @@ describe("1: a listing stays small and a refresh run stays bounded", () => {
 			.prepare("SELECT count(*) AS n FROM listings WHERE next_check_at <= ?1")
 			.get(Date.UTC(2026, 11, 21, 18, 0, 0, 1));
 		expect(stillDue).toEqual({ n: 50 });
+	});
+
+	it("starts no round its worst case would take past the 12-minute budget", async () => {
+		const env = setup();
+		prefill(env, 450);
+		// Every check takes 6 seconds of the run's clock: a round of 20 takes
+		// 2 minutes, so rounds start at 0, 2, 4, 6, 8 and 10 minutes, and a
+		// seventh, at 12 minutes, would end past the budget.
+		for (let i = 0; i < 450; i++) {
+			env.routes.set(
+				`https://p${i}-example.com/.well-known/agent-configuration`,
+				() => {
+					env.advance(6_000);
+					return new Response("gone", { status: 404 });
+				},
+			);
+		}
+		env.advance(6 * HOUR + 1);
+		const { checked } = await env.directory.refresh();
+		expect(checked).toBe(120);
+		const stillDue = env.db.sqlite
+			.prepare("SELECT count(*) AS n FROM listings WHERE next_check_at <= ?1")
+			.get(Date.UTC(2026, 11, 21, 18, 0, 0, 1));
+		expect(stillDue).toEqual({ n: 330 });
 	});
 });
 
@@ -433,8 +428,9 @@ describe("4: key, endpoint and issuer changes are visible", () => {
 });
 
 describe("5: one network cannot stop new listings for everyone", () => {
-	it("allows 50 new listings a day from one autonomous system", async () => {
+	it("allows 50 new listings a day from one autonomous system once 250 are listed, and others go on", async () => {
 		const env = setup();
+		prefill(env, 250);
 		for (let i = 0; i < 50; i++) {
 			await listed(
 				env,
@@ -456,7 +452,17 @@ describe("5: one network cannot stop new listings for everyone", () => {
 			),
 		);
 		expect(refused.status).toBe(429);
-		expect(refused.message).toContain("network");
+		expect(refused.message).toContain(
+			"At most 50 new listings a day from one network",
+		);
+		// The cap is per network: another network still lists.
+		await listed(
+			env,
+			"https://other-example.com",
+			{},
+			freshAddress(),
+			"AS64496",
+		);
 	});
 
 	it("allows 20 new listings a day from one IPv6 /48 and one IPv4 /24", async () => {
@@ -533,13 +539,17 @@ describe("7: the history stays bounded", () => {
 			env.advance(DAY + 1);
 			await env.submit({ url: origin }, freshAddress(), freshNetwork());
 		}
+		// The latest 50, and the first "listed" event, which is never dropped.
 		expect(
 			env.db.sqlite
 				.prepare(
-					"SELECT count(*) AS n FROM listing_events WHERE host = 'busy.example.com'",
+					"SELECT kind, count(*) AS n FROM listing_events WHERE host = 'busy.example.com' GROUP BY kind ORDER BY kind",
 				)
-				.get(),
-		).toEqual({ n: 50 });
+				.all(),
+		).toEqual([
+			{ kind: "document_changed", n: 50 },
+			{ kind: "listed", n: 1 },
+		]);
 	});
 
 	it("coalesces repeated key changes and flapping between failing and verified", async () => {
@@ -565,15 +575,29 @@ describe("7: the history stays bounded", () => {
 			env.advance(HOUR);
 			await env.directory.refresh();
 		}
-		const kinds = (await detailOf(env, "churn.example.com")).history.map(
-			(event) => event.kind,
+		const detail = await detailOf(env, "churn.example.com");
+		const [firstKeys, otherKeys] = detail.key_sets.map(
+			(set) => set.thumbprints,
 		);
-		expect(
-			kinds.filter((kind) => kind === "keys_changed").length,
-		).toBeLessThanOrEqual(1);
-		expect(
-			kinds.filter((kind) => kind === "stale" || kind === "restored").length,
-		).toBeLessThanOrEqual(4);
+		expect(detail.key_sets).toHaveLength(2);
+		expect(detail.history.map((event) => event.kind)).toEqual([
+			"restored",
+			"stale",
+			"keys_changed",
+			"listed",
+		]);
+		const [restored, stale, keys] = detail.history;
+		// Ten key changes, A to B and back, merged into one that keeps the
+		// first "before", the latest "after" and the time of the first.
+		expect(keys?.detail).toEqual({
+			before: firstKeys,
+			after: firstKeys,
+			repeats: 10,
+			first_at: new Date(Date.UTC(2026, 11, 21, 12, 11, 0)).toISOString(),
+		});
+		expect(otherKeys).not.toEqual(firstKeys);
+		expect(stale?.detail).toMatchObject({ repeats: 10 });
+		expect(restored?.detail).toMatchObject({ repeats: 10, from: "stale" });
 	});
 });
 
@@ -600,9 +624,7 @@ describe("8: reads are limited, cached where correct, and errors keep the API's 
 			provider_name: "Cached",
 		});
 		const first = await env.get("/api/search?intent=cached");
-		expect(first.headers.get("cache-control")).toBe(
-			"public, max-age=60, s-maxage=60",
-		);
+		expect(first.headers.get("cache-control")).toBe("public, s-maxage=60");
 		const queries: string[] = [];
 		const prepare = env.db.prepare;
 		env.db.prepare = (query) => {

@@ -110,40 +110,38 @@ export function refuseHost(hostname: string): string | null {
 }
 
 /**
- * Characters that read as a full stop in a name: the ideographic, fullwidth
- * and halfwidth ideographic full stops, the one dot leader and the small
- * full stop. NFKC folds some of them to "." and not others.
+ * Last words that make a name read as an address when another word comes
+ * before them: the generic top-level domains people know from addresses
+ * and that are not ordinary words in product names. Words such as "ai",
+ * "app", "store" or "studio" are top-level domains too, but "Mistral AI",
+ * "Cash App" and "Apple Store" are names, so they are not on the list.
  */
-const DOT_LOOKALIKES = /[\u3002\uFF0E\uFF61\u2024\uFE52]/g;
+const ADDRESS_WORDS = new Set([
+	"com",
+	"net",
+	"org",
+	"edu",
+	"gov",
+	"mil",
+	"int",
+	"info",
+	"biz",
+]);
 
 /**
- * Whether a word reads as a domain name: a label, a dot, and a known public
- * suffix (`stripe.com`, `example.co.uk`, `x.pages.dev`), with any scheme or
- * `www.` in front ignored. The word is read in its NFKC form with every
- * look-alike full stop taken as a dot, so `stripe．com` and `stripe。com`
- * count.
+ * Whether a name's words (lowercased, letters and digits) read as an
+ * address: one of {@link ADDRESS_WORDS} last ("stripe com"), or two last
+ * words that together are a two-label public suffix such as "co uk" or
+ * "com au" ("Acme Co UK"), with at least one word before them.
  */
-export function looksLikeDomain(word: string): boolean {
-	const candidate = word
-		.normalize("NFKC")
-		.replace(DOT_LOOKALIKES, ".")
-		.toLowerCase()
-		.replace(/^[a-z][a-z0-9+.-]*:\/*/, "")
-		.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-	if (!candidate.includes(".")) return false;
-	let hostname: string;
-	try {
-		hostname = new URL(`https://${candidate}`).hostname;
-	} catch {
-		return false;
-	}
-	const parsed = parse(hostname, PSL);
-	return (
-		!parsed.isIp &&
-		(parsed.isIcann === true || parsed.isPrivate === true) &&
-		parsed.publicSuffix !== null &&
-		hostname !== parsed.publicSuffix
-	);
+export function readsAsAddress(words: string[]): boolean {
+	const last = words.at(-1);
+	if (last === undefined || words.length < 2) return false;
+	if (ADDRESS_WORDS.has(last)) return true;
+	if (words.length < 3) return false;
+	const tail = `${words.at(-2)}.${last}`;
+	const parsed = parse(tail);
+	return parsed.isIcann === true && parsed.publicSuffix === tail;
 }
 
 /**
@@ -164,50 +162,76 @@ export function queryHostname(input: string): string | null {
 	}
 }
 
+/** Scripts a letter or mark is told apart by; anything else counts as one "Other" script. */
+const SCRIPTS = [
+	"Latin",
+	"Greek",
+	"Cyrillic",
+	"Armenian",
+	"Georgian",
+	"Hebrew",
+	"Arabic",
+	"Syriac",
+	"Thaana",
+	"Devanagari",
+	"Bengali",
+	"Gurmukhi",
+	"Gujarati",
+	"Oriya",
+	"Tamil",
+	"Telugu",
+	"Kannada",
+	"Malayalam",
+	"Sinhala",
+	"Thai",
+	"Lao",
+	"Tibetan",
+	"Myanmar",
+	"Khmer",
+	"Mongolian",
+	"Ethiopic",
+	"Cherokee",
+	"Canadian_Aboriginal",
+	"Han",
+	"Hiragana",
+	"Katakana",
+	"Hangul",
+	"Bopomofo",
+].map((name) => [name, new RegExp(`\\p{Script=${name}}`, "u")] as const);
+
 /**
- * Scripts that may share one word of a name, as groups: Han with the
- * Japanese kana and with Hangul (Japanese and Korean words mix them);
- * every other script stands alone. A letter in none of these is its own
- * group, so it does not mix with them either.
+ * The combinations of scripts UTS #39 allows in one identifier at its
+ * "Highly Restrictive" level, besides a single script: Latin with Han and
+ * the Japanese kana, Latin with Han and Bopomofo, Latin with Han and
+ * Hangul (unicode.org/reports/tr39/#Restriction_Level_Detection).
  */
-const SCRIPT_GROUPS: [string, RegExp][] = [
-	["Latin", /\p{Script=Latin}/u],
-	["Greek", /\p{Script=Greek}/u],
-	["Cyrillic", /\p{Script=Cyrillic}/u],
-	["Armenian", /\p{Script=Armenian}/u],
-	["Georgian", /\p{Script=Georgian}/u],
-	["Hebrew", /\p{Script=Hebrew}/u],
-	["Arabic", /\p{Script=Arabic}/u],
-	[
-		"CJK",
-		/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}]/u,
-	],
-	["Thai", /\p{Script=Thai}/u],
-	["Devanagari", /\p{Script=Devanagari}/u],
+const ALLOWED_MIXES = [
+	new Set(["Latin", "Han", "Hiragana", "Katakana"]),
+	new Set(["Latin", "Han", "Bopomofo"]),
+	new Set(["Latin", "Han", "Hangul"]),
 ];
 
 /**
- * Whether one word mixes letters of different scripts, such as a Cyrillic
- * "а" inside "PayPal": the usual way to make a look-alike name. Words of one
- * script each may follow one another (a Cyrillic word, then a Latin one).
+ * Whether one word of a name mixes scripts in a way UTS #39 "Highly
+ * Restrictive" does not allow, such as a Cyrillic "а" inside "PayPal" or a
+ * Greek "ρ" in "Stripe": the usual way to make a look-alike name. Letters
+ * and marks count; characters shared by scripts (digits, the Japanese
+ * long-vowel mark "ー") do not. "PayPay銀行", "LINEヤフー" and "KB국민은행" are
+ * allowed; words in different scripts may follow one another.
  */
 export function mixesScripts(word: string): boolean {
-	const groups = new Set<string>();
+	const scripts = new Set<string>();
 	for (const char of word.normalize("NFKC")) {
-		// Marks shared by scripts (the Japanese long-vowel mark "ー", say) belong to none.
-		if (
-			!/\p{L}/u.test(char) ||
-			/[\p{Script=Common}\p{Script=Inherited}]/u.test(char)
-		) {
-			continue;
-		}
-		groups.add(
-			SCRIPT_GROUPS.find(([, pattern]) => pattern.test(char))?.[0] ??
-				`other:${char}`,
+		if (!/[\p{L}\p{M}]/u.test(char)) continue;
+		if (/[\p{Script=Common}\p{Script=Inherited}]/u.test(char)) continue;
+		scripts.add(
+			SCRIPTS.find(([, pattern]) => pattern.test(char))?.[0] ?? "Other",
 		);
-		if (groups.size > 1) return true;
 	}
-	return false;
+	if (scripts.size <= 1) return false;
+	return !ALLOWED_MIXES.some((allowed) =>
+		[...scripts].every((script) => allowed.has(script)),
+	);
 }
 
 /**
