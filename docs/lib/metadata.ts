@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteOrigin } from "./i18n";
 
 export function createMetadata(override: Metadata): Metadata {
 	return {
@@ -26,14 +27,12 @@ export function createMetadata(override: Metadata): Metadata {
 	};
 }
 
-export const baseUrl =
-	process.env.NODE_ENV === "development" ||
-	(!process.env.VERCEL_PROJECT_PRODUCTION_URL && !process.env.VERCEL_URL)
-		? new URL("http://localhost:3000")
-		: new URL(
-				// On preview deployments, resolve metadata (og:image, etc.) against the
-				// deployment's own URL so link previews work before assets hit production.
-				process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
-					? `https://${process.env.VERCEL_URL}`
-					: `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL}`,
-			);
+export const baseUrl = new URL(
+	process.env.NODE_ENV === "development"
+		? "http://localhost:3000"
+		: // On preview deployments, resolve metadata (og:image, etc.) against the
+			// deployment's own URL so link previews work before assets hit production.
+			process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+			? `https://${process.env.VERCEL_URL}`
+			: siteOrigin,
+);
