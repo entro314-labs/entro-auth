@@ -1,340 +1,86 @@
 ---
 icon: infrastructurePluginsAuditLogs
 title: Audit Logs
-description: Track and query authentication events across your application with automatic audit logging.
+description: The events the dash() plugin records, and how to read them back with getAuditLogs.
 ---
 
 <Callout type="warn">
-  Entro Auth Infrastructure is in development and not available yet. `@entro-auth/infra` is not published, and no account or API key can be created. This page describes the planned service and may change.
+  Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
-Entro Auth Infrastructure automatically collects audit logs for authentication events in your application. Once you've added the `dash()` plugin, events are tracked without any additional configuration.
+With [`dash()`](/docs/infrastructure/plugins/dashboard) in your plugins, these events are recorded without other setup.
 
-## How Audit Logs Are Collected
+## Events
 
-The `dash()` plugin hooks into your Entro Auth instance and automatically records events as they happen. No manual instrumentation is needed — sign-ups, sign-ins, password changes, and more are all captured.
+| Type                            | When                                                                                                                      | User                            | `metadata`                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
+| `user.signed_up`                | A user is created                                                                                                         | The new user                    | `method` when known                                                            |
+| `user.signed_in`                | A sign-in ends in a session                                                                                               | The user                        | `method`                                                                       |
+| `user.sign_in_failed`           | A sign-in endpoint refuses the attempt (status 400 or above)                                                              | Left out                        | `method`, `code` (the error code), `email` (the attempted address, lowercased) |
+| `user.signed_out`               | `/sign-out`                                                                                                               | The user who signed out         |                                                                                |
+| `user.updated`                  | A user's fields change                                                                                                    | The user                        | `fields`: the changed field names, comma-separated                             |
+| `user.deleted`                  | A user is deleted                                                                                                         | The deleted user                |                                                                                |
+| `user.email_verified`           | An address is verified                                                                                                    | The user                        |                                                                                |
+| `user.password_reset_requested` | A password reset is asked for                                                                                             | Left out                        | `email`, lowercased, when the request had one                                  |
+| `user.password_changed`         | `/change-password`, `/reset-password`, an e-mail or SMS code reset, `/admin/set-user-password`                            | The user, when known            | `method`: `change`, `reset`, `email-code`, `sms-code` or `admin`               |
+| `session.revoked`               | `/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/multi-session/revoke`, `/admin/revoke-user-session(s)` | The session's owner, when known | `scope`: `one`, `all` or `others`                                              |
+| `organization.created`          | `/organization/create`                                                                                                    | The creator                     | `slug`                                                                         |
+| `organization.member_added`     | `/organization/accept-invitation`                                                                                         | The new member                  | `role`                                                                         |
+| `organization.member_removed`   | `/organization/remove-member`, `/organization/leave`                                                                      | The member                      | `role`                                                                         |
 
-```ts
-import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra";
+The organization events need the [organization plugin](/docs/plugins/organization). A member added by the server's `addMember` call is not recorded: that call has no endpoint path for the plugin to recognize.
 
-export const auth = entroAuth({
-  plugins: [
-    dash(),
-  ],
-});
-```
+`method` names how a sign-in or sign-up was made: `password` (e-mail, username or phone number with a password), `email-code`, `sms-code`, `email-link` (an e-mail verification that signs in), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>`, or `admin` for a user created by an admin.
 
-That's it. Once `dash()` is active, audit logs are collected automatically.
+A failed sign-in is recorded for the `/sign-in/*` endpoints, passkey sign-in and two-factor verification. A social or magic-link sign-in that fails redirects to your error page and is not recorded as failed. A request [Sentinel](/docs/infrastructure/plugins/sentinel) refuses is not recorded either.
 
-## Tracked Events
+### Fields of an event
 
-<Tabs items={["User", "Session", "Account", "Verification", "Organization", "Security"]}>
-  <Tab value="User">
-    | Event                      | Trigger                                       |
-    | -------------------------- | --------------------------------------------- |
-    | `user_created`             | New user registration                         |
-    | `profile_updated`          | User updates their profile                    |
-    | `profile_image_updated`    | User changes their avatar                     |
-    | `email_verified`           | Email verification completed                  |
-    | `email_changed`            | User email address changed                    |
-    | `user_banned`              | User is banned                                |
-    | `user_unbanned`            | User is unbanned                              |
-    | `user_role_updated`        | App-level user role changed                   |
-    | `user_deleted`             | User account deleted                          |
-    | `anonymous_user_converted` | Anonymous guest linked to a permanent account |
-    | `two_factor_enabled`       | Two-factor authentication enabled             |
-    | `two_factor_disabled`      | Two-factor authentication disabled            |
-    | `two_factor_verified`      | Two-factor verification succeeded             |
-  </Tab>
+| Field            | Description                                                        |
+| ---------------- | ------------------------------------------------------------------ |
+| `id`             | Random. An event sent twice is stored once.                        |
+| `type`           | One of the types above.                                            |
+| `occurredAt`     | ISO 8601.                                                          |
+| `user`           | `{ id, email, name }`, as far as known. The address is lowercased. |
+| `sessionId`      | The session the event is about, when known.                        |
+| `organizationId` | For organization events.                                           |
+| `ip`             | The client address as your instance resolves it.                   |
+| `userAgent`      | The request's user agent.                                          |
+| `country`        | ISO 3166-1 alpha-2, from a hosting platform's header.              |
+| `success`        | `false` for a failed sign-in, else `true`.                         |
+| `metadata`       | A flat object of strings, numbers, booleans and nulls.             |
 
-  <Tab value="Session">
-    | Event                       | Trigger                         |
-    | --------------------------- | ------------------------------- |
-    | `user_signed_in`            | Successful sign-in              |
-    | `user_signed_out`           | User signs out                  |
-    | `user_sign_in_failed`       | Failed sign-in attempt          |
-    | `session_created`           | New session created             |
-    | `session_revoked`           | Single session revoked          |
-    | `all_sessions_revoked`      | All sessions revoked            |
-    | `user_impersonated`         | Admin starts impersonating user |
-    | `user_impersonated_stopped` | Admin stops impersonating       |
-  </Tab>
+## Reading events
 
-  <Tab value="Account">
-    | Event              | Trigger                 |
-    | ------------------ | ----------------------- |
-    | `account_linked`   | Social account linked   |
-    | `account_unlinked` | Social account unlinked |
-    | `password_changed` | Password updated        |
-  </Tab>
-
-  <Tab value="Verification">
-    | Event                      | Trigger                  |
-    | -------------------------- | ------------------------ |
-    | `password_reset_requested` | Password reset initiated |
-    | `password_reset_completed` | Password reset finished  |
-    | `email_verification_sent`  | Verification email sent  |
-  </Tab>
-
-  <Tab value="Organization">
-    Tracked when using the [organization plugin](/docs/plugins/organization).
-
-    | Event                                 | Trigger                          |
-    | ------------------------------------- | -------------------------------- |
-    | `organization_created`                | New organization created         |
-    | `organization_updated`                | Organization settings changed    |
-    | `organization_deleted`                | Organization deleted             |
-    | `organization_member_added`           | Member added to organization     |
-    | `organization_member_removed`         | Member removed from organization |
-    | `organization_member_role_updated`    | Member role changed              |
-    | `organization_member_invited`         | Invitation sent                  |
-    | `organization_member_invite_accepted` | Invitation accepted              |
-    | `organization_member_invite_rejected` | Invitation rejected              |
-    | `organization_member_invite_canceled` | Invitation cancelled             |
-    | `organization_team_created`           | Team created                     |
-    | `organization_team_updated`           | Team updated                     |
-    | `organization_team_deleted`           | Team deleted                     |
-    | `organization_team_member_added`      | Member added to team             |
-    | `organization_team_member_removed`    | Member removed from team         |
-  </Tab>
-
-  <Tab value="Security">
-    Tracked when using the [Sentinel](/docs/infrastructure/plugins/sentinel) plugin.
-
-    | Event             | Trigger                                                                                                                                                    |
-    | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | `security_check`  | One event per protected user action. `eventData.outcome` is `passed`, `challenged`, or `blocked`. Includes `evaluatedChecks`, `triggeredBy`, and `reason`. |
-    | `security_signal` | Informational detection detail for the Security dashboard. Does not count toward security usage.                                                           |
-  </Tab>
-</Tabs>
-
-## Fetching Audit Logs
-
-### Client setup
-
-Add `dashClient()` to your auth client:
+`getAuditLogs` reads the events of the connected app, newest first. It runs on your server, since it sends the key.
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient } from "@entro-auth/infra/client";
+import { getAuditLogs } from "@entro-auth/infra";
 
-export const authClient = createAuthClient({
-  plugins: [dashClient()],
-});
-```
-
-### Get current user's audit logs
-
-Returns audit events for the **current user**. Use this for end-user activity and org views where the caller is a normal member.
-
-#### Query parameters
-
-| Parameter        | Type     | Description                            |
-| ---------------- | -------- | -------------------------------------- |
-| `limit`          | `number` | Results per page (max 100, default 50) |
-| `offset`         | `number` | Pagination offset (default 0)          |
-| `organizationId` | `string` | Filter by organization                 |
-| `identifier`     | `string` | Filter by identifier                   |
-| `eventType`      | `string` | Filter by event type                   |
-| `userId`         | `string` | Filter by user ID                      |
-| `user`           | `object` | User object with ID                    |
-| `session`        | `object` | Session object with user               |
-
-#### Basic query
-
-```ts
-const session = await authClient.getSession();
-
-const logs = await authClient.dash.getAuditLogs({
-  session: session.data,
-  limit: 50,
-  offset: 0,
+const page = await getAuditLogs({
+  userId: session.user.id,
+  type: "user.signed_in",
+  from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+  limit: 20,
 });
 
-logs.data?.events;  // Array of audit log events
-logs.data?.total;   // Total count
-logs.data?.limit;   // Page size
-logs.data?.offset;  // Current offset
-```
+for (const event of page.data) {
+  console.log(event.occurredAt, event.ip, event.country, event.metadata.method);
+}
 
-#### Filter by event type
-
-Returns the current user's signed-in audit logs.
-
-```ts
-const signIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  eventType: "user_signed_in",
-});
-```
-
-#### Filter by organization
-
-Returns the current user's audit logs restricted to the given organization.
-
-```ts
-const orgLogs = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-});
-```
-
-#### Combined filters
-
-You can combine filters to get more specific results (e.g. all current user's signed-in events for a specific organization).
-
-```ts
-const orgSignIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  eventType: "user_signed_in",
-});
-```
-
-You can also limit results to a specific identifier (e.g all current user's events for a specific org and email).
-
-```ts
-const orgSignIns = await authClient.dash.getAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  identifier: "user@example.com",
-});
-```
-
-> **Note**: An identifier is a unique value for an event. For example, an email address, username, etc.
-
-#### Pagination
-
-Results are paginated. If you need to consume more than one page, you can use the `limit` and `offset` parameters to paginate the results:
-
-```ts
-async function fetchAllUserAuditLogEvents(session: unknown) {
-  const limit = 100;
-  let offset = 0;
-  const allEvents = [];
-
-  while (true) {
-    const result = await authClient.dash.getAuditLogs({
-      session: session.data,
-      limit,
-      offset,
-    });
-    
-    const events = result.data?.events ?? [];
-    allEvents.push(...events);
-
-    if (events.length < limit) break;
-    offset += limit;
-  }
-
-  return allEvents;
+if (page.nextCursor) {
+  const next = await getAuditLogs({ userId: session.user.id, cursor: page.nextCursor });
 }
 ```
 
-### Get all audit logs
+| Filter       | Type             | Description                          |
+| ------------ | ---------------- | ------------------------------------ |
+| `type`       | `string`         | One event type.                      |
+| `userId`     | `string`         | One user's events.                   |
+| `from`, `to` | `Date \| string` | A time range (ISO 8601 for strings). |
+| `limit`      | `number`         | 1 to 200. Default: 50.               |
+| `cursor`     | `string`         | The `nextCursor` of the page before. |
 
-Returns all audit events for organizations the current user has **admin** or **owner** access to. Use it for admin-style dashboards that need activity across organizations you manage.
-You must use the [organization plugin](/docs/plugins/organization) so membership roles can be evaluated.
+The second argument takes the [shared options](/docs/infrastructure/getting-started#shared-options). It returns `{ data, nextCursor }`: each event has the fields above, with `null` for those not recorded, and `receivedAt`, when the service stored it. `nextCursor` is `null` on the last page.
 
-#### Query parameters
-
-| Parameter        | Type     | Description                                                                        |
-| ---------------- | -------- | ---------------------------------------------------------------------------------- |
-| `limit`          | `number` | Results per page (max `100`, default `50`)                                         |
-| `offset`         | `number` | Pagination offset (default `0`)                                                    |
-| `organizationId` | `string` | Limit results to one organization (you must be owner or admin)                     |
-| `userId`         | `string` | Limit to one user’s activity across organizations you administer as owner or admin |
-| `eventType`      | `string` | Filter by event type                                                               |
-| `identifier`     | `string` | Match `eventData.identifier` (organization-scoped actor identity)                  |
-| `session`        | `object` | Session object with user                                                           |
-
-#### Basic query
-
-```ts
-const session = await authClient.getSession();
-
-const activity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  limit: 50,
-  offset: 0,
-});
-
-activity.data?.events;
-activity.data?.total;
-activity.data?.limit;
-activity.data?.offset;
-```
-
-#### Filter by organization
-
-Returns all audit events for the given organization:
-
-```ts
-const orgActivity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-});
-```
-
-#### Filter by user
-
-Returns all audit events for the given user across organizations:
-
-```ts
-const userActivity = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  userId: "user_456",
-});
-```
-
-#### Filter by event type
-
-Returns all audit events across organizations for the given event type:
-
-```ts
-const events = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  eventType: "organization_member_invited",
-});
-```
-
-#### Combined filters
-
-You can combine filters to get more specific results (e.g. all audit events for a specific organization and event type).
-
-```ts
-const orgEvents = await authClient.dash.getAllAuditLogs({
-  session: session.data,
-  organizationId: "org_123",
-  eventType: "organization_member_invited",
-});
-```
-
-#### Pagination
-
-Results are paginated. If you need to consume more than one page, you can use the `limit` and `offset` parameters to paginate the results:
-
-```ts
-async function fetchAllAuditLogs(session: unknown) {
-  const limit = 100;
-  let offset = 0;
-  const allEvents = [];
-
-  while (true) {
-    const result = await authClient.dash.getAllAuditLogs({
-      session: session.data,
-      limit,
-      offset,
-    });
-    
-    const events = result.data?.events ?? [];
-    allEvents.push(...events);
-
-    if (events.length < limit) break;
-    offset += limit;
-  }
-
-  return allEvents;
-}
-```
+It rejects with an error that `isInfraError` recognizes, carrying the service's `status`, `code` and message: `unauthorized` for a wrong key, `invalid_request` for a bad filter, `rate_limited` past 600 requests a minute.

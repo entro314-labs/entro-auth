@@ -1,27 +1,23 @@
 ---
 icon: infrastructureGettingStarted
 title: Getting Started
-description: This guide will help you integrate Entro Auth Infrastructure into your application.
+description: Connect an embedded Entro Auth instance to Entro Auth Infrastructure.
 ---
 
 <Callout type="warn">
-  Entro Auth Infrastructure is in development and not available yet. `@entro-auth/infra` is not published, and no account or API key can be created. This page describes the planned service and may change.
+  Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
 <Steps>
   <Step>
     ## Prerequisites
 
-    Before you begin, make sure you have:
-
-    1. A working [Entro Auth](/docs/installation) installation
-    2. An account & API Key from the [Entro Auth Infrastructure](/dashboard) dashboard, once accounts can be created (not yet)
+    1. A working [Entro Auth](/docs/installation) installation.
+    2. An invitation to the preview, and a key made in the dashboard under **Connected apps**. A key belongs to one connected app and starts with `ei_`.
   </Step>
 
   <Step>
     ## Installation
-
-    Install the `@entro-auth/infra` package:
 
     ```package-install
     @entro-auth/infra
@@ -29,113 +25,64 @@ description: This guide will help you integrate Entro Auth Infrastructure into y
   </Step>
 
   <Step>
-    ## Environment Variables
+    ## The key
 
-    Once you've gotten the API Key from the infrastructure dashboard,
-    go ahead and add the `ENTRO_AUTH_API_KEY` environment variable in your production environment variables.
+    Set the key in your server's environment. The package reads it on Node.js, Bun, Deno and Cloudflare Workers.
 
     ```dotenv
-    # Required: Your Entro Auth Infrastructure API key
-    ENTRO_AUTH_API_KEY=your_api_key_here
+    ENTRO_AUTH_API_KEY=ei_...
     ```
 
-    <Callout>
-      Once the service is available, you will get your API key by signing up and creating a new project in the
-      [Entro Auth Infrastructure dashboard](/dashboard). Sign-up is not open yet.
-    </Callout>
+    You can pass it as `apiKey` instead. The key is sent with every request to the service: keep it on the server.
+  </Step>
+
+  <Step>
+    ## Add the plugins
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { dash, sentinel } from "@entro-auth/infra"; // [!code highlight]
+
+    export const auth = entroAuth({
+      // ... your existing config
+      plugins: [
+        dash(), // [!code highlight]
+        sentinel(), // [!code highlight]
+      ],
+    });
+    ```
+
+    Each part works alone. Sentinel's credential-stuffing and impossible-travel checks read the events `dash()` sends, so use both for those.
   </Step>
 </Steps>
 
-## Server Setup
+## Serverless hosts
 
-### Basic Configuration
+`dash()` sends events after the response. On a host that stops the function once the response is sent, hand that work to the platform with `advanced.backgroundTasks`:
 
-Add the `dash()` plugin to your Entro Auth configuration:
-
-```ts
-import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra"; // [!code highlight]
+```ts title="auth.ts"
+import { waitUntil } from "@vercel/functions"; // or: import { waitUntil } from "cloudflare:workers";
 
 export const auth = entroAuth({
-  // ... your existing Entro Auth config
-  plugins: [
-    dash({ // [!code highlight]
-      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
-    }), // [!code highlight]
-  ],
+  advanced: { backgroundTasks: { handler: waitUntil } },
+  plugins: [dash()],
 });
 ```
 
-On the plans that will include it (plans are not announced yet), the `sentinel()` plugin enables security checks, abuse protection, and more:
+## Shared options
 
-```ts
-import { entroAuth } from "entro-auth";
-import { dash, sentinel } from "@entro-auth/infra";  // [!code highlight]
+`dash()`, `sentinel()`, `getAuditLogs`, `sendEmail`, `sendSMS` and `infraEmail()` take the same options:
 
-export const auth = entroAuth({
-  plugins: [
-    dash({ /* ... */ }),
-    sentinel({ // [!code highlight]
-      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
-    }) // [!code highlight]
-  ],
-});
-```
+| Option               | Type                               | Description                                                                    |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| `apiKey`             | `string`                           | The connected app's key. Default: `ENTRO_AUTH_API_KEY`.                        |
+| `apiUrl`             | `string`                           | The service's address. Default: `https://dash.entroauth.com`.                  |
+| `apiOptions.timeout` | `number`                           | How long one request may take, in milliseconds. Default: `3000`.               |
+| `apiOptions.headers` | `Record<string, string>`           | Headers added to every request.                                                |
+| `fetch`              | `(url, init) => Promise<Response>` | The `fetch` to send requests with, for tests and runtimes that need their own. |
 
-## Client Setup
+A missing key never throws when the server starts: `dash()` logs one warning and sends nothing, `sentinel()` follows its `failOpen` option, and `sendEmail` and `sendSMS` reject with `missing_api_key`.
 
-### Basic Client Configuration
+## Limits
 
-Add the client plugins to your auth client:
-
-```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient, sentinelClient } from "@entro-auth/infra/client";
-
-export const authClient = createAuthClient({
-  plugins: [
-    dashClient(),
-    sentinelClient({
-      autoSolveChallenge: true, // Automatically solve PoW challenges
-    }),
-  ],
-});
-```
-
-### Expo and React Native
-
-For **Expo** or **React Native** clients, import from `@entro-auth/infra/native` instead of `@entro-auth/infra/client`. The native entry provides `dashClient` (same audit log APIs as the web client) and `sentinelNativeClient`.
-
-```ts
-import { createAuthClient } from "entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@entro-auth/infra/native";
-
-export const authClient = createAuthClient({
-  baseURL: "https://your-api.example.com",
-  plugins: [
-    dashClient(),
-    sentinelNativeClient({
-      autoSolveChallenge: true,
-    }),
-  ],
-});
-```
-
-See [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native) for more details.
-
-### Plugin Overview
-
-* **`dash()`** - Enables analytics tracking, audit logging, dashboard admin APIs, and more
-* **`sentinel()`** - Enables security checks and abuse protection
-
-You can use either plugin independently, but using both together provides the full Entro Auth Infrastructure experience.
-
-## Next Steps
-
-Now that you have the basic setup, explore these topics:
-
-* [Dashboard](/docs/infrastructure/plugins/dashboard) - Analytics, activity tracking, and admin APIs
-* [Audit Logs](/docs/infrastructure/plugins/audit-logs) - Track and query authentication events
-* [Sentinel](/docs/infrastructure/plugins/sentinel) - Configure advanced security
-* [Email Service](/docs/infrastructure/services/email) - Set up transactional emails
-* [SMS Service](/docs/infrastructure/services/sms) - Enable SMS verification
+A key may make 600 requests a minute. An app may send 200 e-mails and 50 text messages a day.

@@ -2,50 +2,47 @@
 icon: infrastructureIntroduction
 sidebarTitle: "Introduction"
 title: Entro Auth Infrastructure
-description: A planned dashboard, security checks, and managed services for Entro Auth.
+description: A hosted add-on for apps that keep Entro Auth embedded - audit logs, Sentinel sign-in checks, and e-mail and SMS sending.
 ---
 
 <Callout type="warn">
-  Entro Auth Infrastructure is in development and not available yet. `@entro-auth/infra` is not published, and no account or API key can be created. This page describes the planned service and may change.
+  Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
-Entro Auth Infrastructure is a planned paid service that will extend your authentication system with a management dashboard,
-abuse protection, transactional messaging, and enterprise features, without managing additional infrastructure.
+Entro Auth Infrastructure is a hosted add-on for an app that runs Entro Auth itself, in its own server and database. Your instance stays where it is; the `@entro-auth/infra` package connects it to the service at `https://dash.entroauth.com` with the key of a connected app.
 
-## Key Features
+The first version has three parts:
 
 <Cards>
-  <Card title="Dashboard" description="Manage users, organizations, sessions, and view analytics from a single interface." />
+  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard and audit logs" description="dash() reports sign-ups, sign-ins, failed sign-ins and other account events; the dashboard and getAuditLogs read them back." />
 
-  <Card title="Security" description="Protect against credential stuffing, bots, disposable emails, and impossible travel." />
+  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="sentinel() asks the service before a sign-up or sign-in and refuses the ones it blocks." />
 
-  <Card title="Email & SMS" description="Send verification emails, password resets, and OTP codes with pre-built templates." />
+  <Card href="/docs/infrastructure/services/email" title="E-mail" description="sendEmail and infraEmail() send the service's templates for codes, links and invitations." />
 
-  <Card title="Enterprise" description="SSO/SAML, directory sync (SCIM), log drains, and role-based dashboard access." />
+  <Card href="/docs/infrastructure/services/sms" title="SMS" description="sendSMS sends verification and sign-in codes by text message." />
 </Cards>
 
-It is planned to start with one plugin:
-
-```ts
+```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
-import { dash } from "@entro-auth/infra";
-import { sentinel } from "@entro-auth/infra";
+import { dash, sentinel } from "@entro-auth/infra";
 
 export const auth = entroAuth({
-  plugins: [dash()],
+  plugins: [dash(), sentinel()],
 });
 ```
 
-Check out our [Getting Started](/docs/infrastructure/getting-started) guide for more details.
+## What the first version does not do
 
-## Next Steps
+* The dashboard shows what your instance reports. It cannot ban, delete or edit users, or end sessions, of an embedded instance: those stay in your app.
+* There are no client plugins: everything in the package runs on your server.
+* SMS is sent only where the service has an SMS provider configured; elsewhere `sendSMS` rejects with `sms_not_configured`.
+* E-mail and SMS use the service's own templates. A body of your own is never sent.
+
+## Next steps
 
 <Cards>
-  <Card href="/docs/infrastructure/getting-started" title="Getting Started" description="Install and configure the infrastructure package." />
+  <Card href="/docs/infrastructure/getting-started" title="Getting Started" description="Install the package, set the key and add the plugins." />
 
-  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard" description="Set up analytics, activity tracking, and admin APIs." />
-
-  <Card href="/docs/infrastructure/plugins/audit-logs" title="Audit Logs" description="Track and query authentication events." />
-
-  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="Enable abuse protection and security checks." />
+  <Card href="/docs/infrastructure/plugins/audit-logs" title="Audit Logs" description="The events dash() sends and how to read them." />
 </Cards>
