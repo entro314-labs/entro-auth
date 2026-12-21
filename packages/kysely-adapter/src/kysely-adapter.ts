@@ -18,9 +18,11 @@ import { logger } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
 import type {
+	Expression,
 	InsertQueryBuilder,
 	Kysely,
 	RawBuilder,
+	SqlBool,
 	UpdateQueryBuilder,
 } from "kysely";
 import { sql } from "kysely";
@@ -340,6 +342,113 @@ export const kyselyAdapter = (
 				}
 				return await builder.returningAll().executeTakeFirst();
 			};
+			// SQL Server allows one cascading path per delete, so the migration
+			// gives some foreign keys `NO ACTION` instead of their declared rule.
+			// Before a delete, the rows every declared `cascade` or `set null`
+			// rule covers are deleted or cleared here, children first, which is
+			// harmless where the database enforces the rule as well.
+			const dependents = new Map<
+				string,
+				{
+					childKey: string;
+					table: string;
+					column: string;
+					parentColumn: string;
+					onDelete: "cascade" | "set null";
+				}[]
+			>();
+			if (config?.type === "mssql") {
+				for (const [childKey, table] of Object.entries(schema)) {
+					if (table.disableMigrations) continue;
+					for (const [fieldKey, field] of Object.entries(table.fields)) {
+						const reference = field.references;
+						if (!reference || !schema[reference.model]) continue;
+						const onDelete = reference.onDelete ?? "cascade";
+						if (onDelete !== "cascade" && onDelete !== "set null") continue;
+						const list = dependents.get(reference.model) ?? [];
+						list.push({
+							childKey,
+							table: getModelName(childKey),
+							column: getFieldName({ model: childKey, field: fieldKey }),
+							parentColumn: getFieldName({
+								model: reference.model,
+								field: reference.field,
+							}),
+							onDelete,
+						});
+						dependents.set(reference.model, list);
+					}
+				}
+			}
+			/**
+			 * Deletes or clears the rows that reference `rows` of `modelKey`.
+			 * `rows` selects the given column of the rows about to be deleted, as
+			 * a subquery, so no statement grows with the number of rows. A
+			 * cascading key back into a table already on `path`, such as a parent
+			 * pointer, is a cycle the database keeps as `NO ACTION`: its rows are
+			 * not followed, so the database refuses the delete while they exist.
+			 */
+			async function removeDependents(
+				exec: typeof db,
+				modelKey: string,
+				rows: (column: string) => Expression<unknown>,
+				path: readonly string[],
+			): Promise<void> {
+				for (const dependent of dependents.get(modelKey) ?? []) {
+					const filter = sql<SqlBool>`${sql.ref(dependent.column)} in (${rows(dependent.parentColumn)})`;
+					if (dependent.onDelete === "set null") {
+						await exec
+							.updateTable(dependent.table)
+							.set({ [dependent.column]: null })
+							.where(filter)
+							.execute();
+						continue;
+					}
+					if (path.includes(dependent.childKey)) continue;
+					await removeDependents(
+						exec,
+						dependent.childKey,
+						(column) =>
+							exec.selectFrom(dependent.table).select(column).where(filter),
+						[...path, dependent.childKey],
+					);
+					await exec.deleteFrom(dependent.table).where(filter).execute();
+				}
+			}
+			/**
+			 * Runs a delete of `model` rows matching `where` after their
+			 * dependents are removed, in one transaction.
+			 */
+			async function deleteWithDependents<T>(
+				model: string,
+				modelKey: string,
+				where: Where[] | undefined,
+				remove: (exec: typeof db) => Promise<T>,
+			): Promise<T> {
+				if (!dependents.has(modelKey)) return remove(db);
+				const { and, or } = convertWhereClause(model, modelKey, where);
+				const run = async (exec: typeof db) => {
+					await removeDependents(
+						exec,
+						modelKey,
+						(column) => {
+							let query = exec.selectFrom(model).select(column);
+							if (and) {
+								query = query.where((eb) =>
+									eb.and(and.map((expr) => expr(eb))),
+								);
+							}
+							if (or) {
+								query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
+							}
+							return query;
+						},
+						[modelKey],
+					);
+					return remove(exec);
+				};
+				return inTransaction ? run(db) : db.transaction().execute(run);
+			}
 			function convertWhereClause(
 				model: string,
 				modelKey: string,
@@ -871,26 +980,37 @@ export const kyselyAdapter = (
 				},
 				async delete({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
-					let query = db.deleteFrom(model);
-					if (and) {
-						query = query.where((eb) => eb.and(and.map((expr) => expr(eb))));
-					}
+					await deleteWithDependents(model, modelKey, where, async (exec) => {
+						let query = exec.deleteFrom(model);
+						if (and) {
+							query = query.where((eb) => eb.and(and.map((expr) => expr(eb))));
+						}
 
-					if (or) {
-						query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
-					}
-					await query.execute();
+						if (or) {
+							query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
+						}
+						await query.execute();
+					});
 				},
 				async deleteMany({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
-					let query = db.deleteFrom(model);
-					if (and) {
-						query = query.where((eb) => eb.and(and.map((expr) => expr(eb))));
-					}
-					if (or) {
-						query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
-					}
-					const res = (await query.executeTakeFirst()).numDeletedRows;
+					const res = await deleteWithDependents(
+						model,
+						modelKey,
+						where,
+						async (exec) => {
+							let query = exec.deleteFrom(model);
+							if (and) {
+								query = query.where((eb) =>
+									eb.and(and.map((expr) => expr(eb))),
+								);
+							}
+							if (or) {
+								query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
+							}
+							return (await query.executeTakeFirst()).numDeletedRows;
+						},
+					);
 					return res > Number.MAX_SAFE_INTEGER
 						? Number.MAX_SAFE_INTEGER
 						: Number(res);
