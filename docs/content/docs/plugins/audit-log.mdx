@@ -57,20 +57,20 @@ List `auditLog()` before plugins whose database hooks may throw; see [what is gu
 
 Every event of the [account events catalogue](/docs/plugins/account-events#events), observed in the same places and with the same gaps (listed there under "Where each event is seen"). The two plugins share that definition; you can use either or both.
 
-| Column           | What it holds                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `id`             | The row's id                                                                                                        |
-| `type`           | The event, such as `user.password_changed`                                                                          |
-| `occurredAt`     | When it happened                                                                                                    |
-| `orderKey`       | The order rows are listed in: the time, then a random part, so rows in the same millisecond still have one order    |
-| `userId`         | The user the event is about                                                                                         |
-| `organizationId` | The organization, for membership events                                                                             |
-| `actorId`        | Who acted: the signed-in user, or the user themselves on their own sign-up, sign-in, email link or password reset   |
-| `impersonatorId` | The administrator impersonating `actorId`, with the [admin plugin](/docs/plugins/admin)                             |
-| `agentId`        | The agent the request was authenticated as, with the [agent auth plugin](/docs/plugins/agent-auth)                  |
-| `ipAddress`      | The address as [`advanced.ipAddress`](/docs/reference/options#advanced) resolves it; empty with `disableIpTracking` |
-| `userAgent`      | The user agent, without control and bidirectional characters, at most 512 characters                                |
-| `payload`        | The event's `metadata` as JSON, for example `{"fields":"image,name"}`; for session events also `sessionId`          |
+| Column           | What it holds                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | The row's id                                                                                                                                                                     |
+| `type`           | The event, such as `user.password_changed`                                                                                                                                       |
+| `occurredAt`     | When it happened                                                                                                                                                                 |
+| `orderKey`       | The order rows are listed in: the time, a counter of the rows one process wrote in that millisecond, then a random part                                                          |
+| `userId`         | The user the event is about                                                                                                                                                      |
+| `organizationId` | The organization, for membership events                                                                                                                                          |
+| `actorId`        | Who acted: the signed-in user (also when server code passes on a signed-in person's request), or the user themselves on their own sign-up, sign-in, email link or password reset |
+| `impersonatorId` | The administrator impersonating `actorId`, with the [admin plugin](/docs/plugins/admin)                                                                                          |
+| `agentId`        | The agent the request was authenticated as, with the [agent auth plugin](/docs/plugins/agent-auth)                                                                               |
+| `ipAddress`      | The address as [`advanced.ipAddress`](/docs/reference/options#advanced) resolves it; empty with `disableIpTracking`                                                              |
+| `userAgent`      | The user agent, without control and bidirectional characters, at most 512 characters                                                                                             |
+| `payload`        | The event's `metadata` as JSON, for example `{"fields":"image,name"}`; for session events also `sessionId`                                                                       |
 
 The migration creates these column types:
 
@@ -80,19 +80,20 @@ The migration creates these column types:
 | `actorId`, `impersonatorId`, `agentId`, `ipAddress`, `userAgent`, `payload` | `text`        | `text`         | `varchar(8000)` | `text` |
 | `occurredAt` (indexed)                                                      | `timestamptz` | `timestamp(3)` | `datetime2(3)`  | `date` |
 
-The stored payload is kept under 4000 characters: every free-text value in it is already capped (a ban reason at 512 characters, a role at 128), and a payload that would still be longer keeps its values cut to 256 characters. On MSSQL these columns are `varchar`, not `nvarchar`, as for the framework's own tables, so characters outside the database's code page do not survive there.
+The stored payload is kept under 4000 characters: every free-text value in it is already capped (a ban reason at 512 characters, a role at 128), and a payload that would still be longer keeps each value cut to 256 characters and gets `"truncated": true`. If that is still too long, the stored payload is only `{"truncated":true}`. On MSSQL these columns are `varchar`, not `nvarchar`, as for the framework's own tables, so characters outside the database's code page do not survive there.
 
 No row holds a password or its hash, a token, a two-factor secret or a backup code, nor the values of changed fields. Email addresses and names are not copied into the log: a row names the user by id.
 
 ## What is guaranteed
 
-Each event is written with one insert, awaited after the change it records has been committed, so the row exists before the response is sent whenever the database accepts it. The insert does not wait for, or depend on, any other row, so any number of requests at the same moment each write their own.
+Each event is written with one insert after the change it records has been committed. The request waits for it for at most one second, so the row normally exists before the response is sent. An insert takes milliseconds on a healthy database; past a second (a locked table, a stuck connection pool) the request goes on, a warning names the event, and the insert keeps running in the background (through `advanced.backgroundTasks.handler` where one is set, such as `waitUntil`); if it then fails, that is logged as below. The insert does not wait for, or depend on, any other row, so requests at the same moment each write their own.
 
 Recording is best effort after the commit:
 
 * **An insert the database refuses** (the database unreachable, a full disk, the table dropped while the app runs) is logged at error level, with the event type and the database's error, for example `auditLog: session.created was not recorded` with `relation "auditLog" does not exist` on PostgreSQL, and the request that caused the event still succeeds: what it did has already happened. During an outage of the database every event is lost this way, and each one is logged.
 * **A table missing when the app starts** is a schema mismatch the framework itself reports, refusing requests before this plugin is involved. Run the migration.
 * **Another plugin's database hook that throws** stops the hooks after it, because the framework runs the database after hooks of all plugins in a row. List `auditLog()` before plugins whose hooks may throw. The request then fails with the other plugin's error.
+* **Inside a transaction**, the after hooks of all its writes run at the end, one after another, and one that throws skips all those after it. So another plugin's after hook that throws for one write loses the audit rows of every later write in that transaction, even with `auditLog()` listed first.
 
 The log is not tamper-evident: anyone who can write the table can change or delete rows, and nothing here would show it. To protect it, give the application's database user only the rights it needs on the `auditLog` table (`INSERT`, `SELECT`, and `DELETE` for retention), or copy the rows to an append-only store.
 
@@ -116,7 +117,7 @@ const { data } = await authClient.auditLog.list({
 | `limit`          | 1 to 200, default 50                                            |
 | `cursor`         | The `nextCursor` of the page before; `null` means the last page |
 
-The cursor names the last entry of the page (its time and its place in the order) and nothing else: it says nothing about entries the reader cannot see. Entries written in the same millisecond each appear exactly once.
+Entries are listed newest first by `orderKey`. Entries one process writes in the same millisecond keep the order they were written in (a ban before the `user.updated` it caused); entries from different processes in the same millisecond are in no particular order, but always the same one. The cursor names the last entry of the page (its place in that order) and nothing else: it says nothing about entries the reader cannot see. Entries written in the same millisecond each appear exactly once.
 
 Who reads what is decided on the server from the session and the database on every call, so an organization administrator whose role is taken away loses access at their next call. A filter can only narrow it: one that reaches beyond it is answered 403 (`NOT_ALLOWED_TO_READ_AUDIT_LOG`), not quietly replaced.
 
@@ -145,7 +146,7 @@ Every entry has `actor`, relative to the user it is about: `"self"` when they ac
 | `actorId`                                | Their own; someone else's only with `privacy.revealActorToUser` | Shown, except for an act done while impersonating                                              | Shown                      |
 | `impersonatorId`                         | Only with `privacy.revealActorToUser`                           | Never                                                                                          | Shown                      |
 | `ipAddress`, `userAgent`, `agentId`      | Only where `actor` is `"self"`                                  | Only with `privacy.revealNetworkToOrganization`, and never for an act done while impersonating | Shown                      |
-| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                           | Shown                                                                                          | Shown                      |
+| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                           | Shown, except for an act done while impersonating                                              | Shown                      |
 
 So when an administrator changes a user's role, or acts while impersonating them, the user sees an entry with `actor: "other"`, and neither who it was nor their address. An account made by provisioning code shows the user no address for its creation. The ban reason in a `user.banned` entry is shown to the banned user: it is meant for them.
 
@@ -157,11 +158,11 @@ With `retentionDays`, `pruneAuditLog` deletes the rows older than that and answe
 await auth.api.pruneAuditLog({}) // { deleted: 1842 }
 ```
 
-This is the only deletion the plugin makes. Without `retentionDays` it deletes nothing.
+It is one `DELETE` statement, so the first prune of a large backlog is one long statement that holds its locks until it ends: run it when the database is quiet. This is the only deletion the plugin makes. Without `retentionDays` it deletes nothing.
 
 ## Options
 
-**`retentionDays`**: how many days a row is kept. Default: kept until you delete it.
+**`retentionDays`**: how many days a row is kept, a whole number, 1 or more. Default: kept until you delete it.
 
 **`privacy.revealActorToUser`**: show users the id of the other person who acted on their account. Default `false`.
 
