@@ -1,10 +1,12 @@
 import { hasPrivateJwkMember } from "@entro-auth/core/oauth2/internal";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import {
+	exportJWK,
 	generateKeyPair,
 	importJWK,
 	errors as joseErrors,
 	jwtVerify,
+	SignJWT,
 } from "jose";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type { AgentJWK } from "../types";
@@ -129,17 +131,33 @@ export function resolveKeyAlgorithm(
 let mlDsaSupport: Promise<boolean> | undefined;
 
 /**
+ * One round trip through the path verification takes: generate an ML-DSA-44
+ * key pair, export the public key as a JWK, import it from that JWK, and
+ * verify a JWT signed with the private key.
+ */
+async function mlDsaRoundTrip(): Promise<boolean> {
+	const alg = "ML-DSA-44";
+	const { publicKey, privateKey } = await generateKeyPair(alg, {
+		extractable: true,
+	});
+	const imported = await importPublicKey(await exportJWK(publicKey), alg);
+	if (!imported.ok) return false;
+	const jwt = await new SignJWT({})
+		.setProtectedHeader({ alg })
+		.sign(privateKey);
+	await jwtVerify(jwt, imported.key, { algorithms: [alg] });
+	return true;
+}
+
+/**
  * Finds out, once per process, whether this runtime's Web Crypto API has
  * ML-DSA (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with
- * the `webcrypto_modern_algorithms` compatibility flag). Generating a throwaway
- * key pair is the check, as in the OAuth provider; `false` is the finding, not
- * a failure.
+ * the `webcrypto_modern_algorithms` compatibility flag), by the path
+ * verification takes: generating, exporting, importing from a JWK, signing and
+ * verifying. `false` is the finding, not a failure.
  */
 export function detectMlDsaSupport(): Promise<boolean> {
-	mlDsaSupport ??= generateKeyPair("ML-DSA-44").then(
-		() => true,
-		() => false,
-	);
+	mlDsaSupport ??= mlDsaRoundTrip().catch(() => false);
 	return mlDsaSupport;
 }
 
