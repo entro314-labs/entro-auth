@@ -75,6 +75,10 @@ const compareSections: readonly CompareSection[] = [
 				label: "Połączone aplikacje",
 				values: ["1", "Bez limitu", "Bez limitu"],
 			},
+			{
+				label: "Osoby w przestrzeni roboczej",
+				values: ["3", "10", "Bez limitu"],
+			},
 		],
 	},
 	{

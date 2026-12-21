@@ -74,6 +74,10 @@ const compareSections: readonly CompareSection[] = [
 			},
 			{ label: "Hosted applications", values: ["2", "Unlimited", "Unlimited"] },
 			{ label: "Connected apps", values: ["1", "Unlimited", "Unlimited"] },
+			{
+				label: "People in the workspace",
+				values: ["3", "10", "Unlimited"],
+			},
 		],
 	},
 	{

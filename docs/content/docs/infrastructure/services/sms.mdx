@@ -50,6 +50,7 @@ The second argument of `sendSMS` takes the [shared options](/docs/infrastructure
 | `sms_not_enabled`             | Text messages are off for the app, or its workspace's plan has no paid add-ons. |
 | `sms_destination_not_allowed` | The number is not in a country the workspace named.                             |
 | `rate_limited`                | The app has sent the day's cap.                                                 |
+| `sms_not_sent`                | The SMS provider refused the message. It does not count against the day's cap.  |
 | `invalid_request`             | The number is not E.164.                                                        |
 | `unauthorized`                | The key is not a connected app's.                                               |
 

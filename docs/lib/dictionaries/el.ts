@@ -75,6 +75,10 @@ const compareSections: readonly CompareSection[] = [
 				label: "Συνδεδεμένες εφαρμογές",
 				values: ["1", "Απεριόριστες", "Απεριόριστες"],
 			},
+			{
+				label: "Άτομα στο workspace",
+				values: ["3", "10", "Απεριόριστα"],
+			},
 		],
 	},
 	{
