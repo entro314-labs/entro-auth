@@ -1,5 +1,4 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
-import { calculateJwkThumbprint, decodeJwt } from "jose";
 import * as z from "zod";
 import { authorizeAgentAccess } from "../authorization";
 import { TABLE } from "../constants";
@@ -43,21 +42,9 @@ export function rotateKey(opts: ResolvedAgentAuthOptions) {
 
 			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 
-			// The host JWT (verified by the middleware, and bound to this
-			// endpoint) names the new key, so one made for another request or
-			// another key cannot install this one.
-			const bearer =
-				ctx.headers?.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-			const claims = decodeJwt(bearer);
-			if (
-				claims.new_key_thumbprint !== (await calculateJwkThumbprint(publicKey))
-			) {
-				throw agentError(
-					"UNAUTHORIZED",
-					ERR.REQUEST_BINDING_MISMATCH,
-					"The host JWT must name the new key's JWK thumbprint in new_key_thumbprint.",
-				);
-			}
+			// The host JWT (verified by the middleware) is bound to this
+			// request's body (ath), so one made for another request or another
+			// key cannot install this one.
 
 			// A host acts on its own agents only: see authorization.ts.
 			const agent = await authorizeAgentAccess(ctx.context.adapter, agentId, {

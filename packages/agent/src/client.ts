@@ -1,4 +1,3 @@
-import { calculateJwkThumbprint } from "jose";
 import {
 	generateKeypair,
 	signAgentJWT,
@@ -1304,10 +1303,6 @@ export function createAgentAuthClient(
 			hostKeypair: host.keypair,
 			audience: config.issuer,
 			request: { url, method: "POST", body },
-			newKeyThumbprint: await calculateJwkThumbprint(
-				newKeypair.publicKey,
-				"sha256",
-			),
 		});
 
 		const res = await fetchFn(url, {
@@ -1362,10 +1357,6 @@ export function createAgentAuthClient(
 			hostKeypair: host.keypair,
 			audience: config.issuer,
 			request: { url, method: "POST", body },
-			newKeyThumbprint: await calculateJwkThumbprint(
-				newKeypair.publicKey,
-				"sha256",
-			),
 			jti,
 		});
 

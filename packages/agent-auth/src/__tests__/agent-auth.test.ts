@@ -877,8 +877,7 @@ describe("Agent Lifecycle", () => {
 		});
 
 		const newKeypair = await generateTestKeypair();
-		const newKeyThumbprint = await computeThumbprint(newKeypair.publicKey);
-		// Bound to this request and to the new key, as the SDK sends it.
+		// Bound to this request, body and new key included, as the SDK sends it.
 		const rotateRes = await client.jwtPost(
 			"/agent/rotate-key",
 			{ agent_id: agentId, public_key: newKeypair.publicKey },
@@ -890,7 +889,6 @@ describe("Agent Lifecycle", () => {
 					typ: "host+jwt",
 					audience: API,
 					request,
-					additionalClaims: { new_key_thumbprint: newKeyThumbprint },
 				}),
 		);
 

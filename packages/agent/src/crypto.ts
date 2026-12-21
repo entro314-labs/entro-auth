@@ -184,8 +184,6 @@ export interface SignHostJWTOptions {
 	 * cannot be replayed to another or with another body.
 	 */
 	request: BoundRequest;
-	/** On a key rotation: the new key's JWK thumbprint. */
-	newKeyThumbprint?: string;
 	/** The JWT's `jti`. @default a random UUID */
 	jti?: string;
 }
@@ -275,9 +273,6 @@ export async function signHostJWT(opts: SignHostJWTOptions): Promise<string> {
 		claims.host_name = opts.hostName;
 	}
 	Object.assign(claims, await requestBindingClaims(opts.request));
-	if (opts.newKeyThumbprint) {
-		claims.new_key_thumbprint = opts.newKeyThumbprint;
-	}
 
 	return new SignJWT(claims)
 		.setProtectedHeader({ alg, typ: "host+jwt", ...(kid ? { kid } : {}) })

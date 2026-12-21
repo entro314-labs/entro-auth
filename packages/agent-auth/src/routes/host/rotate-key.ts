@@ -36,7 +36,7 @@ export function rotateHostKey(
 					.meta({ description: "New public key as JWK" }),
 				proof: z.string().optional().meta({
 					description:
-						"Host key proof for the new key: a host-key-proof+jwt signed by it, carrying it in host_public_key, with nonce set to the JWK thumbprint of the current key.",
+						"Host key proof for the new key: a host-key-proof+jwt signed by it, carrying it in host_public_key, with nonce set to the jti of the host JWT sent with this request.",
 				}),
 			}),
 			metadata: {
@@ -112,19 +112,12 @@ export function rotateHostKey(
 			}
 
 			// The JWT (signed by the current key) is bound to this request, body
-			// included, and names the new key; the proof (signed by the new key)
-			// names this JWT. A host JWT made for any other request cannot rotate
+			// included (ath), so to the proof and the new key it carries; the
+			// proof (signed by the new key) names this JWT. A host JWT made for any other request cannot rotate
 			// the key. Its jti was recorded by the middleware.
 			await checkRequestBinding(ctx, payload);
 			if (typeof payload.jti !== "string" || !payload.jti) {
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-			}
-			if (typeof payload.new_key_thumbprint !== "string") {
-				throw agentError(
-					"UNAUTHORIZED",
-					ERR.REQUEST_BINDING_MISMATCH,
-					"The host JWT must name the new key's JWK thumbprint in new_key_thumbprint.",
-				);
 			}
 
 			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
@@ -137,13 +130,6 @@ export function rotateHostKey(
 				throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
 			}
 			const newThumbprint = await hostKeyThumbprint(publicKey);
-			if (newThumbprint !== payload.new_key_thumbprint) {
-				throw agentError(
-					"UNAUTHORIZED",
-					ERR.REQUEST_BINDING_MISMATCH,
-					"The new key is not the one the host JWT names.",
-				);
-			}
 			const holder = await findHostByKey(ctx.context.adapter, publicKey);
 			if (holder && holder.id !== host.id) {
 				throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);

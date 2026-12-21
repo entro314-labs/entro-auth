@@ -511,7 +511,6 @@ export async function rotateHostKeyBody(opts: {
 	const body = JSON.stringify(opts.body ? opts.body(proof) : { proof });
 	const hostJWT = await new SignJWT({
 		...(await requestBinding({ path: "/host/rotate-key", body })),
-		new_key_thumbprint: await computeThumbprint(opts.next.publicKey),
 	})
 		.setProtectedHeader({ alg: "EdDSA", typ: "host+jwt" })
 		.setIssuer(opts.iss)
