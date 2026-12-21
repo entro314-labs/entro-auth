@@ -58,6 +58,29 @@ export interface AuditLogOptions {
 	 */
 	secret?: string | undefined;
 	/**
+	 * What readers who are not administrators see. Server code and
+	 * administrators always see every field.
+	 */
+	privacy?:
+		| {
+				/**
+				 * Show a user the id of the other person who acted on their
+				 * account (an administrator, an organization owner, one
+				 * impersonating them). Without it such an entry says
+				 * `actor: "other"` and names nobody. Their address and user agent
+				 * are never shown to the user.
+				 * @default false
+				 */
+				revealActorToUser?: boolean | undefined;
+				/**
+				 * Show an organization's owners and administrators the address
+				 * and user agent of the organization's entries.
+				 * @default false
+				 */
+				revealNetworkToOrganization?: boolean | undefined;
+		  }
+		| undefined;
+	/**
 	 * Custom schema for the plugin
 	 */
 	schema?: InferOptionSchema<typeof schema> | undefined;
@@ -69,6 +92,12 @@ export interface AuditLogEntry {
 	sequence: number;
 	type: AuditLogEntryType;
 	occurredAt: Date;
+	/**
+	 * Who acted, relative to the user the entry is about: themselves, someone
+	 * else, or nobody signed in (a sign-up, a sign-in, a link from an email,
+	 * server code).
+	 */
+	actor: "self" | "other" | null;
 	actorId: string | null;
 	impersonatorId: string | null;
 	agentId: string | null;
@@ -78,7 +107,8 @@ export interface AuditLogEntry {
 	ipAddress: string | null;
 	userAgent: string | null;
 	payload: Record<string, string | number | boolean | null>;
-	hash: string;
+	/** Absent for users and organizations: it would let them test guesses of the hidden fields. */
+	hash: string | null;
 }
 
 const PRUNE_DEFAULT = 500;
@@ -132,13 +162,69 @@ function payloadOf(row: AuditLogRow): AuditLogEntry["payload"] {
 	return {};
 }
 
+/** Who reads: everything, a user their own entries, or an organization's. */
+type Reader = "all" | "user" | "organization";
+
+/** Keys of a payload that name the person who acted. */
+const ACTOR_KEYS = new Set(["actorId", "impersonatedBy"]);
+
+/**
+ * An entry as one reader may see it. This is the one place that decides it.
+ *
+ * - `all` (server code, administrators): every field.
+ * - `user`: the id of someone else who acted (and of one impersonating) only
+ *   with `revealActorToUser`, and never their address or user agent: those
+ *   are shown only where the user acted themselves, or nobody was signed in,
+ *   and nobody was impersonating them. No hash.
+ * - `organization`: no address or user agent without
+ *   `revealNetworkToOrganization`, no impersonating administrator, no hash.
+ */
+function entryFor(
+	reader: Reader,
+	row: AuditLogRow,
+	privacy: AuditLogOptions["privacy"],
+): AuditLogEntry {
+	const entry = entryOf(row);
+	if (reader === "all") return entry;
+	const network =
+		reader === "user"
+			? entry.actor !== "other" && !entry.impersonatorId
+			: privacy?.revealNetworkToOrganization === true;
+	const showActor =
+		reader === "organization" ||
+		entry.actor !== "other" ||
+		privacy?.revealActorToUser === true;
+	const showImpersonator =
+		reader === "user" && privacy?.revealActorToUser === true;
+	const payload = { ...entry.payload };
+	if (reader === "user" && !privacy?.revealActorToUser) {
+		for (const key of ACTOR_KEYS) delete payload[key];
+	}
+	return {
+		...entry,
+		actorId: showActor ? entry.actorId : null,
+		impersonatorId: showImpersonator ? entry.impersonatorId : null,
+		agentId:
+			showActor && (network || reader === "organization")
+				? entry.agentId
+				: null,
+		ipAddress: network ? entry.ipAddress : null,
+		userAgent: network ? entry.userAgent : null,
+		payload,
+		hash: null,
+	};
+}
+
 function entryOf(row: AuditLogRow): AuditLogEntry {
+	const actorId = row.actorId ?? null;
+	const userId = row.userId ?? null;
 	return {
 		id: row.id,
 		sequence: Number(row.sequence),
 		type: row.type,
 		occurredAt: new Date(row.occurredAt),
-		actorId: row.actorId ?? null,
+		actor: actorId === null ? null : actorId === userId ? "self" : "other",
+		actorId,
 		impersonatorId: row.impersonatorId ?? null,
 		agentId: row.agentId ?? null,
 		userId: row.userId ?? null,
@@ -234,7 +320,7 @@ async function administersOrganization(
 async function readableScope(
 	ctx: GenericEndpointContext,
 	query: { userId?: string | undefined; organizationId?: string | undefined },
-): Promise<{ userId?: string; organizationId?: string }> {
+): Promise<{ reader: Reader; userId?: string; organizationId?: string }> {
 	const carriesRequest = !!ctx.request || !!ctx.headers;
 	const session = carriesRequest
 		? await getSessionFromCtx(ctx, { disableCookieCache: true })
@@ -249,20 +335,20 @@ async function readableScope(
 				code: "UNAUTHORIZED",
 			});
 		}
-		return {};
+		return { reader: "all" };
 	}
 	const user = session.user;
-	if (isAdministrator(ctx, user)) return {};
+	if (isAdministrator(ctx, user)) return { reader: "all" };
 	if (query.organizationId !== undefined) {
 		if (!(await administersOrganization(ctx, user.id, query.organizationId))) {
 			throw forbidden();
 		}
-		return { organizationId: query.organizationId };
+		return { reader: "organization", organizationId: query.organizationId };
 	}
 	if (query.userId !== undefined && query.userId !== user.id) {
 		throw forbidden();
 	}
-	return { userId: user.id };
+	return { reader: "user", userId: user.id };
 }
 
 /**
@@ -438,7 +524,7 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 								(!filter.organizationId ||
 									row.organizationId === filter.organizationId),
 						)
-						.map(entryOf);
+						.map((row) => entryFor(scope.reader, row, options.privacy));
 					const last = page.at(-1);
 					return ctx.json({
 						entries,

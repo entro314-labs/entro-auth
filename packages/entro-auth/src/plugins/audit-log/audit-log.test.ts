@@ -389,8 +389,8 @@ describe("audit log", () => {
 	});
 
 	describe("reading", () => {
-		async function world() {
-			const instance = await setup();
+		async function world(options?: Parameters<typeof auditLog>[0]) {
+			const instance = await setup({ auditLog: options });
 			const { auth, context, signUp } = instance;
 			const boss = await signUp("boss@example.com");
 			await context.internalAdapter.updateUser(boss.user.id, { role: "admin" });
@@ -550,6 +550,172 @@ describe("audit log", () => {
 			});
 
 			expect(other.error?.status).toBe(403);
+		});
+
+		it("a user sees that someone else acted on their account, but not who, nor from where", async () => {
+			const { auth, client, boss, bob } = await world();
+			await auth.api.setRole({
+				headers: boss.headers,
+				body: { userId: bob.user.id, role: "user" },
+			});
+
+			const own = await client.auditLog.list({
+				query: { type: "user.updated", limit: 200 },
+				fetchOptions: { headers: bob.headers },
+			});
+			const byBoss = own.data?.entries.find((entry) => entry.actor === "other");
+			const byBob = own.data?.entries.find((entry) => entry.actor === "self");
+
+			expect(byBoss).toMatchObject({
+				userId: bob.user.id,
+				actorId: null,
+				impersonatorId: null,
+				ipAddress: null,
+				userAgent: null,
+				hash: null,
+				payload: { fields: "role" },
+			});
+			expect(JSON.stringify(byBoss)).not.toContain(boss.user.id);
+			// What Bob did himself keeps his own address.
+			expect(byBob).toMatchObject({ actorId: bob.user.id, hash: null });
+			expect(byBob?.ipAddress).not.toBeNull();
+		});
+
+		it("with revealActorToUser, a user sees who acted, still not from where", async () => {
+			const { auth, client, boss, bob } = await world({
+				privacy: { revealActorToUser: true },
+			});
+			await auth.api.setRole({
+				headers: boss.headers,
+				body: { userId: bob.user.id, role: "user" },
+			});
+
+			const own = await client.auditLog.list({
+				query: { type: "user.updated", limit: 200 },
+				fetchOptions: { headers: bob.headers },
+			});
+			const byBoss = own.data?.entries.find((entry) => entry.actor === "other");
+
+			expect(byBoss).toMatchObject({
+				actorId: boss.user.id,
+				ipAddress: null,
+				userAgent: null,
+				payload: { actorId: boss.user.id, fields: "role" },
+			});
+		});
+
+		it("a user does not see the address of an administrator impersonating them", async () => {
+			const { auth, client, boss, bob } = await world();
+			const impersonating = await auth.api.impersonateUser({
+				headers: boss.headers,
+				body: { userId: bob.user.id },
+				asResponse: true,
+			});
+			const asBob = convertSetCookieToCookie(impersonating.headers);
+			await auth.api.updateUser({ headers: asBob, body: { name: "Not Bob" } });
+
+			const own = await client.auditLog.list({
+				query: { limit: 200 },
+				fetchOptions: { headers: bob.headers },
+			});
+			// Newest first: the change made while impersonated.
+			const changed = own.data?.entries.find(
+				(entry) =>
+					entry.type === "user.updated" && entry.payload.fields === "name",
+			);
+			const opened = own.data?.entries.find(
+				(entry) => entry.type === "session.created" && entry.actor === "other",
+			);
+
+			expect(changed).toMatchObject({
+				impersonatorId: null,
+				ipAddress: null,
+				userAgent: null,
+			});
+			expect(opened).toMatchObject({
+				actorId: null,
+				ipAddress: null,
+				payload: {},
+			});
+			expect(JSON.stringify(own.data?.entries)).not.toContain(boss.user.id);
+		});
+
+		it("an organization's owner sees no member's address unless asked to", async () => {
+			const hidden = await world();
+			const shown = await world({
+				privacy: { revealNetworkToOrganization: true },
+			});
+
+			const read = (w: typeof hidden) =>
+				w.client.auditLog.list({
+					query: { organizationId: w.a },
+					fetchOptions: { headers: w.alice.headers },
+				});
+			const without = (await read(hidden)).data?.entries ?? [];
+			const withNetwork = (await read(shown)).data?.entries ?? [];
+
+			expect(without.length).toBeGreaterThan(0);
+			expect(
+				without.every(
+					(entry) =>
+						entry.ipAddress === null &&
+						entry.userAgent === null &&
+						entry.impersonatorId === null &&
+						entry.hash === null,
+				),
+			).toBe(true);
+			expect(withNetwork.some((entry) => entry.ipAddress !== null)).toBe(true);
+		});
+
+		it("an administrator and server code see every field", async () => {
+			const { auth, client, boss, bob } = await world();
+			await auth.api.setRole({
+				headers: boss.headers,
+				body: { userId: bob.user.id, role: "user" },
+			});
+
+			const asAdmin = await client.auditLog.list({
+				query: { userId: bob.user.id, type: "user.updated", limit: 200 },
+				fetchOptions: { headers: boss.headers },
+			});
+			const fromServer = await auth.api.listAuditLog({
+				query: { userId: bob.user.id, type: "user.updated", limit: 200 },
+			});
+
+			for (const entries of [asAdmin.data?.entries, fromServer.entries]) {
+				const byBoss = entries?.find((entry) => entry.actor === "other");
+				expect(byBoss).toMatchObject({ actorId: boss.user.id });
+				expect(byBoss?.ipAddress).not.toBeNull();
+				expect(byBoss?.hash).toMatch(/^[0-9a-f]{64}$/);
+			}
+		});
+
+		it("an organization administrator whose role is taken away loses access at once", async () => {
+			const { auth, client, alice, bob, a } = await world();
+			const members = await auth.api.listMembers({
+				headers: alice.headers,
+				query: { organizationId: a },
+			});
+			const bobs = members.members.find(
+				(entry) => entry.userId === bob.user.id,
+			);
+			await auth.api.updateMemberRole({
+				headers: alice.headers,
+				body: { memberId: bobs!.id, role: "admin", organizationId: a },
+			});
+			const read = () =>
+				client.auditLog.list({
+					query: { organizationId: a },
+					fetchOptions: { headers: bob.headers },
+				});
+			expect((await read()).error).toBeNull();
+
+			await auth.api.updateMemberRole({
+				headers: alice.headers,
+				body: { memberId: bobs!.id, role: "member", organizationId: a },
+			});
+
+			expect((await read()).error?.status).toBe(403);
 		});
 
 		it("a plain member cannot read the organization's entries", async () => {
