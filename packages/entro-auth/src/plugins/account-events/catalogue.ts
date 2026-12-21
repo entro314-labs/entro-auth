@@ -216,7 +216,7 @@ const BOOKKEEPING_FIELDS = new Set([
 ]);
 
 /** The most characters a free-text value keeps, by what it is. */
-export const TEXT_LIMITS = {
+const TEXT_LIMITS = {
 	userAgent: 512,
 	name: 256,
 	email: 320,
@@ -238,7 +238,7 @@ const UNSAFE_TEXT =
  * Free text as it may be stored or sent: without the characters above, and
  * cut to `max` characters (code points, so none is split in two).
  */
-export function cleanText(text: string, max: number): string {
+function cleanText(text: string, max: number): string {
 	let out = "";
 	let count = 0;
 	for (const character of text.replace(UNSAFE_TEXT, "")) {
@@ -352,7 +352,7 @@ function isSelfService(path: string | undefined) {
 }
 
 /** Who did it, from where, as the request says. */
-export function circumstancesOf(
+function circumstancesOf(
 	context: HookContext | HookEndpointContext,
 	auth: AuthContext,
 	session: SessionLike = context?.context.session ?? null,
