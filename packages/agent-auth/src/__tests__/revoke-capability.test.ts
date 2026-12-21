@@ -82,21 +82,22 @@ async function createDelegatedAgent(opts?: {
 	const { hostId } = await json<{ hostId: string }>(hostRes);
 
 	const agentKeypair = await generateTestKeypair();
-	const hostJWT = await createHostJWT(
-		hostKeypair.privateKey,
-		hostKeypair.publicKey,
-		agentKeypair.publicKey,
-		hostId,
-	);
-	const regRes = await client.api("/agent/register", {
-		method: "POST",
-		headers: { authorization: `Bearer ${hostJWT}` },
-		body: JSON.stringify({
+	const regRes = await client.jwtPost(
+		"/agent/register",
+		{
 			name: "Revoke-Cap Agent",
 			capabilities: opts?.capabilities ?? ["check_balance", "transfer"],
 			mode: "delegated",
-		}),
-	});
+		},
+		(request) =>
+			createHostJWT(
+				hostKeypair.privateKey,
+				hostKeypair.publicKey,
+				agentKeypair.publicKey,
+				hostId,
+				request,
+			),
+	);
 	const regBody = await json<{
 		agent_id?: string;
 		error?: string;
@@ -133,18 +134,15 @@ describe("POST /agent/revoke-capability", () => {
 		expect(body.grant_ids.length).toBeGreaterThan(0);
 
 		// The other grant must remain active — executing it still works.
-		const agentJWT = await createAgentJWT(
-			fixture.agentKeypair.privateKey,
-			fixture.agentId,
-			{
-				capabilities: ["check_balance"],
-			},
+		const execOk = await client.jwtPost(
+			"/capability/execute",
+			{ capability: "check_balance" },
+			(request) =>
+				createAgentJWT(fixture.agentKeypair.privateKey, fixture.agentId, {
+					capabilities: ["check_balance"],
+					request,
+				}),
 		);
-		const execOk = await client.api("/capability/execute", {
-			method: "POST",
-			headers: { authorization: `Bearer ${agentJWT}` },
-			body: JSON.stringify({ capability: "check_balance" }),
-		});
 		expect(execOk.ok).toBe(true);
 	});
 
@@ -155,18 +153,15 @@ describe("POST /agent/revoke-capability", () => {
 			sessionCookie,
 		);
 
-		const agentJWT = await createAgentJWT(
-			fixture.agentKeypair.privateKey,
-			fixture.agentId,
-			{
-				capabilities: ["transfer"],
-			},
+		const res = await client.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer" },
+			(request) =>
+				createAgentJWT(fixture.agentKeypair.privateKey, fixture.agentId, {
+					capabilities: ["transfer"],
+					request,
+				}),
 		);
-		const res = await client.api("/capability/execute", {
-			method: "POST",
-			headers: { authorization: `Bearer ${agentJWT}` },
-			body: JSON.stringify({ capability: "transfer" }),
-		});
 		await expectError(res, "grant_revoked", 403);
 	});
 
@@ -175,18 +170,15 @@ describe("POST /agent/revoke-capability", () => {
 		const restricted = await createDelegatedAgent({
 			capabilities: ["check_balance"],
 		});
-		const agentJWT = await createAgentJWT(
-			restricted.agentKeypair.privateKey,
-			restricted.agentId,
-			{
-				capabilities: ["transfer"],
-			},
+		const res = await client.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer" },
+			(request) =>
+				createAgentJWT(restricted.agentKeypair.privateKey, restricted.agentId, {
+					capabilities: ["transfer"],
+					request,
+				}),
 		);
-		const res = await client.api("/capability/execute", {
-			method: "POST",
-			headers: { authorization: `Bearer ${agentJWT}` },
-			body: JSON.stringify({ capability: "transfer" }),
-		});
 		// Either capability_not_granted (no auto-grant) or grant_revoked is wrong
 		// — confirm it's specifically the "never granted" path.
 		const body = await json<{ error: string }>(res);
@@ -211,18 +203,14 @@ describe("POST /agent/revoke-capability", () => {
 	});
 
 	it("allows the agent to self-revoke via its own JWT", async () => {
-		const agentJWT = await createAgentJWT(
-			fixture.agentKeypair.privateKey,
-			fixture.agentId,
+		const res = await client.jwtPost(
+			"/agent/revoke-capability",
+			{ agent_id: fixture.agentId, capabilities: ["check_balance"] },
+			(request) =>
+				createAgentJWT(fixture.agentKeypair.privateKey, fixture.agentId, {
+					request,
+				}),
 		);
-		const res = await client.api("/agent/revoke-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${agentJWT}` },
-			body: JSON.stringify({
-				agent_id: fixture.agentId,
-				capabilities: ["check_balance"],
-			}),
-		});
 		expect(res.ok).toBe(true);
 		const body = await json<{ revoked: string[] }>(res);
 		expect(body.revoked).toEqual(["check_balance"]);
@@ -230,18 +218,17 @@ describe("POST /agent/revoke-capability", () => {
 
 	it("rejects an agent JWT trying to revoke another agent's capability", async () => {
 		const other = await createDelegatedAgent();
-		const otherJWT = await createAgentJWT(
-			other.agentKeypair.privateKey,
-			other.agentId,
-		);
-		const res = await client.api("/agent/revoke-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${otherJWT}` },
-			body: JSON.stringify({
+		const res = await client.jwtPost(
+			"/agent/revoke-capability",
+			{
 				agent_id: fixture.agentId, // belongs to a different agent
 				capabilities: ["check_balance"],
-			}),
-		});
+			},
+			(request) =>
+				createAgentJWT(other.agentKeypair.privateKey, other.agentId, {
+					request,
+				}),
+		);
 		// 404, as for an agent that does not exist: no answer reveals another
 		// party's agent.
 		await expectError(res, "agent_not_found", 404);
@@ -252,20 +239,18 @@ describe("POST /agent/revoke-capability", () => {
 		// For a "the host revokes from one of its existing agents" call, the
 		// simplest route is to mint a fresh keypair so the JWT is well-formed.
 		const dummyAgentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			fixture.hostKeypair.privateKey,
-			fixture.hostKeypair.publicKey,
-			dummyAgentKeypair.publicKey,
-			fixture.hostId,
+		const res = await client.jwtPost(
+			"/agent/revoke-capability",
+			{ agent_id: fixture.agentId, capabilities: ["transfer"] },
+			(request) =>
+				createHostJWT(
+					fixture.hostKeypair.privateKey,
+					fixture.hostKeypair.publicKey,
+					dummyAgentKeypair.publicKey,
+					fixture.hostId,
+					request,
+				),
 		);
-		const res = await client.api("/agent/revoke-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
-				agent_id: fixture.agentId,
-				capabilities: ["transfer"],
-			}),
-		});
 		expect(res.ok).toBe(true);
 		const body = await json<{ revoked: string[] }>(res);
 		expect(body.revoked).toEqual(["transfer"]);
@@ -274,20 +259,21 @@ describe("POST /agent/revoke-capability", () => {
 	it("rejects a host JWT trying to revoke an agent on a different host", async () => {
 		const other = await createDelegatedAgent();
 		const dummyAgentKeypair = await generateTestKeypair();
-		const otherHostJWT = await createHostJWT(
-			other.hostKeypair.privateKey,
-			other.hostKeypair.publicKey,
-			dummyAgentKeypair.publicKey,
-			other.hostId,
-		);
-		const res = await client.api("/agent/revoke-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${otherHostJWT}` },
-			body: JSON.stringify({
+		const res = await client.jwtPost(
+			"/agent/revoke-capability",
+			{
 				agent_id: fixture.agentId, // attached to a different host
 				capabilities: ["transfer"],
-			}),
-		});
+			},
+			(request) =>
+				createHostJWT(
+					other.hostKeypair.privateKey,
+					other.hostKeypair.publicKey,
+					dummyAgentKeypair.publicKey,
+					other.hostId,
+					request,
+				),
+		);
 		// 404, as for an agent that does not exist: no answer reveals another
 		// party's agent.
 		await expectError(res, "agent_not_found", 404);
@@ -425,15 +411,14 @@ describe("POST /agent/revoke-capability", () => {
 			sessionCookie,
 		);
 
-		const agentJWT = await createAgentJWT(
-			fixture.agentKeypair.privateKey,
-			fixture.agentId,
+		const res = await client.jwtPost(
+			"/agent/request-capability",
+			{ capabilities: ["transfer"] },
+			(request) =>
+				createAgentJWT(fixture.agentKeypair.privateKey, fixture.agentId, {
+					request,
+				}),
 		);
-		const res = await client.api("/agent/request-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${agentJWT}` },
-			body: JSON.stringify({ capabilities: ["transfer"] }),
-		});
 		expect(res.ok).toBe(true);
 		const body = await json<{
 			status: string;

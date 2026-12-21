@@ -11,6 +11,7 @@ import {
 	json,
 	signTestJWT,
 } from "./helpers";
+import type { BoundRequest } from "./helpers";
 
 /**
  * A host is identified by its key: the thumbprint the server computes from the
@@ -71,40 +72,45 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 	return { t, client, cookie, user, context, victimHost, agentsNamed };
 }
 
-/** A host JWT signed by `signer`, carrying `hostPublicKey` for registration. */
-async function hostJWT(opts: {
+/**
+ * A host JWT signed by `signer`, carrying `hostPublicKey` for registration,
+ * made for the request it is sent with.
+ */
+function hostJWT(opts: {
 	signer: Keypair;
 	iss: string;
 	hostPublicKey?: AgentJWK;
 	kid?: string;
 	claims?: Record<string, unknown>;
 }) {
-	return signTestJWT({
-		privateKey: opts.signer.privateKey,
-		subject: opts.iss,
-		issuer: opts.iss,
-		typ: "host+jwt",
-		audience: BASE,
-		...(opts.kid ? { kid: opts.kid } : {}),
-		additionalClaims: {
-			...(opts.hostPublicKey ? { host_public_key: opts.hostPublicKey } : {}),
-			agent_public_key: (await generateTestKeypair()).publicKey,
-			...opts.claims,
-		},
-	});
+	return async (request: BoundRequest) =>
+		signTestJWT({
+			privateKey: opts.signer.privateKey,
+			subject: opts.iss,
+			issuer: opts.iss,
+			typ: "host+jwt",
+			audience: BASE,
+			request,
+			...(opts.kid ? { kid: opts.kid } : {}),
+			additionalClaims: {
+				...(opts.hostPublicKey ? { host_public_key: opts.hostPublicKey } : {}),
+				agent_public_key: (await generateTestKeypair()).publicKey,
+				...opts.claims,
+			},
+		});
 }
 
 function register(
 	client: ReturnType<typeof createTestClient>,
-	jwt: string,
+	jwt: (request: BoundRequest) => Promise<string>,
 	name: string,
 	mode: "delegated" | "autonomous" = "delegated",
 ) {
-	return client.api("/agent/register", {
-		method: "POST",
-		headers: { authorization: `Bearer ${jwt}` },
-		body: JSON.stringify({ name, capabilities: ["read_data"], mode }),
-	});
+	return client.jwtPost(
+		"/agent/register",
+		{ name, capabilities: ["read_data"], mode },
+		jwt,
+	);
 }
 
 describe("host identity", () => {
@@ -119,7 +125,7 @@ describe("host identity", () => {
 
 		const res = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: attacker,
 				iss: `attacker-${crypto.randomUUID()}`,
 				hostPublicKey: { ...attacker.publicKey, kid: victim.kid },
@@ -141,7 +147,7 @@ describe("host identity", () => {
 
 		const res = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: attacker,
 				iss: attackerThumbprint,
 				hostPublicKey: { ...attacker.publicKey, kid: victim.kid },
@@ -163,7 +169,7 @@ describe("host identity", () => {
 		const host = await generateTestKeypair();
 		const res = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: host,
 				iss: "not-the-thumbprint",
 				hostPublicKey: host.publicKey,
@@ -184,7 +190,7 @@ describe("host identity", () => {
 		for (const iss of [victim.hostId, victim.kid]) {
 			const res = await register(
 				client,
-				await hostJWT({
+				hostJWT({
 					signer: attacker,
 					iss,
 					hostPublicKey: { ...attacker.publicKey, kid: victim.kid },
@@ -212,7 +218,7 @@ describe("host identity", () => {
 		const victimThumbprint = await computeThumbprint(victim.publicKey);
 		const victimRes = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: victim,
 				iss: victimThumbprint,
 				kid: "victim-key",
@@ -230,7 +236,7 @@ describe("host identity", () => {
 		const attacker = await generateTestKeypair();
 		const attackRes = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: attacker,
 				iss: await computeThumbprint(attacker.publicKey),
 				hostPublicKey: { ...attacker.publicKey, kid: "victim-key" },
@@ -267,7 +273,7 @@ describe("host identity", () => {
 
 		const res = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: victim,
 				iss: victimThumbprint,
 				hostPublicKey: { ...victim.publicKey, kid: victimThumbprint },
@@ -290,7 +296,7 @@ describe("claiming an autonomous agent", () => {
 		const kid = await computeThumbprint(victim.publicKey);
 		const res = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: victim,
 				iss: kid,
 				hostPublicKey: { ...victim.publicKey, kid },
@@ -305,14 +311,10 @@ describe("claiming an autonomous agent", () => {
 
 	function claim(
 		client: ReturnType<typeof createTestClient>,
-		jwt: string,
+		jwt: (request: BoundRequest) => Promise<string>,
 		agentId: string,
 	) {
-		return client.api("/agent/claim", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		return client.jwtPost("/agent/claim", { agent_id: agentId }, jwt);
 	}
 
 	it("is not possible with a kid copied from the agent's host", async () => {
@@ -322,7 +324,7 @@ describe("claiming an autonomous agent", () => {
 
 		const res = await claim(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: attacker,
 				iss: `attacker-${crypto.randomUUID()}`,
 				hostPublicKey: { ...attacker.publicKey, kid: victim.kid },
@@ -340,7 +342,7 @@ describe("claiming an autonomous agent", () => {
 
 		const res = await claim(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: other,
 				iss: await computeThumbprint(other.publicKey),
 				hostPublicKey: other.publicKey,
@@ -356,7 +358,7 @@ describe("claiming an autonomous agent", () => {
 		const kid = await computeThumbprint(victim.publicKey);
 		const regRes = await register(
 			client,
-			await hostJWT({
+			hostJWT({
 				signer: victim,
 				iss: kid,
 				hostPublicKey: { ...victim.publicKey, kid },
@@ -368,7 +370,7 @@ describe("claiming an autonomous agent", () => {
 
 		const res = await claim(
 			client,
-			await hostJWT({ signer: victim, iss: kid }),
+			hostJWT({ signer: victim, iss: kid }),
 			agentId,
 		);
 		expect(res.ok).toBe(true);
@@ -384,7 +386,7 @@ describe("CIBA requests", () => {
 		const victim = await victimHost();
 		const regRes = await register(
 			client,
-			await hostJWT({ signer: victim.keypair, iss: victim.hostId }),
+			hostJWT({ signer: victim.keypair, iss: victim.hostId }),
 			"ciba-victim",
 		);
 		const { agent_id: victimAgentId } = await json<{ agent_id: string }>(
@@ -401,16 +403,11 @@ describe("CIBA requests", () => {
 			otherCreated,
 		);
 
-		const res = await client.api("/agent/ciba/authorize", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await hostJWT({ signer: other, iss: otherHostId })}`,
-			},
-			body: JSON.stringify({
-				login_hint: user.email,
-				agent_id: victimAgentId,
-			}),
-		});
+		const res = await client.jwtPost(
+			"/agent/ciba/authorize",
+			{ login_hint: user.email, agent_id: victimAgentId },
+			hostJWT({ signer: other, iss: otherHostId }),
+		);
 		expect(res.status).toBe(404);
 	});
 });

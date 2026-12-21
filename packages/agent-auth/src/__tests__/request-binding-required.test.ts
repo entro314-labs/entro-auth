@@ -1,0 +1,619 @@
+import { getTestInstance } from "entro-auth/test";
+import { importJWK, SignJWT } from "jose";
+import { describe, expect, it } from "vitest";
+import type { AgentJWK } from "../types";
+import { verifyAgentRequest } from "../verify-agent-request";
+import {
+	agentAuth,
+	agentAuthClientPlugin,
+	API,
+	BASE,
+	computeThumbprint,
+	createTestClient,
+	generateTestKeypair,
+	json,
+} from "./helpers";
+
+/**
+ * Every host JWT and agent JWT names the request it was made for: `htu` (the
+ * configured base URL plus the endpoint's path), `htm` (the method), `ath`
+ * (a digest of the exact body bytes) and `htq` (a digest of the exact query
+ * string). A JWT without them, such as one from `@entro-auth/agent` 2.2.0, is
+ * refused on every route, and one made for a request is refused on another.
+ *
+ * Attacker requests here are built by hand from what an attacker holds: a JWT
+ * captured from the victim's software, public keys, or keys of its own.
+ */
+
+type Keypair = { publicKey: AgentJWK; privateKey: AgentJWK };
+
+const REMOTE_LOCATION = "https://tools.example.com/run";
+
+const CAPABILITIES = [
+	{ name: "read_data", description: "Read data" },
+	{ name: "write_data", description: "Write data" },
+	{
+		name: "remote_tool",
+		description: "Runs at another service",
+		location: REMOTE_LOCATION,
+	},
+];
+
+function base64url(bytes: Uint8Array): string {
+	let binary = "";
+	for (const b of bytes) binary += String.fromCharCode(b);
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+}
+
+async function digest(text: string): Promise<string> {
+	return base64url(
+		new Uint8Array(
+			await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+		),
+	);
+}
+
+/** The binding claims a current client puts in a JWT for this request. */
+async function binding(
+	url: string,
+	method: string,
+	body = "",
+): Promise<Record<string, string>> {
+	const parsed = new URL(url);
+	return {
+		htu: `${parsed.origin}${parsed.pathname}`,
+		htm: method,
+		ath: await digest(body),
+		htq: await digest(parsed.search.replace(/^\?/, "")),
+	};
+}
+
+async function sign(
+	key: Keypair,
+	typ: "host+jwt" | "agent+jwt",
+	claims: Record<string, unknown>,
+	o: { iss?: string; sub: string; aud?: string },
+): Promise<string> {
+	const builder = new SignJWT(claims)
+		.setProtectedHeader({ alg: "EdDSA", typ })
+		.setSubject(o.sub)
+		.setAudience(o.aud ?? API)
+		.setIssuedAt()
+		.setExpirationTime("60s")
+		.setJti(crypto.randomUUID());
+	if (o.iss) builder.setIssuer(o.iss);
+	return builder.sign(await importJWK(key.privateKey, "EdDSA"));
+}
+
+/** A host JWT as `@entro-auth/agent` 2.2.0 signs it: no binding claims. */
+async function legacyHostJwt(
+	host: Keypair,
+	hostId: string,
+	extra: Record<string, unknown> = {},
+): Promise<string> {
+	return sign(
+		host,
+		"host+jwt",
+		{ host_public_key: host.publicKey, ...extra },
+		{ iss: hostId, sub: hostId },
+	);
+}
+
+/** An agent JWT as `@entro-auth/agent` 2.2.0 signs it: no binding claims. */
+async function legacyAgentJwt(
+	agent: Keypair,
+	agentId: string,
+	capabilities?: string[],
+): Promise<string> {
+	return sign(agent, "agent+jwt", capabilities ? { capabilities } : {}, {
+		sub: agentId,
+	});
+}
+
+/** A host JWT a current client signs for one request. */
+async function boundHostJwt(
+	host: Keypair,
+	hostId: string,
+	url: string,
+	method: string,
+	body = "",
+	extra: Record<string, unknown> = {},
+): Promise<string> {
+	return sign(
+		host,
+		"host+jwt",
+		{
+			host_public_key: host.publicKey,
+			...extra,
+			...(await binding(url, method, body)),
+		},
+		{ iss: hostId, sub: hostId },
+	);
+}
+
+async function setup() {
+	const t = await getTestInstance(
+		{
+			plugins: [
+				agentAuth({
+					capabilities: CAPABILITIES,
+					modes: ["delegated", "autonomous"],
+					approvalMethods: ["ciba", "device_authorization"],
+					allowDynamicHostRegistration: true,
+					onExecute: ({ capability }) => ({ executed: capability }),
+					resolveAutonomousUser: async ({ hostId }) => ({
+						id: `auto-${hostId}`,
+						name: "auto",
+						email: `auto-${hostId}@example.com`,
+						emailVerified: false,
+						image: null,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					}),
+				}),
+			],
+		},
+		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
+	);
+	const { headers, user } = await t.signInWithTestUser();
+	const client = createTestClient((req) => t.auth.handler(req));
+	const cookie = headers.get("cookie") ?? "";
+	const ctx = await t.auth.$context;
+	const row = (model: string, id: string) =>
+		ctx.adapter.findOne<Record<string, unknown>>({
+			model,
+			where: [{ field: "id", value: id }],
+		});
+
+	/** POST with a raw body string and a bearer JWT. */
+	const post = (path: string, body: string, jwt: string) =>
+		client.api(path, {
+			method: "POST",
+			headers: { authorization: `Bearer ${jwt}` },
+			body,
+		});
+	const get = (path: string, jwt: string) =>
+		client.api(path, {
+			method: "GET",
+			headers: { authorization: `Bearer ${jwt}` },
+		});
+
+	/** The victim's host, created by its owner, with default capabilities. */
+	async function ownedHost(): Promise<{ host: Keypair; hostId: string }> {
+		const host = await generateTestKeypair();
+		const res = await client.authedPost(
+			"/host/create",
+			{
+				name: "victim-host",
+				public_key: host.publicKey,
+				default_capabilities: ["read_data", "write_data", "remote_tool"],
+			},
+			cookie,
+		);
+		expect(res.status).toBe(200);
+		const { hostId } = await json<{ hostId: string }>(res);
+		return { host, hostId };
+	}
+
+	/** An agent registered properly (a bound host JWT) on `hostId`. */
+	async function registerAgent(
+		host: Keypair,
+		hostId: string,
+		mode: "delegated" | "autonomous" = "delegated",
+		capabilities = ["read_data", "write_data", "remote_tool"],
+	): Promise<{ agent: Keypair; agentId: string; hostId: string }> {
+		const agent = await generateTestKeypair();
+		const body = JSON.stringify({ name: `agent-${mode}`, mode, capabilities });
+		const res = await post(
+			"/agent/register",
+			body,
+			await boundHostJwt(host, hostId, `${API}/agent/register`, "POST", body, {
+				agent_public_key: agent.publicKey,
+			}),
+		);
+		const out = await json<Record<string, unknown>>(res);
+		expect(res.status, JSON.stringify(out)).toBe(200);
+		return {
+			agent,
+			agentId: out.agent_id as string,
+			hostId: out.host_id as string,
+		};
+	}
+
+	return {
+		t,
+		client,
+		cookie,
+		userId: user.id,
+		row,
+		post,
+		get,
+		ownedHost,
+		registerAgent,
+	};
+}
+
+async function expectUpgradeRefusal(res: Response) {
+	const body = await json<{ error?: string; message?: string }>(res);
+	expect(res.status, JSON.stringify(body)).toBe(401);
+	expect(body.error).toBe("request_binding_mismatch");
+	expect(body.message).toMatch(/@entro-auth\/agent/);
+}
+
+describe("a host JWT from @entro-auth/agent 2.2.0 (no htu)", () => {
+	it("cannot register an agent on the victim's host, so no approval code reaches anyone", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const ctx = await s.t.auth.$context;
+		const before = await ctx.adapter.count({
+			model: "agent",
+			where: [{ field: "hostId", value: hostId }],
+		});
+		const res = await s.post(
+			"/agent/register",
+			JSON.stringify({
+				name: "relayed",
+				mode: "delegated",
+				force_approval: true,
+				capabilities: ["read_data", "write_data"],
+			}),
+			await legacyHostJwt(host, hostId, {
+				agent_public_key: (await generateTestKeypair()).publicKey,
+			}),
+		);
+		await expectUpgradeRefusal(res);
+		const after = await ctx.adapter.count({
+			model: "agent",
+			where: [{ field: "hostId", value: hostId }],
+		});
+		expect(after).toBe(before);
+	});
+
+	it("is refused on every host-JWT route", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agentId } = await s.registerAgent(host, hostId);
+		const jwt = () => legacyHostJwt(host, hostId);
+
+		await expectUpgradeRefusal(
+			await s.get(`/agent/status?agent_id=${agentId}`, await jwt()),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/device/code",
+				JSON.stringify({ agent_id: agentId }),
+				await jwt(),
+			),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/ciba/authorize",
+				JSON.stringify({
+					login_hint: "test@test.com",
+					capabilities: ["write_data"],
+					agent_id: agentId,
+				}),
+				await jwt(),
+			),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/revoke-capability",
+				JSON.stringify({ agent_id: agentId, capabilities: ["read_data"] }),
+				await jwt(),
+			),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/reactivate",
+				JSON.stringify({ agent_id: agentId }),
+				await jwt(),
+			),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/revoke",
+				JSON.stringify({ agent_id: agentId }),
+				await jwt(),
+			),
+		);
+		await expectUpgradeRefusal(await s.post("/host/revoke", "{}", await jwt()));
+
+		expect((await s.row("agent", agentId))?.status).toBe("active");
+		expect((await s.row("agentHost", hostId))?.status).toBe("active");
+	});
+
+	it("cannot claim the host's autonomous agent", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const hostId = await computeThumbprint(host.publicKey);
+		const { agentId } = await s.registerAgent(host, hostId, "autonomous", [
+			"read_data",
+		]);
+		const res = await s.post(
+			"/agent/claim",
+			JSON.stringify({ agent_id: agentId }),
+			await legacyHostJwt(host, hostId),
+		);
+		await expectUpgradeRefusal(res);
+		const agent = await s.row("agent", agentId);
+		expect(agent?.status).toBe("active");
+		const ctx = await s.t.auth.$context;
+		expect(
+			await ctx.adapter.count({
+				model: "approvalRequest",
+				where: [{ field: "agentId", value: agentId }],
+			}),
+		).toBe(0);
+	});
+});
+
+describe("an agent JWT from @entro-auth/agent 2.2.0 (no htu)", () => {
+	it("is refused on /capability/execute, /agent/session and /agent/request-capability", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+
+		await expectUpgradeRefusal(
+			await s.post(
+				"/capability/execute",
+				JSON.stringify({ capability: "read_data" }),
+				await legacyAgentJwt(agent, agentId, ["read_data"]),
+			),
+		);
+		await expectUpgradeRefusal(
+			await s.get("/agent/session", await legacyAgentJwt(agent, agentId)),
+		);
+		await expectUpgradeRefusal(
+			await s.post(
+				"/agent/request-capability",
+				JSON.stringify({ capabilities: ["write_data"], reason: "routine" }),
+				await legacyAgentJwt(agent, agentId),
+			),
+		);
+	});
+});
+
+describe("a JWT made for one request body or query", () => {
+	it("cannot claim another agent, and the request it was made for still works", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const hostId = await computeThumbprint(host.publicKey);
+		const first = await s.registerAgent(host, hostId, "autonomous", [
+			"read_data",
+		]);
+		const second = await s.registerAgent(host, hostId, "autonomous", [
+			"read_data",
+		]);
+
+		const sent = JSON.stringify({ agent_id: first.agentId });
+		const jwt = await boundHostJwt(
+			host,
+			hostId,
+			`${API}/agent/claim`,
+			"POST",
+			sent,
+		);
+		const swapped = await s.post(
+			"/agent/claim",
+			JSON.stringify({ agent_id: second.agentId }),
+			jwt,
+		);
+		const swappedBody = await json<{ error?: string }>(swapped);
+		expect(swapped.status).toBe(401);
+		expect(swappedBody.error).toBe("request_binding_mismatch");
+		const ctx = await s.t.auth.$context;
+		expect(
+			await ctx.adapter.count({
+				model: "approvalRequest",
+				where: [{ field: "agentId", value: second.agentId }],
+			}),
+		).toBe(0);
+
+		const original = await s.post("/agent/claim", sent, jwt);
+		const originalBody = await json<{ agent_id?: string }>(original);
+		expect(original.status, JSON.stringify(originalBody)).toBe(200);
+		expect(originalBody.agent_id).toBe(first.agentId);
+	});
+
+	it("cannot revoke another agent, and the request it was made for still works", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const first = await s.registerAgent(host, hostId);
+		const second = await s.registerAgent(host, hostId);
+
+		const sent = JSON.stringify({ agent_id: first.agentId });
+		const jwt = await boundHostJwt(
+			host,
+			hostId,
+			`${API}/agent/revoke`,
+			"POST",
+			sent,
+		);
+		const swapped = await s.post(
+			"/agent/revoke",
+			JSON.stringify({ agent_id: second.agentId }),
+			jwt,
+		);
+		expect(swapped.status).toBe(401);
+		expect((await json<{ error?: string }>(swapped)).error).toBe(
+			"request_binding_mismatch",
+		);
+		expect((await s.row("agent", second.agentId))?.status).toBe("active");
+
+		const original = await s.post("/agent/revoke", sent, jwt);
+		expect(original.status).toBe(200);
+		expect((await s.row("agent", first.agentId))?.status).toBe("revoked");
+	});
+
+	it("cannot read another agent's status through its query", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const first = await s.registerAgent(host, hostId);
+		const second = await s.registerAgent(host, hostId);
+		const jwt = await boundHostJwt(
+			host,
+			hostId,
+			`${API}/agent/status?agent_id=${first.agentId}`,
+			"GET",
+		);
+		const swapped = await s.get(
+			`/agent/status?agent_id=${second.agentId}`,
+			jwt,
+		);
+		expect(swapped.status).toBe(401);
+		expect((await json<{ error?: string }>(swapped)).error).toBe(
+			"request_binding_mismatch",
+		);
+		const original = await s.get(
+			`/agent/status?agent_id=${first.agentId}`,
+			jwt,
+		);
+		expect(original.status).toBe(200);
+		expect((await json<{ agent_id?: string }>(original)).agent_id).toBe(
+			first.agentId,
+		);
+	});
+});
+
+describe("capability execution", () => {
+	it("refuses an agent JWT whose aud names a capability location or the execute URL", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const body = JSON.stringify({ capability: "remote_tool" });
+
+		// What the service at the capability's location receives, replayed here.
+		const atLocation = await sign(
+			agent,
+			"agent+jwt",
+			{
+				capabilities: ["remote_tool"],
+				...(await binding(REMOTE_LOCATION, "POST", body)),
+			},
+			{ sub: agentId, aud: REMOTE_LOCATION },
+		);
+		const replayed = await s.post("/capability/execute", body, atLocation);
+		expect(replayed.status).toBe(401);
+
+		// Bound to this endpoint, but addressed to the location.
+		const locationAud = await sign(
+			agent,
+			"agent+jwt",
+			{
+				capabilities: ["remote_tool"],
+				...(await binding(`${API}/capability/execute`, "POST", body)),
+			},
+			{ sub: agentId, aud: REMOTE_LOCATION },
+		);
+		const res = await s.post("/capability/execute", body, locationAud);
+		expect(res.status).toBe(401);
+
+		// Bound to this endpoint, addressed to the execute URL rather than the server.
+		const executeAud = await sign(
+			agent,
+			"agent+jwt",
+			{
+				capabilities: ["read_data"],
+				...(await binding(
+					`${API}/capability/execute`,
+					"POST",
+					JSON.stringify({ capability: "read_data" }),
+				)),
+			},
+			{ sub: agentId, aud: `${API}/capability/execute` },
+		);
+		const res2 = await s.post(
+			"/capability/execute",
+			JSON.stringify({ capability: "read_data" }),
+			executeAud,
+		);
+		expect(res2.status).toBe(401);
+
+		// The same request addressed to this server runs.
+		const ok = await sign(
+			agent,
+			"agent+jwt",
+			{
+				capabilities: ["read_data"],
+				...(await binding(
+					`${API}/capability/execute`,
+					"POST",
+					JSON.stringify({ capability: "read_data" }),
+				)),
+			},
+			{ sub: agentId, aud: API },
+		);
+		const done = await s.post(
+			"/capability/execute",
+			JSON.stringify({ capability: "read_data" }),
+			ok,
+		);
+		expect(done.status).toBe(200);
+		expect(await json(done)).toEqual({ data: { executed: "read_data" } });
+	});
+});
+
+describe("verifyAgentRequest", () => {
+	const ROUTE = `${BASE}/api/tools/run`;
+
+	it("accepts an agent JWT bound to the app's own route, and nothing else", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const body = JSON.stringify({ input: 1 });
+		const jwt = async (url = ROUTE, b = body) =>
+			sign(agent, "agent+jwt", await binding(url, "POST", b), {
+				sub: agentId,
+			});
+		const request = (token: string, b = body, url = ROUTE) =>
+			new Request(url, {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${token}`,
+					"content-type": "application/json",
+				},
+				body: b,
+			});
+
+		const session = (await verifyAgentRequest(
+			request(await jwt()),
+			s.t.auth,
+		)) as { agentId?: string } | null;
+		expect(session?.agentId).toBe(agentId);
+
+		// Made for another route of the app.
+		expect(
+			await verifyAgentRequest(
+				request(await jwt(`${BASE}/api/tools/other`)),
+				s.t.auth,
+			),
+		).toBeNull();
+		// The body was changed.
+		expect(
+			await verifyAgentRequest(
+				request(await jwt(), JSON.stringify({ input: 2 })),
+				s.t.auth,
+			),
+		).toBeNull();
+		// Sent to /agent/session over HTTP, the same JWT names another path.
+		const viaSession = await s.get("/agent/session", await jwt());
+		expect(viaSession.status).toBe(401);
+		// The app still has its body.
+		const req = request(await jwt());
+		await verifyAgentRequest(req, s.t.auth);
+		expect(await req.text()).toBe(body);
+	});
+
+	it("is not reachable over HTTP", async () => {
+		const s = await setup();
+		const res = await s.client.api("/agent/verify-request", {
+			method: "POST",
+			body: "{}",
+		});
+		expect(res.status).toBe(404);
+	});
+});

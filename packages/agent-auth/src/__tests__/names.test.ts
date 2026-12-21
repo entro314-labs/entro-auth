@@ -2,9 +2,9 @@ import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { displayName } from "../routes/_helpers";
 import type { AgentJWK } from "../types";
+import type { BoundRequest } from "./helpers";
 import {
 	computeThumbprint,
-	API,
 	agentAuth,
 	agentAuthClientPlugin,
 	BASE,
@@ -82,6 +82,7 @@ async function createHostJWTWithName(
 	hostPrivateKey: AgentJWK,
 	hostPublicKey: AgentJWK,
 	agentPublicKey: AgentJWK,
+	request: BoundRequest,
 	hostName?: string,
 ): Promise<string> {
 	// §4.2: an unknown host's iss is the thumbprint of its key.
@@ -92,6 +93,7 @@ async function createHostJWTWithName(
 		issuer: hostId,
 		typ: "host+jwt",
 		audience: BASE,
+		request,
 		additionalClaims: {
 			host_public_key: hostPublicKey,
 			agent_public_key: agentPublicKey,
@@ -105,25 +107,17 @@ describe("Dynamic host name from JWT", () => {
 		const hostKeypair = await generateTestKeypair();
 		const agentKeypair = await generateTestKeypair();
 
-		const hostJWT = await createHostJWTWithName(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			"Cursor on Bereket's MacBook Pro",
-		);
-
-		const res = await auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Cursor on Bereket's MacBook Pro",
-					mode: "autonomous",
-				}),
-			}),
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "Cursor on Bereket's MacBook Pro", mode: "autonomous" },
+			(request) =>
+				createHostJWTWithName(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					request,
+					"Cursor on Bereket's MacBook Pro",
+				),
 		);
 
 		expect(res.ok).toBe(true);
@@ -139,26 +133,17 @@ describe("Dynamic host name from JWT", () => {
 		const hostKeypair = await generateTestKeypair();
 		const agentKeypair = await generateTestKeypair();
 
-		const hostJWT = await createHostJWTWithName(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			// no host_name in JWT
-		);
-
-		const res = await auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "My Agent",
-					host_name: "Linux Server",
-					mode: "autonomous",
-				}),
-			}),
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "My Agent", host_name: "Linux Server", mode: "autonomous" },
+			(request) =>
+				createHostJWTWithName(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					request,
+					// no host_name in JWT
+				),
 		);
 
 		expect(res.ok).toBe(true);

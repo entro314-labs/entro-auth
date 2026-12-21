@@ -27,6 +27,8 @@ export function updateHost(
 		"/host/update",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				host_id: z.string().meta({ description: "ID of the host to update" }),
 				name: z.string().optional().meta({

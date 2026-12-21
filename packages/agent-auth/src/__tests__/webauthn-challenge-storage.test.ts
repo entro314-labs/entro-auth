@@ -137,22 +137,24 @@ async function setup(extra?: Parameters<typeof getTestInstance>[0]) {
 	const unownedAgent = async (): Promise<Agent> => {
 		const host = await generateTestKeypair();
 		const iss = await computeThumbprint(host.publicKey);
-		const jwt = await signTestJWT({
-			privateKey: host.privateKey,
-			subject: iss,
-			issuer: iss,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				host_public_key: host.publicKey,
-				agent_public_key: (await generateTestKeypair()).publicKey,
-			},
-		});
-		const res = await first.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ name: "Unowned", capabilities: ["read_data"] }),
-		});
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await first.jwtPost(
+			"/agent/register",
+			{ name: "Unowned", capabilities: ["read_data"] },
+			(request) =>
+				signTestJWT({
+					privateKey: host.privateKey,
+					subject: iss,
+					issuer: iss,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						host_public_key: host.publicKey,
+						agent_public_key: agentPublicKey,
+					},
+				}),
+		);
 		const body = await json<Record<string, unknown>>(res);
 		expect(res.ok).toBe(true);
 		return { agentId: body.agent_id as string, userCode: userCodeOf(body) };

@@ -51,6 +51,8 @@ export function claimAgent(
 		"/agent/claim",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string().meta({
 					description: "ID of the autonomous agent to claim.",
@@ -149,9 +151,9 @@ export function claimAgent(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				// Bound to this endpoint when the client says so (clients before
-				// @entro-auth/agent 2.3 send no htu).
-				checkRequestBinding(ctx, payload, { method: "POST", required: false });
+				// Bound to this request (htu, htm, ath, htq) before its jti is
+				// spent.
+				await checkRequestBinding(ctx, payload);
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					const jtiKey = `host:${hostRecord.id}:${payload.jti}`;
@@ -203,9 +205,9 @@ export function claimAgent(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				// Bound to this endpoint when the client says so (clients before
-				// @entro-auth/agent 2.3 send no htu).
-				checkRequestBinding(ctx, payload, { method: "POST", required: false });
+				// Bound to this request (htu, htm, ath, htq) before its jti is
+				// spent.
+				await checkRequestBinding(ctx, payload);
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;

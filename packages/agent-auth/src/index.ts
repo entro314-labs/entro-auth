@@ -181,6 +181,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 			rotateKey: routes.rotateKey,
 			reactivateAgent: routes.reactivateAgent,
 			getAgentSession: routes.getAgentSession,
+			agentVerifyRequest: routes.verifyRequest,
 			cleanupAgents: routes.cleanupAgents,
 			requestCapability: routes.requestCapability,
 			approveCapability: routes.approveCapability,

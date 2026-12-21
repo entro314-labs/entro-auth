@@ -24,6 +24,8 @@ export function rotateHostKey(
 		"/host/rotate-key",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				public_key: z
 					.record(
@@ -109,11 +111,11 @@ export function rotateHostKey(
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}
 
-			// The JWT (signed by the current key) is for this endpoint and names
-			// the new key; the proof (signed by the new key) names this JWT. A
-			// host JWT made for any other request cannot rotate the key. Its jti
-			// was recorded by the middleware.
-			checkRequestBinding(ctx, payload, { method: "POST", required: true });
+			// The JWT (signed by the current key) is bound to this request, body
+			// included, and names the new key; the proof (signed by the new key)
+			// names this JWT. A host JWT made for any other request cannot rotate
+			// the key. Its jti was recorded by the middleware.
+			await checkRequestBinding(ctx, payload);
 			if (typeof payload.jti !== "string" || !payload.jti) {
 				throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 			}

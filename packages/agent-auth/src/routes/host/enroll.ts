@@ -18,6 +18,8 @@ export function enrollHost(
 		"/host/enroll",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				token: z.string().meta({
 					description: "One-time enrollment token received from the dashboard.",

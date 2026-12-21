@@ -89,18 +89,18 @@ describe("registerAgent — pre-enrolled host lookup by kid (issue 1)", () => {
 		//    not the host's UUID id. Without the kid lookup this hits the
 		//    dynamic-registration branch and fails.
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			publicKeyWithKid,
-			agentKeypair.publicKey,
-			thumbprint,
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "Test Agent", capabilities: ["ping"] },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					publicKeyWithKid,
+					agentKeypair.publicKey,
+					thumbprint,
+					request,
+				),
 		);
-
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ name: "Test Agent", capabilities: ["ping"] }),
-		});
 		const body = await json<Record<string, unknown>>(res);
 		expect(
 			res.ok,
@@ -173,23 +173,24 @@ describe("claimAgent — pre-enrolled host lookup by kid (issue 1, claim variant
 		});
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			publicKeyWithKid,
-			agentKeypair.publicKey,
-			thumbprint,
-		);
 
 		// Target a non-existent agent. We only care that host authentication
 		// passes — not that the claim itself succeeds. Before the fix the
 		// host lookup missed and the call failed with
 		// DYNAMIC_HOST_REGISTRATION_DISABLED. After the fix it should reach
 		// the claim logic and fail with AGENT_NOT_FOUND instead.
-		const res = await client.api("/agent/claim", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: "nonexistent-agent-id" }),
-		});
+		const res = await client.jwtPost(
+			"/agent/claim",
+			{ agent_id: "nonexistent-agent-id" },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					publicKeyWithKid,
+					agentKeypair.publicKey,
+					thumbprint,
+					request,
+				),
+		);
 
 		expect(res.ok).toBe(false);
 		const body = await json<Record<string, unknown>>(res);

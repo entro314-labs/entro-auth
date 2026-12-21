@@ -2,7 +2,6 @@ import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentJWK } from "../types";
 import {
-	API,
 	insertJwksHost,
 	hostKeyProof,
 	agentAuth,
@@ -14,6 +13,7 @@ import {
 	json,
 	signTestJWT,
 } from "./helpers";
+import type { BoundRequest } from "./helpers";
 
 /**
  * A deployment accepts exactly the key algorithms its discovery document
@@ -65,20 +65,20 @@ async function setup(allowedKeyAlgorithms: string[]) {
 			jwksUrl,
 		});
 
-	const hostJWT = async (
-		signer: Keypair,
-		iss: string,
-		claims?: Record<string, unknown>,
-	) =>
-		signTestJWT({
-			privateKey: signer.privateKey,
-			subject: iss,
-			issuer: iss,
-			typ: "host+jwt",
-			audience: BASE,
-			kid: await computeThumbprint(signer.publicKey),
-			additionalClaims: claims,
-		});
+	/** A host JWT made for the request it is sent with. */
+	const hostJWT =
+		(signer: Keypair, iss: string, claims?: Record<string, unknown>) =>
+		async (request: BoundRequest) =>
+			signTestJWT({
+				privateKey: signer.privateKey,
+				subject: iss,
+				issuer: iss,
+				typ: "host+jwt",
+				audience: BASE,
+				kid: await computeThumbprint(signer.publicKey),
+				request,
+				additionalClaims: claims,
+			});
 
 	return { t, client, cookie, jwksHost, hostJWT };
 }
@@ -103,15 +103,13 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 			serveJwks({ [url]: [host] });
 			const hostId = await jwksHost(url);
 
-			const res = await client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(host, hostId, {
-						agent_public_key: (await generateTestKeypair()).publicKey,
-					})}`,
-				},
-				body: JSON.stringify({ name: "Agent" }),
-			});
+			const res = await client.jwtPost(
+				"/agent/register",
+				{ name: "Agent" },
+				hostJWT(host, hostId, {
+					agent_public_key: (await generateTestKeypair()).publicKey,
+				}),
+			);
 			if (accepted) {
 				expect(res.ok).toBe(true);
 			} else {
@@ -129,20 +127,14 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 		] as const) {
 			const { client, hostJWT } = await setup([...allowed]);
 			const host = await generateTestKeypair("P-256");
-			const res = await client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(
-						host,
-						await computeThumbprint(host.publicKey),
-						{
-							host_public_key: host.publicKey,
-							agent_public_key: (await generateTestKeypair()).publicKey,
-						},
-					)}`,
-				},
-				body: JSON.stringify({ name: "Agent", mode: "autonomous" }),
-			});
+			const res = await client.jwtPost(
+				"/agent/register",
+				{ name: "Agent", mode: "autonomous" },
+				hostJWT(host, await computeThumbprint(host.publicKey), {
+					host_public_key: host.publicKey,
+					agent_public_key: (await generateTestKeypair()).publicKey,
+				}),
+			);
 			if (accepted) {
 				expect(res.ok).toBe(true);
 			} else {
@@ -160,20 +152,14 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 			const host = await generateTestKeypair("P-256");
 			const url = "https://dynamic.example.com/jwks.json";
 			serveJwks({ [url]: [host] });
-			const res = await client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(
-						host,
-						await computeThumbprint(host.publicKey),
-						{
-							host_jwks_url: url,
-							agent_public_key: (await generateTestKeypair()).publicKey,
-						},
-					)}`,
-				},
-				body: JSON.stringify({ name: "Agent", mode: "autonomous" }),
-			});
+			const res = await client.jwtPost(
+				"/agent/register",
+				{ name: "Agent", mode: "autonomous" },
+				hostJWT(host, await computeThumbprint(host.publicKey), {
+					host_jwks_url: url,
+					agent_public_key: (await generateTestKeypair()).publicKey,
+				}),
+			);
 			expect(res.status).toBe(401);
 			expect(globalThis.fetch).not.toHaveBeenCalled();
 			vi.restoreAllMocks();
@@ -191,13 +177,11 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 			serveJwks({ [url]: [host] });
 			const hostId = await jwksHost(url);
 
-			const res = await client.api("/agent/claim", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(host, hostId)}`,
-				},
-				body: JSON.stringify({ agent_id: "no-such-agent" }),
-			});
+			const res = await client.jwtPost(
+				"/agent/claim",
+				{ agent_id: "no-such-agent" },
+				hostJWT(host, hostId),
+			);
 			if (accepted) {
 				// Past host authentication: the agent lookup answers.
 				expect(await errorOf(res)).toBe("agent_not_found");
@@ -217,16 +201,11 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 		const url = "https://rotate.example.com/jwks.json";
 		serveJwks({ [url]: [host] });
 		const hostId = await jwksHost(url);
-		const res = await client.api("/host/rotate-key", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await hostJWT(host, hostId, {
-					htu: `${API}/host/rotate-key`,
-					htm: "POST",
-				})}`,
-			},
-			body: JSON.stringify({}),
-		});
+		const res = await client.jwtPost(
+			"/host/rotate-key",
+			{},
+			hostJWT(host, hostId),
+		);
 		expect(res.status).toBe(400);
 	});
 
@@ -247,24 +226,21 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 			const agent = await generateTestKeypair("P-256");
 			const url = "https://agent.example.com/jwks.json";
 			serveJwks({ [url]: [agent] });
-			const regRes = await client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await hostJWT(host, hostId, {
-						agent_jwks_url: url,
-					})}`,
-				},
-				body: JSON.stringify({ name: "JWKS agent" }),
-			});
+			const regRes = await client.jwtPost(
+				"/agent/register",
+				{ name: "JWKS agent" },
+				hostJWT(host, hostId, { agent_jwks_url: url }),
+			);
 			expect(regRes.ok).toBe(true);
 			const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
-			const agentJWT = async () =>
+			const agentJWT = async (request?: BoundRequest) =>
 				signTestJWT({
 					privateKey: agent.privateKey,
 					subject: agentId,
 					audience: BASE,
 					kid: await computeThumbprint(agent.publicKey),
+					request,
 				});
 
 			const introspected = await client.api("/agent/introspect", {
@@ -276,10 +252,7 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 				accepted,
 			);
 
-			const session = await client.api("/agent/session", {
-				method: "GET",
-				headers: { authorization: `Bearer ${await agentJWT()}` },
-			});
+			const session = await client.jwtGet("/agent/session", agentJWT);
 			if (accepted) {
 				expect(session.ok).toBe(true);
 			} else {

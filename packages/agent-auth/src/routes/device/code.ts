@@ -25,6 +25,8 @@ export function deviceCode(opts: ResolvedAgentAuthOptions) {
 		"/agent/device/code",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string(),
 			}),

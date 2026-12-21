@@ -596,36 +596,25 @@ export async function validateCapabilitiesExist(
 }
 
 /**
- * Verify JWT `aud` claim (§4.3).
- *
- * Accepts the server's origin (for non-execution JWTs) and the full
- * execute endpoint URL (for execution JWTs where `aud` is the
- * resolved location per §2.15).
- *
- * When `expectedLocation` is provided (a single capability's
- * `location` URL), it is added to the accepted set. This keeps
- * validation scoped to the specific capability being accessed.
- */
-/**
  * Whether a JWT's `aud` names this server: its base URL as the framework
- * resolved it (configured, or matched against `baseURL.allowedHosts`), the
- * base URL's origin, the default execute endpoint, or the capability's own
- * `location`. The request's `Host` and forwarding headers are never used:
- * a JWT made for another server must not pass here because a request names it.
+ * resolved it (configured, or matched against `baseURL.allowedHosts`) or the
+ * base URL's origin, or `also` when the caller names one more accepted value
+ * (the location of the single capability an introspected JWT is for, or the
+ * app route a JWT checked through `verifyAgentRequest` is bound to). The
+ * request's `Host` and forwarding headers are never used: a JWT made for
+ * another server must not pass here because a request names it.
  */
 export function verifyAudience(
 	audValues: unknown,
 	baseURL: string,
-	expectedLocation?: string,
+	also?: string,
 ): boolean {
-	const base = baseURL.replace(/\/$/, "");
 	const accepted = new Set([
 		new URL(baseURL).origin,
-		base,
-		`${base}/capability/execute`,
+		baseURL.replace(/\/$/, ""),
 	]);
-	if (expectedLocation) {
-		accepted.add(expectedLocation);
+	if (also) {
+		accepted.add(also);
 	}
 	const values = Array.isArray(audValues) ? audValues : [audValues];
 	return values.some((a) => accepted.has(String(a)));

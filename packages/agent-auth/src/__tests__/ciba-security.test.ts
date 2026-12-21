@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { agentAuthClient } from "../client";
 import { agentAuth as _agentAuth } from "../index";
 import type { AgentAuthOptions, AgentJWK } from "../types";
-import { hostKeyProof } from "./helpers";
+import type { BoundRequest } from "./helpers";
+import { hostKeyProof, requestBinding } from "./helpers";
 
 const agentAuth = (opts?: AgentAuthOptions) => _agentAuth(opts);
 const agentAuthClientPlugin = () => agentAuthClient();
@@ -39,9 +40,12 @@ async function signTestJWT(opts: {
 	issuer?: string;
 	expiresInSeconds?: number;
 	additionalClaims?: Record<string, unknown>;
+	/** The request the JWT is for. */
+	request: BoundRequest;
 }): Promise<string> {
 	const key = await importJWK(opts.privateKey, "EdDSA");
 	const builder = new SignJWT({
+		...(await requestBinding(opts.request)),
 		...opts.additionalClaims,
 	})
 		.setProtectedHeader({ alg: "EdDSA", typ: opts.typ ?? "agent+jwt" })
@@ -121,6 +125,10 @@ beforeAll(async () => {
 });
 
 async function cibaAuthorize(loginHint: string, agentId?: string) {
+	const body = JSON.stringify({
+		login_hint: loginHint,
+		...(agentId ? { agent_id: agentId } : {}),
+	});
 	const hostJWT = await signTestJWT({
 		privateKey: hostKeypair.privateKey,
 		subject: hostId,
@@ -130,19 +138,22 @@ async function cibaAuthorize(loginHint: string, agentId?: string) {
 		additionalClaims: {
 			host_public_key: hostKeypair.publicKey,
 		},
+		request: { path: "/agent/ciba/authorize", body },
 	});
 	return apiCall("/agent/ciba/authorize", {
 		method: "POST",
 		headers: { authorization: `Bearer ${hostJWT}` },
-		body: JSON.stringify({
-			login_hint: loginHint,
-			...(agentId ? { agent_id: agentId } : {}),
-		}),
+		body,
 	});
 }
 
 async function registerPendingAgent(): Promise<string> {
 	const agentKeypair = await generateTestKeypair();
+	const body = JSON.stringify({
+		name: "CIBA Test Agent",
+		capabilities: ["check_balance", "transfer"],
+		mode: "delegated",
+	});
 	const hostJWT = await signTestJWT({
 		privateKey: hostKeypair.privateKey,
 		subject: hostId,
@@ -153,18 +164,15 @@ async function registerPendingAgent(): Promise<string> {
 			host_public_key: hostKeypair.publicKey,
 			agent_public_key: agentKeypair.publicKey,
 		},
+		request: { path: "/agent/register", body },
 	});
 	const res = await apiCall("/agent/register", {
 		method: "POST",
 		headers: { authorization: `Bearer ${hostJWT}` },
-		body: JSON.stringify({
-			name: "CIBA Test Agent",
-			capabilities: ["check_balance", "transfer"],
-			mode: "delegated",
-		}),
+		body,
 	});
-	const body = await json<{ agent_id: string }>(res);
-	return body.agent_id;
+	const registered = await json<{ agent_id: string }>(res);
+	return registered.agent_id;
 }
 
 describe("CIBA login_hint user enumeration prevention", () => {

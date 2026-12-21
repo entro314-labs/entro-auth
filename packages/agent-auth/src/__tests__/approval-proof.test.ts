@@ -1,6 +1,7 @@
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import type { AgentAuthOptions } from "../types";
+import type { BoundRequest } from "./helpers";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
@@ -53,38 +54,37 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 			where: [{ field: "id", value: id }],
 		});
 
-	const hostJWT = (
-		host: Awaited<ReturnType<typeof generateTestKeypair>>,
-		iss: string,
-		claims: Record<string, unknown> = {},
-	) =>
-		signTestJWT({
-			privateKey: host.privateKey,
-			subject: iss,
-			issuer: iss,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: claims,
-		});
+	/** A host JWT signer for `jwtPost`, bound to the request it is sent with. */
+	const hostJWT =
+		(
+			host: Awaited<ReturnType<typeof generateTestKeypair>>,
+			iss: string,
+			claims: Record<string, unknown> = {},
+		) =>
+		(request: BoundRequest) =>
+			signTestJWT({
+				privateKey: host.privateKey,
+				subject: iss,
+				issuer: iss,
+				typ: "host+jwt",
+				audience: BASE,
+				request,
+				additionalClaims: claims,
+			});
 
 	/** A host that registered itself, with one agent; no user owns it. */
 	const unownedAgent = async (mode: "autonomous" | "delegated") => {
 		const host = await generateTestKeypair();
 		const iss = await computeThumbprint(host.publicKey);
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await hostJWT(host, iss, {
-					host_public_key: host.publicKey,
-					agent_public_key: (await generateTestKeypair()).publicKey,
-				})}`,
-			},
-			body: JSON.stringify({
-				name: "victim",
-				capabilities: ["read_data"],
-				mode,
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "victim", capabilities: ["read_data"], mode },
+			hostJWT(host, iss, {
+				host_public_key: host.publicKey,
+				agent_public_key: agentPublicKey,
 			}),
-		});
+		);
 		const body = await json<Record<string, unknown>>(res);
 		expect(res.ok).toBe(true);
 		return { host, iss, body, agentId: body.agent_id as string };
@@ -123,11 +123,11 @@ describe("claiming an autonomous agent", () => {
 	it("works with the user_code of the claim its own host requested", async () => {
 		const s = await setup();
 		const v = await s.unownedAgent("autonomous");
-		const claimRes = await s.client.api("/agent/claim", {
-			method: "POST",
-			headers: { authorization: `Bearer ${await s.hostJWT(v.host, v.iss)}` },
-			body: JSON.stringify({ agent_id: v.agentId }),
-		});
+		const claimRes = await s.client.jwtPost(
+			"/agent/claim",
+			{ agent_id: v.agentId },
+			s.hostJWT(v.host, v.iss),
+		);
 		const claim = await json<{ approval: { user_code: string } }>(claimRes);
 		const res = await s.client.authedPost(
 			"/agent/approve-capability",
@@ -151,11 +151,11 @@ describe("claiming an autonomous agent", () => {
 			},
 		});
 		const v = await s.unownedAgent("autonomous");
-		const claimRes = await s.client.api("/agent/claim", {
-			method: "POST",
-			headers: { authorization: `Bearer ${await s.hostJWT(v.host, v.iss)}` },
-			body: JSON.stringify({ agent_id: v.agentId }),
-		});
+		const claimRes = await s.client.jwtPost(
+			"/agent/claim",
+			{ agent_id: v.agentId },
+			s.hostJWT(v.host, v.iss),
+		);
 		const claim = await json<{ approval: { user_code: string } }>(claimRes);
 		const res = await s.client.authedPost(
 			"/agent/approve-capability",
@@ -188,32 +188,21 @@ describe("an approval_id", () => {
 		);
 		const { hostId } = await json<{ hostId: string }>(created);
 		const register = async (name: string, extra: Record<string, unknown>) => {
-			const res = await s.client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await s.hostJWT(host, hostId, {
-						agent_public_key: (await generateTestKeypair()).publicKey,
-					})}`,
-				},
-				body: JSON.stringify({
-					name,
-					capabilities: ["read_data"],
-					mode: "delegated",
-					...extra,
-				}),
-			});
+			const agentPublicKey = (await generateTestKeypair()).publicKey;
+			const res = await s.client.jwtPost(
+				"/agent/register",
+				{ name, capabilities: ["read_data"], mode: "delegated", ...extra },
+				s.hostJWT(host, hostId, { agent_public_key: agentPublicKey }),
+			);
 			return json<Record<string, unknown>>(res);
 		};
 		const old = await register("victim-old", {});
 		const pending = await register("victim-new", { force_approval: true });
-		const ciba = await s.client.api("/agent/ciba/authorize", {
-			method: "POST",
-			headers: { authorization: `Bearer ${await s.hostJWT(host, hostId)}` },
-			body: JSON.stringify({
-				login_hint: "test@test.com",
-				agent_id: pending.agent_id,
-			}),
-		});
+		const ciba = await s.client.jwtPost(
+			"/agent/ciba/authorize",
+			{ login_hint: "test@test.com", agent_id: pending.agent_id },
+			s.hostJWT(host, hostId),
+		);
 		const { auth_req_id } = await json<{ auth_req_id: string }>(ciba);
 		return {
 			...s,
@@ -417,16 +406,14 @@ describe("an approval", () => {
 		const iss = await computeThumbprint(host.publicKey);
 		const agentKey = await generateTestKeypair();
 		const register = async () => {
-			const res = await s.client.api("/agent/register", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${await s.hostJWT(host, iss, {
-						host_public_key: host.publicKey,
-						agent_public_key: agentKey.publicKey,
-					})}`,
-				},
-				body: JSON.stringify({ name: "v", capabilities: ["read_data"] }),
-			});
+			const res = await s.client.jwtPost(
+				"/agent/register",
+				{ name: "v", capabilities: ["read_data"] },
+				s.hostJWT(host, iss, {
+					host_public_key: host.publicKey,
+					agent_public_key: agentKey.publicKey,
+				}),
+			);
 			return json<{
 				agent_id: string;
 				approval: { device_code: string; user_code: string };
@@ -477,15 +464,15 @@ describe("an approval", () => {
 			hostId,
 			capabilities: ["read_data", "export", "delete"],
 		});
-		const ciba = await s.client.api("/agent/ciba/authorize", {
-			method: "POST",
-			headers: { authorization: `Bearer ${await s.hostJWT(host, hostId)}` },
-			body: JSON.stringify({
+		const ciba = await s.client.jwtPost(
+			"/agent/ciba/authorize",
+			{
 				login_hint: "test@test.com",
 				agent_id: agentId,
 				capabilities: ["export"],
-			}),
-		});
+			},
+			s.hostJWT(host, hostId),
+		);
 		const { auth_req_id } = await json<{ auth_req_id: string }>(ciba);
 		const res = await s.client.authedPost(
 			"/agent/approve-capability",

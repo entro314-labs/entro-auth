@@ -26,6 +26,7 @@ import {
 	createTestClient,
 	generateTestKeypair,
 	json,
+	requestBinding,
 	signTestJWT,
 } from "./helpers";
 
@@ -98,9 +99,11 @@ beforeAll(async () => {
 
 describe("JWT Replay Protection", () => {
 	it("detects JWT replay (same jti rejected)", async () => {
+		// One JWT, bound to the request it is sent with, sent twice.
 		const jwt = await createAgentJWT(
 			sharedAgentKeypair.privateKey,
 			sharedAgentId,
+			{ request: { path: "/agent/status", method: "GET" } },
 		);
 
 		const first = await client.api("/agent/status", {
@@ -115,6 +118,7 @@ describe("JWT Replay Protection", () => {
 		});
 		expect(second.ok).toBe(false);
 		expect(second.status).toBe(401);
+		expect((await json<{ error: string }>(second)).error).toBe("jti_replay");
 	});
 
 	it("JTI is partitioned by agent identity (different agents can reuse same jti value)", async () => {
@@ -137,20 +141,21 @@ describe("JWT Replay Protection", () => {
 		});
 
 		const sharedJti = globalThis.crypto.randomUUID();
+		// Built by hand: signTestJWT sets a fresh jti over any in its claims.
+		const withJti = async (privateKey: AgentJWK, subject: string) =>
+			new SignJWT(
+				await requestBinding({ path: "/agent/status", method: "GET" }),
+			)
+				.setProtectedHeader({ alg: "EdDSA", typ: "agent+jwt" })
+				.setSubject(subject)
+				.setAudience(BASE)
+				.setIssuedAt()
+				.setExpirationTime("60s")
+				.setJti(sharedJti)
+				.sign(await importJWK(privateKey, "EdDSA"));
 
-		const jwt1 = await signTestJWT({
-			privateKey: agentKeypair1.privateKey,
-			subject: agentId1,
-			audience: BASE,
-			additionalClaims: { jti: sharedJti },
-		});
-
-		const jwt2 = await signTestJWT({
-			privateKey: agentKeypair2.privateKey,
-			subject: agentId2,
-			audience: BASE,
-			additionalClaims: { jti: sharedJti },
-		});
+		const jwt1 = await withJti(agentKeypair1.privateKey, agentId1);
+		const jwt2 = await withJti(agentKeypair2.privateKey, agentId2);
 
 		const res1 = await client.api("/agent/status", {
 			method: "GET",
@@ -173,6 +178,7 @@ describe("JWT Expiry & Revocation", () => {
 			sharedAgentId,
 			{
 				expiresInSeconds: -1,
+				request: { path: "/agent/status", method: "GET" },
 			},
 		);
 
@@ -192,25 +198,24 @@ describe("JWT Expiry & Revocation", () => {
 			hostId: sharedHostId,
 		});
 
-		const hostJWT = await signTestJWT({
-			privateKey: sharedHostKeypair.privateKey,
-			subject: sharedHostId,
-			issuer: sharedHostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-		const revokeRes = await client.api("/agent/revoke", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: revokedId }),
-		});
+		const revokeRes = await client.jwtPost(
+			"/agent/revoke",
+			{ agent_id: revokedId },
+			(request) =>
+				signTestJWT({
+					privateKey: sharedHostKeypair.privateKey,
+					subject: sharedHostId,
+					issuer: sharedHostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 		expect(revokeRes.ok).toBe(true);
 
-		const jwt = await createAgentJWT(revokeAgentKeypair.privateKey, revokedId);
-		const statusRes = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
+		const statusRes = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(revokeAgentKeypair.privateKey, revokedId, { request }),
+		);
 		expect(statusRes.ok).toBe(false);
 		expect(statusRes.status).toBe(403);
 	});
@@ -231,7 +236,9 @@ describe("Algorithm Security", () => {
 		});
 
 		const key = await importJWK(agentKeypair.privateKey, "EdDSA");
-		const validJwt = await new SignJWT({})
+		const validJwt = await new SignJWT(
+			await requestBinding({ path: "/agent/status", method: "GET" }),
+		)
 			.setProtectedHeader({ alg: "EdDSA", typ: "JWT" })
 			.setSubject(agentId)
 			.setAudience(BASE)
@@ -296,7 +303,9 @@ describe("Algorithm Security", () => {
 
 	it("rejects JWT signed with a different agent's valid keypair", async () => {
 		const wrongKeypair = await generateTestKeypair();
-		const jwt = await createAgentJWT(wrongKeypair.privateKey, sharedAgentId);
+		const jwt = await createAgentJWT(wrongKeypair.privateKey, sharedAgentId, {
+			request: { path: "/agent/status", method: "GET" },
+		});
 
 		const res = await client.api("/agent/status", {
 			method: "GET",
@@ -347,25 +356,21 @@ describe("Fresh Session Window", () => {
 		const { hostId } = await json<{ hostId: string }>(createRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Pending Agent",
-					capabilities: ["check_balance", "transfer"],
-					mode: "delegated",
-				}),
-			}),
+		const regRes = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{
+				name: "Pending Agent",
+				capabilities: ["check_balance", "transfer"],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		const regBody = await json<{
 			agent_id: string;
@@ -445,25 +450,21 @@ describe("Transparent Reactivation", () => {
 		const { hostId } = await json<{ hostId: string }>(createRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Reactivation Agent",
-					capabilities: ["check_balance"],
-					mode: "delegated",
-				}),
-			}),
+		const regRes = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{
+				name: "Reactivation Agent",
+				capabilities: ["check_balance"],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
@@ -472,12 +473,10 @@ describe("Transparent Reactivation", () => {
 
 		events.length = 0;
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const statusRes = await t.auth.handler(
-			new Request(`${API}/agent/status`, {
-				method: "GET",
-				headers: { authorization: `Bearer ${jwt}` },
-			}),
+		const statusRes = await createTestClient((r) => t.auth.handler(r)).jwtGet(
+			"/agent/status",
+			(request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
 		);
 
 		expect(statusRes.ok).toBe(true);
@@ -536,35 +535,29 @@ describe("Absolute Lifetime", () => {
 		const { hostId } = await json<{ hostId: string }>(createRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Lifetime Agent",
-					capabilities: ["check_balance"],
-				}),
-			}),
+		const regRes = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{
+				name: "Lifetime Agent",
+				capabilities: ["check_balance"],
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
 		await new Promise((r) => setTimeout(r, 1500));
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await t.auth.handler(
-			new Request(`${API}/agent/status`, {
-				method: "GET",
-				headers: { authorization: `Bearer ${jwt}` },
-			}),
+		const res = await createTestClient((r) => t.auth.handler(r)).jwtGet(
+			"/agent/status",
+			(request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
 		);
 
 		expect(res.status).toBe(403);
@@ -600,22 +593,18 @@ describe("Host Revocation Cascade", () => {
 		});
 
 		// Verify agent works before revocation
-		const jwt1 = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const okRes = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt1}` },
-		});
+		const okRes = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 		expect(okRes.ok).toBe(true);
 
 		// Revoke the host
 		await client.authedPost("/host/revoke", { host_id: hostId }, sessionCookie);
 
 		// Agent should now fail
-		const jwt2 = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const failRes = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt2}` },
-		});
+		const failRes = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 		expect(failRes.ok).toBe(false);
 	});
 });
@@ -661,26 +650,21 @@ describe("Capability Validation Warning", () => {
 		const { hostId } = await json<{ hostId: string }>(createRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Unchecked Agent",
-					capabilities: ["totally_made_up"],
-					mode: "delegated",
-				}),
-			}),
+		const regRes = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{
+				name: "Unchecked Agent",
+				capabilities: ["totally_made_up"],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		// Registration should succeed (capabilities are unchecked)
 		expect(regRes.ok).toBe(true);
@@ -710,13 +694,13 @@ describe("verifyAudience — location model", () => {
 		expect(verifyAudience("http://localhost:3000", baseURL)).toBe(true);
 	});
 
-	it("accepts the default execute endpoint", () => {
+	it("does not accept the default execute endpoint", () => {
 		expect(
 			verifyAudience(
 				"http://localhost:3000/api/auth/capability/execute",
 				baseURL,
 			),
-		).toBe(true);
+		).toBe(false);
 	});
 
 	it("rejects an unrelated URL without expectedLocation", () => {
@@ -764,13 +748,13 @@ describe("verifyAudience — location model", () => {
 		).toBe(false);
 	});
 
-	it("root baseURL produces correct execute endpoint", () => {
+	it("root baseURL does not accept its execute endpoint", () => {
 		expect(
 			verifyAudience(
 				"http://localhost:3000/capability/execute",
 				"http://localhost:3000",
 			),
-		).toBe(true);
+		).toBe(false);
 	});
 
 	it("accepts the full baseURL as audience", () => {
@@ -943,40 +927,39 @@ describe("Location model — middleware audience integration", () => {
 		keypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 	}> {
 		const keypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			locHostKeypair.privateKey,
-			locHostKeypair.publicKey,
-			keypair.publicKey,
-			locHostId,
+		const res = await createTestClient((r) => locAuth.handler(r)).jwtPost(
+			"/agent/register",
+			{ name: "Location Agent", capabilities, mode: "delegated" },
+			(request) =>
+				createHostJWT(
+					locHostKeypair.privateKey,
+					locHostKeypair.publicKey,
+					keypair.publicKey,
+					locHostId,
+					request,
+				),
 		);
-		const res = await locApi("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
-				name: "Location Agent",
-				capabilities,
-				mode: "delegated",
-			}),
-		});
 		expect(res.ok).toBe(true);
 		const body = await json<{ agent_id: string }>(res);
 		return { agentId: body.agent_id, keypair };
 	}
 
-	it("accepts JWT with aud matching capability location for single-capability JWT", async () => {
+	it("refuses JWT with aud matching capability location for single-capability JWT", async () => {
 		const { agentId, keypair } = await registerLocAgent(["write"]);
 		const jwt = await signTestJWT({
 			privateKey: keypair.privateKey,
 			subject: agentId,
 			audience: "https://write-service.example.com/execute",
 			capabilities: ["write"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
 			method: "GET",
 			headers: { authorization: `Bearer ${jwt}` },
 		});
-		expect(res.ok).toBe(true);
+		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe("invalid_jwt");
 	});
 
 	it("rejects JWT with aud set to wrong capability's location", async () => {
@@ -987,6 +970,7 @@ describe("Location model — middleware audience integration", () => {
 			subject: agentId,
 			audience: "https://admin-service.example.com/execute",
 			capabilities: ["write"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
@@ -1004,6 +988,7 @@ describe("Location model — middleware audience integration", () => {
 			subject: agentId,
 			audience: "https://evil.example.com",
 			capabilities: ["write"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
@@ -1021,6 +1006,7 @@ describe("Location model — middleware audience integration", () => {
 			subject: agentId,
 			audience: BASE,
 			capabilities: ["read"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
@@ -1030,20 +1016,22 @@ describe("Location model — middleware audience integration", () => {
 		expect(res.ok).toBe(true);
 	});
 
-	it("accepts JWT with aud as default execute endpoint for capability without location", async () => {
+	it("refuses JWT with aud as default execute endpoint for capability without location", async () => {
 		const { agentId, keypair } = await registerLocAgent(["read"]);
 		const jwt = await signTestJWT({
 			privateKey: keypair.privateKey,
 			subject: agentId,
 			audience: `${API}/capability/execute`,
 			capabilities: ["read"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
 			method: "GET",
 			headers: { authorization: `Bearer ${jwt}` },
 		});
-		expect(res.ok).toBe(true);
+		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe("invalid_jwt");
 	});
 
 	it("multi-capability JWT falls back to origin-only audience validation", async () => {
@@ -1054,6 +1042,7 @@ describe("Location model — middleware audience integration", () => {
 			subject: agentId,
 			audience: BASE,
 			capabilities: ["read", "write"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
@@ -1071,6 +1060,7 @@ describe("Location model — middleware audience integration", () => {
 			subject: agentId,
 			audience: "https://write-service.example.com/execute",
 			capabilities: ["read", "write"],
+			request: { path: "/agent/status", method: "GET" },
 		});
 
 		const res = await locApi("/agent/status", {
@@ -1082,40 +1072,53 @@ describe("Location model — middleware audience integration", () => {
 		expect(res.status).toBe(401);
 	});
 
-	it("execute succeeds with aud matching capability location", async () => {
+	it("execute refuses aud matching capability location, and succeeds with this server's", async () => {
 		const { agentId, keypair } = await registerLocAgent(["write"]);
-		const jwt = await signTestJWT({
-			privateKey: keypair.privateKey,
-			subject: agentId,
-			audience: "https://write-service.example.com/execute",
-			capabilities: ["write"],
-		});
+		const execute = (audience: string) =>
+			createTestClient((r) => locAuth.handler(r)).jwtPost(
+				"/capability/execute",
+				{ capability: "write", arguments: {} },
+				(request) =>
+					signTestJWT({
+						privateKey: keypair.privateKey,
+						subject: agentId,
+						audience,
+						capabilities: ["write"],
+						request,
+					}),
+			);
 
-		const res = await locApi("/capability/execute", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ capability: "write", arguments: {} }),
-		});
+		const refused = await execute("https://write-service.example.com/execute");
+		expect(refused.status).toBe(401);
+		expect((await json<{ error: string }>(refused)).error).toBe("invalid_jwt");
+
+		const res = await execute(BASE);
 		expect(res.ok).toBe(true);
 		const body = await json<{ data: { result: string } }>(res);
 		expect(body.data.result).toBe("executed");
 	});
 
-	it("execute succeeds with default execute endpoint aud when capability has no location", async () => {
+	it("execute refuses default execute endpoint aud when capability has no location, and succeeds with this server's", async () => {
 		const { agentId, keypair } = await registerLocAgent(["read"]);
-		// "read" has no custom location — aud should be the default execute endpoint
-		const jwt = await signTestJWT({
-			privateKey: keypair.privateKey,
-			subject: agentId,
-			audience: `${API}/capability/execute`,
-			capabilities: ["read"],
-		});
+		const execute = (audience: string) =>
+			createTestClient((r) => locAuth.handler(r)).jwtPost(
+				"/capability/execute",
+				{ capability: "read", arguments: {} },
+				(request) =>
+					signTestJWT({
+						privateKey: keypair.privateKey,
+						subject: agentId,
+						audience,
+						capabilities: ["read"],
+						request,
+					}),
+			);
 
-		const res = await locApi("/capability/execute", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ capability: "read", arguments: {} }),
-		});
+		const refused = await execute(`${API}/capability/execute`);
+		expect(refused.status).toBe(401);
+		expect((await json<{ error: string }>(refused)).error).toBe("invalid_jwt");
+
+		const res = await execute(API);
 		expect(res.ok).toBe(true);
 		const body = await json<{ data: { result: string } }>(res);
 		expect(body.data.result).toBe("executed");
@@ -1188,21 +1191,18 @@ describe("Location model — introspect audience integration", () => {
 
 	it("introspect returns active for JWT with aud matching capability location", async () => {
 		const keypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			introHostKeypair.privateKey,
-			introHostKeypair.publicKey,
-			keypair.publicKey,
-			introHostId,
+		const regRes = await createTestClient((r) => introAuth.handler(r)).jwtPost(
+			"/agent/register",
+			{ name: "Introspect Agent", capabilities: ["write"], mode: "delegated" },
+			(request) =>
+				createHostJWT(
+					introHostKeypair.privateKey,
+					introHostKeypair.publicKey,
+					keypair.publicKey,
+					introHostId,
+					request,
+				),
 		);
-		const regRes = await introApi("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
-				name: "Introspect Agent",
-				capabilities: ["write"],
-				mode: "delegated",
-			}),
-		});
 		expect(regRes.ok).toBe(true);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
@@ -1225,21 +1225,22 @@ describe("Location model — introspect audience integration", () => {
 
 	it("introspect returns inactive for JWT with aud set to wrong location", async () => {
 		const keypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			introHostKeypair.privateKey,
-			introHostKeypair.publicKey,
-			keypair.publicKey,
-			introHostId,
-		);
-		const regRes = await introApi("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
+		const regRes = await createTestClient((r) => introAuth.handler(r)).jwtPost(
+			"/agent/register",
+			{
 				name: "Introspect Wrong Aud Agent",
 				capabilities: ["write"],
 				mode: "delegated",
-			}),
-		});
+			},
+			(request) =>
+				createHostJWT(
+					introHostKeypair.privateKey,
+					introHostKeypair.publicKey,
+					keypair.publicKey,
+					introHostId,
+					request,
+				),
+		);
 		expect(regRes.ok).toBe(true);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
@@ -1275,7 +1276,9 @@ describe("Grant Revocation Consistency", () => {
 		});
 
 		// Verify grants are active
-		const jwt1 = await createAgentJWT(agentKeypair.privateKey, agentId);
+		const jwt1 = await createAgentJWT(agentKeypair.privateKey, agentId, {
+			request: { path: "/agent/status", method: "GET" },
+		});
 		const statusRes = await client.api("/agent/status", {
 			method: "GET",
 			headers: { authorization: `Bearer ${jwt1}` },
@@ -1343,7 +1346,9 @@ describe("Grant Revocation Consistency", () => {
 		});
 
 		// Verify agent works
-		const jwt1 = await createAgentJWT(agentKeypair.privateKey, agentId);
+		const jwt1 = await createAgentJWT(agentKeypair.privateKey, agentId, {
+			request: { path: "/agent/status", method: "GET" },
+		});
 		const okRes = await client.api("/agent/status", {
 			method: "GET",
 			headers: { authorization: `Bearer ${jwt1}` },
@@ -1413,7 +1418,9 @@ describe("Grant Revocation Consistency", () => {
 		await new Promise((r) => setTimeout(r, 1500));
 
 		// Trigger the absolute lifetime check
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
+		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId, {
+			request: { path: "/agent/status", method: "GET" },
+		});
 		const res = await localClient.api("/agent/status", {
 			method: "GET",
 			headers: { authorization: `Bearer ${jwt}` },
@@ -1454,29 +1461,22 @@ describe("Grant Revocation Consistency", () => {
 
 		// Create an unlinked host (no user session — use host JWT for registration)
 		const hostKeypair = await generateTestKeypair();
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: "new-host",
-			issuer: "new-host",
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				host_public_key: hostKeypair.publicKey,
-			},
-		});
-
-		const enrollRes = await t.auth.handler(
-			new Request(`${API}/host/enroll`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Unlinked Host",
-					default_capabilities: ["check_balance"],
+		const localClient = createTestClient((r) => t.auth.handler(r));
+		const enrollRes = await localClient.jwtPost(
+			"/host/enroll",
+			{ name: "Unlinked Host", default_capabilities: ["check_balance"] },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: "new-host",
+					issuer: "new-host",
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						host_public_key: hostKeypair.publicKey,
+					},
 				}),
-			}),
 		);
 
 		if (!enrollRes.ok) {
@@ -1489,26 +1489,21 @@ describe("Grant Revocation Consistency", () => {
 		const hostId = enrollBody.host_id;
 
 		const agentKeypair = await generateTestKeypair();
-		const regHostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${regHostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Reactivation Pending Agent",
-					capabilities: ["check_balance"],
-					mode: "delegated",
-				}),
-			}),
+		const regRes = await localClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Reactivation Pending Agent",
+				capabilities: ["check_balance"],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 
 		if (!regRes.ok) return;
@@ -1519,23 +1514,18 @@ describe("Grant Revocation Consistency", () => {
 		await new Promise((r) => setTimeout(r, 1500));
 
 		// Reactivate
-		const reactivateJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-
-		const reactivateRes = await t.auth.handler(
-			new Request(`${API}/agent/reactivate`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${reactivateJWT}`,
-				},
-				body: JSON.stringify({ agent_id: agentId }),
-			}),
+		const reactivateRes = await localClient.jwtPost(
+			"/agent/reactivate",
+			{ agent_id: agentId },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
 		);
 
 		if (!reactivateRes.ok) return;

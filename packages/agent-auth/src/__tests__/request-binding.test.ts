@@ -1,5 +1,6 @@
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
+import type { BoundRequest } from "./helpers";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
@@ -62,6 +63,7 @@ describe("the audience of a JWT", () => {
 			s.cookie,
 		);
 		const { hostId } = await json<{ hostId: string }>(created);
+		// Bound to the request it is sent with, so its audience is its only fault.
 		const status = await s.t.auth.handler(
 			new Request(`${API}/agent/status?agent_id=x`, {
 				method: "GET",
@@ -73,11 +75,13 @@ describe("the audience of a JWT", () => {
 						issuer: hostId,
 						typ: "host+jwt",
 						audience: attackerOrigin,
+						request: { path: "/agent/status?agent_id=x", method: "GET" },
 					})}`,
 				},
 			}),
 		);
 		expect(status.status).toBe(401);
+		expect((await json<{ error: string }>(status)).error).toBe("invalid_jwt");
 		expect(BASE).not.toBe(attackerOrigin);
 	});
 });
@@ -122,6 +126,7 @@ describe("a host JWT made for one request", () => {
 		host: Awaited<ReturnType<typeof generateTestKeypair>>,
 		hostId: string,
 		claims: Record<string, unknown>,
+		request?: BoundRequest,
 	) =>
 		signTestJWT({
 			privateKey: host.privateKey,
@@ -129,6 +134,7 @@ describe("a host JWT made for one request", () => {
 			issuer: hostId,
 			typ: "host+jwt",
 			audience: BASE,
+			request,
 			additionalClaims: claims,
 		});
 
@@ -171,23 +177,24 @@ describe("a host JWT made for one request", () => {
 		const before = await v.row();
 		const intended = await generateTestKeypair();
 		const attacker = await generateTestKeypair();
-		const jti = crypto.randomUUID();
-		const jwt = await signTestJWT({
-			privateKey: v.host.privateKey,
-			subject: v.hostId,
-			issuer: v.hostId,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				htu: `${API}/host/rotate-key`,
-				htm: "POST",
-				new_key_thumbprint: await computeThumbprint(intended.publicKey),
-				jti,
-			},
+		// The victim's rotation to `intended`: a host JWT bound to its body.
+		const rotation = await rotateHostKeyBody({
+			current: v.host,
+			iss: v.hostId,
+			next: intended,
 		});
+		const jti = JSON.parse(
+			atob(
+				rotation.authorization
+					.split(".")[1]!
+					.replace(/-/g, "+")
+					.replace(/_/g, "/"),
+			),
+		).jti;
+		// The attacker sends that JWT with its own proof, bound to the JWT's jti.
 		const res = await v.client.api("/host/rotate-key", {
 			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
+			headers: { authorization: rotation.authorization },
 			body: JSON.stringify({
 				proof: await hostKeyProof(attacker, jti, {
 					htu: `${API}/host/rotate-key`,
@@ -195,14 +202,24 @@ describe("a host JWT made for one request", () => {
 			}),
 		});
 		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe(
+			"request_binding_mismatch",
+		);
 		expect((await v.row())?.publicKey).toBe(before?.publicKey);
 
 		// The same for an agent's key.
-		const agentJwt = await harvested(v.host, v.hostId, {
-			htu: `${API}/agent/rotate-key`,
-			htm: "POST",
-			new_key_thumbprint: await computeThumbprint(intended.publicKey),
-		});
+		const agentJwt = await harvested(
+			v.host,
+			v.hostId,
+			{ new_key_thumbprint: await computeThumbprint(intended.publicKey) },
+			{
+				path: "/agent/rotate-key",
+				body: JSON.stringify({
+					agent_id: v.agentId,
+					public_key: intended.publicKey,
+				}),
+			},
+		);
 		const agentRes = await v.client.api("/agent/rotate-key", {
 			method: "POST",
 			headers: { authorization: `Bearer ${agentJwt}` },
@@ -212,17 +229,24 @@ describe("a host JWT made for one request", () => {
 			}),
 		});
 		expect(agentRes.status).toBe(401);
+		expect((await json<{ error: string }>(agentRes)).error).toBe(
+			"request_binding_mismatch",
+		);
 	});
 
 	it("used to register cannot be replayed on another route", async () => {
 		const v = await victim();
-		const jwt = await harvested(v.host, v.hostId, {
-			agent_public_key: (await generateTestKeypair()).publicKey,
-		});
+		const body = JSON.stringify({ name: "second" });
+		const jwt = await harvested(
+			v.host,
+			v.hostId,
+			{ agent_public_key: (await generateTestKeypair()).publicKey },
+			{ path: "/agent/register", body },
+		);
 		const registered = await v.client.api("/agent/register", {
 			method: "POST",
 			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ name: "second" }),
+			body,
 		});
 		expect(registered.ok).toBe(true);
 		const replay = await v.client.api(`/agent/status?agent_id=${v.agentId}`, {
@@ -230,6 +254,9 @@ describe("a host JWT made for one request", () => {
 			headers: { authorization: `Bearer ${jwt}` },
 		});
 		expect(replay.status).toBe(401);
+		expect((await json<{ error: string }>(replay)).error).toBe(
+			"request_binding_mismatch",
+		);
 	});
 });
 
@@ -271,16 +298,14 @@ describe("rotating a host key", () => {
 		expect(agent?.hostId).toBe(hostId);
 
 		const status = (key: typeof current, iss: string) =>
-			signTestJWT({
-				privateKey: key.privateKey,
-				subject: iss,
-				issuer: iss,
-				typ: "host+jwt",
-				audience: BASE,
-			}).then((jwt) =>
-				s.client.api(`/agent/status?agent_id=${agentId}`, {
-					method: "GET",
-					headers: { authorization: `Bearer ${jwt}` },
+			s.client.jwtGet(`/agent/status?agent_id=${agentId}`, (request) =>
+				signTestJWT({
+					privateKey: key.privateKey,
+					subject: iss,
+					issuer: iss,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
 				}),
 			);
 		expect(

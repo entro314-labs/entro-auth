@@ -28,6 +28,8 @@ export function reactivateAgent(opts: ResolvedAgentAuthOptions) {
 		"/agent/reactivate",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string(),
 			}),

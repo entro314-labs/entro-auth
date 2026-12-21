@@ -13,7 +13,7 @@ import {
 	validatePublicKey,
 	verifyAudience,
 } from "./_helpers";
-import { checkRequestBinding } from "./_request-binding";
+import { checkProofBinding } from "./_request-binding";
 
 /**
  * JOSE `typ` of a host key proof. Every other path refuses it, and it refuses
@@ -88,7 +88,7 @@ async function verifyHostKeyProof(
 	}
 	// The proof is for this endpoint: one made for /host/enroll does not
 	// work on /host/create.
-	checkRequestBinding(ctx, payload, { method: "POST", required: true });
+	checkProofBinding(ctx, payload);
 	if (payload.nonce !== params.nonce) {
 		throw invalid("The proof's nonce does not match this request.");
 	}

@@ -40,6 +40,8 @@ export function requestCapability(opts: ResolvedAgentAuthOptions) {
 		"/agent/request-capability",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				capabilities: z.array(capabilityItemZ).min(1),
 				reason: z.string().optional(),

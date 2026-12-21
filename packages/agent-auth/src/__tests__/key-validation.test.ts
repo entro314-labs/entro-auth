@@ -135,21 +135,22 @@ describe("keys at intake", () => {
 			await ctx.createHost(host.publicKey),
 		);
 		const ml = (await generateTestKeypair("ML-DSA-65")).publicKey;
-		const jwt = await signTestJWT({
-			privateKey: host.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				agent_public_key: { ...ml, pub: String(ml.pub).slice(0, 40) },
-			},
-		});
-		const res = await ctx.client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ name: "Agent" }),
-		});
+		const res = await ctx.client.jwtPost(
+			"/agent/register",
+			{ name: "Agent" },
+			(request) =>
+				signTestJWT({
+					privateKey: host.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						agent_public_key: { ...ml, pub: String(ml.pub).slice(0, 40) },
+					},
+				}),
+		);
 		expect(res.status).toBe(400);
 		expect((await json<{ error: string }>(res)).error).toBe(
 			"invalid_public_key",
@@ -177,21 +178,21 @@ describe("stored keys that cannot be used", () => {
 				where: [{ field: "id", value: hostId }],
 				update: { publicKey: JSON.stringify(stored) },
 			});
-			const jwt = await signTestJWT({
-				privateKey: host.privateKey,
-				subject: hostId,
-				issuer: hostId,
-				typ: "host+jwt",
-				audience: BASE,
-				additionalClaims: {
-					agent_public_key: (await generateTestKeypair()).publicKey,
-				},
-			});
-			const res = await ctx.client.api("/agent/register", {
-				method: "POST",
-				headers: { authorization: `Bearer ${jwt}` },
-				body: JSON.stringify({ name: "Agent" }),
-			});
+			const agentPublicKey = (await generateTestKeypair()).publicKey;
+			const res = await ctx.client.jwtPost(
+				"/agent/register",
+				{ name: "Agent" },
+				(request) =>
+					signTestJWT({
+						privateKey: host.privateKey,
+						subject: hostId,
+						issuer: hostId,
+						typ: "host+jwt",
+						audience: BASE,
+						request,
+						additionalClaims: { agent_public_key: agentPublicKey },
+					}),
+			);
 			expect(res.status).toBe(401);
 			expect((await json<{ error: string }>(res)).error).toBe(
 				"invalid_public_key",
@@ -223,12 +224,9 @@ describe("stored keys that cannot be used", () => {
 				update: { publicKey: JSON.stringify(stored) },
 			});
 
-			const session = await ctx.client.api("/agent/session", {
-				method: "GET",
-				headers: {
-					authorization: `Bearer ${await createAgentJWT(agent.privateKey, agentId)}`,
-				},
-			});
+			const session = await ctx.client.jwtGet("/agent/session", (request) =>
+				createAgentJWT(agent.privateKey, agentId, { request }),
+			);
 			expect(session.status).toBe(401);
 			expect((await json<{ error: string }>(session)).error).toBe(
 				"invalid_public_key",

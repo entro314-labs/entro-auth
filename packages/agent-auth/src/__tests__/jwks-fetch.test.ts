@@ -66,6 +66,8 @@ describe("registration", () => {
 			["https://127.0.0.2/jwks", 400],
 			["https://host.example.com/jwks", 401],
 		] as const) {
+			const body = JSON.stringify({ name: "x", mode: "autonomous" });
+			// Bound to this request, so only the signature is wrong.
 			const token = await signTestJWT({
 				privateKey: junk.privateKey,
 				subject: "x",
@@ -73,6 +75,7 @@ describe("registration", () => {
 				typ: "host+jwt",
 				audience: BASE,
 				kid: "k1",
+				request: { path: "/agent/register", method: "POST", body },
 				additionalClaims: {
 					host_jwks_url: jwksUrl,
 					agent_public_key: junk.publicKey,
@@ -82,7 +85,7 @@ describe("registration", () => {
 			const res = await client.api("/agent/register", {
 				method: "POST",
 				headers: { authorization: `Bearer ${forged}` },
-				body: JSON.stringify({ name: "x", mode: "autonomous" }),
+				body,
 			});
 			expect(res.status).toBe(status);
 		}
@@ -96,24 +99,25 @@ describe("registration", () => {
 			Response.json({ keys: [{ ...host.publicKey, kid: "k1" }] }),
 		);
 		const iss = await computeThumbprint(host.publicKey);
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await signTestJWT({
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "x", mode: "autonomous" },
+			(request) =>
+				signTestJWT({
 					privateKey: host.privateKey,
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
 					audience: BASE,
+					request,
 					additionalClaims: {
 						host_public_key: host.publicKey,
 						host_jwks_url: "https://host.example.com/jwks.json",
-						agent_public_key: (await generateTestKeypair()).publicKey,
+						agent_public_key: agentPublicKey,
 					},
-				})}`,
-			},
-			body: JSON.stringify({ name: "x", mode: "autonomous" }),
-		});
+				}),
+		);
 		expect(res.ok).toBe(true);
 		// Fetched once, after the JWT was verified with the inline key, to check
 		// that the URL serves that key.

@@ -257,19 +257,19 @@ describe("/agent/device/code endpoint", () => {
 			capabilities: ["check_balance", "transfer"],
 		});
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-
-		const res = await client.api("/agent/device/code", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: pendingAgentId }),
-		});
+		const res = await client.jwtPost(
+			"/agent/device/code",
+			{ agent_id: pendingAgentId },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<Record<string, unknown>>(res);
@@ -294,19 +294,19 @@ describe("/agent/device/code endpoint", () => {
 			capabilities: ["check_balance", "transfer"],
 		});
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-
-		const codeRes = await client.api("/agent/device/code", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		const codeRes = await client.jwtPost(
+			"/agent/device/code",
+			{ agent_id: agentId },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 		expect(codeRes.ok).toBe(true);
 		const { user_code } = await json<{ user_code: string }>(codeRes);
 
@@ -330,19 +330,19 @@ describe("/agent/device/code endpoint", () => {
 			sessionCookie,
 		);
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-
-		const res = await client.api("/agent/device/code", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		const res = await client.jwtPost(
+			"/agent/device/code",
+			{ agent_id: agentId },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 
 		const body = await json<{ error: string }>(res);
 		expect(body.error).toBe("invalid_request");
@@ -363,19 +363,19 @@ describe("/agent/device/code endpoint", () => {
 		);
 		const { hostId: wrongHostId } = await json<{ hostId: string }>(createRes);
 
-		const hostJWT = await signTestJWT({
-			privateKey: wrongHostKeypair.privateKey,
-			subject: wrongHostId,
-			issuer: wrongHostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-
-		const res = await client.api("/agent/device/code", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		const res = await client.jwtPost(
+			"/agent/device/code",
+			{ agent_id: agentId },
+			(request) =>
+				signTestJWT({
+					privateKey: wrongHostKeypair.privateKey,
+					subject: wrongHostId,
+					issuer: wrongHostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 
 		expect(res.ok).toBe(false);
 		expect(res.status).toBe(404);

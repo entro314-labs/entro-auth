@@ -67,26 +67,24 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 	) => {
 		const host = await generateTestKeypair();
 		const iss = await computeThumbprint(host.publicKey);
-		const jwt = await signTestJWT({
-			privateKey: host.privateKey,
-			subject: iss,
-			issuer: iss,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				host_public_key: host.publicKey,
-				agent_public_key: (await generateTestKeypair()).publicKey,
-			},
-		});
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({
-				name: "victim",
-				capabilities: ["read_data"],
-				mode,
-			}),
-		});
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "victim", capabilities: ["read_data"], mode },
+			(request) =>
+				signTestJWT({
+					privateKey: host.privateKey,
+					subject: iss,
+					issuer: iss,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						host_public_key: host.publicKey,
+						agent_public_key: agentPublicKey,
+					},
+				}),
+		);
 		const body = await json<Record<string, unknown>>(res);
 		expect(res.ok).toBe(true);
 		return {
@@ -165,19 +163,16 @@ describe("a host no user owns", () => {
 		expect(byUser.status).toBe(404);
 		expect((await s.row("agentHost", v.hostId))?.status).not.toBe("revoked");
 
-		const self = await s.client.api("/host/revoke", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await signTestJWT({
-					privateKey: v.host.privateKey,
-					subject: v.hostId,
-					issuer: v.hostId,
-					typ: "host+jwt",
-					audience: BASE,
-				})}`,
-			},
-			body: JSON.stringify({}),
-		});
+		const self = await s.client.jwtPost("/host/revoke", {}, (request) =>
+			signTestJWT({
+				privateKey: v.host.privateKey,
+				subject: v.hostId,
+				issuer: v.hostId,
+				typ: "host+jwt",
+				audience: BASE,
+				request,
+			}),
+		);
 		expect(self.ok).toBe(true);
 		expect((await s.row("agentHost", v.hostId))?.status).toBe("revoked");
 	});

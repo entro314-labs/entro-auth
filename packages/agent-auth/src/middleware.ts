@@ -10,18 +10,15 @@ import {
 	agentAuthChallenge,
 	agentError,
 } from "./errors";
+import { findHostByIdOrKid, verifyAudience } from "./routes/_helpers";
 import {
-	findHostByIdOrKid,
-	getCapabilityLocation,
-	verifyAudience,
-} from "./routes/_helpers";
-import { checkRequestBinding } from "./routes/_request-binding";
+	appRouteHtu,
+	checkRequestBinding,
+	refuseUnboundJwt,
+} from "./routes/_request-binding";
+import { VERIFY_REQUEST_PATH } from "./routes/verify-request";
 import { parseCapabilityIds } from "./utils/capabilities";
-import {
-	hashRequestBody,
-	parseStoredPublicKey,
-	verifyJWT,
-} from "./utils/crypto";
+import { parseStoredPublicKey, verifyJWT } from "./utils/crypto";
 import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
 
@@ -89,12 +86,6 @@ export function createAgentAuthBeforeHook(
 	// bound for other plugins or core Entro Auth routes, and rejects them with
 	// an AgentAuth challenge before their real owner ever runs.
 	const AGENT_AUTH_PREFIXES = ["/agent/", "/capability/", "/host/"];
-	// Routes that change a key: their host JWT must name the endpoint (htu,
-	// htm), so one made for another request cannot be used here.
-	const BINDING_REQUIRED_PATHS = new Set([
-		"/agent/rotate-key",
-		"/host/rotate-key",
-	]);
 	// Bootstrap endpoints that establish identity and therefore must not require
 	// an existing agent/host session.
 	const UNAUTHENTICATED_PATHS = new Set(["/agent/register", "/agent/claim"]);
@@ -138,22 +129,28 @@ export function createAgentAuthBeforeHook(
 				if (typ !== "host+jwt" && typ !== "agent+jwt") {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
+				// A JWT from a client that binds nothing (such as
+				// @entro-auth/agent 2.2.0) is told to upgrade before anything else
+				// is checked; its other claims, such as an execute URL as aud, would
+				// otherwise answer with a less useful error. The full check follows
+				// once the signature is verified.
+				refuseUnboundJwt(decoded);
 
-				// Validate aud (common to both token types) — §4.3
-				if (!decoded.aud) {
-					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
-				}
-				const jwtCapabilities = Array.isArray(decoded.capabilities)
-					? (decoded.capabilities as string[])
-					: [];
-				const singleCapability =
-					jwtCapabilities.length === 1 ? jwtCapabilities[0] : undefined;
-				const expectedLocation =
-					singleCapability === undefined
-						? undefined
-						: getCapabilityLocation(opts.capabilities, singleCapability);
+				// The request a JWT must be bound to (htu): this endpoint, or, for
+				// `verifyAgentRequest`, the app route whose Request the app passed
+				// to the server-only endpoint (no HTTP client can reach it).
+				const appRequest =
+					ctx.path === VERIFY_REQUEST_PATH ? ctx.request : undefined;
+				const bindingTarget = appRequest
+					? { htu: appRouteHtu(ctx, appRequest) }
+					: {};
+
+				// Validate aud (common to both token types) — §4.3: this server
+				// (its base URL or origin), or the app route a JWT checked
+				// through `verifyAgentRequest` is bound to.
 				if (
-					!verifyAudience(decoded.aud, ctx.context.baseURL, expectedLocation)
+					!decoded.aud ||
+					!verifyAudience(decoded.aud, ctx.context.baseURL, bindingTarget.htu)
 				) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
@@ -226,12 +223,10 @@ export function createAgentAuthBeforeHook(
 							AGENT_AUTH_ERROR_CODES.INVALID_JWT,
 						);
 					}
-					// Bound to this endpoint when the client says so, and always on
-					// the routes that change a key.
-					checkRequestBinding(ctx, hostPayload, {
-						method: ctx.request?.method ?? "POST",
-						required: BINDING_REQUIRED_PATHS.has(ctx.path ?? ""),
-					});
+					// Bound to this request (htu, htm, ath, htq), before its jti is
+					// spent: a JWT sent with another request is refused without
+					// burning the one it was made for.
+					await checkRequestBinding(ctx, hostPayload, bindingTarget);
 					// JTI replay (§3.5), as for agent JWTs. Routes that check a host
 					// JWT's jti themselves keep their own record, so this one is
 					// kept apart.
@@ -403,6 +398,11 @@ export function createAgentAuthBeforeHook(
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
 				}
 
+				// Request binding (htu, htm, ath, htq) before the jti is spent: a
+				// JWT sent with another request is refused without burning the one
+				// it was made for.
+				await checkRequestBinding(ctx, payload, bindingTarget);
+
 				// JTI replay (§3.5) — partitioned by identity
 				if (!payload.jti) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.INVALID_JWT);
@@ -415,39 +415,6 @@ export function createAgentAuthBeforeHook(
 					))
 				) {
 					throw agentError("UNAUTHORIZED", AGENT_AUTH_ERROR_CODES.JWT_REPLAY);
-				}
-
-				// Request binding verification (§3.3)
-				if (payload.htm || payload.htu || payload.ath) {
-					if (payload.htm) {
-						const method =
-							ctx.request?.method ?? ctx.headers?.get("x-http-method") ?? "";
-						if (String(payload.htm).toUpperCase() !== method.toUpperCase()) {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.REQUEST_BINDING_MISMATCH,
-							);
-						}
-					}
-					if (payload.htu) {
-						checkRequestBinding(ctx, payload, {
-							method: ctx.request?.method ?? String(payload.htm ?? ""),
-							required: false,
-						});
-					}
-					if (payload.ath && ctx.body) {
-						const bodyStr =
-							typeof ctx.body === "string"
-								? ctx.body
-								: JSON.stringify(ctx.body);
-						const bodyHash = await hashRequestBody(bodyStr);
-						if (String(payload.ath) !== bodyHash) {
-							throw agentError(
-								"UNAUTHORIZED",
-								AGENT_AUTH_ERROR_CODES.REQUEST_BINDING_MISMATCH,
-							);
-						}
-					}
 				}
 
 				if (needsReactivation) {

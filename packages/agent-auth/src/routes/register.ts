@@ -65,6 +65,8 @@ export function register(
 		"/agent/register",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: registerBodySchema,
 			metadata: {
 				openapi: {
@@ -249,10 +251,9 @@ export function register(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				// JTI replay (§5.6) — partitioned by host identity
-				// Bound to this endpoint when the client says so (clients before
-				// @entro-auth/agent 2.3 send no htu).
-				checkRequestBinding(ctx, payload, { method: "POST", required: false });
+				// Bound to this request (htu, htm, ath, htq) before its jti is
+				// spent. JTI replay (§5.6) — partitioned by host identity.
+				await checkRequestBinding(ctx, payload);
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
@@ -386,6 +387,9 @@ export function register(
 				if (payload.iss !== hostThumbprint) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
+				// Bound to this request (htu, htm, ath, htq), before anything is
+				// fetched or its jti is spent.
+				await checkRequestBinding(ctx, payload);
 				// A JWKS URL is kept for the new host only if it serves the key
 				// that just verified the JWT: proof the host controls it.
 				if (hostJwksUrl) {
@@ -398,9 +402,6 @@ export function register(
 				}
 
 				// JTI replay (§5.6) — partitioned by host identity
-				// Bound to this endpoint when the client says so (clients before
-				// @entro-auth/agent 2.3 send no htu).
-				checkRequestBinding(ctx, payload, { method: "POST", required: false });
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);

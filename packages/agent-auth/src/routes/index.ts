@@ -33,6 +33,7 @@ import { revokeCapability } from "./revoke-capability";
 import { rotateKey } from "./rotate-key";
 import { agentStatus } from "./status";
 import { updateAgent } from "./update-agent";
+import { verifyRequest } from "./verify-request";
 
 export function createAgentRoutes(
 	opts: ResolvedAgentAuthOptions,
@@ -50,6 +51,7 @@ export function createAgentRoutes(
 		requestCapability: requestCapability(opts), // §6.4
 		agentStatus: agentStatus(opts), // §6.5
 		getAgentSession: getAgentSession(), // not in spec
+		verifyRequest: verifyRequest(), // server-only, for verifyAgentRequest
 		revokeAgent: revokeAgent(opts), // §6.6
 		revokeCapability: revokeCapability(opts), // granular per-capability revocation (counterpart to grantCapability)
 		rotateKey: rotateKey(opts), // §6.7

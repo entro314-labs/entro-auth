@@ -12,6 +12,7 @@ import {
 	signTestJWT,
 	rotateHostKeyBody,
 } from "./helpers";
+import type { BoundRequest } from "./helpers";
 
 /**
  * Hosts and agents as stored rows: a stored key that is not a key fails closed
@@ -40,6 +41,7 @@ async function setup() {
 	const hostJWT = (
 		host: Keypair,
 		iss: string,
+		request: BoundRequest,
 		claims: Record<string, unknown> = {},
 	) =>
 		signTestJWT({
@@ -48,6 +50,7 @@ async function setup() {
 			issuer: iss,
 			typ: "host+jwt",
 			audience: BASE,
+			request,
 			additionalClaims: claims,
 		});
 
@@ -56,20 +59,15 @@ async function setup() {
 		const host = await generateTestKeypair();
 		const agent = await generateTestKeypair();
 		const iss = await computeThumbprint(host.publicKey);
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await hostJWT(host, iss, {
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "a", capabilities: ["read_data"], mode: "autonomous" },
+			(request) =>
+				hostJWT(host, iss, request, {
 					host_public_key: host.publicKey,
 					agent_public_key: agent.publicKey,
-				})}`,
-			},
-			body: JSON.stringify({
-				name: "a",
-				capabilities: ["read_data"],
-				mode: "autonomous",
-			}),
-		});
+				}),
+		);
 		const body = await json<{ host_id: string; agent_id: string }>(res);
 		expect(res.ok).toBe(true);
 		return { host, agent, iss, hostId: body.host_id, agentId: body.agent_id };
@@ -91,50 +89,35 @@ describe("a stored key that is not a key", () => {
 					update: { publicKey: stored },
 				});
 			}
-			const host = async () =>
-				`Bearer ${await s.hostJWT(v.host, v.hostId, {
+			const host = async (request: BoundRequest) =>
+				s.hostJWT(v.host, v.hostId, request, {
 					agent_public_key: (await generateTestKeypair()).publicKey,
-				})}`;
-			const agent = async () =>
-				`Bearer ${await signTestJWT({
+				});
+			const agent = (request?: BoundRequest) =>
+				signTestJWT({
 					privateKey: v.agent.privateKey,
 					subject: v.agentId,
 					audience: BASE,
-				})}`;
+					request,
+				});
 			const statuses = {
 				register: (
-					await s.client.api("/agent/register", {
-						method: "POST",
-						headers: { authorization: await host() },
-						body: JSON.stringify({ name: "x", mode: "autonomous" }),
-					})
+					await s.client.jwtPost(
+						"/agent/register",
+						{ name: "x", mode: "autonomous" },
+						host,
+					)
 				).status,
 				claim: (
-					await s.client.api("/agent/claim", {
-						method: "POST",
-						headers: { authorization: await host() },
-						body: JSON.stringify({ agent_id: v.agentId }),
-					})
+					await s.client.jwtPost("/agent/claim", { agent_id: v.agentId }, host)
 				).status,
-				hostRotate: (
-					await s.client.api("/host/rotate-key", {
-						method: "POST",
-						headers: { authorization: await host() },
-						body: JSON.stringify({}),
-					})
-				).status,
+				hostRotate: (await s.client.jwtPost("/host/rotate-key", {}, host))
+					.status,
 				hostMiddleware: (
-					await s.client.api(`/agent/status?agent_id=${v.agentId}`, {
-						method: "GET",
-						headers: { authorization: await host() },
-					})
+					await s.client.jwtGet(`/agent/status?agent_id=${v.agentId}`, host)
 				).status,
-				agentMiddleware: (
-					await s.client.api("/agent/session", {
-						method: "GET",
-						headers: { authorization: await agent() },
-					})
-				).status,
+				agentMiddleware: (await s.client.jwtGet("/agent/session", agent))
+					.status,
 			};
 			expect(statuses).toEqual({
 				register: 401,
@@ -145,7 +128,7 @@ describe("a stored key that is not a key", () => {
 			});
 			const introspected = await s.client.api("/agent/introspect", {
 				method: "POST",
-				body: JSON.stringify({ token: (await agent()).slice(7) }),
+				body: JSON.stringify({ token: await agent() }),
 			});
 			expect(introspected.status).toBe(200);
 			expect(await json(introspected)).toEqual({ active: false });
@@ -185,23 +168,22 @@ describe("host lookup", () => {
 				updatedAt: now,
 			},
 		});
-		const res = await s.client.api("/agent/register", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await signTestJWT({
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await s.client.jwtPost(
+			"/agent/register",
+			{ name: "x", mode: "autonomous" },
+			(request) =>
+				signTestJWT({
 					privateKey: host.privateKey,
 					subject: "legacy-kid",
 					issuer: "legacy-kid",
 					typ: "host+jwt",
 					audience: BASE,
 					kid: "legacy-kid",
-					additionalClaims: {
-						agent_public_key: (await generateTestKeypair()).publicKey,
-					},
-				})}`,
-			},
-			body: JSON.stringify({ name: "x", mode: "autonomous" }),
-		});
+					request,
+					additionalClaims: { agent_public_key: agentPublicKey },
+				}),
+		);
 		expect(res.status).toBe(401);
 	});
 
@@ -233,9 +215,10 @@ describe("a host JWT", () => {
 	it("is refused the second time the middleware sees it", async () => {
 		const s = await setup();
 		const v = await s.selfRegistered();
-		const jwt = await s.hostJWT(v.host, v.hostId);
+		const path = `/agent/status?agent_id=${v.agentId}`;
+		const jwt = await s.hostJWT(v.host, v.hostId, { path, method: "GET" });
 		const call = () =>
-			s.client.api(`/agent/status?agent_id=${v.agentId}`, {
+			s.client.api(path, {
 				method: "GET",
 				headers: { authorization: `Bearer ${jwt}` },
 			});

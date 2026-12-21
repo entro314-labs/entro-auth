@@ -275,21 +275,19 @@ describe("Agent Registration", () => {
 		const agentKeypair = await generateTestKeypair();
 		// §4.2: an unknown host's iss is the thumbprint of its key.
 		const dynamicHostId = await computeThumbprint(hostKeypair.publicKey);
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			dynamicHostId,
-		);
 
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
-				name: "Dynamic Host Agent",
-				mode: "autonomous",
-			}),
-		});
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "Dynamic Host Agent", mode: "autonomous" },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					dynamicHostId,
+					request,
+				),
+		);
 
 		expect(res.ok).toBe(false);
 		expect(res.status).toBe(403);
@@ -319,25 +317,18 @@ describe("Agent Registration", () => {
 		const agentKeypair = await generateTestKeypair();
 		// §4.2: an unknown host's iss is the thumbprint of its key.
 		const dynamicHostId = await computeThumbprint(hostKeypair.publicKey);
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			dynamicHostId,
-		);
 
-		const res = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Dynamic Host Agent",
-					mode: "autonomous",
-				}),
-			}),
+		const res = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{ name: "Dynamic Host Agent", mode: "autonomous" },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					dynamicHostId,
+					request,
+				),
 		);
 
 		expect(res.ok).toBe(true);
@@ -475,24 +466,17 @@ describe("Agent Registration", () => {
 
 		const doRegister = async (name: string) => {
 			const agentKeypair = await generateTestKeypair();
-			const hostJWT = await createHostJWT(
-				hostKeypair.privateKey,
-				hostKeypair.publicKey,
-				agentKeypair.publicKey,
-				hostId,
-			);
-			return t.auth.handler(
-				new Request(`${API}/agent/register`, {
-					method: "POST",
-					headers: {
-						"content-type": "application/json",
-						authorization: `Bearer ${hostJWT}`,
-					},
-					body: JSON.stringify({
-						name,
-						mode: "delegated",
-					}),
-				}),
+			return createTestClient((r) => t.auth.handler(r)).jwtPost(
+				"/agent/register",
+				{ name, mode: "delegated" },
+				(request) =>
+					createHostJWT(
+						hostKeypair.privateKey,
+						hostKeypair.publicKey,
+						agentKeypair.publicKey,
+						hostId,
+						request,
+					),
 			);
 		};
 
@@ -532,11 +516,9 @@ describe("Agent Auth (JWT middleware)", () => {
 	});
 
 	it("authenticates with valid agent JWT", async () => {
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
+		const res = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{ agent_id: string }>(res);
@@ -572,11 +554,9 @@ describe("Status & Introspection", () => {
 	});
 
 	it("GET /agent/status returns agent_capability_grants array", async () => {
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
+		const res = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -662,12 +642,12 @@ describe("Capability Management", () => {
 			capabilities: ["check_balance"],
 		});
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/request-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ capabilities: ["transfer"] }),
-		});
+		const res = await client.jwtPost(
+			"/agent/request-capability",
+			{ capabilities: ["transfer"] },
+			(request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -703,12 +683,12 @@ describe("Capability Management", () => {
 			capabilities: ["check_balance"],
 		});
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/request-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({ capabilities: ["admin_panel"] }),
-		});
+		const res = await client.jwtPost(
+			"/agent/request-capability",
+			{ capabilities: ["admin_panel"] },
+			(request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -857,18 +837,19 @@ describe("Agent Lifecycle", () => {
 			hostId,
 		});
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-		const revokeRes = await client.api("/agent/revoke", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		const revokeRes = await client.jwtPost(
+			"/agent/revoke",
+			{ agent_id: agentId },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+				}),
+		);
 
 		expect(revokeRes.ok).toBe(true);
 		const body = await json<{ agent_id: string; status: string }>(revokeRes);
@@ -897,39 +878,31 @@ describe("Agent Lifecycle", () => {
 		});
 
 		const newKeypair = await generateTestKeypair();
-		// Bound to this endpoint and to the new key, as the SDK sends it.
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				htu: `${API}/agent/rotate-key`,
-				htm: "POST",
-				new_key_thumbprint: await computeThumbprint(newKeypair.publicKey),
-			},
-		});
-
-		const rotateRes = await client.api("/agent/rotate-key", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
-				agent_id: agentId,
-				public_key: newKeypair.publicKey,
-			}),
-		});
+		const newKeyThumbprint = await computeThumbprint(newKeypair.publicKey);
+		// Bound to this request and to the new key, as the SDK sends it.
+		const rotateRes = await client.jwtPost(
+			"/agent/rotate-key",
+			{ agent_id: agentId, public_key: newKeypair.publicKey },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: { new_key_thumbprint: newKeyThumbprint },
+				}),
+		);
 
 		expect(rotateRes.ok).toBe(true);
 		const body = await json<{ agent_id: string; status: string }>(rotateRes);
 		expect(body.agent_id).toBe(agentId);
 		expect(body.status).toBe("active");
 
-		const newJwt = await createAgentJWT(newKeypair.privateKey, agentId);
-		const statusRes = await client.api("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${newJwt}` },
-		});
+		const statusRes = await client.jwtGet("/agent/status", (request) =>
+			createAgentJWT(newKeypair.privateKey, agentId, { request }),
+		);
 		expect(statusRes.ok).toBe(true);
 	});
 
@@ -967,24 +940,17 @@ describe("Agent Lifecycle", () => {
 		const { hostId } = await json<{ hostId: string }>(hostCreateRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Short-Lived",
-					mode: "delegated",
-				}),
-			}),
+		const regRes = await createTestClient((r) => t.auth.handler(r)).jwtPost(
+			"/agent/register",
+			{ name: "Short-Lived", mode: "delegated" },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		expect(regRes.ok).toBe(true);
 
@@ -1038,25 +1004,22 @@ describe("Agent Lifecycle", () => {
 		const { hostId } = await json<{ hostId: string }>(createRes);
 
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Reactivation Agent",
-					capabilities: ["check_balance"],
-					mode: "delegated",
-				}),
-			}),
+		const tClient = createTestClient((r) => t.auth.handler(r));
+		const regRes = await tClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Reactivation Agent",
+				capabilities: ["check_balance"],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
@@ -1074,12 +1037,8 @@ describe("Agent Lifecycle", () => {
 
 		await new Promise((r) => setTimeout(r, 1500));
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const statusRes = await t.auth.handler(
-			new Request(`${API}/agent/status`, {
-				method: "GET",
-				headers: { authorization: `Bearer ${jwt}` },
-			}),
+		const statusRes = await tClient.jwtGet("/agent/status", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
 		);
 
 		expect(statusRes.ok).toBe(true);
@@ -1180,11 +1139,9 @@ describe("Capabilities Endpoint", () => {
 			capabilities: ["check_balance"],
 		});
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/capability/list", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
+		const res = await client.jwtGet("/capability/list", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -1283,11 +1240,9 @@ describe("Agent Session", () => {
 			capabilities: ["check_balance"],
 		});
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/session", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
+		const res = await client.jwtGet("/agent/session", (request) =>
+			createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -1338,18 +1293,16 @@ describe("Edge Cases", () => {
 			hostId,
 		});
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-		});
-		await client.api("/agent/revoke", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ agent_id: agentId }),
-		});
+		await client.jwtPost("/agent/revoke", { agent_id: agentId }, (request) =>
+			signTestJWT({
+				privateKey: hostKeypair.privateKey,
+				subject: hostId,
+				issuer: hostId,
+				typ: "host+jwt",
+				audience: BASE,
+				request,
+			}),
+		);
 
 		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
 		const res = await client.api("/agent/introspect", {
@@ -1412,17 +1365,10 @@ describe("Constraints (§2.13)", () => {
 
 	it("registers agent with constrained capabilities", async () => {
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
-		);
 
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
+		const res = await client.jwtPost(
+			"/agent/register",
+			{
 				name: "Constrained Agent",
 				capabilities: [
 					"check_balance",
@@ -1435,8 +1381,16 @@ describe("Constraints (§2.13)", () => {
 					},
 				],
 				mode: "delegated",
-			}),
-		});
+			},
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -1470,16 +1424,16 @@ describe("Constraints (§2.13)", () => {
 			capabilities: ["check_balance"],
 		});
 
-		const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-		const res = await client.api("/agent/request-capability", {
-			method: "POST",
-			headers: { authorization: `Bearer ${jwt}` },
-			body: JSON.stringify({
+		const res = await client.jwtPost(
+			"/agent/request-capability",
+			{
 				capabilities: [
 					{ name: "transfer", constraints: { amount: { max: 500 } } },
 				],
-			}),
-		});
+			},
+			(request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+		);
 
 		expect(res.ok).toBe(true);
 		const body = await json<{
@@ -1537,44 +1491,26 @@ describe("Constraints (§2.13)", () => {
 		const { hostId: hId } = await json<{ hostId: string }>(createRes);
 
 		const ak = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hk.privateKey,
-			hk.publicKey,
-			ak.publicKey,
-			hId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Exec Agent",
-					capabilities: [
-						"check_balance",
-						{ name: "transfer", constraints: { amount: { max: 1000 } } },
-					],
-					mode: "delegated",
-				}),
-			}),
+		const tClient = createTestClient((r) => t.auth.handler(r));
+		const regRes = await tClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Exec Agent",
+				capabilities: [
+					"check_balance",
+					{ name: "transfer", constraints: { amount: { max: 1000 } } },
+				],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(hk.privateKey, hk.publicKey, ak.publicKey, hId, request),
 		);
 		const { agent_id: aId } = await json<{ agent_id: string }>(regRes);
 
-		const jwt = await createAgentJWT(ak.privateKey, aId);
-		const execRes = await t.auth.handler(
-			new Request(`${API}/capability/execute`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${jwt}`,
-				},
-				body: JSON.stringify({
-					capability: "transfer",
-					arguments: { amount: 500, to: "alice" },
-				}),
-			}),
+		const execRes = await tClient.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer", arguments: { amount: 500, to: "alice" } },
+			(request) => createAgentJWT(ak.privateKey, aId, { request }),
 		);
 
 		expect(execRes.ok).toBe(true);
@@ -1621,46 +1557,28 @@ describe("Constraints (§2.13)", () => {
 		const { hostId: hId } = await json<{ hostId: string }>(createRes);
 
 		const ak = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hk.privateKey,
-			hk.publicKey,
-			ak.publicKey,
-			hId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Coercion Agent",
-					capabilities: [
-						"check_balance",
-						{ name: "transfer", constraints: { amount: { max: 1000 } } },
-					],
-					mode: "delegated",
-				}),
-			}),
+		const tClient = createTestClient((r) => t.auth.handler(r));
+		const regRes = await tClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Coercion Agent",
+				capabilities: [
+					"check_balance",
+					{ name: "transfer", constraints: { amount: { max: 1000 } } },
+				],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(hk.privateKey, hk.publicKey, ak.publicKey, hId, request),
 		);
 		const { agent_id: aId } = await json<{ agent_id: string }>(regRes);
 
-		const jwt = await createAgentJWT(ak.privateKey, aId);
 		// amount arrives as a string "500" — an in-range value that the old strict
 		// matcher rejected with constraint_violated.
-		const execRes = await t.auth.handler(
-			new Request(`${API}/capability/execute`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${jwt}`,
-				},
-				body: JSON.stringify({
-					capability: "transfer",
-					arguments: { amount: "500", to: "alice" },
-				}),
-			}),
+		const execRes = await tClient.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer", arguments: { amount: "500", to: "alice" } },
+			(request) => createAgentJWT(ak.privateKey, aId, { request }),
 		);
 
 		expect(execRes.ok).toBe(true);
@@ -1707,43 +1625,25 @@ describe("Constraints (§2.13)", () => {
 		const { hostId: hId } = await json<{ hostId: string }>(createRes);
 
 		const ak = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hk.privateKey,
-			hk.publicKey,
-			ak.publicKey,
-			hId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Violation Agent",
-					capabilities: [
-						{ name: "transfer", constraints: { amount: { max: 100 } } },
-					],
-					mode: "delegated",
-				}),
-			}),
+		const tClient = createTestClient((r) => t.auth.handler(r));
+		const regRes = await tClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Violation Agent",
+				capabilities: [
+					{ name: "transfer", constraints: { amount: { max: 100 } } },
+				],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(hk.privateKey, hk.publicKey, ak.publicKey, hId, request),
 		);
 		const { agent_id: aId } = await json<{ agent_id: string }>(regRes);
 
-		const jwt = await createAgentJWT(ak.privateKey, aId);
-		const execRes = await t.auth.handler(
-			new Request(`${API}/capability/execute`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${jwt}`,
-				},
-				body: JSON.stringify({
-					capability: "transfer",
-					arguments: { amount: 500, to: "alice" },
-				}),
-			}),
+		const execRes = await tClient.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer", arguments: { amount: 500, to: "alice" } },
+			(request) => createAgentJWT(ak.privateKey, aId, { request }),
 		);
 
 		expect(execRes.ok).toBe(false);
@@ -1792,43 +1692,25 @@ describe("Constraints (§2.13)", () => {
 		const { hostId: hId } = await json<{ hostId: string }>(createRes);
 
 		const ak = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hk.privateKey,
-			hk.publicKey,
-			ak.publicKey,
-			hId,
-		);
-		const regRes = await t.auth.handler(
-			new Request(`${API}/agent/register`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${hostJWT}`,
-				},
-				body: JSON.stringify({
-					name: "Unknown Op Agent",
-					capabilities: [
-						{ name: "transfer", constraints: { amount: { bogus_op: 999 } } },
-					],
-					mode: "delegated",
-				}),
-			}),
+		const tClient = createTestClient((r) => t.auth.handler(r));
+		const regRes = await tClient.jwtPost(
+			"/agent/register",
+			{
+				name: "Unknown Op Agent",
+				capabilities: [
+					{ name: "transfer", constraints: { amount: { bogus_op: 999 } } },
+				],
+				mode: "delegated",
+			},
+			(request) =>
+				createHostJWT(hk.privateKey, hk.publicKey, ak.publicKey, hId, request),
 		);
 		const { agent_id: aId } = await json<{ agent_id: string }>(regRes);
 
-		const jwt = await createAgentJWT(ak.privateKey, aId);
-		const execRes = await t.auth.handler(
-			new Request(`${API}/capability/execute`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${jwt}`,
-				},
-				body: JSON.stringify({
-					capability: "transfer",
-					arguments: { amount: 100, to: "alice" },
-				}),
-			}),
+		const execRes = await tClient.jwtPost(
+			"/capability/execute",
+			{ capability: "transfer", arguments: { amount: 100, to: "alice" } },
+			(request) => createAgentJWT(ak.privateKey, aId, { request }),
 		);
 
 		expect(execRes.ok).toBe(false);

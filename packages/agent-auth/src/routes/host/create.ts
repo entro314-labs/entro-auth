@@ -27,6 +27,8 @@ export function createHost(
 		"/host/create",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				name: z.string().optional().meta({
 					description:

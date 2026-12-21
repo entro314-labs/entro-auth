@@ -19,6 +19,8 @@ export function rotateKey(opts: ResolvedAgentAuthOptions) {
 		"/agent/rotate-key",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string().min(1),
 				public_key: z.record(z.string(), z.unknown()),

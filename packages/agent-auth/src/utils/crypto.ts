@@ -172,12 +172,14 @@ function base64url(bytes: Uint8Array): string {
 	return base64Url.encode(bytes, { padding: false });
 }
 
-/** SHA-256 hash of a request body, base64url-encoded (for DPoP `ath`). */
-export async function hashRequestBody(body: string): Promise<string> {
-	const digest = await globalThis.crypto.subtle.digest(
-		"SHA-256",
-		new TextEncoder().encode(body),
-	);
+/**
+ * The base64url SHA-256 digest of `bytes`: a JWT's `ath` (the request body)
+ * and `htq` (the query string) are compared with it.
+ */
+export async function sha256Base64url(
+	bytes: Uint8Array<ArrayBuffer>,
+): Promise<string> {
+	const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
 	return base64url(new Uint8Array(digest));
 }
 

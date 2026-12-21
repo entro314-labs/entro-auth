@@ -67,24 +67,24 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 	/** The host's own first self-registration, as the SDK sends it. */
 	const selfRegister = async (host: Keypair, name: string) => {
 		const iss = await computeThumbprint(host.publicKey);
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${await signTestJWT({
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		return client.jwtPost(
+			"/agent/register",
+			{ name, capabilities: ["read_data"] },
+			(request) =>
+				signTestJWT({
 					privateKey: host.privateKey,
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
 					audience: BASE,
+					request,
 					additionalClaims: {
 						host_public_key: host.publicKey,
-						agent_public_key: (await generateTestKeypair()).publicKey,
+						agent_public_key: agentPublicKey,
 					},
-				})}`,
-			},
-			body: JSON.stringify({ name, capabilities: ["read_data"] }),
-		});
-		return res;
+				}),
+		);
 	};
 
 	const agentNamed = async (name: string) =>
@@ -317,15 +317,13 @@ describe("registering a host key", () => {
 			});
 
 		const next = await generateTestKeypair();
-		const bare = await rotateHostKeyBody({ current, iss: hostId, next });
-		expect(
-			(
-				await rotate({
-					...bare,
-					body: JSON.stringify({ public_key: next.publicKey }),
-				})
-			).status,
-		).toBe(400);
+		const bare = await rotateHostKeyBody({
+			current,
+			iss: hostId,
+			next,
+			body: () => ({ public_key: next.publicKey }),
+		});
+		expect((await rotate(bare)).status).toBe(400);
 
 		const taken = await generateTestKeypair();
 		expect((await s.selfRegister(taken, "taken")).ok).toBe(true);

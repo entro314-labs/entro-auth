@@ -26,6 +26,8 @@ export function revokeHost(opts: ResolvedAgentAuthOptions) {
 		"/host/revoke",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z
 				.object({
 					host_id: z.string().optional(),

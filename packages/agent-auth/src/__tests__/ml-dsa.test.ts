@@ -4,7 +4,7 @@ import { calculateJwkThumbprint } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentAuthOptions, AgentJWK } from "../types";
 import { ML_DSA_ALGORITHMS, verifyJWT } from "../utils/crypto";
-import type { TestKeyAlgorithm } from "./helpers";
+import type { BoundRequest, TestKeyAlgorithm } from "./helpers";
 import {
 	computeThumbprint,
 	hostKeyProof,
@@ -91,23 +91,19 @@ describe.each(["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const)(
 			});
 			expect(body.status).toBe("active");
 
-			const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
-			const res = await client.api("/agent/session", {
-				method: "GET",
-				headers: { authorization: `Bearer ${jwt}` },
-			});
+			const res = await client.jwtGet("/agent/session", (request) =>
+				createAgentJWT(agentKeypair.privateKey, agentId, { request }),
+			);
 			expect(res.ok).toBe(true);
 			const session = await json<{ agent: { id: string } }>(res);
 			expect(session.agent.id).toBe(agentId);
 
 			// A JWT signed by another key of the same parameter set fails.
 			const other = await generateTestKeypair(alg);
-			const forged = await createAgentJWT(other.privateKey, agentId);
 			await expectError(
-				await client.api("/agent/session", {
-					method: "GET",
-					headers: { authorization: `Bearer ${forged}` },
-				}),
+				await client.jwtGet("/agent/session", (request) =>
+					createAgentJWT(other.privateKey, agentId, { request }),
+				),
 				"invalid_jwt",
 			);
 		});
@@ -211,31 +207,34 @@ describe("ML-DSA keys", () => {
 					),
 			);
 
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				host_public_key: hostKeypair.publicKey,
-				agent_jwks_url: jwksUrl,
-			},
-		});
-		const regRes = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ name: "JWKS agent", capabilities: ["read_data"] }),
-		});
+		const regRes = await client.jwtPost(
+			"/agent/register",
+			{ name: "JWKS agent", capabilities: ["read_data"] },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						host_public_key: hostKeypair.publicKey,
+						agent_jwks_url: jwksUrl,
+					},
+				}),
+		);
 		expect(regRes.ok).toBe(true);
 		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
 
-		const sign = () =>
+		/** An agent JWT, made for `request` when it is sent as a bearer token. */
+		const sign = (request?: BoundRequest) =>
 			signTestJWT({
 				privateKey: agentKeypair.privateKey,
 				subject: agentId,
 				audience: BASE,
 				kid,
+				request,
 			});
 		return { sign, jwksUrl, fetchSpy };
 	}
@@ -250,10 +249,7 @@ describe("ML-DSA keys", () => {
 			(keypair) => keypair.publicKey,
 		);
 
-		const res = await client.api("/agent/session", {
-			method: "GET",
-			headers: { authorization: `Bearer ${await sign()}` },
-		});
+		const res = await client.jwtGet("/agent/session", sign);
 		expect(res.ok).toBe(true);
 		expect(fetchSpy).toHaveBeenCalledWith(jwksUrl, expect.anything());
 
@@ -275,10 +271,7 @@ describe("ML-DSA keys", () => {
 		);
 
 		await expectError(
-			await client.api("/agent/session", {
-				method: "GET",
-				headers: { authorization: `Bearer ${await sign()}` },
-			}),
+			await client.jwtGet("/agent/session", sign),
 			"invalid_public_key",
 		);
 
@@ -385,22 +378,24 @@ describe("ML-DSA keys", () => {
 		const hostId = await calculateJwkThumbprint(
 			hostKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
 		);
-		const hostJWT = await signTestJWT({
-			privateKey: hostKeypair.privateKey,
-			subject: hostId,
-			issuer: hostId,
-			typ: "host+jwt",
-			audience: BASE,
-			additionalClaims: {
-				host_public_key: contradictory,
-				agent_public_key: (await generateTestKeypair()).publicKey,
-			},
-		});
-		const res = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ name: "Agent", capabilities: ["read_data"] }),
-		});
+		const agentPublicKey = (await generateTestKeypair()).publicKey;
+		const res = await client.jwtPost(
+			"/agent/register",
+			{ name: "Agent", capabilities: ["read_data"] },
+			(request) =>
+				signTestJWT({
+					privateKey: hostKeypair.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: BASE,
+					request,
+					additionalClaims: {
+						host_public_key: contradictory,
+						agent_public_key: agentPublicKey,
+					},
+				}),
+		);
 		expect(res.ok).toBe(false);
 		const body = await json<{ error: string }>(res);
 		expect(["invalid_public_key", "unsupported_algorithm"]).toContain(

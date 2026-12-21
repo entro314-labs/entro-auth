@@ -16,6 +16,47 @@ export const agentAuthClientPlugin = () => agentAuthClient();
 export const BASE = "http://localhost:3000";
 export const API = `${BASE}/api/auth`;
 
+/**
+ * A request a JWT is made for: `path` under {@link API} (it may carry a
+ * query), its method, and the exact body string sent.
+ */
+export interface BoundRequest {
+	path: string;
+	/** @default "POST" with a body, "GET" without */
+	method?: string;
+	body?: string;
+}
+
+async function sha256(text: string): Promise<string> {
+	const digest = await globalThis.crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(text),
+	);
+	let binary = "";
+	for (const b of new Uint8Array(digest)) binary += String.fromCharCode(b);
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+}
+
+/**
+ * The binding claims a current client puts in a host or agent JWT for
+ * `request`: `htu` (endpoint URL without query), `htm`, `ath` (digest of the
+ * body) and `htq` (digest of the query string).
+ */
+export async function requestBinding(
+	request: BoundRequest,
+): Promise<Record<string, string>> {
+	const url = new URL(`${API}${request.path}`);
+	return {
+		htu: `${url.origin}${url.pathname}`,
+		htm: request.method ?? (request.body === undefined ? "GET" : "POST"),
+		ath: await sha256(request.body ?? ""),
+		htq: await sha256(url.search.replace(/^\?/, "")),
+	};
+}
+
 export type TestKeyAlgorithm =
 	| "Ed25519"
 	| "P-256"
@@ -118,6 +159,8 @@ export async function signTestJWT(opts: {
 	capabilities?: string[];
 	additionalClaims?: Record<string, unknown>;
 	kid?: string;
+	/** The request the JWT is for; without it the JWT carries no binding. */
+	request?: BoundRequest;
 }): Promise<string> {
 	// An ML-DSA (`AKP`) key names its algorithm; an EC test key is P-256, and
 	// every other test key is Ed25519.
@@ -130,6 +173,7 @@ export async function signTestJWT(opts: {
 	const key = await importJWK(opts.privateKey, alg);
 	const builder = new SignJWT({
 		...(opts.capabilities ? { capabilities: opts.capabilities } : {}),
+		...(opts.request ? await requestBinding(opts.request) : {}),
 		...opts.additionalClaims,
 	})
 		.setProtectedHeader({
@@ -155,6 +199,7 @@ export async function createHostJWT(
 	hostPublicKey: AgentJWK,
 	agentPublicKey: AgentJWK,
 	hostId?: string,
+	request?: BoundRequest,
 ): Promise<string> {
 	const id = hostId ?? "new-host";
 	return signTestJWT({
@@ -163,6 +208,7 @@ export async function createHostJWT(
 		issuer: id,
 		typ: "host+jwt",
 		audience: BASE,
+		request,
 		additionalClaims: {
 			host_public_key: hostPublicKey,
 			agent_public_key: agentPublicKey,
@@ -177,6 +223,8 @@ export async function createAgentJWT(
 		capabilities?: string[];
 		expiresInSeconds?: number;
 		additionalClaims?: Record<string, unknown>;
+		/** The request the JWT is for; without it the JWT carries no binding. */
+		request?: BoundRequest;
 	},
 ): Promise<string> {
 	return signTestJWT({
@@ -266,6 +314,42 @@ export function createTestClient(
 		});
 	}
 
+	/**
+	 * A POST with a JWT made for exactly this request: `jwt` receives the
+	 * path, method and the body string sent, as a client signs it.
+	 */
+	async function jwtPost(
+		path: string,
+		body: unknown,
+		jwt: (request: BoundRequest) => Promise<string>,
+		extraHeaders?: Record<string, string>,
+	): Promise<Response> {
+		const sent = JSON.stringify(body);
+		return api(path, {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${await jwt({ path, method: "POST", body: sent })}`,
+				...extraHeaders,
+			},
+			body: sent,
+		});
+	}
+
+	/** A GET with a JWT made for exactly this request (`path` with its query). */
+	async function jwtGet(
+		path: string,
+		jwt: (request: BoundRequest) => Promise<string>,
+		extraHeaders?: Record<string, string>,
+	): Promise<Response> {
+		return api(path, {
+			method: "GET",
+			headers: {
+				authorization: `Bearer ${await jwt({ path, method: "GET" })}`,
+				...extraHeaders,
+			},
+		});
+	}
+
 	async function registerAgentViaHost(opts: {
 		hostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 		agentKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
@@ -274,21 +358,22 @@ export function createTestClient(
 		capabilities?: string[];
 		mode?: "delegated" | "autonomous";
 	}): Promise<{ agentId: string; body: Record<string, unknown> }> {
-		const hostJWT = await createHostJWT(
-			opts.hostKeypair.privateKey,
-			opts.hostKeypair.publicKey,
-			opts.agentKeypair.publicKey,
-			opts.hostId,
-		);
-		const res = await api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({
+		const res = await jwtPost(
+			"/agent/register",
+			{
 				name: opts.name ?? "Test Agent",
 				capabilities: opts.capabilities,
 				mode: opts.mode ?? "delegated",
-			}),
-		});
+			},
+			(request) =>
+				createHostJWT(
+					opts.hostKeypair.privateKey,
+					opts.hostKeypair.publicKey,
+					opts.agentKeypair.publicKey,
+					opts.hostId,
+					request,
+				),
+		);
 		const body = await json<Record<string, unknown>>(res);
 		if (!res.ok) {
 			throw new Error(`registerAgentViaHost failed: ${JSON.stringify(body)}`);
@@ -296,7 +381,7 @@ export function createTestClient(
 		return { agentId: body.agent_id as string, body };
 	}
 
-	return { api, authedPost, authedGet, registerAgentViaHost };
+	return { api, authedPost, authedGet, jwtPost, jwtGet, registerAgentViaHost };
 }
 
 /**
@@ -389,41 +474,43 @@ export async function registerAgentViaJwksHost(opts: {
 		jwksUrl,
 	});
 
-	const hostJWT = await signTestJWT({
-		privateKey: opts.hostKeypair.privateKey,
-		subject: hostId,
-		issuer: hostId,
-		typ: "host+jwt",
-		audience: BASE,
-		kid,
-		additionalClaims: {
-			agent_public_key: (await generateTestKeypair()).publicKey,
-		},
-	});
-	return opts.client.api("/agent/register", {
-		method: "POST",
-		headers: { authorization: `Bearer ${hostJWT}` },
-		body: JSON.stringify({
-			name: "Agent",
-			capabilities: opts.capabilities ?? [],
-		}),
-	});
+	const agentPublicKey = (await generateTestKeypair()).publicKey;
+	return opts.client.jwtPost(
+		"/agent/register",
+		{ name: "Agent", capabilities: opts.capabilities ?? [] },
+		(request) =>
+			signTestJWT({
+				privateKey: opts.hostKeypair.privateKey,
+				subject: hostId,
+				issuer: hostId,
+				typ: "host+jwt",
+				audience: BASE,
+				kid,
+				request,
+				additionalClaims: { agent_public_key: agentPublicKey },
+			}),
+	);
 }
 
 /**
  * A host key rotation as the SDK sends it: a host JWT signed by the current
- * key, bound to /host/rotate-key and naming the new key's thumbprint, and a
- * proof signed by the new key naming that JWT's jti.
+ * key, bound to /host/rotate-key and its body and naming the new key's
+ * thumbprint, and a proof signed by the new key naming that JWT's jti.
+ * `body` replaces the body the JWT is signed for (given the proof).
  */
 export async function rotateHostKeyBody(opts: {
 	current: { publicKey: AgentJWK; privateKey: AgentJWK };
 	iss: string;
 	next: { publicKey: AgentJWK; privateKey: AgentJWK };
+	body?: (proof: string) => Record<string, unknown>;
 }): Promise<{ authorization: string; body: string }> {
 	const jti = globalThis.crypto.randomUUID();
-	const hostJWT = await new SignJWT({
+	const proof = await hostKeyProof(opts.next, jti, {
 		htu: `${API}/host/rotate-key`,
-		htm: "POST",
+	});
+	const body = JSON.stringify(opts.body ? opts.body(proof) : { proof });
+	const hostJWT = await new SignJWT({
+		...(await requestBinding({ path: "/host/rotate-key", body })),
 		new_key_thumbprint: await computeThumbprint(opts.next.publicKey),
 	})
 		.setProtectedHeader({ alg: "EdDSA", typ: "host+jwt" })
@@ -434,12 +521,5 @@ export async function rotateHostKeyBody(opts: {
 		.setExpirationTime("60s")
 		.setJti(jti)
 		.sign(await importJWK(opts.current.privateKey, "EdDSA"));
-	return {
-		authorization: `Bearer ${hostJWT}`,
-		body: JSON.stringify({
-			proof: await hostKeyProof(opts.next, jti, {
-				htu: `${API}/host/rotate-key`,
-			}),
-		}),
-	};
+	return { authorization: `Bearer ${hostJWT}`, body };
 }

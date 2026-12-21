@@ -10,6 +10,8 @@ export function cleanupAgents(opts: ResolvedAgentAuthOptions) {
 		"/agent/cleanup",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			use: [sessionMiddleware],
 			metadata: {
 				openapi: {

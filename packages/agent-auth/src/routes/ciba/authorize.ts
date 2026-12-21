@@ -17,6 +17,8 @@ export function cibaAuthorize(opts: ResolvedAgentAuthOptions) {
 		"/agent/ciba/authorize",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				login_hint: z.string().min(1).meta({
 					description:

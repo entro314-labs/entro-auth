@@ -73,6 +73,8 @@ export function batchExecuteCapability(opts: ResolvedAgentAuthOptions) {
 		"/capability/batch-execute",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				requests: z
 					.array(

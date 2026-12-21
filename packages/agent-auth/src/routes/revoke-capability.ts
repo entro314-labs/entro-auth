@@ -42,6 +42,8 @@ export function revokeCapability(opts: ResolvedAgentAuthOptions) {
 		"/agent/revoke-capability",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string().meta({
 					description: "Agent to revoke capabilities from.",

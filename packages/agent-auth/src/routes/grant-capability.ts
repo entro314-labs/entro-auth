@@ -20,6 +20,8 @@ export function grantCapability(opts: ResolvedAgentAuthOptions) {
 		"/agent/grant-capability",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z
 					.string()

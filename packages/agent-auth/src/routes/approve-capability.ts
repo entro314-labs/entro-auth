@@ -37,6 +37,8 @@ export function approveCapability(opts: ResolvedAgentAuthOptions) {
 		"/agent/approve-capability",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string().optional(),
 				approval_id: z.string().optional(),

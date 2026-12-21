@@ -97,17 +97,18 @@ describe("agent-auth warnings go through the framework logger", () => {
 		);
 		const { hostId } = await json<{ hostId: string }>(createRes);
 		const agentKeypair = await generateTestKeypair();
-		const hostJWT = await createHostJWT(
-			hostKeypair.privateKey,
-			hostKeypair.publicKey,
-			agentKeypair.publicKey,
-			hostId,
+		const regRes = await client.jwtPost(
+			"/agent/register",
+			{ name: "Logged Agent", capabilities: ["made_up"] },
+			(request) =>
+				createHostJWT(
+					hostKeypair.privateKey,
+					hostKeypair.publicKey,
+					agentKeypair.publicKey,
+					hostId,
+					request,
+				),
 		);
-		const regRes = await client.api("/agent/register", {
-			method: "POST",
-			headers: { authorization: `Bearer ${hostJWT}` },
-			body: JSON.stringify({ name: "Logged Agent", capabilities: ["made_up"] }),
-		});
 		expect(regRes.ok).toBe(true);
 
 		expect(

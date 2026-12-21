@@ -16,6 +16,8 @@ export function updateAgent(opts: ResolvedAgentAuthOptions) {
 		"/agent/update",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				agent_id: z.string(),
 				name: z.string().optional(),

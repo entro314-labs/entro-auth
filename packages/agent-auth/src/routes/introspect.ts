@@ -36,6 +36,8 @@ export function introspect(
 		"/agent/introspect",
 		{
 			method: "POST",
+			// A JWT is checked against the raw body: the router parses a copy.
+			cloneRequest: true,
 			body: z.object({
 				token: z.string(),
 			}),
