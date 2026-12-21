@@ -9,7 +9,6 @@ const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);
  * Default deadline (ms) for a server-side OAuth fetch: discovery, token
  * exchange and refresh, client credentials, pushed authorization requests,
  * key sets, and profile and userinfo requests.
- * @internal
  */
 export const DEFAULT_OAUTH_FETCH_TIMEOUT_MS = 10_000;
 // setTimeout fires at once for a delay above a signed 32-bit integer.
