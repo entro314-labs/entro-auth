@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Agent directory · Entro Auth</title>
+		<meta
+			name="description"
+			content="A public directory of services that implement the Agent Auth Protocol, verified by fetching each service's own discovery document."
+		/>
+		<meta name="color-scheme" content="light dark" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<!-- Sets data-theme before first paint: the stored choice, else the system setting. -->
+		<script src="/theme-init.js"></script>
+	</head>
+	<body>
+		<div id="root"></div>
+		<noscript>
+			<p style="font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
+				The directory's pages need JavaScript. The API works without it:
+				<code>GET /api/search?intent=&lt;words or host&gt;</code>.
+			</p>
+		</noscript>
+		<script type="module" src="/src/main.tsx"></script>
+	</body>
+</html>

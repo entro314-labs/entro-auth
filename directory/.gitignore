@@ -1,2 +1,3 @@
 # wrangler dev and wrangler d1 --local state
 .wrangler/
+web/dist/

@@ -1,0 +1,148 @@
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/**
+ * A time relative to `now` in plain words: "just now", "4 minutes ago",
+ * "in 2 hours". `null` for a value that is not a date.
+ */
+export function relativeTime(iso: string, now: number): string | null {
+	const at = Date.parse(iso);
+	if (Number.isNaN(at)) return null;
+	const delta = at - now;
+	const span = Math.abs(delta);
+	if (span < MINUTE) return "just now";
+	const [amount, unit] =
+		span < HOUR
+			? [Math.round(span / MINUTE), "minute"]
+			: span < DAY
+				? [Math.round(span / HOUR), "hour"]
+				: [Math.round(span / DAY), "day"];
+	const words = `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+	return delta < 0 ? `${words} ago` : `in ${words}`;
+}
+
+/** A date and time in UTC, the same for every reader: "21 Dec 2026, 14:03 UTC". */
+export function absoluteTime(iso: string): string {
+	const at = Date.parse(iso);
+	if (Number.isNaN(at)) return iso;
+	const formatted = new Intl.DateTimeFormat("en-GB", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: "UTC",
+		hour12: false,
+	}).format(at);
+	return `${formatted} UTC`;
+}
+
+/**
+ * A value as a link target, only when it is an absolute https URL. Listing
+ * fields are untrusted text: anything else is shown, never linked.
+ */
+export function httpsHref(value: string): string | null {
+	try {
+		const url = new URL(value);
+		return url.protocol === "https:" ? url.href : null;
+	} catch {
+		return null;
+	}
+}
+
+function stringList(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((item): item is string => typeof item === "string")
+		: [];
+}
+
+function field(detail: unknown, name: string): unknown {
+	if (typeof detail !== "object" || detail === null) return undefined;
+	const record: Record<string, unknown> = { ...detail };
+	return record[name];
+}
+
+/** A history event in words, for the timeline. */
+export function describeEvent(
+	kind: string,
+	detail: unknown,
+): { title: string; meta?: string; tone: "neutral" | "success" | "danger" } {
+	switch (kind) {
+		case "listed":
+			return { title: "Listed after its document verified", tone: "success" };
+		case "restored":
+			return { title: "Verified again and back in search", tone: "success" };
+		case "document_changed": {
+			const fields = stringList(field(detail, "fields"));
+			return {
+				title: "Discovery document changed",
+				meta: fields.length > 0 ? fields.join(", ") : undefined,
+				tone: "neutral",
+			};
+		}
+		case "keys_changed": {
+			const before = stringList(field(detail, "before")).length;
+			const after = stringList(field(detail, "after")).length;
+			return {
+				title: "Signing keys changed",
+				meta: `${before} key${before === 1 ? "" : "s"} before, ${after} after`,
+				tone: "neutral",
+			};
+		}
+		case "stale": {
+			const error = field(detail, "error");
+			return {
+				title: "Check failed; out of search until it passes",
+				meta: typeof error === "string" ? error : undefined,
+				tone: "danger",
+			};
+		}
+		case "removed":
+			return {
+				title: "Removed after seven days of failed checks",
+				tone: "danger",
+			};
+		case "opted_out":
+			return {
+				title: "Removed: the origin opted out with X-Robots-Tag",
+				tone: "danger",
+			};
+		default:
+			return { title: kind, tone: "neutral" };
+	}
+}
+
+/** The verification steps the submit page shows, in order. */
+export const VERIFICATION_STEPS = [
+	{ id: "fetch", label: "Fetching the document" },
+	{ id: "validate", label: "Validating it" },
+	{ id: "keys", label: "Checking keys" },
+	{ id: "listed", label: "Listed" },
+] as const;
+
+/**
+ * Which verification step a failed submission stopped at, from the API's
+ * error code and message: fetching (nothing served, redirects, timeouts,
+ * size), validating (the document's fields), checking keys (`jwks_uri`), or
+ * listing (limits on new listings).
+ */
+export function failedStep(error: string, message: string): number {
+	if (
+		error === "domain_limit" ||
+		error === "not_accepting" ||
+		error === "rate_limited"
+	) {
+		return 3;
+	}
+	if (error === "opted_out") return 0;
+	if (/jwks|JWK|key material|public key/.test(message)) return 2;
+	if (
+		/No discovery document found|redirect|No complete answer|larger than|not valid UTF-8|request failed|Reading the body failed|not a JSON object|content type/.test(
+			message,
+		)
+	) {
+		return 0;
+	}
+	return 1;
+}

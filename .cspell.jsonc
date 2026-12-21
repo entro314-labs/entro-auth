@@ -112,6 +112,8 @@
 		// the SAML identity provider's third-party material: the OASIS and W3C schemas (and their
 		// generated copy), the libxml2 build recipe of its schema validator, and license notices
 		"packages/saml-idp/schemas/**",
+		// Iris UI components, synced from the Iris registry and kept as Iris ships them
+		"directory/web/src/components/iris/**",
 		"packages/saml-idp/src/saml/schemas.generated.ts",
 		"packages/saml-idp/wasm-validator/**",
 		"packages/saml-idp/NOTICE.md",

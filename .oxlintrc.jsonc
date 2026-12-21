@@ -32,7 +32,10 @@
 		"**/.tmp",
 		"**/pages.gen.ts",
 		"**/tmp-docs-fetch",
-		"**/dev/cloudflare/drizzle"
+		"**/dev/cloudflare/drizzle",
+		// Iris UI components, written by directory/web/scripts/sync-iris.mjs and kept as Iris ships them
+		"directory/web/src/components/iris/**",
+		"directory/web/dist/**"
 	],
 
 	"globals": { "React": "readonly", "JSX": "readonly", "NodeJS": "readonly" },

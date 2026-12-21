@@ -1,0 +1,9 @@
+/* Iris UI foundation: import once from your global stylesheet, after `@import "tailwindcss";`.
+ * Fonts come from @fontsource-variable; tokens.css is generated from design-system/tokens.json (pnpm tokens). */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/inter/wght-italic.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/jetbrains-mono';
+@import './tokens.css';
+@import './extras.css';
+@import './theme.css';

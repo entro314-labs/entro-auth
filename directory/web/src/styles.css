@@ -1,0 +1,99 @@
+@import "tailwindcss" source("./");
+@import "./components/iris/styles/strict.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/unbounded";
+@import "@fontsource-variable/martian-mono/wdth.css";
+@import "./components/iris/styles/tokens.css";
+@import "./components/iris/styles/extras.css";
+@import "./components/iris/styles/theme.css";
+@import "./components/iris/styles/animations.css";
+
+/*
+ * The directory on Iris UI, with Entro Auth's brand on top (the same overrides as the docs site):
+ * - Accent: the mark's blue is the one accent (actions, links, focus, selection).
+ * - Record: the mark's amber marks what is on the record (index numbers, log markers), never an action.
+ * - Type: Unbounded for display headings (Greek falls back to Inter), Martian Mono as the technical
+ *   voice (eyebrows, labels, hosts, paths, numbers), Inter for body text.
+ * - Mark colours, so the padlock is drawn from tokens in either theme.
+ */
+:root,
+[data-theme="light"] {
+	--accent: #0e5e8c;
+	--accent-ink: #0a4f78;
+	--accent-tint: oklch(0.955 0.02 240);
+	--on-accent: #ffffff;
+	--record: oklch(0.55 0.12 60);
+	--mark-ink: var(--ink);
+	--mark-amber: #e09a2c;
+	--mark-deep: #0a3f5e;
+	--mark-blue: #0e5e8c;
+	--font-display:
+		"Unbounded Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-voice:
+		"Martian Mono Variable", "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+[data-theme="dark"] {
+	--accent: #3b93cc;
+	--accent-ink: #6fb3e0;
+	--accent-tint: oklch(0.3 0.05 240);
+	--on-accent: var(--page);
+	--record: oklch(0.8 0.14 74);
+	--mark-deep: #1d6d9e;
+	--mark-blue: #3b93cc;
+}
+
+@theme inline {
+	--color-record: var(--record);
+	--color-mark-amber: var(--mark-amber);
+	--color-mark-blue: var(--mark-blue);
+	--font-voice: var(--font-voice);
+}
+
+/* Display headings: Unbounded is wide, so it sets tighter and a little lighter than a grotesque would. */
+@utility display {
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.02;
+	text-wrap: balance;
+}
+
+/* The technical voice: Martian Mono, slightly narrowed. */
+@utility voice {
+	font-family: var(--font-voice);
+	font-stretch: 87.5%;
+	letter-spacing: -0.02em;
+}
+
+/* Graph paper behind the hero: a 32px hairline grid, fading out from the top left. */
+@utility grid-paper {
+	background-image:
+		linear-gradient(var(--line) 1px, transparent 1px),
+		linear-gradient(90deg, var(--line) 1px, transparent 1px);
+	background-size: 32px 32px;
+	mask-image: radial-gradient(
+		ellipse 75% 85% at 35% 30%,
+		#000 25%,
+		transparent 78%
+	);
+}
+
+@layer base {
+	html {
+		background: var(--page);
+		scroll-padding-top: 5rem;
+	}
+	body {
+		min-height: 100dvh;
+		background: var(--page);
+		color: var(--ink);
+		font-family: var(--font-body);
+	}
+	/* Room for the scrollbar is kept, so pages of different lengths do not shift sideways. */
+	html {
+		scrollbar-gutter: stable;
+	}
+}

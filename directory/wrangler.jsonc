@@ -1,5 +1,6 @@
 {
-	// The agent directory's API Worker (src/index.ts). Not deployed yet:
+	// The agent directory: the API Worker (src/index.ts) and its web front end
+	// (web/, built to web/dist and served as static assets). Not deployed yet:
 	// see the deployment checklist in README.md before running `wrangler deploy`
 	// in this folder.
 	"name": "entro-auth-directory",
@@ -12,6 +13,14 @@
 	"workers_dev": false,
 	"preview_urls": false,
 	"routes": [{ "pattern": "directory.entroauth.com", "custom_domain": true }],
+	"assets": {
+		"directory": "./web/dist",
+		// Only the API and the health check run the Worker; every other path is
+		// a static asset, and an unknown page path gets index.html (the front
+		// end's router then shows its own 404).
+		"run_worker_first": ["/api/*", "/healthz"],
+		"not_found_handling": "single-page-application"
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",

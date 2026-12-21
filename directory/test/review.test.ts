@@ -509,7 +509,7 @@ describe("finding 8: rate limits and cost", () => {
 		for (const query of queries) expect(query).not.toMatch(/SELECT \*/);
 	});
 
-	it("turns off workers.dev and preview URLs and sets the flags the README describes", () => {
+	it("turns off workers.dev and preview URLs, sets the fetch flag and routes only the API to the Worker", () => {
 		const raw = readFileSync(
 			new URL("../wrangler.jsonc", import.meta.url),
 			"utf8",
@@ -525,6 +525,8 @@ describe("finding 8: rate limits and cost", () => {
 		expect(config.compatibility_flags).toContain(
 			"global_fetch_strictly_public",
 		);
+		expect(config.assets?.run_worker_first).toEqual(["/api/*", "/healthz"]);
+		expect(config.assets?.not_found_handling).toBe("single-page-application");
 	});
 });
 

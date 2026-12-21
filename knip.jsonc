@@ -18,7 +18,9 @@
 		"packages/entro-auth/src/plugins/two-factor/test-totp.ts",
 		"test/adapter/drizzle/schema.ts",
 		"directory/test/sqlite-d1.ts",
-		"directory/test/helpers.ts"
+		"directory/test/helpers.ts",
+		// Iris UI components synced from the registry: only some of their exports are used
+		"directory/web/src/components/iris/**"
 	],
 	// openssl: a system tool the saml-idp tests call to make keys and certificates
 	"ignoreBinaries": ["remark", "openssl"],
@@ -84,6 +86,18 @@
 			]
 		},
 		"packages/test-utils": {},
+		"directory": {
+			// The Worker, and its web front end built by Vite from web/
+			"entry": ["src/index.ts!", "web/src/main.tsx!", "web/postcss.config.mjs"],
+			"project": [
+				"src/**/*.ts!",
+				"web/src/**/*.{ts,tsx,css}!",
+				"test/**/*.ts",
+				"web/scripts/*.mjs"
+			],
+			// Vite runs PostCSS with web/postcss.config.mjs, which names the Tailwind plugin by string
+			"ignoreDependencies": ["@tailwindcss/postcss", "postcss"]
+		},
 		"packages/expo": {
 			// neverBundle externals: referenced in bundled output, not in source
 			"ignoreDependencies": ["@entro-auth/fetch"]
