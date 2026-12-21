@@ -2,19 +2,18 @@ import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentJWK } from "../types";
 import {
-	hostKeyProof,
-	userIdOf,
-	computeThumbprint,
-	API,
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
+	computeThumbprint,
 	createAgentJWT,
 	createHostJWT,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	signTestJWT,
+	userIdOf,
 } from "./helpers";
 
 const TEST_CAPABILITIES = [
@@ -846,7 +845,7 @@ describe("Agent Lifecycle", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);
@@ -889,7 +888,7 @@ describe("Agent Lifecycle", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: { new_key_thumbprint: newKeyThumbprint },
 				}),
@@ -1299,7 +1298,7 @@ describe("Edge Cases", () => {
 				subject: hostId,
 				issuer: hostId,
 				typ: "host+jwt",
-				audience: BASE,
+				audience: API,
 				request,
 			}),
 		);

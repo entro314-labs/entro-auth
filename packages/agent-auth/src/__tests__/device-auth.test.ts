@@ -4,7 +4,7 @@ import type { AgentJWK } from "../types";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	createTestClient,
 	generateTestKeypair,
 	json,
@@ -266,7 +266,7 @@ describe("/agent/device/code endpoint", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);
@@ -303,7 +303,7 @@ describe("/agent/device/code endpoint", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);
@@ -339,7 +339,7 @@ describe("/agent/device/code endpoint", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);
@@ -372,7 +372,7 @@ describe("/agent/device/code endpoint", () => {
 					subject: wrongHostId,
 					issuer: wrongHostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);

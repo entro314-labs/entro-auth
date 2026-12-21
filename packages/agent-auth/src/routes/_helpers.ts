@@ -597,8 +597,8 @@ export async function validateCapabilitiesExist(
 
 /**
  * Whether a JWT's `aud` names this server: its base URL as the framework
- * resolved it (configured, or matched against `baseURL.allowedHosts`) or the
- * base URL's origin, or `also` when the caller names one more accepted value
+ * resolved it (configured, or matched against `baseURL.allowedHosts`), or
+ * `also` when the caller names one more accepted value
  * (the location of the single capability an introspected JWT is for, or the
  * app route a JWT checked through `verifyAgentRequest` is bound to). The
  * request's `Host` and forwarding headers are never used: a JWT made for
@@ -609,10 +609,7 @@ export function verifyAudience(
 	baseURL: string,
 	also?: string,
 ): boolean {
-	const accepted = new Set([
-		new URL(baseURL).origin,
-		baseURL.replace(/\/$/, ""),
-	]);
+	const accepted = new Set([baseURL.replace(/\/$/, "")]);
 	if (also) {
 		accepted.add(also);
 	}

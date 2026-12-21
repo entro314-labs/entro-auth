@@ -133,7 +133,7 @@ describe("a host JWT made for one request", () => {
 			subject: hostId,
 			issuer: hostId,
 			typ: "host+jwt",
-			audience: BASE,
+			audience: API,
 			request,
 			additionalClaims: claims,
 		});
@@ -304,7 +304,7 @@ describe("rotating a host key", () => {
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 			);

@@ -4,15 +4,14 @@ import type { AgentAuthOptions, AgentJWK } from "../types";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
 	hostKeyProof,
 	json,
-	signTestJWT,
-	API,
 	rotateHostKeyBody,
+	signTestJWT,
 } from "./helpers";
 
 /**
@@ -77,7 +76,7 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: host.publicKey,

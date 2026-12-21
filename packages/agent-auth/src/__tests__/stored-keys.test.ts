@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
 	hostKeyProof,
 	json,
-	signTestJWT,
 	rotateHostKeyBody,
+	signTestJWT,
 } from "./helpers";
 import type { BoundRequest } from "./helpers";
 
@@ -49,7 +49,7 @@ async function setup() {
 			subject: iss,
 			issuer: iss,
 			typ: "host+jwt",
-			audience: BASE,
+			audience: API,
 			request,
 			additionalClaims: claims,
 		});
@@ -97,7 +97,7 @@ describe("a stored key that is not a key", () => {
 				signTestJWT({
 					privateKey: v.agent.privateKey,
 					subject: v.agentId,
-					audience: BASE,
+					audience: API,
 					request,
 				});
 			const statuses = {
@@ -178,7 +178,7 @@ describe("host lookup", () => {
 					subject: "legacy-kid",
 					issuer: "legacy-kid",
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					kid: "legacy-kid",
 					request,
 					additionalClaims: { agent_public_key: agentPublicKey },

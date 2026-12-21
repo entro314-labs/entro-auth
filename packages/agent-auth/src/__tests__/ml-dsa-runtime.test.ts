@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
+	API,
 	createTestClient,
 	expectError,
 	generateTestKeypair,

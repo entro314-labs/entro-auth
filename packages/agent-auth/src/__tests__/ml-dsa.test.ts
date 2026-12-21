@@ -6,15 +6,15 @@ import type { AgentAuthOptions, AgentJWK } from "../types";
 import { ML_DSA_ALGORITHMS, verifyJWT } from "../utils/crypto";
 import type { BoundRequest, TestKeyAlgorithm } from "./helpers";
 import {
-	computeThumbprint,
-	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
+	computeThumbprint,
 	createAgentJWT,
 	createTestClient,
 	expectError,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	registerAgentViaJwksHost,
 	rotateHostKeyBody,
@@ -216,7 +216,7 @@ describe("ML-DSA keys", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: hostKeypair.publicKey,
@@ -232,7 +232,7 @@ describe("ML-DSA keys", () => {
 			signTestJWT({
 				privateKey: agentKeypair.privateKey,
 				subject: agentId,
-				audience: BASE,
+				audience: API,
 				kid,
 				request,
 			});
@@ -388,7 +388,7 @@ describe("ML-DSA keys", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: contradictory,

@@ -555,6 +555,71 @@ describe("capability execution", () => {
 		expect(done.status).toBe(200);
 		expect(await json(done)).toEqual({ data: { executed: "read_data" } });
 	});
+
+	it("refuses the server's origin as aud: only the base URL names this server", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const body = JSON.stringify({ capability: "read_data" });
+		const jwt = async (aud: string) =>
+			sign(
+				agent,
+				"agent+jwt",
+				{
+					capabilities: ["read_data"],
+					...(await binding(`${API}/capability/execute`, "POST", body)),
+				},
+				{ sub: agentId, aud },
+			);
+		const refused = await s.post("/capability/execute", body, await jwt(BASE));
+		expect(refused.status).toBe(401);
+		const done = await s.post("/capability/execute", body, await jwt(API));
+		expect(done.status).toBe(200);
+	});
+
+	it("gives a location's service the verified claims it must compare, and refuses a JWT without aud", async () => {
+		const s = await setup();
+		const { host, hostId } = await s.ownedHost();
+		const { agent, agentId } = await s.registerAgent(host, hostId);
+		const body = JSON.stringify({ capability: "remote_tool" });
+		const bound = await binding(`${REMOTE_LOCATION}?run=1`, "POST", body);
+		const claims = { capabilities: ["remote_tool"], ...bound };
+		const introspect = async (token: string) => {
+			const res = await s.client.api("/agent/introspect", {
+				method: "POST",
+				body: JSON.stringify({ token }),
+			});
+			expect(res.status).toBe(200);
+			return json<Record<string, unknown>>(res);
+		};
+
+		// What the service at the location received; it asks this server.
+		const out = await introspect(
+			await sign(agent, "agent+jwt", claims, {
+				sub: agentId,
+				aud: REMOTE_LOCATION,
+			}),
+		);
+		expect(out.active).toBe(true);
+		expect(out.agent_id).toBe(agentId);
+		expect(out.aud).toBe(REMOTE_LOCATION);
+		expect(out.htu).toBe(REMOTE_LOCATION);
+		expect(out.htm).toBe("POST");
+		expect(out.ath).toBe(bound.ath);
+		expect(out.htq).toBe(bound.htq);
+		expect(typeof out.jti).toBe("string");
+		expect(typeof out.exp).toBe("number");
+
+		// Without aud, a token names no service: inactive.
+		const noAud = await new SignJWT(claims)
+			.setProtectedHeader({ alg: "EdDSA", typ: "agent+jwt" })
+			.setSubject(agentId)
+			.setIssuedAt()
+			.setExpirationTime("60s")
+			.setJti(crypto.randomUUID())
+			.sign(await importJWK(agent.privateKey, "EdDSA"));
+		expect(await introspect(noAud)).toEqual({ active: false });
+	});
 });
 
 describe("verifyAgentRequest", () => {

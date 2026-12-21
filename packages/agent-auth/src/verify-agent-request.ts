@@ -28,7 +28,7 @@ function isVerifyRequestEndpoint(
  * - `htm`: this request's method.
  * - `ath`: the base64url SHA-256 digest of this request's exact body bytes.
  * - `htq`: the base64url SHA-256 digest of this request's exact query string.
- * - `aud`: the configured base URL, its origin, or the URL `htu` names.
+ * - `aud`: the configured base URL, or the URL `htu` names.
  *
  * The check runs through a server-only endpoint that the router does not
  * serve, so no HTTP client can choose the method or path a JWT is checked

@@ -7,7 +7,7 @@ import {
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
@@ -73,7 +73,7 @@ describe("registration", () => {
 				subject: "x",
 				issuer: "unknown-host",
 				typ: "host+jwt",
-				audience: BASE,
+				audience: API,
 				kid: "k1",
 				request: { path: "/agent/register", method: "POST", body },
 				additionalClaims: {
@@ -109,7 +109,7 @@ describe("registration", () => {
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: host.publicKey,

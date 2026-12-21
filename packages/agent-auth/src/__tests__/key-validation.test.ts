@@ -3,13 +3,13 @@ import { exportJWK } from "jose";
 import { describe, expect, it } from "vitest";
 import type { AgentJWK } from "../types";
 import {
-	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	createAgentJWT,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	signTestJWT,
 } from "./helpers";
@@ -144,7 +144,7 @@ describe("keys at intake", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						agent_public_key: { ...ml, pub: String(ml.pub).slice(0, 40) },
@@ -188,7 +188,7 @@ describe("stored keys that cannot be used", () => {
 						subject: hostId,
 						issuer: hostId,
 						typ: "host+jwt",
-						audience: BASE,
+						audience: API,
 						request,
 						additionalClaims: { agent_public_key: agentPublicKey },
 					}),

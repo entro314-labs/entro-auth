@@ -2,14 +2,14 @@ import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentJWK } from "../types";
 import {
-	insertJwksHost,
-	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
+	insertJwksHost,
 	json,
 	signTestJWT,
 } from "./helpers";
@@ -74,7 +74,7 @@ async function setup(allowedKeyAlgorithms: string[]) {
 				subject: iss,
 				issuer: iss,
 				typ: "host+jwt",
-				audience: BASE,
+				audience: API,
 				kid: await computeThumbprint(signer.publicKey),
 				request,
 				additionalClaims: claims,
@@ -238,7 +238,7 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 				signTestJWT({
 					privateKey: agent.privateKey,
 					subject: agentId,
-					audience: BASE,
+					audience: API,
 					kid: await computeThumbprint(agent.publicKey),
 					request,
 				});

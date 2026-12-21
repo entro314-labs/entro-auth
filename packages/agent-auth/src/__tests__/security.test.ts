@@ -148,7 +148,7 @@ describe("JWT Replay Protection", () => {
 			)
 				.setProtectedHeader({ alg: "EdDSA", typ: "agent+jwt" })
 				.setSubject(subject)
-				.setAudience(BASE)
+				.setAudience(API)
 				.setIssuedAt()
 				.setExpirationTime("60s")
 				.setJti(sharedJti)
@@ -207,7 +207,7 @@ describe("JWT Expiry & Revocation", () => {
 					subject: sharedHostId,
 					issuer: sharedHostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);
@@ -241,7 +241,7 @@ describe("Algorithm Security", () => {
 		)
 			.setProtectedHeader({ alg: "EdDSA", typ: "JWT" })
 			.setSubject(agentId)
-			.setAudience(BASE)
+			.setAudience(API)
 			.setIssuedAt()
 			.setExpirationTime("60s")
 			.setJti(globalThis.crypto.randomUUID())
@@ -690,8 +690,9 @@ describe("Capability Validation Warning", () => {
 describe("verifyAudience — location model", () => {
 	const baseURL = "http://localhost:3000/api/auth";
 
-	it("accepts the server origin", () => {
-		expect(verifyAudience("http://localhost:3000", baseURL)).toBe(true);
+	it("accepts the base URL and not the server origin", () => {
+		expect(verifyAudience(baseURL, baseURL)).toBe(true);
+		expect(verifyAudience("http://localhost:3000", baseURL)).toBe(false);
 	});
 
 	it("does not accept the default execute endpoint", () => {
@@ -999,21 +1000,26 @@ describe("Location model — middleware audience integration", () => {
 		expect(res.status).toBe(401);
 	});
 
-	it("accepts JWT with aud as server origin for capability without location", async () => {
+	it("refuses JWT with aud as server origin, and accepts the base URL, for capability without location", async () => {
 		const { agentId, keypair } = await registerLocAgent(["read"]);
-		const jwt = await signTestJWT({
-			privateKey: keypair.privateKey,
-			subject: agentId,
-			audience: BASE,
-			capabilities: ["read"],
-			request: { path: "/agent/status", method: "GET" },
-		});
+		const status = async (audience: string) =>
+			locApi("/agent/status", {
+				method: "GET",
+				headers: {
+					authorization: `Bearer ${await signTestJWT({
+						privateKey: keypair.privateKey,
+						subject: agentId,
+						audience,
+						capabilities: ["read"],
+						request: { path: "/agent/status", method: "GET" },
+					})}`,
+				},
+			});
 
-		const res = await locApi("/agent/status", {
-			method: "GET",
-			headers: { authorization: `Bearer ${jwt}` },
-		});
-		expect(res.ok).toBe(true);
+		const refused = await status(BASE);
+		expect(refused.status).toBe(401);
+		expect((await json<{ error: string }>(refused)).error).toBe("invalid_jwt");
+		expect((await status(API)).ok).toBe(true);
 	});
 
 	it("refuses JWT with aud as default execute endpoint for capability without location", async () => {
@@ -1034,13 +1040,13 @@ describe("Location model — middleware audience integration", () => {
 		expect((await json<{ error: string }>(res)).error).toBe("invalid_jwt");
 	});
 
-	it("multi-capability JWT falls back to origin-only audience validation", async () => {
+	it("multi-capability JWT falls back to base-URL-only audience validation", async () => {
 		const { agentId, keypair } = await registerLocAgent(["read", "write"]);
-		// aud = server origin, multi-cap JWT — should pass since origin is always accepted
+		// aud = the base URL, multi-cap JWT: passes, the base URL is always accepted
 		const jwt = await signTestJWT({
 			privateKey: keypair.privateKey,
 			subject: agentId,
-			audience: BASE,
+			audience: API,
 			capabilities: ["read", "write"],
 			request: { path: "/agent/status", method: "GET" },
 		});
@@ -1092,7 +1098,7 @@ describe("Location model — middleware audience integration", () => {
 		expect(refused.status).toBe(401);
 		expect((await json<{ error: string }>(refused)).error).toBe("invalid_jwt");
 
-		const res = await execute(BASE);
+		const res = await execute(API);
 		expect(res.ok).toBe(true);
 		const body = await json<{ data: { result: string } }>(res);
 		expect(body.data.result).toBe("executed");
@@ -1471,7 +1477,7 @@ describe("Grant Revocation Consistency", () => {
 					subject: "new-host",
 					issuer: "new-host",
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: hostKeypair.publicKey,
@@ -1523,7 +1529,7 @@ describe("Grant Revocation Consistency", () => {
 					subject: hostId,
 					issuer: hostId,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 				}),
 		);

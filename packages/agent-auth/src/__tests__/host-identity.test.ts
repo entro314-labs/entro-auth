@@ -4,7 +4,7 @@ import type { AgentAuthOptions, AgentJWK } from "../types";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
@@ -89,7 +89,7 @@ function hostJWT(opts: {
 			subject: opts.iss,
 			issuer: opts.iss,
 			typ: "host+jwt",
-			audience: BASE,
+			audience: API,
 			request,
 			...(opts.kid ? { kid: opts.kid } : {}),
 			additionalClaims: {

@@ -5,7 +5,7 @@ import type { BoundRequest } from "./helpers";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
@@ -67,7 +67,7 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 				subject: iss,
 				issuer: iss,
 				typ: "host+jwt",
-				audience: BASE,
+				audience: API,
 				request,
 				additionalClaims: claims,
 			});

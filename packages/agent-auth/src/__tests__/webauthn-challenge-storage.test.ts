@@ -7,7 +7,7 @@ import type { AgentAuthOptions } from "../types";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
@@ -147,7 +147,7 @@ async function setup(extra?: Parameters<typeof getTestInstance>[0]) {
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
-					audience: BASE,
+					audience: API,
 					request,
 					additionalClaims: {
 						host_public_key: host.publicKey,

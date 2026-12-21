@@ -134,7 +134,7 @@ async function cibaAuthorize(loginHint: string, agentId?: string) {
 		subject: hostId,
 		issuer: hostId,
 		typ: "host+jwt",
-		audience: BASE,
+		audience: API,
 		additionalClaims: {
 			host_public_key: hostKeypair.publicKey,
 		},
@@ -159,7 +159,7 @@ async function registerPendingAgent(): Promise<string> {
 		subject: hostId,
 		issuer: hostId,
 		typ: "host+jwt",
-		audience: BASE,
+		audience: API,
 		additionalClaims: {
 			host_public_key: hostKeypair.publicKey,
 			agent_public_key: agentKeypair.publicKey,

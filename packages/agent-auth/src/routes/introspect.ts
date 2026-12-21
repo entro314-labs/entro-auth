@@ -25,6 +25,13 @@ import {
  * returns the agent's current status and capability grants. Enables
  * resource servers to verify agent JWTs without direct database access.
  *
+ * A token without `aud` is inactive. An active answer carries the token's
+ * verified `aud`, `htu`, `htm`, `ath`, `htq`, `jti` and `exp`: the service
+ * at a capability `location` must check that `aud` and `htu` name its own
+ * URL, `htm` the method, and `ath` and `htq` the SHA-256 digests of the body
+ * bytes and query string it received. The `jti` is spent here, so the same
+ * token introspects active only once.
+ *
  * Inspired by RFC 7662 (OAuth 2.0 Token Introspection).
  */
 export function introspect(
@@ -115,8 +122,9 @@ export function introspect(
 				singleCapability === undefined
 					? undefined
 					: getCapabilityLocation(opts.capabilities, singleCapability);
+			// A token names the service it is for; one without aud names none.
 			if (
-				payload.aud &&
+				!payload.aud ||
 				!verifyAudience(payload.aud, ctx.context.baseURL, expectedLocation)
 			) {
 				return ctx.json(inactive);
@@ -174,6 +182,16 @@ export function introspect(
 				expires_at: agent.expiresAt
 					? new Date(agent.expiresAt).toISOString()
 					: null,
+				// The verified claims a capability location's service compares
+				// with the request it received: aud its own URL, htu that URL,
+				// htm the method, ath and htq the body and query digests.
+				aud: payload.aud,
+				htu: payload.htu,
+				htm: payload.htm,
+				ath: payload.ath,
+				htq: payload.htq,
+				jti: payload.jti,
+				exp: payload.exp,
 			});
 		},
 	);

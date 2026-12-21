@@ -4,10 +4,10 @@ import { displayName } from "../routes/_helpers";
 import type { AgentJWK } from "../types";
 import type { BoundRequest } from "./helpers";
 import {
-	computeThumbprint,
 	agentAuth,
 	agentAuthClientPlugin,
-	BASE,
+	API,
+	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
 	json,
@@ -92,7 +92,7 @@ async function createHostJWTWithName(
 		subject: hostId,
 		issuer: hostId,
 		typ: "host+jwt",
-		audience: BASE,
+		audience: API,
 		request,
 		additionalClaims: {
 			host_public_key: hostPublicKey,

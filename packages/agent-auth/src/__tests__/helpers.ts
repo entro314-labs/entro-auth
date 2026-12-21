@@ -142,7 +142,7 @@ export async function hostKeyProof(
 	})
 		.setProtectedHeader({ alg, typ: overrides.typ ?? "host-key-proof+jwt" })
 		.setIssuer(overrides.issuer ?? (await computeThumbprint(keypair.publicKey)))
-		.setAudience(overrides.audience ?? BASE)
+		.setAudience(overrides.audience ?? API)
 		.setIssuedAt()
 		.setExpirationTime(`${overrides.expiresInSeconds ?? 60}s`)
 		.setJti(overrides.jti ?? globalThis.crypto.randomUUID())
@@ -207,7 +207,7 @@ export async function createHostJWT(
 		subject: id,
 		issuer: id,
 		typ: "host+jwt",
-		audience: BASE,
+		audience: API,
 		request,
 		additionalClaims: {
 			host_public_key: hostPublicKey,
@@ -230,7 +230,7 @@ export async function createAgentJWT(
 	return signTestJWT({
 		privateKey: agentPrivateKey,
 		subject: agentId,
-		audience: BASE,
+		audience: API,
 		...opts,
 	});
 }
@@ -484,7 +484,7 @@ export async function registerAgentViaJwksHost(opts: {
 				subject: hostId,
 				issuer: hostId,
 				typ: "host+jwt",
-				audience: BASE,
+				audience: API,
 				kid,
 				request,
 				additionalClaims: { agent_public_key: agentPublicKey },
@@ -516,7 +516,7 @@ export async function rotateHostKeyBody(opts: {
 		.setProtectedHeader({ alg: "EdDSA", typ: "host+jwt" })
 		.setIssuer(opts.iss)
 		.setSubject(opts.iss)
-		.setAudience(BASE)
+		.setAudience(API)
 		.setIssuedAt()
 		.setExpirationTime("60s")
 		.setJti(jti)
