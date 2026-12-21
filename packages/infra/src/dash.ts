@@ -111,8 +111,6 @@ function signInMethod(ctx: EventContext | null): string | undefined {
 		case "/callback/:id":
 		case "/callback/:id/oauth-proxy":
 			return `social:${stringField(ctx?.params, "id") ?? "unknown"}`;
-		case "/oauth2/callback/:providerId":
-			return `social:${stringField(ctx?.params, "providerId") ?? "unknown"}`;
 		case "/sso/callback":
 			return "sso";
 		case "/sso/callback/:providerId":
@@ -229,6 +227,8 @@ export const dash = (options?: DashOptions | undefined) => {
 	} | null>(() => null);
 	const resettingUserId = defineRequestState<string | null>(() => null);
 	const userUpdates = defineRequestState<UserUpdate[]>(() => []);
+	/** Sessions created in this request: a refreshed cookie is not a sign-in. */
+	const createdSessions = defineRequestState<Set<string>>(() => new Set());
 
 	async function deliver(context: AuthContext, events: InfraEvent[]) {
 		if (!events.length) return;
@@ -304,7 +304,11 @@ export const dash = (options?: DashOptions | undefined) => {
 		const method = signInMethod(ctx);
 		if (method) {
 			const created = ctx.context.newSession;
-			if (!error && created) {
+			if (
+				!error &&
+				created &&
+				(await createdSessions.get()).has(created.session.id)
+			) {
 				return [
 					event("user.signed_in", details, {
 						user: userOf(created.user),
@@ -314,16 +318,22 @@ export const dash = (options?: DashOptions | undefined) => {
 				];
 			}
 			if (error && isSignInAttempt(path)) {
-				// The account behind a failed attempt is not known: the attempted
-				// address goes in the metadata, where the service counts it.
+				// The attempted address names the account when one has it; else it
+				// goes in the metadata, where the service counts it all the same.
 				const email = stringField(ctx.body, "email")?.trim().toLowerCase();
+				const account = email
+					? await ctx.context.internalAdapter.findUserByEmail(email)
+					: null;
 				return [
 					event("user.sign_in_failed", details, {
 						success: false,
+						user: account
+							? { id: account.user.id, email: account.user.email.toLowerCase() }
+							: undefined,
 						metadata: {
 							method,
 							code: stringField(error.body, "code") ?? null,
-							...(email ? { email } : {}),
+							...(email && !account ? { email } : {}),
 						},
 					}),
 				];
@@ -462,6 +472,16 @@ export const dash = (options?: DashOptions | undefined) => {
 			return {
 				options: {
 					databaseHooks: {
+						session: {
+							create: {
+								after: (session) =>
+									guarded(ctx, "a new session was not noted", async () => {
+										if (await hasRequestState()) {
+											(await createdSessions.get()).add(session.id);
+										}
+									}),
+							},
+						},
 						user: {
 							create: {
 								after: (user, context) =>

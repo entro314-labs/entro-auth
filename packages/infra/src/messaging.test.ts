@@ -1,4 +1,4 @@
-import { emailOTP } from "entro-auth/plugins";
+import { emailOTP, magicLink, organization } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { isInfraError } from "./client";
@@ -209,6 +209,61 @@ describe("infraEmail()", () => {
 			body: { email: "ada@example.com", otp: String(code) },
 		});
 		expect(signedIn.user.email).toBe("ada@example.com");
+	});
+
+	it("fits the core options and plugins it is made for", async () => {
+		const service = fakeService();
+		const email = infraEmail({ apiKey: "ei_test", fetch: service.fetch });
+		// The compiler checks each callback against the option it is given to.
+		const { auth } = await getTestInstance(
+			{
+				emailAndPassword: {
+					enabled: true,
+					sendResetPassword: email.sendResetPassword,
+				},
+				emailVerification: {
+					sendVerificationEmail: email.sendVerificationEmail,
+				},
+				plugins: [
+					magicLink({ sendMagicLink: email.sendMagicLink }),
+					organization({
+						sendInvitationEmail: email.invitation(
+							(invitation) => `https://app.example.com/accept/${invitation.id}`,
+						),
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+
+		await auth.api.signUpEmail({
+			body: {
+				email: "ada@example.com",
+				password: "correct-horse-battery",
+				name: "Ada",
+			},
+		});
+		await auth.api.requestPasswordReset({ body: { email: "ada@example.com" } });
+		await auth.api.sendVerificationEmail({
+			body: { email: "ada@example.com" },
+		});
+		await auth.api.signInMagicLink({
+			body: { email: "ada@example.com" },
+			headers: new Headers(),
+		});
+
+		const sent = service.requests.map((request) => request.body);
+		expect(sent).toMatchObject([
+			{ template: "reset-password", to: "ada@example.com" },
+			{ template: "verification-link", to: "ada@example.com" },
+			{ template: "magic-link", to: "ada@example.com" },
+		]);
+		for (const body of sent) {
+			const url = String(
+				Reflect.get(Reflect.get(Object(body), "variables"), "url"),
+			);
+			expect(url.startsWith("http://localhost:3000/api/auth/")).toBe(true);
+		}
 	});
 
 	it("builds the invitation link and names the inviter and the organization", async () => {

@@ -127,45 +127,102 @@ describe("dash() events", () => {
 		expect(request?.text).not.toContain(token.split(".")[0]);
 	});
 
-	it("sends a sign-in and a failed sign-in, the failed one with the attempted address and no user", async () => {
+	it("sends a sign-in, and failed sign-ins with the account when one has the address", async () => {
 		const { auth, service, settle, signUp } = await setup();
 		await signUp();
 		await settle();
+		const adaId = ofType(service.events(), "user.signed_up")[0]?.user?.id;
 		service.requests.length = 0;
 
 		const ok = await call(auth, "/sign-in/email", {
 			email: "ada@example.com",
 			password: PASSWORD,
 		});
-		const wrong = await call(auth, "/sign-in/email", {
+		const wrongPassword = await call(auth, "/sign-in/email", {
 			email: "Ada@Example.com",
 			password: "not-the-password",
 		});
-		expect(ok.status).toBe(200);
-		expect(wrong.status).toBe(401);
+		const noAccount = await call(auth, "/sign-in/email", {
+			email: "Nobody@Example.com",
+			password: "not-the-password",
+		});
+		expect([ok.status, wrongPassword.status, noAccount.status]).toEqual([
+			200, 401, 401,
+		]);
 		await settle();
 
 		const events = service.events();
 		expect(events.map((event) => event.type)).toEqual([
 			"user.signed_in",
 			"user.sign_in_failed",
+			"user.sign_in_failed",
 		]);
 		expect(events[0]).toMatchObject({
-			user: { email: "ada@example.com" },
+			user: { id: adaId, email: "ada@example.com" },
 			metadata: { method: "password" },
 		});
-		expect(events[1]?.user).toBeUndefined();
+		// A known account: the user, and no address in the metadata.
 		expect(events[1]).toMatchObject({
+			success: false,
+			user: { id: adaId, email: "ada@example.com" },
+			metadata: { method: "password", code: "INVALID_EMAIL_OR_PASSWORD" },
+		});
+		expect(events[1]?.metadata).not.toHaveProperty("email");
+		// No account: no user, and the attempted address, lowercased.
+		expect(events[2]?.user).toBeUndefined();
+		expect(events[2]).toMatchObject({
 			success: false,
 			metadata: {
 				method: "password",
-				email: "ada@example.com",
+				email: "nobody@example.com",
 				code: "INVALID_EMAIL_OR_PASSWORD",
 			},
 		});
 		expect(
 			service.requests.map((request) => request.text).join(""),
 		).not.toContain("not-the-password");
+	});
+
+	it("takes a verification link for a sign-in only when it starts a session", async () => {
+		const links: string[] = [];
+		const { auth, service, settle, signUp } = await setup({
+			auth: {
+				emailVerification: {
+					sendOnSignUp: true,
+					autoSignInAfterVerification: true,
+					async sendVerificationEmail({ url }) {
+						links.push(url);
+					},
+				},
+			},
+		});
+		const cookie = sessionCookie(await signUp());
+		await signUp("grace@example.com");
+		await settle();
+		service.requests.length = 0;
+
+		// Ada is signed in: her session cookie is set again, no session starts.
+		const ada = await auth.handler(
+			new Request(links[0] ?? "", { headers: { ...visitor, cookie } }),
+		);
+		expect(sessionCookie(ada)).not.toBe("");
+		// Grace is not: verifying signs her in.
+		const grace = await auth.handler(
+			new Request(links[1] ?? "", { headers: visitor }),
+		);
+		expect(sessionCookie(grace)).not.toBe("");
+		await settle();
+
+		expect(
+			service.events().map((event) => [event.type, event.user?.email]),
+		).toEqual([
+			["user.email_verified", "ada@example.com"],
+			["user.email_verified", "grace@example.com"],
+			["user.signed_in", "grace@example.com"],
+		]);
+		expect(ofType(service.events(), "user.signed_in")[0]?.metadata).toEqual({
+			method: "email-link",
+		});
 	});
 
 	it("sends a sign-out with the user and the session that ended", async () => {
@@ -371,34 +428,38 @@ describe("dash() and a failing service", () => {
 		).toBeGreaterThan(0);
 	});
 
-	it("answers a sign-in before a service that does not answer has given up", async () => {
+	it("answers a sign-in while the service has not answered", async () => {
+		const unsettled = new Set<number>();
 		let attempts = 0;
 		// The service never answers: each attempt ends at the timeout.
 		const hang = (_url: string, init: RequestInit) =>
 			new Promise<Response>((_resolve, reject) => {
-				attempts++;
+				const attempt = attempts++;
+				unsettled.add(attempt);
 				init.signal?.addEventListener("abort", () => {
+					unsettled.delete(attempt);
 					reject(init.signal?.reason);
 				});
 			});
 		const { auth, logs, settle, signUp } = await setup({
-			dash: { apiOptions: { timeout: 300 }, fetch: hang },
+			dash: { apiOptions: { timeout: 1500 }, fetch: hang },
 		});
 		await signUp();
 
-		const started = Date.now();
 		const response = await call(auth, "/sign-in/email", {
 			email: "ada@example.com",
 			password: PASSWORD,
 		});
 		expect(response.status).toBe(200);
-		expect(Date.now() - started).toBeLessThan(300);
+		// The sign-up's events were still on their way when the sign-in answered.
+		expect(unsettled.has(0)).toBe(true);
 
 		await settle();
 		expect(attempts).toBe(2);
+		expect(unsettled.size).toBe(0);
 		expect(
 			logs.filter((log) =>
-				log.message.includes("did not answer within 300 ms"),
+				log.message.includes("did not answer within 1500 ms"),
 			),
 		).toHaveLength(2);
 	});

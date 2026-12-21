@@ -91,7 +91,6 @@ const COVERED_PATHS = new Set([
 	"/sign-in/magic-link",
 	"/sign-in/social",
 	"/callback/:id",
-	"/oauth2/callback/:providerId",
 ]);
 
 /**
@@ -105,8 +104,8 @@ const COVERED_PATHS = new Set([
  * - `/email-otp/send-verification-otp` with `type: "sign-in"` and
  *   `/sign-in/magic-link`, with the address: a sign-up when no user has it,
  *   else a sign-in;
- * - `/sign-in/social` with an `idToken`, `/callback/:id` and
- *   `/oauth2/callback/:providerId`: a sign-in, without an address, which the
+ * - `/sign-in/social` with an `idToken` and `/callback/:id` (social and
+ *   generic OAuth providers): a sign-in, without an address, which the
  *   provider gives only later.
  *
  * Sentinel reads the events `dash()` sends (failed sign-ins for credential
@@ -177,10 +176,7 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 								? await ctx.context.internalAdapter.findUserByEmail(email)
 								: null;
 							action = existing ? "sign-in" : "sign-up";
-						} else if (
-							path !== "/callback/:id" &&
-							path !== "/oauth2/callback/:providerId"
-						) {
+						} else if (path !== "/callback/:id") {
 							action = path === "/sign-up/email" ? "sign-up" : "sign-in";
 							email = stringField(ctx.body, "email")?.trim().toLowerCase();
 						}
