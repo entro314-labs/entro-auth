@@ -4,6 +4,7 @@ import { DEFAULTS, TABLE } from "../../constants";
 import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type {
+	Agent,
 	ApprovalRequest,
 	HostSession,
 	ResolvedAgentAuthOptions,
@@ -61,6 +62,20 @@ export function cibaAuthorize(opts: ResolvedAgentAuthOptions) {
 			const bindingMessage = rawBindingMessage
 				? sanitizeDisplayText(rawBindingMessage, DISPLAY_LIMITS.bindingMessage)
 				: undefined;
+
+			// A request may name only an agent of the host that signed it.
+			if (agentId) {
+				const agent = await ctx.context.adapter.findOne<Agent>({
+					model: TABLE.agent,
+					where: [{ field: "id", value: agentId }],
+				});
+				if (!agent) {
+					throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
+				}
+				if (agent.hostId !== hostSession.host.id) {
+					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
+				}
+			}
 
 			const user = await ctx.context.internalAdapter.findUserByEmail(loginHint);
 

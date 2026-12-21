@@ -26,6 +26,7 @@ import {
 	createGrantRows,
 	findHostByIdOrKid,
 	findHostByKey,
+	hostKeyThumbprint,
 	formatGrantsResponse,
 	isDynamicHostAllowed,
 	resolveDefaultHostCapabilities,
@@ -382,6 +383,13 @@ export function register(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
+				// §4.2: an unknown host is identified by the thumbprint of the key
+				// that verified its JWT, computed here; `iss` must name it.
+				const hostThumbprint = await hostKeyThumbprint(resolvedHostPubKey);
+				if (payload.iss !== hostThumbprint) {
+					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
+				}
+
 				// §4.2: aud is required on all host JWTs
 				if (
 					!payload.aud ||
@@ -395,12 +403,12 @@ export function register(
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
 
-				// JTI replay (§5.6) — partitioned by sub (host identity)
+				// JTI replay (§5.6) — partitioned by host identity
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					}
-					const jtiKey = `host:${payload.iss ?? "dynamic"}:${payload.jti}`;
+					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;
 					if (jtiCache && (await jtiCache.has(jtiKey))) {
 						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
 					}
@@ -479,7 +487,6 @@ export function register(
 				} else {
 					const isAutonomous = mode === "autonomous";
 					const hostNow = new Date();
-					const hostKid = resolvedHostPubKey.kid ?? null;
 					const jwtHostName =
 						typeof decoded.host_name === "string" ? decoded.host_name : null;
 					const resolvedDynHostName = jwtHostName ?? bodyHostName ?? null;
@@ -499,7 +506,7 @@ export function register(
 							name: resolvedDynHostName,
 							userId: null,
 							publicKey: JSON.stringify(resolvedHostPubKey),
-							kid: hostKid,
+							kid: hostThumbprint,
 							jwksUrl: hostJwksUrl,
 							enrollmentTokenHash: null,
 							enrollmentTokenExpiresAt: null,

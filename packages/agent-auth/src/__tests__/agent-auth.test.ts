@@ -2,6 +2,7 @@ import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentJWK } from "../types";
 import {
+	computeThumbprint,
 	API,
 	agentAuth,
 	agentAuthClientPlugin,
@@ -270,7 +271,8 @@ describe("Agent Registration", () => {
 	it("rejects dynamic host registration when disabled (default)", async () => {
 		const hostKeypair = await generateTestKeypair();
 		const agentKeypair = await generateTestKeypair();
-		const dynamicHostId = `dynamic-host-${crypto.randomUUID()}`;
+		// §4.2: an unknown host's iss is the thumbprint of its key.
+		const dynamicHostId = await computeThumbprint(hostKeypair.publicKey);
 		const hostJWT = await createHostJWT(
 			hostKeypair.privateKey,
 			hostKeypair.publicKey,
@@ -313,7 +315,8 @@ describe("Agent Registration", () => {
 
 		const hostKeypair = await generateTestKeypair();
 		const agentKeypair = await generateTestKeypair();
-		const dynamicHostId = `dynamic-host-${crypto.randomUUID()}`;
+		// §4.2: an unknown host's iss is the thumbprint of its key.
+		const dynamicHostId = await computeThumbprint(hostKeypair.publicKey);
 		const hostJWT = await createHostJWT(
 			hostKeypair.privateKey,
 			hostKeypair.publicKey,

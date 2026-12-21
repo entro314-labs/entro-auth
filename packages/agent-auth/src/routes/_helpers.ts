@@ -1,4 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import { isRecord } from "@entro-auth/core/utils/is-record";
+import { calculateJwkThumbprint } from "jose";
 import * as z from "zod";
 import { DEFAULTS, TABLE } from "../constants";
 import { emit } from "../emit";
@@ -94,45 +96,88 @@ export function resolveDeviceAuthPage(
 }
 
 /**
- * Resolve a host by the `iss` claim of a host JWT, matching the middleware.
+ * The JWK thumbprint (RFC 7638) of a host key: the host's identity under §4.2.
+ * The server computes it; a `kid` the client puts in the key is never used.
+ */
+export function hostKeyThumbprint(
+	publicKey: Record<string, unknown>,
+): Promise<string> {
+	return calculateJwkThumbprint(publicKey);
+}
+
+async function storedKeyHasThumbprint(
+	host: AgentHost,
+	thumbprint: string,
+): Promise<boolean> {
+	if (!host.publicKey) return false;
+	try {
+		const stored: unknown = JSON.parse(host.publicKey);
+		return isRecord(stored) && (await hostKeyThumbprint(stored)) === thumbprint;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Resolve a host by the `iss` claim of a host JWT, before the JWT is verified
+ * with that host's own key or key set.
  *
- * SDK-signed JWTs use `iss = JWK thumbprint` (spec §4.2), stored in `kid`.
- * The `id` lookup is a liberal fallback for hand-crafted callers that sign
- * with the host's UUID instead — tightening it to kid-only is a follow-up.
+ * `iss` is the host's server-assigned `id`, or its key thumbprint (§4.2, what
+ * the SDK sends). A thumbprint selects only a host whose stored key has that
+ * thumbprint, so a `kid` column written from a client's claim (rows from before
+ * the server computed it) cannot steer the lookup to another host. A host with
+ * no stored key is verified against its own JWKS, so its `kid` may select it.
  */
 export async function findHostByIdOrKid(
-	adapter: AdapterFindOne,
+	adapter: AdapterFindOne & AdapterFindMany,
 	iss: string,
 ): Promise<AgentHost | null> {
+	const byId = await adapter.findOne<AgentHost>({
+		model: TABLE.host,
+		where: [{ field: "id", value: iss }],
+	});
+	if (byId) return byId;
+
+	const candidates = await adapter.findMany<AgentHost>({
+		model: TABLE.host,
+		where: [{ field: "kid", value: iss }],
+	});
+	for (const candidate of candidates) {
+		if (await storedKeyHasThumbprint(candidate, iss)) return candidate;
+	}
 	return (
-		(await adapter.findOne<AgentHost>({
-			model: TABLE.host,
-			where: [{ field: "id", value: iss }],
-		})) ??
-		(await adapter.findOne<AgentHost>({
-			model: TABLE.host,
-			where: [{ field: "kid", value: iss }],
-		}))
+		candidates.find((candidate) => !candidate.publicKey && candidate.jwksUrl) ??
+		null
 	);
 }
 
+/**
+ * Find the host that holds `publicKey`, by the thumbprint the server computes
+ * from it. Only a host whose stored key has the same thumbprint matches: a
+ * `kid` inside `publicKey` is ignored.
+ */
 export async function findHostByKey(
-	adapter: AdapterFindOne,
+	adapter: AdapterFindOne & AdapterFindMany,
 	publicKey: Record<string, unknown>,
 ): Promise<AgentHost | null> {
-	const kid = typeof publicKey.kid === "string" ? publicKey.kid : null;
-	if (kid) {
-		const byKid = await adapter.findOne<AgentHost>({
-			model: TABLE.host,
-			where: [{ field: "kid", value: kid }],
-		});
-		if (byKid) return byKid;
+	const thumbprint = await hostKeyThumbprint(publicKey);
+	const candidates = await adapter.findMany<AgentHost>({
+		model: TABLE.host,
+		where: [{ field: "kid", value: thumbprint }],
+	});
+	for (const candidate of candidates) {
+		if (await storedKeyHasThumbprint(candidate, thumbprint)) return candidate;
 	}
 
-	return adapter.findOne<AgentHost>({
+	// Rows written before the server computed `kid` hold the client's: match
+	// them by the stored key itself.
+	const byStoredKey = await adapter.findOne<AgentHost>({
 		model: TABLE.host,
 		where: [{ field: "publicKey", value: JSON.stringify(publicKey) }],
 	});
+	return byStoredKey && (await storedKeyHasThumbprint(byStoredKey, thumbprint))
+		? byStoredKey
+		: null;
 }
 
 const MEMBER_TABLE = "member";

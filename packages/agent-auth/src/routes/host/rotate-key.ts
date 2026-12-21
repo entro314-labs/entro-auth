@@ -1,6 +1,6 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
-import { calculateJwkThumbprint, decodeJwt, decodeProtectedHeader } from "jose";
+import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../../constants";
 import { emit } from "../../emit";
@@ -15,7 +15,7 @@ import { verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { createMemoryJwksCache } from "../../utils/jwks-cache";
-import { validateKeyAlgorithm } from "../_helpers";
+import { hostKeyThumbprint, validateKeyAlgorithm } from "../_helpers";
 
 export function rotateHostKey(
 	opts: ResolvedAgentAuthOptions,
@@ -132,12 +132,9 @@ export function rotateHostKey(
 
 			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 
-			const kid = (publicKey.kid as string | undefined) ?? null;
-
 			// §8.7: Host ID is derived from JWK thumbprint — must update on rotation
-			const newThumbprint = await calculateJwkThumbprint(
-				publicKey as Parameters<typeof calculateJwkThumbprint>[0],
-			);
+			const newThumbprint = await hostKeyThumbprint(publicKey);
+			const kid = newThumbprint;
 			const oldHostId = host.id;
 			const newHostId = newThumbprint;
 

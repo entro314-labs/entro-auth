@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { displayName } from "../routes/_helpers";
 import type { AgentJWK } from "../types";
 import {
+	computeThumbprint,
 	API,
 	agentAuth,
 	agentAuthClientPlugin,
@@ -83,7 +84,8 @@ async function createHostJWTWithName(
 	agentPublicKey: AgentJWK,
 	hostName?: string,
 ): Promise<string> {
-	const hostId = `dyn-host-${crypto.randomUUID()}`;
+	// §4.2: an unknown host's iss is the thumbprint of its key.
+	const hostId = await computeThumbprint(hostPublicKey);
 	return signTestJWT({
 		privateKey: hostPrivateKey,
 		subject: hostId,

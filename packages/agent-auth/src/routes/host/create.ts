@@ -8,6 +8,7 @@ import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { generateEnrollmentToken } from "../../utils/approval";
 import {
 	findHostByKey,
+	hostKeyThumbprint,
 	resolveDefaultHostCapabilities,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
@@ -47,7 +48,7 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 			metadata: {
 				openapi: {
 					description:
-						"Create or reactivate an agent host (§3.2). If a kid matches an existing host, that host is reactivated.",
+						"Create or reactivate an agent host (§3.2). If an existing host holds the same key (same JWK thumbprint), that host is reactivated.",
 				},
 			},
 		},
@@ -83,9 +84,8 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 			);
 
 			const now = new Date();
-			const kid = publicKey
-				? ((publicKey.kid as string | undefined) ?? null)
-				: null;
+			// The host's key thumbprint, computed here (never the client's `kid`).
+			const kid = publicKey ? await hostKeyThumbprint(publicKey) : null;
 			const expiresAt =
 				!isEnrollmentFlow && opts.agentSessionTTL > 0
 					? new Date(now.getTime() + opts.agentSessionTTL * 1000)

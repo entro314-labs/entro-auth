@@ -9,6 +9,7 @@ import { parseCapabilityIds } from "../../utils/capabilities";
 import {
 	claimAutonomousAgents,
 	findHostByKey,
+	hostKeyThumbprint,
 	validateKeyAlgorithm,
 } from "../_helpers";
 
@@ -70,7 +71,8 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 			}
 
 			const now = new Date();
-			const kid = (publicKey.kid as string | undefined) ?? null;
+			// The host's key thumbprint, computed here (never the client's `kid`).
+			const kid = await hostKeyThumbprint(publicKey);
 			const expiresAt =
 				opts.agentSessionTTL > 0
 					? new Date(now.getTime() + opts.agentSessionTTL * 1000)

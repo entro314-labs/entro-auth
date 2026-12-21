@@ -8,6 +8,7 @@ import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { parseCapabilityIds } from "../../utils/capabilities";
 import {
 	checkSharedOrg,
+	hostKeyThumbprint,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
 	validateKeyAlgorithm,
@@ -94,7 +95,7 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 			if (publicKey) {
 				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 				update.publicKey = JSON.stringify(publicKey);
-				update.kid = (publicKey.kid as string | undefined) ?? null;
+				update.kid = await hostKeyThumbprint(publicKey);
 			}
 
 			if (jwksUrl !== undefined) {

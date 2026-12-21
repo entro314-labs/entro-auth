@@ -10,7 +10,11 @@ import {
 	agentAuthChallenge,
 	agentError,
 } from "./errors";
-import { getCapabilityLocation, verifyAudience } from "./routes/_helpers";
+import {
+	findHostByIdOrKid,
+	getCapabilityLocation,
+	verifyAudience,
+} from "./routes/_helpers";
 import { parseCapabilityIds } from "./utils/capabilities";
 import {
 	hashRequestBody,
@@ -173,9 +177,10 @@ export function createAgentAuthBeforeHook(
 						);
 					}
 
-					const host =
-						(await db.findHostById(hostIdFromIss)) ??
-						(await db.findHostByKid(hostIdFromIss));
+					const host = await findHostByIdOrKid(
+						ctx.context.adapter,
+						hostIdFromIss,
+					);
 
 					const hostAllowed =
 						host &&

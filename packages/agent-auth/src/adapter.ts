@@ -87,12 +87,6 @@ export function getAgentAuthAdapter(
 			where: [{ field: "id", value: id }],
 		});
 
-	const findHostByKid = (kid: string) =>
-		adapter.findOne<AgentHost>({
-			model: TABLE.host,
-			where: [{ field: "kid", value: kid }],
-		});
-
 	const findHostsByEnrollmentTokenHash = (hash: string) =>
 		adapter.findMany<AgentHost>({
 			model: TABLE.host,
@@ -287,7 +281,6 @@ export function getAgentAuthAdapter(
 		countActiveAgents,
 
 		findHostById,
-		findHostByKid,
 		findHostsByEnrollmentTokenHash,
 		findHostsForUser,
 		createHost,

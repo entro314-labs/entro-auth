@@ -20,9 +20,9 @@ import {
 	buildApprovalInfo,
 	findHostByIdOrKid,
 	findHostByKey,
+	hostKeyThumbprint,
 	formatGrantsResponse,
 	isDynamicHostAllowed,
-	resolveDefaultHostCapabilities,
 	validateKeyAlgorithm,
 	verifyAudience,
 } from "./_helpers";
@@ -209,6 +209,12 @@ export function claimAgent(
 				if (!payload) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
+				// §4.2: an unknown host is identified by the thumbprint of the key
+				// that verified its JWT, computed here; `iss` must name it.
+				const hostThumbprint = await hostKeyThumbprint(resolvedHostPubKey);
+				if (payload.iss !== hostThumbprint) {
+					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
+				}
 				if (
 					!payload.aud ||
 					!verifyAudience(
@@ -223,7 +229,7 @@ export function claimAgent(
 
 				if (!opts.dangerouslySkipJtiCheck) {
 					if (!payload.jti) throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
-					const jtiKey = `host:${payload.iss ?? "dynamic"}:${payload.jti}`;
+					const jtiKey = `host:${hostThumbprint}:${payload.jti}`;
 					if (jtiCache && (await jtiCache.has(jtiKey))) {
 						throw agentError("UNAUTHORIZED", ERR.JWT_REPLAY);
 					}
@@ -235,47 +241,14 @@ export function claimAgent(
 					}
 				}
 
-				const existingHost = await findHostByKey(
+				// Only an agent's own host may claim it, and a host this server
+				// has never seen has no agents.
+				hostRecord = await findHostByKey(
 					ctx.context.adapter,
 					resolvedHostPubKey,
 				);
-				if (existingHost) {
-					hostRecord = existingHost;
-				} else {
-					const hostNow = new Date();
-					const hostKid = resolvedHostPubKey.kid ?? null;
-					const jwtHostName =
-						typeof decoded.host_name === "string" ? decoded.host_name : null;
-					const dynCaps = await resolveDefaultHostCapabilities(opts, {
-						ctx,
-						mode: "delegated",
-						userId: null,
-						hostId: null,
-						hostName: jwtHostName,
-					});
-
-					hostRecord = await ctx.context.adapter.create<
-						Record<string, unknown>,
-						AgentHost
-					>({
-						model: TABLE.host,
-						data: {
-							name: jwtHostName,
-							userId: null,
-							publicKey: JSON.stringify(resolvedHostPubKey),
-							kid: hostKid,
-							jwksUrl: hostJwksUrl,
-							enrollmentTokenHash: null,
-							enrollmentTokenExpiresAt: null,
-							defaultCapabilities: dynCaps,
-							status: "pending",
-							activatedAt: null,
-							expiresAt: null,
-							lastUsedAt: null,
-							createdAt: hostNow,
-							updatedAt: hostNow,
-						},
-					});
+				if (!hostRecord) {
+					throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
 				}
 			}
 
@@ -299,6 +272,11 @@ export function claimAgent(
 
 			if (!targetAgent) {
 				throw agentError("NOT_FOUND", ERR.AGENT_NOT_FOUND);
+			}
+
+			// The claim comes from the host the agent runs on: the host verified above.
+			if (targetAgent.hostId !== hostRecord.id) {
+				throw agentError("FORBIDDEN", ERR.UNAUTHORIZED);
 			}
 
 			if (targetAgent.mode !== "autonomous") {
