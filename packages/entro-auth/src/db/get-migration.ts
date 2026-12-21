@@ -957,6 +957,10 @@ export async function getMigrations(
 			}
 			return typeMap.foreignKeyId[provider];
 		}
+		if (provider === "mssql" && field.references) {
+			const referencedType = getMssqlReferencedType(field);
+			if (referencedType) return referencedType;
+		}
 		if (Array.isArray(type)) {
 			return "text";
 		}
@@ -1000,6 +1004,49 @@ export async function getMigrations(
 			// If resolution fails (external table), fall back to user-supplied references
 			return `${reference.model}.${reference.field}`;
 		}
+	}
+
+	/**
+	 * SQL Server rejects a foreign key unless both columns have the same type
+	 * and length, so a column that references a non-id field copies the
+	 * referenced column: as the database holds it when its table exists, or as
+	 * this migration creates it. Returns `undefined` when the referenced column
+	 * is unknown or unbounded, leaving the regular mapping in place.
+	 */
+	function getMssqlReferencedType(
+		field: DBFieldAttribute,
+	): ColumnDataType | RawBuilder<unknown> | undefined {
+		const path = getReferencePath(field);
+		const separator = path.lastIndexOf(".");
+		const tableName = path.slice(0, separator);
+		const columnName = path.slice(separator + 1);
+		const existingColumn = tableMetadata
+			.find((table) => table.name === tableName)
+			?.columns.find((column) => column.name === columnName);
+		if (existingColumn) {
+			const bytes = databaseColumnBounds.get(
+				createDatabaseColumnKey(tableName, columnName),
+			)?.maxIndexBytes;
+			if (!bytes) return undefined;
+			const dataType = existingColumn.dataType.toLowerCase();
+			switch (dataType) {
+				case "varchar":
+				case "char":
+					return sql.raw(`${dataType}(${bytes})`);
+				case "nvarchar":
+				case "nchar":
+					return sql.raw(`${dataType}(${bytes / 2})`);
+				default:
+					return undefined;
+			}
+		}
+		const referencedField = entroAuthSchema[tableName]?.fields[columnName];
+		if (!referencedField) return undefined;
+		return getType(
+			referencedField,
+			columnName,
+			getTableIndexStringLength(tableName, columnName),
+		);
 	}
 
 	// Indexes are collected separately and appended last to ensure all
