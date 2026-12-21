@@ -134,7 +134,9 @@ jobs:
       # `pnpm build` runs `tsc --build` before the package builds, as a release
       # does; turbo's test task then rebuilds on top of it (builds are uncached).
       - run: pnpm build
-      - run: pnpm test
+      # Two packages at a time: each vitest run already uses every core, and
+      # with more the timing-bound race tests run out of their time limits.
+      - run: pnpm test --concurrency=2
 
   docs:
     name: Docs
