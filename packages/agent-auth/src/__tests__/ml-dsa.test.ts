@@ -43,7 +43,7 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 		},
 		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
 	);
-	const { headers } = await t.signInWithTestUser();
+	const { headers, user } = await t.signInWithTestUser();
 	const cookie = headers.get("cookie") ?? "";
 	const client = createTestClient((req) => t.auth.handler(req));
 
@@ -58,7 +58,7 @@ async function setup(options?: Partial<AgentAuthOptions>) {
 			cookie,
 		);
 
-	return { t, client, cookie, createHost };
+	return { t, client, cookie, userId: user.id, createHost };
 }
 
 async function discoveredAlgorithms(
@@ -294,10 +294,11 @@ describe("ML-DSA keys", () => {
 	});
 
 	it("are refused from a host's JWKS by a deployment that keeps the default algorithms", async () => {
-		const { client, cookie } = await setup();
+		const { t, client, userId } = await setup();
 		const res = await registerAgentViaJwksHost({
 			client,
-			cookie,
+			adapter: (await t.auth.$context).adapter,
+			userId,
 			hostKeypair: await generateTestKeypair("ML-DSA-65"),
 		});
 		expect(res.status).toBe(401);

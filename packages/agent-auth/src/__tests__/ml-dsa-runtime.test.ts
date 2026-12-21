@@ -65,7 +65,7 @@ describe("ML-DSA keys on a runtime without ML-DSA", () => {
 			),
 		).toBe(true);
 
-		const { headers } = await t.signInWithTestUser();
+		const { headers, user } = await t.signInWithTestUser();
 		const cookie = headers.get("cookie") ?? "";
 		await expectError(
 			await client.authedPost(
@@ -87,7 +87,8 @@ describe("ML-DSA keys on a runtime without ML-DSA", () => {
 		// API that cannot import it.
 		const res = await registerAgentViaJwksHost({
 			client,
-			cookie,
+			adapter: (await t.auth.$context).adapter,
+			userId: user.id,
 			hostKeypair: jwksHostKeypair,
 		});
 		expect(res.status).toBe(401);

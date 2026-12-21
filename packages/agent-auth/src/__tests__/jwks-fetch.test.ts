@@ -1,6 +1,9 @@
 import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMemoryJwksCache } from "../utils/jwks-cache";
+import {
+	createJwksCacheProxy,
+	createMemoryJwksCache,
+} from "../utils/jwks-cache";
 import {
 	agentAuth,
 	agentAuthClientPlugin,
@@ -8,6 +11,7 @@ import {
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
+	hostKeyProof,
 	json,
 	signTestJWT,
 } from "./helpers";
@@ -87,8 +91,10 @@ describe("registration", () => {
 
 	it("of a new host verifies its own key, then keeps its JWKS URL for later", async () => {
 		const { client, context } = await setup();
-		const urls = stubFetch(() => new Response("{}", { status: 404 }));
 		const host = await generateTestKeypair();
+		const urls = stubFetch(() =>
+			Response.json({ keys: [{ ...host.publicKey, kid: "k1" }] }),
+		);
 		const iss = await computeThumbprint(host.publicKey);
 		const res = await client.api("/agent/register", {
 			method: "POST",
@@ -109,7 +115,9 @@ describe("registration", () => {
 			body: JSON.stringify({ name: "x", mode: "autonomous" }),
 		});
 		expect(res.ok).toBe(true);
-		expect(urls).toEqual([]);
+		// Fetched once, after the JWT was verified with the inline key, to check
+		// that the URL serves that key.
+		expect(urls).toEqual(["https://host.example.com/jwks.json"]);
 		const { host_id } = await json<{ host_id: string }>(res);
 		const row = await context.adapter.findOne<{ jwksUrl: string | null }>({
 			model: "agentHost",
@@ -217,6 +225,92 @@ describe("the JWKS cache", () => {
 		});
 		for (let i = 0; i < 5; i++) {
 			expect(await cache.getKeyByKid(url, `unknown-${i}`)).toBeNull();
+		}
+		expect(urls).toHaveLength(1);
+	});
+});
+
+describe("setting a JWKS URL", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("needs a proof signed by a key the URL serves", async () => {
+		const { t, client } = await setup();
+		const { headers, user } = await t.signInWithTestUser();
+		const cookie = headers.get("cookie") ?? "";
+		const host = await generateTestKeypair();
+		const url = "https://host.example.com/jwks.json";
+		let served: unknown[] = [];
+		const urls = stubFetch(() => Response.json({ keys: served }));
+		const create = (body: Record<string, unknown>) =>
+			client.api("/host/create", {
+				method: "POST",
+				headers: { cookie },
+				body: JSON.stringify({ name: "jwks", jwks_url: url, ...body }),
+			});
+
+		// No proof: refused before anything is fetched.
+		expect((await create({})).status).toBe(400);
+		expect(urls).toEqual([]);
+
+		// A proof, but the URL does not serve that key.
+		expect(
+			(await create({ proof: await hostKeyProof(host, user.id) })).status,
+		).toBe(400);
+
+		served = [{ ...host.publicKey, kid: "k1" }];
+		vi.restoreAllMocks();
+		stubFetch(() => Response.json({ keys: served }));
+		const ok = await createJwksCacheProxy().getKeys(url);
+		expect(ok).toHaveLength(1);
+	});
+});
+
+describe("a JWKS that cannot be fetched", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("is not fetched again for a minute, however many requests name it", async () => {
+		const urls = stubFetch(() => new Response("down", { status: 500 }));
+		const cache = createMemoryJwksCache();
+		for (let i = 0; i < 5; i++) {
+			expect(
+				await cache.getKeyByKid("https://host.example.com/jwks", `k${i}`),
+			).toBeNull();
+		}
+		expect(urls).toHaveLength(1);
+	});
+
+	it("is not fetched again for a minute across instances sharing storage", async () => {
+		const urls = stubFetch(() => new Response("down", { status: 500 }));
+		const store = new Map<string, string>();
+		const storage = {
+			get: async (key: string) => store.get(key) ?? null,
+			set: async (key: string, value: string) => {
+				store.set(key, value);
+			},
+			delete: async (key: string) => {
+				store.delete(key);
+			},
+			getAndDelete: async (key: string) => {
+				const value = store.get(key) ?? null;
+				store.delete(key);
+				return value;
+			},
+			increment: async (key: string) => {
+				const next = Number(store.get(key) ?? 0) + 1;
+				store.set(key, String(next));
+				return next;
+			},
+		};
+		for (let i = 0; i < 3; i++) {
+			const cache = createJwksCacheProxy();
+			cache.useSecondaryStorage(storage);
+			expect(
+				await cache.getKeyByKid("https://host.example.com/jwks", `k${i}`),
+			).toBeNull();
 		}
 		expect(urls).toHaveLength(1);
 	});

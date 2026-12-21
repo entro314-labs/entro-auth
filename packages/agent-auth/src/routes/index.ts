@@ -1,6 +1,7 @@
 import type { ResolvedAgentAuthOptions } from "../types";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
+import { createMemoryJwksCache } from "../utils/jwks-cache";
 import { approveCapability } from "./approve-capability";
 import { batchExecuteCapability } from "./batch-execute-capability";
 import { cibaAuthorize } from "./ciba/authorize";
@@ -38,6 +39,7 @@ export function createAgentRoutes(
 	jtiCache?: JtiCacheStore,
 	jwksCache?: JwksCacheStore,
 ) {
+	const cache = jwksCache ?? createMemoryJwksCache();
 	return {
 		getAgentConfiguration: agentConfiguration(opts), // §6.1
 		listCapabilities: listCapabilities(opts), // §6.2
@@ -59,12 +61,12 @@ export function createAgentRoutes(
 		listAgents: listAgents(opts), // §8
 		getAgent: getAgent(opts), // §8
 		updateAgent: updateAgent(opts), // §8
-		createHost: createHost(opts, jtiCache), // §3.2
+		createHost: createHost(opts, jtiCache, cache), // §3.2
 		enrollHost: enrollHost(opts, jtiCache), // §3.2
 		listHosts: listHosts(), // §3
 		getHost: getHost(), // §3
 		revokeHost: revokeHost(opts), // §6.9
-		updateHost: updateHost(opts, jtiCache), // §3
+		updateHost: updateHost(opts, jtiCache, cache), // §3
 		rotateHostKey: rotateHostKey(opts, jtiCache), // §6.8
 		cibaAuthorize: cibaAuthorize(opts), // §9.2
 		cibaPending: cibaPending(), // §9.2

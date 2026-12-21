@@ -8,6 +8,7 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { parseCapabilityIds } from "../../utils/capabilities";
 import type { JtiCacheStore } from "../../utils/jti-cache";
+import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { isFetchableJwksUrl, JWKS_URL_RULE } from "../../utils/jwks-cache";
 import {
 	findHostByKey,
@@ -15,11 +16,12 @@ import {
 	validateCapabilitiesExist,
 	validateCapabilityIds,
 } from "../_helpers";
-import { submittedHostKey } from "../_host-key-proof";
+import { assertJwksServesKey, submittedHostKey } from "../_host-key-proof";
 
 export function updateHost(
 	opts: ResolvedAgentAuthOptions,
-	jtiCache?: JtiCacheStore,
+	jtiCache: JtiCacheStore | undefined,
+	jwksCache: JwksCacheStore,
 ) {
 	return createAuthEndpoint(
 		"/host/update",
@@ -114,6 +116,11 @@ export function updateHost(
 				if (!isFetchableJwksUrl(jwksUrl)) {
 					throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
 				}
+				// Only with proof that the URL serves a key the caller holds.
+				if (!publicKey) {
+					throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
+				}
+				await assertJwksServesKey(jwksCache, jwksUrl, publicKey);
 				update.jwksUrl = jwksUrl;
 			}
 

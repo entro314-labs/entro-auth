@@ -18,6 +18,8 @@ export const JWKS_URL_RULE =
 
 export interface JwksCacheStore {
 	getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null>;
+	/** The keys served at `jwksUrl`, from the cache or a fetch the limits allow. */
+	getKeys(jwksUrl: string): Promise<AgentJWK[] | null>;
 	clear(): void | Promise<void>;
 }
 
@@ -162,41 +164,48 @@ export interface JwksCacheProxy extends JwksCacheStore {
 /** JWKS cache kept in process memory, each URL's keys held for `ttlMs`. */
 export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 	const cache = new Map<string, { keys: AgentJWK[]; fetchedAt: number }>();
+	// When each URL was last fetched, whatever came of it: a failed fetch
+	// counts against the once-a-minute limit too.
+	const attempts = new Map<string, number>();
+
+	/** Cached keys, or a fetch when they are stale (or `refresh`) and allowed. */
+	async function load(jwksUrl: string, refresh: boolean) {
+		const entry = cache.get(jwksUrl);
+		const now = Date.now();
+		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
+		const last = attempts.get(jwksUrl);
+		if (last !== undefined && now - last < MIN_REFETCH_MS) {
+			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
+		}
+		attempts.set(jwksUrl, now);
+		const keys = await fetchKeys(jwksUrl);
+		if (!keys) return null;
+		cache.set(jwksUrl, { keys, fetchedAt: now });
+		return keys;
+	}
 
 	return {
 		async getKeyByKid(jwksUrl, kid) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-
-			let entry = cache.get(jwksUrl);
-			const now = Date.now();
-
-			if (!entry || now - entry.fetchedAt > ttlMs) {
-				const keys = await fetchKeys(jwksUrl);
-				if (!keys) return null;
-				entry = { keys, fetchedAt: now };
-				cache.set(jwksUrl, entry);
-			}
-
-			const match = entry.keys.find((k) => k.kid === kid);
+			const match = (await load(jwksUrl, false))?.find((k) => k.kid === kid);
 			if (match) return match;
-
-			// An unknown key id refetches (the host may have rotated), but at
-			// most once a minute per URL, so it cannot be used to hammer it.
-			if (Date.now() - entry.fetchedAt < MIN_REFETCH_MS) return null;
-			const freshKeys = await fetchKeys(jwksUrl);
-			if (!freshKeys) return null;
-			entry = { keys: freshKeys, fetchedAt: Date.now() };
-			cache.set(jwksUrl, entry);
-
-			return entry.keys.find((k) => k.kid === kid) ?? null;
+			// An unknown key id refetches (the host may have rotated), at most
+			// once a minute per URL.
+			return (await load(jwksUrl, true))?.find((k) => k.kid === kid) ?? null;
+		},
+		async getKeys(jwksUrl) {
+			if (!isFetchableJwksUrl(jwksUrl)) return null;
+			return load(jwksUrl, false);
 		},
 		clear() {
 			cache.clear();
+			attempts.clear();
 		},
 	};
 }
 
 const JWKS_PREFIX = "agent-auth:jwks:";
+const JWKS_ATTEMPT_PREFIX = "agent-auth:jwks-attempt:";
 
 /**
  * A key set read back from secondary storage: `{ keys, fetchedAt }`, or a
@@ -230,37 +239,36 @@ function createSecondaryStorageJwksCache(
 ): JwksCacheStore {
 	const ttlSec = Math.ceil(ttlMs / 1000);
 
+	async function load(jwksUrl: string, refresh: boolean) {
+		const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
+		const attemptKey = `${JWKS_ATTEMPT_PREFIX}${jwksUrl}`;
+		const entry = readCachedKeySet(await storage.get(cacheKey));
+		const now = Date.now();
+		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
+		// One fetch a minute per URL across instances, whatever its outcome.
+		if ((await storage.increment(attemptKey, MIN_REFETCH_MS / 1000)) > 1) {
+			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
+		}
+		const keys = await fetchKeys(jwksUrl);
+		if (!keys) return null;
+		await storage.set(
+			cacheKey,
+			JSON.stringify({ keys, fetchedAt: Date.now() }),
+			ttlSec,
+		);
+		return keys;
+	}
+
 	return {
 		async getKeyByKid(jwksUrl, kid) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-
-			const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
-			const cached = readCachedKeySet(await storage.get(cacheKey));
-			const store = (keys: AgentJWK[]) =>
-				storage.set(
-					cacheKey,
-					JSON.stringify({ keys, fetchedAt: Date.now() }),
-					ttlSec,
-				);
-
-			let entry = cached;
-			if (!entry) {
-				const keys = await fetchKeys(jwksUrl);
-				if (!keys) return null;
-				await store(keys);
-				entry = { keys, fetchedAt: Date.now() };
-			}
-
-			const match = entry.keys.find((k) => k.kid === kid);
+			const match = (await load(jwksUrl, false))?.find((k) => k.kid === kid);
 			if (match) return match;
-
-			// An unknown key id refetches at most once a minute per URL.
-			if (Date.now() - entry.fetchedAt < MIN_REFETCH_MS) return null;
-			const freshKeys = await fetchKeys(jwksUrl);
-			if (!freshKeys) return null;
-			await store(freshKeys);
-
-			return freshKeys.find((k) => k.kid === kid) ?? null;
+			return (await load(jwksUrl, true))?.find((k) => k.kid === kid) ?? null;
+		},
+		async getKeys(jwksUrl) {
+			if (!isFetchableJwksUrl(jwksUrl)) return null;
+			return load(jwksUrl, false);
 		},
 		async clear() {
 			// Secondary storage doesn't support prefix deletion;
@@ -285,6 +293,9 @@ export function createJwksCacheProxy(ttlMs = DEFAULT_TTL_MS): JwksCacheProxy {
 		},
 		getKeyByKid(jwksUrl, kid) {
 			return inner.getKeyByKid(jwksUrl, kid);
+		},
+		getKeys(jwksUrl) {
+			return inner.getKeys(jwksUrl);
 		},
 		clear() {
 			return inner.clear();

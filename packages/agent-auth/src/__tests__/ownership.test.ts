@@ -145,7 +145,9 @@ describe("a host no user owns", () => {
 					jwks_url: "https://elsewhere.example/jwks.json",
 				}),
 			});
-			expect(res.status).toBe(requireHostKeyProof ? 400 : 409);
+			// A JWKS URL needs a proof that it serves a key the caller holds,
+			// so even with requireHostKeyProof off this is refused.
+			expect(res.status).toBe(400);
 			const host = await s.row("agentHost", v.hostId);
 			expect(host?.userId ?? null).toBeNull();
 			expect(host?.jwksUrl ?? null).toBeNull();

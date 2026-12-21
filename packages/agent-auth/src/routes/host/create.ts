@@ -7,6 +7,7 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { generateEnrollmentToken } from "../../utils/approval";
 import type { JtiCacheStore } from "../../utils/jti-cache";
+import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { isFetchableJwksUrl, JWKS_URL_RULE } from "../../utils/jwks-cache";
 import {
 	findHostByKey,
@@ -15,11 +16,12 @@ import {
 	validateCapabilitiesExist,
 	validateCapabilityIds,
 } from "../_helpers";
-import { submittedHostKey } from "../_host-key-proof";
+import { assertJwksServesKey, submittedHostKey } from "../_host-key-proof";
 
 export function createHost(
 	opts: ResolvedAgentAuthOptions,
-	jtiCache?: JtiCacheStore,
+	jtiCache: JtiCacheStore | undefined,
+	jwksCache: JwksCacheStore,
 ) {
 	return createAuthEndpoint(
 		"/host/create",
@@ -71,14 +73,22 @@ export function createHost(
 				jwks_url: jwksUrl,
 				default_capabilities: bodyCapIds,
 			} = ctx.body;
+			if (jwksUrl && !isFetchableJwksUrl(jwksUrl)) {
+				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
+			}
 			// The key, proven to be held by the caller's device.
 			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
 				proof,
 				publicKey: bodyPublicKey,
 				nonce: session.user.id,
+				// A JWKS URL is only accepted with proof that it serves the key.
+				always: !!jwksUrl,
 			});
-			if (jwksUrl && !isFetchableJwksUrl(jwksUrl)) {
-				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
+			if (jwksUrl) {
+				if (!publicKey) {
+					throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
+				}
+				await assertJwksServesKey(jwksCache, jwksUrl, publicKey);
 			}
 			const isEnrollmentFlow = !publicKey && !jwksUrl;
 

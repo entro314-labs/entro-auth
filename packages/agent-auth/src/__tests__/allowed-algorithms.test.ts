@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentJWK } from "../types";
 import {
 	API,
+	insertJwksHost,
 	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
@@ -54,19 +55,15 @@ async function setup(allowedKeyAlgorithms: string[]) {
 		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
 	);
 	const client = createTestClient((req) => t.auth.handler(req));
-	const { headers } = await t.signInWithTestUser();
+	const { headers, user } = await t.signInWithTestUser();
 	const cookie = headers.get("cookie") ?? "";
 
 	/** A host whose keys the server reads from `jwksUrl`. */
-	const jwksHost = async (jwksUrl: string) => {
-		const res = await client.authedPost(
-			"/host/create",
-			{ name: "JWKS host", jwks_url: jwksUrl, default_capabilities: [] },
-			cookie,
-		);
-		expect(res.ok).toBe(true);
-		return (await json<{ hostId: string }>(res)).hostId;
-	};
+	const jwksHost = async (jwksUrl: string) =>
+		insertJwksHost((await t.auth.$context).adapter, {
+			userId: user.id,
+			jwksUrl,
+		});
 
 	const hostJWT = async (
 		signer: Keypair,

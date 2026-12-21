@@ -40,6 +40,7 @@ import {
 	validateRequiredConstraints,
 	verifyAudience,
 } from "./_helpers";
+import { assertJwksServesKey } from "./_host-key-proof";
 import { checkRequestBinding } from "./_request-binding";
 
 const registerBodySchema = z.object({
@@ -273,9 +274,6 @@ export function register(
 				hostDefaultCaps = parseCapabilityIds(hostRecord.defaultCapabilities);
 
 				const bgUpdates: Record<string, unknown> = {};
-				if (hostJwksUrl && !hostRecord.jwksUrl) {
-					bgUpdates.jwksUrl = hostJwksUrl;
-				}
 				const jwtHostName =
 					typeof decoded.host_name === "string" ? decoded.host_name : null;
 				const resolvedHostName = jwtHostName ?? bodyHostName ?? null;
@@ -388,6 +386,11 @@ export function register(
 				if (payload.iss !== hostThumbprint) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
+				// A JWKS URL is kept for the new host only if it serves the key
+				// that just verified the JWT: proof the host controls it.
+				if (hostJwksUrl) {
+					await assertJwksServesKey(cache, hostJwksUrl, resolvedHostPubKey);
+				}
 
 				// §4.2: aud is required on all host JWTs
 				if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
@@ -432,9 +435,6 @@ export function register(
 					const bgUpdates: Record<string, unknown> = {};
 					if (resolvedName && resolvedName !== existingHost.name) {
 						bgUpdates.name = resolvedName;
-					}
-					if (hostJwksUrl && !existingHost.jwksUrl) {
-						bgUpdates.jwksUrl = hostJwksUrl;
 					}
 					if (
 						mode === "autonomous" &&

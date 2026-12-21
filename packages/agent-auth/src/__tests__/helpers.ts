@@ -334,9 +334,44 @@ export async function computeThumbprint(publicKey: AgentJWK): Promise<string> {
  * `hostKeypair`'s public key (fetch is mocked), then registers an agent with a
  * host JWT signed by that key. Returns the registration response.
  */
+/**
+ * A host whose keys come from a JWKS URL, owned by `userId`, written straight
+ * to the database: setting a JWKS URL through the API takes proof that it
+ * serves a key the caller holds, so tests of what happens to the keys it
+ * serves later start from a stored row.
+ */
+export async function insertJwksHost(
+	adapter: {
+		create: <T>(args: {
+			model: string;
+			data: Record<string, unknown>;
+		}) => Promise<T>;
+	},
+	opts: { userId: string; jwksUrl: string },
+): Promise<string> {
+	const now = new Date();
+	const row = await adapter.create<{ id: string }>({
+		model: "agentHost",
+		data: {
+			name: "JWKS host",
+			userId: opts.userId,
+			publicKey: "",
+			kid: null,
+			jwksUrl: opts.jwksUrl,
+			defaultCapabilities: [],
+			status: "active",
+			activatedAt: now,
+			createdAt: now,
+			updatedAt: now,
+		},
+	});
+	return row.id;
+}
+
 export async function registerAgentViaJwksHost(opts: {
 	client: ReturnType<typeof createTestClient>;
-	cookie: string;
+	adapter: Parameters<typeof insertJwksHost>[0];
+	userId: string;
 	hostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 	capabilities?: string[];
 }): Promise<Response> {
@@ -349,13 +384,10 @@ export async function registerAgentViaJwksHost(opts: {
 				{ status: 200 },
 			),
 	);
-	const created = await opts.client.authedPost(
-		"/host/create",
-		{ name: "JWKS host", jwks_url: jwksUrl, default_capabilities: [] },
-		opts.cookie,
-	);
-	expect(created.ok).toBe(true);
-	const { hostId } = await json<{ hostId: string }>(created);
+	const hostId = await insertJwksHost(opts.adapter, {
+		userId: opts.userId,
+		jwksUrl,
+	});
 
 	const hostJWT = await signTestJWT({
 		privateKey: opts.hostKeypair.privateKey,

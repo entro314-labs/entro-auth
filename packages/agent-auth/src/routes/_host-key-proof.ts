@@ -6,6 +6,7 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type { ResolvedAgentAuthOptions } from "../types";
 import { verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
+import type { JwksCacheStore } from "../utils/jwks-cache";
 import {
 	findHostByKey,
 	hostKeyThumbprint,
@@ -149,4 +150,25 @@ export async function submittedHostKey(
 		throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
 	}
 	return params.publicKey;
+}
+
+/**
+ * Refuses a JWKS URL that does not serve `key`: setting a host's JWKS URL takes
+ * proof that the caller controls it, a key proof signed by a key it serves.
+ */
+export async function assertJwksServesKey(
+	jwksCache: JwksCacheStore,
+	jwksUrl: string,
+	key: Record<string, unknown>,
+): Promise<void> {
+	const thumbprint = await hostKeyThumbprint(key);
+	for (const served of (await jwksCache.getKeys(jwksUrl)) ?? []) {
+		const servedThumbprint = await hostKeyThumbprint(served).catch(() => null);
+		if (servedThumbprint === thumbprint) return;
+	}
+	throw agentError(
+		"BAD_REQUEST",
+		ERR.INVALID_REQUEST,
+		"The JWKS URL must serve the key the proof is signed with; it could not be fetched or does not include it.",
+	);
 }
