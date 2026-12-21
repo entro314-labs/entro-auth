@@ -10,6 +10,12 @@ Entro Auth plugin implementing the [Agent Auth Protocol](https://github.com/nice
 npm install @entro-auth/agent-auth
 ```
 
+Then migrate the database (`npx @entro-auth/cli@latest migrate`, or `generate`), and configure a base URL (`baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`): without one the plugin starts only when `NODE_ENV` is `development`, `dev` or `test`, and then serves loopback hosts only.
+
+## Upgrading to 2.3.0
+
+Clients older than 2.3.0 cannot use a server on 2.3.0: every host and agent JWT must now name the request it is sent with (`htu`, `htm`, `ath`, `htq`), and `@entro-auth/agent` and `@entro-auth/agent-cli` 2.2.0 and earlier send JWTs that do not, which get `401 request_binding_mismatch`. Upgrade the server, the SDK and the CLI together, and migrate the database on every deployment: hosts get an `audience` column the plugin writes on every host. On Node, mount body parsers after the auth handler, or a body rebuilt from its parsed value can fail the body digest. The [documentation](https://entroauth.com/docs/plugins/agent-auth#upgrading-to-230) lists every step.
+
 ## Quick Start
 
 ```ts
@@ -116,7 +122,8 @@ agentAuth({
   ],
   proofOfPresence: {
     enabled: true,
-    // rpId and origin are auto-derived from baseURL if omitted
+    // rpId and origin default to the configured baseURL; without one
+    // configured base URL (none, or baseURL.allowedHosts), set both
   },
   onExecute: async ({ capability, arguments: args }) => {
     return { success: true };
@@ -146,7 +153,7 @@ Approval strength levels:
 | `"session"`  | Standard session-based approval (default)                       |
 | `"webauthn"` | Requires WebAuthn assertion with `userVerification: "required"` |
 
-The approval endpoint returns `code: "webauthn_required"` with WebAuthn challenge options when a capability requires it. The client completes the WebAuthn ceremony and retries with the assertion.
+The approval endpoint answers `403` with `error: "webauthn_required"` and `webauthn_options` when a capability requires it (`403 webauthn_not_enrolled` when the user has no passkey). The client completes the WebAuthn ceremony and retries with the assertion.
 
 Requires the Entro Auth passkey plugin for passkey registration.
 
@@ -168,11 +175,12 @@ Requires the Entro Auth passkey plugin for passkey registration.
 | `requireAuthForCapabilities` | `boolean`      | `false`                            | Require auth to list capabilities   |
 | `deviceAuthorizationPage`    | `string`       | `"/device/capabilities"`           | Device auth approval page URL       |
 | `proofOfPresence`            | `object`       | `{ enabled: false }`               | WebAuthn proof-of-presence config   |
-| `trustProxy`                 | `boolean`      | `false`                            | Trust X-Forwarded-Proto header      |
+| `requireHostKeyProof`        | `boolean`      | `true`                             | Require a proof for host keys       |
+| `trustProxy`                 | `boolean`      | -                                  | No effect; logs a warning when set  |
 
 ## Agent session outside `onExecute`
 
-Capabilities with a custom **`location`** are invoked on your own HTTP routes. The agent sends **`Authorization: Bearer`** with its JWT. Pass the incoming headers (from **`request.headers`** or your framework’s equivalent) into **`auth.api.getAgentSession({ headers })`**, or use **`verifyAgentRequest(request, auth)`** if you prefer forwarding a full **`Request`** through **`auth.handler`**—same verification either way.
+Capabilities with a custom **`location`** are invoked on your own HTTP routes. The agent sends **`Authorization: Bearer`** with a JWT bound to that request. Pass the **`Request`** your route received, before reading its body, to **`verifyAgentRequest(request, auth)`**: it checks the JWT against that request (its `htu` is the base URL's origin plus the route's path, its `ath` and `htq` the digests of the body and query) and returns the agent session or `null`. `auth.api.getAgentSession({ headers })` has no request to check against and refuses every JWT. A service at a `location` on another origin checks the token with `POST /agent/introspect` and compares the returned `aud`, `htu`, `htm`, `ath` and `htq` with the request it received.
 
 Then check **`agentSession.agent.capabilityGrants`** for an active grant for your capability. If the grant has **`constraints`**, enforce them in your handler (constraint validation is not run automatically on arbitrary URLs).
 
@@ -180,7 +188,7 @@ Then check **`agentSession.agent.capabilityGrants`** for an active grant for you
 
 | Method | Path                        | Description                                                  |
 | ------ | --------------------------- | ------------------------------------------------------------ |
-| GET    | `/agent/session`            | Resolve agent JWT → session JSON (for custom route handlers) |
+| GET    | `/agent/session`            | The agent session for a JWT bound to this endpoint           |
 | GET    | `/agent-configuration`      | Discovery document (Section 5.1)                             |
 | GET    | `/capability/list`          | List capabilities (Section 5.2)                              |
 | GET    | `/capability/describe`      | Describe a capability (Section 5.2.1)                        |
