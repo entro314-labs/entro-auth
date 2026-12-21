@@ -111,13 +111,14 @@ Events are taken from the library's own writes, so a change made through `auth.a
 Not reported:
 
 * a member removed because the organization or the user was deleted, and members that other code writes to the `member` table directly (for example SSO or SCIM provisioning);
+* a phone number taken from other accounts: when someone verifies a phone number that other accounts had claimed without verifying it, the phone number plugin clears it on those accounts with a direct database update, so they get no `user.updated`;
 * a password written by your own code calling `internalAdapter.updatePassword`, and a first password created by your own code outside any request.
 
-A database hook is handed the change before a user is written and the written row after, but nothing that ties the two together. So a write is matched with its change only when that is certain: inside a request (an HTTP request or an `auth.api` call), with exactly one change waiting. In every other case the write is reported as `user.updated` without `fields`, and none of `user.email_verified`, `user.banned`, `user.unbanned`, `two_factor.enabled` or `two_factor.disabled` is sent for it:
+A database hook is handed the change before a user is written and the written row after, but nothing that ties the two together. The plugin hands each change from the before hook to the write's after hook through the transaction's after-commit queue, which keeps them in order inside a transaction and drops an attempt the adapter runs again; an after hook takes the change when exactly one is waiting. So several writes to one account in one transaction, as an SSO sign-in makes, each report their own change. In these cases the write is reported as `user.updated` without `fields`, and none of `user.email_verified`, `user.banned`, `user.unbanned`, `two_factor.enabled` or `two_factor.disabled` is sent for it:
 
 * a write made outside any request (your code calling `internalAdapter.updateUser` directly);
-* two user writes in one transaction, or running at the same moment in one request;
-* a write right after another one in the same request that matched no row or that another plugin's `update.before` hook refused;
+* two user writes running at the same moment in one request (not one after the other);
+* every write later in the same request, once a write matched no row or another plugin's `update.before` hook refused it;
 * a write whose values another plugin's `update.before` hook rewrote.
 
 One account's change is never reported for another.

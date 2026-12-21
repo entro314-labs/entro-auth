@@ -151,8 +151,7 @@ const pluginMeta: Record<
 	"audit-log": {
 		category: "Utility",
 		icon: "ScrollText",
-		tagline:
-			"An append-only, hash-chained record of what happens to accounts, kept in your own database",
+		tagline: "A record of what happens to accounts, kept in your own database",
 	},
 	"additional-emails": {
 		category: "Utility",

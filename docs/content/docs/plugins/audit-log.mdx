@@ -1,10 +1,10 @@
 ---
 icon: pluginsAuditLog
 title: Audit Log
-description: An append-only, hash-chained record of what happens to accounts, kept in your own database
+description: A record of what happens to accounts, kept in your own database
 ---
 
-The audit log plugin writes a row for each thing that happens to an account: sign-ups, changes, verified addresses, passwords, bans, two-factor, sessions and organization membership. Each row says who did it, from which address and user agent, and carries a hash that chains it to the row before. Checking the chain finds accidental damage and naive edits; with a secret configured it also finds deliberate changes by anyone who does not have the secret ([what it detects](#what-it-detects)).
+The audit log plugin writes a row for each thing that happens to an account: sign-ups, changes, verified addresses, passwords, bans, two-factor, sessions and organization membership. Each row says who did it and from which address and user agent. Users read their own rows, organization owners and administrators their organization's, and administrators everything.
 
 This log lives in your own database; the [audit log of Entro Auth Infrastructure](/docs/infrastructure/plugins/audit-logs), the hosted add-on, lives in the hosted service.
 
@@ -51,35 +51,49 @@ This log lives in your own database; the [audit log of Entro Auth Infrastructure
   </Step>
 </Steps>
 
+List `auditLog()` before plugins whose database hooks may throw; see [what is guaranteed](#what-is-guaranteed).
+
 ## What is recorded
 
 Every event of the [account events catalogue](/docs/plugins/account-events#events), observed in the same places and with the same gaps (listed there under "Where each event is seen"). The two plugins share that definition; you can use either or both.
 
-| Column           | What it holds                                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `sequence`       | The row's place in the chain, from 1. Unique, a big integer.                                                                        |
-| `type`           | The event, such as `user.password_changed`, or `audit_log.pruned` for a removal of old rows                                         |
-| `occurredAt`     | When it happened                                                                                                                    |
-| `actorId`        | The signed-in user of the request that caused it; empty for a sign-up, a sign-in, a reset by link, or server code                   |
-| `impersonatorId` | The administrator impersonating `actorId`, with the [admin plugin](/docs/plugins/admin)                                             |
-| `agentId`        | The agent the request was authenticated as, with the [agent auth plugin](/docs/plugins/agent-auth)                                  |
-| `userId`         | The user the event is about                                                                                                         |
-| `organizationId` | The organization, for membership events                                                                                             |
-| `sessionId`      | The session, for `session.created` and `session.ended`                                                                              |
-| `ipAddress`      | The address as [`advanced.ipAddress`](/docs/reference/options#advanced) resolves it; empty with `disableIpTracking`                 |
-| `userAgent`      | The user agent: control and bidirectional characters removed, at most 512 characters, other characters past `~` written as `\uXXXX` |
-| `payload`        | The event's `metadata` as ASCII JSON, for example `{"fields":"image,name"}` or `{"method":"reset"}`                                 |
-| `record`         | Exactly what was hashed: every value above as one line of ASCII JSON                                                                |
-| `previousHash`   | The hash of the row before                                                                                                          |
-| `hash`           | The hash of `record`                                                                                                                |
+| Column           | What it holds                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`             | The row's id                                                                                                        |
+| `type`           | The event, such as `user.password_changed`                                                                          |
+| `occurredAt`     | When it happened                                                                                                    |
+| `orderKey`       | The order rows are listed in: the time, then a random part, so rows in the same millisecond still have one order    |
+| `userId`         | The user the event is about                                                                                         |
+| `organizationId` | The organization, for membership events                                                                             |
+| `actorId`        | Who acted: the signed-in user, or the user themselves on their own sign-up, sign-in, email link or password reset   |
+| `impersonatorId` | The administrator impersonating `actorId`, with the [admin plugin](/docs/plugins/admin)                             |
+| `agentId`        | The agent the request was authenticated as, with the [agent auth plugin](/docs/plugins/agent-auth)                  |
+| `ipAddress`      | The address as [`advanced.ipAddress`](/docs/reference/options#advanced) resolves it; empty with `disableIpTracking` |
+| `userAgent`      | The user agent, without control and bidirectional characters, at most 512 characters                                |
+| `payload`        | The event's `metadata` as JSON, for example `{"fields":"image,name"}`; for session events also `sessionId`          |
 
-No row holds a password or its hash, a token, a two-factor secret or a backup code, nor the values of changed fields. Email addresses and names are not copied into the log: a row names the user by id. Free text (a ban reason, a role) loses control and bidirectional characters and is cut to a fixed length.
+The migration creates these column types:
 
-A row is written after the change it records. One that cannot be written is logged as an error and does not fail the request, which has already happened. What can stop a row from being written:
+| Columns                                                                     | PostgreSQL    | MySQL          | MSSQL           | SQLite |
+| --------------------------------------------------------------------------- | ------------- | -------------- | --------------- | ------ |
+| `type`, `orderKey`, `userId`, `organizationId` (indexed)                    | `text`        | `varchar(255)` | `varchar(255)`  | `text` |
+| `actorId`, `impersonatorId`, `agentId`, `ipAddress`, `userAgent`, `payload` | `text`        | `text`         | `varchar(8000)` | `text` |
+| `occurredAt` (indexed)                                                      | `timestamptz` | `timestamp(3)` | `datetime2(3)`  | `date` |
 
-* **Another plugin's database hook.** The framework runs the database after hooks of all plugins in a row, and one that throws stops those after it. List `auditLog()` before plugins whose hooks may throw. That request fails with the other plugin's error.
-* **Contention.** See [Order and lost rows](#order-and-lost-rows).
-* **The database refusing the write**, for any reason.
+The stored payload is kept under 4000 characters: every free-text value in it is already capped (a ban reason at 512 characters, a role at 128), and a payload that would still be longer keeps its values cut to 256 characters. On MSSQL these columns are `varchar`, not `nvarchar`, as for the framework's own tables, so characters outside the database's code page do not survive there.
+
+No row holds a password or its hash, a token, a two-factor secret or a backup code, nor the values of changed fields. Email addresses and names are not copied into the log: a row names the user by id.
+
+## What is guaranteed
+
+Each event is written with one insert, awaited after the change it records has been committed, so the row exists before the response is sent whenever the database accepts it. The insert does not wait for, or depend on, any other row, so any number of requests at the same moment each write their own.
+
+Recording is best effort after the commit:
+
+* **An insert the database refuses** (the table missing, the database unreachable, a full disk) is logged at error level, with the event type and the database's error, and the request that caused the event still succeeds: what it did has already happened. During an outage of the database every event is lost this way, and each one is logged.
+* **Another plugin's database hook that throws** stops the hooks after it, because the framework runs the database after hooks of all plugins in a row. List `auditLog()` before plugins whose hooks may throw. The request then fails with the other plugin's error.
+
+The log is not tamper-evident: anyone who can write the table can change or delete rows, and nothing here would show it. To protect it, give the application's database user only the rights it needs on the `auditLog` table (`INSERT`, `SELECT`, and `DELETE` for retention), or copy the rows to an append-only store.
 
 ## Reading the log
 
@@ -101,6 +115,8 @@ const { data } = await authClient.auditLog.list({
 | `limit`          | 1 to 200, default 50                                            |
 | `cursor`         | The `nextCursor` of the page before; `null` means the last page |
 
+The cursor names the last entry of the page (its time and its place in the order) and nothing else: it says nothing about entries the reader cannot see. Entries written in the same millisecond each appear exactly once.
+
 Who reads what is decided on the server from the session and the database on every call, so an organization administrator whose role is taken away loses access at their next call. A filter can only narrow it: one that reaches beyond it is answered 403 (`NOT_ALLOWED_TO_READ_AUDIT_LOG`), not quietly replaced.
 
 | Caller                                                                                                     | Reads                                                 |
@@ -121,79 +137,30 @@ const own = await auth.api.listAuditLog({ headers: await headers(), query: {} })
 
 ### What each reader sees
 
-Every entry has `actor`: `"self"` when the user it is about acted, `"other"` when someone else did, `null` when nobody was signed in. The fields shown depend on the reader:
+Every entry has `actor`, relative to the user it is about: `"self"` when they acted, `"other"` when someone else did (another user, or an administrator impersonating them), `null` when nobody was signed in and the request was not one of their own (provisioning, server code).
 
-| Field                                    | User reading their own                                                                                                         | Organization owner or administrator             | Administrator, server code |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | -------------------------- |
-| `actorId`                                | Their own; someone else's only with `privacy.revealActorToUser`                                                                | Shown                                           | Shown                      |
-| `impersonatorId`                         | Only with `privacy.revealActorToUser`                                                                                          | Never                                           | Shown                      |
-| `ipAddress`, `userAgent`                 | Only where they acted themselves, or on their own sign-up, sign-in, email link or password reset, and nobody impersonated them | Only with `privacy.revealNetworkToOrganization` | Shown                      |
-| `agentId`                                | With the address, as above                                                                                                     | Shown                                           | Shown                      |
-| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                                                                                          | Shown                                           | Shown                      |
-| `hash`                                   | Never (`null`)                                                                                                                 | Never (`null`)                                  | Shown                      |
+| Field                                    | User reading their own                                          | Organization owner or administrator                                                            | Administrator, server code |
+| ---------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
+| `actorId`                                | Their own; someone else's only with `privacy.revealActorToUser` | Shown, except for an act done while impersonating                                              | Shown                      |
+| `impersonatorId`                         | Only with `privacy.revealActorToUser`                           | Never                                                                                          | Shown                      |
+| `ipAddress`, `userAgent`, `agentId`      | Only where `actor` is `"self"`                                  | Only with `privacy.revealNetworkToOrganization`, and never for an act done while impersonating | Shown                      |
+| `actorId`, `impersonatedBy` in `payload` | Only with `privacy.revealActorToUser`                           | Shown                                                                                          | Shown                      |
 
-The ban reason in a `user.banned` entry is shown to the banned user: it is meant for them.
-
-So when an administrator changes a user's role, the user sees a `user.updated` entry with `actor: "other"`, and neither who it was nor their address. The hash is withheld from users and organizations because, without a key, it would let them test guesses of the hidden fields.
-
-## Checking the chain
-
-`verifyAuditLog` reads the whole table in order, in one pass, and reports the first row that does not hold. When it finds a break it reads once more, so old rows removed while it read are not reported as one.
-
-```ts
-const result = await auth.api.verifyAuditLog({})
-// { valid: true, checked: 1042, first: 1, head: { sequence: 1042, hash: "…" },
-//   removals: [], modes: { plain: 0, keyed: 1042, firstKeyed: 1 }, dropped: 0 }
-// { valid: false, checked: 17, broken: { sequence: 18, reason: "hash" }, … }
-```
-
-| `reason`     | Meaning                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `hash`       | `record` is not what `hash` was made from: the record was changed                        |
-| `column`     | A column says something other than `record`: the column was changed                      |
-| `record`     | `record` is not one this plugin writes                                                   |
-| `missing`    | The row before it is gone                                                                |
-| `link`       | It names another row as the one before it                                                |
-| `start`      | The first row left is neither the first ever nor the one right after an accepted removal |
-| `removal`    | A removal record the retention does not allow (see [Retention](#retention))              |
-| `key`        | The row was written with a key and none is configured here, so it cannot be checked      |
-| `downgraded` | The row was written without a key after a row written with one                           |
-
-Each row's `record` is the exact text that was hashed, and the check hashes that text, then compares the columns with it (the time to within a second, everything else exactly). A database that keeps the time with less precision, or a driver that returns `sequence` as a string, does not break the chain.
-
-### What it detects
-
-The hash is SHA-256 of `record`, or, with the `secret` option, HMAC-SHA256 under a key derived from that secret.
-
-* **Without a key** it finds accidental damage and edits made by someone who did not also recompute the hashes. Anyone who can write the table can compute a new chain, or add a removal record that passes the retention rule and then delete the start of the chain, and it will check.
-* **With a key** it finds any change, insertion, removal or removal record made by someone who does not have the secret, including rows written without a key after the first keyed one (`downgraded`). The secret must be kept out of the database's reach. A chain rewritten entirely without a key still checks, which is why `modes.firstKeyed` is reported.
-* **In neither mode** is a cut at the end found: removing the newest rows leaves a shorter chain that checks.
-
-To notice what the hash cannot, keep what `verifyAuditLog` answers somewhere else from time to time (a log, a ticket, another system): `head`, `first`, `removals` and `modes.firstKeyed`. A later answer whose head does not extend the one you kept, whose `first` moved without a removal you expected, or whose `firstKeyed` changed, means the log was cut or rewritten.
-
-### Order and lost rows
-
-A writer reads the last row, takes the next place and inserts; the place is unique, so of two writers that read the same last row, one insert fails and that writer reads the end again. Where the database enforces the unique index, no two rows share a place and places are taken in the order inserts succeed. `occurredAt` is when the event happened and can run a few milliseconds out of that order. The memory adapter does not enforce unique indexes, and on MongoDB the index has to exist: without it two writers can take one place, which `verifyAuditLog` then reports.
-
-A writer keeps trying for 250 ms when the row is written during the request, or 5 seconds when `advanced.backgroundTasks.handler` runs it after the response. Past that, the row is dropped: it is logged, and `verifyAuditLog` answers how many were dropped (`dropped`). That count is kept in memory by each process (each Workers isolate) since it started, so it is not a total across servers. Under heavy contention without a background handler, set one, so writes do not wait inside requests and have more time.
+So when an administrator changes a user's role, or acts while impersonating them, the user sees an entry with `actor: "other"`, and neither who it was nor their address. An account made by provisioning code shows the user no address for its creation. The ban reason in a `user.banned` entry is shown to the banned user: it is meant for them.
 
 ## Retention
 
-With `retentionDays`, `pruneAuditLog` removes older rows. Call it from a schedule (a cron job, a scheduled Worker):
+With `retentionDays`, `pruneAuditLog` deletes the rows older than that and answers how many. Call it from a schedule (a cron job, a scheduled Worker):
 
 ```ts
-await auth.api.pruneAuditLog({ body: { limit: 500 } }) // { deleted: 500 }
+await auth.api.pruneAuditLog({}) // { deleted: 1842 }
 ```
 
-It removes at most `limit` rows (500 by default, at most 5000) per call, oldest first, and stops at the first row that is not old enough, so only a run from the start of the chain goes. Before removing them it appends an `audit_log.pruned` row naming the last row removed, its hash, the cut-off and how many rows go. That row is part of the chain, so `verifyAuditLog` accepts a first row that follows it and still reports any row removed beyond it.
-
-A removal record is accepted only when its cut-off is at least `retentionDays` before its own time. Without `retentionDays` none is accepted. So lengthening `retentionDays` later makes the removal records already written fail the check (`removal`) until later removals take them away too, and removing `retentionDays` makes them fail for good. Choose the retention before the first removal.
+This is the only deletion the plugin makes. Without `retentionDays` it deletes nothing.
 
 ## Options
 
-**`retentionDays`**: how many days a row is kept. Default: kept until you remove it.
-
-**`secret`**: turns on keyed hashes. At least 32 characters; keep it outside the database. Changing it makes the rows written under the old one fail the check.
+**`retentionDays`**: how many days a row is kept. Default: kept until you delete it.
 
 **`privacy.revealActorToUser`**: show users the id of the other person who acted on their account. Default `false`.
 
@@ -203,8 +170,7 @@ A removal record is accepted only when its cut-off is at least `retentionDays` b
 
 ## Server endpoints
 
-| Endpoint         | Over HTTP                                                |
-| ---------------- | -------------------------------------------------------- |
-| `listAuditLog`   | `GET /audit-log/list`, client `authClient.auditLog.list` |
-| `verifyAuditLog` | Server code only                                         |
-| `pruneAuditLog`  | Server code only                                         |
+| Endpoint        | Over HTTP                                                |
+| --------------- | -------------------------------------------------------- |
+| `listAuditLog`  | `GET /audit-log/list`, client `authClient.auditLog.list` |
+| `pruneAuditLog` | Server code only                                         |
