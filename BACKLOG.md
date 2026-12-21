@@ -788,3 +788,15 @@ A design for every limit below and for the device-bound session limits, with cos
 - Sender-constrained ID-JAGs (`cnf`, the `jwt-dpop` grant, §9.11), `authorization_details`, `act` and `actor_token`: neither side issues them, and the accepting side refuses an ID-JAG that carries them. Without `cnf`, the accepting side requires client authentication.
 - `sub_id` and `aud_sub` are not used to find the user, and no user is created for an unknown subject (just-in-time provisioning).
 - `id_jag_signing_alg_values_supported` is not published: it must list RS256, which the JWT plugin signs with only when configured. Since 2026-12-16 it is published as `["RS256"]` when ID-JAGs are signed with RS256 and left out otherwise; an `idJag.signingAlgorithm` the JWT plugin does not provision logs a start-up warning (not a refusal: a key created with `createJwk()` would work).
+
+## Audit log and the wider account events (2026-12-21)
+
+`auditLog()` stores account events as plain rows: one insert per event after the change commits, per-reader visibility, retention by whole days. Left out or limited:
+
+- Tamper evidence. A hash chain with `verify`, signed removal records and an optional keyed mode was built and taken out before release: under 100 to 300 concurrent sign-ins on Postgres it lost rows (read-last-then-insert), a backdated `occurredAt` let the app's own prune erase keyed rows, and a rotated secret stopped verification at the first row. The work is on the local branch `feat/audit-log-chain`. A new design has to allocate places without a read-then-insert, take the time from what was hashed, and survive rotation, before any code.
+- Derived events (`user.banned`, `user.email_verified`, password and role changes) fall back to a plain `user.updated` without `fields` for writes outside a request, two writes running at once in one request, any write after a vetoed or unmatched write, and values another plugin's before hook rewrote. Cause: an `update.after` hook is not told what was written. Being fixed by passing the written data to after hooks.
+- Inside a transaction, another plugin's after hook that throws skips the audit rows of later writes. Cause: queued after hooks without their own error handler are skipped after the first failure. Being fixed with an after hook that always runs for a committed write.
+- On SQL Server the payload is stored in `varchar`, so text outside the column's code page may not survive. Under investigation for every string column, not only this table.
+- Reads filter on `userId` or `organizationId` and sort on `orderKey` with single-column indexes; the plugin schema has no composite index. `pruneAuditLog` is one `DELETE`.
+- Phone-number updates clear the number on other claimants with a direct `updateMany`; those changes are not reported.
+- The Greek and Polish account-events pages lag the English one.
