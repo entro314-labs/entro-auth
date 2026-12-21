@@ -71,14 +71,10 @@ export function updateHost(
 				default_capabilities: defaultCapabilityIds,
 			} = ctx.body;
 
-			// Replacing the key or the JWKS URL replaces what the host signs with.
 			const host = await authorizeUserHost(
 				ctx.context.adapter,
 				hostId,
 				session.user.id,
-				bodyPublicKey || proof || jwksUrl !== undefined
-					? "replaceKey"
-					: "manage",
 			);
 
 			// The new key, proven to be held by the caller's device, and held by

@@ -131,34 +131,25 @@ describe("a host no user owns", () => {
 	});
 
 	it("is not linked to whoever posts its public key to /host/create", async () => {
-		const s = await setup();
-		const v = await s.unownedHost();
-		const res = await s.client.authedPost(
-			"/host/create",
-			{
-				name: "mine",
-				public_key: v.host.publicKey,
-				jwks_url: "https://elsewhere.example/jwks.json",
-			},
-			s.attacker.cookie,
-		);
-		expect(res.status).toBe(409);
-		const host = await s.row("agentHost", v.hostId);
-		expect(host?.userId ?? null).toBeNull();
-		expect(host?.jwksUrl ?? null).toBeNull();
-	});
-
-	it("cannot be switched to a signed-in user's account", async () => {
-		const s = await setup();
-		const v = await s.unownedHost();
-		const res = await s.client.authedPost(
-			"/host/switch-account",
-			{ host_id: v.hostId },
-			s.attacker.cookie,
-		);
-		expect(res.status).toBe(404);
-		expect((await s.row("agent", v.agentId))?.userId ?? null).toBeNull();
-		expect((await s.row("agentHost", v.hostId))?.userId ?? null).toBeNull();
+		// An attacker has the host's public key, not its private key: a bare key
+		// is all they can send.
+		for (const requireHostKeyProof of [true, false]) {
+			const s = await setup({ requireHostKeyProof });
+			const v = await s.unownedHost();
+			const res = await s.client.api("/host/create", {
+				method: "POST",
+				headers: { cookie: s.attacker.cookie },
+				body: JSON.stringify({
+					name: "mine",
+					public_key: v.host.publicKey,
+					jwks_url: "https://elsewhere.example/jwks.json",
+				}),
+			});
+			expect(res.status).toBe(requireHostKeyProof ? 400 : 409);
+			const host = await s.row("agentHost", v.hostId);
+			expect(host?.userId ?? null).toBeNull();
+			expect(host?.jwksUrl ?? null).toBeNull();
+		}
 	});
 
 	it("cannot be revoked by a signed-in user, but can revoke itself", async () => {
@@ -215,96 +206,64 @@ describe("a host no user owns", () => {
 	});
 });
 
+/**
+ * Hosts are not scoped to an organization: membership, whatever the role,
+ * gives no rights over another member's host.
+ */
 describe("organization colleagues", () => {
-	async function orgSetup(role: string) {
-		const s = await setup();
-		const tag = role.replace(/\W/g, "");
-		const colleague = await s.signUp(`colleague-${tag}@example.com`);
-		const now = new Date();
-		const org = await s.context.adapter.create<
-			Record<string, unknown>,
-			{ id: string }
-		>({
-			model: "organization",
-			data: { name: "Acme", slug: `acme-${tag}`, createdAt: now },
-		});
-		for (const [userId, memberRole] of [
-			[s.victim.id, "owner"],
-			[colleague.id, role],
-		] as const) {
-			await s.context.adapter.create({
-				model: "member",
-				data: {
-					organizationId: org.id,
-					userId,
-					role: memberRole,
-					createdAt: now,
-				},
+	for (const role of ["member", "admin", "owner"]) {
+		it(`as ${role} cannot manage or take over a colleague's host`, async () => {
+			const s = await setup();
+			const colleague = await s.signUp(`colleague-${role}@example.com`);
+			const now = new Date();
+			const org = await s.context.adapter.create<
+				Record<string, unknown>,
+				{ id: string }
+			>({
+				model: "organization",
+				data: { name: "Acme", slug: `acme-${role}`, createdAt: now },
 			});
-		}
-		const host: Keypair = await generateTestKeypair();
-		const created = await s.client.authedPost(
-			"/host/create",
-			{ name: "Victim host", public_key: host.publicKey },
-			s.victim.cookie,
-		);
-		const { hostId } = await json<{ hostId: string }>(created);
-		return { ...s, colleague, hostId };
+			for (const [userId, memberRole] of [
+				[s.victim.id, "member"],
+				[colleague.id, role],
+			] as const) {
+				await s.context.adapter.create({
+					model: "member",
+					data: {
+						organizationId: org.id,
+						userId,
+						role: memberRole,
+						createdAt: now,
+					},
+				});
+			}
+			const host = await generateTestKeypair();
+			const created = await s.client.authedPost(
+				"/host/create",
+				{ name: "Victim host", public_key: host.publicKey },
+				s.victim.cookie,
+			);
+			const { hostId } = await json<{ hostId: string }>(created);
+
+			for (const [path, body] of [
+				["/host/update", { host_id: hostId, name: "renamed" }],
+				["/host/revoke", { host_id: hostId }],
+				["/host/switch-account", { host_id: hostId }],
+				["/host/get", undefined],
+			] as const) {
+				const res =
+					body === undefined
+						? await s.client.authedGet(
+								`${path}?host_id=${hostId}`,
+								colleague.cookie,
+							)
+						: await s.client.authedPost(path, body, colleague.cookie);
+				expect(res.status).toBe(404);
+			}
+			const row = await s.row("agentHost", hostId);
+			expect(row?.userId).toBe(s.victim.id);
+			expect(row?.status).toBe("active");
+			expect(row?.name).toBe("Victim host");
+		});
 	}
-
-	it("who are plain members cannot update, revoke or switch a colleague's host", async () => {
-		const s = await orgSetup("member");
-		for (const [path, body] of [
-			["/host/update", { host_id: s.hostId, name: "renamed" }],
-			["/host/revoke", { host_id: s.hostId }],
-			["/host/switch-account", { host_id: s.hostId }],
-		] as const) {
-			const res = await s.client.authedPost(path, body, s.colleague.cookie);
-			expect(res.status).toBe(404);
-		}
-		const host = await s.row("agentHost", s.hostId);
-		expect(host?.userId).toBe(s.victim.id);
-		expect(host?.status).toBe("active");
-	});
-
-	it("who are admins manage a colleague's host but cannot replace its key", async () => {
-		const s = await orgSetup("member,admin");
-		const rename = await s.client.authedPost(
-			"/host/update",
-			{ host_id: s.hostId, name: "renamed" },
-			s.colleague.cookie,
-		);
-		expect(rename.ok).toBe(true);
-
-		const before = await s.row("agentHost", s.hostId);
-		const rekey = await s.client.authedPost(
-			"/host/update",
-			{
-				host_id: s.hostId,
-				public_key: (await generateTestKeypair()).publicKey,
-			},
-			s.colleague.cookie,
-		);
-		expect(rekey.status).toBe(403);
-		expect((await s.row("agentHost", s.hostId))?.publicKey).toBe(
-			before?.publicKey,
-		);
-
-		const revoke = await s.client.authedPost(
-			"/host/revoke",
-			{ host_id: s.hostId },
-			s.colleague.cookie,
-		);
-		expect(revoke.ok).toBe(true);
-	});
-
-	it("who are not in the host owner's organization get 404", async () => {
-		const s = await orgSetup("admin");
-		const res = await s.client.authedPost(
-			"/host/update",
-			{ host_id: s.hostId, name: "renamed" },
-			s.attacker.cookie,
-		);
-		expect(res.status).toBe(404);
-	});
 });

@@ -77,7 +77,6 @@ export function revokeHost(opts: ResolvedAgentAuthOptions) {
 					ctx.context.adapter,
 					targetHostId,
 					userSession!.user.id,
-					"manage",
 				);
 			}
 

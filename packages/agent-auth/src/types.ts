@@ -353,7 +353,6 @@ export type AgentAuthPath =
 	| "/host/list"
 	| "/host/get"
 	| "/host/revoke"
-	| "/host/switch-account"
 	| "/host/update"
 	| "/host/rotate-key"
 	| "/capability/batch-execute"

@@ -188,7 +188,6 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 			listHosts: routes.listHosts,
 			getHost: routes.getHost,
 			revokeHost: routes.revokeHost,
-			switchHostAccount: routes.switchHostAccount,
 			updateHost: routes.updateHost,
 			rotateHostKey: routes.rotateHostKey,
 			cibaAuthorize: routes.cibaAuthorize,

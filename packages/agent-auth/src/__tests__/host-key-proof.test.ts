@@ -145,7 +145,7 @@ describe("registering a host key", () => {
 		const host = await generateTestKeypair();
 		const other = await generateTestKeypair();
 		const proofs = [
-			// Bound to another user.
+			// Made by the key's holder for another user.
 			await hostKeyProof(host, s.attacker.id),
 			// For another server.
 			await hostKeyProof(host, s.user.id, {
@@ -174,6 +174,23 @@ describe("registering a host key", () => {
 				"invalid_host_key_proof",
 			);
 		}
+	});
+
+	it("is refused to another user who obtained the holder's proof", async () => {
+		// The attacker has a proof the key's holder made for themselves (for
+		// example pasted into the wrong page), not the private key.
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const captured = await hostKeyProof(host, s.user.id);
+		const res = await s.post(
+			"/host/create",
+			{ name: "taken", proof: captured },
+			s.attacker.cookie,
+		);
+		expect(res.status).toBe(401);
+		expect((await json<{ error: string }>(res)).error).toBe(
+			"invalid_host_key_proof",
+		);
 	});
 
 	it("is refused when the same proof is sent twice", async () => {

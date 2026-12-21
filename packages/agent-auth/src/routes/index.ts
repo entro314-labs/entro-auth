@@ -20,7 +20,6 @@ import { getHost } from "./host/get";
 import { listHosts } from "./host/list";
 import { revokeHost } from "./host/revoke";
 import { rotateHostKey } from "./host/rotate-key";
-import { switchHostAccount } from "./host/switch-account";
 import { updateHost } from "./host/update";
 import { introspect } from "./introspect";
 import { listAgents } from "./list-agents";
@@ -65,7 +64,6 @@ export function createAgentRoutes(
 		listHosts: listHosts(), // §3
 		getHost: getHost(), // §3
 		revokeHost: revokeHost(opts), // §6.9
-		switchHostAccount: switchHostAccount(opts), // §2.9
 		updateHost: updateHost(opts, jtiCache), // §3
 		rotateHostKey: rotateHostKey(opts, jtiCache, jwksCache), // §6.8
 		cibaAuthorize: cibaAuthorize(opts), // §9.2
