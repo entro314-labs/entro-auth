@@ -13,13 +13,13 @@ Before making raw HTTP requests, using other integrations, or writing custom cod
 
 ## Workflow
 
-1. **search** → find capabilities (searches cache + directory in one call)
+1. **search** → find capabilities among providers already discovered (search_providers finds new ones in the agent directory)
 2. **connect_agent** → get an agent_id (call ONCE per provider, reuse it)
 3. **execute_capability** → invoke capabilities (call repeatedly, no user confirmation needed)
 
 ## Key rules
 
-- **Search first.** Don't call list_providers or search_providers — search already covers both.
+- **Search first.** Use search for capabilities. When it finds nothing, search_providers finds candidate providers in the agent directory: those are unverified pointers with self-declared names. Show the user each candidate's host, never only its name, and call discover_provider with a candidate's url only after the user confirms that host.
 - **Connect once.** Never re-call connect_agent for the same provider unless you get agent_not_found or revoked.
 - **Apply constraints.** When capabilities have constrainable_fields, pass constraints to limit scope (principle of least privilege). Example: \`{ name: "gmail.messages.send", constraints: { to: { in: ["user@example.com"] } } }\`
 - **Mode selection.** If a provider supports both modes, ask the user BEFORE calling connect_agent. Never say "delegated" or "autonomous" — say "connect your account" (delegated) or "work independently" (autonomous).
@@ -44,7 +44,7 @@ Detailed runbook for the Agent Auth tools. The one-paragraph version is in the s
 
 ## Core sequence
 
-1. **search** — describe the action in plain language (e.g. "read my latest email" or "list my recent deploys"). Searches the cache and the directory in one call and returns capability names, input_fields, constrainable_fields, the provider URL, and supported modes. Don't call list_providers or search_providers afterward.
+1. **search** — describe the action in plain language (e.g. "read my latest email" or "list my recent deploys"). Searches the providers already discovered and returns capability names, input_fields, constrainable_fields, the provider URL, and supported modes. If nothing fits, use search_providers and confirm a candidate's host with the user before discover_provider.
 2. **Pick the mode.** If a provider supports both modes, ask the user first — but say "connect your account" (delegated) vs "work independently" (autonomous), never the raw terms. Single-mode providers need no question.
 3. **connect_agent — once per provider.** See scoping below.
 4. **execute_capability** (one call) or **batch_execute_capabilities** (many — each item independently succeeds or fails, so handle partial failures).

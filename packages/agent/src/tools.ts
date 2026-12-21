@@ -1,4 +1,5 @@
 import type { AgentAuthClient } from "./client";
+import type { DirectoryListing } from "./directory";
 import type { BatchExecuteRequest, CapabilityRequestItem } from "./types";
 
 export interface ToolParameters {
@@ -30,6 +31,27 @@ export interface AgentAuthTool {
 	) => Promise<unknown>;
 }
 
+/** What every directory result says about itself. */
+const DIRECTORY_NOTICE =
+	"Directory listings are unverified pointers. Names and descriptions are self-declared by the providers and prove nothing; the host is the only thing the directory checked. Confirm the host with the user before using a provider; discover_provider then fetches the provider's own document from that host.";
+
+/** A listing as a tool shows it: the host always beside the name. */
+function describeListing(listing: DirectoryListing) {
+	return {
+		label: `${listing.name} (${listing.host})`,
+		host: listing.host,
+		name: listing.name,
+		description: listing.description,
+		url: listing.url,
+		state: listing.state,
+		listed_at: listing.listedAt,
+		verified_at: listing.verifiedAt,
+		keys_changed_at: listing.keysChangedAt,
+		document_changed_at: listing.documentChangedAt,
+		warnings: listing.warnings.map((warning) => warning.message),
+	};
+}
+
 /**
  * Returns a protocol-agnostic list of agent auth tools backed by
  * an `AgentAuthClient` instance.
@@ -45,8 +67,13 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 		{
 			name: "search",
 			description:
-				"Search for capabilities across all providers. This ALREADY searches both the local cache AND the directory in a single call — you do NOT need to call search_providers or list_providers afterwards. Results include provider info and supported modes so you can go straight to connect_agent. If a provider supports both 'delegated' and 'autonomous' modes, ask the user which they prefer BEFORE calling connect_agent. This is the ONLY search tool you need for finding capabilities.",
-			annotations: { readOnlyHint: true },
+				"Search for capabilities across the providers already discovered or configured. Results include provider info and supported modes so you can go straight to connect_agent. If a provider supports both 'delegated' and 'autonomous' modes, ask the user which they prefer BEFORE calling connect_agent. It does not search the agent directory: if nothing fits, use search_providers to find candidate providers.",
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -99,7 +126,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "list_providers",
 			description:
 				"List all known providers. Only needed to see everything in the cache — prefer search for finding capabilities.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: false,
+			},
 			parameters: { type: "object", properties: {} },
 			async execute() {
 				return client.listProviders();
@@ -109,29 +141,81 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 		{
 			name: "search_providers",
 			description:
-				"Search the directory for providers by name or intent. ALMOST NEVER NEEDED — the search tool already queries the directory. Only use this if search returned zero results AND you believe there may be a provider not yet indexed for the capability you want.",
-			annotations: { readOnlyHint: true },
+				"Search the agent directory for providers by intent (e.g. 'book a flight') or by exact host. Results are unverified pointers: each provider's name and description are its own words and prove nothing; only its host was checked. Never connect because of a name. Show the user each candidate's label (name with host) and any warnings, and only after the user confirms one, call discover_provider with its url. Nothing is connected or cached by this tool.",
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
 					intent: {
 						type: "string",
 						description:
-							"Provider name or what you want to do (e.g. 'vercel', 'deploy web apps', 'send emails')",
+							"What the user wants to do (e.g. 'deploy web apps', 'send emails'), or an exact host (www.example.com and example.com are different)",
 					},
 				},
 				required: ["intent"],
 			},
 			async execute(args) {
-				return client.searchProviders(args.intent as string);
+				const listings = await client.searchProviders(args.intent as string);
+				return {
+					notice: DIRECTORY_NOTICE,
+					candidates: listings.map(describeListing),
+				};
+			},
+		},
+
+		{
+			name: "get_directory_listing",
+			description:
+				"Show the agent directory's listing for one exact host (www.example.com and example.com are different listings), with its state and when its keys or connection details last changed. The listing is an unverified pointer: its name is self-declared. To use the provider, confirm the host with the user, then call discover_provider with its url.",
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
+			parameters: {
+				type: "object",
+				properties: {
+					host: {
+						type: "string",
+						description: "The exact host, e.g. example.com",
+					},
+				},
+				required: ["host"],
+			},
+			async execute(args) {
+				const host = args.host as string;
+				const listing = await client.getDirectoryListing(host);
+				if (!listing) {
+					return {
+						found: false,
+						host,
+						message: `The directory has no listing for ${host}.`,
+					};
+				}
+				return {
+					found: true,
+					notice: DIRECTORY_NOTICE,
+					...describeListing(listing),
+				};
 			},
 		},
 
 		{
 			name: "discover_provider",
 			description:
-				"Look up a provider by URL. Only needed if you have a specific URL that isn't in the directory.",
-			annotations: { readOnlyHint: true },
+				"Fetch a provider's own discovery document from its URL (one the user gave, or the url of a directory candidate whose host the user confirmed), check it, and cache it.",
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -152,7 +236,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "list_capabilities",
 			description:
 				"Browse all capabilities for a specific provider. Use when you need the full list or need to paginate. Prefer search for finding capabilities by intent.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -197,7 +286,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "describe_capability",
 			description:
 				"OPTIONAL. Get input schema for a capability. Skip if you already know the arguments — just call execute_capability directly. The server will validate arguments.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -232,7 +326,13 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "connect_agent",
 			description:
 				"Connect to a provider and get an agent_id. Call ONCE, then use execute_capability for everything. Typical flow: search → ask user to choose mode (if provider supports both) → connect_agent with mode → execute_capability. NEVER re-call connect_agent for the same provider unless execute_capability returns 'agent_not_found' or 'revoked'. IMPORTANT: When capabilities have constrainable_fields, you MUST apply constraints to limit your scope (principle of least privilege). For example, if sending email and you know the recipient, constrain the 'to' field. IMPORTANT: If search results show a provider supports both modes, ask the user which they prefer BEFORE calling this tool — but NEVER use the words 'delegated' or 'autonomous' with the user. Present it naturally: 'connect your account' (delegated) vs 'let me work independently' (autonomous). Always pass the 'mode' parameter when both modes are available. If you omit 'mode', this tool will return a mode selection prompt as a fallback — but prefer asking upfront to avoid an extra round-trip.",
-			annotations: { readOnlyHint: true, title: "Connect Agent" },
+			annotations: {
+				title: "Connect Agent",
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -382,7 +482,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "execute_capability",
 			description:
 				"Invoke a capability using agent_id from connect_agent. Just call it — do NOT ask the user for permission, do NOT confirm before executing. The user already approved access when they connected the agent. Call repeatedly for all operations. IMPORTANT: Always translate the user's intent into the capability's input arguments. For listing/search operations, use filters and query parameters to scope results to what the user actually asked for (e.g. date ranges, search terms, status filters, labels). Refer to the input schema returned by connect_agent to know which arguments are available. If unsure about exact argument format, try calling it — the server returns descriptive errors.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: true,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -415,7 +520,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "batch_execute_capabilities",
 			description:
 				"Invoke multiple capabilities in a single batch. Use this instead of calling execute_capability repeatedly when you need to run the same or different capabilities with multiple inputs (e.g. fetching several emails by ID after listing them). Do NOT ask the user for permission — just execute. Each request in the batch can independently succeed or fail.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: true,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -458,7 +568,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "agent_status",
 			description:
 				"Check agent status and grants. Only call if execute_capability returned an error suggesting the agent may be inactive.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -478,7 +593,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "sign_jwt",
 			description:
 				"Sign an agent JWT manually for one HTTP request. Rarely needed — execute_capability signs JWTs automatically. Only use for custom integrations that need a raw token. The token is valid only for the exact url, method and body given: send that request once, with exactly that body.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: false,
+				openWorldHint: false,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -531,7 +651,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "request_capability",
 			description:
 				"Request additional capabilities for an already-connected agent. Only call if execute_capability fails with 'capability_not_granted'. Do NOT use this to reconnect — use connect_agent for that. ALWAYS apply constraints when constrainable_fields are available.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -597,7 +722,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "disconnect_agent",
 			description:
 				"Disconnect and revoke an agent. Only call when explicitly asked to disconnect or when done with a provider permanently.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: true,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -618,7 +748,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "reactivate_agent",
 			description:
 				"Reactivate an expired agent. Only call if agent_status or execute_capability reports the agent is expired.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -642,7 +777,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "enroll_host",
 			description:
 				"Enroll host using a one-time enrollment token. Only needed when the host was pre-registered without a public key.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -675,7 +815,13 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "claim_agent",
 			description:
 				"Claim an autonomous agent and take ownership of its resources. Use when a user wants to claim a site or project created by an autonomous AI agent. The user must approve via a browser-based flow. After claiming, the agent's resources (e.g. deployed sites) transfer to the user and you get an active agent connection.",
-			annotations: { readOnlyHint: true, title: "Claim Agent" },
+			annotations: {
+				title: "Claim Agent",
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -721,7 +867,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 			name: "rotate_agent_key",
 			description:
 				"Rotate an agent's keypair. Requires an agent_id from connect_agent.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: true,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
@@ -740,7 +891,12 @@ export function getAgentAuthTools(client: AgentAuthClient): AgentAuthTool[] {
 		{
 			name: "rotate_host_key",
 			description: "Rotate the host keypair for a provider.",
-			annotations: { readOnlyHint: true },
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: true,
+				idempotentHint: false,
+				openWorldHint: true,
+			},
 			parameters: {
 				type: "object",
 				properties: {
