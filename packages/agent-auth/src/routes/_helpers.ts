@@ -651,9 +651,9 @@ export function checkHostAudience(
  * resolved it (configured, or matched against `baseURL.allowedHosts`), or
  * `also` when the caller names one more accepted value
  * (the location of the single capability an introspected JWT is for, or the
- * app route a JWT checked through `verifyAgentRequest` is bound to). The
- * request's `Host` and forwarding headers are never used: a JWT made for
- * another server must not pass here because a request names it.
+ * app route a JWT checked through `verifyAgentRequest` is bound to). A
+ * request selects at most one of the allowed hosts; a JWT made for another
+ * server does not pass here because a request names that server.
  */
 export function verifyAudience(
 	audValues: unknown,

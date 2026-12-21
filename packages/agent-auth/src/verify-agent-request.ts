@@ -23,8 +23,10 @@ function isVerifyRequestEndpoint(
  * named by these claims, all required:
  *
  * - `htu`: the configured base URL's origin plus this request's path,
- *   without query. The request's `Host` header is never used. Behind a proxy
- *   that rewrites paths, the path is the one this app receives.
+ *   without query. The origin is the configured one (with
+ *   `baseURL.allowedHosts`, the allowed host the request names), not one the
+ *   request can set freely. Behind a proxy that rewrites paths, the path is
+ *   the one this app receives.
  * - `htm`: this request's method.
  * - `ath`: the base64url SHA-256 digest of this request's exact body bytes.
  * - `htq`: the base64url SHA-256 digest of this request's exact query string.

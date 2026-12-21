@@ -649,8 +649,8 @@ export interface AgentAuthOptions {
 	/**
 	 * No longer has an effect. A JWT's `aud` is compared with the base URL
 	 * the framework resolved (the `baseURL` option or `ENTRO_AUTH_URL`, or a
-	 * host allowed by `baseURL.allowedHosts`), never with the request's `Host`
-	 * or `X-Forwarded-*` headers.
+	 * host allowed by `baseURL.allowedHosts` that the request names); a request
+	 * cannot make it accept any other host.
 	 *
 	 * @deprecated Configure `baseURL` instead.
 	 */

@@ -110,7 +110,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 			opts.dynamicBaseURL = typeof ctx.options.baseURL === "object";
 			if (options?.trustProxy !== undefined) {
 				ctx.logger.warn(
-					"[agent-auth] trustProxy has no effect and will be removed: JWTs are checked against the base URL the framework resolved (baseURL, ENTRO_AUTH_URL or baseURL.allowedHosts), never against Host or X-Forwarded-* headers.",
+					"[agent-auth] trustProxy has no effect and will be removed: JWTs are checked against the base URL the framework resolved (baseURL, ENTRO_AUTH_URL, or the allowed host a request names under baseURL.allowedHosts).",
 				);
 			}
 			const mlDsaAlgorithms =
