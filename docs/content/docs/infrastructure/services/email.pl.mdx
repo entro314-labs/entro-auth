@@ -9,7 +9,7 @@ description: Wysyłaj e-maile Entro Auth z weryfikacją, logowaniem, resetowanie
   Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą twojej połączonej aplikacji jako nazwą nadawcy. Ty wybierasz szablon i uzupełniasz jego zmienne; własna treść nigdy nie jest wysyłana. Aplikacja może wysłać 200 e-maili dziennie.
+Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą twojej połączonej aplikacji jako nazwą nadawcy. Ty wybierasz szablon i uzupełniasz jego zmienne; własna treść nigdy nie jest wysyłana. Aplikacja może wysłać 200 e-maili dziennie; powyżej tej liczby wysyłka jest odrzucana z kodem `rate_limited` do następnego dnia, chyba że przestrzeń robocza wybrała dalszą wysyłkę jako płatny dodatek (w sekcji **Messages** aplikacji w panelu).
 
 ## Szablony \[#templates]
 

@@ -9,7 +9,7 @@ description: Send Entro Auth's verification, sign-in, password reset, magic link
   Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
-The service sends its own templates from `no-reply@entroauth.com`, with your connected app's name as the sender's name. You choose a template and fill its variables; a body of your own is never sent. An app may send 200 e-mails a day.
+The service sends its own templates from `no-reply@entroauth.com`, with your connected app's name as the sender's name. You choose a template and fill its variables; a body of your own is never sent. An app may send 200 e-mails a day; past that a send is refused with `rate_limited` until the next day, unless the workspace chose to keep sending as a paid add-on (under the app's **Messages** in the dashboard).
 
 ## Templates
 
