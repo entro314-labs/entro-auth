@@ -67,6 +67,14 @@ export const agentSchema = () =>
 					required: false,
 					input: false,
 				},
+				// The base URL the host was created under. With a dynamic
+				// baseURL (allowedHosts) the host and its agents are used under
+				// it only. Null for a host created before it was recorded.
+				audience: {
+					type: "string",
+					required: false,
+					input: false,
+				},
 				enrollmentTokenHash: {
 					type: "string",
 					required: false,

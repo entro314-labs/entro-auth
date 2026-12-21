@@ -28,11 +28,13 @@ import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
 	capabilityItemZ,
+	checkHostAudience,
 	createGrantRows,
+	currentAudience,
 	findHostByIdOrKid,
 	findHostByKey,
-	hostKeyThumbprint,
 	formatGrantsResponse,
+	hostKeyThumbprint,
 	isDynamicHostAllowed,
 	resolveDefaultHostCapabilities,
 	validateCapabilitiesExist,
@@ -281,6 +283,7 @@ export function register(
 					jti: payload.jti,
 					shared: true,
 				});
+				checkHostAudience(ctx, opts, hostRecord);
 
 				userId = hostRecord.userId ?? null;
 				hostId = hostRecord.id;
@@ -505,6 +508,7 @@ export function register(
 								publicKey: JSON.stringify(resolvedHostPubKey),
 								kid: hostThumbprint,
 								jwksUrl: null,
+								audience: currentAudience(ctx),
 								enrollmentTokenHash: null,
 								enrollmentTokenExpiresAt: null,
 								defaultCapabilities: dynCaps,

@@ -596,6 +596,57 @@ export async function validateCapabilitiesExist(
 }
 
 /**
+ * The base URL a request was resolved to, without a trailing slash: what a
+ * new host records as its `audience`.
+ */
+export function currentAudience(ctx: GenericEndpointContext): string {
+	return ctx.context.baseURL.replace(/\/+$/, "");
+}
+
+/**
+ * With a dynamic base URL (`baseURL.allowedHosts`), refuses a host, or an
+ * agent of that host, used under another base URL than the one the host was
+ * created under, so a host registered at one allowed host cannot be used at
+ * another. A host created before its base URL was recorded is bound to the
+ * base URL of its first verified request. With a static base URL there is
+ * one audience and nothing to check.
+ */
+export function checkHostAudience(
+	ctx: GenericEndpointContext,
+	opts: ResolvedAgentAuthOptions,
+	host: Pick<AgentHost, "id" | "audience">,
+): void {
+	if (!opts.dynamicBaseURL) return;
+	const current = currentAudience(ctx);
+	if (host.audience == null) {
+		ctx.context.runInBackground(
+			ctx.context.adapter
+				.update({
+					model: TABLE.host,
+					where: [{ field: "id", value: host.id }],
+					update: { audience: current },
+				})
+				.then(() => undefined)
+				.catch((error: unknown) => {
+					ctx.context.logger.error(
+						"[agent-auth] Could not record the base URL of host %s:",
+						host.id,
+						error,
+					);
+				}),
+		);
+		return;
+	}
+	if (host.audience !== current) {
+		throw agentError(
+			"UNAUTHORIZED",
+			ERR.INVALID_JWT,
+			"This host was registered under another base URL: use it, and its agents, under that base URL only.",
+		);
+	}
+}
+
+/**
  * Whether a JWT's `aud` names this server: its base URL as the framework
  * resolved it (configured, or matched against `baseURL.allowedHosts`), or
  * `also` when the caller names one more accepted value

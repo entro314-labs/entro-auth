@@ -10,6 +10,7 @@ import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { isFetchableJwksUrl, JWKS_URL_RULE } from "../../utils/jwks-cache";
 import {
+	currentAudience,
 	findHostByKey,
 	hostKeyThumbprint,
 	resolveDefaultHostCapabilities,
@@ -134,6 +135,7 @@ export function createHost(
 						defaultCapabilities: defaultCapabilityIds,
 						publicKey: JSON.stringify(publicKey),
 						jwksUrl: jwksUrl ?? null,
+						audience: currentAudience(ctx),
 						userId: session.user.id,
 						status: "active",
 						activatedAt: now,
@@ -193,6 +195,7 @@ export function createHost(
 					publicKey: publicKey ? JSON.stringify(publicKey) : "",
 					kid,
 					jwksUrl: jwksUrl ?? null,
+					audience: currentAudience(ctx),
 					enrollmentTokenHash,
 					enrollmentTokenExpiresAt,
 					status: isEnrollmentFlow ? "pending_enrollment" : "active",

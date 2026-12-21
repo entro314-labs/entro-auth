@@ -129,6 +129,11 @@ export interface AgentHost {
 	publicKey: string | null;
 	kid: string | null;
 	jwksUrl: string | null;
+	/**
+	 * The base URL the host was created under; null for a host created
+	 * before it was recorded.
+	 */
+	audience?: string | null;
 	enrollmentTokenHash: string | null;
 	enrollmentTokenExpiresAt: Date | null;
 	status: HostStatus;
@@ -802,6 +807,13 @@ export type ResolvedAgentAuthOptions = Required<
 	>
 > & {
 	proofOfPresence: ResolvedProofOfPresence;
+	/**
+	 * Whether the auth instance resolves its base URL per request from
+	 * `baseURL.allowedHosts`. Set by the plugin's `init`.
+	 *
+	 * @internal
+	 */
+	dynamicBaseURL: boolean;
 } & AgentAuthOptions;
 
 interface AgentAuthEventBase {

@@ -52,6 +52,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		dangerouslySkipJtiCheck: options?.dangerouslySkipJtiCheck ?? false,
 		requireHostKeyProof: options?.requireHostKeyProof ?? true,
 		trustProxy: options?.trustProxy ?? false,
+		dynamicBaseURL: false,
 		proofOfPresence: (() => {
 			const enabled = options?.proofOfPresence?.enabled ?? false;
 			if (!enabled) return { enabled: false, rpId: "", origin: [] };
@@ -106,6 +107,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 					"[agent-auth] No base URL is configured: JWT audiences and request binding are checked against the origin of each request, which its Host header names. This is refused in production; set the baseURL option (or ENTRO_AUTH_URL).",
 				);
 			}
+			opts.dynamicBaseURL = typeof ctx.options.baseURL === "object";
 			if (options?.trustProxy !== undefined) {
 				ctx.logger.warn(
 					"[agent-auth] trustProxy has no effect and will be removed: JWTs are checked against the base URL the framework resolved (baseURL, ENTRO_AUTH_URL or baseURL.allowedHosts), never against Host or X-Forwarded-* headers.",

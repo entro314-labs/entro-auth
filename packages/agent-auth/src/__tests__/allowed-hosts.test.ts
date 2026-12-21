@@ -1,0 +1,282 @@
+import { getTestInstance } from "entro-auth/test";
+import { importJWK, SignJWT } from "jose";
+import { describe, expect, it, vi } from "vitest";
+import type { AgentJWK } from "../types";
+import {
+	agentAuth,
+	computeThumbprint,
+	generateTestKeypair,
+	json,
+} from "./helpers";
+
+/**
+ * With a dynamic `baseURL.allowedHosts`, the base URL is resolved per request
+ * from the allowed hosts. A JWT's audience must be the base URL the request
+ * was resolved to, and a host registered under one base URL (with its
+ * agents) cannot be used under another.
+ */
+
+type Keypair = { publicKey: AgentJWK; privateKey: AgentJWK };
+
+const A = "https://a.example.com/api/auth";
+const B = "https://b.example.com/api/auth";
+
+function base64url(bytes: Uint8Array): string {
+	let binary = "";
+	for (const b of bytes) binary += String.fromCharCode(b);
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/, "");
+}
+
+async function digest(text: string): Promise<string> {
+	return base64url(
+		new Uint8Array(
+			await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+		),
+	);
+}
+
+async function sign(
+	key: Keypair,
+	typ: "host+jwt" | "agent+jwt",
+	claims: Record<string, unknown>,
+	o: {
+		iss?: string;
+		sub: string;
+		aud: string;
+		url: string;
+		method: string;
+		body: string;
+	},
+): Promise<string> {
+	const url = new URL(o.url);
+	const builder = new SignJWT({
+		...claims,
+		htu: `${url.origin}${url.pathname}`,
+		htm: o.method,
+		ath: await digest(o.body),
+		htq: await digest(url.search.replace(/^\?/, "")),
+	})
+		.setProtectedHeader({ alg: "EdDSA", typ })
+		.setSubject(o.sub)
+		.setAudience(o.aud)
+		.setIssuedAt()
+		.setExpirationTime("60s")
+		.setJti(crypto.randomUUID());
+	if (o.iss) builder.setIssuer(o.iss);
+	return builder.sign(await importJWK(key.privateKey, "EdDSA"));
+}
+
+async function setup() {
+	const t = await getTestInstance({
+		baseURL: {
+			allowedHosts: ["a.example.com", "b.example.com"],
+			protocol: "https",
+		},
+		plugins: [
+			agentAuth({
+				capabilities: [{ name: "read_data", description: "Read data" }],
+				modes: ["autonomous"],
+				allowDynamicHostRegistration: true,
+				defaultHostCapabilities: ["read_data"],
+				resolveAutonomousUser: async ({ hostId }) => ({
+					id: `auto-${hostId}`,
+					name: "auto",
+					email: `auto-${hostId}@example.com`,
+					emailVerified: false,
+					image: null,
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				}),
+			}),
+		],
+	});
+
+	/** A request to `base` + `path`, resolved by its host. */
+	const send = (
+		base: string,
+		path: string,
+		jwt: string,
+		init: { method: string; body?: string },
+	) =>
+		t.auth.handler(
+			new Request(`${base}${path}`, {
+				method: init.method,
+				headers: {
+					host: new URL(base).host,
+					authorization: `Bearer ${jwt}`,
+					"content-type": "application/json",
+				},
+				body: init.body,
+			}),
+		);
+
+	/** A host that registers itself, and its first agent, under `base`. */
+	async function selfRegister(base: string, host: Keypair, name: string) {
+		const agent = await generateTestKeypair();
+		const iss = await computeThumbprint(host.publicKey);
+		const body = JSON.stringify({ name, mode: "autonomous" });
+		const res = await send(
+			base,
+			"/agent/register",
+			await sign(
+				host,
+				"host+jwt",
+				{ host_public_key: host.publicKey, agent_public_key: agent.publicKey },
+				{
+					iss,
+					sub: iss,
+					aud: base,
+					url: `${base}/agent/register`,
+					method: "POST",
+					body,
+				},
+			),
+			{ method: "POST", body },
+		);
+		const out = await json<{ agent_id: string; host_id: string }>(res);
+		expect(res.status, JSON.stringify(out)).toBe(200);
+		return { agent, agentId: out.agent_id, hostId: out.host_id, iss };
+	}
+
+	return { t, send, selfRegister };
+}
+
+describe("a dynamic baseURL.allowedHosts", () => {
+	it("refuses a JWT whose audience is another allowed host than the request's", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { hostId } = await s.selfRegister(A, host, "first");
+		const path = `/agent/status?agent_id=x`;
+		const res = await s.send(
+			B,
+			path,
+			await sign(
+				host,
+				"host+jwt",
+				{},
+				{
+					iss: hostId,
+					sub: hostId,
+					aud: A,
+					url: `${B}${path}`,
+					method: "GET",
+					body: "",
+				},
+			),
+			{ method: "GET" },
+		);
+		expect(res.status).toBe(401);
+	});
+
+	it("keeps a host and its agents to the base URL the host registered under", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { agent, agentId, hostId } = await s.selfRegister(A, host, "first");
+
+		const session = (base: string) =>
+			sign(
+				agent,
+				"agent+jwt",
+				{},
+				{
+					sub: agentId,
+					aud: base,
+					url: `${base}/agent/session`,
+					method: "GET",
+					body: "",
+				},
+			).then((jwt) => s.send(base, "/agent/session", jwt, { method: "GET" }));
+		expect((await session(A)).status).toBe(200);
+
+		// The same agent, its JWT addressed to the other allowed host.
+		const underB = await session(B);
+		expect(underB.status).toBe(401);
+		expect((await json<{ message?: string }>(underB)).message).toMatch(
+			/registered under another base URL/,
+		);
+
+		// The host, registering another agent under the other allowed host.
+		const other = await generateTestKeypair();
+		const body = JSON.stringify({ name: "second", mode: "autonomous" });
+		const res = await s.send(
+			B,
+			"/agent/register",
+			await sign(
+				host,
+				"host+jwt",
+				{ agent_public_key: other.publicKey },
+				{
+					iss: hostId,
+					sub: hostId,
+					aud: B,
+					url: `${B}/agent/register`,
+					method: "POST",
+					body,
+				},
+			),
+			{ method: "POST", body },
+		);
+		expect(res.status).toBe(401);
+
+		// Under its own base URL it still registers agents.
+		const ok = await s.send(
+			A,
+			"/agent/register",
+			await sign(
+				host,
+				"host+jwt",
+				{ agent_public_key: other.publicKey },
+				{
+					iss: hostId,
+					sub: hostId,
+					aud: A,
+					url: `${A}/agent/register`,
+					method: "POST",
+					body,
+				},
+			),
+			{ method: "POST", body },
+		);
+		expect(ok.status).toBe(200);
+	});
+
+	it("binds a host created before its base URL was recorded to its first verified request", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { agent, agentId, hostId } = await s.selfRegister(A, host, "first");
+		const context = await s.t.auth.$context;
+		const audienceOf = async () =>
+			(
+				await context.adapter.findOne<{ audience: string | null }>({
+					model: "agentHost",
+					where: [{ field: "id", value: hostId }],
+				})
+			)?.audience ?? null;
+		expect(await audienceOf()).toBe(A);
+		await context.adapter.update({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+			update: { audience: null },
+		});
+
+		const session = (base: string) =>
+			sign(
+				agent,
+				"agent+jwt",
+				{},
+				{
+					sub: agentId,
+					aud: base,
+					url: `${base}/agent/session`,
+					method: "GET",
+					body: "",
+				},
+			).then((jwt) => s.send(base, "/agent/session", jwt, { method: "GET" }));
+		expect((await session(B)).status).toBe(200);
+		await vi.waitFor(async () => expect(await audienceOf()).toBe(B));
+		expect((await session(A)).status).toBe(401);
+	});
+});

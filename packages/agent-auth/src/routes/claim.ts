@@ -19,10 +19,11 @@ import { claimHostJti } from "../utils/replay";
 import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
+	checkHostAudience,
 	findHostByIdOrKid,
 	findHostByKey,
-	hostKeyThumbprint,
 	formatGrantsResponse,
+	hostKeyThumbprint,
 	isDynamicHostAllowed,
 	validatePublicKey,
 	verifyAudience,
@@ -162,6 +163,7 @@ export function claimAgent(
 					jti: payload.jti,
 					shared: true,
 				});
+				checkHostAudience(ctx, opts, hostRecord);
 			} else {
 				// ── Unknown host — dynamic registration ──
 				if (!(await isDynamicHostAllowed(opts, ctx))) {
