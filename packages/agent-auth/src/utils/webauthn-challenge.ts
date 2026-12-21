@@ -1,5 +1,4 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
-import { base64Url } from "@entro-auth/core/utils/base64";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 
 /** How long an approval's WebAuthn challenge can be answered. */
@@ -15,34 +14,72 @@ function identifier(userId: string, agentId: string): string {
 	return `${PREFIX}${userId}:${agentId}`;
 }
 
-/**
- * What an approval does, as a digest a challenge is bound to: the kind of
- * approval (approving pending grants, claiming an autonomous agent, or
- * granting capabilities directly), the agent's activation, the outcome of each
- * grant it touches (an approval activates the grants it names and denies the
- * other pending ones), and the lifetime it gives them. A grant added after the
- * challenge was issued, an answer for other capabilities, or another `ttl`
- * changes it.
- */
-export async function approvalScope(approval: {
+/** What an approval does, as its challenge is bound to it. */
+export interface ApprovalScope {
 	action: "approve" | "claim" | "grant";
 	activatesAgent: boolean;
 	grants: Array<{ id: string; approve: boolean }>;
 	ttl: number | null;
-}): Promise<string> {
-	const canonical = JSON.stringify({
+}
+
+/** The canonical form of an {@link ApprovalScope} that a challenge stores. */
+export interface StoredApprovalScope {
+	action: string;
+	activatesAgent: boolean;
+	grants: string[];
+	ttl: number | null;
+}
+
+/**
+ * The canonical form of what an approval does: the kind of approval
+ * (approving pending grants, claiming an autonomous agent, or granting
+ * capabilities directly), the agent's activation, the outcome of each grant it
+ * touches (an approval activates the grants it names and denies the other
+ * pending ones), and the lifetime it gives them. A grant added after the
+ * challenge was issued, an answer for other capabilities, or another `ttl`
+ * changes it.
+ */
+export function approvalScope(approval: ApprovalScope): StoredApprovalScope {
+	return {
 		action: approval.action,
 		activatesAgent: approval.activatesAgent,
 		grants: approval.grants
 			.map((g) => `${g.id}:${g.approve ? "approve" : "deny"}`)
 			.sort(),
 		ttl: approval.ttl,
-	});
-	const digest = await globalThis.crypto.subtle.digest(
-		"SHA-256",
-		new TextEncoder().encode(canonical),
+	};
+}
+
+/**
+ * The parts in which the approval a challenge was issued for and the one an
+ * answer would make differ, named as a client sends them; empty when they are
+ * the same approval.
+ */
+export function approvalScopeDifference(
+	issued: StoredApprovalScope,
+	answered: StoredApprovalScope,
+): string[] {
+	const differences: string[] = [];
+	if (issued.action !== answered.action) differences.push("kind of approval");
+	if (issued.activatesAgent !== answered.activatesAgent) {
+		differences.push("agent activation");
+	}
+	if (JSON.stringify(issued.grants) !== JSON.stringify(answered.grants)) {
+		differences.push("capabilities (the grants approved or denied)");
+	}
+	if (issued.ttl !== answered.ttl) differences.push("ttl");
+	return differences;
+}
+
+function isStoredScope(value: unknown): value is StoredApprovalScope {
+	return (
+		isRecord(value) &&
+		typeof value.action === "string" &&
+		typeof value.activatesAgent === "boolean" &&
+		Array.isArray(value.grants) &&
+		value.grants.every((g) => typeof g === "string") &&
+		(value.ttl === null || typeof value.ttl === "number")
 	);
-	return base64Url.encode(new Uint8Array(digest), { padding: false });
 }
 
 /**
@@ -63,7 +100,7 @@ export async function approvalScope(approval: {
 export async function storeApprovalChallenge(
 	adapter: InternalAdapter,
 	binding: { userId: string; agentId: string },
-	challenge: { challenge: string; scope: string },
+	challenge: { challenge: string; scope: StoredApprovalScope },
 ): Promise<void> {
 	const stored = await adapter.createVerificationValue({
 		identifier: identifier(binding.userId, binding.agentId),
@@ -87,7 +124,7 @@ export async function storeApprovalChallenge(
 export async function consumeApprovalChallenge(
 	adapter: InternalAdapter,
 	binding: { userId: string; agentId: string },
-): Promise<{ challenge: string; scope: string } | null> {
+): Promise<{ challenge: string; scope: StoredApprovalScope } | null> {
 	const row = await adapter.consumeVerificationValue(
 		identifier(binding.userId, binding.agentId),
 	);
@@ -96,7 +133,7 @@ export async function consumeApprovalChallenge(
 		const parsed: unknown = JSON.parse(row.value);
 		return isRecord(parsed) &&
 			typeof parsed.challenge === "string" &&
-			typeof parsed.scope === "string"
+			isStoredScope(parsed.scope)
 			? { challenge: parsed.challenge, scope: parsed.scope }
 			: null;
 	} catch {

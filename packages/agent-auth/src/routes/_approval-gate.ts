@@ -10,8 +10,10 @@ import {
 	generateApprovalChallenge,
 	verifyApprovalResponse,
 } from "../utils/webauthn";
+import type { ApprovalScope } from "../utils/webauthn-challenge";
 import {
 	approvalScope,
+	approvalScopeDifference,
 	consumeApprovalChallenge,
 	storeApprovalChallenge,
 } from "../utils/webauthn-challenge";
@@ -43,7 +45,7 @@ export async function runApprovalGate(
 		agentId: string;
 		capabilities: string[];
 		requiresWebAuthn: boolean;
-		scope: Parameters<typeof approvalScope>[0];
+		scope: ApprovalScope;
 		webauthnResponse: Record<string, unknown> | undefined;
 	},
 ): Promise<GateReply | null> {
@@ -87,7 +89,7 @@ export async function runApprovalGate(
 	if (!requiresWebAuthn) return null;
 
 	// What this request would do; the challenge is bound to it.
-	const scope = await approvalScope(params.scope);
+	const scope = approvalScope(params.scope);
 
 	let passkeys: StoredPasskey[] = [];
 	try {
@@ -144,11 +146,12 @@ export async function runApprovalGate(
 		);
 	}
 	// The challenge is spent: an answer for another request needs a new one.
-	if (issued.scope !== scope) {
+	const differences = approvalScopeDifference(issued.scope, scope);
+	if (differences.length > 0) {
 		throw agentError(
 			"FORBIDDEN",
 			ERR.WEBAUTHN_VERIFICATION_FAILED,
-			"WebAuthn challenge was issued for a different approval. Request a new challenge.",
+			`WebAuthn challenge was issued for a different approval: the answer differs in ${differences.join(", ")}. Send the same capabilities and ttl as the call that returned the challenge, or request a new challenge.`,
 		);
 	}
 

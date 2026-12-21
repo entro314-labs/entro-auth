@@ -19,7 +19,8 @@ const ORIGIN = "http://localhost:3000";
 const CHALLENGE_GONE =
 	"WebAuthn challenge expired or not found. Request a new challenge.";
 const OTHER_APPROVAL =
-	"WebAuthn challenge was issued for a different approval. Request a new challenge.";
+	"WebAuthn challenge was issued for a different approval: the answer differs in";
+const IN_CAPABILITIES = "capabilities (the grants approved or denied)";
 
 const agentAuthOptions: AgentAuthOptions = {
 	capabilities: [
@@ -382,7 +383,8 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 			webauthnResponse: assertion,
 		});
 		expect(widened.res.ok).toBe(false);
-		expect(widened.body.message).toBe(OTHER_APPROVAL);
+		expect(widened.body.message).toContain(OTHER_APPROVAL);
+		expect(widened.body.message).toContain(IN_CAPABILITIES);
 		expect(await grantStatus(target.agentId, "delete_project")).toBe("pending");
 		expect(await grantStatus(target.agentId, "export_data")).toBe("pending");
 
@@ -408,7 +410,8 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 			webauthnResponse: await answer(challenge),
 		});
 		expect(res.res.ok).toBe(false);
-		expect(res.body.message).toBe(OTHER_APPROVAL);
+		expect(res.body.message).toContain(OTHER_APPROVAL);
+		expect(res.body.message).toContain(IN_CAPABILITIES);
 		expect(await grantStatus(target.agentId, "export_data")).toBe("pending");
 	});
 
@@ -428,7 +431,9 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 			cookie,
 		);
 		expect(res.ok).toBe(false);
-		expect((await json<{ message: string }>(res)).message).toBe(OTHER_APPROVAL);
+		const { message } = await json<{ message: string }>(res);
+		expect(message).toContain(OTHER_APPROVAL);
+		expect(message).toContain("ttl");
 		expect(await grantStatus(agent.agentId, "delete_project")).toBe("pending");
 	});
 
@@ -446,7 +451,9 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 			cookie,
 		);
 		expect(res.ok).toBe(false);
-		expect((await json<{ message: string }>(res)).message).toBe(OTHER_APPROVAL);
+		const { message } = await json<{ message: string }>(res);
+		expect(message).toContain(OTHER_APPROVAL);
+		expect(message).toContain("kind of approval");
 		expect(await grantStatus(agent.agentId, "delete_project")).toBe("pending");
 	});
 
@@ -501,7 +508,8 @@ describe("A WebAuthn approval challenge is bound to the approval it was issued f
 			webauthnResponse: await answer(challenge),
 		});
 		expect(res.res.ok).toBe(false);
-		expect(res.body.message).toBe(OTHER_APPROVAL);
+		expect(res.body.message).toContain(OTHER_APPROVAL);
+		expect(res.body.message).toContain(IN_CAPABILITIES);
 		expect(await grantStatus(agentId, "export_data")).toBe("pending");
 		expect(await grantStatus(agentId, "delete_project")).toBe("pending");
 	});
