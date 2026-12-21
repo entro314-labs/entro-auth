@@ -12,6 +12,7 @@ import {
 	createTestClient,
 	generateTestKeypair,
 	hostKeyProof,
+	insertJwksHost,
 	json,
 	signTestJWT,
 } from "./helpers";
@@ -60,11 +61,11 @@ describe("registration", () => {
 		const { client } = await setup();
 		const urls = stubFetch(() => new Response("{}", { status: 404 }));
 		const junk = await generateTestKeypair();
-		// A URL on a private host is refused as written (400); a public one is
-		// never fetched for a host the server does not know (401).
+		// A JWKS URL is refused on registration as written (400), on a private
+		// host or a public one, before the signature is checked.
 		for (const [jwksUrl, status] of [
 			["https://127.0.0.2/jwks", 400],
-			["https://host.example.com/jwks", 401],
+			["https://host.example.com/jwks", 400],
 		] as const) {
 			const body = JSON.stringify({ name: "x", mode: "autonomous" });
 			// Bound to this request, so only the signature is wrong.
@@ -92,7 +93,7 @@ describe("registration", () => {
 		expect(urls).toEqual([]);
 	});
 
-	it("of a new host verifies its own key, then keeps its JWKS URL for later", async () => {
+	it("of a new host refuses a JWKS URL, and fetches nothing", async () => {
 		const { client, context } = await setup();
 		const host = await generateTestKeypair();
 		const urls = stubFetch(() =>
@@ -100,34 +101,149 @@ describe("registration", () => {
 		);
 		const iss = await computeThumbprint(host.publicKey);
 		const agentPublicKey = (await generateTestKeypair()).publicKey;
-		const res = await client.jwtPost(
+		const register = (claims: Record<string, unknown>) =>
+			client.jwtPost(
+				"/agent/register",
+				{ name: "x", mode: "autonomous" },
+				(request) =>
+					signTestJWT({
+						privateKey: host.privateKey,
+						subject: iss,
+						issuer: iss,
+						typ: "host+jwt",
+						audience: API,
+						request,
+						additionalClaims: {
+							host_public_key: host.publicKey,
+							agent_public_key: agentPublicKey,
+							...claims,
+						},
+					}),
+			);
+		// Even one that serves the key that signed the JWT.
+		const res = await register({
+			host_jwks_url: "https://host.example.com/jwks.json",
+		});
+		expect(res.status).toBe(400);
+		expect((await json<{ message: string }>(res)).message).toMatch(
+			/host_jwks_url/,
+		);
+		expect(urls).toEqual([]);
+		expect(
+			await context.adapter.findOne({
+				model: "agentHost",
+				where: [{ field: "kid", value: iss }],
+			}),
+		).toBeNull();
+
+		// The same registration without it creates the host, with no JWKS URL.
+		const ok = await register({});
+		expect(ok.status).toBe(200);
+		const row = await context.adapter.findOne<{ jwksUrl: string | null }>({
+			model: "agentHost",
+			where: [{ field: "kid", value: iss }],
+		});
+		expect(row?.jwksUrl ?? null).toBeNull();
+	});
+
+	it("accepts an agent JWKS URL only on the origin of its host's own JWKS URL", async () => {
+		const { t, client, context } = await setup();
+		const { user } = await t.signInWithTestUser();
+		const host = await generateTestKeypair();
+		const agent = await generateTestKeypair();
+		const hostKid = await computeThumbprint(host.publicKey);
+		const agentKid = await computeThumbprint(agent.publicKey);
+		const hostJwks = "https://keys.example.com/host/jwks.json";
+		const sameOrigin = "https://keys.example.com/agents/a1/jwks.json";
+		const urls = stubFetch((url) =>
+			Response.json({
+				keys:
+					url === hostJwks
+						? [{ ...host.publicKey, kid: hostKid }]
+						: [{ ...agent.publicKey, kid: agentKid }],
+			}),
+		);
+		const jwksHostId = await insertJwksHost(context.adapter, {
+			userId: user.id,
+			jwksUrl: hostJwks,
+		});
+		const register = (
+			hostId: string,
+			agentJwksUrl: string,
+			kid: string | undefined,
+			claims: Record<string, unknown> = {},
+		) =>
+			client.jwtPost("/agent/register", { name: "jwks agent" }, (request) =>
+				signTestJWT({
+					privateKey: host.privateKey,
+					subject: hostId,
+					issuer: hostId,
+					typ: "host+jwt",
+					audience: API,
+					kid,
+					request,
+					additionalClaims: { agent_jwks_url: agentJwksUrl, ...claims },
+				}),
+			);
+
+		// A host with no JWKS URL of its own names none for its agents.
+		const created = await client.authedPost(
+			"/host/create",
+			{ name: "inline", public_key: host.publicKey },
+			(await t.signInWithTestUser()).headers.get("cookie") ?? "",
+		);
+		const { hostId: inlineHostId } = await json<{ hostId: string }>(created);
+		const inline = await register(inlineHostId, sameOrigin, undefined);
+		expect(inline.status).toBe(400);
+
+		// Another origin than the host's JWKS URL.
+		const elsewhere = await register(
+			jwksHostId,
+			"https://other.example.com/agents/a1/jwks.json",
+			hostKid,
+		);
+		expect(elsewhere.status).toBe(400);
+		expect(urls).not.toContain("https://other.example.com/agents/a1/jwks.json");
+
+		// A self-registering host names none either.
+		const iss = await computeThumbprint(agent.publicKey);
+		const selfRegistered = await client.jwtPost(
 			"/agent/register",
 			{ name: "x", mode: "autonomous" },
 			(request) =>
 				signTestJWT({
-					privateKey: host.privateKey,
+					privateKey: agent.privateKey,
 					subject: iss,
 					issuer: iss,
 					typ: "host+jwt",
 					audience: API,
 					request,
 					additionalClaims: {
-						host_public_key: host.publicKey,
-						host_jwks_url: "https://host.example.com/jwks.json",
-						agent_public_key: agentPublicKey,
+						host_public_key: agent.publicKey,
+						agent_jwks_url: sameOrigin,
 					},
 				}),
 		);
-		expect(res.ok).toBe(true);
-		// Fetched once, after the JWT was verified with the inline key, to check
-		// that the URL serves that key.
-		expect(urls).toEqual(["https://host.example.com/jwks.json"]);
-		const { host_id } = await json<{ host_id: string }>(res);
-		const row = await context.adapter.findOne<{ jwksUrl: string | null }>({
-			model: "agentHost",
-			where: [{ field: "id", value: host_id }],
-		});
-		expect(row?.jwksUrl).toBe("https://host.example.com/jwks.json");
+		expect(selfRegistered.status).toBe(400);
+
+		// The host's own origin: registered, and the agent authenticates at
+		// once, though both key sets come from one origin within a minute.
+		const ok = await register(jwksHostId, sameOrigin, hostKid);
+		const out = await json<{ agent_id: string }>(ok);
+		expect(ok.status, JSON.stringify(out)).toBe(200);
+		const status = await client.jwtGet(
+			`/agent/status?agent_id=${out.agent_id}`,
+			(request) =>
+				signTestJWT({
+					privateKey: agent.privateKey,
+					subject: out.agent_id,
+					audience: API,
+					kid: agentKid,
+					request,
+				}),
+		);
+		expect(status.status).toBe(200);
+		expect(urls).toEqual([hostJwks, sameOrigin]);
 	});
 
 	it("refuses a JWKS URL on a host that is not public", async () => {
@@ -215,6 +331,48 @@ describe("the JWKS cache", () => {
 		const pending = cache.getKeyByKid("https://host.example.com/jwks", "k");
 		await vi.advanceTimersByTimeAsync(10_000);
 		await expect(pending).resolves.toBeNull();
+	});
+
+	it("fetches at most four key sets a minute from one origin, whatever their paths", async () => {
+		const urls = stubFetch(() => Response.json({ keys: [] }));
+		const cache = createMemoryJwksCache();
+		for (let i = 0; i < 10; i++) {
+			await cache.getKeys(`https://host.example.com/jwks/${i}?v=${i}`);
+		}
+		expect(urls).toHaveLength(4);
+		// Another origin (here another port) has its own budget.
+		await cache.getKeys("https://host.example.com:8443/jwks");
+		expect(urls).toHaveLength(5);
+	});
+
+	it("fetches at most four key sets a minute from one origin across instances sharing storage", async () => {
+		const urls = stubFetch(() => Response.json({ keys: [] }));
+		const store = new Map<string, string>();
+		const storage = {
+			get: async (key: string) => store.get(key) ?? null,
+			set: async (key: string, value: string) => {
+				store.set(key, value);
+			},
+			delete: async (key: string) => {
+				store.delete(key);
+			},
+			getAndDelete: async (key: string) => {
+				const value = store.get(key) ?? null;
+				store.delete(key);
+				return value;
+			},
+			increment: async (key: string) => {
+				const next = Number(store.get(key) ?? 0) + 1;
+				store.set(key, String(next));
+				return next;
+			},
+		};
+		for (let i = 0; i < 10; i++) {
+			const cache = createJwksCacheProxy();
+			cache.useSecondaryStorage(storage);
+			await cache.getKeys(`https://host.example.com/jwks/${i}`);
+		}
+		expect(urls).toHaveLength(4);
 	});
 
 	it("refetches for an unknown key id at most once a minute", async () => {

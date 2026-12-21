@@ -178,10 +178,14 @@ describe("ML-DSA keys", () => {
 		);
 	});
 
-	/** An agent whose key the server reads from a JWKS that serves `servedKey`. */
+	/**
+	 * An agent whose key the server reads from a JWKS that serves `servedKey`,
+	 * on the origin of its host's own JWKS URL (where the host's key is served).
+	 */
 	async function registerJwksAgent(
 		client: ReturnType<typeof createTestClient>,
 		createHost: (publicKey: unknown) => Promise<Response>,
+		t: Awaited<ReturnType<typeof setup>>["t"],
 		servedKey: (keypair: {
 			publicKey: AgentJWK;
 			privateKey: AgentJWK;
@@ -197,14 +201,29 @@ describe("ML-DSA keys", () => {
 			agentKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
 		);
 		const jwksUrl = "https://agent.example.com/.well-known/jwks.json";
+		const hostJwksUrl = "https://agent.example.com/host/jwks.json";
+		const hostKid = await calculateJwkThumbprint(
+			hostKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
+		);
+		// The host's owner set its JWKS URL; the agent's is on the same origin.
+		await (
+			await t.auth.$context
+		).adapter.update({
+			model: "agentHost",
+			where: [{ field: "id", value: hostId }],
+			update: { jwksUrl: hostJwksUrl },
+		});
 		const fetchSpy = vi
 			.spyOn(globalThis, "fetch")
-			.mockImplementation(
-				async () =>
-					new Response(
-						JSON.stringify({ keys: [{ ...servedKey(agentKeypair), kid }] }),
-						{ status: 200 },
-					),
+			.mockImplementation(async (input) =>
+				(input instanceof Request ? input.url : String(input)) === hostJwksUrl
+					? Response.json({
+							keys: [{ ...hostKeypair.publicKey, kid: hostKid }],
+						})
+					: new Response(
+							JSON.stringify({ keys: [{ ...servedKey(agentKeypair), kid }] }),
+							{ status: 200 },
+						),
 			);
 
 		const regRes = await client.jwtPost(
@@ -217,11 +236,9 @@ describe("ML-DSA keys", () => {
 					issuer: hostId,
 					typ: "host+jwt",
 					audience: API,
+					kid: hostKid,
 					request,
-					additionalClaims: {
-						host_public_key: hostKeypair.publicKey,
-						agent_jwks_url: jwksUrl,
-					},
+					additionalClaims: { agent_jwks_url: jwksUrl },
 				}),
 		);
 		expect(regRes.ok).toBe(true);
@@ -240,12 +257,13 @@ describe("ML-DSA keys", () => {
 	}
 
 	it("are read from a JWKS URL", async () => {
-		const { client, createHost } = await setup({
+		const { t, client, createHost } = await setup({
 			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
 		});
 		const { sign, jwksUrl, fetchSpy } = await registerJwksAgent(
 			client,
 			createHost,
+			t,
 			(keypair) => keypair.publicKey,
 		);
 
@@ -261,12 +279,13 @@ describe("ML-DSA keys", () => {
 	});
 
 	it("are refused from a JWKS that serves the private seed, and introspect as inactive", async () => {
-		const { client, createHost } = await setup({
+		const { t, client, createHost } = await setup({
 			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
 		});
 		const { sign, fetchSpy } = await registerJwksAgent(
 			client,
 			createHost,
+			t,
 			(keypair) => keypair.privateKey,
 		);
 
@@ -301,10 +320,11 @@ describe("ML-DSA keys", () => {
 	});
 
 	it("introspect as inactive from an agent's JWKS on a deployment that keeps the default algorithms", async () => {
-		const { client, createHost } = await setup();
+		const { t, client, createHost } = await setup();
 		const { sign } = await registerJwksAgent(
 			client,
 			createHost,
+			t,
 			(keypair) => keypair.publicKey,
 		);
 		const introspected = await client.api("/agent/introspect", {

@@ -146,7 +146,8 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 
 	it("register: an unknown host's JWKS key is never fetched before its JWT is verified", async () => {
 		// A host the server does not know must carry its key in the JWT; a JWKS
-		// URL alone is refused without a fetch, listed algorithm or not.
+		// URL on registration is refused (400) without a fetch, listed
+		// algorithm or not.
 		for (const allowed of [NOT_LISTED, LISTED]) {
 			const { client, hostJWT } = await setup([...allowed]);
 			const host = await generateTestKeypair("P-256");
@@ -160,7 +161,7 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 					agent_public_key: (await generateTestKeypair()).publicKey,
 				}),
 			);
-			expect(res.status).toBe(401);
+			expect(res.status).toBe(400);
 			expect(globalThis.fetch).not.toHaveBeenCalled();
 			vi.restoreAllMocks();
 		}
@@ -214,18 +215,15 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 			[NOT_LISTED, false],
 			[LISTED, true],
 		] as const) {
-			const { client, cookie, hostJWT } = await setup([...allowed]);
+			const { client, jwksHost, hostJWT } = await setup([...allowed]);
+			// The agent's JWKS URL is on the origin of its host's own.
 			const host = await generateTestKeypair();
-			const created = await client.authedPost(
-				"/host/create",
-				{ name: "Host", public_key: host.publicKey, default_capabilities: [] },
-				cookie,
-			);
-			const { hostId } = await json<{ hostId: string }>(created);
+			const hostUrl = "https://agent.example.com/host/jwks.json";
+			const hostId = await jwksHost(hostUrl);
 
 			const agent = await generateTestKeypair("P-256");
 			const url = "https://agent.example.com/jwks.json";
-			serveJwks({ [url]: [agent] });
+			serveJwks({ [hostUrl]: [host], [url]: [agent] });
 			const regRes = await client.jwtPost(
 				"/agent/register",
 				{ name: "JWKS agent" },

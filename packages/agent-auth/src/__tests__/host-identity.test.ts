@@ -8,6 +8,7 @@ import {
 	computeThumbprint,
 	createTestClient,
 	generateTestKeypair,
+	insertJwksHost,
 	json,
 	signTestJWT,
 } from "./helpers";
@@ -203,7 +204,7 @@ describe("host identity", () => {
 	});
 
 	it("is not taken from a kid that names a key in another host's JWKS", async () => {
-		const { client, agentsNamed } = await setup();
+		const { client, user, context, agentsNamed } = await setup();
 		const victim = await generateTestKeypair();
 		const victimJwks = "https://victim.example.com/jwks.json";
 		vi.spyOn(globalThis, "fetch").mockImplementation(
@@ -215,22 +216,20 @@ describe("host identity", () => {
 					{ status: 200 },
 				),
 		);
-		const victimThumbprint = await computeThumbprint(victim.publicKey);
+		// The victim's owner gave its host a JWKS URL; it serves "victim-key".
+		const victimHostId = await insertJwksHost(context.adapter, {
+			userId: user.id,
+			jwksUrl: victimJwks,
+		});
 		const victimRes = await register(
 			client,
-			hostJWT({
-				signer: victim,
-				iss: victimThumbprint,
-				kid: "victim-key",
-				hostPublicKey: { ...victim.publicKey, kid: "victim-key" },
-				claims: { host_jwks_url: victimJwks },
-			}),
+			hostJWT({ signer: victim, iss: victimHostId, kid: "victim-key" }),
 			"victim-agent",
-			"autonomous",
+			"delegated",
 		);
 		expect(victimRes.ok).toBe(true);
-		const { host_id: victimHostId } = await json<{ host_id: string }>(
-			victimRes,
+		expect((await json<{ host_id: string }>(victimRes)).host_id).toBe(
+			victimHostId,
 		);
 
 		const attacker = await generateTestKeypair();

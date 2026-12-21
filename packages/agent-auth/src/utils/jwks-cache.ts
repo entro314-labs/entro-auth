@@ -6,6 +6,13 @@ import type { AgentJWK } from "../types";
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 /** A key id the cached set lacks triggers a refetch at most this often. */
 const MIN_REFETCH_MS = 60_000;
+/**
+ * At most this many key sets are fetched from one origin (scheme, host and
+ * port) a minute, whatever their paths: enough for a host's key set and its
+ * agents' on the same origin, and a bound on what one origin can make the
+ * server fetch by varying its URLs.
+ */
+const MAX_FETCHES_PER_ORIGIN = 4;
 const MAX_URL_LENGTH = 2048;
 /** One deadline over the whole exchange: redirects, headers and body. */
 const FETCH_TIMEOUT_MS = 5000;
@@ -167,6 +174,19 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 	// When each URL was last fetched, whatever came of it: a failed fetch
 	// counts against the once-a-minute limit too.
 	const attempts = new Map<string, number>();
+	// Fetches per origin in the current minute.
+	const originFetches = new Map<string, { since: number; count: number }>();
+
+	function originAllows(jwksUrl: string, now: number): boolean {
+		const origin = new URL(jwksUrl).origin;
+		const window = originFetches.get(origin);
+		if (!window || now - window.since >= MIN_REFETCH_MS) {
+			originFetches.set(origin, { since: now, count: 1 });
+			return true;
+		}
+		window.count++;
+		return window.count <= MAX_FETCHES_PER_ORIGIN;
+	}
 
 	/** Cached keys, or a fetch when they are stale (or `refresh`) and allowed. */
 	async function load(jwksUrl: string, refresh: boolean) {
@@ -174,7 +194,10 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 		const now = Date.now();
 		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
 		const last = attempts.get(jwksUrl);
-		if (last !== undefined && now - last < MIN_REFETCH_MS) {
+		if (
+			(last !== undefined && now - last < MIN_REFETCH_MS) ||
+			!originAllows(jwksUrl, now)
+		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
 		attempts.set(jwksUrl, now);
@@ -200,12 +223,14 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 		clear() {
 			cache.clear();
 			attempts.clear();
+			originFetches.clear();
 		},
 	};
 }
 
 const JWKS_PREFIX = "agent-auth:jwks:";
 const JWKS_ATTEMPT_PREFIX = "agent-auth:jwks-attempt:";
+const JWKS_ORIGIN_PREFIX = "agent-auth:jwks-origin:";
 
 /**
  * A key set read back from secondary storage: `{ keys, fetchedAt }`, or a
@@ -245,8 +270,15 @@ function createSecondaryStorageJwksCache(
 		const entry = readCachedKeySet(await storage.get(cacheKey));
 		const now = Date.now();
 		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
-		// One fetch a minute per URL across instances, whatever its outcome.
-		if ((await storage.increment(attemptKey, MIN_REFETCH_MS / 1000)) > 1) {
+		// One fetch a minute per URL, and a few per origin, across instances,
+		// whatever their outcome.
+		if (
+			(await storage.increment(attemptKey, MIN_REFETCH_MS / 1000)) > 1 ||
+			(await storage.increment(
+				`${JWKS_ORIGIN_PREFIX}${new URL(jwksUrl).origin}`,
+				MIN_REFETCH_MS / 1000,
+			)) > MAX_FETCHES_PER_ORIGIN
+		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
 		const keys = await fetchKeys(jwksUrl);

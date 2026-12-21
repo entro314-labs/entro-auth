@@ -41,7 +41,6 @@ import {
 	validateRequiredConstraints,
 	verifyAudience,
 } from "./_helpers";
-import { assertJwksServesKey } from "./_host-key-proof";
 import { checkRequestBinding } from "./_request-binding";
 
 const registerBodySchema = z.object({
@@ -174,14 +173,16 @@ export function register(
 				agentJwksUrl = decoded.agent_jwks_url;
 			}
 
-			const hostJwksUrl =
-				decoded.host_jwks_url && typeof decoded.host_jwks_url === "string"
-					? decoded.host_jwks_url
-					: null;
-			if (
-				(hostJwksUrl && !isFetchableJwksUrl(hostJwksUrl)) ||
-				(agentJwksUrl && !isFetchableJwksUrl(agentJwksUrl))
-			) {
+			// A host's JWKS URL is set by its owner (/host/create, /host/update),
+			// with a proof that it serves the host's key; never on registration.
+			if (decoded.host_jwks_url !== undefined) {
+				throw agentError(
+					"BAD_REQUEST",
+					ERR.INVALID_REQUEST,
+					"host_jwks_url is not accepted on /agent/register: a host's JWKS URL is set by its owner with /host/create or /host/update.",
+				);
+			}
+			if (agentJwksUrl && !isFetchableJwksUrl(agentJwksUrl)) {
 				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
 			}
 			const hostInlinePubKey =
@@ -199,6 +200,23 @@ export function register(
 				hostRecord = await findHostByIdOrKid(
 					ctx.context.adapter,
 					hostIdFromJwt,
+				);
+			}
+
+			// An agent's JWKS URL must be on the origin of its host's own JWKS
+			// URL, which the host's owner set with a proof of control: a host
+			// without one, or one that registers itself, names none.
+			if (
+				agentJwksUrl &&
+				!(
+					hostRecord?.jwksUrl &&
+					new URL(agentJwksUrl).origin === new URL(hostRecord.jwksUrl).origin
+				)
+			) {
+				throw agentError(
+					"BAD_REQUEST",
+					ERR.INVALID_REQUEST,
+					"agent_jwks_url must be on the origin (scheme, host and port) of the host's own JWKS URL; a host without one cannot name a JWKS URL for its agents.",
 				);
 			}
 
@@ -381,14 +399,9 @@ export function register(
 				if (payload.iss !== hostThumbprint) {
 					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 				}
-				// Bound to this request (htu, htm, ath, htq), before anything is
-				// fetched or its jti is spent.
+				// Bound to this request (htu, htm, ath, htq) before its jti is
+				// spent.
 				await checkRequestBinding(ctx, payload);
-				// A JWKS URL is kept for the new host only if it serves the key
-				// that just verified the JWT: proof the host controls it.
-				if (hostJwksUrl) {
-					await assertJwksServesKey(cache, hostJwksUrl, resolvedHostPubKey);
-				}
 
 				// §4.2: aud is required on all host JWTs
 				if (!payload.aud || !verifyAudience(payload.aud, ctx.context.baseURL)) {
@@ -491,7 +504,7 @@ export function register(
 								userId: null,
 								publicKey: JSON.stringify(resolvedHostPubKey),
 								kid: hostThumbprint,
-								jwksUrl: hostJwksUrl,
+								jwksUrl: null,
 								enrollmentTokenHash: null,
 								enrollmentTokenExpiresAt: null,
 								defaultCapabilities: dynCaps,
