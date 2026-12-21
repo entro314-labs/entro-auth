@@ -23,7 +23,10 @@ import { memoryAdapter } from "entro-auth/adapters/memory";
 import { APIError } from "entro-auth/api";
 import { createAuthClient } from "entro-auth/client";
 import { parseSetCookieHeader, setCookieToHeader } from "entro-auth/cookies";
-import { bearer, twoFactor } from "entro-auth/plugins";
+import type { AccountEvent, AccountEventType } from "entro-auth/plugins";
+import { accountEvents, admin, bearer, twoFactor } from "entro-auth/plugins";
+import type { AuditLogRow } from "entro-auth/plugins/audit-log";
+import { auditLog } from "entro-auth/plugins/audit-log";
 import { getHttpTestInstance, getTestInstance } from "entro-auth/test";
 import type {
 	Application as ExpressApp,
@@ -10559,5 +10562,155 @@ describe("SAML AuthnRequest vetoed by a verification hook", () => {
 
 		expect(res.status).toBe(500);
 		expect((await res.json()).code).toBe("FAILED_TO_CREATE_VERIFICATION");
+	});
+});
+
+/**
+ * An account that exists before its owner first signs in through SAML,
+ * banned until yesterday. The ACS links it, takes the profile, and lifts the
+ * lapsed ban as it opens the session, in one transaction. (The mock IdP
+ * asserts no email-verified attribute, so a verified address is covered by
+ * the OIDC test.)
+ */
+describe("SAML ACS: account events and audit log", () => {
+	it("reports the lifted ban for that user, and records it", async () => {
+		const RECEIVER = "https://api.receiver.test/saml-account-events";
+		const events: AccountEvent<AccountEventType>[] = [];
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal(
+			"fetch",
+			async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+				const url = input instanceof Request ? input.url : String(input);
+				if (url !== RECEIVER) return realFetch(input, init);
+				events.push(
+					JSON.parse(String(init?.body)) as AccountEvent<AccountEventType>,
+				);
+				return new Response(null, { status: 200 });
+			},
+		);
+		try {
+			const { auth, signInWithTestUser } = await getTestInstance({
+				trustedProviders: ["saml-events"],
+				account: {
+					accountLinking: {
+						requireLocalEmailVerified: false,
+						updateUserInfoOnLink: true,
+					},
+				},
+				plugins: [
+					admin(),
+					sso({
+						saml: { enableInResponseToValidation: false },
+						domainVerification: { enabled: true },
+					}),
+					accountEvents({
+						url: RECEIVER,
+						secret: `whsec_${btoa("saml-account-events-key")}`,
+						events: ["user.unbanned", "user.updated"],
+					}),
+					auditLog(),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			await auth.api.registerSSOProvider({
+				body: {
+					providerId: "saml-events",
+					issuer: "https://sp.example.com/saml/events",
+					// The mock IdP's address is at email.com.
+					domain: "email.com",
+					samlConfig: {
+						entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+						cert: extractSigningCertificateFromMetadata(idpMetadata),
+						idpMetadata: {
+							entityID: "http://localhost:8081/api/sso/saml2/idp/metadata",
+						},
+						spMetadata: { metadata: spMetadata },
+						identifierFormat:
+							"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+					},
+				},
+				headers,
+			});
+			const context = await auth.$context;
+			// Its domain proven, so the provider's word on the address counts.
+			await context.adapter.update({
+				model: "ssoProvider",
+				where: [{ field: "providerId", value: "saml-events" }],
+				update: { domainVerified: true },
+			});
+			const existing = await context.adapter.create<{ id: string }>({
+				model: "user",
+				data: {
+					email: "test@email.com",
+					emailVerified: false,
+					name: "Local Name",
+					banned: true,
+					banReason: "Left the company",
+					banExpires: new Date(Date.now() - 86_400_000),
+					createdAt: new Date(),
+					updatedAt: new Date(),
+				},
+			});
+			events.length = 0;
+
+			const signIn = await auth.api.signInSSO({
+				body: { providerId: "saml-events", callbackURL: "/dashboard" },
+				returnHeaders: true,
+			});
+			let samlResponse: { samlResponse: string } | undefined;
+			await entroFetch(signIn.response.url, {
+				onSuccess: async (fetched) => {
+					samlResponse = (await fetched.data) as { samlResponse: string };
+				},
+			});
+			const acs = (await auth.api.acsEndpoint({
+				method: "POST",
+				body: {
+					SAMLResponse: samlResponse!.samlResponse,
+					RelayState:
+						new URL(signIn.response.url).searchParams.get("RelayState") ?? "",
+				},
+				headers: { Cookie: signIn.headers.get("set-cookie") ?? "" },
+				params: { providerId: "saml-events" },
+				asResponse: true,
+			})) as unknown as Response;
+
+			expect(acs.headers.get("location")).not.toContain("error=");
+			const stored = await context.adapter.findOne<{ banned: boolean }>({
+				model: "user",
+				where: [{ field: "id", value: existing.id }],
+			});
+			expect(stored?.banned).toBe(false);
+			const reported = events.map((event) => ({
+				type: event.type,
+				user: "user" in event.data ? event.data.user.id : null,
+				metadata: "metadata" in event.data ? event.data.metadata : null,
+			}));
+			expect(reported).toEqual(
+				expect.arrayContaining([
+					{ type: "user.unbanned", user: existing.id, metadata: {} },
+					{
+						type: "user.updated",
+						user: existing.id,
+						metadata: { fields: "banExpires,banReason,banned" },
+					},
+				]),
+			);
+			expect(reported.every((event) => event.user === existing.id)).toBe(true);
+			const rows = await context.adapter.findMany<AuditLogRow>({
+				model: "auditLog",
+				where: [{ field: "userId", value: existing.id }],
+				limit: 100,
+			});
+			expect(rows.map((row) => row.type)).toEqual(
+				expect.arrayContaining([
+					"user.unbanned",
+					"user.updated",
+					"session.created",
+				]),
+			);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
