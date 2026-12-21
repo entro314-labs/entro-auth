@@ -524,6 +524,12 @@ export interface NewListingCaps {
 	perDomain: number;
 	/** Listings first listed in the 24 hours up to `now`. */
 	perDay: number;
+	/**
+	 * The network's daily count (a `rate_limits` row, this submission's
+	 * reservation included) may be at most `cap` once `from` listings were
+	 * made in the 24 hours up to `now`.
+	 */
+	perNetwork: { key: string; windowStart: number; cap: number; from: number };
 }
 
 /**
@@ -533,7 +539,8 @@ export interface NewListingCaps {
  * `caps` is given and the listing would not fit under them.
  *
  * The caps are a condition of the insert itself (`INSERT … SELECT … WHERE
- * (count) < cap`), so concurrent submissions cannot together pass a cap:
+ * (count) < cap`, and for the network, `(listed today) < from OR (network
+ * count) <= cap`), so concurrent submissions cannot together pass a cap:
  * SQLite and D1 run one statement at a time. The listing, its events and
  * its key set are saved in one batch (one transaction), and the events and
  * key set only when the listing was.
@@ -576,6 +583,10 @@ export async function saveVerified(
 					WHERE domain = ?3 AND host != ?1 AND state != 'removed') < ?22
 				AND (SELECT count(*) FROM listings
 					WHERE listed_at > ?20 - 86400000 AND host != ?1) < ?23
+				AND ((SELECT count(*) FROM listings
+						WHERE listed_at > ?20 - 86400000 AND host != ?1) < ?24
+					OR coalesce((SELECT count FROM rate_limits
+						WHERE key = ?25 AND window_start = ?26), 0) <= ?27)
 			ON CONFLICT (host) DO UPDATE SET
 				origin = excluded.origin,
 				domain = excluded.domain,
@@ -644,6 +655,10 @@ export async function saveVerified(
 			times.nextCheckAt,
 			caps?.perDomain ?? unlimited,
 			caps?.perDay ?? unlimited,
+			caps?.perNetwork.from ?? unlimited,
+			caps?.perNetwork.key ?? null,
+			caps?.perNetwork.windowStart ?? null,
+			caps?.perNetwork.cap ?? unlimited,
 		);
 	const [saved] = await db.batch([
 		upsert,

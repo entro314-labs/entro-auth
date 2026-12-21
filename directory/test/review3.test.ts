@@ -113,6 +113,21 @@ describe("1: no cap holds less under concurrent submissions", () => {
 		expect(listedCount).toBe(50);
 	});
 
+	it("holds one network to 250 when its own submissions carry the day's total past the threshold", async () => {
+		const env = setup({}, SLOW);
+		const listedCount = await concurrently(
+			env,
+			Array.from({ length: 300 }, (_, i) => ({
+				origin: `https://w${i}-example.com`,
+				address: freshAddress(),
+				network: "AS8075",
+			})),
+		);
+		// Listed one at a time, the network would stop at 250: from there the
+		// day is under pressure and it already has more than 50.
+		expect(listedCount).toBe(250);
+	});
+
 	it("lists at most 5 on one registrable domain", async () => {
 		const env = setup({}, SLOW);
 		const listedCount = await concurrently(
@@ -284,6 +299,27 @@ describe("2: a removed listing keeps guarding its host", () => {
 			(await env.submit({ url: origin }, freshAddress(), freshNetwork()))
 				.status,
 		).toBe(201);
+	});
+
+	it("guards a removed row that has no removal time as if just removed", async () => {
+		const env = setup();
+		await listed(env, origin);
+		env.serve(origin, entroDocument(origin), {
+			headers: { "x-robots-tag": "noindex" },
+		});
+		env.advance(11 * MINUTE);
+		await env.submit({ url: origin }, freshAddress(), freshNetwork());
+		env.db.sqlite
+			.prepare(
+				"UPDATE listings SET removed_at = NULL WHERE host = 'victim.example.com'",
+			)
+			.run();
+		env.advance(365 * DAY);
+		env.serve(origin, entroDocument(origin, { issuer: `${origin}/other` }));
+		const refused = await errorOf(
+			await env.submit({ url: origin }, freshAddress(), freshNetwork()),
+		);
+		expect(refused).toMatchObject({ status: 422, error: "issuer_changed" });
 	});
 
 	it("keeps a live listing's issuer, tells the owner what happens next, and names no way round", async () => {

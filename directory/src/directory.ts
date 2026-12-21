@@ -560,16 +560,20 @@ export function createDirectory(options: DirectoryOptions) {
 	 * IPv4 /16 or IPv6 /32 when there is none). Each is taken with
 	 * {@link reserve}, so concurrent submissions cannot together pass a cap;
 	 * the network's count is kept always but capped only once the day's
-	 * total is under pressure. The per-domain and daily totals are checked
-	 * here for an early answer and again, atomically, when the listing is
-	 * inserted. Returns the refusal, or what was taken.
+	 * total is under pressure. The per-domain and daily totals, and the
+	 * network's cap under pressure, are checked here for an early answer and
+	 * again, atomically, when the listing is inserted (so submissions that
+	 * started before the day's total reached the threshold are held to it
+	 * too). Returns the refusal, or what was taken and the network's key.
 	 */
 	async function reserveNewListing(
 		host: string,
 		client: string,
 		network: string | null,
 		now: number,
-	): Promise<{ refusal: Response } | { reserved: Reservation }> {
+	): Promise<
+		{ refusal: Response } | { reserved: Reservation; networkKey: string }
+	> {
 		const domain = registrableDomain(host);
 		if (domain === null) throw new Error(`${host} has no registrable domain.`);
 		if (
@@ -583,6 +587,7 @@ export function createDirectory(options: DirectoryOptions) {
 		}
 		const underPressure = listedToday >= NETWORK_CAP_FROM_DAILY_TOTAL;
 		const dayStart = windowStart(now, DAY);
+		const networkKey = `new:network:${network ?? addressNetwork(client)}`;
 		const buckets = [
 			{
 				key: `new:client:${client}`,
@@ -595,7 +600,7 @@ export function createDirectory(options: DirectoryOptions) {
 				what: "one address block (an IPv4 /24 or IPv6 /48)",
 			},
 			{
-				key: `new:network:${network ?? addressNetwork(client)}`,
+				key: networkKey,
 				cap: underPressure ? NEW_LISTINGS_PER_NETWORK : Number.MAX_SAFE_INTEGER,
 				what: "one network while many new listings are coming in",
 			},
@@ -613,7 +618,14 @@ export function createDirectory(options: DirectoryOptions) {
 			}
 			reserved.push({ key: bucket.key, windowStart: dayStart });
 		}
-		return { reserved };
+		return { reserved, networkKey };
+	}
+
+	function networkLimited(now: number): Response {
+		return rateLimited(
+			`At most ${NEW_LISTINGS_PER_NETWORK} new listings a day from one network while many new listings are coming in; refreshing existing listings is not limited by this.`,
+			(windowStart(now, DAY) + DAY - now) / 1000,
+		);
 	}
 
 	function domainLimit(domain: string): Response {
@@ -753,10 +765,12 @@ export function createDirectory(options: DirectoryOptions) {
 		// A removed listing comes back under the rules for a new one.
 		const existing = stored?.state === "removed" ? null : stored;
 		let reserved: Reservation = [];
+		let networkKey = "";
 		if (!existing) {
 			const reservation = await reserveNewListing(host, client, network, now);
 			if ("refusal" in reservation) return reservation.refusal;
 			reserved = reservation.reserved;
+			networkKey = reservation.networkKey;
 		}
 
 		// What was reserved is given back, once, unless a listing was made:
@@ -837,15 +851,27 @@ export function createDirectory(options: DirectoryOptions) {
 							: {
 									perDomain: MAX_LISTINGS_PER_DOMAIN,
 									perDay: NEW_LISTINGS_PER_DAY,
+									perNetwork: {
+										key: networkKey,
+										windowStart: windowStart(now, DAY),
+										cap: NEW_LISTINGS_PER_NETWORK,
+										from: NETWORK_CAP_FROM_DAILY_TOTAL,
+									},
 								},
 					);
 					kept = saved;
 					if (!saved) {
 						const domain = registrableDomain(host) ?? host;
-						return (await countDomainListings(db, domain, host)) >=
+						if (
+							(await countDomainListings(db, domain, host)) >=
 							MAX_LISTINGS_PER_DOMAIN
-							? domainLimit(domain)
-							: notAccepting(await countListedSince(db, finished - DAY));
+						) {
+							return domainLimit(domain);
+						}
+						const listedToday = await countListedSince(db, finished - DAY);
+						return listedToday >= NEW_LISTINGS_PER_DAY
+							? notAccepting(listedToday)
+							: networkLimited(finished);
 					}
 					const listing = await getListing(db, host);
 					if (!listing)
