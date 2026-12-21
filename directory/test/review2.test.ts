@@ -696,3 +696,19 @@ describe("9: tests that had proved nothing", () => {
 		]);
 	});
 });
+
+describe("search words the index tokenizer may not know", () => {
+	it.each([
+		["Adlam", "\u{1E900}\u{1E901}\u{1E902}"],
+		["Yezidi", "\u{10E80}\u{10E81}"],
+		["Kawi", "\u{11F04}\u{11F05}"],
+		["a known word with an unknown one", "github \u{1E900}\u{1E901}"],
+	])("answers a search in %s without an error", async (_, intent) => {
+		const env = setup();
+		await listed(env, "https://github.com", { provider_name: "GitHub" });
+		const response = await env.get(
+			`/api/search?intent=${encodeURIComponent(intent)}`,
+		);
+		expect(response.status).toBe(200);
+	});
+});
