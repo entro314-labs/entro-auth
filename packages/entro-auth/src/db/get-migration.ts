@@ -45,6 +45,11 @@ import type {
 } from "kysely";
 import { sql } from "kysely";
 import { buildSchema } from "./get-schema";
+import type { DeleteRule } from "./mssql-delete-rules";
+import {
+	getMssqlForeignKeys,
+	resolveMssqlDeleteRules,
+} from "./mssql-delete-rules";
 
 const postgresMap = {
 	string: ["character varying", "varchar", "text", "uuid"],
@@ -1054,6 +1059,42 @@ export async function getMigrations(
 		);
 	}
 
+	// SQL Server refuses a second cascading path to a table; see
+	// resolveMssqlDeleteRules for the keys that get `NO ACTION` instead.
+	const mssqlDeleteRules = new Map<string, DeleteRule>();
+	if (target.type === "mssql") {
+		const planned = [...toBeAdded, ...toBeCreated].flatMap(
+			({ table, fields }) =>
+				Object.entries(fields).flatMap(([fieldName, field]) => {
+					if (!field.references) return [];
+					const path = getReferencePath(field);
+					return [
+						{
+							column: createDatabaseColumnKey(table, fieldName),
+							child: table,
+							parent: path.slice(0, path.lastIndexOf(".")),
+							onDelete: field.references.onDelete || "cascade",
+						},
+					];
+				}),
+		);
+		const rules = resolveMssqlDeleteRules(
+			await getMssqlForeignKeys(db, target.schema),
+			planned,
+		);
+		planned.forEach(({ column }, index) => {
+			mssqlDeleteRules.set(column, rules[index]!);
+		});
+	}
+	const getDeleteRule = (
+		table: string,
+		fieldName: string,
+		field: DBFieldAttribute,
+	) =>
+		mssqlDeleteRules.get(createDatabaseColumnKey(table, fieldName)) ??
+		field.references?.onDelete ??
+		"cascade";
+
 	// Indexes are collected separately and appended last to ensure all
 	// referenced columns/tables exist before any CREATE INDEX executes.
 	const deferredIndexes: CreateIndexBuilder[] = [];
@@ -1138,7 +1179,7 @@ export async function getMigrations(
 					if (field.references) {
 						col = col
 							.references(getReferencePath(field))
-							.onDelete(field.references.onDelete || "cascade");
+							.onDelete(getDeleteRule(table.table, fieldName, field));
 					}
 					if (timestampDefault) {
 						if (dbType === "mysql") {
@@ -1204,7 +1245,7 @@ export async function getMigrations(
 					if (field.references) {
 						col = col
 							.references(getReferencePath(field))
-							.onDelete(field.references.onDelete || "cascade");
+							.onDelete(getDeleteRule(table.table, fieldName, field));
 					}
 
 					if (field.unique) {

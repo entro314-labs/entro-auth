@@ -168,6 +168,18 @@ Leave the `varchar(36)` id columns as they are. Converting a `varchar(8000)` col
 
 A UTF-8 collation such as `Latin1_General_100_CI_AS_SC_UTF8` (SQL Server 2019 and later) also lets `varchar` hold Unicode, but only for columns created or altered under it: changing the database collation leaves existing columns on their old collation, so it needs the same `ALTER COLUMN` work. Under UTF-8, `varchar(255)` holds 255 bytes, so 128 Greek letters or 64 emoji no longer fit.
 
+## Deleting related rows
+
+Plugin tables declare what happens to their rows when a referenced row is deleted, usually `ON DELETE CASCADE` or `ON DELETE SET NULL`. PostgreSQL, MySQL and SQLite enforce every declared rule. SQL Server refuses a foreign key whose rule would let one delete reach a table along two paths, or come back to the table it started from (error 1785, "may cause cycles or multiple cascade paths"). The OAuth provider, CIBA, agent auth and SCIM tables have such paths: an access token references its client, its refresh token, its session and its user, all of which lead back to `user`.
+
+On SQL Server, `migrate` therefore keeps the declared rule on the first path to each table and creates the other foreign keys with `ON DELETE NO ACTION`. It walks the foreign keys in the order it creates them, starting from the ones the database already holds, so adding a plugin to an existing database is judged against the keys that are really there. The keys still guarantee that no row references a missing one.
+
+The Kysely adapter does the rest. On SQL Server, before it deletes rows, it deletes or clears every row that a `cascade` or `set null` rule covers, children first, in one transaction. Deleting a user, an OAuth client, an agent host or a session therefore leaves the same rows behind as on PostgreSQL: the user's tokens, consents and agents are gone, and tokens issued in a deleted session stay, with their session cleared. This covers deletes made through Entro Auth. A row deleted with your own SQL only cascades where the database still holds the rule, so use the API or delete the related rows first.
+
+Two limits remain. A `cascade` key from a table to itself, such as a parent pointer, is a cycle: SQL Server keeps it as `NO ACTION`, the adapter does not follow it, and deleting a row that still has children fails with a foreign key error instead of deleting the subtree as PostgreSQL does (a `set null` parent pointer is cleared). And the adapter only knows the tables of the plugins in your configuration: if you remove a plugin and keep its tables, their `NO ACTION` keys make deleting a referenced user or session fail while rows reference it, so drop those tables or their foreign keys.
+
+`migrate` does not change foreign keys that already exist.
+
 ## Joins
 
 Database joins are useful when Entro Auth needs to fetch related data from multiple tables in a single query.

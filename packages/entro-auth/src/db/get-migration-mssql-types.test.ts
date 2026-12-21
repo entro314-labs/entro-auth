@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	ColumnMetadata,
@@ -5,7 +6,14 @@ import type {
 	Dialect,
 	TableMetadata,
 } from "kysely";
-import { MssqlAdapter, MssqlQueryCompiler } from "kysely";
+import {
+	MssqlAdapter,
+	MssqlQueryCompiler,
+	MysqlAdapter,
+	MysqlQueryCompiler,
+	PostgresAdapter,
+	PostgresQueryCompiler,
+} from "kysely";
 import { describe, expect, it } from "vitest";
 import { organization } from "../plugins/organization";
 import { getMigrations } from "./get-migration";
@@ -18,11 +26,21 @@ interface ExistingColumn {
 	isNullable?: boolean;
 }
 
+interface ExistingForeignKey {
+	childTable: string;
+	parentTable: string;
+	/** `sys.foreign_keys.delete_referential_action_desc`. */
+	deleteAction: "NO_ACTION" | "CASCADE" | "SET_NULL" | "SET_DEFAULT";
+}
+
 /**
  * A SQL Server that answers the generator's introspection queries from
- * `tables` and records every statement it is sent.
+ * `tables` and `foreignKeys` and records every statement it is sent.
  */
-function createMssqlDialect(tables: Record<string, ExistingColumn[]> = {}) {
+function createMssqlDialect(
+	tables: Record<string, ExistingColumn[]> = {},
+	foreignKeys: ExistingForeignKey[] = [],
+) {
 	const executed: string[] = [];
 	const metadata: TableMetadata[] = Object.entries(tables).map(
 		([name, columns]) => ({
@@ -54,6 +72,9 @@ function createMssqlDialect(tables: Record<string, ExistingColumn[]> = {}) {
 			}
 			if (compiledQuery.sql.includes("columns.max_length")) {
 				return { rows: columnBounds as R[] };
+			}
+			if (compiledQuery.sql.includes("sys.foreign_keys")) {
+				return { rows: foreignKeys as R[] };
 			}
 			return { rows: [] };
 		},
@@ -326,5 +347,314 @@ describe("get-migration: SQL Server foreign keys to non-id columns", () => {
 		expect(columnDefinition(migration, "orgNote", "orgSlug")).toBe(
 			"nvarchar(255)",
 		);
+	});
+});
+
+/**
+ * Tables shaped like the OAuth provider's: a client owned by a user, refresh
+ * and access tokens that reference the client, the user and (set null) the
+ * session, and consents. Each token table is reachable from `user` along
+ * several paths.
+ */
+const oauthShaped = {
+	id: "oauth-shaped",
+	schema: {
+		client: {
+			fields: {
+				clientId: { type: "string", required: true, unique: true },
+				userId: {
+					type: "string",
+					required: false,
+					references: { model: "user", field: "id", onDelete: "cascade" },
+				},
+			},
+		},
+		refreshToken: {
+			fields: {
+				clientId: {
+					type: "string",
+					required: true,
+					references: {
+						model: "client",
+						field: "clientId",
+						onDelete: "cascade",
+					},
+				},
+				sessionId: {
+					type: "string",
+					required: false,
+					references: { model: "session", field: "id", onDelete: "set null" },
+				},
+				userId: {
+					type: "string",
+					required: true,
+					references: { model: "user", field: "id", onDelete: "cascade" },
+				},
+			},
+		},
+		accessToken: {
+			fields: {
+				clientId: {
+					type: "string",
+					required: true,
+					references: {
+						model: "client",
+						field: "clientId",
+						onDelete: "cascade",
+					},
+				},
+				sessionId: {
+					type: "string",
+					required: false,
+					references: { model: "session", field: "id", onDelete: "set null" },
+				},
+				userId: {
+					type: "string",
+					required: false,
+					references: { model: "user", field: "id", onDelete: "cascade" },
+				},
+				refreshId: {
+					type: "string",
+					required: false,
+					references: {
+						model: "refreshToken",
+						field: "id",
+						onDelete: "cascade",
+					},
+				},
+			},
+		},
+		consent: {
+			fields: {
+				clientId: {
+					type: "string",
+					required: true,
+					references: {
+						model: "client",
+						field: "clientId",
+						onDelete: "cascade",
+					},
+				},
+				userId: {
+					type: "string",
+					required: false,
+					references: { model: "user", field: "id", onDelete: "cascade" },
+				},
+			},
+		},
+	},
+} satisfies NonNullable<EntroAuthOptions["plugins"]>[number];
+
+/** The delete rule each foreign key of `table` is created with. */
+function deleteRules(migration: string, table: string) {
+	const statement = migration
+		.split(";")
+		.find((part) => part.includes(`create table "${table}"`));
+	return Object.fromEntries(
+		[
+			...(statement ?? "").matchAll(
+				/"([^"]+)" [^,]*? references "[^"]+" \("[^"]+"\) on delete ([a-z ]+?)(?=,|\)$|\))/g,
+			),
+		].map((match) => [match[1], match[2]]),
+	);
+}
+
+/**
+ * SQL Server refuses a foreign key that gives a table a second cascading
+ * path or closes a cycle (error 1785); PostgreSQL, MySQL and SQLite accept
+ * both.
+ *
+ * @see https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors-1000-to-1999
+ */
+describe("get-migration: SQL Server delete rules", () => {
+	it("gives a key that would add a second cascading path NO ACTION", async () => {
+		const { dialect } = createMssqlDialect();
+		const config: EntroAuthOptions = {
+			database: { dialect, type: "mssql" },
+			plugins: [oauthShaped],
+		};
+
+		const migration = await (await getMigrations(config)).compileMigrations();
+
+		expect(deleteRules(migration, "session")).toEqual({ userId: "cascade" });
+		expect(deleteRules(migration, "client")).toEqual({ userId: "cascade" });
+		expect(deleteRules(migration, "refreshToken")).toEqual({
+			clientId: "cascade",
+			sessionId: "no action",
+			userId: "no action",
+		});
+		expect(deleteRules(migration, "accessToken")).toEqual({
+			clientId: "cascade",
+			sessionId: "no action",
+			userId: "no action",
+			refreshId: "no action",
+		});
+		expect(deleteRules(migration, "consent")).toEqual({
+			clientId: "cascade",
+			userId: "no action",
+		});
+	});
+
+	it("counts the keys the database already holds", async () => {
+		const { dialect } = createMssqlDialect(
+			{
+				user: varcharUserColumns,
+				session: [
+					{ name: "id", dataType: "varchar", maxLength: 36 },
+					{ name: "userId", dataType: "varchar", maxLength: 36 },
+				],
+			},
+			[{ childTable: "session", parentTable: "user", deleteAction: "CASCADE" }],
+		);
+		const config: EntroAuthOptions = {
+			database: { dialect, type: "mssql" },
+			plugins: [
+				{
+					id: "session-token",
+					schema: {
+						token: {
+							fields: {
+								sessionId: {
+									type: "string",
+									required: true,
+									references: { model: "session", field: "id" },
+								},
+								userId: {
+									type: "string",
+									required: true,
+									references: { model: "user", field: "id" },
+								},
+							},
+						},
+					},
+				},
+			],
+		};
+
+		const migration = await (await getMigrations(config)).compileMigrations();
+
+		// `user -> session -> token` exists once the session key is added, so
+		// `user -> token` would be a second path.
+		expect(deleteRules(migration, "token")).toEqual({
+			sessionId: "cascade",
+			userId: "no action",
+		});
+	});
+
+	it("gives a key that closes a cycle NO ACTION", async () => {
+		const { dialect } = createMssqlDialect();
+		const config: EntroAuthOptions = {
+			database: { dialect, type: "mssql" },
+			plugins: [
+				{
+					id: "tree",
+					schema: {
+						folder: {
+							fields: {
+								parentId: {
+									type: "string",
+									required: false,
+									references: { model: "folder", field: "id" },
+								},
+								ownerId: {
+									type: "string",
+									required: true,
+									references: { model: "user", field: "id" },
+								},
+							},
+						},
+					},
+				},
+			],
+		};
+
+		const migration = await (await getMigrations(config)).compileMigrations();
+
+		expect(deleteRules(migration, "folder")).toEqual({
+			parentId: "no action",
+			ownerId: "cascade",
+		});
+	});
+});
+
+describe("get-migration: delete rules on other databases", () => {
+	/** An empty database that answers every query with no rows. */
+	function createEmptyDialect(
+		createAdapter: Dialect["createAdapter"],
+		createQueryCompiler: Dialect["createQueryCompiler"],
+	): Dialect {
+		const connection: DatabaseConnection = {
+			async executeQuery() {
+				return { rows: [] };
+			},
+			async *streamQuery() {
+				throw new Error("The migration plan must not stream queries");
+			},
+		};
+		return {
+			createAdapter,
+			createDriver: () => ({
+				async init() {},
+				async acquireConnection() {
+					return connection;
+				},
+				async beginTransaction() {},
+				async commitTransaction() {},
+				async rollbackTransaction() {},
+				async releaseConnection() {},
+				async destroy() {},
+			}),
+			createIntrospector: () => ({
+				async getSchemas() {
+					return [];
+				},
+				async getTables() {
+					return [];
+				},
+			}),
+			createQueryCompiler,
+		};
+	}
+
+	it.each([
+		{
+			name: "PostgreSQL",
+			database: {
+				dialect: createEmptyDialect(
+					() => new PostgresAdapter(),
+					() => new PostgresQueryCompiler(),
+				),
+				type: "postgres" as const,
+			},
+		},
+		{
+			name: "MySQL",
+			database: {
+				dialect: createEmptyDialect(
+					() => new MysqlAdapter(),
+					() => new MysqlQueryCompiler(),
+				),
+				type: "mysql" as const,
+			},
+		},
+		{ name: "SQLite", database: new DatabaseSync(":memory:") },
+	])("keeps every declared rule on $name", async ({ database }) => {
+		const migration = await (
+			await getMigrations({ database, plugins: [oauthShaped] })
+		).compileMigrations();
+		const quoted = migration.replaceAll("`", '"');
+
+		expect(deleteRules(quoted, "refreshToken")).toEqual({
+			clientId: "cascade",
+			sessionId: "set null",
+			userId: "cascade",
+		});
+		expect(deleteRules(quoted, "accessToken")).toEqual({
+			clientId: "cascade",
+			sessionId: "set null",
+			userId: "cascade",
+			refreshId: "cascade",
+		});
+		expect(migration).not.toContain("no action");
 	});
 });
