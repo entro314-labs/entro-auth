@@ -20,6 +20,7 @@ export { SERVER_INSTRUCTIONS, AGENT_AUTH_SKILL } from "./instructions";
 
 export type {
 	AgentJWK,
+	AgentKeyAlgorithm,
 	Keypair,
 	Capability,
 	ApprovalStrength,
@@ -53,7 +54,11 @@ export type {
 	AgentAuthError,
 } from "./types";
 
-export type { SignHostJWTOptions, SignAgentJWTOptions } from "./crypto";
+export type {
+	GenerateKeypairOptions,
+	SignHostJWTOptions,
+	SignAgentJWTOptions,
+} from "./crypto";
 
 export type { ToolDetection } from "./host-name";
 export type {

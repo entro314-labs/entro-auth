@@ -4,9 +4,26 @@ export interface AgentJWK {
 	crv?: string;
 	x?: string;
 	d?: string;
+	/** The algorithm an `AKP` (ML-DSA) key is bound to, such as `"ML-DSA-65"`. */
+	alg?: string;
+	/** An `AKP` key's public key. */
+	pub?: string;
+	/** An `AKP` key's private seed. */
+	priv?: string;
 	kid?: string;
 	[key: string]: unknown;
 }
+
+/**
+ * Algorithms the SDK generates keys for, named as a provider's discovery
+ * document lists them in `algorithms`: Ed25519, or an ML-DSA parameter set
+ * (JWK key type `AKP`, RFC 9964).
+ */
+export type AgentKeyAlgorithm =
+	| "Ed25519"
+	| "ML-DSA-44"
+	| "ML-DSA-65"
+	| "ML-DSA-87";
 
 export interface Keypair {
 	publicKey: AgentJWK;
@@ -370,6 +387,15 @@ export interface AgentAuthClientOptions {
 	 * @default 60
 	 */
 	jwtExpirySeconds?: number;
+	/**
+	 * Algorithm of the keys this client generates: the host key, when the
+	 * storage has none yet, and each agent key, at connection and rotation.
+	 * Keys already in storage are kept. ML-DSA needs the runtime's Web Crypto
+	 * API to have it and a provider that lists it in its discovery document's
+	 * `algorithms`.
+	 * @default "Ed25519"
+	 */
+	keyAlgorithm?: AgentKeyAlgorithm;
 	/**
 	 * Host name to report in host JWTs (§8.1).
 	 * Auto-detected if omitted.

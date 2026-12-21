@@ -1,6 +1,10 @@
 import { exec } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { AgentAuthClient, ProviderConfig } from "@entro-auth/agent";
+import type {
+	AgentAuthClient,
+	AgentKeyAlgorithm,
+	ProviderConfig,
+} from "@entro-auth/agent";
 import { createAgentAuthClient } from "@entro-auth/agent";
 import * as z from "zod";
 import { createFileStorage } from "./storage.js";
@@ -12,6 +16,27 @@ export interface ClientConfig {
 	noBrowser?: boolean;
 	providers?: ProviderConfig[];
 	urls?: string[];
+	/** Algorithm of the keys the client generates. @default "Ed25519" */
+	keyAlgorithm?: AgentKeyAlgorithm;
+}
+
+/** The values `--key-algorithm` takes. */
+export const KEY_ALGORITHMS = [
+	"Ed25519",
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
+] as const satisfies readonly AgentKeyAlgorithm[];
+
+/** Reads a `--key-algorithm` value, refusing one the SDK does not generate. */
+export function parseKeyAlgorithm(value: string): AgentKeyAlgorithm {
+	const algorithm = KEY_ALGORITHMS.find((alg) => alg === value);
+	if (!algorithm) {
+		throw new Error(
+			`Unknown key algorithm "${value}". Use one of: ${KEY_ALGORITHMS.join(", ")}.`,
+		);
+	}
+	return algorithm;
 }
 
 function openBrowser(url: string): void {
@@ -35,6 +60,7 @@ export function createClient(config: ClientConfig = {}): AgentAuthClient {
 			: (config.directoryUrl ?? process.env.AGENT_AUTH_DIRECTORY_URL),
 		hostName: config.hostName ?? process.env.AGENT_AUTH_HOST_NAME,
 		providers: config.providers,
+		keyAlgorithm: config.keyAlgorithm,
 		onApprovalRequired(info) {
 			const url = info.verification_uri_complete ?? info.verification_uri;
 			if (url) {

@@ -334,6 +334,7 @@ export function createAgentAuthClient(
 	const allowDirectDiscovery =
 		opts.allowDirectDiscovery ?? (urlMode ? true : !directoryUrl);
 	const jwtExpirySeconds = opts.jwtExpirySeconds ?? 60;
+	const keyAlgorithm = opts.keyAlgorithm ?? "Ed25519";
 	const hostName = opts.hostName ?? detectHostName();
 	const onApprovalRequired = opts.onApprovalRequired ?? null;
 	const onApprovalStatusChange = opts.onApprovalStatusChange ?? null;
@@ -1252,7 +1253,7 @@ export function createAgentAuthClient(
 	}> {
 		const conn = await requireConnection(agentId);
 		const config = await requireConfig(conn.issuer);
-		const newKeypair = await generateKeypair();
+		const newKeypair = await generateKeypair({ algorithm: keyAlgorithm });
 
 		const token = await signJwt({ agentId });
 		const url = resolveEndpoint(config, "rotate_key", "/agent/rotate-key");
@@ -1289,7 +1290,7 @@ export function createAgentAuthClient(
 	}> {
 		const config = await requireConfig(issuer);
 		const host = await requireHost();
-		const newKeypair = await generateKeypair();
+		const newKeypair = await generateKeypair({ algorithm: keyAlgorithm });
 
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
@@ -1407,7 +1408,7 @@ export function createAgentAuthClient(
 			providerName: config.provider_name,
 			issuer: config.issuer,
 			mode: claimBody.mode as AgentMode,
-			agentKeypair: await generateKeypair(),
+			agentKeypair: await generateKeypair({ algorithm: keyAlgorithm }),
 			capabilityGrants: claimBody.agent_capability_grants,
 			createdAt: Date.now(),
 		};
@@ -1542,7 +1543,7 @@ export function createAgentAuthClient(
 		};
 
 		const attempt = async (host: HostIdentity) => {
-			const agentKeypair = await generateKeypair();
+			const agentKeypair = await generateKeypair({ algorithm: keyAlgorithm });
 			const hostJWT = await signHostJWT({
 				hostKeypair: host.keypair,
 				audience: config.issuer,
@@ -1576,7 +1577,7 @@ export function createAgentAuthClient(
 	async function resolveHost(): Promise<HostIdentity> {
 		let host = await storage.getHostIdentity();
 		if (!host) {
-			const keypair = await generateKeypair();
+			const keypair = await generateKeypair({ algorithm: keyAlgorithm });
 			host = { keypair, createdAt: Date.now() };
 			await storage.setHostIdentity(host);
 		}

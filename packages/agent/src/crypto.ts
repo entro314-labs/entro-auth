@@ -5,31 +5,99 @@ import {
 	importJWK,
 	SignJWT,
 } from "jose";
-import type { AgentJWK, Keypair } from "./types";
+import type { AgentJWK, AgentKeyAlgorithm, Keypair } from "./types";
+import { AgentAuthSDKError } from "./types";
 
-const CRV_TO_ALG: Record<string, string> = {
-	Ed25519: "EdDSA",
-	Ed448: "EdDSA",
+const ML_DSA_ALGORITHMS = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const;
+
+function isMlDsaAlgorithm(
+	value: unknown,
+): value is (typeof ML_DSA_ALGORITHMS)[number] {
+	return ML_DSA_ALGORITHMS.some((alg) => alg === value);
+}
+
+const EC_ALGORITHM_BY_CURVE: Record<string, string> = {
 	"P-256": "ES256",
 	"P-384": "ES384",
 	"P-521": "ES512",
 };
 
-function resolveAlgorithm(key: AgentJWK): string {
-	const curveAlg = key.crv ? CRV_TO_ALG[key.crv] : undefined;
-	if (curveAlg) return curveAlg;
-	if (key.kty === "OKP") return "EdDSA";
-	if (key.kty === "RSA") return "RS256";
-	return "EdDSA";
+function unsupported(message: string): AgentAuthSDKError {
+	return new AgentAuthSDKError("unsupported_algorithm", message);
 }
 
-export async function generateKeypair(): Promise<Keypair> {
-	const { publicKey, privateKey } = await generateKeyPair("EdDSA", {
-		crv: "Ed25519",
-		extractable: true,
-	});
-	const pubJWK = await exportJWK(publicKey);
-	const privJWK = await exportJWK(privateKey);
+/**
+ * The JWS algorithm a key signs with, from its `kty` and then its `crv` or
+ * `alg`. A key that names no algorithm the SDK signs with, or whose `alg`
+ * disagrees with its type, is refused rather than signed as EdDSA.
+ */
+function resolveAlgorithm(key: AgentJWK): string {
+	const alg = key.alg;
+	let resolved: string | undefined;
+	if (key.kty === "OKP" && (key.crv === "Ed25519" || key.crv === "Ed448")) {
+		resolved =
+			alg === undefined || alg === "EdDSA" || alg === key.crv
+				? "EdDSA"
+				: undefined;
+	} else if (key.kty === "EC" && key.crv) {
+		const curveAlg = EC_ALGORITHM_BY_CURVE[key.crv];
+		resolved = alg === undefined || alg === curveAlg ? curveAlg : undefined;
+	} else if (key.kty === "RSA") {
+		resolved = alg === undefined || alg === "RS256" ? "RS256" : undefined;
+	} else if (key.kty === "AKP" && isMlDsaAlgorithm(alg)) {
+		resolved = alg;
+	}
+	if (!resolved) {
+		throw unsupported(
+			`Cannot sign with a key of kty "${key.kty}"${key.crv ? `, crv "${key.crv}"` : ""}${alg ? `, alg "${String(alg)}"` : ""}.`,
+		);
+	}
+	return resolved;
+}
+
+export interface GenerateKeypairOptions {
+	/**
+	 * The key's algorithm. ML-DSA needs the runtime's Web Crypto API to have it
+	 * (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with the
+	 * `webcrypto_modern_algorithms` compatibility flag), and a provider that
+	 * lists it in its discovery document's `algorithms`.
+	 * @default "Ed25519"
+	 */
+	algorithm?: AgentKeyAlgorithm;
+}
+
+/**
+ * Generate a host or agent keypair as JWKs, with the public key's JWK
+ * thumbprint as `kid` on both halves.
+ *
+ * @throws {AgentAuthSDKError} `unsupported_algorithm` for an algorithm the SDK
+ * does not know, or an ML-DSA one the runtime cannot generate.
+ */
+export async function generateKeypair(
+	options: GenerateKeypairOptions = {},
+): Promise<Keypair> {
+	const algorithm = options.algorithm ?? "Ed25519";
+	let pair: Awaited<ReturnType<typeof generateKeyPair>>;
+	if (algorithm === "Ed25519") {
+		pair = await generateKeyPair("EdDSA", {
+			crv: "Ed25519",
+			extractable: true,
+		});
+	} else if (isMlDsaAlgorithm(algorithm)) {
+		try {
+			pair = await generateKeyPair(algorithm, { extractable: true });
+		} catch (error) {
+			throw unsupported(
+				`This runtime's Web Crypto API cannot generate "${algorithm}" keys. ML-DSA needs Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the "webcrypto_modern_algorithms" compatibility flag. (${error instanceof Error ? error.message : String(error)})`,
+			);
+		}
+	} else {
+		throw unsupported(
+			`Unknown key algorithm "${String(algorithm)}". Use "Ed25519", "ML-DSA-44", "ML-DSA-65" or "ML-DSA-87".`,
+		);
+	}
+	const pubJWK = await exportJWK(pair.publicKey);
+	const privJWK = await exportJWK(pair.privateKey);
 	const kid = await calculateJwkThumbprint(pubJWK, "sha256");
 	pubJWK.kid = kid;
 	privJWK.kid = kid;

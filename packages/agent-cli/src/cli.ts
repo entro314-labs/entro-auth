@@ -2,8 +2,13 @@ import type {
 	CapabilityConstraints,
 	CapabilityRequestItem,
 } from "@entro-auth/agent";
-import { Command } from "commander";
-import { createClient, getClientConfig } from "./client.js";
+import { Command, Option } from "commander";
+import {
+	createClient,
+	getClientConfig,
+	KEY_ALGORITHMS,
+	parseKeyAlgorithm,
+} from "./client.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 function json<T>(data: T): void {
@@ -60,7 +65,13 @@ export function buildCli(): Command {
 		)
 		.option("--host-name <name>", "host name", process.env.AGENT_AUTH_HOST_NAME)
 		.option("--no-browser", "don't auto-open the browser for approval URLs")
-		.option("--url <urls...>", "provider URLs to auto-discover at startup");
+		.option("--url <urls...>", "provider URLs to auto-discover at startup")
+		.addOption(
+			new Option(
+				"--key-algorithm <algorithm>",
+				"algorithm of the host and agent keys this client generates (default: Ed25519)",
+			).choices(KEY_ALGORITHMS),
+		);
 
 	function client() {
 		const opts = program.opts();
@@ -71,6 +82,10 @@ export function buildCli(): Command {
 			hostName: opts.hostName,
 			noBrowser: !opts.browser,
 			urls: opts.url,
+			keyAlgorithm:
+				opts.keyAlgorithm === undefined
+					? undefined
+					: parseKeyAlgorithm(opts.keyAlgorithm),
 		});
 	}
 

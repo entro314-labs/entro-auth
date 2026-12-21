@@ -1,5 +1,5 @@
 import { buildCli } from "./cli.js";
-import { getClientConfig } from "./client.js";
+import { getClientConfig, parseKeyAlgorithm } from "./client.js";
 import { startMcpServer } from "./mcp.js";
 
 const args = process.argv.slice(2);
@@ -15,6 +15,7 @@ function parseGlobalFlags(): Record<string, string | string[] | undefined> {
 		"--directory-url": "directoryUrl",
 		"--storage-dir": "storageDir",
 		"--host-name": "hostName",
+		"--key-algorithm": "keyAlgorithm",
 	};
 	const urls: string[] = [];
 	for (let i = 0; i < argv.length; i++) {
@@ -51,6 +52,10 @@ function mcpConfig() {
 		hostName: (flags.hostName as string) ?? config.hostName,
 		noBrowser: flags.noBrowser === "1" || config.noBrowser,
 		urls: flagUrls ?? config.urls,
+		keyAlgorithm:
+			typeof flags.keyAlgorithm === "string"
+				? parseKeyAlgorithm(flags.keyAlgorithm)
+				: config.keyAlgorithm,
 	};
 }
 
