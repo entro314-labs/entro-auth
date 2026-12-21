@@ -190,7 +190,9 @@ describe("a host no user owns", () => {
 	});
 
 	it("is not linked through an enrollment token whose submitted key it holds", async () => {
-		const s = await setup();
+		// Without proof (compatibility mode) the attacker can send the bare key;
+		// the key is still refused because another host holds it.
+		const s = await setup({ requireHostKeyProof: false });
 		const v = await s.unownedHost();
 		const created = await s.client.authedPost(
 			"/host/create",

@@ -15,7 +15,8 @@ import { verifyJWT } from "../../utils/crypto";
 import type { JtiCacheStore } from "../../utils/jti-cache";
 import type { JwksCacheStore } from "../../utils/jwks-cache";
 import { createMemoryJwksCache } from "../../utils/jwks-cache";
-import { hostKeyThumbprint, validatePublicKey } from "../_helpers";
+import { findHostByKey, hostKeyThumbprint } from "../_helpers";
+import { submittedHostKey } from "../_host-key-proof";
 
 export function rotateHostKey(
 	opts: ResolvedAgentAuthOptions,
@@ -33,7 +34,12 @@ export function rotateHostKey(
 						z.string(),
 						z.union([z.string(), z.boolean(), z.array(z.string())]).optional(),
 					)
+					.optional()
 					.meta({ description: "New public key as JWK" }),
+				proof: z.string().optional().meta({
+					description:
+						"Host key proof for the new key: a host-key-proof+jwt signed by it, carrying it in host_public_key, with nonce set to the JWK thumbprint of the current key.",
+				}),
 			}),
 			metadata: {
 				openapi: {
@@ -43,7 +49,7 @@ export function rotateHostKey(
 			},
 		},
 		async (ctx) => {
-			const { public_key: publicKey } = ctx.body;
+			const { public_key: bodyPublicKey, proof } = ctx.body;
 
 			const authHeader = ctx.headers?.get("authorization");
 			const bearer = authHeader?.replace(/^Bearer\s+/i, "");
@@ -130,7 +136,20 @@ export function rotateHostKey(
 				}
 			}
 
-			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
+			// The new key, proven to be held by this host's device, and held by no
+			// other host: its thumbprint becomes this host's id.
+			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
+				proof,
+				publicKey: bodyPublicKey,
+				nonce: await hostKeyThumbprint(currentPubKey),
+			});
+			if (!publicKey) {
+				throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
+			}
+			const holder = await findHostByKey(ctx.context.adapter, publicKey);
+			if (holder && holder.id !== host.id) {
+				throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
+			}
 
 			// §8.7: Host ID is derived from JWK thumbprint — must update on rotation
 			const newThumbprint = await hostKeyThumbprint(publicKey);

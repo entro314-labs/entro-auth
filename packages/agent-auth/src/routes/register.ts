@@ -500,28 +500,40 @@ export function register(
 						hostId: null,
 						hostName: resolvedDynHostName,
 					});
-					const newHost = await ctx.context.adapter.create<
-						Record<string, unknown>,
-						AgentHost
-					>({
-						model: TABLE.host,
-						data: {
-							name: resolvedDynHostName,
-							userId: null,
-							publicKey: JSON.stringify(resolvedHostPubKey),
-							kid: hostThumbprint,
-							jwksUrl: hostJwksUrl,
-							enrollmentTokenHash: null,
-							enrollmentTokenExpiresAt: null,
-							defaultCapabilities: dynCaps,
-							status: isAutonomous ? "active" : "pending",
-							activatedAt: isAutonomous ? hostNow : null,
-							expiresAt: null,
-							lastUsedAt: null,
-							createdAt: hostNow,
-							updatedAt: hostNow,
-						},
-					});
+					let newHost: AgentHost;
+					try {
+						newHost = await ctx.context.adapter.create<
+							Record<string, unknown>,
+							AgentHost
+						>({
+							model: TABLE.host,
+							data: {
+								name: resolvedDynHostName,
+								userId: null,
+								publicKey: JSON.stringify(resolvedHostPubKey),
+								kid: hostThumbprint,
+								jwksUrl: hostJwksUrl,
+								enrollmentTokenHash: null,
+								enrollmentTokenExpiresAt: null,
+								defaultCapabilities: dynCaps,
+								status: isAutonomous ? "active" : "pending",
+								activatedAt: isAutonomous ? hostNow : null,
+								expiresAt: null,
+								lastUsedAt: null,
+								createdAt: hostNow,
+								updatedAt: hostNow,
+							},
+						});
+					} catch (error) {
+						// The key is unique per host: a concurrent registration of the
+						// same new host created it first. Use that one.
+						const raced = await findHostByKey(
+							ctx.context.adapter,
+							resolvedHostPubKey,
+						);
+						if (!raced) throw error;
+						newHost = raced;
+					}
 
 					hostRecord = newHost;
 					hostId = newHost.id;

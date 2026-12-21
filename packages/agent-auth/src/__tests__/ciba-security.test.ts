@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { agentAuthClient } from "../client";
 import { agentAuth as _agentAuth } from "../index";
 import type { AgentAuthOptions, AgentJWK } from "../types";
+import { hostKeyProof } from "./helpers";
 
 const agentAuth = (opts?: AgentAuthOptions) => _agentAuth(opts);
 const agentAuthClientPlugin = () => agentAuthClient();
@@ -106,13 +107,13 @@ beforeAll(async () => {
 	);
 	auth = t.auth;
 
-	const { headers } = await t.signInWithTestUser();
+	const { headers, user } = await t.signInWithTestUser();
 	sessionCookie = headers.get("cookie") ?? "";
 
 	hostKeypair = await generateTestKeypair();
 	const createRes = await authedPost("/host/create", {
 		name: "CIBA Security Host",
-		public_key: hostKeypair.publicKey,
+		proof: await hostKeyProof(hostKeypair, user.id),
 		default_capabilities: ["check_balance"],
 	});
 	const body = await json<{ hostId: string }>(createRes);

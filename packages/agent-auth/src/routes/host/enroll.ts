@@ -6,13 +6,14 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { hashToken } from "../../utils/approval";
 import { parseCapabilityIds } from "../../utils/capabilities";
-import {
-	findHostByKey,
-	hostKeyThumbprint,
-	validatePublicKey,
-} from "../_helpers";
+import type { JtiCacheStore } from "../../utils/jti-cache";
+import { findHostByKey, hostKeyThumbprint } from "../_helpers";
+import { submittedHostKey } from "../_host-key-proof";
 
-export function enrollHost(opts: ResolvedAgentAuthOptions) {
+export function enrollHost(
+	opts: ResolvedAgentAuthOptions,
+	jtiCache?: JtiCacheStore,
+) {
 	return createAuthEndpoint(
 		"/host/enroll",
 		{
@@ -26,10 +27,15 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 						z.string(),
 						z.union([z.string(), z.boolean(), z.array(z.string())]).optional(),
 					)
+					.optional()
 					.meta({
 						description:
-							"Host public key as JWK, generated on the device: Ed25519, or another algorithm the server's allowedKeyAlgorithms lists.",
+							"Host public key as JWK. Accepted without a proof only when requireHostKeyProof is off and no host holds the key.",
 					}),
+				proof: z.string().optional().meta({
+					description:
+						"Host key proof: a host-key-proof+jwt signed by the host key, carrying it in host_public_key, with nonce set to the enrollment token.",
+				}),
 				name: z.string().optional().meta({
 					description: "Override the host name set during provisioning.",
 				}),
@@ -42,9 +48,7 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 			},
 		},
 		async (ctx) => {
-			const { token, public_key: publicKey, name } = ctx.body;
-
-			await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
+			const { token, public_key: bodyPublicKey, proof, name } = ctx.body;
 
 			const tokenHash = await hashToken(token);
 
@@ -67,6 +71,16 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 				new Date(host.enrollmentTokenExpiresAt) <= new Date()
 			) {
 				throw agentError("UNAUTHORIZED", ERR.ENROLLMENT_TOKEN_EXPIRED);
+			}
+
+			// The key, proven to be held by the device that has the token.
+			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
+				proof,
+				publicKey: bodyPublicKey,
+				nonce: token,
+			});
+			if (!publicKey) {
+				throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
 			}
 
 			const now = new Date();

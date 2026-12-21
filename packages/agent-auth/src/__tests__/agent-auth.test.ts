@@ -2,6 +2,8 @@ import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentJWK } from "../types";
 import {
+	hostKeyProof,
+	userIdOf,
 	computeThumbprint,
 	API,
 	agentAuth,
@@ -461,7 +463,10 @@ describe("Agent Registration", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Limit Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: [],
 				}),
 			}),
@@ -945,7 +950,10 @@ describe("Agent Lifecycle", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Cleanup Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: [],
 				}),
 			}),
@@ -1013,7 +1021,10 @@ describe("Agent Lifecycle", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Reactivation Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance"],
 				}),
 			}),
@@ -1509,7 +1520,10 @@ describe("Constraints (§2.13)", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Exec Constraint Host",
-					public_key: hk.publicKey,
+					proof: await hostKeyProof(
+						hk,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance", "transfer"],
 				}),
 			}),
@@ -1590,7 +1604,10 @@ describe("Constraints (§2.13)", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Coercion Host",
-					public_key: hk.publicKey,
+					proof: await hostKeyProof(
+						hk,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance", "transfer"],
 				}),
 			}),
@@ -1673,7 +1690,10 @@ describe("Constraints (§2.13)", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Violation Host",
-					public_key: hk.publicKey,
+					proof: await hostKeyProof(
+						hk,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance", "transfer"],
 				}),
 			}),
@@ -1755,7 +1775,10 @@ describe("Constraints (§2.13)", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Unknown Op Host",
-					public_key: hk.publicKey,
+					proof: await hostKeyProof(
+						hk,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["transfer"],
 				}),
 			}),

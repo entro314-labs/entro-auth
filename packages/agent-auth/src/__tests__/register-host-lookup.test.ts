@@ -1,6 +1,7 @@
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import {
+	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
 	BASE,
@@ -71,6 +72,10 @@ describe("registerAgent — pre-enrolled host lookup by kid (issue 1)", () => {
 			body: JSON.stringify({
 				token: enrollmentToken,
 				public_key: publicKeyWithKid,
+				proof: await hostKeyProof(
+					{ publicKey: publicKeyWithKid, privateKey: hostKeypair.privateKey },
+					enrollmentToken,
+				),
 			}),
 		});
 		const enrollBody = await json<Record<string, unknown>>(enrollRes);
@@ -157,6 +162,10 @@ describe("claimAgent — pre-enrolled host lookup by kid (issue 1, claim variant
 			body: JSON.stringify({
 				token: enrollmentToken,
 				public_key: publicKeyWithKid,
+				proof: await hostKeyProof(
+					{ publicKey: publicKeyWithKid, privateKey: hostKeypair.privateKey },
+					enrollmentToken,
+				),
 			}),
 		});
 

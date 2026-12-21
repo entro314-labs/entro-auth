@@ -15,6 +15,8 @@ import { agentAuth as _agentAuth } from "../index";
 import { getCapabilityLocation, verifyAudience } from "../routes/_helpers";
 import type { AgentAuthEvent, AgentJWK } from "../types";
 import {
+	hostKeyProof,
+	userIdOf,
 	API,
 	agentAuth,
 	agentAuthClientPlugin,
@@ -334,7 +336,10 @@ describe("Fresh Session Window", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Fresh Session Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance"],
 				}),
 			}),
@@ -429,7 +434,10 @@ describe("Transparent Reactivation", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Reactivation Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance"],
 				}),
 			}),
@@ -517,7 +525,10 @@ describe("Absolute Lifetime", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "Lifetime Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["check_balance"],
 				}),
 			}),
@@ -639,7 +650,10 @@ describe("Capability Validation Warning", () => {
 				headers: { "content-type": "application/json", cookie },
 				body: JSON.stringify({
 					name: "No-Cap Host",
-					public_key: hostKeypair.publicKey,
+					proof: await hostKeyProof(
+						hostKeypair,
+						await userIdOf((r) => t.auth.handler(r), cookie),
+					),
 					default_capabilities: ["totally_made_up"],
 				}),
 			}),
@@ -919,7 +933,10 @@ describe("Location model — middleware audience integration", () => {
 				headers: { "content-type": "application/json", cookie: locCookie },
 				body: JSON.stringify({
 					name: "Location Host",
-					public_key: locHostKeypair.publicKey,
+					proof: await hostKeyProof(
+						locHostKeypair,
+						await userIdOf((r) => locAuth.handler(r), locCookie),
+					),
 					default_capabilities: ["read", "write", "admin"],
 				}),
 			}),
@@ -1164,7 +1181,10 @@ describe("Location model — introspect audience integration", () => {
 				headers: { "content-type": "application/json", cookie: introCookie },
 				body: JSON.stringify({
 					name: "Introspect Location Host",
-					public_key: introHostKeypair.publicKey,
+					proof: await hostKeyProof(
+						introHostKeypair,
+						await userIdOf((r) => introAuth.handler(r), introCookie),
+					),
 					default_capabilities: ["read", "write"],
 				}),
 			}),

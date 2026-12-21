@@ -60,13 +60,13 @@ export function createAgentRoutes(
 		listAgents: listAgents(opts), // §8
 		getAgent: getAgent(opts), // §8
 		updateAgent: updateAgent(opts), // §8
-		createHost: createHost(opts), // §3.2
-		enrollHost: enrollHost(opts), // §3.2
+		createHost: createHost(opts, jtiCache), // §3.2
+		enrollHost: enrollHost(opts, jtiCache), // §3.2
 		listHosts: listHosts(), // §3
 		getHost: getHost(), // §3
 		revokeHost: revokeHost(opts), // §6.9
 		switchHostAccount: switchHostAccount(opts), // §2.9
-		updateHost: updateHost(opts), // §3
+		updateHost: updateHost(opts, jtiCache), // §3
 		rotateHostKey: rotateHostKey(opts, jtiCache, jwksCache), // §6.8
 		cibaAuthorize: cibaAuthorize(opts), // §9.2
 		cibaPending: cibaPending(), // §9.2

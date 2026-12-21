@@ -7,14 +7,19 @@ import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { parseCapabilityIds } from "../../utils/capabilities";
+import type { JtiCacheStore } from "../../utils/jti-cache";
 import {
+	findHostByKey,
 	hostKeyThumbprint,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
-	validatePublicKey,
 } from "../_helpers";
+import { submittedHostKey } from "../_host-key-proof";
 
-export function updateHost(opts: ResolvedAgentAuthOptions) {
+export function updateHost(
+	opts: ResolvedAgentAuthOptions,
+	jtiCache?: JtiCacheStore,
+) {
 	return createAuthEndpoint(
 		"/host/update",
 		{
@@ -32,6 +37,10 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 					)
 					.optional()
 					.meta({ description: "New static public key as JWK" }),
+				proof: z.string().optional().meta({
+					description:
+						"Host key proof for the new key: a host-key-proof+jwt signed by it, carrying it in host_public_key, with nonce set to the signed-in user's id.",
+				}),
 				jwks_url: z
 					.string()
 					.url()
@@ -55,7 +64,8 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 			const {
 				host_id: hostId,
 				name,
-				public_key: publicKey,
+				public_key: bodyPublicKey,
+				proof,
 				jwks_url: jwksUrl,
 				default_capabilities: defaultCapabilityIds,
 			} = ctx.body;
@@ -65,8 +75,24 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 				ctx.context.adapter,
 				hostId,
 				session.user.id,
-				publicKey || jwksUrl !== undefined ? "replaceKey" : "manage",
+				bodyPublicKey || proof || jwksUrl !== undefined
+					? "replaceKey"
+					: "manage",
 			);
+
+			// The new key, proven to be held by the caller's device, and held by
+			// no other host.
+			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
+				proof,
+				publicKey: bodyPublicKey,
+				nonce: session.user.id,
+			});
+			if (publicKey) {
+				const holder = await findHostByKey(ctx.context.adapter, publicKey);
+				if (holder && holder.id !== host.id) {
+					throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
+				}
+			}
 
 			if (host.status === "revoked") {
 				throw agentError("FORBIDDEN", ERR.HOST_REVOKED);
@@ -81,7 +107,6 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 			}
 
 			if (publicKey) {
-				await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
 				update.publicKey = JSON.stringify(publicKey);
 				update.kid = await hostKeyThumbprint(publicKey);
 			}

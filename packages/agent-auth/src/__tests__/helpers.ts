@@ -35,10 +35,70 @@ export async function generateTestKeypair(
 			: algorithm === "P-256"
 				? await generateKeyPair("ES256", { extractable: true })
 				: await generateKeyPair(algorithm, { extractable: true });
-	return {
+	const keypair = {
 		publicKey: (await exportJWK(publicKey)) as AgentJWK,
 		privateKey: (await exportJWK(privateKey)) as AgentJWK,
 	};
+	privateKeys.set(
+		await computeThumbprint(keypair.publicKey),
+		keypair.privateKey,
+	);
+	return keypair;
+}
+
+/** The signed-in user's id, for binding a host key proof to them. */
+export async function userIdOf(
+	handler: (req: Request) => Promise<Response>,
+	cookie: string,
+): Promise<string> {
+	const session = await json<{ user: { id: string } }>(
+		await handler(
+			new Request(`${API}/get-session`, { method: "GET", headers: { cookie } }),
+		),
+	);
+	return session.user.id;
+}
+
+/**
+ * Private keys of the keypairs this module generated, by public key
+ * thumbprint, so `authedPost` can prove possession of a host key the way the
+ * device holding it would.
+ */
+const privateKeys = new Map<string, AgentJWK>();
+
+/**
+ * A host key proof (`typ: "host-key-proof+jwt"`) for `keypair`, bound to
+ * `nonce`: the signed-in user's id for /host/create and /host/update, the
+ * enrollment token for /host/enroll, the current key's thumbprint for
+ * /host/rotate-key.
+ */
+export async function hostKeyProof(
+	keypair: { publicKey: AgentJWK; privateKey: AgentJWK },
+	nonce: string,
+	overrides: {
+		audience?: string;
+		issuer?: string;
+		expiresInSeconds?: number;
+		typ?: string;
+		jti?: string;
+	} = {},
+): Promise<string> {
+	const alg =
+		keypair.privateKey.kty === "AKP"
+			? String(keypair.privateKey.alg)
+			: keypair.privateKey.kty === "EC"
+				? "ES256"
+				: keypair.privateKey.kty === "RSA"
+					? "RS256"
+					: "EdDSA";
+	return new SignJWT({ host_public_key: keypair.publicKey, nonce })
+		.setProtectedHeader({ alg, typ: overrides.typ ?? "host-key-proof+jwt" })
+		.setIssuer(overrides.issuer ?? (await computeThumbprint(keypair.publicKey)))
+		.setAudience(overrides.audience ?? BASE)
+		.setIssuedAt()
+		.setExpirationTime(`${overrides.expiresInSeconds ?? 60}s`)
+		.setJti(overrides.jti ?? globalThis.crypto.randomUUID())
+		.sign(await importJWK(keypair.privateKey, alg));
 }
 
 export async function signTestJWT(opts: {
@@ -139,16 +199,51 @@ export function createTestClient(
 		);
 	}
 
-	function authedPost(
+	/**
+	 * A signed-in client's POST. On /host/create and /host/update, a body
+	 * with a `public_key` this module generated and no `proof` gets the proof
+	 * the device holding that key would send, bound to the signed-in user.
+	 * Use `api` to send a bare key.
+	 */
+	async function authedPost(
 		path: string,
 		body: unknown,
 		cookie: string,
 		extraHeaders?: Record<string, string>,
 	): Promise<Response> {
+		let sent = body;
+		if (
+			(path === "/host/create" || path === "/host/update") &&
+			body &&
+			typeof body === "object" &&
+			"public_key" in body &&
+			!("proof" in body) &&
+			body.public_key &&
+			typeof body.public_key === "object"
+		) {
+			const publicKey = body.public_key as AgentJWK;
+			// A malformed key has no thumbprint and so no registered private key.
+			const thumbprint = await computeThumbprint(publicKey).catch(() => null);
+			const privateKey = thumbprint ? privateKeys.get(thumbprint) : undefined;
+			if (privateKey) {
+				const session = await json<{ user: { id: string } } | null>(
+					await api("/get-session", { method: "GET", headers: { cookie } }),
+				);
+				if (session) {
+					sent = {
+						...body,
+						proof: await hostKeyProof(
+							{ publicKey, privateKey },
+							session.user.id,
+						),
+					};
+				}
+			}
+		}
 		return api(path, {
 			method: "POST",
 			headers: { cookie, ...extraHeaders },
-			body: JSON.stringify(body),
+			body: JSON.stringify(sent),
 		});
 	}
 

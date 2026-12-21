@@ -164,6 +164,16 @@ export const AGENT_AUTH_ERROR_CODES = {
 		code: "host_already_linked",
 		message: "Host is already linked to a different user",
 	},
+	HOST_KEY_PROOF_REQUIRED: {
+		code: "host_key_proof_required",
+		message:
+			"A host key proof (a host-key-proof+jwt signed by the key) is required to register this key",
+	},
+	HOST_KEY_PROOF_INVALID: {
+		code: "invalid_host_key_proof",
+		message:
+			"The host key proof is invalid, expired, replayed or not bound to this request",
+	},
 	HOST_NOT_PENDING_ENROLLMENT: {
 		code: "host_not_pending_enrollment",
 		message: "Host is not in a pending enrollment state",

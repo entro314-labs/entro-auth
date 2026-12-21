@@ -6,16 +6,20 @@ import { emit } from "../../emit";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { generateEnrollmentToken } from "../../utils/approval";
+import type { JtiCacheStore } from "../../utils/jti-cache";
 import {
 	findHostByKey,
 	hostKeyThumbprint,
 	resolveDefaultHostCapabilities,
 	validateCapabilitiesExist,
 	validateCapabilityIds,
-	validatePublicKey,
 } from "../_helpers";
+import { submittedHostKey } from "../_host-key-proof";
 
-export function createHost(opts: ResolvedAgentAuthOptions) {
+export function createHost(
+	opts: ResolvedAgentAuthOptions,
+	jtiCache?: JtiCacheStore,
+) {
 	return createAuthEndpoint(
 		"/host/create",
 		{
@@ -35,6 +39,10 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 						description:
 							"Host public key as JWK (Ed25519, or another algorithm the server's allowedKeyAlgorithms lists). Optional when jwks_url is provided or for enrollment flow.",
 					}),
+				proof: z.string().optional().meta({
+					description:
+						"Host key proof: a host-key-proof+jwt signed by the host key, carrying it in host_public_key, with nonce set to the signed-in user's id. Required to register a key unless requireHostKeyProof is off.",
+				}),
 				jwks_url: z.string().url().optional().meta({
 					description:
 						"JWKS URL for remote key discovery. If provided, public_key is optional.",
@@ -57,15 +65,18 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 
 			const {
 				name: hostName,
-				public_key: publicKey,
+				public_key: bodyPublicKey,
+				proof,
 				jwks_url: jwksUrl,
 				default_capabilities: bodyCapIds,
 			} = ctx.body;
+			// The key, proven to be held by the caller's device.
+			const publicKey = await submittedHostKey(ctx, opts, jtiCache, {
+				proof,
+				publicKey: bodyPublicKey,
+				nonce: session.user.id,
+			});
 			const isEnrollmentFlow = !publicKey && !jwksUrl;
-
-			if (publicKey) {
-				await validatePublicKey(publicKey, opts.allowedKeyAlgorithms);
-			}
 
 			const defaultCapabilityIds =
 				bodyCapIds ??

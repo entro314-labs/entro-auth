@@ -53,11 +53,14 @@ export const agentSchema = () =>
 					required: false,
 					input: false,
 				},
+				// The JWK thumbprint of the host key, computed by the server; one
+				// host per key. Null for a host without a stored key (pending
+				// enrollment, or keys only in a JWKS).
 				kid: {
 					type: "string",
 					required: false,
 					input: false,
-					index: true,
+					unique: true,
 				},
 				jwksUrl: {
 					type: "string",

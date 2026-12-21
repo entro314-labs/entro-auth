@@ -2,6 +2,7 @@ import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentJWK } from "../types";
 import {
+	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
 	BASE,
@@ -232,7 +233,10 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 					authorization: `Bearer ${await hostJWT(host, hostId)}`,
 				},
 				body: JSON.stringify({
-					public_key: (await generateTestKeypair()).publicKey,
+					proof: await hostKeyProof(
+						await generateTestKeypair(),
+						await computeThumbprint(host.publicKey),
+					),
 				}),
 			});
 			if (accepted) {

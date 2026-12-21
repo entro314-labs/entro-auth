@@ -3,6 +3,7 @@ import { exportJWK } from "jose";
 import { describe, expect, it } from "vitest";
 import type { AgentJWK } from "../types";
 import {
+	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
 	BASE,
@@ -27,7 +28,7 @@ async function setup() {
 		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
 	);
 	const client = createTestClient((req) => t.auth.handler(req));
-	const { headers } = await t.signInWithTestUser();
+	const { headers, user } = await t.signInWithTestUser();
 	const cookie = headers.get("cookie") ?? "";
 	const context = await t.auth.$context;
 	const createHost = (publicKey: unknown) =>
@@ -38,7 +39,27 @@ async function setup() {
 		);
 	const hostCount = async () =>
 		(await context.adapter.findMany({ model: "agentHost", where: [] })).length;
-	return { t, client, cookie, context, createHost, hostCount };
+	return { t, client, cookie, userId: user.id, context, createHost, hostCount };
+}
+
+async function rsaKeypair(
+	modulusLength: number,
+): Promise<{ publicKey: AgentJWK; privateKey: AgentJWK }> {
+	const pair = await globalThis.crypto.subtle.generateKey(
+		{
+			name: "RSASSA-PKCS1-v1_5",
+			modulusLength,
+			publicExponent: new Uint8Array([1, 0, 1]),
+			hash: "SHA-256",
+		},
+		true,
+		["sign", "verify"],
+	);
+	const { kty, n, e } = await exportJWK(pair.publicKey);
+	return {
+		publicKey: { kty: kty ?? "RSA", n, e },
+		privateKey: { ...(await exportJWK(pair.privateKey)), kty: "RSA" },
+	};
 }
 
 async function rsaPublicKey(modulusLength: number): Promise<AgentJWK> {
@@ -98,7 +119,12 @@ describe("keys at intake", () => {
 	it("are refused for RSA under 2048 bits, and accepted at 2048", async () => {
 		const ctx = await setup();
 		await expectRefusedAtIntake(ctx, await rsaPublicKey(1024));
-		const ok = await ctx.createHost(await rsaPublicKey(2048));
+		const rsa = await rsaKeypair(2048);
+		const ok = await ctx.client.authedPost(
+			"/host/create",
+			{ name: "RSA host", proof: await hostKeyProof(rsa, ctx.userId) },
+			ctx.cookie,
+		);
 		expect(ok.ok).toBe(true);
 	});
 

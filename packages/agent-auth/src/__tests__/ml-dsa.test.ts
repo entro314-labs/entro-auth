@@ -6,6 +6,8 @@ import type { AgentAuthOptions, AgentJWK } from "../types";
 import { ML_DSA_ALGORITHMS, verifyJWT } from "../utils/crypto";
 import type { TestKeyAlgorithm } from "./helpers";
 import {
+	computeThumbprint,
+	hostKeyProof,
 	agentAuth,
 	agentAuthClientPlugin,
 	BASE,
@@ -340,7 +342,12 @@ describe("ML-DSA keys", () => {
 		const rotateRes = await client.api("/host/rotate-key", {
 			method: "POST",
 			headers: { authorization: `Bearer ${rotateJWT}` },
-			body: JSON.stringify({ public_key: newKeypair.publicKey }),
+			body: JSON.stringify({
+				proof: await hostKeyProof(
+					newKeypair,
+					await computeThumbprint(oldKeypair.publicKey),
+				),
+			}),
 		});
 		expect(rotateRes.ok).toBe(true);
 		const { host_id: newHostId } = await json<{ host_id: string }>(rotateRes);
