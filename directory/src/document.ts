@@ -211,7 +211,7 @@ function codePoint(char: string): string {
  * names do ("PаyPal" with a Cyrillic "а"; see `mixesScripts`), or when its
  * words read as an address (see `readsAsAddress`: "stripe com").
  */
-export function checkName(raw: string): Checked<string> {
+function checkName(raw: string): Checked<string> {
 	const fail = (message: string): Checked<string> => ({ ok: false, message });
 	// NFKC first: it can lengthen text, and the cap applies to what is kept.
 	const cleaned = cleanText(raw.normalize("NFKC"), MAX_NAME).normalize("NFKC");

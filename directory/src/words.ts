@@ -25,7 +25,7 @@ const STOPWORDS = new Set([
 ]);
 
 /** Text as search compares it: NFKC-normalized and lowercased. */
-export function searchForm(value: string): string {
+function searchForm(value: string): string {
 	return value.normalize("NFKC").toLowerCase();
 }
 
