@@ -89,3 +89,33 @@ describe("trustProxy", () => {
 		expect(warnings.filter((w) => w.includes("trustProxy"))).toHaveLength(1);
 	});
 });
+
+describe("proofOfPresence without a single configured base URL", () => {
+	it("needs rpId and origin, and says so", async () => {
+		for (const baseURL of [
+			undefined,
+			{ allowedHosts: ["a.example.com", "b.example.com"] },
+		]) {
+			await expect(
+				getTestInstance({
+					baseURL,
+					plugins: [agentAuth({ proofOfPresence: { enabled: true } })],
+				}),
+			).rejects.toThrow(/proofOfPresence needs rpId and origin/);
+			await expect(
+				getTestInstance({
+					baseURL,
+					plugins: [
+						agentAuth({
+							proofOfPresence: {
+								enabled: true,
+								rpId: "example.com",
+								origin: "https://example.com",
+							},
+						}),
+					],
+				}),
+			).resolves.toBeDefined();
+		}
+	});
+});

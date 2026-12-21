@@ -134,12 +134,24 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 				);
 			}
 			if (opts.proofOfPresence.enabled) {
-				const baseUrl = new URL(ctx.baseURL);
-				if (!opts.proofOfPresence.rpId) {
-					opts.proofOfPresence.rpId = baseUrl.hostname;
+				const needsDefaults =
+					!opts.proofOfPresence.rpId ||
+					opts.proofOfPresence.origin.length === 0;
+				// The WebAuthn relying party defaults to the configured base URL;
+				// with none, or one per allowed host, it must be named.
+				if (needsDefaults && !ctx.baseURL) {
+					throw new Error(
+						"[agent-auth] proofOfPresence needs rpId and origin when the base URL is not one configured URL (no baseURL, or baseURL.allowedHosts): set proofOfPresence.rpId and proofOfPresence.origin.",
+					);
 				}
-				if (opts.proofOfPresence.origin.length === 0) {
-					opts.proofOfPresence.origin = [baseUrl.origin];
+				if (needsDefaults) {
+					const baseUrl = new URL(ctx.baseURL);
+					if (!opts.proofOfPresence.rpId) {
+						opts.proofOfPresence.rpId = baseUrl.hostname;
+					}
+					if (opts.proofOfPresence.origin.length === 0) {
+						opts.proofOfPresence.origin = [baseUrl.origin];
+					}
 				}
 
 				const hasPasskeyTable = ctx.tables?.["passkey"] != null;
