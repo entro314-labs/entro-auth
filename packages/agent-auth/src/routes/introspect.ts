@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";
@@ -91,10 +92,14 @@ export function introspect(
 
 			if (!publicKey) return ctx.json(inactive);
 
+			// A key the plugin refuses makes the token inactive, like a bad signature.
 			const payload = await verifyJWT({
 				jwt: token,
 				publicKey,
 				maxAge: opts.jwtMaxAge,
+			}).catch((error: unknown) => {
+				if (isAPIError(error)) return null;
+				throw error;
 			});
 
 			if (!payload) return ctx.json(inactive);

@@ -215,6 +215,50 @@ Listings are re-checked every few hours; a listing that fails a check leaves sea
 
 A listing keeps the `issuer` it was verified with. A document that names another issuer takes the listing out of search, and after seven days it is removed; for 90 days after a removal, the host can only be listed again with the issuer it had. When a listing's keys or connection details change, including when a removed listing comes back, the directory records when, and agents and the directory's pages show it.
 
+## Key algorithms
+
+Hosts and agents sign their JWTs with their own key pairs. By default the plugin accepts Ed25519 keys only, and the discovery document lists `"algorithms": ["Ed25519"]`. The server always takes the algorithm from the registered key, never from the JWT header.
+
+### ML-DSA (post-quantum)
+
+To accept ML-DSA keys (FIPS 204, JWK key type `AKP` as defined in [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)), add the parameter sets you accept to `allowedKeyAlgorithms`. Keep `"Ed25519"` in the list so that existing hosts and agents keep working:
+
+```ts title="auth.ts"
+agentAuth({
+  allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"], // also "ML-DSA-44", "ML-DSA-87"
+});
+```
+
+ML-DSA runs on the runtime's Web Crypto API: Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag. On startup the plugin checks whether the runtime has it. If it does not, the ML-DSA entries are removed from the list, so discovery does not advertise them and keys that use them are refused, and a warning is logged.
+
+The plugin refuses a key, instead of guessing an algorithm for it, when:
+
+* its algorithm is not in `allowedKeyAlgorithms` (`unsupported_algorithm`)
+* its `alg` does not match its `kty` and `crv`, for example an `OKP` key with `alg: "ML-DSA-65"` or an `AKP` key with no `alg` (`invalid_public_key`)
+* it is an `AKP` key that carries its private seed (`priv`) (`invalid_public_key`)
+* its key type is unknown (`invalid_public_key`)
+
+These checks apply to keys in request bodies, to keys carried inside host JWTs, and to keys read from a host's or agent's JWKS URL. A host's ID is the JWK thumbprint of its key, and this holds for ML-DSA keys too.
+
+On the agent side, `@entro-auth/agent` generates Ed25519 keys unless you ask for another algorithm:
+
+```ts title="agent.ts"
+import { createAgentAuthClient, generateKeypair } from "@entro-auth/agent";
+
+const client = createAgentAuthClient({ keyAlgorithm: "ML-DSA-65" });
+
+// or one key pair at a time
+const keypair = await generateKeypair({ algorithm: "ML-DSA-65" });
+```
+
+`keyAlgorithm` applies to the keys the client generates from then on: the host key, when its storage has none yet, and each agent key at connection and rotation. Keys that are already stored stay as they are. If the runtime cannot generate ML-DSA keys, the client throws an `AgentAuthSDKError` with the code `unsupported_algorithm`. The CLI takes the same choice as a flag:
+
+```bash
+npx @entro-auth/agent-cli --key-algorithm ML-DSA-65 connect --provider https://example.com
+```
+
+An ML-DSA-65 agent JWT is about 4.5 kB, compared with a few hundred bytes for Ed25519, so check the request header limits of any proxy in front of your server.
+
 ## OpenAPI Adapter
 
 If your service already has an OpenAPI spec, you can turn the entire API into an agent-auth provider in a few lines. **`createFromOpenAPI`** reads the spec and produces everything the plugin needs: capabilities (one per `operationId`), input/output JSON Schemas, a proxy **`onExecute`** handler, and optionally **`providerName`** / **`providerDescription`** from `info`.
@@ -559,6 +603,12 @@ export const agentAuthOptionsType = {
   onEvent: {
     description: "Callback for audit and lifecycle events.",
     type: "function",
+    required: false,
+  },
+  allowedKeyAlgorithms: {
+    description:
+      'Key algorithms accepted for host and agent keys and listed in discovery: curve names (`"Ed25519"`, `"P-256"`), `"RSA"`, or ML-DSA parameter sets (`"ML-DSA-44"`, `"ML-DSA-65"`, `"ML-DSA-87"`), which are accepted only where the runtime verifies ML-DSA. Defaults to `["Ed25519"]`.',
+    type: "string[]",
     required: false,
   },
   trustProxy: {

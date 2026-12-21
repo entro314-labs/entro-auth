@@ -26,6 +26,7 @@ import {
 	hasCapability,
 	parseCapabilityIds,
 } from "../utils/capabilities";
+import { resolveKeyAlgorithm } from "../utils/crypto";
 import { resolveGrantExpiresAt } from "../utils/grant-ttl";
 
 // ── Capability parsing schemas (§2.13) ──────────────────────
@@ -450,18 +451,31 @@ export async function resolveDefaultHostCapabilities(
 	return val;
 }
 
+/**
+ * Refuses a public key that is malformed, carries private key material, or
+ * resolves to an algorithm outside `allowedAlgorithms` (§5.1).
+ */
 export function validateKeyAlgorithm(
 	publicKey: Record<string, unknown>,
 	allowedAlgorithms: string[],
 ): void {
-	const kty = publicKey.kty as string | undefined;
-	const crv = publicKey.crv as string | undefined;
-	const keyAlg = crv ?? kty;
-	if (!keyAlg || !allowedAlgorithms.includes(keyAlg)) {
+	const resolved = resolveKeyAlgorithm(publicKey);
+	if (!resolved.ok) {
+		throw agentError(
+			"BAD_REQUEST",
+			resolved.error === "invalid_public_key"
+				? ERR.INVALID_PUBLIC_KEY
+				: ERR.UNSUPPORTED_ALGORITHM,
+			resolved.error === "invalid_public_key"
+				? resolved.reason
+				: `${resolved.reason}. Accepted: ${allowedAlgorithms.join(", ")}`,
+		);
+	}
+	if (!allowedAlgorithms.includes(resolved.name)) {
 		throw agentError(
 			"BAD_REQUEST",
 			ERR.UNSUPPORTED_ALGORITHM,
-			`Key algorithm "${keyAlg}" is not allowed. Accepted: ${allowedAlgorithms.join(", ")}`,
+			`Key algorithm "${resolved.name}" is not allowed. Accepted: ${allowedAlgorithms.join(", ")}`,
 		);
 	}
 }

@@ -525,7 +525,7 @@ export function register(
 			const publicKey = agentPublicKey;
 			if (agentJwksUrl && !publicKey) {
 				// Key resolved from JWKS at verification time
-			} else if (!publicKey || !publicKey.kty || !publicKey.x) {
+			} else if (!publicKey) {
 				throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY);
 			}
 

@@ -5,6 +5,7 @@ import { createAgentAuthBeforeHook } from "./middleware";
 import { createAgentRoutes } from "./routes";
 import { agentSchema } from "./schema";
 import type { AgentAuthOptions, ResolvedAgentAuthOptions } from "./types";
+import { detectMlDsaSupport, isMlDsaAlgorithm } from "./utils/crypto";
 import { createJtiCacheProxy } from "./utils/jti-cache";
 import { createJwksCacheProxy } from "./utils/jwks-cache";
 import { buildRateLimits } from "./utils/rate-limit";
@@ -88,7 +89,20 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 	return {
 		id: "agent-auth",
 		$ERROR_CODES: AGENT_AUTH_ERROR_CODES,
-		init(ctx) {
+		async init(ctx) {
+			const mlDsaAlgorithms =
+				opts.allowedKeyAlgorithms.filter(isMlDsaAlgorithm);
+			if (mlDsaAlgorithms.length > 0 && !(await detectMlDsaSupport())) {
+				// Not advertised and not accepted: the runtime cannot verify them.
+				opts.allowedKeyAlgorithms = opts.allowedKeyAlgorithms.filter(
+					(alg) => !isMlDsaAlgorithm(alg),
+				);
+				ctx.logger.warn(
+					`[agent-auth] allowedKeyAlgorithms lists ${mlDsaAlgorithms.join(", ")}, which this runtime's Web Crypto API cannot verify. ` +
+						"Keys of these algorithms are refused and discovery does not list them. " +
+						'ML-DSA needs Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the "webcrypto_modern_algorithms" compatibility flag.',
+				);
+			}
 			if (opts.dangerouslySkipJtiCheck) {
 				ctx.logger.warn(
 					"[agent-auth] WARNING: dangerouslySkipJtiCheck is enabled — " +

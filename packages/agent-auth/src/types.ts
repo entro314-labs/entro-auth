@@ -445,8 +445,16 @@ export interface AgentAuthOptions {
 	 */
 	requireAuthForCapabilities?: boolean;
 	/**
-	 * Allowed key algorithms for agent/host keypairs (§5.1).
-	 * Use JWK curve names (`"Ed25519"`, `"P-256"`), **not** JWA identifiers.
+	 * Allowed key algorithms for agent/host keypairs (§5.1), as discovery
+	 * advertises them. Use JWK curve names (`"Ed25519"`, `"P-256"`), **not**
+	 * JWA identifiers, `"RSA"` for RSA keys, and the parameter set
+	 * (`"ML-DSA-44"`, `"ML-DSA-65"`, `"ML-DSA-87"`) for ML-DSA keys (JWK key
+	 * type `AKP`, RFC 9964).
+	 *
+	 * ML-DSA is accepted and advertised only where the runtime's Web Crypto
+	 * API verifies it (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare
+	 * Workers with the `webcrypto_modern_algorithms` compatibility flag);
+	 * elsewhere it is dropped from the list with a warning.
 	 * @default ["Ed25519"]
 	 */
 	allowedKeyAlgorithms?: string[];
@@ -858,12 +866,20 @@ export function normalizeCapabilityRequests(
 	});
 }
 
-/** Ed25519 JWK (or other supported key types). */
+/**
+ * An agent or host key as a JWK: Ed25519 (`OKP`) by default, or another type
+ * the server's `allowedKeyAlgorithms` lists, such as ML-DSA (`AKP`, with `alg`
+ * and `pub`).
+ */
 export interface AgentJWK {
 	kty: string;
 	crv?: string;
 	x?: string;
 	d?: string;
+	/** The algorithm an `AKP` key is bound to, such as `"ML-DSA-65"`. */
+	alg?: string;
+	/** An `AKP` key's public key. */
+	pub?: string;
 	kid?: string;
 	[key: string]: unknown;
 }

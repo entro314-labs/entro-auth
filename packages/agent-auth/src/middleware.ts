@@ -12,7 +12,11 @@ import {
 } from "./errors";
 import { getCapabilityLocation, verifyAudience } from "./routes/_helpers";
 import { parseCapabilityIds } from "./utils/capabilities";
-import { hashRequestBody, verifyJWT } from "./utils/crypto";
+import {
+	hashRequestBody,
+	resolveKeyAlgorithm,
+	verifyJWT,
+} from "./utils/crypto";
 import type { JtiCacheStore } from "./utils/jti-cache";
 import type { JwksCacheStore } from "./utils/jwks-cache";
 
@@ -26,8 +30,8 @@ function isKeyAlgorithmAllowed(
 	key: AgentJWK,
 	allowedAlgorithms: string[],
 ): boolean {
-	const keyAlg = key.crv ?? key.kty;
-	return !!keyAlg && allowedAlgorithms.includes(keyAlg);
+	const resolved = resolveKeyAlgorithm(key);
+	return resolved.ok && allowedAlgorithms.includes(resolved.name);
 }
 
 import type {

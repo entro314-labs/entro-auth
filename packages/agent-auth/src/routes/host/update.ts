@@ -92,9 +92,6 @@ export function updateHost(opts: ResolvedAgentAuthOptions) {
 			}
 
 			if (publicKey) {
-				if (!publicKey.kty || !publicKey.x) {
-					throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY);
-				}
 				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 				update.publicKey = JSON.stringify(publicKey);
 				update.kid = (publicKey.kid as string | undefined) ?? null;

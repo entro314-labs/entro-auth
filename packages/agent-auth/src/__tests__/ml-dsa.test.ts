@@ -1,0 +1,421 @@
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { getTestInstance } from "entro-auth/test";
+import { calculateJwkThumbprint } from "jose";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AgentAuthOptions, AgentJWK } from "../types";
+import { verifyJWT } from "../utils/crypto";
+import type { TestKeyAlgorithm } from "./helpers";
+import {
+	agentAuth,
+	agentAuthClientPlugin,
+	BASE,
+	createAgentJWT,
+	createTestClient,
+	expectError,
+	generateTestKeypair,
+	json,
+	signTestJWT,
+} from "./helpers";
+
+/**
+ * ML-DSA keys (JWK key type `AKP`) for hosts and agents, opt-in through
+ * `allowedKeyAlgorithms`.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc9964
+ */
+
+const CAPABILITIES = [{ name: "read_data", description: "Read user data" }];
+
+async function setup(options?: Partial<AgentAuthOptions>) {
+	const t = await getTestInstance(
+		{
+			plugins: [
+				agentAuth({
+					capabilities: CAPABILITIES,
+					defaultHostCapabilities: ["read_data"],
+					...options,
+				}),
+			],
+		},
+		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
+	);
+	const { headers } = await t.signInWithTestUser();
+	const cookie = headers.get("cookie") ?? "";
+	const client = createTestClient((req) => t.auth.handler(req));
+
+	const createHost = (publicKey: unknown) =>
+		client.authedPost(
+			"/host/create",
+			{
+				name: "Host",
+				public_key: publicKey,
+				default_capabilities: ["read_data"],
+			},
+			cookie,
+		);
+
+	return { t, client, cookie, createHost };
+}
+
+async function discoveredAlgorithms(
+	client: ReturnType<typeof createTestClient>,
+) {
+	const res = await client.api("/agent-configuration", { method: "GET" });
+	return (await json<{ algorithms: string[] }>(res)).algorithms;
+}
+
+describe.each(["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const)(
+	"%s host and agent keys",
+	(alg) => {
+		it("are advertised, registered and verified", async () => {
+			const { client, createHost } = await setup({
+				allowedKeyAlgorithms: ["Ed25519", alg],
+			});
+			expect(await discoveredAlgorithms(client)).toEqual(["Ed25519", alg]);
+
+			const hostKeypair = await generateTestKeypair(alg);
+			const createRes = await createHost(hostKeypair.publicKey);
+			expect(createRes.ok).toBe(true);
+			const { hostId } = await json<{ hostId: string }>(createRes);
+
+			const agentKeypair = await generateTestKeypair(alg);
+			const { agentId, body } = await client.registerAgentViaHost({
+				hostKeypair,
+				agentKeypair,
+				hostId,
+				capabilities: ["read_data"],
+			});
+			expect(body.status).toBe("active");
+
+			const jwt = await createAgentJWT(agentKeypair.privateKey, agentId);
+			const res = await client.api("/agent/session", {
+				method: "GET",
+				headers: { authorization: `Bearer ${jwt}` },
+			});
+			expect(res.ok).toBe(true);
+			const session = await json<{ agent: { id: string } }>(res);
+			expect(session.agent.id).toBe(agentId);
+
+			// A JWT signed by another key of the same parameter set fails.
+			const other = await generateTestKeypair(alg);
+			const forged = await createAgentJWT(other.privateKey, agentId);
+			await expectError(
+				await client.api("/agent/session", {
+					method: "GET",
+					headers: { authorization: `Bearer ${forged}` },
+				}),
+				"invalid_jwt",
+			);
+		});
+	},
+);
+
+describe("ML-DSA keys", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("are refused by a deployment that keeps the default algorithms", async () => {
+		const { client, createHost } = await setup();
+		expect(await discoveredAlgorithms(client)).toEqual(["Ed25519"]);
+
+		const { publicKey } = await generateTestKeypair("ML-DSA-65");
+		await expectError(await createHost(publicKey), "unsupported_algorithm");
+	});
+
+	it("are refused for a parameter set the deployment does not allow", async () => {
+		const { createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const { publicKey } = await generateTestKeypair("ML-DSA-44");
+		await expectError(await createHost(publicKey), "unsupported_algorithm");
+	});
+
+	it("are refused when they carry the private seed", async () => {
+		const { createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const { privateKey } = await generateTestKeypair("ML-DSA-65");
+		const body = await expectError(
+			await createHost(privateKey),
+			"invalid_public_key",
+		);
+		expect(body.message).toContain("private");
+	});
+
+	it("are refused when alg and kty disagree", async () => {
+		const { createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const mlDsa = (await generateTestKeypair("ML-DSA-65")).publicKey;
+		const ed25519 = (await generateTestKeypair()).publicKey;
+
+		for (const key of [
+			{ ...mlDsa, alg: "EdDSA" },
+			{ ...mlDsa, alg: undefined },
+			{ ...mlDsa, crv: "Ed25519" },
+			{ ...ed25519, alg: "ML-DSA-65" },
+			{ ...ed25519, kty: "AKP" },
+			{ ...ed25519, kty: "EC" },
+		]) {
+			const res = await createHost(key);
+			expect(res.ok).toBe(false);
+			const body = await json<{ error: string }>(res);
+			expect(["invalid_public_key", "unsupported_algorithm"]).toContain(
+				body.error,
+			);
+		}
+	});
+
+	it("are refused, like any unknown key type, instead of being verified as EdDSA", async () => {
+		const { createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const { publicKey } = await generateTestKeypair();
+		await expectError(
+			await createHost({ ...publicKey, kty: "XYZ" }),
+			"invalid_public_key",
+		);
+	});
+
+	/** An agent whose key the server reads from a JWKS that serves `servedKey`. */
+	async function registerJwksAgent(
+		client: ReturnType<typeof createTestClient>,
+		createHost: (publicKey: unknown) => Promise<Response>,
+		servedKey: (keypair: {
+			publicKey: AgentJWK;
+			privateKey: AgentJWK;
+		}) => AgentJWK,
+	) {
+		const hostKeypair = await generateTestKeypair();
+		const { hostId } = await json<{ hostId: string }>(
+			await createHost(hostKeypair.publicKey),
+		);
+
+		const agentKeypair = await generateTestKeypair("ML-DSA-65");
+		const kid = await calculateJwkThumbprint(
+			agentKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
+		);
+		const jwksUrl = "https://agent.example.com/.well-known/jwks.json";
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(
+				async () =>
+					new Response(
+						JSON.stringify({ keys: [{ ...servedKey(agentKeypair), kid }] }),
+						{ status: 200 },
+					),
+			);
+
+		const hostJWT = await signTestJWT({
+			privateKey: hostKeypair.privateKey,
+			subject: hostId,
+			issuer: hostId,
+			typ: "host+jwt",
+			audience: BASE,
+			additionalClaims: {
+				host_public_key: hostKeypair.publicKey,
+				agent_jwks_url: jwksUrl,
+			},
+		});
+		const regRes = await client.api("/agent/register", {
+			method: "POST",
+			headers: { authorization: `Bearer ${hostJWT}` },
+			body: JSON.stringify({ name: "JWKS agent", capabilities: ["read_data"] }),
+		});
+		expect(regRes.ok).toBe(true);
+		const { agent_id: agentId } = await json<{ agent_id: string }>(regRes);
+
+		const sign = () =>
+			signTestJWT({
+				privateKey: agentKeypair.privateKey,
+				subject: agentId,
+				audience: BASE,
+				kid,
+			});
+		return { sign, jwksUrl, fetchSpy };
+	}
+
+	it("are read from a JWKS URL", async () => {
+		const { client, createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const { sign, jwksUrl, fetchSpy } = await registerJwksAgent(
+			client,
+			createHost,
+			(keypair) => keypair.publicKey,
+		);
+
+		const res = await client.api("/agent/session", {
+			method: "GET",
+			headers: { authorization: `Bearer ${await sign()}` },
+		});
+		expect(res.ok).toBe(true);
+		expect(fetchSpy).toHaveBeenCalledWith(jwksUrl, expect.anything());
+
+		const introspected = await client.api("/agent/introspect", {
+			method: "POST",
+			body: JSON.stringify({ token: await sign() }),
+		});
+		expect((await json<{ active: boolean }>(introspected)).active).toBe(true);
+	});
+
+	it("are refused from a JWKS that serves the private seed, and introspect as inactive", async () => {
+		const { client, createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const { sign, fetchSpy } = await registerJwksAgent(
+			client,
+			createHost,
+			(keypair) => keypair.privateKey,
+		);
+
+		await expectError(
+			await client.api("/agent/session", {
+				method: "GET",
+				headers: { authorization: `Bearer ${await sign()}` },
+			}),
+			"invalid_public_key",
+		);
+
+		const introspected = await client.api("/agent/introspect", {
+			method: "POST",
+			body: JSON.stringify({ token: await sign() }),
+		});
+		expect(introspected.status).toBe(200);
+		expect(await json<{ active: boolean }>(introspected)).toEqual({
+			active: false,
+		});
+		expect(fetchSpy).toHaveBeenCalled();
+	});
+
+	it("become the host's identity, its JWK thumbprint, when a host rotates to one", async () => {
+		const { client, createHost } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+		});
+		const oldKeypair = await generateTestKeypair();
+		const { hostId } = await json<{ hostId: string }>(
+			await createHost(oldKeypair.publicKey),
+		);
+
+		const newKeypair = await generateTestKeypair("ML-DSA-65");
+		const rotateJWT = await signTestJWT({
+			privateKey: oldKeypair.privateKey,
+			subject: hostId,
+			issuer: hostId,
+			typ: "host+jwt",
+			audience: BASE,
+		});
+		const rotateRes = await client.api("/host/rotate-key", {
+			method: "POST",
+			headers: { authorization: `Bearer ${rotateJWT}` },
+			body: JSON.stringify({ public_key: newKeypair.publicKey }),
+		});
+		expect(rotateRes.ok).toBe(true);
+		const { host_id: newHostId } = await json<{ host_id: string }>(rotateRes);
+		expect(newHostId).toBe(
+			await calculateJwkThumbprint(
+				newKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
+			),
+		);
+
+		const agentKeypair = await generateTestKeypair();
+		const { body } = await client.registerAgentViaHost({
+			hostKeypair: newKeypair,
+			agentKeypair,
+			hostId: newHostId,
+			capabilities: ["read_data"],
+		});
+		expect(body.status).toBe("active");
+	});
+
+	/**
+	 * A host may register dynamically with the key inside its own JWT. A key
+	 * whose curve is Ed25519 but whose `alg` names ML-DSA used to pass the
+	 * curve check and be verified as EdDSA.
+	 */
+	it("refuse a dynamically registered host key whose alg contradicts its curve", async () => {
+		const { client } = await setup({
+			allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"],
+			allowDynamicHostRegistration: true,
+		});
+		const hostKeypair = await generateTestKeypair();
+		const contradictory = { ...hostKeypair.publicKey, alg: "ML-DSA-65" };
+		const hostId = await calculateJwkThumbprint(
+			hostKeypair.publicKey as Parameters<typeof calculateJwkThumbprint>[0],
+		);
+		const hostJWT = await signTestJWT({
+			privateKey: hostKeypair.privateKey,
+			subject: hostId,
+			issuer: hostId,
+			typ: "host+jwt",
+			audience: BASE,
+			additionalClaims: {
+				host_public_key: contradictory,
+				agent_public_key: (await generateTestKeypair()).publicKey,
+			},
+		});
+		const res = await client.api("/agent/register", {
+			method: "POST",
+			headers: { authorization: `Bearer ${hostJWT}` },
+			body: JSON.stringify({ name: "Agent", capabilities: ["read_data"] }),
+		});
+		expect(res.ok).toBe(false);
+		const body = await json<{ error: string }>(res);
+		expect(["invalid_public_key", "unsupported_algorithm"]).toContain(
+			body.error,
+		);
+	});
+});
+
+describe("verifyJWT", () => {
+	async function refusal(publicKey: AgentJWK, jwt: string) {
+		try {
+			await verifyJWT({ jwt, publicKey, maxAge: 60 });
+		} catch (error) {
+			if (isAPIError(error)) return error.body;
+			throw error;
+		}
+		return undefined;
+	}
+
+	it("verifies each key by the algorithm the key names", async () => {
+		for (const alg of [
+			"Ed25519",
+			"ML-DSA-44",
+			"ML-DSA-65",
+			"ML-DSA-87",
+		] satisfies TestKeyAlgorithm[]) {
+			const { publicKey, privateKey } = await generateTestKeypair(alg);
+			const jwt = await createAgentJWT(privateKey, "agent");
+			const payload = await verifyJWT({ jwt, publicKey, maxAge: 60 });
+			expect(payload?.sub).toBe("agent");
+		}
+	});
+
+	it("refuses keys it cannot resolve to one algorithm, instead of trying EdDSA", async () => {
+		const ed25519 = await generateTestKeypair();
+		const jwt = await createAgentJWT(ed25519.privateKey, "agent");
+
+		for (const publicKey of [
+			{ ...ed25519.publicKey, alg: "ML-DSA-65" },
+			{ ...ed25519.publicKey, kty: "XYZ" },
+			{ ...ed25519.publicKey, crv: "Ed25519", kty: "AKP" },
+			{ kty: "oct", k: "c2VjcmV0" },
+		]) {
+			expect(await refusal(publicKey, jwt)).toMatchObject({
+				error: expect.stringMatching(
+					/^(invalid_public_key|unsupported_algorithm)$/,
+				),
+			});
+		}
+	});
+
+	it("refuses an ML-DSA key that carries its private seed", async () => {
+		const { privateKey } = await generateTestKeypair("ML-DSA-65");
+		const jwt = await createAgentJWT(privateKey, "agent");
+		expect(await refusal(privateKey, jwt)).toMatchObject({
+			error: "invalid_public_key",
+		});
+	});
+});

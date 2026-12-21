@@ -44,10 +44,6 @@ export function enrollHost(opts: ResolvedAgentAuthOptions) {
 		async (ctx) => {
 			const { token, public_key: publicKey, name } = ctx.body;
 
-			if (!publicKey.kty || !publicKey.x) {
-				throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY);
-			}
-
 			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 
 			const tokenHash = await hashToken(token);

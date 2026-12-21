@@ -129,10 +129,6 @@ export function rotateHostKey(
 				}
 			}
 
-			if (!publicKey.kty || !publicKey.x) {
-				throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY);
-			}
-
 			validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 
 			const kid = (publicKey.kid as string | undefined) ?? null;

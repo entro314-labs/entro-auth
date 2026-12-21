@@ -16,14 +16,22 @@ export const agentAuthClientPlugin = () => agentAuthClient();
 export const BASE = "http://localhost:3000";
 export const API = `${BASE}/api/auth`;
 
-export async function generateTestKeypair(): Promise<{
+export type TestKeyAlgorithm =
+	| "Ed25519"
+	| "ML-DSA-44"
+	| "ML-DSA-65"
+	| "ML-DSA-87";
+
+export async function generateTestKeypair(
+	algorithm: TestKeyAlgorithm = "Ed25519",
+): Promise<{
 	publicKey: AgentJWK;
 	privateKey: AgentJWK;
 }> {
-	const { publicKey, privateKey } = await generateKeyPair("EdDSA", {
-		crv: "Ed25519",
-		extractable: true,
-	});
+	const { publicKey, privateKey } =
+		algorithm === "Ed25519"
+			? await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: true })
+			: await generateKeyPair(algorithm, { extractable: true });
 	return {
 		publicKey: (await exportJWK(publicKey)) as AgentJWK,
 		privateKey: (await exportJWK(privateKey)) as AgentJWK,
@@ -39,13 +47,21 @@ export async function signTestJWT(opts: {
 	expiresInSeconds?: number;
 	capabilities?: string[];
 	additionalClaims?: Record<string, unknown>;
+	kid?: string;
 }): Promise<string> {
-	const key = await importJWK(opts.privateKey, "EdDSA");
+	// An ML-DSA (`AKP`) key names its algorithm; every other test key is Ed25519.
+	const alg =
+		opts.privateKey.kty === "AKP" ? String(opts.privateKey.alg) : "EdDSA";
+	const key = await importJWK(opts.privateKey, alg);
 	const builder = new SignJWT({
 		...(opts.capabilities ? { capabilities: opts.capabilities } : {}),
 		...opts.additionalClaims,
 	})
-		.setProtectedHeader({ alg: "EdDSA", typ: opts.typ ?? "agent+jwt" })
+		.setProtectedHeader({
+			alg,
+			typ: opts.typ ?? "agent+jwt",
+			...(opts.kid ? { kid: opts.kid } : {}),
+		})
 		.setSubject(opts.subject)
 		.setAudience(opts.audience)
 		.setIssuedAt()

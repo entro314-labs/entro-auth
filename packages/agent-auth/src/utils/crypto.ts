@@ -1,22 +1,144 @@
+import { hasPrivateJwkMember } from "@entro-auth/core/oauth2/internal";
 import { base64Url } from "@entro-auth/core/utils/base64";
-import { importJWK, errors as joseErrors, jwtVerify } from "jose";
+import {
+	generateKeyPair,
+	importJWK,
+	errors as joseErrors,
+	jwtVerify,
+} from "jose";
+import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type { AgentJWK } from "../types";
 
-const CRV_TO_ALG: Record<string, string> = {
-	Ed25519: "EdDSA",
-	Ed448: "EdDSA",
+/**
+ * ML-DSA parameter sets (FIPS 204) an agent or host key may use, as JWK key
+ * type `AKP` with one of these in its required `alg` (RFC 9964). They are
+ * accepted only when listed in `allowedKeyAlgorithms` and the runtime's Web
+ * Crypto API verifies ML-DSA.
+ */
+export const ML_DSA_ALGORITHMS = [
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
+] as const;
+export type MlDsaAlgorithm = (typeof ML_DSA_ALGORITHMS)[number];
+
+export function isMlDsaAlgorithm(value: unknown): value is MlDsaAlgorithm {
+	return ML_DSA_ALGORITHMS.some((alg) => alg === value);
+}
+
+const EC_ALGORITHM_BY_CURVE: Record<string, string> = {
 	"P-256": "ES256",
 	"P-384": "ES384",
 	"P-521": "ES512",
 };
+const OKP_CURVES = ["Ed25519", "Ed448"];
 
-/** Derive the JWA algorithm identifier from a JWK's `crv` or `kty`. */
-function resolveAlgorithm(key: AgentJWK): string {
-	const curveAlgorithm = key.crv ? CRV_TO_ALG[key.crv] : undefined;
-	if (curveAlgorithm) return curveAlgorithm;
-	if (key.kty === "OKP") return "EdDSA";
-	if (key.kty === "RSA") return "RS256";
-	return "EdDSA";
+/**
+ * What a public key resolves to: the name `allowedKeyAlgorithms` lists it under
+ * (a curve, `"RSA"`, or an ML-DSA parameter set) and the JWS algorithm it
+ * verifies with. A key that resolves to neither is refused:
+ * `"invalid_public_key"` for a malformed key or one carrying private key
+ * material, `"unsupported_algorithm"` for a well-formed key of a type or
+ * algorithm this plugin does not verify.
+ */
+export type KeyResolution =
+	| { ok: true; name: string; alg: string }
+	| {
+			ok: false;
+			error: "invalid_public_key" | "unsupported_algorithm";
+			reason: string;
+	  };
+
+function hasMember(key: Record<string, unknown>, member: string): boolean {
+	return typeof key[member] === "string" && key[member].length > 0;
+}
+
+/**
+ * Resolves a public JWK by its `kty` first, then its `crv` or `alg`. Nothing
+ * falls back to another algorithm: a key whose members disagree (an `alg` that
+ * is not the one its type and curve verify with, a curve on a key type without
+ * curves) is refused, so the algorithm never comes from the JWT header or a
+ * guess (§5.1).
+ */
+export function resolveKeyAlgorithm(
+	key: Record<string, unknown>,
+): KeyResolution {
+	const kty = key.kty;
+	const crv = key.crv;
+	const alg = key.alg;
+	const invalid = (reason: string): KeyResolution => ({
+		ok: false,
+		error: "invalid_public_key",
+		reason,
+	});
+	const unsupported = (reason: string): KeyResolution => ({
+		ok: false,
+		error: "unsupported_algorithm",
+		reason,
+	});
+	const disagree = () =>
+		invalid(`Key alg "${String(alg)}" does not match its kty "${String(kty)}"`);
+
+	switch (kty) {
+		case "OKP": {
+			if (typeof crv !== "string" || !OKP_CURVES.includes(crv)) {
+				return unsupported(`Key curve "${String(crv)}" is not supported`);
+			}
+			if (!hasMember(key, "x")) return invalid("OKP key has no x");
+			if (alg !== undefined && alg !== "EdDSA" && alg !== crv)
+				return disagree();
+			return { ok: true, name: crv, alg: "EdDSA" };
+		}
+		case "EC": {
+			const curveAlg =
+				typeof crv === "string" ? EC_ALGORITHM_BY_CURVE[crv] : undefined;
+			if (typeof crv !== "string" || !curveAlg) {
+				return unsupported(`Key curve "${String(crv)}" is not supported`);
+			}
+			if (!hasMember(key, "x") || !hasMember(key, "y")) {
+				return invalid("EC key has no x or y");
+			}
+			if (alg !== undefined && alg !== curveAlg) return disagree();
+			return { ok: true, name: crv, alg: curveAlg };
+		}
+		case "RSA": {
+			if (crv !== undefined) return invalid("RSA key has a crv");
+			if (!hasMember(key, "n") || !hasMember(key, "e")) {
+				return invalid("RSA key has no n or e");
+			}
+			if (alg !== undefined && alg !== "RS256") return disagree();
+			return { ok: true, name: "RSA", alg: "RS256" };
+		}
+		case "AKP": {
+			// RFC 9964 §3: an AKP key is bound to the one algorithm in its `alg`.
+			if (crv !== undefined) return invalid("AKP key has a crv");
+			if (!isMlDsaAlgorithm(alg)) return disagree();
+			if (hasPrivateJwkMember(key)) {
+				return invalid("AKP key carries private key material");
+			}
+			if (!hasMember(key, "pub")) return invalid("AKP key has no pub");
+			return { ok: true, name: alg, alg };
+		}
+		default:
+			return invalid(`Key type "${String(kty)}" is not supported`);
+	}
+}
+
+let mlDsaSupport: Promise<boolean> | undefined;
+
+/**
+ * Finds out, once per process, whether this runtime's Web Crypto API has
+ * ML-DSA (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with
+ * the `webcrypto_modern_algorithms` compatibility flag). Generating a throwaway
+ * key pair is the check, as in the OAuth provider; `false` is the finding, not
+ * a failure.
+ */
+export function detectMlDsaSupport(): Promise<boolean> {
+	mlDsaSupport ??= generateKeyPair("ML-DSA-44").then(
+		() => true,
+		() => false,
+	);
+	return mlDsaSupport;
 }
 
 /** Base64url-encode a Uint8Array without padding. */
@@ -45,17 +167,28 @@ export interface VerifyJWTOptions {
  * or `null` if verification fails for a legitimate JOSE reason.
  *
  * The algorithm is always derived from the key, never from the
- * JWT header, to prevent algorithm confusion attacks (§5.1).
+ * JWT header, to prevent algorithm confusion attacks (§5.1). A key
+ * that resolves to no algorithm is refused with an `UNAUTHORIZED`
+ * error rather than verified with a guessed one.
  */
 export async function verifyJWT(
 	opts: VerifyJWTOptions,
 ): Promise<Record<string, unknown> | null> {
+	const resolved = resolveKeyAlgorithm(opts.publicKey);
+	if (!resolved.ok) {
+		throw agentError(
+			"UNAUTHORIZED",
+			resolved.error === "invalid_public_key"
+				? ERR.INVALID_PUBLIC_KEY
+				: ERR.UNSUPPORTED_ALGORITHM,
+			resolved.reason,
+		);
+	}
 	try {
-		const alg = resolveAlgorithm(opts.publicKey);
-		const key = await importJWK(opts.publicKey, alg);
+		const key = await importJWK(opts.publicKey, resolved.alg);
 		const { payload } = await jwtVerify(opts.jwt, key, {
 			maxTokenAge: `${opts.maxAge}s`,
-			algorithms: [alg],
+			algorithms: [resolved.alg],
 		});
 		return payload as Record<string, unknown>;
 	} catch (err) {

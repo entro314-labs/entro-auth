@@ -63,9 +63,6 @@ export function createHost(opts: ResolvedAgentAuthOptions) {
 			const isEnrollmentFlow = !publicKey && !jwksUrl;
 
 			if (publicKey) {
-				if (!publicKey.kty || !publicKey.x) {
-					throw agentError("BAD_REQUEST", ERR.INVALID_PUBLIC_KEY);
-				}
 				validateKeyAlgorithm(publicKey, opts.allowedKeyAlgorithms);
 			}
 
