@@ -36,7 +36,7 @@ export function InfrastructureContent({
 	return (
 		<>
 			<section className="mx-auto grid max-w-[1120px] justify-items-start gap-7 px-8 pt-14 pb-14 max-[900px]:px-5 max-[900px]:pt-10">
-				<p className="flex items-center gap-3">
+				<p className="flex flex-wrap items-center gap-x-3 gap-y-2">
 					<span className="voice text-micro tracking-[0.1em] text-ink-2 uppercase">
 						<span className="text-record" aria-hidden="true">
 							●{" "}
@@ -47,7 +47,7 @@ export function InfrastructureContent({
 						{t.status}
 					</Badge>
 				</p>
-				<h1 className="display max-w-[18ch] text-[64px] max-[900px]:text-[42px]">
+				<h1 className="display max-w-[18ch] text-[64px] wrap-anywhere hyphens-auto max-[900px]:text-[42px]">
 					{t.title}
 				</h1>
 				<p className="max-w-[60ch] text-[17px] leading-[1.6] text-ink-2">

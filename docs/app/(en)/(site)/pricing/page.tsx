@@ -113,7 +113,7 @@ export default async function PricingPage({
 						</span>
 						{t.eyebrow}
 					</p>
-					<h1 className="display max-w-[16ch] text-[64px] max-[900px]:text-[42px]">
+					<h1 className="display max-w-[16ch] text-[64px] wrap-anywhere hyphens-auto max-[900px]:text-[42px]">
 						{t.title}
 					</h1>
 					<p className="max-w-[58ch] text-[17px] leading-[1.6] text-ink-2">
