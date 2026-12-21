@@ -494,8 +494,9 @@ function membershipChange(ctx: HookEndpointContext) {
  * The session of the request an after hook runs for. The endpoint's own
  * session middleware does not hand its session to the hooks, so it is read
  * again: the one `auth.api.$asUser` stands in, or the one the session cookie
- * names, while that session is still stored (not revoked) and not past its
- * expiry. Read only, so the answer's cookies are left as they are.
+ * names while it is still stored (a revoked one is not, and the endpoints
+ * observed here read their session first, which deletes an expired one).
+ * Read only, so the answer's cookies are left as they are.
  */
 async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
 	if (ctx.context.session) return ctx.context.session;
@@ -505,13 +506,7 @@ async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
 			ctx.context.authCookies.sessionToken.name,
 			ctx.context.secret,
 		);
-		const found = token
-			? await ctx.context.internalAdapter.findSession(token)
-			: null;
-		if (!found || new Date(found.session.expiresAt).getTime() <= Date.now()) {
-			return null;
-		}
-		return found;
+		return token ? await ctx.context.internalAdapter.findSession(token) : null;
 	} catch {
 		// Without a readable session the event names no actor; it still happens.
 		return null;

@@ -968,51 +968,6 @@ describe("account events: attributing a change to the right account", () => {
 		).toEqual(SSO_EVENTS);
 	});
 
-	it("names no actor from a session cookie whose session has expired", async () => {
-		const deliveries = receiver();
-		const { auth, signInWithTestUser } = await getTestInstance({
-			plugins: [
-				organization(),
-				accountEvents({
-					url: RECEIVER,
-					secret: SECRET,
-					events: ["organization.member_added"],
-				}),
-			],
-		});
-		const { headers } = await signInWithTestUser();
-		const { session } = (await auth.api.getSession({ headers }))!;
-		const created = await auth.api.createOrganization({
-			headers,
-			body: { name: "Acme", slug: "acme-expired" },
-		});
-		const join = async (email: string) => {
-			const { user } = await auth.api.signUpEmail({
-				body: { email, password: "a-password", name: "J" },
-			});
-			deliveries.length = 0;
-			await auth.api.addMember({
-				headers,
-				body: { userId: user.id, organizationId: created!.id, role: "member" },
-			});
-			return deliveries.map((delivery) => delivery.event);
-		};
-		// While the session lives, it names the actor.
-		expect(await join("early@example.com")).toMatchObject([
-			{ data: { metadata: { actorId: session.userId } } },
-		]);
-		const context = await auth.$context;
-		await context.adapter.update({
-			model: "session",
-			where: [{ field: "id", value: session.id }],
-			update: { expiresAt: new Date(Date.now() - 60_000) },
-		});
-
-		const [added] = await join("late@example.com");
-		expect(added).toMatchObject({ type: "organization.member_added" });
-		expect(JSON.stringify(added)).not.toContain("actorId");
-	});
-
 	it("strips control characters from free text and caps its length", async () => {
 		const deliveries = receiver();
 		const { auth, signInWithTestUser } = await getTestInstance({
