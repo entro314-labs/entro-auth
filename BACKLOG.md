@@ -4,9 +4,9 @@ Known limits that were looked at and left, with what would have to change to lif
 
 ## Found by running SCIM behind the TanStack Start handlers (2026-12-21)
 
-Open:
+Fixed, with a changeset:
 
-- `authHandlers` in `packages/tanstack-start/src/server.ts` returns `GET` and `POST` only. SCIM changes and removes with `PUT`, `PATCH` and `DELETE`, so behind a route built from it those requests never reach the auth handler: TanStack Start answers them itself (the app's page, or a 404), and a directory's deactivations and deletions are lost without an error from the library. The handler it wraps takes any method. A host can add the three methods to its route by hand with the same function; the helper should return them. Not changed here: it needs a test, a changeset and a release.
+- `authHandlers` in `packages/tanstack-start/src/server.ts` returned `GET` and `POST` only, so a directory's SCIM `PUT`, `PATCH` and `DELETE` never reached the auth handler behind a route built from it. It now returns all five, as the Next.js and SolidStart helpers do. A host that added the three methods to its route by hand can drop them once it is on the release that carries this.
 
 ## Found while giving OpsisID its deadlines (2026-12-21)
 

@@ -163,4 +163,31 @@ describe("the handlers of the auth route", () => {
 		expect((await session.json()).user.email).toBe("test@test.com");
 		expect(await signOut.json()).toEqual({ success: true });
 	});
+
+	it("forward PUT, PATCH and DELETE, which SCIM changes and removes with", async () => {
+		const seen: string[] = [];
+		const handlers = authHandlers((run) =>
+			run({
+				handler: async (request: Request) => {
+					seen.push(`${request.method} ${new URL(request.url).pathname}`);
+					return new Response(null, { status: 204 });
+				},
+			}),
+		);
+
+		for (const method of ["PUT", "PATCH", "DELETE"] as const) {
+			const response = await handlers[method]({
+				request: new Request("http://localhost:3000/api/auth/scim/v2/Users/1", {
+					method,
+				}),
+			});
+			expect(response.status).toBe(204);
+		}
+
+		expect(seen).toEqual([
+			"PUT /api/auth/scim/v2/Users/1",
+			"PATCH /api/auth/scim/v2/Users/1",
+			"DELETE /api/auth/scim/v2/Users/1",
+		]);
+	});
 });

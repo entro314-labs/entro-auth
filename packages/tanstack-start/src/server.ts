@@ -11,7 +11,9 @@ import { DEFAULT_TOKEN_COOKIE, tokenFromCookies } from "./token";
 export type WithAuth<Auth> = <T>(run: (auth: Auth) => Promise<T>) => Promise<T>;
 
 /**
- * The handlers of the auth route.
+ * The handlers of the auth route, for every method the auth server answers:
+ * `GET` and `POST`, and the `PUT`, `PATCH` and `DELETE` that SCIM changes and
+ * removes with.
  *
  * @example
  * ```ts title="src/routes/api/auth/$.ts"
@@ -29,7 +31,13 @@ export function authHandlers(
 ) {
 	const handle = ({ request }: { request: Request }) =>
 		withAuth((auth) => auth.handler(request));
-	return { GET: handle, POST: handle };
+	return {
+		GET: handle,
+		POST: handle,
+		PUT: handle,
+		PATCH: handle,
+		DELETE: handle,
+	};
 }
 
 export interface SessionTokenOptions {
