@@ -74,8 +74,23 @@ export function isGraphError(e: unknown): e is GraphError {
 	);
 }
 
-/** The SCIM client's operations; `replace` also takes whether this is a reactivation (see update). */
-export type EntraIdClient = Omit<ReturnType<typeof scimClient>, "replace"> & {
+/**
+ * The SCIM client's operations; `replace` also takes whether this is a reactivation (see update),
+ * and `create` whether an account already holding the user's immutableId is provably theirs.
+ */
+export type EntraIdClient = Omit<
+	ReturnType<typeof scimClient>,
+	"replace" | "create"
+> & {
+	/**
+	 * `owns`: whether the account with this id is provably the user's (a create of ours whose reply
+	 * was lost, or one linked to them). Only such an account is reclaimed when it already holds the
+	 * immutableId; any other fails the create with a 409 GraphError naming it as `holder`.
+	 */
+	create(
+		user: ScimUser,
+		o?: { owns?: (id: string) => Promise<boolean> },
+	): Promise<string>;
 	replace(
 		id: string,
 		user: ScimUser,
@@ -175,11 +190,22 @@ export function entraIdClient(
 			);
 		}
 		const cap = responseCap(method, path);
-		const text = await readLimited(res, cap);
+		let text: string | null;
+		try {
+			text = await readLimited(res, cap);
+		} catch (e) {
+			// The connection dropped (or timed out) while the body was read: a network error like any other.
+			throw scimError(
+				`${method} ${path}: ${fetchFailure(e, timeoutMs)}`,
+				null,
+				true,
+			);
+		}
+		// No status: the answer was never read, so it isn't the app refusing anything.
 		if (text === null && res.ok)
 			throw scimError(
 				`${method} ${path}: ${res.status}: ${tooLarge(cap)} (check the target's url)`,
-				res.status,
+				null,
 				true,
 			);
 		let json: {
@@ -424,9 +450,10 @@ export function entraIdClient(
 	}
 
 	/**
-	 * Another object holds the immutableId: if it's this user's account (a create whose reply was
-	 * lost, or a user deleted into the recycle bin and now back), it's theirs again: restored from
-	 * the bin if need be (which keeps its userPrincipalName and immutableId; tested live), and updated.
+	 * Another object holds the immutableId, and it's provably this user's account (a create whose
+	 * reply was lost, or one linked to them: a user deleted into the recycle bin and now back): it's
+	 * theirs again, restored from the bin if need be (which keeps its userPrincipalName and
+	 * immutableId; tested live), and updated. Only called for such an account (see create's `owns`).
 	 */
 	async function reclaim(holder: string, user: ScimUser): Promise<string> {
 		const live = await request(
@@ -592,7 +619,10 @@ export function entraIdClient(
 				throw e;
 			}
 		},
-		async create(user: ScimUser) {
+		async create(
+			user: ScimUser,
+			o: { owns?: (id: string) => Promise<boolean> } = {},
+		) {
 			const { body: extra, manager } = enterprise(user, null);
 			// Nothing to set is left out of a create: no nulls, no empty lists.
 			const set = (o: Record<string, unknown>) =>
@@ -646,8 +676,22 @@ export function entraIdClient(
 					e.conflict === "onPremisesImmutableId" &&
 					e.holder &&
 					user.externalId
-				)
-					return reclaim(e.holder, user);
+				) {
+					if (o.owns && (await o.owns(e.holder)))
+						return reclaim(e.holder, user);
+					// Not provably ours: an administrator sets this very value on cloud accounts to federate
+					// them with a SAML identity provider. Never updated, switched on or restored here; a 409,
+					// so the outbox looks the account up and decides (adopt).
+					throw graphError(
+						`POST /users: ${user.userName}: the immutableId ${user.externalId} is already held by an Entra account (${e.holder}) this server didn't create`,
+						409,
+						false,
+						undefined,
+						e.code,
+						e.conflict,
+						e.holder,
+					);
+				}
 				// The userPrincipalName is another account's: a 409, so the outbox looks it up and decides.
 				if (e.conflict === "userPrincipalName")
 					throw scimError(
@@ -665,8 +709,22 @@ export function entraIdClient(
 			}
 			if (!created?.id)
 				throw scimError("POST /users: the response has no id", null, false);
-			// If this fails, the retry finds the account by its immutableId (above) and sets it then.
-			await setManager(created.id, manager);
+			// If this fails, the retry finds the account by its immutableId (above) and sets it then. The
+			// account is made, so the error has no status: it's no refusal of the create, which would
+			// drop the pending link that finds the account again.
+			try {
+				await setManager(created.id, manager);
+			} catch (e) {
+				if (!isScimError(e)) throw e;
+				throw scimError(
+					`POST /users: ${user.userName}: the account was made (${created.id}), but ${e.message}`,
+					null,
+					e.retryable,
+					e.retryAfterMs,
+					undefined,
+					e.rateLimited === true || e.status === 429,
+				);
+			}
 			return created.id;
 		},
 		replace: update,

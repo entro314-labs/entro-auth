@@ -1,7 +1,7 @@
 import { getCurrentAdapter } from "entro-auth";
 import type { AuthContext } from "entro-auth";
 import { auditLog } from "./audit";
-import { entraIdClient } from "./entra";
+import { entraIdClient, isGraphError } from "./entra";
 import type { EntraIdClient } from "./entra";
 import { googleWorkspaceClient } from "./google";
 // The outbox: one job per (target, user) saying "make the app match this user", and one link per
@@ -328,6 +328,8 @@ export interface GroupLink {
 	/** The app's id for the group; empty while its create is pending. */
 	remoteId: string;
 	displayName: string;
+	/** Made elsewhere and taken over (adopt): never deleted by us, only emptied. */
+	adopted?: boolean | null;
 }
 
 export type Outcome = "done" | "retry" | "failed" | "busy";
@@ -862,6 +864,29 @@ export function outbox(
 		);
 	}
 
+	/**
+	 * Whether the app's account with this id is linked to this user: the id their link here held
+	 * before this attempt (`before`), or one a link of theirs holds, here or at another target (two
+	 * targets at one app share an account). Asked only of an account that also carries the user's
+	 * externalId (at Entra, their immutableId), so an id from another app can't pass for it.
+	 */
+	async function linkedToUser(
+		userId: string,
+		remoteId: string,
+		before: string | null,
+	): Promise<boolean> {
+		if (remoteId === before) return true;
+		const rows = (await adapter.findMany({
+			model: LINK_MODEL,
+			where: [
+				{ field: "remoteId", value: remoteId },
+				{ field: "userId", value: userId },
+			],
+			limit: 1,
+		})) as Link[];
+		return rows.some((l) => l.remoteId === remoteId && l.userId === userId);
+	}
+
 	/** Should this user be at this target now? */
 	async function wanted(
 		target: Target,
@@ -1276,6 +1301,12 @@ export function outbox(
 					return null;
 				}
 			}
+			// The account the link held until now (gone from under it, or in Entra's recycle bin): still
+			// provably this user's, though the pending link below no longer names it.
+			const heldBefore = link?.remoteId || null;
+			/** An account at the app this user provably has: a create of ours whose reply was lost, or one linked to them. */
+			const provablyTheirs = async (id: string) =>
+				pendingBefore || (await linkedToUser(userId, id, heldBefore));
 			// Pending first: if the reply to the create is lost, we still know to look for it. Pending
 			// links have no id, so groups never list a user the app hasn't confirmed.
 			await saveLink(target, userId, {
@@ -1286,21 +1317,58 @@ export function outbox(
 			});
 			let remoteId: string;
 			try {
-				remoteId = await client.create(scim);
+				remoteId =
+					target.type === "entra-id"
+						? await (client as unknown as EntraIdClient).create(scim, {
+								owns: provablyTheirs,
+							})
+						: await client.create(scim);
 			} catch (e) {
 				if (!isScimError(e)) throw e;
 				if (e.status !== 409) {
-					// Maybe created (no reply, or an error on the way back): keep the pending link to find
-					// it later. A refusal means nothing was created, except at Entra ID, where an error can
-					// follow the account's creation (its manager refused, say): the pending link is kept
-					// there, and found again by its immutableId, so a later ban or delete still reaches it.
-					if (!e.retryable && !("findByExternalId" in client))
-						await dropLink(key);
+					// Maybe created (no answer, a timeout, a 5xx, a 202): keep the pending link to find it
+					// later. An answer refusing the create (a 3xx or 4xx: no permission yet, a bad request)
+					// means nothing was made, so nothing is pending: kept, the link would later pass for a
+					// create of ours whose reply was lost, and an account someone else made meanwhile with
+					// our externalId would be taken for ours. Unless an earlier create is still unaccounted
+					// for (pending before), the link goes back to what it was: an account it held stays
+					// this user's. At Entra ID an error after the account was made (its manager refused,
+					// say) has no status (see its create): the pending link stays, and the account is found
+					// again by its immutableId, so a later ban or delete still reaches it.
+					const refused =
+						e.status !== null &&
+						e.status >= 300 &&
+						e.status < 500 &&
+						e.status !== 408;
+					if (
+						(refused && !pendingBefore && target.type !== "webhook") ||
+						(!e.retryable && !("findByExternalId" in client))
+					) {
+						if (link?.remoteId)
+							await saveLink(target, userId, {
+								remoteId: link.remoteId,
+								userName: link.userName,
+								externalId: link.externalId ?? null,
+								active: link.active,
+							});
+						else await dropLink(key);
+					}
 					throw e;
 				}
 				// Already there (provisioned by hand, or our own create whose reply was lost): adopt it,
 				// but only if it's ours, or nobody's and the email is verified.
-				const found = await client.findByUserName(scim.userName);
+				// At Entra, an account holding the user's immutableId that isn't provably theirs (create's
+				// `owns`): that account, found by the immutableId, is the one decided on.
+				const held =
+					isGraphError(e) && e.conflict === "onPremisesImmutableId"
+						? e.holder
+						: null;
+				const found =
+					held && externalId
+						? await (client as unknown as EntraIdClient).findByExternalId(
+								externalId,
+							)
+						: await client.findByUserName(scim.userName);
 				const refuse = async (why: string) => {
 					// After a lost reply, the account may be the one our own create made: the pending link
 					// is kept, so a later ban or delete still looks for it (and fails loudly if it can't
@@ -1318,6 +1386,12 @@ export function outbox(
 						false,
 					);
 				};
+				// Not among the tenant's users: in the recycle bin (or another's create, not shown yet). Never
+				// restored here: an administrator decides that.
+				if (held && found?.id !== held)
+					return refuse(
+						`an Entra account this server didn't create (${held}) already holds this user's immutableId, and it's in the recycle bin (or not shown yet); restore it in Entra first, and set adopt: true on the target, if it should be taken over`,
+					);
 				if (!found) {
 					// Google's directory (and Graph's replicas) take a moment to show a new account: retried, with the link kept.
 					if (target.type === "google-workspace" || target.type === "entra-id")
@@ -1335,21 +1409,24 @@ export function outbox(
 						);
 					return refuse("the app says it exists but can't find it");
 				}
-				const ours =
+				// Our externalId alone doesn't make it ours: an administrator (or another tool) can set the
+				// same value, as when federating Entra with a SAML identity provider. Ours only if this user
+				// provably has it: a create of ours whose reply was lost, or a link to it.
+				const sameExternalId =
 					found.externalId !== null && found.externalId === externalId;
+				const ours = sameExternalId && (await provablyTheirs(found.id));
 				if (!ours) {
 					// Tied to another user, such as a deleted user whose email was reused: never handed
 					// over (by the app's externalId, or by our own links for apps that don't keep it).
-					if (found.externalId !== null)
+					if (found.externalId !== null && !sameExternalId)
 						return refuse(
 							`the app's account belongs to another user (externalId ${found.externalId})`,
 						);
 					const owner = await ownerOf(target, found.id);
 					if (owner && owner !== userId)
 						return refuse("the app's account is linked to another user");
-					// Nobody's: only for an address the user has shown they own, and only when the
-					// account's userName is that address: a custom userName (mapUser) proves nothing about
-					// who the account was made for.
+					// Nobody's (or carrying our externalId, made elsewhere): only for an address the user
+					// has shown they own.
 					if ((user as ProvisionedUser).emailVerified !== true)
 						return refuse(
 							"an account with this userName exists at the app, and the user's email is not verified",
@@ -1360,7 +1437,9 @@ export function outbox(
 					// the immutableId changes how they sign in.
 					if (target.adopt !== true)
 						return refuse(
-							"an account with this userName already exists at the app and isn't known to be ours; set adopt: true on the target to take over such accounts",
+							sameExternalId
+								? `an account with this user's ${target.type === "entra-id" ? "immutableId" : "externalId"} already exists at the app, and this server didn't create it; set adopt: true on the target to take over such accounts`
+								: "an account with this userName already exists at the app and isn't known to be ours; set adopt: true on the target to take over such accounts",
 						);
 					// Taking it over would switch it back on, with whatever it held (at Google, someone's
 					// mailbox): an admin decides that.
@@ -1372,9 +1451,12 @@ export function outbox(
 									? "the Entra account is disabled; enable it in Entra first if it should be taken over"
 									: "the app's account is deactivated; reactivate it at the app first if it should be taken over",
 						);
+					// Found by userName only: a custom userName (mapUser) proves nothing about who the
+					// account was made for. (Our externalId on it says more than any userName.)
 					if (
+						!sameExternalId &&
 						scim.userName.toLowerCase() !==
-						(user as ProvisionedUser).email.toLowerCase()
+							(user as ProvisionedUser).email.toLowerCase()
 					)
 						return refuse(
 							"an account with this userName exists at the app, and its userName isn't the user's verified email, so it isn't taken over",
@@ -1382,7 +1464,7 @@ export function outbox(
 				}
 				await update(found.id);
 				remoteId = found.id;
-				// Made elsewhere (not ours by externalId): adopted, so never deleted by us, only deactivated.
+				// Made elsewhere (not provably ours): adopted, so never deleted by us, only deactivated.
 				if (!ours) {
 					await saveLink(target, userId, {
 						remoteId,
@@ -1479,6 +1561,12 @@ export function outbox(
 				});
 				return confirmAt();
 			}
+			// Gone from Entra's users, into its recycle bin for 30 days, still holding the user's
+			// immutableId. While the user exists, the link stays (inactive): it's what shows the account
+			// is theirs, so a user back within that time has it restored, where an account holding the
+			// immutableId that nothing links to is never taken over (create's `owns`). Dropped when the
+			// user is deleted, and by a purge.
+			if (entra && user && retiring === "none") return recheckAt;
 			await dropLink(key);
 			return recheckAt;
 		}
@@ -2395,7 +2483,7 @@ export function outbox(
 		target: Target,
 		ref: GroupRef,
 		organizationId: string,
-		fields: { remoteId: string; displayName: string },
+		fields: { remoteId: string; displayName: string; adopted?: boolean },
 	) {
 		const key = keyFor(ref.kind, target.id, ref.id);
 		// kind and subjectId are written on every save, so links from before 1.0 gain them too.
@@ -2462,35 +2550,51 @@ export function outbox(
 			});
 			return null;
 		}
+		/** The group, under the link's name, with no members: what a group we may not delete becomes. */
+		const emptyAt = (id: string, displayName: string) => {
+			const empty = {
+				schemas: [SCIM_GROUP_SCHEMA],
+				externalId,
+				displayName,
+				members: [],
+			};
+			const compat = target.compat ?? {};
+			return compat.groupUpdate === "patch"
+				? client.patchGroup(id, empty, {
+						membersFrom: compat.groupMembers,
+						batch: compat.maxGroupMembersPerRequest,
+					})
+				: client.replaceGroup(id, empty);
+		};
+		/**
+		 * A linked group going away: removed, or, taken over (adopted), only emptied, never deleted by
+		 * us. A 404 counts as gone.
+		 */
+		const retire = async (id: string, l: GroupLink) => {
+			try {
+				if (l.adopted) await emptyAt(id, l.displayName);
+				else await client.removeGroup(id);
+			} catch (e) {
+				if (!notFound(e)) throw e;
+				return false;
+			}
+			return true;
+		};
 		// Decommissioning: a group of ours is emptied, not removed, so what the app ties to it (AWS
 		// permission sets, Access policies) survives a cancel; the purge removes it. None is made.
 		if (retiring === "deactivate") {
 			if (!link) return null;
-			const empty = {
-				schemas: [SCIM_GROUP_SCHEMA],
-				externalId,
-				displayName: link.displayName,
-				members: [],
-			};
-			const compat = target.compat ?? {};
-			const emptyAt = (id: string) =>
-				compat.groupUpdate === "patch"
-					? client.patchGroup(id, empty, {
-							membersFrom: compat.groupMembers,
-							batch: compat.maxGroupMembersPerRequest,
-						})
-					: client.replaceGroup(id, empty);
 			let remoteId = link.remoteId;
 			if (remoteId) {
 				try {
-					await emptyAt(remoteId);
+					await emptyAt(remoteId, link.displayName);
 					return null;
 				} catch (e) {
 					if (!notFound(e)) throw e;
 				}
 			} else if (target.type === "webhook") {
 				// Pending at a receiver: its id is our externalId.
-				await emptyAt(externalId);
+				await emptyAt(externalId, link.displayName);
 				return null;
 			}
 			// Gone, under another id, or pending (a create whose reply was lost): the list tells.
@@ -2503,7 +2607,7 @@ export function outbox(
 				});
 				return null;
 			}
-			await emptyAt(remoteId);
+			await emptyAt(remoteId, link.displayName);
 			await adapter.updateMany({
 				model: GROUP_LINK_MODEL,
 				where: [{ field: "key", value: key }],
@@ -2511,23 +2615,20 @@ export function outbox(
 			});
 			return null;
 		}
-		// A purge removes every group of ours there.
+		// A purge removes every group of ours there (a taken-over one is emptied).
 		const now = retiring === "purge" ? null : await resolveGroup(target, ref);
 
 		if (!now?.wanted) {
 			if (!link) return null;
 			if (link.remoteId) {
-				try {
-					await client.removeGroup(link.remoteId);
-				} catch (e) {
-					if (!notFound(e)) throw e;
+				if (!(await retire(link.remoteId, link))) {
 					// Gone, or a wrong URL: the list tells (and throws if the app can't be asked).
 					const found = await client.findGroupByName(
 						link.displayName,
 						externalId,
 					);
 					if (found && found.externalId === externalId)
-						await client.removeGroup(found.id);
+						await retire(found.id, link);
 				}
 			} else if (target.type === "webhook") {
 				// Pending at a receiver: it may have the group; its id is our externalId.
@@ -2614,16 +2715,14 @@ export function outbox(
 						);
 				}
 			}
-			// Only once the old group is gone does the link move: a failed delete is retried, finding the
-			// new group above rather than making another.
-			try {
-				await client.removeGroup(link.remoteId);
-			} catch (e) {
-				if (!notFound(e)) throw e;
-			}
+			// Only once the old group is gone (a taken-over one: emptied) does the link move: a failed
+			// delete is retried, finding the new group above rather than making another. The new group
+			// is ours, so the link is no longer adopted.
+			await retire(link.remoteId, link);
 			await saveGroupLink(target, ref, organizationId, {
 				remoteId: created,
 				displayName,
+				adopted: false,
 			});
 			return null;
 		}
@@ -2655,9 +2754,11 @@ export function outbox(
 		const pendingBefore = link !== null && !link.remoteId;
 		/**
 		 * A group without our externalId, found after a create of ours that may have made it (its
-		 * reply lost, at an app that drops externalId): ours only if it has members and every one is
-		 * someone we'd put there. A group made by hand in the meantime, with anyone else in it, is
-		 * never taken over; an empty one can't be told apart, so it isn't either.
+		 * reply lost, at an app that drops externalId): it may be ours only if it has members and every
+		 * one is someone we'd put there. A group made by hand in the meantime, with anyone else in it,
+		 * is never taken over; an empty one can't be told apart, so it isn't either. Even then nothing
+		 * proves this server made it (the pending link outlives creates the app refused with a 403 or
+		 * a 5xx, too): it's taken over only with `adopt: true`, and recorded as adopted.
 		 */
 		const onlyOurs = async (found: {
 			id: string;
@@ -2677,18 +2778,31 @@ export function outbox(
 			target.type !== "webhook"
 		) {
 			const found = await client.findGroupByName(link.displayName, externalId);
-			if (
-				found &&
-				!(await otherOwner(found.id)) &&
-				(found.externalId === externalId || (await onlyOurs(found)))
-			) {
-				if (compat.groupRename === "recreate")
-					await client.removeGroup(found.id);
-				else {
+			if (found && !(await otherOwner(found.id))) {
+				// Ours by externalId: renamed (or, at apps that can't rename, removed and made anew).
+				if (found.externalId === externalId) {
+					if (compat.groupRename === "recreate")
+						await client.removeGroup(found.id);
+					else {
+						await updateGroup(found.id);
+						await saveGroupLink(target, ref, organizationId, {
+							remoteId: found.id,
+							displayName,
+						});
+						return null;
+					}
+				} else if (
+					target.adopt === true &&
+					compat.groupRename !== "recreate" &&
+					(await onlyOurs(found))
+				) {
+					// Not provably ours: taken over (adopt), and never deleted by us. At an app that can't
+					// rename it's left as it is: it could only be deleted.
 					await updateGroup(found.id);
 					await saveGroupLink(target, ref, organizationId, {
 						remoteId: found.id,
 						displayName,
+						adopted: true,
 					});
 					return null;
 				}
@@ -2730,13 +2844,24 @@ export function outbox(
 			displayName,
 		});
 		let remoteId: string;
+		// Made by us: not adopted (whatever an earlier group under this link was). Taken over: adopted.
+		let adopted: boolean | undefined = false;
 		try {
 			remoteId = await createGroup();
 		} catch (e) {
-			if (!(isScimError(e) && e.status === 409)) throw e;
-			// A group with this name exists. Ours (our externalId, or no externalId after our own create
-			// whose reply was lost) is updated; anyone else's is never taken over: replacing it would
-			// rewrite its members.
+			if (!(isScimError(e) && e.status === 409)) {
+				// Refused: nothing was made, so the pending link goes, as a user's does. Kept, it would
+				// later pass for a create of ours whose reply was lost.
+				if (isScimError(e) && !e.retryable)
+					await adapter.deleteMany({
+						model: GROUP_LINK_MODEL,
+						where: [{ field: "key", value: key }],
+					});
+				throw e;
+			}
+			// A group with this name exists. Ours (our externalId) is updated; one without it, after a
+			// create of ours whose reply may have been lost, only with adopt (see onlyOurs); anyone
+			// else's is never taken over: replacing it would rewrite its members.
 			const found = await client.findGroupByName(displayName, externalId);
 			// Google's reads trail its writes: right after our own create it can say "exists" and still
 			// not show the group (found live). Retried, with the pending link kept, as for users.
@@ -2746,16 +2871,31 @@ export function outbox(
 					409,
 					true,
 				);
-			const ours =
-				found !== null &&
-				!(await otherOwner(found.id)) &&
-				(found.externalId === externalId ||
-					(pendingBefore && (await onlyOurs(found))));
-			if (!found || !ours) return refuse();
+			if (!found || (await otherOwner(found.id))) return refuse();
+			if (found.externalId !== externalId) {
+				if (!pendingBefore || !(await onlyOurs(found))) return refuse();
+				if (target.adopt !== true) {
+					await adapter.deleteMany({
+						model: GROUP_LINK_MODEL,
+						where: [{ field: "key", value: key }],
+					});
+					const what = ref.kind === "group" ? "organization" : ref.kind;
+					throw scimError(
+						`group ${displayName}: a group with this name, holding only this ${what}'s members, already exists at the app, and the app doesn't keep externalId, so nothing shows this server made it; set adopt: true on the target to take it over, or rename one of them`,
+						409,
+						false,
+					);
+				}
+				adopted = true;
+			} else adopted = undefined; // ours by externalId: as the link already says
 			await updateGroup(found.id);
 			remoteId = found.id;
 		}
-		await saveGroupLink(target, ref, organizationId, { remoteId, displayName });
+		await saveGroupLink(target, ref, organizationId, {
+			remoteId,
+			displayName,
+			...(adopted === undefined ? {} : { adopted }),
+		});
 		return null;
 	}
 
@@ -3665,7 +3805,7 @@ export function outbox(
 			});
 		if (complete)
 			log.warn(
-				`[scim] ${target.id}: ${purge ? `purge complete: none of its accounts (but adopted ones) or groups left there; ${row.total} accounts and ${row.groupsTotal} groups when it started` : `decommission complete: none of its accounts active there, its groups emptied; ${row.total} accounts and ${row.groupsTotal} groups when it started`}`,
+				`[scim] ${target.id}: ${purge ? `purge complete: none of its accounts or groups left there but adopted ones (deactivated, or emptied); ${row.total} accounts and ${row.groupsTotal} groups when it started` : `decommission complete: none of its accounts active there, its groups emptied; ${row.total} accounts and ${row.groupsTotal} groups when it started`}`,
 			);
 		// The next step, in the next run: this one's deliveries go first.
 		return next && !later ? now : later;

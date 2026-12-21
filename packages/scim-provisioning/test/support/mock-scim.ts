@@ -22,12 +22,16 @@ export interface StoredGroup {
 	members: { value: string }[];
 }
 
-/** `accepted`: done, but answered 202 without a body (RFC 9967's asynchronous requests). */
+/**
+ * `accepted`: done, but answered 202 without a body (RFC 9967's asynchronous requests).
+ * `brokenBody`: done and answered, but the connection drops while the body is read.
+ */
 export type Fault =
 	| { status: number; retryAfter?: string; detail?: string }
 	| { timeout: true }
 	| { lostReply: true }
-	| { accepted: true };
+	| { accepted: true }
+	| { brokenBody: true };
 
 /**
  * `keepsExternalId: false`: an app that ignores externalId, as many do. `patch: true`: PATCH can
@@ -146,6 +150,20 @@ export function mockScim(
 		if (fault && "lostReply" in fault) {
 			await answer(url, method, path, body, init);
 			throw new TypeError("network connection lost");
+		}
+		if (fault && "brokenBody" in fault) {
+			const res = await answer(url, method, path, body, init);
+			let sent = false;
+			return new Response(
+				new ReadableStream<Uint8Array>({
+					pull(controller) {
+						if (sent) return controller.error(new TypeError("terminated"));
+						sent = true;
+						controller.enqueue(new TextEncoder().encode('{"id":"'));
+					},
+				}),
+				{ status: res.status, headers: res.headers },
+			);
 		}
 		if (fault && "timeout" in fault) {
 			// Never answer: the client's AbortSignal ends the wait.

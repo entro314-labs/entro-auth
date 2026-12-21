@@ -88,14 +88,30 @@ export interface TargetOptions {
 	 */
 	requireVerifiedEmail?: boolean | undefined;
 	/**
-	 * Take over an account that already exists at the app, made by hand or by another tool, when
-	 * it's nobody's (no externalId, not linked here), active, and its userName is the user's
-	 * verified email. Off by default: taking over sends our attributes over the account's (with
-	 * `update: "put"`, every attribute an administrator set there is replaced), and at Google
-	 * Workspace and Entra ID it could reach someone's real mailbox (and at Entra, change how they
-	 * sign in). Without it, a create that meets such an account fails and names this option. An
-	 * account taken over is never deleted by this plugin, only deactivated, even with
-	 * `deprovision: "delete"`.
+	 * Take over an account or group that already exists at the app and that this server didn't make
+	 * (made by hand or by another tool). Ours are only accounts linked here, or carrying our
+	 * externalId after an earlier create of ours that may have made them (no answer, a timeout, a
+	 * server error: a create the app refused leaves nothing pending), and groups linked here or
+	 * carrying our externalId. Others are taken over:
+	 * - an account without an externalId, found by userName: when no other user is linked to it,
+	 *   it's active, the user's email is verified, and its userName is that email;
+	 * - an account already carrying the user's externalId (at Entra ID, their immutableId, which an
+	 *   administrator sets by hand to federate accounts with a SAML identity provider): when no
+	 *   other user is linked to it, it's active (one in Entra's recycle bin is never restored), and
+	 *   the user's email is verified;
+	 * - a group without our externalId (at an app that drops it), found after a create of ours that
+	 *   failed without a final refusal, when it has members and everyone in it is someone we'd put
+	 *   there.
+	 * An account with another externalId, and any other group with the same name, never is. Off by
+	 * default: taking over sends our attributes over the account's (with `update: "put"`, every
+	 * attribute an administrator set there is replaced) or a group's members over its own, and at
+	 * Google Workspace and Entra ID it could reach someone's real mailbox (and at Entra, change how
+	 * they sign in). Without it, a create that meets such an account or group fails and names this
+	 * option, and it's left as it was: not changed, switched on, restored or linked, so nothing this
+	 * plugin does later reaches it. What's taken over is recorded as adopted: an account is never
+	 * deleted by this plugin, only deactivated, even with `deprovision: "delete"` or a purge; a group
+	 * is never deleted, only emptied (when its organization, team or role goes, by a purge, or by a
+	 * rename with `compat.groupRename: "recreate"`).
 	 */
 	adopt?: boolean | undefined;
 	/** Only members of this organization (Entro Auth's organization plugin). */
@@ -213,7 +229,8 @@ export interface TargetOptions {
 	/**
 	 * What leaving means at the app: `deactivate` (active=false, the default) or `delete`. At Entra
 	 * ID, deactivating also revokes the user's sessions, and deleting puts them in the recycle bin
-	 * for 30 days, never purged: a user back within that time is restored.
+	 * for 30 days, never purged: their link stays (inactive) as the proof the account is theirs, and
+	 * a user back within that time is restored.
 	 */
 	deprovision?: "deactivate" | "delete" | undefined;
 	/** Per request; default 10 seconds. */

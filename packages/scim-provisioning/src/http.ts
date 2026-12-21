@@ -58,15 +58,27 @@ export async function readLimited(
 	return new TextDecoder().decode(all);
 }
 
-/** C0 and C1 control characters, and the Unicode line and paragraph separators. */
-// oxlint-disable-next-line no-control-regex -- matching control characters is the point
-const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+/**
+ * C0 and C1 control characters, the Unicode line and paragraph separators, and the bidirectional
+ * controls: ALM (U+061C), LRM and RLM (U+200E, U+200F), the embeddings and overrides (U+202A to
+ * U+202E) and the isolates (U+2066 to U+2069).
+ */
+const UNSAFE =
+	// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+	/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
 
 /**
  * Text that came from a target (an error's detail, a redirect's `Location`), made safe to log and
- * store: control characters and line and paragraph separators removed, so it can't start a forged
- * log line or move a terminal's cursor, then cut to `max` characters.
+ * store: control characters, line and paragraph separators and bidirectional controls removed, so
+ * it can't start a forged log line, move a terminal's cursor or reorder what's shown around it,
+ * then cut to `max` characters (code points: a character outside the BMP is never split in two).
  */
 export function targetText(text: string, max: number): string {
-	return text.replace(UNSAFE, "").slice(0, max);
+	let out = "";
+	let n = 0;
+	for (const c of text.replace(UNSAFE, "")) {
+		if (n++ >= max) break;
+		out += c;
+	}
+	return out;
 }

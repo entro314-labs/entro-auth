@@ -12,7 +12,8 @@
 // the next `lose.accountEnabled` PATCHes that change accountEnabled and the next `lose.delete`
 // deletes are answered as done and dropped whole.
 // `refuse.manager`: setting a manager answers 400. `refuse.conflict`: the next create meets an
-// ObjectConflict on that property (proxyAddresses, say).
+// ObjectConflict on that property (proxyAddresses, say). `refuse.create`: the next create answers
+// 403 Authorization_RequestDenied, as before an administrator grants the app's permissions.
 // `deleteLag`: as found live, a user deleted moments ago still reads as live by id (GET 200) though
 // changes to it 404, for the next `deleteLag` reads.
 // `lag`: as found live, a user created moments ago isn't there by id or userPrincipalName yet
@@ -81,9 +82,14 @@ export function mockGraph(
 	const ghosts = new Map<string, number>();
 	/** Writes to answer as done and drop, like Graph's replicas sometimes do. */
 	const lose = { accountEnabled: 0, delete: 0 };
-	const refuse: { manager: boolean; conflict: string | null } = {
+	const refuse: {
+		manager: boolean;
+		conflict: string | null;
+		create: boolean;
+	} = {
 		manager: false,
 		conflict: null,
+		create: false,
 	};
 	const requests: { method: string; path: string; body?: unknown }[] = [];
 	const tokenRequests: { body: URLSearchParams }[] = [];
@@ -323,6 +329,14 @@ export function mockGraph(
 			});
 		}
 		if (path === "/users" && method === "POST") {
+			if (refuse.create) {
+				refuse.create = false;
+				return apiError(
+					403,
+					"Authorization_RequestDenied",
+					"Insufficient privileges to complete the operation.",
+				);
+			}
 			const b = body ?? {};
 			for (const k of [
 				"accountEnabled",

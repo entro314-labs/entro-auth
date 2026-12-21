@@ -7,8 +7,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { credentials, forgetTokens } from "../../src/credentials";
 import { entraIdClient } from "../../src/entra";
 import { googleWorkspaceClient } from "../../src/google";
-import { MAX_LIST_RESPONSE_BYTES, MAX_RESPONSE_BYTES } from "../../src/http";
-import { SCIM_USER_SCHEMA, scimClient } from "../../src/scim-client";
+import {
+	MAX_LIST_RESPONSE_BYTES,
+	MAX_RESPONSE_BYTES,
+	targetText,
+} from "../../src/http";
+import {
+	isScimError,
+	SCIM_USER_SCHEMA,
+	scimClient,
+} from "../../src/scim-client";
 import type { ScimUser } from "../../src/scim-client";
 import type { DeliveryFailure } from "../../src/types";
 import { webhookClient } from "../../src/webhook";
@@ -53,9 +61,13 @@ const failure = (p: Promise<unknown>) =>
 		(e: unknown) => e as Error & { status: number | null; retryable: boolean },
 	);
 
-/** No C0 or C1 control character, and no line or paragraph separator. */
-// oxlint-disable-next-line no-control-regex -- matching control characters is the point
-const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+/**
+ * No C0 or C1 control character, no line or paragraph separator, and no bidirectional control
+ * (ALM, LRM, RLM, the embeddings and overrides, the isolates): text that reorders what's around it.
+ */
+const UNSAFE =
+	// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+	/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/;
 
 describe("response bodies are read up to a cap", () => {
 	it("a SCIM app's success answer over the cap fails the request, retried, without reading it all", async () => {
@@ -74,6 +86,8 @@ describe("response bodies are read up to a cap", () => {
 		);
 		// Retried with backoff, like a wrong URL: a create may have happened, so its pending link stays.
 		expect(e.retryable).toBe(true);
+		// No status: the app's answer was never read, so it can't be said to have refused anything.
+		expect(e.status).toBeNull();
 		expect(read.pulled).toBeLessThan(2 * MAX_RESPONSE_BYTES);
 	});
 
@@ -115,6 +129,7 @@ describe("response bodies are read up to a cap", () => {
 		const e = await failure(client.findByUserName("bo@example.com"));
 		expect(e.message).toMatch(/larger than/);
 		expect(e.retryable).toBe(true);
+		expect(e.status).toBeNull();
 		expect(read.pulled).toBeGreaterThan(0);
 		expect(read.pulled).toBeLessThan(2 * MAX_RESPONSE_BYTES);
 	});
@@ -152,6 +167,7 @@ describe("response bodies are read up to a cap", () => {
 			new RegExp(`larger than ${MAX_LIST_RESPONSE_BYTES} bytes`),
 		);
 		expect(e.retryable).toBe(true);
+		expect(e.status).toBeNull();
 		expect(read.pulled).toBeGreaterThan(MAX_LIST_RESPONSE_BYTES);
 		expect(read.pulled).toBeLessThan(2 * MAX_LIST_RESPONSE_BYTES);
 	});
@@ -194,6 +210,7 @@ describe("response bodies are read up to a cap", () => {
 		expect(e.message).toMatch(/^token request to login\.example: 200/);
 		expect(e.message).toMatch(/larger than/);
 		expect(e.retryable).toBe(true);
+		expect(e.status).toBeNull();
 		expect(read.pulled).toBeLessThan(2 * MAX_RESPONSE_BYTES);
 	});
 
@@ -210,6 +227,86 @@ describe("response bodies are read up to a cap", () => {
 		);
 		expect(e).toMatchObject({ status: 500, retryable: true });
 		expect(read.pulled).toBeLessThan(2 * MAX_RESPONSE_BYTES);
+	});
+});
+
+describe("a connection that drops while the body is read", () => {
+	const broken = () =>
+		new Response(
+			new ReadableStream<Uint8Array>({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode('{"id":"'));
+					controller.error(new TypeError("terminated"));
+				},
+			}),
+			{ status: 201, headers: { "content-type": "application/json" } },
+		);
+
+	it("is retried like any other network error, with backoff, and the create's pending link stays", async () => {
+		const h = await createHost({
+			retry: { maxAttempts: 1, baseDelayMs: 1000 },
+		});
+		h.app.failOn("POST", /^\/Users$/, { brokenBody: true });
+		const u = await h.user("Ada Lovelace");
+		const [job] = await h.jobs();
+		expect(job).toMatchObject({
+			userId: u.id,
+			failed: false,
+			lastStatus: null,
+			lastError: expect.stringContaining("POST /Users"),
+		});
+		expect(new Date(job!.nextAttemptAt as Date).getTime()).toBeGreaterThan(
+			Date.now(),
+		);
+		expect(await h.links()).toEqual([
+			expect.objectContaining({ userId: u.id, remoteId: "" }),
+		]);
+	});
+
+	it("at Google and at Microsoft Graph, too", async () => {
+		const google = await mockGoogle();
+		const g = await failure(
+			googleWorkspaceClient({
+				id: "gw",
+				type: "google-workspace",
+				url: google.url,
+				fetch: async (input, init) =>
+					String(input).startsWith(google.url)
+						? broken()
+						: google.fetch(input, init),
+				google: {
+					clientEmail: google.clientEmail,
+					privateKey: google.privateKey,
+					adminEmail: google.admin,
+					tokenUrl: google.tokenUrl,
+				},
+			}).findByUserName("bo@example.com"),
+		);
+		const m = await failure(
+			entraIdClient({
+				id: "e",
+				type: "entra-id",
+				url: "https://graph.microsoft.com/v1.0",
+				entra: {
+					tenantId: "00000000-0000-4000-8000-000000000001",
+					clientId: "c",
+					clientSecret: "s",
+				},
+				fetch: async (input) =>
+					String(input).includes("/oauth2/")
+						? Response.json({
+								access_token: "graph-token",
+								token_type: "Bearer",
+								expires_in: 3600,
+							})
+						: broken(),
+			}).findByUserName("bo@example.com"),
+		);
+		for (const e of [g, m]) {
+			expect(isScimError(e)).toBe(true);
+			expect(e).toMatchObject({ status: null, retryable: true });
+			expect(e.message).toContain("terminated");
+		}
 	});
 });
 
@@ -308,6 +405,34 @@ describe("text from a target is cleaned before it's logged or stored", () => {
 			expect(e.message).toContain("[scim] forged line");
 			expect(e.message).not.toMatch(UNSAFE);
 		}
+	});
+
+	it("bidirectional controls in a SCIM error's detail are removed", async () => {
+		const e = await failure(
+			scimClient({
+				url: "https://scim.example/v2",
+				token: "t",
+				fetch: async () =>
+					Response.json(
+						{
+							detail:
+								"refused \u202egnp.exe\u202c for \u2066admin\u2069 \u061c\u200e\u200f\u202a\u202b\u202d\u2067\u2068 end",
+						},
+						{ status: 400 },
+					),
+			}).create(ada),
+		);
+		expect(e.message).not.toMatch(UNSAFE);
+		expect(e.message).toContain("refused gnp.exe for admin  end");
+	});
+
+	it("the length cut never splits a character in two", () => {
+		// 299 letters, then a character outside the BMP (two UTF-16 units) across the 300th place.
+		const text = `${"a".repeat(299)}\u{1F600}tail`;
+		const cut = targetText(text, 300);
+		expect(cut).toBe(`${"a".repeat(299)}\u{1F600}`);
+		expect(cut.isWellFormed()).toBe(true);
+		expect(targetText("\u{1F600}\u{1F600}", 1)).toBe("\u{1F600}");
 	});
 
 	it("the job's lastError and what onFailure is told", async () => {

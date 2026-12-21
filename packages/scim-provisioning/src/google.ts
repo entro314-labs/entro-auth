@@ -137,11 +137,22 @@ export function googleWorkspaceClient(
 			);
 		}
 		const cap = responseCap(method, path);
-		const text = await readLimited(res, cap);
+		let text: string | null;
+		try {
+			text = await readLimited(res, cap);
+		} catch (e) {
+			// The connection dropped (or timed out) while the body was read: a network error like any other.
+			throw scimError(
+				`${method} ${path}: ${fetchFailure(e, timeoutMs)}`,
+				null,
+				true,
+			);
+		}
+		// No status: the answer was never read, so it isn't the app refusing anything.
 		if (text === null && res.ok)
 			throw scimError(
 				`${method} ${path}: ${res.status}: ${tooLarge(cap)} (check the target's url)`,
-				res.status,
+				null,
 				true,
 			);
 		let json: {

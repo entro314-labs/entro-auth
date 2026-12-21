@@ -137,7 +137,11 @@ describe("Entra ID", () => {
 			expect.objectContaining({ remoteId: id, active: false }),
 		]);
 		await drain(h);
-		expect(await h.links()).toEqual([]);
+		// Gone from the tenant's users, the link still stays (inactive): it shows the account in the
+		// bin is this user's, the only proof that lets it be restored (adoption is off).
+		expect(await h.links()).toEqual([
+			expect.objectContaining({ remoteId: id, active: false }),
+		]);
 		expect(await h.jobs()).toEqual([]);
 
 		// Back: the create meets the immutableId in the bin, and the account is restored and updated.
@@ -326,7 +330,10 @@ describe("Entra ID", () => {
 		await drain(h);
 		expect(atGraph(h)).toEqual([]);
 		expect(h.graph.bin.has(id)).toBe(true);
-		expect(await h.links()).toEqual([]);
+		// In the bin: the link stays, inactive, as the proof the account is this user's.
+		expect(await h.links()).toEqual([
+			expect.objectContaining({ userId: u.id, remoteId: id, active: false }),
+		]);
 		expect(await h.jobs()).toEqual([]);
 	});
 
@@ -443,7 +450,8 @@ describe("Entra ID", () => {
 		const h = await createHost({ targets: [E] });
 		const u = await h.user("Ada Lovelace");
 		const id = atGraph(h)[0]!.id;
-		h.db.prepare('DELETE FROM "scimProvisioningLink"').run();
+		// As after a lost reply: the link is pending (made, but its id never came back).
+		h.db.prepare('UPDATE "scimProvisioningLink" SET "remoteId" = \'\'').run();
 		// A new address too: only the immutableId conflicts, so the account is found by it.
 		await h.ctx.internalAdapter.updateUser(u.id, {
 			name: "Ada Byron",
@@ -795,6 +803,8 @@ describe("Entra ID", () => {
 		};
 
 		it("a holder of the immutableId that isn't ours (live or in the bin) is never taken over", async () => {
+			// Even when the outbox says it owns that id, the holder's own immutableId is checked again.
+			const owns = { owns: async () => true };
 			const live = client("https://graph.microsoft.com/v1.0", (m, p) =>
 				m === "POST" && p === "/users"
 					? conflictOn("x")
@@ -802,7 +812,7 @@ describe("Entra ID", () => {
 						? json(200, { id: "x", onPremisesImmutableId: "theirs" })
 						: undefined,
 			);
-			await expect(live.c.create(user)).rejects.toThrow(
+			await expect(live.c.create(user, owns)).rejects.toThrow(
 				/belongs to another Entra account/,
 			);
 			const binned = client("https://graph.microsoft.com/v1.0", (m, p) =>
@@ -814,10 +824,30 @@ describe("Entra ID", () => {
 							? json(200, { id: "x", onPremisesImmutableId: "theirs" })
 							: undefined,
 			);
-			await expect(binned.c.create(user)).rejects.toThrow(
+			await expect(binned.c.create(user, owns)).rejects.toThrow(
 				/deleted Entra account/,
 			);
 			expect(binned.seen.some((r) => r.url.endsWith("/restore"))).toBe(false);
+		});
+
+		it("a holder the outbox doesn't say it owns is neither read, updated nor restored: a 409 naming it", async () => {
+			const seen = client("https://graph.microsoft.com/v1.0", (m, p) =>
+				m === "POST" && p === "/users"
+					? conflictOn("x")
+					: p === "/users/x"
+						? json(200, { id: "x", onPremisesImmutableId: "ours" })
+						: undefined,
+			);
+			for (const o of [undefined, { owns: async () => false }]) {
+				const e = (await seen.c
+					.create(user, o)
+					.catch((x) => x)) as ScimError & {
+					holder: string;
+				};
+				expect([e.status, e.retryable, e.holder]).toEqual([409, false, "x"]);
+				expect(e.message).toMatch(/this server didn't create/);
+			}
+			expect(seen.seen.filter((r) => r.url.includes("/users/x"))).toEqual([]);
 		});
 
 		it("a holder Graph names but can't show yet is retried without a status, never as a 409", async () => {
@@ -828,7 +858,9 @@ describe("Entra ID", () => {
 						? notFound.clone()
 						: undefined,
 			);
-			const e = (await c.create(user).catch((x) => x)) as ScimError;
+			const e = (await c
+				.create(user, { owns: async () => true })
+				.catch((x) => x)) as ScimError;
 			expect(isScimError(e)).toBe(true);
 			expect([e.status, e.retryable]).toEqual([null, true]);
 		});

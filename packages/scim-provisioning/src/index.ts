@@ -840,6 +840,8 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					subjectId: { type: "string", required: false },
 					remoteId: { type: "string", required: true, index: true },
 					displayName: { type: "string", required: true },
+					/** Taken over from a group made elsewhere (adopt): never deleted, only emptied. */
+					adopted: { type: "boolean", required: false },
 					syncedAt: { type: "date", required: true },
 				},
 			},

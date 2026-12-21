@@ -1,7 +1,8 @@
 // Entro Auth checks the plugin's schema at runtime: a changed table breaks every request until the
 // host migrates. So the schema is pinned here, and any change to it is deliberate and announced.
 // 0.1.0 to 0.3.x: unchanged. 1.0: group links gain `kind` and `subjectId`, and links `adopted`
-// (all optional, so rows written before stay valid).
+// (all optional, so rows written before stay valid). Since: group links gain `adopted` too
+// (optional), for a group taken over with `adopt: true`.
 import { expect, it } from "vitest";
 import { scimProvisioning } from "../../src";
 
@@ -40,6 +41,7 @@ const v1 = {
 		"subjectId",
 		"remoteId",
 		"displayName",
+		"adopted",
 		"syncedAt",
 	],
 };
@@ -60,6 +62,9 @@ it("the schema is 1.0's", () => {
 	// The new columns are optional: rows from before 1.0 have neither.
 	expect(schema.scimProvisioningGroupLink?.fields.kind?.required).toBe(false);
 	expect(schema.scimProvisioningGroupLink?.fields.subjectId?.required).toBe(
+		false,
+	);
+	expect(schema.scimProvisioningGroupLink?.fields.adopted?.required).toBe(
 		false,
 	);
 	// 1.4: jobs are indexed by target (an index only: Entro Auth doesn't check it, so no migration is forced).

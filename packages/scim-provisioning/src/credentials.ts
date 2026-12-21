@@ -237,10 +237,11 @@ async function requestToken(
 		);
 	}
 	const text = await readLimited(res).catch(() => "");
+	// A success answer too large to read has no status: it isn't the endpoint refusing anything.
 	if (text === null)
 		throw scimError(
 			`token request to ${host}: ${res.status}: ${tooLarge(MAX_RESPONSE_BYTES)} (check the token URL)`,
-			res.status,
+			res.ok ? null : res.status,
 			true,
 		);
 	let parsed: unknown = null;

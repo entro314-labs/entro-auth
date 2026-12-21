@@ -574,6 +574,41 @@ describe("decommissioning a target", () => {
 		await expect(purge()).rejects.toThrow(/its purge is complete/);
 	});
 
+	it("a purge empties a group that was taken over (adopted), never deletes it, and still completes", async () => {
+		const { h } = await marked();
+		await adapterOf(h).updateMany({
+			model: "scimProvisioningGroupLink",
+			where: [{ field: "targetId", value: "app" }],
+			update: { adopted: true },
+		});
+		const [group] = [...h.app.groups.values()];
+		await start(h, 3);
+		await drive(
+			h,
+			() => h.auth.api.scimProvisioningRun({ body: { limit: 200 } }),
+			reaches(h, "complete"),
+		);
+		await h.auth.api.scimProvisioningDecommission({
+			body: { targetId: "app", phase: "purge", confirm: 3 } as never,
+		});
+		await drive(
+			h,
+			() => h.auth.api.scimProvisioningRun({ body: { limit: 200 } }),
+			reaches(h, "complete"),
+		);
+		expect(await stateOf(h)).toMatchObject({
+			phase: "purge",
+			state: "complete",
+		});
+		expect([...h.app.groups.values()]).toEqual([
+			expect.objectContaining({ id: group!.id, members: [] }),
+		]);
+		expect(appUsers(h)).toEqual([]);
+		expect(
+			await adapterOf(h).findMany({ model: "scimProvisioningGroupLink" }),
+		).toEqual([]);
+	});
+
 	it("a purge of more than 500 accounts needs their number confirmed", async () => {
 		const { h } = await marked();
 		await start(h, 3);

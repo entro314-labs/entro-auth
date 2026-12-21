@@ -55,9 +55,19 @@ do {
 - Organizations, teams and roles as groups at the application; Enterprise User attributes; profiles for AWS IAM Identity Center, Slack, Atlassian, GitHub Enterprise and Cloudflare Access.
 - A database queue with leases, retries with backoff, `Retry-After`, `maxRequestsPerMinute`, status, drift detection, an audit history, and decommissioning a target.
 
-## Accounts that already exist at an application
+## Accounts and groups that already exist at an application
 
-A target takes over an account made elsewhere (by hand, or by another tool) only with `adopt: true`, and then only if nobody owns it, it is active, and its userName is the user's verified email. Without `adopt`, a create that meets such an account fails with an error naming the option, and the account is left as it was. An account taken over is only ever deactivated by this plugin, never deleted.
+An account is this server's own only when a link records it, or when an earlier create of its own may have made it and the account carries the `externalId` it sent. A create "may have made it" when it got no answer, timed out or met a server error; one the application refused (a 3xx or 4xx answer, such as a 403 before the app has its permissions) leaves nothing pending. A group is this server's own when it carries the group's `externalId`, or a link records it. Anything else was made elsewhere (by hand, or by another tool), and a target takes it over only with `adopt: true`:
+
+- An account without an `externalId`, found by userName: only if no other user is linked to it, it is active, the user's email is verified, and its userName is that email.
+- An account that already carries the user's `externalId` (at Entra ID, their `onPremisesImmutableId`, the value an administrator sets by hand to federate an account with a SAML identity provider): only if no other user is linked to it, it is active (an account in Entra's recycle bin is never restored), and the user's email is verified.
+- A group without this server's `externalId`, at an application that drops it, found after a create of the group that failed without a final refusal: only if it has members and every one is someone the group should have.
+
+An account with another `externalId`, and any other group with the same name, is never taken over. Without `adopt`, a create that meets an account or group made elsewhere fails with an error naming the option, and it is left as it was: not changed, switched back on, restored or linked, so nothing the plugin does later, a delete included, reaches it.
+
+What is taken over is recorded as adopted. An adopted account is only ever deactivated by this plugin, never deleted, even with `deprovision: "delete"` or a decommission's purge. An adopted group is never deleted either: when its organization, team or role goes, in a purge, or when a rename with `compat.groupRename: "recreate"` replaces it, it is emptied.
+
+At Entra ID with `deprovision: "delete"`, the link of a user who left stays (inactive) once their account is in the recycle bin: it shows the account is theirs, so a user back within 30 days has it restored. It is removed when the user is deleted, and by a purge.
 
 ## SAML NameIDs
 

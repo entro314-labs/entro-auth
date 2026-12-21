@@ -168,13 +168,17 @@ describe("groups", () => {
 		});
 	});
 
-	it("a group create whose reply was lost is adopted on the retry, not duplicated", async () => {
+	it("a group create whose reply was lost is adopted on the retry (with adopt: true, at an app that drops externalId), not duplicated", async () => {
 		const h = await createHost({
-			targets: [{ id: "app", groups: true, keepsExternalId: false }],
+			// Nothing shows the group found by name is the one our create made: taken over only with adopt.
+			targets: [
+				{ id: "app", groups: true, keepsExternalId: false, adopt: true },
+			],
 			retry: { baseDelayMs: 0 },
 		});
 		const o = await owner(h);
-		h.app.fail({ lostReply: true });
+		// The create itself (not the lookup before it) is made, and its reply lost.
+		h.app.failOn("POST", /^\/Groups$/, { lostReply: true });
 		await h.auth.api.createOrganization({
 			body: { name: "Acme", slug: "acme" },
 			headers: o.headers,
@@ -186,7 +190,7 @@ describe("groups", () => {
 		const group = [...h.app.groups.values()][0]!;
 		expect(
 			await h.ctx.adapter.findMany({ model: "scimProvisioningGroupLink" }),
-		).toEqual([expect.objectContaining({ remoteId: group.id })]);
+		).toEqual([expect.objectContaining({ remoteId: group.id, adopted: true })]);
 		expect((await h.jobs()).filter((j) => j.failed)).toEqual([]);
 		const ada = await h.user("Ada Lovelace");
 		await h.auth.api.addMember({
