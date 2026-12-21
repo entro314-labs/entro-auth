@@ -1,0 +1,9 @@
+{
+  // The tests run in Node (node:sqlite) and import the SDK's discovery client.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["../src", ".", "../vitest.config.ts"]
+}

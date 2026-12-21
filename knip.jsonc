@@ -16,7 +16,8 @@
 		"packages/iris/src/cookie-jar.ts",
 		"packages/infra/src/fake-service.ts",
 		"packages/entro-auth/src/plugins/two-factor/test-totp.ts",
-		"test/adapter/drizzle/schema.ts"
+		"test/adapter/drizzle/schema.ts",
+		"directory/test/sqlite-d1.ts"
 	],
 	// openssl: a system tool the saml-idp tests call to make keys and certificates
 	"ignoreBinaries": ["remark", "openssl"],
@@ -30,7 +31,8 @@
 		"packages/agent-auth/src/utils/capabilities.ts": ["exports"],
 		"packages/agent-auth/src/utils/constraints.ts": ["exports"],
 		"packages/agent-auth/src/utils/jti-cache.ts": ["exports"],
-		"packages/tanstack-start/src/token.ts": ["exports"]
+		"packages/tanstack-start/src/token.ts": ["exports"],
+		"directory/src/fetch.ts": ["exports"]
 	},
 	"rules": {
 		// @cloudflare/workers-types is a valid optional peer dep reference

@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	test: {
-		projects: ["./packages/*", "./test", "./docs"],
+		projects: ["./packages/*", "./test", "./docs", "./directory"],
 	},
 	ssr: {
 		resolve: {
