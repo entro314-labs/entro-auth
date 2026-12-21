@@ -41,6 +41,18 @@ export type HasRequiredKeys<BaseType> =
 export type StripEmptyObjects<T extends object> = { [K in keyof T]: T[K] };
 
 /**
+ * `Base` without the keys in `Keys`. The kept keys keep their modifiers.
+ *
+ * A named alias rather than an inline mapped type: when a declaration file
+ * has to spell out an instantiation of {@link OverrideMerge}, it can refer
+ * to this alias. TypeScript 7.1 writes the inline form with an unbound
+ * `Base[K]`, which reads as `any` in the declaration file.
+ */
+export type OmitKeys<Base, Keys> = {
+	[K in keyof Base as K extends Keys ? never : K]: Base[K];
+};
+
+/**
  * Object merge replacing `Base`'s keys with `Override`'s.
  * The naive `Omit<Base, keyof Override> & Override` form breaks under generics.
  *
@@ -48,11 +60,7 @@ export type StripEmptyObjects<T extends object> = { [K in keyof T]: T[K] };
  */
 export type OverrideMerge<Base, Override> = Base extends unknown
 	? Override extends unknown
-		? Prettify<
-				{
-					[K in keyof Base as K extends keyof Override ? never : K]: Base[K];
-				} & Override
-			>
+		? Prettify<OmitKeys<Base, keyof Override> & Override>
 		: never
 	: never;
 
