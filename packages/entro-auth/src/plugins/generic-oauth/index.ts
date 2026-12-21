@@ -10,6 +10,7 @@ import type {
 import {
 	applyDefaultAccessTokenExpiry,
 	createAuthorizationURL,
+	fetchWithDeadline,
 	parseStringBoolean,
 	pushAuthorizationRequest,
 	refreshAccessToken,
@@ -25,7 +26,6 @@ import {
 	deriveDpopKeyJkt,
 } from "@entro-auth/core/oauth2/dpop-client";
 import { isRecord } from "@entro-auth/core/utils/is-record";
-import { entroFetch } from "@entro-auth/fetch";
 import type { JWTPayload } from "jose";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { PACKAGE_VERSION } from "../../version";
@@ -163,8 +163,6 @@ function checkDiscoveredIssuer(
 		: `discovery issuer "${discoveredIssuer}" is not the issuer of discoveryUrl "${discoveryUrl}". If the provider publishes its document under another name for the same issuer, set issuer to the issuer identifier the provider documents.`;
 }
 
-/** A request waits on a discovery retry, so bound it (the SSO plugin uses 10s too). */
-const DISCOVERY_RETRY_TIMEOUT_MS = 10_000;
 const MAX_DISCOVERY_REDIRECTS = 5;
 
 type PendingDiscovery = Map<string, GenericOAuthConfig>;
@@ -191,23 +189,26 @@ const readIdTokenClaims = (idToken: string) => {
 	}
 };
 
+/**
+ * Fetches a discovery document. Each request, and each same-origin redirect
+ * followed with `headers` set, ends at the provider's `timeout` (10 s by
+ * default), so a provider that never answers cannot hang start-up or a retry.
+ */
 async function fetchDiscovery(
 	url: string,
-	headers?: Record<string, string>,
-	timeout?: number,
+	headers: Record<string, string> | undefined,
+	timeout: number | undefined,
 ): Promise<DiscoveryDocument | null> {
-	// entroFetch's `timeout` stops at the response headers; a signal also bounds the body.
-	const signal = timeout ? AbortSignal.timeout(timeout) : undefined;
 	let target = url;
 	for (let hop = 0; ; hop++) {
 		const redirect: { location?: string | null } = {};
-		const result = await entroFetch<DiscoveryDocument>(target, {
+		const result = await fetchWithDeadline<DiscoveryDocument>(target, {
 			method: "GET",
 			headers,
 			// Fetch forwards custom headers across cross-origin redirects, so
 			// redirects are followed here, and only within the configured origin.
 			redirect: headers ? "manual" : undefined,
-			signal,
+			timeout,
 			onError: ({ response }) => {
 				if (response.status >= 300 && response.status < 400) {
 					redirect.location = response.headers.get("location");
@@ -254,8 +255,9 @@ async function fetchDiscovery(
 async function fetchUserInfo(
 	tokens: OAuth2Tokens,
 	userInfoUrl: string | undefined,
-	idTokenClaims?: JWTPayload,
-	dpopFetch?: DpopFetch,
+	idTokenClaims: JWTPayload | undefined,
+	dpopFetch: DpopFetch | undefined,
+	timeout: number | undefined,
 ): Promise<GenericOAuthUserInfo | null> {
 	// When the provider declares an `idToken` config (OIDC discovery published
 	// a jwks_uri), the caller has already verified this token through
@@ -285,7 +287,7 @@ async function fetchUserInfo(
 		return null;
 	}
 	const requestUserInfo = (scheme: "DPoP" | "Bearer") =>
-		entroFetch<{
+		fetchWithDeadline<{
 			id?: string | number | null | undefined;
 			email: string;
 			sub?: string | number | null | undefined;
@@ -296,6 +298,7 @@ async function fetchUserInfo(
 			method: "GET",
 			headers: { Authorization: `${scheme} ${tokens.accessToken}` },
 			customFetchImpl: scheme === "DPoP" ? dpopFetch : undefined,
+			timeout,
 		});
 	// A provider may still issue a Bearer token to a DPoP client (RFC 9449 §5).
 	// Stored tokens carry no type, so a provider's 401 to DPoP marks a Bearer
@@ -366,7 +369,6 @@ export const genericOAuth = <const ID extends string>(
 	const buildProviders = async (
 		configs: GenericOAuthConfig[],
 		ctx: AuthContext,
-		discoveryTimeout?: number,
 	): Promise<OAuthProvider[]> => {
 		const genericProviders: OAuthProvider[] = [];
 		for (const c of configs) {
@@ -395,7 +397,7 @@ export const genericOAuth = <const ID extends string>(
 				const discovered = await fetchDiscovery(
 					c.discoveryUrl,
 					c.discoveryHeaders,
-					discoveryTimeout,
+					c.timeout,
 				).catch((err) => {
 					ctx.logger.error(
 						`Discovery fetch failed for "${c.providerId}": ${err}`,
@@ -532,7 +534,20 @@ export const genericOAuth = <const ID extends string>(
 			) => {
 				const raw = c.getUserInfo
 					? await c.getUserInfo(tokens)
-					: await fetchUserInfo(tokens, userInfoUrl, idTokenClaims, dpopFetch);
+					: await fetchUserInfo(
+							tokens,
+							userInfoUrl,
+							idTokenClaims,
+							dpopFetch,
+							c.timeout,
+						).catch((error: unknown) => {
+							// A request that failed or reached the deadline fails the
+							// sign-in like an error answer does.
+							ctx.logger.error(
+								`Provider "${c.providerId}": userinfo request failed: ${error}`,
+							);
+							return null;
+						});
 				if (!raw) return null;
 
 				// Custom profiles may use a different identifier and omit `sub`.
@@ -797,16 +812,13 @@ export const genericOAuth = <const ID extends string>(
 	};
 
 	// Each request runs its own retry: on Workers, a pending fetch started by a request
-	// that has ended never settles. The first success installs the provider.
+	// that has ended never settles. The first success installs the provider. Every
+	// attempt ends at the provider's timeout, and a failed one stays pending.
 	const retryDiscovery = async (ctx: AuthContext, providerId: string) => {
 		const pendingDiscovery = getPendingDiscovery(ctx);
 		const pending = pendingDiscovery?.get(providerId);
 		if (!pending) return;
-		const [provider] = await buildProviders(
-			[pending],
-			ctx,
-			DISCOVERY_RETRY_TIMEOUT_MS,
-		);
+		const [provider] = await buildProviders([pending], ctx);
 		if (!provider || !pendingDiscovery?.delete(providerId)) return;
 		ctx.socialProviders.unshift(provider);
 	};

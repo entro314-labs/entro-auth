@@ -218,8 +218,10 @@ export interface GenericOAuthConfig<ID extends string = string> {
 	 */
 	accessTokenExpiresIn?: number | undefined;
 	/**
-	 * Deadline in milliseconds for the code exchange, token refresh and pushed
-	 * authorization request to this provider. `0` sets none.
+	 * Deadline in milliseconds for each request to this provider: discovery,
+	 * the code exchange, the userinfo request, token refresh and the pushed
+	 * authorization request. `0` sets none. The JWKS is fetched under jose's
+	 * own 5 second deadline.
 	 *
 	 * @default 10000
 	 */

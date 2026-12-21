@@ -368,7 +368,7 @@ The hook also runs for [pushed authorization requests](#pushed-authorization-req
 
 **accessTokenExpiresIn**: (Optional) Fallback access-token lifetime in seconds, used only when the provider's token response omits `expires_in`. Without a known expiry, `getAccessToken` cannot tell the token has expired and never refreshes it. Set this to the token's lifetime so the expiry is tracked and the token is refreshed when needed. Leave unset if the provider returns `expires_in`.
 
-**timeout**: (Optional) How long, in milliseconds, the server waits for the provider on the code exchange, a token refresh and a pushed authorization request. Defaults to `10000` (10 seconds); a provider that has not finished answering by then fails that sign-in or refresh. Raise it for a slower provider, or set `0` for no limit.
+**timeout**: (Optional) How long, in milliseconds, the server waits for the provider on each request: discovery, the code exchange, the userinfo request, a token refresh and a pushed authorization request. Defaults to `10000` (10 seconds); a provider that has not finished answering by then fails that sign-in or refresh. A discovery request that reaches the deadline at startup skips the provider, which is retried like any other failed discovery. Raise it for a slower provider, or set `0` for no limit. The JWKS is fetched under its own 5 second deadline, and the profile requests of the provider helpers below under the 10 second default.
 
 **getToken**: (Optional) A custom function to exchange authorization code for tokens. If provided, this function will be used instead of the default token exchange logic. This is useful for providers with non-standard token endpoints that use GET requests or custom parameters.
 

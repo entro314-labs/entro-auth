@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
-import { entroFetch } from "@entro-auth/fetch";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,
@@ -95,11 +95,14 @@ export function line(options: LineOptions): GenericOAuthConfig {
 		}
 
 		if (!profile) {
-			const { data, error } = await entroFetch<LineUserInfo>(userInfoUrl, {
-				headers: {
-					Authorization: `Bearer ${tokens.accessToken}`,
+			const { data, error } = await fetchWithDeadline<LineUserInfo>(
+				userInfoUrl,
+				{
+					headers: {
+						Authorization: `Bearer ${tokens.accessToken}`,
+					},
 				},
-			});
+			);
 
 			if (error || !data) {
 				return null;

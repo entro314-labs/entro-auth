@@ -1681,6 +1681,62 @@ describe("oauth2", async () => {
 		}
 	});
 
+	it("should stop a stalled userinfo request at the provider's timeout", async () => {
+		// Accepts the connection and never answers.
+		const stalled = createServer(() => {});
+		await new Promise<void>((resolve) =>
+			stalled.listen(0, "127.0.0.1", () => resolve()),
+		);
+		const stalledPort = (stalled.address() as AddressInfo).port;
+		try {
+			const { customFetchImpl } = await getTestInstance({
+				plugins: [
+					genericOAuth({
+						config: [
+							{
+								providerId: "stalled-userinfo",
+								authorizationUrl: `http://localhost:${port}/authorize`,
+								userInfoUrl: `http://127.0.0.1:${stalledPort}/userinfo`,
+								// No ID token, so the profile comes from the userinfo endpoint.
+								getToken: async () => ({
+									accessToken: "stalled-userinfo-access-token",
+									tokenType: "bearer",
+								}),
+								clientId,
+								clientSecret,
+								pkce: true,
+								timeout: 50,
+							},
+						],
+					}),
+				],
+			});
+			const authClient = createAuthClient({
+				baseURL: "http://localhost:3000",
+				fetchOptions: { customFetchImpl },
+			});
+			const headers = new Headers();
+			const signIn = await authClient.signIn.social({
+				provider: "stalled-userinfo",
+				callbackURL: "http://localhost:3000/dashboard",
+				fetchOptions: { onSuccess: cookieSetter(headers) },
+			});
+
+			const started = Date.now();
+			const flow = await simulateOAuthFlow(
+				signIn.data?.url || "",
+				headers,
+				customFetchImpl,
+			);
+			// The 50 ms deadline ends the userinfo request, not the 10 s default.
+			expect(Date.now() - started).toBeLessThan(3_000);
+			expect(flow.callbackURL).toContain("error=");
+		} finally {
+			stalled.closeAllConnections();
+			await new Promise<void>((resolve) => stalled.close(() => resolve()));
+		}
+	});
+
 	it("should delete oauth user with verification flow without password", async () => {
 		issueIdTokenFor("oauth2");
 		let token = "";
@@ -6550,6 +6606,67 @@ describe("oauth2", async () => {
 			expect(socialProviders.filter((p) => p.id === "flaky-idp")).toHaveLength(
 				1,
 			);
+		});
+
+		it("stops a discovery that never answers at the provider's timeout", async () => {
+			// Accepts the connection and never answers.
+			const stalled = createServer(() => {});
+			await new Promise<void>((resolve) =>
+				stalled.listen(0, "127.0.0.1", () => resolve()),
+			);
+			const stalledOrigin = `http://127.0.0.1:${(stalled.address() as AddressInfo).port}`;
+			try {
+				const started = Date.now();
+				const { auth } = await getTestInstance(
+					{
+						plugins: [
+							genericOAuth({
+								config: [
+									{
+										providerId: "stalled-idp",
+										clientId: "client",
+										clientSecret: "secret",
+										discoveryUrl: `${stalledOrigin}/.well-known/openid-configuration`,
+										timeout: 100,
+									},
+								],
+							}),
+						],
+					},
+					{ disableTestUser: true },
+				);
+				await auth.$context;
+				// The request's retry stalls too, and ends at the same deadline.
+				await expect(
+					auth.api.signInSocial({
+						body: { provider: "stalled-idp", callbackURL: "/" },
+					}),
+				).rejects.toMatchObject({ body: { code: "PROVIDER_NOT_FOUND" } });
+				// The 100 ms deadline ends both attempts, not the 10 s default.
+				expect(Date.now() - started).toBeLessThan(3_000);
+			} finally {
+				stalled.closeAllConnections();
+				await new Promise<void>((resolve) => stalled.close(() => resolve()));
+			}
+		});
+
+		it("recovers a provider whose discovery timed out at startup", async () => {
+			const { idp, config, authorizeUrl } = flakyDiscovery("slow-idp");
+			// The startup fetch never gets an answer.
+			idp.gate = new Promise<void>(() => {});
+			const { auth } = await getTestInstance(
+				{ plugins: [genericOAuth({ config: [{ ...config, timeout: 100 }] })] },
+				{ disableTestUser: true },
+			);
+			await auth.$context;
+			expect(idp.fetches).toBe(1);
+
+			idp.up = true;
+			const { url } = await auth.api.signInSocial({
+				body: { provider: "slow-idp", callbackURL: "/" },
+			});
+			expect(url).toContain(authorizeUrl);
+			expect(idp.fetches).toBe(2);
 		});
 
 		it("recovers a provider requested through the popup start endpoint", async () => {

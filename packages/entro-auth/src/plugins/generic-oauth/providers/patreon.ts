@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
-import { entroFetch } from "@entro-auth/fetch";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -49,7 +49,7 @@ export function patreon(
 	const getUserInfo = async (
 		tokens: OAuth2Tokens,
 	): Promise<GenericOAuthUserInfo | null> => {
-		const { data: profile, error } = await entroFetch<PatreonProfile>(
+		const { data: profile, error } = await fetchWithDeadline<PatreonProfile>(
 			"https://www.patreon.com/api/oauth2/v2/identity?fields[user]=email,full_name,image_url,is_email_verified",
 			{
 				method: "GET",
