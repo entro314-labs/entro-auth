@@ -27,11 +27,27 @@ import { capydbAdapter } from "./capydb-adapter";
  * connection).
  *
  * Needs the Postgres from docker-compose.yml: `docker compose up -d postgres`.
- * It owns the `public` schema of that database while it runs.
+ * It owns the `public` schema of its database while it runs, so by default it
+ * creates a database of its own there: the Drizzle adapter suites in test/
+ * own `public` of `entro_auth`, and `pnpm test` can run both at once.
  */
 const adminUrl =
-	process.env.CAPYDB_TEST_DATABASE_URL ??
-	"postgres://user:password@localhost:5432/entro_auth";
+	process.env.CAPYDB_TEST_DATABASE_URL ?? (await createContractDatabase());
+
+async function createContractDatabase() {
+	const url = new URL("postgres://user:password@localhost:5432/entro_auth");
+	const server = new Pool({ connectionString: url.toString() });
+	try {
+		await server.query("create database entro_auth_capydb_contract");
+	} catch (error) {
+		// 42P04: it exists, from an earlier run or one running alongside.
+		if ((error as { code?: unknown }).code !== "42P04") throw error;
+	} finally {
+		await server.end();
+	}
+	url.pathname = "/entro_auth_capydb_contract";
+	return url.toString();
+}
 const role = "entro_capydb_contract";
 const claims = { app_role: "system" };
 const usingClaims = `nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'app_role' = 'system'`;
