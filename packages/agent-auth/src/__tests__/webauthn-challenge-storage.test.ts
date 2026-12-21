@@ -203,7 +203,10 @@ describe("WebAuthn proof-of-presence challenges", () => {
 		]);
 
 		expect(results.filter((r) => r.body.status === "approved")).toHaveLength(1);
-		expect(results.filter((r) => !r.res.ok)).toHaveLength(1);
+		const refused = results.filter((r) => !r.res.ok);
+		expect(refused).toHaveLength(1);
+		// The loser lost the challenge, not some later check.
+		expect(refused[0]!.body.message).toBe(CHALLENGE_GONE);
 	});
 
 	it("are refused once expired", async () => {
