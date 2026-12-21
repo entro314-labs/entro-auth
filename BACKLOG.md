@@ -4,11 +4,19 @@ Known limits that were looked at and left, with what would have to change to lif
 
 ## Found while giving OpsisID its deadlines (2026-12-21)
 
-`@entro-auth/opsisid` now gives its discovery and session requests a deadline (`timeout`, 10 s) and verifies ID tokens only with algorithms on an asymmetric allow-list. The same two gaps remain where sign-in with OpsisID actually runs, in the generic OAuth plugin (`packages/entro-auth/src/plugins/generic-oauth/index.ts`):
+Fixed on `fix/generic-oauth-discovery`:
 
-- Discovery's `id_token_signing_alg_values_supported` is passed to verification unfiltered. The key-set lookup still refuses `none` and `HS*`, but nothing else limits the list.
-- Discovery at start-up (`buildProviders`) passes no deadline, and `entroFetch` has no default, so a provider that never answers hangs it.
-- `fetchWithDeadline` (`packages/core/src/oauth2/reject-redirects.ts`) is not exported from `@entro-auth/core/oauth2`, so plugins outside core repeat `AbortSignal.timeout`.
+- One allow-list of asymmetric ID-token algorithms, `ASYMMETRIC_SIGNING_ALGORITHMS` in `packages/core/src/oauth2/signing-algorithms.ts`, exported from `@entro-auth/core/oauth2`: RS256/384/512, PS256/384/512, ES256/384/512, EdDSA, `Ed25519` (RFC 9864's fully-specified name) and ML-DSA-44/65/87. `Ed448` is left out because jose 6.3.1 cannot verify it. The generic OAuth plugin verifies with the algorithms discovery advertises that are on it (the whole list when it advertises none of them), the SSO plugin's OIDC path verifies with the list (it passed none before), and `OPSISID_ID_TOKEN_ALGORITHMS` is the same list. Unit tests are in `signing-algorithms.test.ts`.
+- `fetchWithDeadline` and `DEFAULT_OAUTH_FETCH_TIMEOUT_MS` are exported from `@entro-auth/core/oauth2`. Generic OAuth discovery (at start-up and on retry), its userinfo request and the seven provider helpers' profile requests go through it, under the provider's `timeout` (10 s default). OpsisID's discovery and session read use it too.
+- `JWS_ALGORITHMS` in `packages/oauth-provider/src/resources.ts` listed the three ML-DSA names twice; the duplicates are removed (only two error messages changed).
+
+Open:
+
+- The core callback (`packages/entro-auth/src/oauth2/callback.ts`) does not catch a `getUserInfo` that throws, so a custom or helper `getUserInfo` whose request times out rejects through the callback instead of redirecting with an error (not tested). The plugin's default userinfo fetch catches its own failure.
+- Other algorithm lists differ from the shared one and were not changed: the JWT plugin signs with `EdDSA`, `ES256/384/512`, `PS256`, `RS256` and ML-DSA (no `RS384`, `RS512`, `PS384`, `PS512`, `Ed25519`); `PRIVATE_KEY_JWT_SIGNING_ALGORITHMS` lacks ML-DSA (the OAuth provider adds it for client assertions where the runtime has it) and `Ed25519`; the OAuth provider's ID-JAG default equals the shared list.
+- With `Ed25519` on the list, jose verifies no algorithm outside it with a key set, so an end-to-end test cannot tell a filtered discovery list from an unfiltered one; the unit tests cover the filter.
+- Generic OAuth JWKS fetches keep jose's own 5 s deadline.
+- Discovery retries stay per request (no attempt is shared across requests, as the Workers note in the plugin explains); concurrent callers share only the start-up attempt, through `init`.
 
 ## Outbound provisioning package (taken 2026-12-21)
 

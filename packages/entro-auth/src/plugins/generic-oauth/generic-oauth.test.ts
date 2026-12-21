@@ -1681,6 +1681,62 @@ describe("oauth2", async () => {
 		}
 	});
 
+	it("should stop a stalled userinfo request at the provider's timeout", async () => {
+		// Accepts the connection and never answers.
+		const stalled = createServer(() => {});
+		await new Promise<void>((resolve) =>
+			stalled.listen(0, "127.0.0.1", () => resolve()),
+		);
+		const stalledPort = (stalled.address() as AddressInfo).port;
+		try {
+			const { customFetchImpl } = await getTestInstance({
+				plugins: [
+					genericOAuth({
+						config: [
+							{
+								providerId: "stalled-userinfo",
+								authorizationUrl: `http://localhost:${port}/authorize`,
+								userInfoUrl: `http://127.0.0.1:${stalledPort}/userinfo`,
+								// No ID token, so the profile comes from the userinfo endpoint.
+								getToken: async () => ({
+									accessToken: "stalled-userinfo-access-token",
+									tokenType: "bearer",
+								}),
+								clientId,
+								clientSecret,
+								pkce: true,
+								timeout: 50,
+							},
+						],
+					}),
+				],
+			});
+			const authClient = createAuthClient({
+				baseURL: "http://localhost:3000",
+				fetchOptions: { customFetchImpl },
+			});
+			const headers = new Headers();
+			const signIn = await authClient.signIn.social({
+				provider: "stalled-userinfo",
+				callbackURL: "http://localhost:3000/dashboard",
+				fetchOptions: { onSuccess: cookieSetter(headers) },
+			});
+
+			const started = Date.now();
+			const flow = await simulateOAuthFlow(
+				signIn.data?.url || "",
+				headers,
+				customFetchImpl,
+			);
+			// The 50 ms deadline ends the userinfo request, not the 10 s default.
+			expect(Date.now() - started).toBeLessThan(3_000);
+			expect(flow.callbackURL).toContain("error=");
+		} finally {
+			stalled.closeAllConnections();
+			await new Promise<void>((resolve) => stalled.close(() => resolve()));
+		}
+	});
+
 	it("should delete oauth user with verification flow without password", async () => {
 		issueIdTokenFor("oauth2");
 		let token = "";
@@ -5704,6 +5760,144 @@ describe("oauth2", async () => {
 			expect(callbackURL).toContain("?error=");
 		});
 
+		/**
+		 * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+		 */
+		describe("algorithms advertised by discovery", () => {
+			/**
+			 * Serves discovery advertising `advertised` (or no list) and a key set
+			 * with an RS256, an ES256 and an Ed25519 key, and returns a test
+			 * instance with the provider and a signer for its ID tokens.
+			 */
+			async function algorithmIdp(
+				name: string,
+				advertised: string[] | undefined,
+			) {
+				const origin = `https://${name}.test`;
+				const rsa = await generateKeyPair("RS256");
+				const ecdsa = await generateKeyPair("ES256");
+				const ed25519 = await generateKeyPair("Ed25519");
+				const keys = [
+					{ ...(await exportJWK(rsa.publicKey)), kid: "rs", alg: "RS256" },
+					{ ...(await exportJWK(ecdsa.publicKey)), kid: "es", alg: "ES256" },
+					{
+						...(await exportJWK(ed25519.publicKey)),
+						kid: "ed",
+						alg: "Ed25519",
+					},
+				];
+				mswServer.use(
+					http.get(`${origin}/.well-known/openid-configuration`, () =>
+						HttpResponse.json({
+							issuer: origin,
+							authorization_endpoint: `${origin}/authorize`,
+							token_endpoint: `${origin}/token`,
+							jwks_uri: `${origin}/jwks`,
+							...(advertised && {
+								id_token_signing_alg_values_supported: advertised,
+							}),
+						}),
+					),
+					http.get(`${origin}/jwks`, () => HttpResponse.json({ keys })),
+				);
+				const { client } = await getTestInstance(
+					{
+						plugins: [
+							genericOAuth({
+								config: [
+									{
+										providerId: name,
+										discoveryUrl: `${origin}/.well-known/openid-configuration`,
+										clientId,
+										clientSecret,
+									},
+								],
+							}),
+						],
+					},
+					{ disableTestUser: true },
+				);
+				const signers = {
+					RS256: { key: rsa.privateKey, kid: "rs" },
+					ES256: { key: ecdsa.privateKey, kid: "es" },
+					Ed25519: { key: ed25519.privateKey, kid: "ed" },
+					// A token a holder of the client secret could forge.
+					HS256: {
+						key: new TextEncoder().encode(clientSecret),
+						kid: undefined,
+					},
+				};
+				const signIn = async (alg: keyof typeof signers) => {
+					const { key, kid } = signers[alg];
+					const token = await new SignJWT({
+						email: `${name}-${alg.toLowerCase()}@test.com`,
+						email_verified: true,
+					})
+						.setProtectedHeader({ alg, kid })
+						.setSubject(`${name}-${alg}`)
+						.setIssuer(origin)
+						.setAudience(clientId)
+						.setIssuedAt()
+						.setExpirationTime("1h")
+						.sign(key);
+					return client.signIn.social({ provider: name, idToken: { token } });
+				};
+				return { signIn };
+			}
+
+			it("verifies with the advertised asymmetric algorithm and refuses none and HS256", async () => {
+				const { signIn } = await algorithmIdp("alg-mixed", [
+					"none",
+					"HS256",
+					"RS256",
+				]);
+				const accepted = await signIn("RS256");
+				expect(accepted.error).toBeNull();
+				expect(accepted.data).toMatchObject({
+					token: expect.any(String),
+					user: { email: "alg-mixed-rs256@test.com" },
+				});
+
+				const forged = await signIn("HS256");
+				expect(forged.data).toBeNull();
+				expect(forged.error?.status).toBe(401);
+			});
+
+			it("refuses a valid token signed with an algorithm discovery does not advertise", async () => {
+				const { signIn } = await algorithmIdp("alg-restricted", ["RS256"]);
+				// The key set holds a matching ES256 key, so only the advertised
+				// list stands between this token and a session.
+				const unadvertised = await signIn("ES256");
+				expect(unadvertised.data).toBeNull();
+				expect(unadvertised.error?.status).toBe(401);
+
+				const advertised = await signIn("RS256");
+				expect(advertised.error).toBeNull();
+				expect(advertised.data).toMatchObject({
+					user: { email: "alg-restricted-rs256@test.com" },
+				});
+			});
+
+			/**
+			 * @see https://www.rfc-editor.org/rfc/rfc9864
+			 */
+			it.for([
+				{ name: "alg-ed25519", advertised: ["Ed25519"] },
+				{ name: "alg-ed25519-mixed", advertised: ["RS256", "Ed25519"] },
+				{ name: "alg-unadvertised", advertised: undefined },
+			])(
+				"accepts Ed25519 when discovery advertises $advertised",
+				async ({ name, advertised }) => {
+					const { signIn } = await algorithmIdp(name, advertised);
+					const res = await signIn("Ed25519");
+					expect(res.error).toBeNull();
+					expect(res.data).toMatchObject({
+						user: { email: `${name}-ed25519@test.com` },
+					});
+				},
+			);
+		});
+
 		it("should not bind a nonce when id_token nonce binding is disabled", async () => {
 			const { customFetchImpl, cookieSetter } = await getTestInstance({
 				plugins: [
@@ -6550,6 +6744,67 @@ describe("oauth2", async () => {
 			expect(socialProviders.filter((p) => p.id === "flaky-idp")).toHaveLength(
 				1,
 			);
+		});
+
+		it("stops a discovery that never answers at the provider's timeout", async () => {
+			// Accepts the connection and never answers.
+			const stalled = createServer(() => {});
+			await new Promise<void>((resolve) =>
+				stalled.listen(0, "127.0.0.1", () => resolve()),
+			);
+			const stalledOrigin = `http://127.0.0.1:${(stalled.address() as AddressInfo).port}`;
+			try {
+				const started = Date.now();
+				const { auth } = await getTestInstance(
+					{
+						plugins: [
+							genericOAuth({
+								config: [
+									{
+										providerId: "stalled-idp",
+										clientId: "client",
+										clientSecret: "secret",
+										discoveryUrl: `${stalledOrigin}/.well-known/openid-configuration`,
+										timeout: 100,
+									},
+								],
+							}),
+						],
+					},
+					{ disableTestUser: true },
+				);
+				await auth.$context;
+				// The request's retry stalls too, and ends at the same deadline.
+				await expect(
+					auth.api.signInSocial({
+						body: { provider: "stalled-idp", callbackURL: "/" },
+					}),
+				).rejects.toMatchObject({ body: { code: "PROVIDER_NOT_FOUND" } });
+				// The 100 ms deadline ends both attempts, not the 10 s default.
+				expect(Date.now() - started).toBeLessThan(3_000);
+			} finally {
+				stalled.closeAllConnections();
+				await new Promise<void>((resolve) => stalled.close(() => resolve()));
+			}
+		});
+
+		it("recovers a provider whose discovery timed out at startup", async () => {
+			const { idp, config, authorizeUrl } = flakyDiscovery("slow-idp");
+			// The startup fetch never gets an answer.
+			idp.gate = new Promise<void>(() => {});
+			const { auth } = await getTestInstance(
+				{ plugins: [genericOAuth({ config: [{ ...config, timeout: 100 }] })] },
+				{ disableTestUser: true },
+			);
+			await auth.$context;
+			expect(idp.fetches).toBe(1);
+
+			idp.up = true;
+			const { url } = await auth.api.signInSocial({
+				body: { provider: "slow-idp", callbackURL: "/" },
+			});
+			expect(url).toContain(authorizeUrl);
+			expect(idp.fetches).toBe(2);
 		});
 
 		it("recovers a provider requested through the popup start endpoint", async () => {

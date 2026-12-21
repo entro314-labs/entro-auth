@@ -82,6 +82,16 @@ export {
 	refreshAccessToken,
 	refreshAccessTokenRequest,
 } from "./refresh-access-token";
+export {
+	DEFAULT_OAUTH_FETCH_TIMEOUT_MS,
+	fetchWithDeadline,
+} from "./reject-redirects";
+export type { AsymmetricSigningAlgorithm } from "./signing-algorithms";
+export {
+	ASYMMETRIC_SIGNING_ALGORITHMS,
+	idTokenAlgorithmsFromDiscovery,
+	isAsymmetricSigningAlgorithm,
+} from "./signing-algorithms";
 export type {
 	TokenEndpointAuth,
 	TokenEndpointAuthMethod,

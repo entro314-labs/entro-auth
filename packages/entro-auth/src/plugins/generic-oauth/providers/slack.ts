@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
-import { entroFetch } from "@entro-auth/fetch";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -53,7 +53,7 @@ export function slack(options: SlackOptions): GenericOAuthConfig<"slack"> {
 	const getUserInfo = async (
 		tokens: OAuth2Tokens,
 	): Promise<GenericOAuthUserInfo | null> => {
-		const { data: profile, error } = await entroFetch<SlackProfile>(
+		const { data: profile, error } = await fetchWithDeadline<SlackProfile>(
 			"https://slack.com/api/openid.connect.userInfo",
 			{
 				method: "POST",

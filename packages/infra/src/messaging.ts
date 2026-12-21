@@ -81,8 +81,9 @@ export async function sendEmail(
 }
 
 /**
- * Sends a code by text message. An app may send 50 a day. On a deployment
- * without an SMS provider it rejects with an {@link InfraError} whose code is
+ * Sends a code by text message. Text messages are a paid add-on a workspace
+ * turns on for an app: until then it rejects with an {@link InfraError} whose
+ * code is `sms_not_enabled`, and on a deployment without an SMS provider with
  * `sms_not_configured`.
  *
  * @example

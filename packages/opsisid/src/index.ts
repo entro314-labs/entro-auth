@@ -1,5 +1,6 @@
 import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import {
+	fetchWithDeadline,
 	pushAuthorizationRequest,
 	validateAuthorizationCode,
 } from "@entro-auth/core/oauth2";
@@ -234,8 +235,6 @@ export const opsisid = (options: OpsisIDOptions) => {
 		);
 	}
 	if (options.algorithms) assertPinnedAlgorithms(options.algorithms);
-	/** A signal that aborts the request, headers and body, at the deadline. */
-	const deadline = () => (timeout ? AbortSignal.timeout(timeout) : undefined);
 	let discovery: Promise<Discovery> | null = null;
 	let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
@@ -245,13 +244,15 @@ export const opsisid = (options: OpsisIDOptions) => {
 	 */
 	const discover = (): Promise<Discovery> => {
 		discovery ??= (async () => {
-			const res = await fetch(`${issuer}/.well-known/openid-configuration`, {
-				signal: deadline(),
-			});
-			if (!res.ok) {
-				throw new Error(`OpsisID discovery answered ${res.status}`);
+			// The deadline covers the headers and the body.
+			const { data, error } = await fetchWithDeadline<unknown>(
+				`${issuer}/.well-known/openid-configuration`,
+				{ timeout },
+			);
+			if (error) {
+				throw new Error(`OpsisID discovery answered ${error.status}`);
 			}
-			const parsed = discoverySchema.safeParse(await res.json());
+			const parsed = discoverySchema.safeParse(data);
 			if (!parsed.success || parsed.data.issuer !== issuer) {
 				throw new Error(
 					"OpsisID discovery document is invalid or names another issuer",
@@ -281,16 +282,14 @@ export const opsisid = (options: OpsisIDOptions) => {
 		const user = await ctx.context.internalAdapter.findUserById(externalRef);
 		if (!user) return;
 		// The body is read under the same deadline and error handling as the headers.
-		const parsed = await fetch(
+		const parsed = await fetchWithDeadline<unknown>(
 			`${issuer}/v1/sessions/${encodeURIComponent(sessionID)}`,
 			{
 				headers: { authorization: `Bearer ${options.clientSecret}` },
-				signal: deadline(),
+				timeout,
 			},
 		)
-			.then(async (res) =>
-				res.ok ? sessionSchema.safeParse(await res.json()) : null,
-			)
+			.then(({ data, error }) => (error ? null : sessionSchema.safeParse(data)))
 			.catch((e: unknown) => {
 				ctx.context.logger.error("OpsisID session read failed", e);
 				return null;

@@ -6,8 +6,9 @@ import { EntroAuthError } from "../error";
 const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 /**
- * Default deadline (ms) for a server-side OAuth fetch: token exchange and
- * refresh, client credentials, pushed authorization requests and key sets.
+ * Default deadline (ms) for a server-side OAuth fetch: discovery, token
+ * exchange and refresh, client credentials, pushed authorization requests,
+ * key sets, and profile and userinfo requests.
  * @internal
  */
 export const DEFAULT_OAUTH_FETCH_TIMEOUT_MS = 10_000;
@@ -82,8 +83,23 @@ async function withOAuthTimeout<T>(
 }
 
 /**
- * entroFetch under the same deadline as {@link fetchRefusingRedirects}, for a
- * provider's profile and userinfo requests. Redirects are followed as before.
+ * `entroFetch` under a deadline that covers the response headers and the
+ * whole body, for a server-side request to an identity provider (discovery,
+ * profile and userinfo requests). Redirects are followed as `entroFetch`
+ * follows them.
+ *
+ * `options.timeout` is the deadline in milliseconds: `0` sets none, and a
+ * missing, negative or NaN value means {@link DEFAULT_OAUTH_FETCH_TIMEOUT_MS}
+ * (10 seconds). A signal in `options.signal` still aborts the request. At the
+ * deadline the request is aborted and the returned promise rejects; an error
+ * status resolves as `entroFetch`'s `{ error }` result.
+ *
+ * @example
+ * ```ts
+ * const { data, error } = await fetchWithDeadline<Profile>(userInfoUrl, {
+ *   headers: { authorization: `Bearer ${accessToken}` },
+ * });
+ * ```
  */
 export async function fetchWithDeadline<T>(
 	url: string,

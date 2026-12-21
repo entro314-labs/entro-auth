@@ -13,7 +13,7 @@ description: Send verification and sign-in codes by text message through Entro A
   SMS is sent only where the service has an SMS provider configured. Elsewhere every request is answered with `503` and the code `sms_not_configured`.
 </Callout>
 
-`sendSMS` sends a code by text message. An app may send 50 messages a day.
+`sendSMS` sends a code by text message. Text messages are a paid add-on: none is sent until the workspace turns them on for the app in the dashboard, under the app's **Messages**. There it names the countries messages go to and sets how many may go in a day.
 
 | `template`                          | `variables` |
 | ----------------------------------- | ----------- |
@@ -42,7 +42,16 @@ The second argument of `sendSMS` takes the [shared options](/docs/infrastructure
 
 ## Errors
 
-`sendSMS` rejects with an error that `isInfraError` recognizes, carrying the service's `status`, `code` and message: `sms_not_configured`, `invalid_request` (a number that is not E.164), `unauthorized` or `rate_limited`. Without a key the code is `missing_api_key`.
+`sendSMS` rejects with an error that `isInfraError` recognizes, carrying the service's `status`, `code` and message. Without a key the code is `missing_api_key`.
+
+| `code`                        | When                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `sms_not_configured`          | The service has no SMS provider.                                                |
+| `sms_not_enabled`             | Text messages are off for the app, or its workspace's plan has no paid add-ons. |
+| `sms_destination_not_allowed` | The number is not in a country the workspace named.                             |
+| `rate_limited`                | The app has sent the day's cap.                                                 |
+| `invalid_request`             | The number is not E.164.                                                        |
+| `unauthorized`                | The key is not a connected app's.                                               |
 
 ```ts
 import { isInfraError, sendEmail, sendSMS } from "@entro-auth/infra";

@@ -1,6 +1,6 @@
 import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
-import { entroFetch } from "@entro-auth/fetch";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,
@@ -128,14 +128,12 @@ export function microsoftEntraId(
 			return tokenUserInfo;
 		}
 
-		const { data: profile, error } = await entroFetch<MicrosoftEntraIdProfile>(
-			userInfoUrl,
-			{
+		const { data: profile, error } =
+			await fetchWithDeadline<MicrosoftEntraIdProfile>(userInfoUrl, {
 				headers: {
 					Authorization: `Bearer ${tokens.accessToken}`,
 				},
-			},
-		);
+			});
 
 		if (error || !profile) {
 			return tokenUserInfo;

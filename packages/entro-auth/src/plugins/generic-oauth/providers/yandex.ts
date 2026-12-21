@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
-import { entroFetch } from "@entro-auth/fetch";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -54,7 +54,7 @@ export function yandex(options: YandexOptions): GenericOAuthConfig {
 	const getUserInfo = async (
 		tokens: OAuth2Tokens,
 	): Promise<GenericOAuthUserInfo | null> => {
-		const { data: profile, error } = await entroFetch<YandexProfile>(
+		const { data: profile, error } = await fetchWithDeadline<YandexProfile>(
 			"https://login.yandex.ru/info?format=json",
 			{
 				method: "GET",
