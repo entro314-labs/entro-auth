@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@entro-auth/agent": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "commander": "^15.1.0",
     "zod": "catalog:"
   },
