@@ -101,6 +101,19 @@ async function startMockRp(
 	};
 }
 
+/**
+ * A port nothing listens on now. listhen moves to another port without saying
+ * so when the one it is given is taken, so a fixed port sends this suite's own
+ * HTTP requests to whatever else holds it.
+ */
+async function freePort() {
+	const probe = createServer();
+	await new Promise<void>((resolve) => probe.listen(0, "localhost", resolve));
+	const { port } = probe.address() as AddressInfo;
+	await new Promise<void>((resolve) => probe.close(() => resolve()));
+	return port;
+}
+
 type MakeRequired<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>;
 
 describe("oauth back-channel logout", async () => {
@@ -118,7 +131,7 @@ describe("oauth back-channel logout", async () => {
 		user: [],
 		verification: [],
 	};
-	const port = 3010;
+	const port = await freePort();
 	const baseUrl = `http://localhost:${port}`;
 	const state = "123";
 	const scopes = ["openid", "email", "profile", "offline_access"];
@@ -256,6 +269,10 @@ describe("oauth back-channel logout", async () => {
 
 	beforeAll(async () => {
 		server = await listen(toNodeHandler(auth.handler), { port });
+		const boundPort = Number(new URL(server.url).port);
+		if (boundPort !== port) {
+			throw new Error(`listhen bound port ${boundPort}, not ${port}`);
+		}
 	});
 	afterAll(async () => {
 		if (server) await server.close();
