@@ -11,7 +11,8 @@
 		"packages/oauth-provider/src/test-utils/dpop.ts",
 		"packages/entro-auth/src/test-utils/legacy-adapter.ts",
 		"packages/agent-auth/src/__tests__/helpers.ts",
-		"packages/iris/src/cookie-jar.ts"
+		"packages/iris/src/cookie-jar.ts",
+		"packages/infra/src/fake-service.ts"
 	],
 	"ignoreBinaries": ["remark"],
 	// exports used only by tests — invisible to --production mode
