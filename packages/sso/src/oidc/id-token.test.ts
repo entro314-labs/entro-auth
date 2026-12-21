@@ -105,6 +105,7 @@ describe("OIDC ID token claim validation", async () => {
 
 /**
  * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+ * @see https://www.rfc-editor.org/rfc/rfc9864
  */
 describe("OIDC ID token algorithms", async () => {
 	const jwksEndpoint = "https://idp.example.com/jwks";
@@ -118,15 +119,21 @@ describe("OIDC ID token algorithms", async () => {
 			{ ...(await exportJWK(es256.publicKey)), kid: "es", alg: "ES256" },
 		],
 	};
-	const signIdToken = (alg: "Ed25519" | "ES256") =>
+	const signers = {
+		Ed25519: { key: ed25519.privateKey, kid: "ed" },
+		ES256: { key: es256.privateKey, kid: "es" },
+		// A token a holder of the client secret could forge.
+		HS256: { key: new TextEncoder().encode("client-secret"), kid: undefined },
+	};
+	const signIdToken = (alg: keyof typeof signers) =>
 		new SignJWT({})
-			.setProtectedHeader({ alg, kid: alg === "ES256" ? "es" : "ed" })
+			.setProtectedHeader({ alg, kid: signers[alg].kid })
 			.setIssuer(issuer)
 			.setAudience(clientId)
 			.setSubject(`user-${alg}`)
 			.setIssuedAt()
 			.setExpirationTime("5m")
-			.sign(alg === "ES256" ? es256.privateKey : ed25519.privateKey);
+			.sign(signers[alg].key);
 	const validate = (token: string) =>
 		validateOIDCIdToken(
 			token,
@@ -146,15 +153,20 @@ describe("OIDC ID token algorithms", async () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("refuses an algorithm outside the allow-list", async () => {
-		await expect(validate(await signIdToken("Ed25519"))).rejects.toMatchObject({
+	it("refuses an algorithm outside the allow-list before looking up a key", async () => {
+		// Without the allow-list, the key-set lookup refuses HS256 later, with
+		// ERR_JOSE_NOT_SUPPORTED; this code shows the allow-list refused it.
+		await expect(validate(await signIdToken("HS256"))).rejects.toMatchObject({
 			code: "ERR_JOSE_ALG_NOT_ALLOWED",
 		});
 	});
 
-	it("accepts an algorithm on the allow-list", async () => {
-		await expect(validate(await signIdToken("ES256"))).resolves.toMatchObject({
-			payload: { sub: "user-ES256" },
-		});
-	});
+	it.for(["ES256", "Ed25519"] as const)(
+		"accepts %s, which is on the allow-list",
+		async (alg) => {
+			await expect(validate(await signIdToken(alg))).resolves.toMatchObject({
+				payload: { sub: `user-${alg}` },
+			});
+		},
+	);
 });
