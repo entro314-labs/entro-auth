@@ -508,6 +508,10 @@ export async function generateMetadata({
 	});
 }
 
+/** The index (no slug) and every post, so each is prerendered with its metadata in the document head. */
 export function generateStaticParams() {
-	return publishedPosts().map((post) => ({ slug: post.slugs }));
+	return [
+		{ slug: [] },
+		...publishedPosts().map((post) => ({ slug: post.slugs })),
+	];
 }
