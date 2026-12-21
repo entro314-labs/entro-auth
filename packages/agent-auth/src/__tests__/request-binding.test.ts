@@ -22,7 +22,14 @@ import {
 
 async function setup() {
 	const t = await getTestInstance(
-		{ plugins: [agentAuth({ modes: ["delegated", "autonomous"] })] },
+		{
+			plugins: [
+				agentAuth({
+					modes: ["delegated", "autonomous"],
+					allowDynamicHostRegistration: true,
+				}),
+			],
+		},
 		{ clientOptions: { plugins: [agentAuthClientPlugin()] } },
 	);
 	const { headers, user } = await t.signInWithTestUser();
@@ -250,6 +257,59 @@ describe("a host JWT made for one request", () => {
 			"request_binding_mismatch",
 		);
 	});
+
+	it("of a first self-registration cannot be replayed on another route once its host exists", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const iss = await computeThumbprint(host.publicKey);
+		const body = JSON.stringify({ name: "self", mode: "autonomous" });
+		const jwt = await signTestJWT({
+			privateKey: host.privateKey,
+			subject: iss,
+			issuer: iss,
+			typ: "host+jwt",
+			audience: API,
+			request: { path: "/agent/register", body },
+			additionalClaims: {
+				host_public_key: host.publicKey,
+				agent_public_key: (await generateTestKeypair()).publicKey,
+			},
+		});
+		const registered = await s.client.api("/agent/register", {
+			method: "POST",
+			headers: { authorization: `Bearer ${jwt}` },
+			body,
+		});
+		const out = await json<{ agent_id: string; host_id: string }>(registered);
+		expect(registered.status, JSON.stringify(out)).toBe(200);
+
+		// The host now exists; the captured JWT names it by thumbprint.
+		for (const [path, method, sent] of [
+			[`/agent/status?agent_id=${out.agent_id}`, "GET", undefined],
+			[
+				"/agent/device/code",
+				"POST",
+				JSON.stringify({ agent_id: out.agent_id }),
+			],
+			["/agent/revoke", "POST", JSON.stringify({ agent_id: out.agent_id })],
+		] as const) {
+			const replay = await s.client.api(path, {
+				method,
+				headers: { authorization: `Bearer ${jwt}` },
+				body: sent,
+			});
+			expect(replay.status, path).toBe(401);
+			expect((await json<{ error: string }>(replay)).error).toBe(
+				"request_binding_mismatch",
+			);
+		}
+		const context = await s.t.auth.$context;
+		const agent = await context.adapter.findOne<{ status: string }>({
+			model: "agent",
+			where: [{ field: "id", value: out.agent_id }],
+		});
+		expect(agent?.status).toBe("active");
+	});
 });
 
 describe("rotating a host key", () => {
@@ -266,11 +326,34 @@ describe("rotating a host key", () => {
 			s.cookie,
 		);
 		const { hostId } = await json<{ hostId: string }>(created);
+		const agentKeypair = await generateTestKeypair();
 		const { agentId } = await s.client.registerAgentViaHost({
 			hostKeypair: current,
-			agentKeypair: await generateTestKeypair(),
+			agentKeypair,
 			hostId,
 		});
+		const status = (key: typeof current, iss: string) =>
+			s.client.jwtGet(`/agent/status?agent_id=${agentId}`, (request) =>
+				signTestJWT({
+					privateKey: key.privateKey,
+					subject: iss,
+					issuer: iss,
+					typ: "host+jwt",
+					audience: API,
+					request,
+				}),
+			);
+		// Signed with the current key before the rotation, sent after it.
+		const path = `/agent/status?agent_id=${agentId}`;
+		const preRotation = await signTestJWT({
+			privateKey: current.privateKey,
+			subject: hostId,
+			issuer: hostId,
+			typ: "host+jwt",
+			audience: API,
+			request: { path, method: "GET" },
+		});
+		expect((await status(current, hostId)).ok).toBe(true);
 
 		const next = await generateTestKeypair();
 		const rotation = await rotateHostKeyBody({ current, iss: hostId, next });
@@ -289,21 +372,37 @@ describe("rotating a host key", () => {
 		});
 		expect(agent?.hostId).toBe(hostId);
 
-		const status = (key: typeof current, iss: string) =>
-			s.client.jwtGet(`/agent/status?agent_id=${agentId}`, (request) =>
-				signTestJWT({
-					privateKey: key.privateKey,
-					subject: iss,
-					issuer: iss,
-					typ: "host+jwt",
-					audience: API,
-					request,
-				}),
-			);
+		// The host answers to its new key, by id or by thumbprint.
 		expect(
 			(await status(next, await computeThumbprint(next.publicKey))).ok,
 		).toBe(true);
+		expect((await status(next, hostId)).ok).toBe(true);
+		// The old key is refused, by id or by its thumbprint, and so is a JWT
+		// it signed before the rotation.
 		expect((await status(current, hostId)).status).toBe(401);
+		expect(
+			(await status(current, await computeThumbprint(current.publicKey)))
+				.status,
+		).toBe(401);
+		const replayed = await s.client.api(path, {
+			method: "GET",
+			headers: { authorization: `Bearer ${preRotation}` },
+		});
+		expect(replayed.status).toBe(401);
+
+		// The agent's own key still authenticates it.
+		const session = await s.client.jwtGet("/agent/session", (request) =>
+			signTestJWT({
+				privateKey: agentKeypair.privateKey,
+				subject: agentId,
+				audience: API,
+				request,
+			}),
+		);
+		expect(session.status).toBe(200);
+		expect((await json<{ agent: { id: string } }>(session)).agent.id).toBe(
+			agentId,
+		);
 	});
 });
 

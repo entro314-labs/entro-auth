@@ -3,6 +3,7 @@ import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { describe, expect, it } from "vitest";
 import { createAgentAuthClient } from "../client";
+import { signAgentJWT } from "../crypto";
 import { discoverProvider } from "../discovery";
 import { createMemoryStorage } from "../storage";
 import type { FetchFn } from "../types";
@@ -66,6 +67,15 @@ describe("key rotation through the SDK", () => {
 				agentAuth({
 					allowDynamicHostRegistration: true,
 					modes: ["delegated", "autonomous"],
+					resolveAutonomousUser: async ({ hostId }) => ({
+						id: `auto-${hostId}`,
+						name: "auto",
+						email: `auto-${hostId}@example.com`,
+						emailVerified: false,
+						image: null,
+						createdAt: new Date(),
+						updatedAt: new Date(),
+					}),
 				}),
 			],
 		});
@@ -86,7 +96,7 @@ describe("key rotation through the SDK", () => {
 			provider: BASE,
 			mode: "autonomous",
 		});
-		return { client, storage, agentId };
+		return { client, storage, agentId, fetchFn };
 	}
 
 	it("rotates the host key of a host with an agent, and keeps using it", async () => {
@@ -101,12 +111,37 @@ describe("key rotation through the SDK", () => {
 		expect(status.agent_id).toBe(agentId);
 	});
 
-	it("rotates an agent's key", async () => {
-		const { client, agentId } = await provider();
+	it("rotates an agent's key: the new key authenticates the agent, the old one no longer does", async () => {
+		const { client, storage, agentId, fetchFn } = await provider();
+		const before = structuredClone(await storage.getAgentConnection(agentId));
 		const rotated = await client.rotateAgentKey(agentId);
 		expect(rotated.agentId).toBe(agentId);
-		const status = await client.agentStatus(agentId);
-		expect(status.agent_id).toBe(agentId);
+		const after = await storage.getAgentConnection(agentId);
+		expect(after?.agentKeypair.publicKey).not.toEqual(
+			before?.agentKeypair.publicKey,
+		);
+
+		const session = async (
+			agentKeypair: NonNullable<typeof after>["agentKeypair"],
+		) => {
+			const url = `${API}/agent/session`;
+			const jwt = await signAgentJWT({
+				agentKeypair,
+				agentId,
+				audience: API,
+				request: { url, method: "GET" },
+			});
+			return fetchFn(url, {
+				method: "GET",
+				headers: { authorization: `Bearer ${jwt}` },
+			});
+		};
+		const withNew = await session(after!.agentKeypair);
+		expect(withNew.status, await withNew.clone().text()).toBe(200);
+		expect(((await withNew.json()) as { agent: { id: string } }).agent.id).toBe(
+			agentId,
+		);
+		expect((await session(before!.agentKeypair)).status).toBe(401);
 	});
 });
 
