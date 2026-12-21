@@ -1240,6 +1240,11 @@ export async function getMigrations(
 					fieldName,
 					getTableIndexStringLength(table.table, fieldName),
 				);
+				// MSSQL unique constraints treat NULLs as duplicates, so an optional
+				// unique column gets a NULL-filtered unique index instead, as in the
+				// ALTER path. The other dialects already allow several NULLs.
+				const filteredUnique =
+					field.unique && field.required === false && dbType === "mssql";
 				dbT = dbT.addColumn(fieldName, type, (col) => {
 					col = field.required !== false ? col.notNull() : col;
 					if (field.references) {
@@ -1248,7 +1253,7 @@ export async function getMigrations(
 							.onDelete(getDeleteRule(table.table, fieldName, field));
 					}
 
-					if (field.unique) {
+					if (field.unique && !filteredUnique) {
 						col = col.unique();
 					}
 					if (
@@ -1273,6 +1278,18 @@ export async function getMigrations(
 						.on(table.table)
 						.columns([fieldName]);
 					deferredIndexes.push(builder);
+				}
+				if (filteredUnique) {
+					deferredIndexes.push(
+						db.schema
+							.createIndex(
+								getDatabaseFieldIndexName(table.table, fieldName, true),
+							)
+							.on(table.table)
+							.columns([fieldName])
+							.unique()
+							.where(fieldName, "is not", null),
+					);
 				}
 			}
 			migrations.push(ifNotExists ? dbT.ifNotExists() : dbT);

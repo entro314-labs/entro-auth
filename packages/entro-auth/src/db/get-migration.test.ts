@@ -1,8 +1,14 @@
 import { DatabaseSync } from "node:sqlite";
 import type { EntroAuthOptions } from "@entro-auth/core";
+import { getDatabaseFieldIndexName } from "@entro-auth/core/db/internal";
 import { EntroAuthError } from "@entro-auth/core/error";
 import type { DatabaseConnection, Dialect, TableMetadata } from "kysely";
-import { PostgresAdapter, PostgresQueryCompiler } from "kysely";
+import {
+	MssqlAdapter,
+	MssqlQueryCompiler,
+	PostgresAdapter,
+	PostgresQueryCompiler,
+} from "kysely";
 import { describe, expect, it } from "vitest";
 import { organization } from "../plugins/organization";
 import { getMigrations, UnsafeMigrationError } from "./get-migration";
@@ -853,7 +859,10 @@ describe("get-migration: schema problems the migration cannot fix", () => {
 	});
 });
 
-function createPostgresDialect(tables: TableMetadata[] = []) {
+function createRecordingDialect(
+	type: "postgres" | "mssql",
+	tables: TableMetadata[] = [],
+) {
 	const executed: string[] = [];
 	const connection: DatabaseConnection = {
 		async executeQuery(compiledQuery) {
@@ -865,7 +874,8 @@ function createPostgresDialect(tables: TableMetadata[] = []) {
 		},
 	};
 	const dialect: Dialect = {
-		createAdapter: () => new PostgresAdapter(),
+		createAdapter: () =>
+			type === "mssql" ? new MssqlAdapter() : new PostgresAdapter(),
 		createDriver: () => ({
 			async init() {},
 			async acquireConnection() {
@@ -885,14 +895,15 @@ function createPostgresDialect(tables: TableMetadata[] = []) {
 				return tables;
 			},
 		}),
-		createQueryCompiler: () => new PostgresQueryCompiler(),
+		createQueryCompiler: () =>
+			type === "mssql" ? new MssqlQueryCompiler() : new PostgresQueryCompiler(),
 	};
 	return { dialect, executed };
 }
 
 describe("get-migration: configured PostgreSQL schema", () => {
 	it("qualifies every planned statement with the configured schema", async () => {
-		const { dialect } = createPostgresDialect();
+		const { dialect } = createRecordingDialect("postgres");
 		const config: EntroAuthOptions = {
 			database: { dialect, schemaName: "auth", type: "postgres" },
 		};
@@ -911,7 +922,7 @@ describe("get-migration: configured PostgreSQL schema", () => {
 	});
 
 	it("creates the schema before the tables that live in it", async () => {
-		const { dialect, executed } = createPostgresDialect();
+		const { dialect, executed } = createRecordingDialect("postgres");
 		const config: EntroAuthOptions = {
 			database: { dialect, schemaName: "auth", type: "postgres" },
 		};
@@ -930,7 +941,7 @@ describe("get-migration: configured PostgreSQL schema", () => {
 	});
 
 	it("leaves the plan unqualified when no schema is configured", async () => {
-		const { dialect } = createPostgresDialect();
+		const { dialect } = createRecordingDialect("postgres");
 		const config: EntroAuthOptions = {
 			database: { dialect, type: "postgres" },
 		};
@@ -944,7 +955,7 @@ describe("get-migration: configured PostgreSQL schema", () => {
 	});
 
 	it("ignores tables from other schemas", async () => {
-		const { dialect } = createPostgresDialect([
+		const { dialect } = createRecordingDialect("postgres", [
 			{
 				columns: [],
 				isForeign: false,
@@ -960,6 +971,73 @@ describe("get-migration: configured PostgreSQL schema", () => {
 		const { toBeCreated } = await getMigrations(config);
 
 		expect(toBeCreated.map(({ table }) => table)).toContain("user");
+	});
+});
+
+/**
+ * SQL Server treats NULLs as equal in a unique constraint, so an inline
+ * UNIQUE on an optional column allows a single row without a value.
+ * @see https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql#filtered-indexes
+ */
+describe("get-migration: optional unique columns on new tables", () => {
+	const widgetPlugin = {
+		id: "widget",
+		schema: {
+			widget: {
+				fields: {
+					code: { type: "string", unique: true, required: false },
+					slug: { type: "string", unique: true },
+				},
+			},
+		},
+	} satisfies NonNullable<EntroAuthOptions["plugins"]>[number];
+
+	function getCreateWidget(migration: string) {
+		const statement = migration
+			.split(";\n\n")
+			.find((sql) => sql.startsWith('create table "widget"'));
+		if (!statement) throw new Error("No create table statement for widget");
+		return statement;
+	}
+
+	it("creates a unique index that skips NULLs on SQL Server", async () => {
+		const { dialect } = createRecordingDialect("mssql");
+		const { compileMigrations } = await getMigrations({
+			database: { dialect, type: "mssql" },
+			plugins: [widgetPlugin],
+		});
+		const migration = await compileMigrations();
+		const createWidget = getCreateWidget(migration);
+
+		expect(createWidget).toContain('"code" varchar(255),');
+		expect(createWidget).not.toMatch(/"code" varchar\(255\)[^,]*unique/);
+		expect(createWidget).toContain('"slug" varchar(255) not null unique');
+		expect(migration).toContain(
+			`create unique index "${getDatabaseFieldIndexName("widget", "code", true)}" on "widget" ("code") where "code" is not null`,
+		);
+	});
+
+	it("keeps the inline unique constraint on SQLite and PostgreSQL", async () => {
+		const sqlite = await getMigrations({
+			database: new DatabaseSync(":memory:"),
+			plugins: [widgetPlugin],
+		});
+		const { dialect } = createRecordingDialect("postgres");
+		const postgres = await getMigrations({
+			database: { dialect, type: "postgres" },
+			plugins: [widgetPlugin],
+		});
+
+		for (const { compileMigrations } of [sqlite, postgres]) {
+			const migration = await compileMigrations();
+			const createWidget = getCreateWidget(migration);
+			expect(createWidget).toContain('"code" text unique');
+			expect(createWidget).toContain('"slug" text not null unique');
+			expect(migration).not.toContain('where "code" is not null');
+			expect(migration).not.toContain(
+				getDatabaseFieldIndexName("widget", "code", true),
+			);
+		}
 	});
 });
 
