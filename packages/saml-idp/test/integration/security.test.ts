@@ -464,7 +464,9 @@ describe("§7 algorithms, validity, signatures", () => {
 				/<ds:DigestMethod Algorithm="http:\/\/www\.w3\.org\/2001\/04\/xmlenc#sha256"\/>/g,
 			),
 		).toHaveLength(2);
-		expect(xml).not.toMatch(/sha1/i);
+		// Only the algorithm identifiers: the signature, digest and certificate values are base64,
+		// where the four letters turn up by chance about once in a few hundred runs.
+		expect(xml).not.toMatch(/Algorithm="[^"]*sha1"/i);
 	});
 
 	it("assertion validity is at most 5 minutes by default", async () => {
