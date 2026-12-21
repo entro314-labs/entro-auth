@@ -814,6 +814,13 @@ export type ResolvedAgentAuthOptions = Required<
 	 * @internal
 	 */
 	dynamicBaseURL: boolean;
+	/**
+	 * Whether the instance has no configured base URL and derives it from
+	 * each request (development and test only). Set by the plugin's `init`.
+	 *
+	 * @internal
+	 */
+	requestOriginFallback: boolean;
 } & AgentAuthOptions;
 
 interface AgentAuthEventBase {

@@ -77,6 +77,51 @@ async function resolveSessionUser(args: {
 	return null;
 }
 
+/** Hosts a development server without a configured base URL answers on. */
+function isLoopbackHostname(hostname: string): boolean {
+	return (
+		hostname === "localhost" ||
+		hostname.endsWith(".localhost") ||
+		hostname === "127.0.0.1" ||
+		hostname === "[::1]"
+	);
+}
+
+/**
+ * Without a configured base URL (development and test only), the base URL of
+ * each request comes from its `Host` header. This refuses every agent-auth
+ * request whose derived host is not a loopback name, so a server reachable
+ * from elsewhere cannot be driven with a JWT made for another host by naming
+ * that host.
+ */
+export function createLoopbackOnlyHook(opts: ResolvedAgentAuthOptions): {
+	matcher: (context: { path?: string }) => boolean;
+	handler: AuthMiddleware;
+} {
+	return {
+		matcher: (context) => {
+			const path = context.path ?? "";
+			return (
+				path === "/agent-configuration" ||
+				["/agent/", "/capability/", "/host/"].some((prefix) =>
+					path.startsWith(prefix),
+				)
+			);
+		},
+		handler: createAuthMiddleware(async (ctx) => {
+			if (!opts.requestOriginFallback) return;
+			const base = ctx.context.baseURL;
+			if (!base || !isLoopbackHostname(new URL(base).hostname)) {
+				throw agentError(
+					"BAD_REQUEST",
+					AGENT_AUTH_ERROR_CODES.INVALID_REQUEST,
+					"Without a configured base URL this server answers on loopback hosts only (localhost, *.localhost, 127.0.0.1, [::1]). Configure baseURL.",
+				);
+			}
+		}),
+	};
+}
+
 export function createAgentAuthBeforeHook(
 	opts: ResolvedAgentAuthOptions,
 	jtiCache: JtiCacheStore,

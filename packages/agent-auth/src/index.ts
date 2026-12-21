@@ -1,8 +1,11 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
-import { isProduction } from "@entro-auth/core/env";
+import { isDevelopment, isTest } from "@entro-auth/core/env";
 import { mergeSchema } from "entro-auth/db";
 import { AGENT_AUTH_ERROR_CODES } from "./errors";
-import { createAgentAuthBeforeHook } from "./middleware";
+import {
+	createAgentAuthBeforeHook,
+	createLoopbackOnlyHook,
+} from "./middleware";
 import { createAgentRoutes } from "./routes";
 import { agentSchema } from "./schema";
 import type { AgentAuthOptions, ResolvedAgentAuthOptions } from "./types";
@@ -53,6 +56,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		requireHostKeyProof: options?.requireHostKeyProof ?? true,
 		trustProxy: options?.trustProxy ?? false,
 		dynamicBaseURL: false,
+		requestOriginFallback: false,
 		proofOfPresence: (() => {
 			const enabled = options?.proofOfPresence?.enabled ?? false;
 			if (!enabled) return { enabled: false, rpId: "", origin: [] };
@@ -95,16 +99,18 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		async init(ctx) {
 			// Agent and host JWTs are bound to this server's base URL. Without a
 			// configured one the framework derives it from each request's Host
-			// header, which a caller chooses: refused in production, allowed
-			// with a warning in development.
+			// header, which a caller chooses. That is allowed only when NODE_ENV
+			// names development or test (an unset NODE_ENV is not development),
+			// and then only for loopback hosts (see the before hook below).
 			if (!ctx.baseURL && typeof ctx.options.baseURL !== "object") {
-				if (isProduction) {
+				if (!isDevelopment() && !isTest()) {
 					throw new Error(
-						"[agent-auth] The agent auth plugin needs a configured base URL in production: set the baseURL option (or ENTRO_AUTH_URL), or a dynamic baseURL with allowedHosts. JWT audiences and request binding are checked against it.",
+						"[agent-auth] The agent auth plugin needs a configured base URL: set the baseURL option (or ENTRO_AUTH_URL), or a dynamic baseURL with allowedHosts. JWT audiences and request binding are checked against it. Only when NODE_ENV is development or test does it start without one.",
 					);
 				}
+				opts.requestOriginFallback = true;
 				ctx.logger.warn(
-					"[agent-auth] No base URL is configured: JWT audiences and request binding are checked against the origin of each request, which its Host header names. This is refused in production; set the baseURL option (or ENTRO_AUTH_URL).",
+					"[agent-auth] No base URL is configured: JWT audiences and request binding are checked against the origin of each request, and only loopback hosts (localhost, *.localhost, 127.0.0.1, [::1]) are served. This works only when NODE_ENV is development or test; set the baseURL option (or ENTRO_AUTH_URL).",
 				);
 			}
 			opts.dynamicBaseURL = typeof ctx.options.baseURL === "object";
@@ -194,7 +200,10 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 			}
 		},
 		hooks: {
-			before: [createAgentAuthBeforeHook(opts, jtiCache, jwksCache)],
+			before: [
+				createLoopbackOnlyHook(opts),
+				createAgentAuthBeforeHook(opts, jtiCache, jwksCache),
+			],
 		},
 		endpoints: {
 			getAgentConfiguration: routes.getAgentConfiguration,
