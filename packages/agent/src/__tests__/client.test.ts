@@ -69,8 +69,8 @@ describe("createAgentAuthClient", () => {
 		expect(await client.init()).toEqual([]);
 	});
 
-	it("refuses searchProviders without a directory", async () => {
-		const { searchProviders } = createAgentAuthClient();
+	it("refuses searchProviders with the directory turned off", async () => {
+		const { searchProviders } = createAgentAuthClient({ directoryUrl: null });
 		const error = await searchProviders("email").catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(AgentAuthSDKError);
 		expect(error).toMatchObject({
@@ -80,10 +80,11 @@ describe("createAgentAuthClient", () => {
 		});
 	});
 
-	it("refuses direct discovery when only a directory is allowed", async () => {
+	it("refuses discovery of an unlisted origin when only listed origins are allowed", async () => {
 		const fetch: FetchFn = async () => new Response("{}", { status: 404 });
 		const client = createAgentAuthClient({
 			directoryUrl: "https://directory.example",
+			allowDirectDiscovery: false,
 			fetch,
 		});
 		await expect(

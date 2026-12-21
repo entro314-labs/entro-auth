@@ -5,11 +5,15 @@ import {
 	signHostKeyProof,
 } from "./crypto";
 import type { BoundRequest } from "./crypto";
+import type { DirectoryListing } from "./directory";
 import {
-	discoverProvider as discoverProviderConfig,
-	lookupByUrl,
-	searchDirectoryFull,
-} from "./discovery";
+	configFromListing,
+	DEFAULT_DIRECTORY_URL,
+	getDirectoryListing as readDirectoryListing,
+	hostOf,
+	searchDirectory,
+} from "./directory";
+import { discoverProvider as discoverProviderConfig } from "./discovery";
 import { detectHostName, detectTool } from "./host-name";
 import { matchQueryScored } from "./search";
 import { createMemoryStorage } from "./storage";
@@ -87,20 +91,42 @@ export interface AgentAuthClient {
 	listProviders(): Promise<ProviderInfo[]>;
 	/**
 	 * Search the directory for providers by intent — §7.1.2.
-	 * Results are automatically cached so the providers can be used
-	 * immediately (e.g. with `connectAgent` or `listCapabilities`).
+	 *
+	 * Returns candidates to choose from, never a connection: each is a
+	 * pointer with its exact `host`, the provider's self-declared `name` and
+	 * `description`, its `state`, when its keys or connection details last
+	 * changed, and `warnings` for changes in the last 7 days. Nothing is
+	 * cached or contacted. To use one, pass its `url` to
+	 * {@link AgentAuthClient.discoverProvider} or `connectAgent`, or its
+	 * `host` to {@link AgentAuthClient.discoverFromDirectory}.
+	 *
+	 * Throws `no_directory` when the directory is turned off, and
+	 * `directory_unavailable` when it does not answer as a directory.
 	 */
-	searchProviders(intent: string): Promise<ProviderInfo[]>;
+	searchProviders(intent: string): Promise<DirectoryListing[]>;
+	/**
+	 * The directory's listing for exactly `host` (`www.example.com` and
+	 * `example.com` are different listings), in any state, or `null` when it
+	 * has none. Throws like {@link AgentAuthClient.searchProviders}.
+	 */
+	getDirectoryListing(host: string): Promise<DirectoryListing | null>;
+	/**
+	 * Uses the directory's listing for exactly `host`: refuses it unless it
+	 * is `verified`, then fetches the origin's own
+	 * `/.well-known/agent-configuration`, checks it as direct discovery does,
+	 * refuses it when its issuer differs from the listing's, and caches that
+	 * document. Returns it with the listing and its warnings.
+	 */
+	discoverFromDirectory(
+		host: string,
+	): Promise<{ config: ProviderConfig; listing: DirectoryListing }>;
 	/**
 	 * Discover a provider from a service URL — §7.1.3.
-	 * Fetches and caches the discovery document.
+	 * Fetches the origin's own discovery document, checks it and caches it.
 	 *
-	 * When `allowDirectDiscovery` is `false` (the default when a directory
-	 * URL is configured), only resolves through the directory — never
-	 * fetches `.well-known` from arbitrary URLs.
-	 *
-	 * When direct discovery is allowed, tries the `.well-known` endpoint
-	 * first and falls back to directory lookup on failure.
+	 * With `allowDirectDiscovery: false`, only a URL whose exact host the
+	 * directory lists (verified) is discovered, and still from the origin
+	 * itself ({@link AgentAuthClient.discoverFromDirectory}).
 	 */
 	discoverProvider(url: string): Promise<ProviderConfig>;
 	/**
@@ -354,16 +380,15 @@ export function createAgentAuthClient(
 	const fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
 	const urlMode = (opts.urls?.length ?? 0) > 0;
 	const urls = urlMode ? opts.urls! : null;
+	// The directory is read only for an explicit search or listing lookup,
+	// and only as a pointer; `null` turns it off.
 	const directoryUrl =
 		opts.directoryUrl !== undefined
 			? opts.directoryUrl
 			: urlMode
 				? null
-				: // No directory runs yet at https://directory.entroauth.com, so
-					// providers are found by their URL until one does.
-					null;
-	const allowDirectDiscovery =
-		opts.allowDirectDiscovery ?? (urlMode ? true : !directoryUrl);
+				: DEFAULT_DIRECTORY_URL;
+	const allowDirectDiscovery = opts.allowDirectDiscovery ?? true;
 	const jwtExpirySeconds = opts.jwtExpirySeconds ?? 60;
 	const keyAlgorithm = opts.keyAlgorithm ?? "Ed25519";
 	const hostName = opts.hostName ?? detectHostName();
@@ -409,63 +434,70 @@ export function createAgentAuthClient(
 		}));
 	}
 
-	async function searchProviders(intent: string): Promise<ProviderInfo[]> {
+	function requireDirectory(): string {
 		if (!directoryUrl) {
 			throw new AgentAuthSDKError(
 				"no_directory",
 				"No directory URL configured. Set directoryUrl in client options.",
 			);
 		}
-		const configs = await searchDirectoryFull(directoryUrl, intent, {
-			fetchFn: fetchFn,
+		return directoryUrl;
+	}
+
+	function directoryUnavailable(): AgentAuthSDKError {
+		return new AgentAuthSDKError(
+			"directory_unavailable",
+			`The directory at ${directoryUrl} did not answer as an agent directory. Pass the provider's URL to discover it directly.`,
+		);
+	}
+
+	async function searchProviders(intent: string): Promise<DirectoryListing[]> {
+		const listings = await searchDirectory(requireDirectory(), intent, {
+			fetchFn,
 		});
-		for (const config of configs) {
-			await storage.setProviderConfig(config.issuer, config);
+		if (listings === null) throw directoryUnavailable();
+		return listings;
+	}
+
+	async function getDirectoryListing(
+		host: string,
+	): Promise<DirectoryListing | null> {
+		const listing = await readDirectoryListing(requireDirectory(), host, {
+			fetchFn,
+		});
+		if (listing === undefined) throw directoryUnavailable();
+		return listing;
+	}
+
+	async function discoverFromDirectory(
+		host: string,
+	): Promise<{ config: ProviderConfig; listing: DirectoryListing }> {
+		const listing = await getDirectoryListing(host);
+		if (!listing) {
+			throw new AgentAuthSDKError(
+				"provider_not_in_directory",
+				`The directory has no listing for ${hostOf(host) ?? host}. Listings are by exact host: www.example.com and example.com are different.`,
+			);
 		}
-		return configs.map((c) => ({
-			name: c.provider_name,
-			description: c.description,
-			issuer: c.issuer,
-		}));
+		const config = await configFromListing(listing, fetchFn);
+		await storage.setProviderConfig(config.issuer, config);
+		return { config, listing };
 	}
 
 	async function discoverProvider(url: string): Promise<ProviderConfig> {
 		if (!allowDirectDiscovery) {
-			if (!directoryUrl) {
+			const host = hostOf(url);
+			if (!host) {
 				throw new AgentAuthSDKError(
-					"direct_discovery_blocked",
-					"Direct discovery is disabled and no directory URL is configured.",
+					"discovery_failed",
+					`"${url}" is not a URL or a host.`,
 				);
 			}
-			const config = await lookupByUrl(directoryUrl, url, {
-				fetchFn: fetchFn,
-			});
-			if (config) {
-				await storage.setProviderConfig(config.issuer, config);
-				return config;
-			}
-			throw new AgentAuthSDKError(
-				"provider_not_in_directory",
-				`Provider at "${url}" was not found in the directory. Direct discovery is disabled when a directory URL is configured. Set allowDirectDiscovery: true to override.`,
-			);
+			return (await discoverFromDirectory(host)).config;
 		}
-
-		try {
-			const config = await discoverProviderConfig(url, fetchFn);
-			await storage.setProviderConfig(config.issuer, config);
-			return config;
-		} catch (originalError) {
-			if (directoryUrl) {
-				const config = await lookupByUrl(directoryUrl, url, {
-					fetchFn: fetchFn,
-				});
-				if (config) {
-					await storage.setProviderConfig(config.issuer, config);
-					return config;
-				}
-			}
-			throw originalError;
-		}
+		const config = await discoverProviderConfig(url, fetchFn);
+		await storage.setProviderConfig(config.issuer, config);
+		return config;
 	}
 
 	// ─── Capabilities (§7.2) ────────────────────────────────────
@@ -593,18 +625,13 @@ export function createAgentAuthClient(
 		);
 		const scored: Array<{ cap: CapabilitySearchResult; boost: number }> = [];
 
-		const scoreConfig = (
-			config: ProviderConfig,
-			source: "cache" | "directory",
-		) => {
+		// Only providers already discovered or configured: the directory is
+		// searched with searchProviders, and its listings are only pointers.
+		const scoreConfig = (config: ProviderConfig) => {
 			if (!config.capabilities?.length) return;
 			const matched = matchQueryScored(query, config.capabilities);
 			for (const { cap, score, coverage } of matched) {
-				const tierBonus = connectedIssuers.has(config.issuer)
-					? 3
-					: source === "cache"
-						? 2
-						: 1;
+				const tierBonus = connectedIssuers.has(config.issuer) ? 3 : 2;
 				const boost = coverage * 100 + score * 10 + tierBonus;
 				scored.push({
 					cap: {
@@ -629,45 +656,11 @@ export function createAgentAuthClient(
 			);
 			const refreshed = await storage.listProviderConfigs();
 			for (const config of refreshed) {
-				scoreConfig(config, "cache");
+				scoreConfig(config);
 			}
 		} else {
 			for (const config of cachedConfigs) {
-				scoreConfig(config, "cache");
-			}
-		}
-
-		if (directoryUrl) {
-			try {
-				const directoryConfigs = await searchDirectoryFull(
-					directoryUrl,
-					query,
-					{
-						fetchFn: fetchFn,
-					},
-				);
-				const cachedIssuers = new Set(
-					(await storage.listProviderConfigs()).map((c) => c.issuer),
-				);
-				const newConfigs = directoryConfigs.filter(
-					(c) => !cachedIssuers.has(c.issuer),
-				);
-				for (const config of newConfigs) {
-					await storage.setProviderConfig(config.issuer, config);
-				}
-				if (newConfigs.length > 0) {
-					await Promise.allSettled(
-						newConfigs.map((config) =>
-							loadAllCapabilities(config.issuer).catch(() => {}),
-						),
-					);
-					for (const config of newConfigs) {
-						const updated = await storage.getProviderConfig(config.issuer);
-						if (updated) scoreConfig(updated, "directory");
-					}
-				}
-			} catch {
-				// Directory unavailable — return cache-only results
+				scoreConfig(config);
 			}
 		}
 
@@ -1581,19 +1574,30 @@ export function createAgentAuthClient(
 		return `AI Agent on ${hostName}`;
 	}
 
+	/**
+	 * The provider `providerOrUrl` names: a stored issuer; otherwise, for a
+	 * URL, the origin's own document (a name never answers for a URL);
+	 * otherwise a `provider_name` that exactly one stored provider has. Only
+	 * providers the user chose are stored (discovered by URL, chosen from the
+	 * directory, or configured), never a directory search result, and a name
+	 * shared by two providers selects neither.
+	 */
 	async function resolveConfig(providerOrUrl: string): Promise<ProviderConfig> {
 		const byIssuer = await storage.getProviderConfig(providerOrUrl);
 		if (byIssuer) return byIssuer;
 
-		const all = await storage.listProviderConfigs();
-		const byName = all.find((c) => c.provider_name === providerOrUrl);
-		if (byName) return byName;
-
-		if (
-			providerOrUrl.startsWith("http://") ||
-			providerOrUrl.startsWith("https://")
-		) {
+		if (/^https?:\/\//i.test(providerOrUrl)) {
 			return discoverProvider(providerOrUrl);
+		}
+
+		const all = await storage.listProviderConfigs();
+		const byName = all.filter((c) => c.provider_name === providerOrUrl);
+		if (byName.length === 1) return byName[0]!;
+		if (byName.length > 1) {
+			throw new AgentAuthSDKError(
+				"provider_ambiguous",
+				`More than one provider is named "${providerOrUrl}" (${byName.map((c) => c.issuer).join(", ")}). Names are self-declared: pass the issuer or URL.`,
+			);
 		}
 
 		throw new AgentAuthSDKError(
@@ -2072,6 +2076,8 @@ export function createAgentAuthClient(
 		destroy,
 		listProviders,
 		searchProviders,
+		getDirectoryListing,
+		discoverFromDirectory,
 		discoverProvider,
 		listCapabilities,
 		describeCapability,

@@ -12,6 +12,12 @@ export {
 } from "./crypto";
 export type { BoundRequest } from "./crypto";
 export { discoverProvider } from "./discovery";
+export { DEFAULT_DIRECTORY_URL } from "./directory";
+export type {
+	DirectoryListing,
+	DirectoryListingState,
+	DirectoryWarning,
+} from "./directory";
 export { detectHostName, detectTool } from "./host-name";
 export { matchQuery, matchQueryScored } from "./search";
 export type { ScoredMatch } from "./search";

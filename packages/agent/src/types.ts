@@ -348,27 +348,32 @@ export interface AgentAuthClientOptions {
 	 */
 	storage?: Storage;
 	/**
-	 * Directory URL for `searchProviders`.
-	 * If not provided, `searchProviders` is unavailable.
+	 * The agent directory to search (`searchProviders`, `getDirectoryListing`,
+	 * `discoverFromDirectory`); `null` turns it off. It is read only for those
+	 * calls, never by discovery by URL, and its listings are only pointers:
+	 * the SDK uses a listing's host and fetches that origin's own document.
+	 * An unreachable or non-conforming directory makes only those calls
+	 * fail (`directory_unavailable`).
+	 *
+	 * @default "https://directory.entroauth.com" (`null` in URL mode)
 	 */
 	directoryUrl?: string | null;
 	/**
-	 * Allow direct discovery from arbitrary URLs
-	 * (`.well-known/agent-configuration`).
+	 * Allow discovery from any URL (`/.well-known/agent-configuration` of
+	 * that origin).
 	 *
-	 * When `false` and a `directoryUrl` is set, `discoverProvider` will
-	 * only resolve providers through the directory — never fetch from
-	 * untrusted endpoints. This prevents agents from being tricked
-	 * into connecting to malicious services.
+	 * When `false`, `discoverProvider` and URLs passed as a provider only
+	 * reach origins whose exact host the directory lists as verified; the
+	 * document still comes from the origin itself.
 	 *
-	 * @default true when no directoryUrl, false when directoryUrl is set
+	 * @default true
 	 */
 	allowDirectDiscovery?: boolean;
 	/**
 	 * Provider URLs to discover at startup.
-	 * When set, the directory is disabled and only these providers
-	 * are available — `listProviders` returns only them,
-	 * `searchProviders` is unavailable, and `search` is cache-only.
+	 * When set, the directory is disabled (unless `directoryUrl` is given)
+	 * and only these providers are available — `listProviders` returns only
+	 * them and `searchProviders` is unavailable.
 	 *
 	 * Callers must await {@link AgentAuthClient.init | `init()`} after
 	 * construction to complete URL discovery.

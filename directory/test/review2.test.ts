@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { lookupByUrl } from "../../packages/agent/src/discovery.ts";
+import { lookupByUrl } from "../../packages/agent/src/directory.ts";
 import type { EdgeCache } from "../src/directory";
 import {
 	DIRECTORY,

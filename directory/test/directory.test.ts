@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	lookupByUrl,
-	searchDirectoryFull,
-} from "../../packages/agent/src/discovery.ts";
+	searchDirectory,
+} from "../../packages/agent/src/directory.ts";
 import {
 	clientBucket,
 	FAILED_CHECKS_PER_HOST,
@@ -28,7 +28,7 @@ import {
 } from "./helpers";
 
 describe("the search contract of the agent SDK", () => {
-	it("answers searchDirectoryFull and lookupByUrl from packages/agent", async () => {
+	it("answers searchDirectory and lookupByUrl from packages/agent", async () => {
 		const env = setup();
 		await listed(env, "https://skyways.example.com", {
 			provider_name: "Skyways",
@@ -39,27 +39,38 @@ describe("the search contract of the agent SDK", () => {
 			description: "Repositories and pull requests",
 		});
 
-		const configs = await searchDirectoryFull(DIRECTORY, "book a flight", {
+		const listings = await searchDirectory(DIRECTORY, "book a flight", {
 			fetchFn: env.sdkFetch,
 		});
-		expect(configs).toEqual([
-			{
-				version: "1.0-draft",
-				provider_name: "Skyways",
-				description: "Book a flight, change seats and manage trips",
-				issuer: "https://skyways.example.com/api/auth",
-				algorithms: ["Ed25519"],
-				modes: ["delegated", "autonomous"],
-				approval_methods: ["ciba", "device_authorization"],
-				endpoints: entroDocument("https://skyways.example.com").endpoints,
-				jwks_uri: undefined,
-			},
+		expect(
+			listings?.map((l) => [
+				l.host,
+				l.url,
+				l.name,
+				l.description,
+				l.issuer,
+				l.state,
+			]),
+		).toEqual([
+			[
+				"skyways.example.com",
+				"https://skyways.example.com",
+				"Skyways",
+				"Book a flight, change seats and manage trips",
+				"https://skyways.example.com/api/auth",
+				"verified",
+			],
 		]);
 
-		// The SDK drops `www.` before it asks, so it asks for the apex.
+		// The SDK asks for the exact host: www. is another host, not listed.
+		expect(
+			await lookupByUrl(DIRECTORY, "https://www.skyways.example.com/trips", {
+				fetchFn: env.sdkFetch,
+			}),
+		).toBeNull();
 		const byUrl = await lookupByUrl(
 			DIRECTORY,
-			"https://www.skyways.example.com/trips",
+			"https://skyways.example.com/trips",
 			{
 				fetchFn: env.sdkFetch,
 			},
@@ -68,7 +79,7 @@ describe("the search contract of the agent SDK", () => {
 		const byDomain = await lookupByUrl(DIRECTORY, "code.example.org", {
 			fetchFn: env.sdkFetch,
 		});
-		expect(byDomain?.provider_name).toBe("Code host");
+		expect(byDomain?.name).toBe("Code host");
 		expect(
 			await lookupByUrl(DIRECTORY, "https://unknown.example.net", {
 				fetchFn: env.sdkFetch,
