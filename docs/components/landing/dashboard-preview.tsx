@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@/components/iris/badge/badge";
 import { MetricCard } from "@/components/iris/metric-card/metric-card";
 import { SortableDataTable } from "@/components/iris/sortable-data-table/sortable-data-table";
 import type { DataColumn } from "@/components/iris/sortable-data-table/sortable-data-table";
@@ -71,8 +70,8 @@ const signIns = [
 ];
 
 /**
- * A preview of the planned Entro Auth Infrastructure dashboard, built from the same Iris components, with
- * sample data. It is marked as in development because dash.entroauth.com does not run yet.
+ * An illustration of the Entro Auth Infrastructure dashboard, built from Iris components with sample data.
+ * The pages that show it say the service is in an invite-only preview.
  */
 export function DashboardPreview() {
 	return (
@@ -81,9 +80,6 @@ export function DashboardPreview() {
 				<span className="voice text-code-sm text-ink-2">
 					dash.entroauth.com · preview with sample data
 				</span>
-				<Badge tone="warning" variant="soft" size="sm">
-					In development
-				</Badge>
 			</div>
 			<div className="grid gap-3 rounded-card bg-page p-3">
 				<div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">

@@ -10,7 +10,7 @@ import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 
 /**
- * Sample detections from Sentinel, the Infrastructure plugin in development; each reason is one of its
+ * Sample detections from Sentinel, the Infrastructure plugin; each reason is one of its
  * documented checks. Addresses use reserved test domains.
  */
 const BLOCKED: { who: string; reason: string; time: string }[] = [
@@ -25,13 +25,13 @@ const BLOCKED: { who: string; reason: string; time: string }[] = [
 		time: "14:10",
 	},
 	{
-		who: "trial+4@example.test",
-		reason: "Free-trial abuse · 4th account, one device",
+		who: "new@mailbox.example.test",
+		reason: "Disposable address · throwaway mailbox domain",
 		time: "14:11",
 	},
 	{
-		who: "sam@example.test",
-		reason: "Compromised password · seen in breaches",
+		who: "visitor v_3f07",
+		reason: "Bot · no user agent",
 		time: "14:12",
 	},
 ];
@@ -150,7 +150,7 @@ export function FraudLogCard(options: CardOptions) {
 		<ExampleCard
 			index="10"
 			title="Abuse detection"
-			description="Sentinel, in development for Infrastructure, logs each attempt it blocks on a thread that draws itself down. Sample data."
+			description="Sentinel, part of Infrastructure, logs each attempt it blocks on a thread that draws itself down. Sample data."
 			{...options}
 			duration={DURATION_MS}
 		>

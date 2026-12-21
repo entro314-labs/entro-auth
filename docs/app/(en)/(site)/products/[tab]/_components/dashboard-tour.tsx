@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@/components/iris/badge/badge";
 import type { BarChartDatum } from "@/components/iris/bar-chart/bar-chart";
 import { BarChart } from "@/components/iris/bar-chart/bar-chart";
 import { MetricCard } from "@/components/iris/metric-card/metric-card";
@@ -311,9 +310,9 @@ const tabs = [
 ];
 
 /**
- * A walk through the planned Entro Auth Infrastructure dashboard: overview, users, sessions, organizations
- * and the audit log, built from working Iris components with sample data. It is marked as in development
- * because dash.entroauth.com does not run yet.
+ * A walk through the Entro Auth Infrastructure dashboard: overview, users, sessions, organizations and the
+ * audit log, built from working Iris components with sample data. The page that shows it says the service
+ * is in an invite-only preview.
  */
 export function DashboardTour() {
 	return (
@@ -322,9 +321,6 @@ export function DashboardTour() {
 				<span className="voice text-xs text-ink-2">
 					dash.entroauth.com · preview with sample data
 				</span>
-				<Badge tone="warning" variant="soft" size="sm">
-					In development
-				</Badge>
 			</div>
 			<div className="rounded-card bg-page p-3">
 				<Tabs defaultValue="overview" variant="underline">
