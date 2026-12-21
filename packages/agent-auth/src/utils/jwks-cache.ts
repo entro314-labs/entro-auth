@@ -7,12 +7,16 @@ const DEFAULT_TTL_MS = 5 * 60 * 1000;
 /** A key id the cached set lacks triggers a refetch at most this often. */
 const MIN_REFETCH_MS = 60_000;
 /**
- * At most this many key sets are fetched from one origin (scheme, host and
- * port) a minute, whatever their paths: enough for a host's key set and its
- * agents' on the same origin, and a bound on what one origin can make the
- * server fetch by varying its URLs.
+ * At most this many key sets never fetched before are fetched from one
+ * origin (scheme, host and port) a minute, whatever their paths: enough for a
+ * host's key set and its agents' on the same origin, and a bound on what one
+ * origin can make the server fetch by varying its URLs. A key set fetched
+ * before is refreshed under the per-URL limit only, so new URLs cannot keep
+ * a known one from being refreshed.
  */
 const MAX_FETCHES_PER_ORIGIN = 4;
+/** How long secondary storage keeps a key set, stale or not, as "known". */
+const KNOWN_SET_TTL_SEC = 24 * 60 * 60;
 const MAX_URL_LENGTH = 2048;
 /** One deadline over the whole exchange: redirects, headers and body. */
 const FETCH_TIMEOUT_MS = 5000;
@@ -196,7 +200,7 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 		const last = attempts.get(jwksUrl);
 		if (
 			(last !== undefined && now - last < MIN_REFETCH_MS) ||
-			!originAllows(jwksUrl, now)
+			(!entry && !originAllows(jwksUrl, now))
 		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
@@ -270,23 +274,26 @@ function createSecondaryStorageJwksCache(
 		const entry = readCachedKeySet(await storage.get(cacheKey));
 		const now = Date.now();
 		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
-		// One fetch a minute per URL, and a few per origin, across instances,
-		// whatever their outcome.
+		// One fetch a minute per URL, and a few new URLs per origin, across
+		// instances, whatever their outcome.
 		if (
 			(await storage.increment(attemptKey, MIN_REFETCH_MS / 1000)) > 1 ||
-			(await storage.increment(
-				`${JWKS_ORIGIN_PREFIX}${new URL(jwksUrl).origin}`,
-				MIN_REFETCH_MS / 1000,
-			)) > MAX_FETCHES_PER_ORIGIN
+			(!entry &&
+				(await storage.increment(
+					`${JWKS_ORIGIN_PREFIX}${new URL(jwksUrl).origin}`,
+					MIN_REFETCH_MS / 1000,
+				)) > MAX_FETCHES_PER_ORIGIN)
 		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
 		const keys = await fetchKeys(jwksUrl);
 		if (!keys) return null;
+		// Kept for a day: fresh for `ttlMs` (by fetchedAt), and known after, so
+		// its refresh is not counted against the origin.
 		await storage.set(
 			cacheKey,
 			JSON.stringify({ keys, fetchedAt: Date.now() }),
-			ttlSec,
+			Math.max(ttlSec, KNOWN_SET_TTL_SEC),
 		);
 		return keys;
 	}

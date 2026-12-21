@@ -258,6 +258,44 @@ describe("registration", () => {
 	});
 });
 
+/** A JWKS cache on a secondary storage held in one map, with expiry. */
+function secondaryCache() {
+	const store = new Map<string, { value: string; expiresAt: number }>();
+	const read = (key: string) => {
+		const entry = store.get(key);
+		if (!entry || entry.expiresAt <= Date.now()) return null;
+		return entry.value;
+	};
+	const cache = createJwksCacheProxy();
+	cache.useSecondaryStorage({
+		get: async (key) => read(key),
+		set: async (key, value, ttl) => {
+			store.set(key, { value, expiresAt: Date.now() + (ttl ?? 3600) * 1000 });
+		},
+		delete: async (key) => {
+			store.delete(key);
+		},
+		getAndDelete: async (key) => {
+			const value = read(key);
+			store.delete(key);
+			return value;
+		},
+		increment: async (key, ttl) => {
+			const next = Number(read(key) ?? 0) + 1;
+			const kept = store.get(key);
+			store.set(key, {
+				value: String(next),
+				expiresAt:
+					kept && kept.expiresAt > Date.now()
+						? kept.expiresAt
+						: Date.now() + (ttl ?? 3600) * 1000,
+			});
+			return next;
+		},
+	});
+	return cache;
+}
+
 describe("the JWKS cache", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -343,6 +381,35 @@ describe("the JWKS cache", () => {
 		// Another origin (here another port) has its own budget.
 		await cache.getKeys("https://host.example.com:8443/jwks");
 		expect(urls).toHaveLength(5);
+	});
+
+	it("still refreshes a key set it has fetched before when new URLs have spent its origin's budget", async () => {
+		vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+		try {
+			const key = { kty: "OKP", crv: "Ed25519", x: "x", kid: "known" };
+			const urls = stubFetch((url) =>
+				url.endsWith("/known")
+					? Response.json({ keys: [key] })
+					: new Response("no", { status: 404 }),
+			);
+			const known = "https://host.example.com/known";
+			for (const cache of [createMemoryJwksCache(), secondaryCache()]) {
+				urls.length = 0;
+				expect(await cache.getKeys(known)).toHaveLength(1);
+				// The cached set goes stale.
+				vi.setSystemTime(Date.now() + 6 * 60_000);
+				for (let i = 0; i < 4; i++) {
+					await cache.getKeys(`https://host.example.com/new/${i}`);
+				}
+				// A fifth new URL is not fetched; the known one is refreshed.
+				await cache.getKeys("https://host.example.com/new/4");
+				expect(await cache.getKeys(known)).toHaveLength(1);
+				expect(urls.filter((u) => u === known)).toHaveLength(2);
+				expect(urls).not.toContain("https://host.example.com/new/4");
+			}
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("fetches at most four key sets a minute from one origin across instances sharing storage", async () => {
