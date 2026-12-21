@@ -37,7 +37,7 @@ export interface IdpIdentity {
 }
 
 /** The algorithms and signed parts of `signing`, whatever holds the key. */
-export function signingSettings(
+function signingSettings(
 	options: ResolvedSamlIdpOptions,
 ): ResolvedSigningSettings {
 	const { signatureAlgorithm, digestAlgorithm, allowInsecureSha1, sign } =
@@ -63,6 +63,7 @@ function configuredKey(
 /**
  * The root IdP: `options.entityId`, and the URLs it has always had. With a managed key (D-080),
  * `signing` must be the loaded key (`rootSigning`): there's nothing else to sign with.
+ * @internal
  */
 export function rootIdentity(
 	options: ResolvedSamlIdpOptions,
@@ -107,7 +108,10 @@ export function tenantUrls(
 	};
 }
 
-/** A tenant, signing with the shared key, or with per-tenant keys what its key rows give (TenantKeyStore.signing). */
+/**
+ * A tenant, signing with the shared key, or with per-tenant keys what its key rows give (TenantKeyStore.signing).
+ * @internal
+ */
 export function tenantIdentity(
 	options: ResolvedSamlIdpOptions,
 	baseURL: string,

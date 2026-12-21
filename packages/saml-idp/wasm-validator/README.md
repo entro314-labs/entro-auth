@@ -141,7 +141,7 @@ instance.
 | `c/xsdv.c` | C glue: registry, resolvers, error collection, DOCTYPE rejection, exports |
 | `build.sh`, `build-in-container.sh` | Reproducible Docker build |
 | `../wasm/xsd.wasm` (+ `.sha256`) | Built module, checked in, shipped in the package. The only copy. |
-| `../src/saml/wasm/validator.ts` | The loader, shipped in the package. Exports `createWasmValidator(wasm, schemas = SCHEMAS)`, the interface types, and `EXPECTED_IMPORTS`. |
+| `../src/saml/wasm/validator.ts` | The loader, shipped in the package. Exports `createWasmValidator(wasm, schemas = SCHEMAS)` and the interface types. |
 | `../src/saml/wasm/load.node.ts`, `load.workerd.ts` | Shipped binary loaders (`#xsd-wasm`), also used by the tests |
 | `test/validator.test.ts`, `test/load.ts` | Vitest suite, run under Node and workerd against the shipped loader and binary |
 | `vitest.config.ts`, `wrangler.jsonc` | Test config. Reuses `../test/support/global-setup.ts` for keys. |

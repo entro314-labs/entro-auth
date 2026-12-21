@@ -7,8 +7,6 @@ import { trimSlashes } from "../url";
 import type { IdpIdentity } from "./identity";
 import { buildIdpMetadata } from "./metadata";
 
-export { BINDING_POST, BINDING_REDIRECT } from "./metadata";
-
 export const SIGNATURE_ALGORITHM_URI: Record<SignatureAlgorithm, string> = {
 	"rsa-sha256": "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
 	"rsa-sha512": "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512",
@@ -26,6 +24,7 @@ export interface Idp {
 /**
  * The metadata of one IdP identity (the root, or a tenant's, D-052), advertising the NameID
  * formats of that identity's SPs in code. Built on first use, then kept with the cached Idp.
+ * @internal
  */
 export function createIdp(
 	options: ResolvedSamlIdpOptions,

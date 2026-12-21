@@ -23,15 +23,16 @@ import type {
 import { NAMEID_FORMAT } from "./types";
 import { trimSlashes } from "./url";
 
+/** @internal */
 export const NAMEID_EMAIL =
 	"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress";
-export const AUTHN_CONTEXT_UNSPECIFIED =
+const AUTHN_CONTEXT_UNSPECIFIED =
 	"urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified";
 /**
  * RelayState cap, in bytes. Cloudflare Access sent about 200 bytes in 2026-09 (D-016) and 1069 a
  * week later (D-062), so the cap leaves room to grow; past it, a URL itself gets too long.
  */
-export const RELAY_STATE_HARD_CAP = 4096;
+const RELAY_STATE_HARD_CAP = 4096;
 
 export class SamlIdpConfigError extends Error {
 	constructor(readonly issues: string[]) {
@@ -893,7 +894,7 @@ function tenantOrganization(
  * Any other URN is kept (a host's own `nameId` may produce it). Anything else is most likely a
  * typo: warned about, and kept as it is, as before, so an SP stored that way still loads.
  */
-export function nameIdFormatOf(
+function nameIdFormatOf(
 	value: string | undefined,
 	path: string,
 	warnings: string[],

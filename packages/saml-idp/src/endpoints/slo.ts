@@ -56,7 +56,7 @@ import {
 } from "./issue";
 import type { PluginState } from "./issue";
 
-export const LOGOUT_PATH = "/saml2/idp/logout";
+const LOGOUT_PATH = "/saml2/idp/logout";
 const STATE_PREFIX = "saml-idp-logout:";
 const CONTINUE_PREFIX = "saml-idp-logout-continue:";
 const HOP_TTL_SECONDS = 300;

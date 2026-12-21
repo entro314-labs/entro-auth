@@ -289,5 +289,8 @@ const base64url = (bytes: Uint8Array) =>
 		.replace(/\//g, "_")
 		.replace(/=+$/, "");
 
-/** For tests: forget every cached token. */
+/**
+ * For tests: forget every cached token.
+ * @internal
+ */
 export const forgetTokens = () => tokens.clear();

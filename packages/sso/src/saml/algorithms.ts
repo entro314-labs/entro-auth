@@ -284,6 +284,7 @@ function validateEncryptionAlgorithms(
 	}
 }
 
+/** @internal */
 export function validateSAMLAlgorithms(
 	response: { sigAlg?: string | null; samlContent: string },
 	options?: AlgorithmValidationOptions,

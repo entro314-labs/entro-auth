@@ -51,7 +51,10 @@ export async function extendParticipants(
 	});
 }
 
-/** Never the session id or token: a hash, namespaced away from SessionIndex. */
+/**
+ * Never the session id or token: a hash, namespaced away from SessionIndex.
+ * @internal
+ */
 export const sessionKeyOf = (sessionId: string) =>
 	sha256b64url(`saml-idp:slo\u0000${sessionId}`);
 /**
@@ -108,7 +111,7 @@ export async function recordParticipant(
 	}
 }
 
-export const MAX_PARTICIPANTS = 200;
+const MAX_PARTICIPANTS = 200;
 
 type ParticipantRow = Participant & {
 	userId?: string | null;

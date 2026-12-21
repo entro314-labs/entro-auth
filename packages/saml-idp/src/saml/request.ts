@@ -18,8 +18,10 @@ export const MAX_REQUEST_BYTES = 64 * 1024;
  * have. A signed AuthnRequest or LogoutRequest has about 15 elements. Without a cap, a
  * schema-valid 64 KiB message made signature verification cost ~200 ms per SP certificate
  * (xml-crypto re-parses, looks up IDs and canonicalizes for each one).
+ * @internal
  */
 export const MAX_MESSAGE_ELEMENTS = 200;
+/** @internal */
 export const MAX_MESSAGE_ATTRIBUTES = 1000;
 
 /** Refuse a parsed protocol message with more elements or attributes than any real one has. */
@@ -54,7 +56,7 @@ export class SamlRequestError extends Error {
 	}
 }
 
-export const BINDING_REDIRECT_URI =
+const BINDING_REDIRECT_URI =
 	"urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect";
 export const invalid = (detail: string) =>
 	new SamlRequestError("INVALID_SAML_REQUEST", detail);

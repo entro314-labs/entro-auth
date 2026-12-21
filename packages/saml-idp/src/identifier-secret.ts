@@ -6,6 +6,7 @@ type SecretConfig =
  * The oldest secret Entro Auth holds: `secret` alone; with `secrets`, the legacy `secret` when
  * one is set, else the entry with the lowest version. Rotating in a new secret leaves it as it
  * was, which `ctx.context.secret` (the newest) does not.
+ * @internal
  */
 export function oldestSecret(config: SecretConfig, current: string): string {
 	if (typeof config === "string") return config;

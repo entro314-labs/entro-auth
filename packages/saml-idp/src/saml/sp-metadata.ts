@@ -13,7 +13,7 @@ const MAX_METADATA_BYTES = 1024 * 1024;
 const SUPPORTED_NAMEID = new Set<string>(Object.values(NAMEID_FORMAT));
 
 /** Most signing (and encryption) certificates taken from one SP's metadata. */
-export const MAX_METADATA_CERTIFICATES = 10;
+const MAX_METADATA_CERTIFICATES = 10;
 
 export class SpMetadataError extends Error {
 	constructor(message: string) {

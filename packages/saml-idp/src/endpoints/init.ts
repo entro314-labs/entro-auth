@@ -13,7 +13,7 @@ import { fail, issueResponse, spById, tenantOf } from "./issue";
 import type { PluginState } from "./issue";
 import { parkForLogin } from "./sso";
 
-export const INIT_PATH = "/saml2/idp/init";
+const INIT_PATH = "/saml2/idp/init";
 
 /**
  * The RelayState sent with an IdP-initiated Response. A caller-supplied value is used only if
@@ -22,7 +22,7 @@ export const INIT_PATH = "/saml2/idp/init";
  * forwarding arbitrary values would turn every launcher link into an open redirect at the SP
  * (DECISIONS.md D-021).
  */
-export function idpInitiatedRelayState(
+function idpInitiatedRelayState(
 	sp: ResolvedServiceProvider,
 	requested: string | undefined,
 ): string | undefined {

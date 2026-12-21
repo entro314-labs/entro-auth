@@ -22,7 +22,7 @@ type Adapter = {
 	}): Promise<unknown>;
 };
 
-export async function seenRequestKey(spId: string, requestId: string) {
+async function seenRequestKey(spId: string, requestId: string) {
 	return sha256b64url(`saml-idp:seen\u0000${spId}\u0000${requestId}`);
 }
 

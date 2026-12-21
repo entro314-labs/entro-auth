@@ -118,7 +118,7 @@ export interface DescribeDrizzleSchemaInput {
 	tables?: EntroAuthDBSchema | undefined;
 }
 
-export function convertToSnakeCase(str: string, camelCase?: boolean) {
+function convertToSnakeCase(str: string, camelCase?: boolean) {
 	if (camelCase) {
 		return str;
 	}

@@ -11,8 +11,10 @@ import type { ResolvedSamlIdpOptions, ResolvedServiceProvider } from "../types";
 import type { IdpIdentity } from "./identity";
 import { escapeXml } from "./response";
 
+/** @internal */
 export const BINDING_REDIRECT =
 	"urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect";
+/** @internal */
 export const BINDING_POST = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST";
 
 const MD = "urn:oasis:names:tc:SAML:2.0:metadata";
@@ -21,7 +23,7 @@ const DS = "http://www.w3.org/2000/09/xmldsig#";
 const PROTOCOL = "urn:oasis:names:tc:SAML:2.0:protocol";
 
 /** A PEM certificate as metadata carries it: the base64 body, no armour, no whitespace. */
-export const certificateBody = (pem: string) =>
+const certificateBody = (pem: string) =>
 	pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
 
 /** xmldom's serializer: `&`, `<`, `>` and `"` in attributes; `&`, `<`, `>` in text. */
@@ -40,6 +42,7 @@ const xmldomText = (s: string) =>
 /**
  * Whether metadata may promise that every AuthnRequest is signed: only when every SP in code
  * requires it, and no registry could add one that doesn't. Per-SP enforcement is the SSO endpoint's.
+ * @internal
  */
 export function wantsSignedRequests(
 	options: ResolvedSamlIdpOptions,

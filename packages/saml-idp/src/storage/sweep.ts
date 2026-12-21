@@ -49,7 +49,10 @@ export async function sweepExpired(
 			.catch((e) => onError("audit log", e));
 }
 
-/** Tests only. */
+/**
+ * Tests only.
+ * @internal
+ */
 export function resetSweepThrottle() {
 	last = 0;
 }

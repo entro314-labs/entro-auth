@@ -45,7 +45,7 @@ import {
 import type { PluginState } from "./issue";
 
 export const RESUME_PATH = "/saml2/idp/resume";
-export const BINDING_COOKIE = "saml_idp_binding";
+const BINDING_COOKIE = "saml_idp_binding";
 /** How long an HTTP-POST binding request may take to re-enter via the same-site GET. */
 const CONTINUE_TTL_SECONDS = 120;
 

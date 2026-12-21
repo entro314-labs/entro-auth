@@ -18,7 +18,7 @@ import {
 import type { ScimError, ScimUser, scimClient } from "./scim-client";
 import type { AttributeFields, Target } from "./types";
 
-export const GRAPH_URL = "https://graph.microsoft.com/v1.0";
+const GRAPH_URL = "https://graph.microsoft.com/v1.0";
 /** What a user is read with: enough to tell whose it is, and to merge the org data into. */
 const SELECT =
 	"id,userPrincipalName,onPremisesImmutableId,accountEnabled,employeeOrgData";
@@ -49,7 +49,7 @@ export interface GraphError extends ScimError {
 const GRAPH_ERROR = Symbol.for("@entro-auth/scim-provisioning:GraphError");
 
 /** A `GraphError`: a `ScimError` with Graph's error code and conflict. */
-export function graphError(
+function graphError(
 	message: string,
 	status: number | null,
 	retryable: boolean,
@@ -109,7 +109,10 @@ export type EntraIdClient = Omit<
 /** An OData string literal: quotes doubled. */
 const odata = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
-/** A mailNickname from the userName's local part: Graph requires one, in ASCII, without spaces or @()\[]";:<>, (at most 64). */
+/**
+ * A mailNickname from the userName's local part: Graph requires one, in ASCII, without spaces or @()\[]";:<>, (at most 64).
+ * @internal
+ */
 export function mailNickname(userName: string): string {
 	const local = (userName.split("@")[0] ?? "")
 		.replace(/[^A-Za-z0-9!#$%&'*+\-/=?^_`{|}~.]/g, "")

@@ -16,17 +16,6 @@ const ENTRY: Record<SchemaKind, { slot: number; file: string }> = {
 	metadata: { slot: 1, file: "saml-schema-metadata-2.0.xsd" },
 };
 
-/** The exact import set of wasm/xsd.wasm. Anything else is a build regression. */
-export const EXPECTED_IMPORTS = [
-	"env.emscripten_notify_memory_growth",
-	"wasi_snapshot_preview1.clock_time_get",
-	"wasi_snapshot_preview1.fd_close",
-	"wasi_snapshot_preview1.fd_read",
-	"wasi_snapshot_preview1.fd_seek",
-	"wasi_snapshot_preview1.fd_write",
-	"wasi_snapshot_preview1.random_get",
-] as const;
-
 interface Exports {
 	memory: WebAssembly.Memory;
 	_initialize(): void;

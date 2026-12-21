@@ -9,7 +9,7 @@ type Adapter = {
 };
 
 /** Values per query: well under D1's 100 bound parameters, leaving room for the adapter's own. */
-export const IN_BATCH = 50;
+const IN_BATCH = 50;
 
 /** Rows whose `field` is one of `values`, at most `perValue` per value. Exact matches only. */
 export async function findManyIn(

@@ -28,7 +28,10 @@ interface DataAlgorithm {
 	gcm: boolean;
 }
 
-/** Content-encryption algorithms (XML Enc 1.1 §5.2). */
+/**
+ * Content-encryption algorithms (XML Enc 1.1 §5.2).
+ * @internal
+ */
 export const DATA_ALGORITHMS: Record<EncryptionDataAlgorithm, DataAlgorithm> = {
 	"aes256-gcm": {
 		uri: `${XENC11}aes256-gcm`,
@@ -68,6 +71,7 @@ interface KeyAlgorithm {
  *   most widely supported choice; SHA-1 inside OAEP is not a collision-resistance use.
  * - `rsa-oaep-sha256`: `xmlenc11#rsa-oaep` with a SHA-256 digest and MGF1-SHA256, declared
  *   with `ds:DigestMethod` and `xenc11:MGF`.
+ * @internal
  */
 export const KEY_ALGORITHMS: Record<EncryptionKeyAlgorithm, KeyAlgorithm> = {
 	"rsa-oaep": {
@@ -119,6 +123,7 @@ function concat(...parts: Uint8Array[]): Uint8Array {
  *   GCM: IV (12 bytes) ‖ ciphertext ‖ tag (16 bytes)   — XML Enc 1.1 §5.2.4
  *   CBC: IV (16 bytes) ‖ ciphertext (PKCS#7 padding, a valid XML Enc padding) — §5.2.1
  * A fresh random content key and IV are drawn for every call.
+ * @internal
  */
 export function encryptElement(
 	plaintext: string,

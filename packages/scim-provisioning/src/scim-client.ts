@@ -272,11 +272,14 @@ export function trimSlashes(s: string): string {
 	return s.slice(0, end);
 }
 
-/** A SCIM filter string literal: quotes and backslashes escaped (RFC 7644 §3.4.2.2, JSON rules). */
+/**
+ * A SCIM filter string literal: quotes and backslashes escaped (RFC 7644 §3.4.2.2, JSON rules).
+ * @internal
+ */
 export const scimString = (value: string) => JSON.stringify(value);
 
 /** A list's entries that are objects: a null (or a bare value) in an app's list is skipped, not read. */
-export const objects = <T>(list: unknown[]): T[] =>
+const objects = <T>(list: unknown[]): T[] =>
 	list.filter((x): x is T => x !== null && typeof x === "object");
 
 /** `items` in batches of at most `size` (one batch when no size). */
@@ -336,6 +339,7 @@ const CANONICAL = new Map(SCIM_NAMES.map((n) => [n.toLowerCase(), n]));
  * A response with the attributes we read spelled as RFC 7643 does: attribute names are case
  * insensitive (§2.1), so `resources` or `TotalResults` is the same list. A name spelled both ways
  * keeps the exact spelling's value. Others are left as they are.
+ * @internal
  */
 export function scimKeys(json: unknown, depth = 0): unknown {
 	if (depth > 8 || json === null || typeof json !== "object") return json;
@@ -919,5 +923,3 @@ export function scimClient(endpoint: ScimEndpoint) {
 		},
 	};
 }
-
-export type ScimClient = ReturnType<typeof scimClient>;

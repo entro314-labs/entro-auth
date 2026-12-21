@@ -164,9 +164,15 @@ const RELEASED = new Date("2000-01-01T00:00:00.000Z");
  * margin. A group delivery's hold is also renewed while it runs. Shorter, and a second worker
  * could claim a job still being delivered.
  */
-/** A paused target's jobs wait until then: never due, until resumed. */
+/**
+ * A paused target's jobs wait until then: never due, until resumed.
+ * @internal
+ */
 export const PAUSED_UNTIL = new Date("2999-01-01T00:00:00.000Z");
-/** A stored target whose credentials can't be read: its jobs are tried again this often (no attempt counted), so they go once it's fixed. */
+/**
+ * A stored target whose credentials can't be read: its jobs are tried again this often (no attempt counted), so they go once it's fixed.
+ * @internal
+ */
 export const UNREADABLE_RETRY_MS = 15 * 60_000;
 /** How many times a run looks for due jobs, each time past the targets that already have their share. */
 const DUE_LOOKS = 5;
@@ -205,10 +211,9 @@ const PAGE = 500;
 /** Ids per `in` query: D1 allows 100 bound parameters per statement. */
 export const IN_BATCH = 50;
 /** Target ids are [A-Za-z0-9_-], so ":" can't be ambiguous. */
-export const keyOf = (targetId: string, userId: string) =>
-	`${targetId}:${userId}`;
+const keyOf = (targetId: string, userId: string) => `${targetId}:${userId}`;
 /** An organization's group at a target. User ids never contain ":group:". */
-export const groupKeyOf = (targetId: string, organizationId: string) =>
+const groupKeyOf = (targetId: string, organizationId: string) =>
 	`${targetId}:group:${organizationId}`;
 /** "group" is an organization's group (its key and kind kept from 0.1.0); "team" and "role" are the others. */
 export type Kind = "user" | "group" | "team" | "role";

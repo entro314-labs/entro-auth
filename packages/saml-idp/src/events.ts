@@ -379,7 +379,10 @@ function deliver(sink: Sink, options: Emitter, full: SamlIdpEvent): void {
 	sink.runInBackground(run());
 }
 
-/** The table row: indexed columns for querying, the rest of the event as JSON. */
+/**
+ * The table row: indexed columns for querying, the rest of the event as JSON.
+ * @internal
+ */
 export function auditRow(
 	event: SamlIdpEvent,
 	retentionDays: number,

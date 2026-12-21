@@ -33,7 +33,10 @@ export const TENANT_KEY_MODEL = "samlIdpTenantKey";
  * colon is in no id Entro Auth generates, and the tenant API refuses it as an organization id.
  */
 export const ROOT_KEY_OWNER = "saml-idp:root";
-/** How long a failed first-key write is remembered per isolate before it's tried again (D-080). */
+/**
+ * How long a failed first-key write is remembered per isolate before it's tried again (D-080).
+ * @internal
+ */
 export const FAILED_RETRY_MS = 60_000;
 
 /** A generated root key's certificate names the IdP's host, so admins can tell it apart in SP consoles. */
@@ -45,22 +48,25 @@ export function rootCommonName(entityId: string): string {
 	return "saml-idp";
 }
 /** How errors and warnings name a key's owner. */
-export const ownerLabel = (tenantId: string) =>
+const ownerLabel = (tenantId: string) =>
 	tenantId === ROOT_KEY_OWNER
 		? "the IdP's managed signing key"
 		: `tenant ${tenantId}`;
 export type TenantKeyState = "next" | "active" | "previous" | "retired";
 /** The kid of a `previous` row that records the shared key a tenant used before its own. */
 export const SHARED_KID = "shared";
-/** Generated keys: RSA 3072 (maintainer decision, D-058), a two-year certificate. */
+/**
+ * Generated keys: RSA 3072 (maintainer decision, D-058), a two-year certificate.
+ * @internal
+ */
 export const GENERATED_KEY_BITS = 3072;
-export const GENERATED_CERT_DAYS = 730;
+const GENERATED_CERT_DAYS = 730;
 const PURPOSE = "entro-auth-saml-idp/tenant-signing-key";
 const MAX_CACHE_ENTRIES = 1000;
 /** Retired rows kept per tenant (their history is in the audit log): reads stay bounded. */
 export const KEEP_RETIRED = 5;
 /** Warn this long before a tenant certificate expires, as for the root key (D-058). */
-export const EXPIRY_WARNING_MS = 30 * 86_400_000;
+const EXPIRY_WARNING_MS = 30 * 86_400_000;
 
 /** A tenant key certificate that has expired or expires within 30 days; undefined otherwise. */
 export function expiryWarning(
@@ -122,7 +128,10 @@ export async function encryptTenantKey(
 	});
 }
 
-/** The row's private key, refused unless the ciphertext says it is this row's. */
+/**
+ * The row's private key, refused unless the ciphertext says it is this row's.
+ * @internal
+ */
 export async function decryptTenantKey(
 	secret: KeySecret,
 	row: Pick<TenantKeyRow, "tenantId" | "kid" | "encryptedPrivateKey">,

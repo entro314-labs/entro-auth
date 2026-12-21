@@ -52,7 +52,7 @@ const SKIPPED_DIRECTORIES = new Set([
 const MAX_SOURCE_BYTES = 1024 * 1024;
 
 /** Replaces old package names in quoted import and require specifiers. */
-export function rewriteLegacySpecifiers(source: string): string {
+function rewriteLegacySpecifiers(source: string): string {
 	let result = source;
 	for (const [pattern, replacement] of LEGACY_SPECIFIERS) {
 		result = result.replace(pattern, replacement);

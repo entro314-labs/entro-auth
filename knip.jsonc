@@ -6,15 +6,20 @@
 	},
 	"tags": ["-lintignore"],
 	"ignore": [
-		// test utilities only imported by test files — invisible to --production
+		// test utilities only imported by test files — invisible to --production.
+		// Plain `knip` hints that these entries are unneeded; `knip --production`
+		// reports each file as unused without them.
 		"packages/entro-auth/src/client/test-plugin.ts",
 		"packages/oauth-provider/src/test-utils/dpop.ts",
 		"packages/entro-auth/src/test-utils/legacy-adapter.ts",
 		"packages/agent-auth/src/__tests__/helpers.ts",
 		"packages/iris/src/cookie-jar.ts",
-		"packages/infra/src/fake-service.ts"
+		"packages/infra/src/fake-service.ts",
+		"packages/entro-auth/src/plugins/two-factor/test-totp.ts",
+		"test/adapter/drizzle/schema.ts"
 	],
-	"ignoreBinaries": ["remark"],
+	// openssl: a system tool the saml-idp tests call to make keys and certificates
+	"ignoreBinaries": ["remark", "openssl"],
 	// exports used only by tests — invisible to --production mode
 	"ignoreIssues": {
 		"packages/cli/src/commands/init/index.ts": ["exports"],
@@ -35,9 +40,14 @@
 	},
 	"workspaces": {
 		".": {
-			// release and verification scripts run from package.json and release.config.json
+			// release and verification scripts run from package.json and release.config.json;
+			// entro-trust.mjs is run by hand after a first publish (CONTRIBUTING.md, Releasing).
+			// Plain `knip` finds most of them through package.json and calls them
+			// redundant; listing them is what keeps them out of `knip --production`.
 			"entry": [
 				"scripts/check-consumer-types.mjs",
+				"scripts/check-plugin-declarations.mjs",
+				"scripts/entro-trust.mjs",
 				"scripts/entro-license.mjs",
 				"scripts/entro-publish.mjs",
 				"scripts/entro-rename.mjs",

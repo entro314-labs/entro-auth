@@ -78,7 +78,7 @@ export function newSamlId(): string {
 	return `_${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const instant = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const instant = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 export interface BuildResponseInput {
 	/** The AuthnRequest ID; undefined for an unsolicited (IdP-initiated) Response: no InResponseTo. */
@@ -129,7 +129,7 @@ const inResponseToAttr = (requestId: string | undefined) =>
 	requestId === undefined ? "" : ` InResponseTo="${escapeXml(requestId)}"`;
 
 /** The unsigned Response document, with every field the Response and its Assertion carry. */
-export function buildResponseXml(
+function buildResponseXml(
 	options: ResolvedSamlIdpOptions,
 	identity: IdpIdentity,
 	input: BuildResponseInput,

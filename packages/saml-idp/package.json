@@ -80,6 +80,8 @@
     "@node-saml/node-saml": "^5.2.0",
     "entro-auth": "workspace:*",
     "fast-check": "^5.0.1",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1",
     "samlify": "^2.15.1",
     "tsdown": "catalog:"
   },

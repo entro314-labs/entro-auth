@@ -13,6 +13,7 @@ export const MAX_RESPONSE_BYTES = 1024 * 1024;
 /**
  * The most of a list's body that is read (a page of users, a group's members): 16 MiB. A page of
  * 1,000 SCIM users, 500 Google users or a large group's members can pass 1 MiB.
+ * @internal
  */
 export const MAX_LIST_RESPONSE_BYTES = 16 * 1024 * 1024;
 

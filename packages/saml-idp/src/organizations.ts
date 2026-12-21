@@ -23,7 +23,7 @@ export const hasOrganizationPlugin = (
  * Can users create organizations (and so choose slugs and names)? The organization plugin's
  * `allowUserToCreateOrganization` defaults to true; a function counts as "yes", since it may be.
  */
-export function usersCanCreateOrganizations(
+function usersCanCreateOrganizations(
 	plugins: readonly { id: string; options?: unknown }[] | undefined,
 ): boolean {
 	const org = (plugins ?? []).find((p) => p.id === "organization");
@@ -66,6 +66,7 @@ export function warnClaimableOrganizations(
 	);
 }
 
+/** @internal */
 export function claimableOrganizationUse(sp: {
 	organization?:
 		| { slug?: string | undefined; id?: string | undefined }

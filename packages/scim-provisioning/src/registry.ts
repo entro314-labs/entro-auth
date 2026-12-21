@@ -27,7 +27,10 @@ import type { ScimTarget, Target, TargetRegistryOptions } from "./types";
 
 export const TARGET_MODEL = "scimProvisioningTarget";
 const PURPOSE = "scim-provisioning-target-credentials";
-/** The purpose the credentials' encryption key is derived for from Entro Auth's secret. */
+/**
+ * The purpose the credentials' encryption key is derived for from Entro Auth's secret.
+ * @internal
+ */
 export const CREDENTIALS_PURPOSE = "scim-provisioning:target-credentials";
 
 /** The key that seals credentials: derived from Entro Auth's secret configuration (rotation included). */
@@ -265,6 +268,7 @@ export async function unseal(
  * link-local, shared, benchmark, documentation and reserved addresses, IPv4 inside IPv6
  * included), since your server is the one calling it. `allowHosts` names exceptions. A public
  * name that resolves to a private address is refused when the request is made (resolvesPrivate).
+ * @internal
  */
 export function publicUrl(
 	value: string,
@@ -366,7 +370,10 @@ function v6words(host: string): number[] | null {
 	return words.map((w) => Number.parseInt(w, 16));
 }
 
-/** Is this IP address (v4 dotted, or v6) one inside a network rather than on the internet? */
+/**
+ * Is this IP address (v4 dotted, or v6) one inside a network rather than on the internet?
+ * @internal
+ */
 export function privateAddress(host: string): boolean {
 	const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
 	if (v4) return privateV4(Number(v4[1]), Number(v4[2]), Number(v4[3]));
@@ -483,20 +490,6 @@ async function resolve(host: string): Promise<string[] | null> {
 			{ cause: e },
 		);
 	}
-}
-
-/** A stored row as a target: its settings, its credentials, its profile, tied to its organization. */
-export async function targetOf(
-	key: SealKey,
-	row: TargetRow,
-	fetch?: FetchLike,
-): Promise<Target> {
-	return assemble(
-		row,
-		storedSettingsSchema.parse(JSON.parse(row.config)),
-		await unseal(key, row),
-		fetch,
-	);
 }
 
 /** A target from its parts: settings and credentials already checked. */

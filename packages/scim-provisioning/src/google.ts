@@ -18,8 +18,7 @@ import {
 import type { ScimGroup, ScimUser, scimClient } from "./scim-client";
 import type { AttributeFields, Target } from "./types";
 
-export const GOOGLE_DIRECTORY_URL =
-	"https://admin.googleapis.com/admin/directory/v1";
+const GOOGLE_DIRECTORY_URL = "https://admin.googleapis.com/admin/directory/v1";
 const SCOPE = "https://www.googleapis.com/auth/admin.directory.user";
 /** Asked for only by a target with groups: domain-wide delegation must allow it too. */
 const GROUP_SCOPE = "https://www.googleapis.com/auth/admin.directory.group";

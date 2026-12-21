@@ -63,8 +63,7 @@ export const JWT_BEARER_GRANT_TYPE =
 export const ID_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:id_token";
 
 /** RFC 8693 §3 token type identifier for an OAuth refresh token. */
-export const REFRESH_TOKEN_TYPE =
-	"urn:ietf:params:oauth:token-type:refresh_token";
+const REFRESH_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:refresh_token";
 
 /** The kinds of subject token an ID-JAG request may present. */
 export type OAuthIdJagSubjectTokenType = "id_token" | "refresh_token";

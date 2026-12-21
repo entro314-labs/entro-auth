@@ -99,6 +99,7 @@ const NO_ORGS: AttributeContext = {
  * Mapped user fields that the user can set themselves: Entro Auth's `additionalFields`
  * default to `input: true`, so `/update-user` accepts them and the SP would receive whatever the
  * user chose (a "department" or "role" the SP trusts). Core fields and `input: false` are fine.
+ * @internal
  */
 export function userWritableMappedFields(
 	map: AttributeMap | undefined,
@@ -150,12 +151,6 @@ export function warnUserWritableFields(
 		`[saml-idp] SP ${sp.id}: attributes map user fields the user can change themselves (${fields.join(", ")}): set input: false on them in user.additionalFields if the SP trusts them.`,
 	);
 }
-
-/** Does this map read organization data (so issuance must load memberships)? */
-export const usesOrganizations = (map: AttributeMap | undefined) =>
-	Object.values(map ?? {}).some(
-		(s) => typeof s === "object" && "organization" in s,
-	);
 
 export function compileAttributeMap(map: AttributeMap) {
 	const entries = Object.entries(map);

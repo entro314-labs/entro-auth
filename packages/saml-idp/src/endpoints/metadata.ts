@@ -8,8 +8,6 @@ import type { ResolvedSamlIdpOptions } from "../types";
 import { routeIdentity } from "./issue";
 import type { PluginState } from "./issue";
 
-export { METADATA_PATH };
-
 /** The rendered (and, with signMetadata, signed) document per Idp: an IdP's metadata never changes. */
 const metadataXml = new WeakMap<Idp, string>();
 
@@ -17,7 +15,7 @@ const metadataXml = new WeakMap<Idp, string>();
  * Metadata XML for an IdP, optionally signed. The EntityDescriptor gets an ID to reference, and
  * the ds:Signature becomes its first child (SAML metadata schema: Signature precedes Extensions).
  */
-export function renderMetadata(
+function renderMetadata(
 	idp: Idp,
 	options: ResolvedSamlIdpOptions,
 	identity: IdpIdentity,

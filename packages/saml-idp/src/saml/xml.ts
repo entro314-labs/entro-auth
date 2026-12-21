@@ -1,11 +1,12 @@
 import { DOMParser } from "@xmldom/xmldom";
 
-export class XmlParseError extends Error {}
+class XmlParseError extends Error {}
 
 /**
  * Deepest element nesting accepted. SAML messages nest about 10 deep, and federation metadata
  * a little more. xmldom copies namespace scopes per element, so without a limit deep nesting is
  * quadratic: 1 MiB of nested declarations took 27 s (D-037).
+ * @internal
  */
 export const MAX_XML_DEPTH = 100;
 

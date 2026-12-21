@@ -97,7 +97,7 @@ export const lookupLog = (ctx: GenericEndpointContext) => ({
 });
 
 /** The IdP identity this SP deals with (D-052); undefined when its tenant is gone or disabled. */
-export function spIdentity(
+function spIdentity(
 	ctx: GenericEndpointContext,
 	state: PluginState,
 	sp: Pick<ResolvedServiceProvider, "tenantId">,
@@ -387,7 +387,7 @@ function defaultNameId(
 }
 
 /** `SessionNotOnOrAfter` for this SP (D-043): never past the IdP session's own expiry. */
-export function sessionEnd(
+function sessionEnd(
 	limit: ResolvedServiceProvider["sessionNotOnOrAfter"],
 	sessionExpiresAt: Date,
 	now: Date,
@@ -403,9 +403,7 @@ export function sessionEnd(
 }
 
 /** The public, read-only view of an SP that callbacks receive (not the internal resolved form). */
-export function serviceProviderInfo(
-	sp: ResolvedServiceProvider,
-): ServiceProviderInfo {
+function serviceProviderInfo(sp: ResolvedServiceProvider): ServiceProviderInfo {
 	return Object.freeze({
 		id: sp.id,
 		entityId: sp.entityId,
