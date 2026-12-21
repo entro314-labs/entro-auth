@@ -5,6 +5,7 @@ import { Skeleton } from "../components/iris/skeleton/skeleton";
 import { absoluteTime, relativeTime } from "../format";
 import { Link } from "../router";
 import { routeHref } from "../routes";
+import { ChangeBadges } from "./change-badges";
 import { ProtocolBadges } from "./protocol-badges";
 import { StatePill } from "./state-pill";
 
@@ -52,7 +53,10 @@ function ResultRow({
 						{provider.directory.host}
 					</p>
 				</div>
-				<StatePill state={provider.directory.state} />
+				<div className="flex flex-wrap items-center justify-end gap-1.5">
+					<ChangeBadges directory={provider.directory} now={now} />
+					<StatePill state={provider.directory.state} />
+				</div>
 			</div>
 			{provider.description && (
 				<p className="line-clamp-2 text-sm leading-body text-ink-2">

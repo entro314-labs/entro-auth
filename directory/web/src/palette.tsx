@@ -53,7 +53,7 @@ export default function Palette({
 		id: `listing:${provider.directory.host}`,
 		label: provider.provider_name,
 		description: provider.directory.host,
-		group: "Listings",
+		group: "Verified listings (names are their own; check the host)",
 		icon: <CornerDownLeft {...ICON} />,
 	}));
 	const actions: CommandItem[] = [

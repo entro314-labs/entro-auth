@@ -159,3 +159,40 @@ export function answeredFromRecentCheck(
 	const at = Date.parse(checkedAt);
 	return !Number.isNaN(at) && at < requestedAt - 5_000;
 }
+
+/**
+ * How long the front end shows that a listing's keys or connection details
+ * changed: a week, several refresh cycles and a weekly review, long enough
+ * for someone who connected before the change to see it.
+ */
+export const CHANGE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The changes to point out on a listing now: keys first, then connection details. */
+export function recentChanges(
+	directory: {
+		keys_changed_at: string | null;
+		document_changed_at: string | null;
+	},
+	now: number,
+): { label: string; at: string }[] {
+	const changes: { label: string; at: string }[] = [];
+	for (const [label, at] of [
+		["Keys changed", directory.keys_changed_at],
+		["Connection details changed", directory.document_changed_at],
+	] as const) {
+		if (at === null) continue;
+		const time = Date.parse(at);
+		if (!Number.isNaN(time) && now - time < CHANGE_NOTICE_MS)
+			changes.push({ label, at });
+	}
+	return changes;
+}
+
+/** "1 public key", "2 public keys". */
+export function countOf(
+	count: number,
+	singular: string,
+	plural: string,
+): string {
+	return `${count} ${count === 1 ? singular : plural}`;
+}

@@ -23,6 +23,10 @@ export interface Provider {
 		listed_at: string;
 		verified_at: string;
 		checked_at: string;
+		/** When the key thumbprints last changed; `null`: not since it was listed. */
+		keys_changed_at: string | null;
+		/** When where or how to connect last changed; `null`: not since it was listed. */
+		document_changed_at: string | null;
 	};
 }
 
@@ -128,6 +132,8 @@ function readProvider(value: unknown): Provider | null {
 			listed_at: fields.listed_at ?? "",
 			verified_at: fields.verified_at ?? "",
 			checked_at: fields.checked_at ?? "",
+			keys_changed_at: str(d.keys_changed_at),
+			document_changed_at: str(d.document_changed_at),
 		},
 	};
 	const jwksUri = str(p.jwks_uri);

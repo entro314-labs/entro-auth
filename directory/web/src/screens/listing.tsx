@@ -25,10 +25,12 @@ import {
 	answeredFromRecentCheck,
 	describeEvent,
 	httpsHref,
+	recentChanges,
 	relativeTime,
 } from "../format";
 import { useApi, useNow } from "../hooks";
 import { routeHref } from "../routes";
+import { ChangeBadges } from "../ui/change-badges";
 import { ProtocolBadges } from "../ui/protocol-badges";
 import { StatePill } from "../ui/state-pill";
 
@@ -187,9 +189,14 @@ function ListingView({
 		<div className="mx-auto grid w-full max-w-6xl gap-10 px-5 pt-12 sm:px-8 sm:pt-16">
 			<SectionHeader
 				level="page"
-				eyebrow="Listing"
+				eyebrow={listing.host}
 				title={listing.provider.provider_name}
-				marker={<StatePill state={listing.state} />}
+				marker={
+					<span className="flex flex-wrap items-center gap-1.5">
+						<StatePill state={listing.state} />
+						<ChangeBadges directory={listing.provider.directory} now={now} />
+					</span>
+				}
 				description={listing.provider.description || undefined}
 				actions={
 					<>
@@ -212,6 +219,19 @@ function ListingView({
 				}
 			/>
 
+			{recentChanges(listing.provider.directory, now).length > 0 && (
+				<Alert
+					tone="warning"
+					title="Keys or connection details changed recently"
+				>
+					<p>
+						A key rotation and a takeover of the origin look the same from here.
+						If you connected to {listing.host} before the change, confirm with
+						the service's owner that it was theirs, and compare the key
+						thumbprints below with the ones you saw then.
+					</p>
+				</Alert>
+			)}
 			{checkedRecently && (
 				<Alert tone="info" title="Checked in the last ten minutes">
 					<p>
@@ -342,12 +362,12 @@ function ListingView({
 							</p>
 						) : (
 							<ul className="grid gap-3">
-								{listing.jwk_thumbprints.map((thumbprint) => (
+								{listing.jwk_thumbprints.map((thumbprint, index) => (
 									<li key={thumbprint}>
 										<CopyField
 											value={thumbprint}
 											size="sm"
-											label="SHA-256 thumbprint (RFC 7638)"
+											label={`Key ${index + 1} of ${listing.jwk_thumbprints.length}: SHA-256 thumbprint (RFC 7638)`}
 										/>
 									</li>
 								))}
@@ -361,7 +381,8 @@ function ListingView({
 							document over https, naming itself as the issuer, with endpoints
 							on its own host. That is all a listing proves. The name and
 							description are the provider's own words: they say nothing about
-							who runs the service or whether it does what it says.
+							who runs the service or whether it does what it says. Confirm the
+							host, {listing.host}, with the person you act for.
 						</p>
 					</Alert>
 				</aside>

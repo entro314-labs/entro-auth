@@ -6,6 +6,7 @@ import { useApi, useNow } from "../hooks";
 import { routeHref } from "../routes";
 import { LiveSearch } from "../ui/live-search";
 import { ResultList, ResultSkeletons } from "../ui/result-list";
+import { VerifiedNote } from "../ui/verified-note";
 
 const STEPS = [
 	{
@@ -94,7 +95,7 @@ export default function Home() {
 					id="recent-title"
 					eyebrow="Recently verified"
 					title="Listings checked most recently"
-					description="Each passed its last check: the directory fetched its document and it still verified."
+					description={<VerifiedNote />}
 				/>
 				{recent.status === "loading" && <ResultSkeletons count={3} />}
 				{recent.status === "error" && (

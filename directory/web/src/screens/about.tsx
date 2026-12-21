@@ -25,7 +25,7 @@ const ROUTES: {
 		method: "GET",
 		path: "/api/search?intent=<words or host>&limit=<1–50>",
 		summary:
-			"Verified listings, best match first. A host or URL matches that host and its subdomains only; words match names, descriptions and capabilities. Each result carries the provider's discovery document fields, its url, and the directory's record under directory.",
+			"Verified listings, best match first. A host or URL returns that exact host or nothing; words match names, descriptions and capabilities. Each result carries the provider's discovery document fields, its url, and the directory's record under directory, including keys_changed_at and document_changed_at. Names are self-declared: confirm the host with the user.",
 		curl: `curl '${ORIGIN}/api/search?intent=book+a+flight&limit=5'`,
 		fetch: `const response = await fetch(\n  "${ORIGIN}/api/search?" + new URLSearchParams({ intent: "github.com" }),\n);\nconst { providers } = await response.json();`,
 	},
@@ -104,17 +104,19 @@ export default function About({ docsUrl }: { docsUrl: string }) {
 			<Block index="01" title="Being listed">
 				<p>
 					Serve your discovery document at{" "}
-					<Code>/.well-known/agent-configuration</Code> on your origin. An Entro
-					Auth server with the agent auth plugin also answers at{" "}
-					<Code>/api/auth/agent-configuration</Code>, which the directory reads
-					when the well-known path serves nothing. Then submit the origin.
+					<Code>/.well-known/agent-configuration</Code> on your origin, then
+					submit the origin. The directory reads the document from that path
+					only: a path below it can belong to someone else on a shared host. An
+					Entro Auth app serves it there with a route that returns{" "}
+					<Code>auth.api.getAgentConfiguration()</Code>.
 				</p>
 				<p>
 					The directory fetches the document over https without following
-					redirects, within 10 seconds and 256 KiB. It lists the origin when the
+					redirects, within 20 seconds and 256 KiB. It lists the origin when the
 					document's issuer is that origin, every endpoint is on its host or a
-					subdomain, the name is a name rather than an address, and the JWK Set
-					at <Code>jwks_uri</Code>, if there is one, holds public keys only.
+					subdomain, the document names at least one algorithm and one mode, the
+					name is a name rather than an address, and the JWK Set at{" "}
+					<Code>jwks_uri</Code>, if there is one, holds public keys only.
 				</p>
 			</Block>
 
@@ -123,10 +125,17 @@ export default function About({ docsUrl }: { docsUrl: string }) {
 					That, when it was last checked, the origin served a well-formed
 					document naming itself as the issuer. Not who runs it, not that the
 					name or description is true, and not that its endpoints work. A name
-					is the provider's own claim. A search word that names a listing's
-					domain (github for github.com) ranks that listing first, but only
-					among domains registered directly under a public suffix, and two such
-					domains with the same name (github.com, github.xyz) rank by age.
+					is the provider's own claim, so an agent should confirm the host with
+					the person it works for before it connects. Searching for words ranks
+					listings by their own name, description and capabilities, never by
+					their domain; searching for a host returns that exact host or nothing.
+				</p>
+				<p>
+					Each result says when its keys and when its connection details last
+					changed (<Code>keys_changed_at</Code>,{" "}
+					<Code>document_changed_at</Code>
+					). A rotation and a takeover look the same from here: an agent that
+					connected before such a change should check with its user again.
 				</p>
 			</Block>
 

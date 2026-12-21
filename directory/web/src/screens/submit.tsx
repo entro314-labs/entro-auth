@@ -11,6 +11,7 @@ import type { StepperStep } from "../components/iris/stepper/stepper";
 import {
 	absoluteTime,
 	answeredFromRecentCheck,
+	countOf,
 	failedStep,
 	VERIFICATION_STEPS,
 } from "../format";
@@ -24,7 +25,7 @@ type Outcome =
 	| { kind: "failed"; problem: ApiError };
 
 const STEP_HINTS = [
-	"GET /.well-known/agent-configuration, then /api/auth/agent-configuration",
+	"GET /.well-known/agent-configuration on the origin, and nowhere else",
 	"The issuer must be this origin; endpoints must be on its host",
 	"Only when the document names a jwks_uri: public keys only",
 	"Searchable as soon as it is listed",
@@ -32,8 +33,8 @@ const STEP_HINTS = [
 
 /** What to do about a failure, by the step it stopped at. */
 const FIXES = [
-	"Serve the document at https://<your host>/.well-known/agent-configuration with status 200 and Content-Type application/json, without a redirect, within 10 seconds and under 256 KiB. An Entro Auth server also answers at /api/auth/agent-configuration.",
-	"Set the issuer to your server's base URL on this origin (for Entro Auth, its baseURL), keep every endpoint on the same host or a subdomain, and give provider_name as a plain name, not a URL.",
+	"Serve the document at https://<your host>/.well-known/agent-configuration with status 200 and Content-Type application/json, without a redirect, within 10 seconds and under 256 KiB. The directory does not read any other path.",
+	"Set the issuer to your server's base URL on this origin (for Entro Auth, its baseURL), keep every endpoint on the same host or a subdomain, name at least one algorithm and one mode, and give provider_name as a plain name in one script per word, not a URL.",
 	"Serve the JWK Set at jwks_uri with public keys only: no private members such as d, and no symmetric keys.",
 	"",
 ];
@@ -65,7 +66,11 @@ function steps(outcome: Outcome): { steps: StepperStep[]; current: number } {
 								...step,
 								description: noKeys
 									? "No jwks_uri in the document; nothing to check"
-									: `${outcome.listing.jwk_thumbprints.length} public key(s)`,
+									: countOf(
+											outcome.listing.jwk_thumbprints.length,
+											"public key",
+											"public keys",
+										),
 							}
 						: step.id === "listed"
 							? {

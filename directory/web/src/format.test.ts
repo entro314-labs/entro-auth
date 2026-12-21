@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
 	absoluteTime,
 	answeredFromRecentCheck,
+	countOf,
 	describeEvent,
 	failedStep,
 	httpsHref,
+	recentChanges,
 	relativeTime,
 } from "./format";
 import { checkOrigin } from "./origin-check";
@@ -151,4 +153,31 @@ describe("routes", () => {
 it("tells a submission answered from the ten-minute window from a new check", () => {
 	expect(answeredFromRecentCheck("2026-12-21T11:55:00Z", NOW)).toBe(true);
 	expect(answeredFromRecentCheck("2026-12-21T12:00:01Z", NOW)).toBe(false);
+});
+
+describe("recentChanges", () => {
+	it("points out key and connection changes from the last seven days only", () => {
+		expect(
+			recentChanges(
+				{
+					keys_changed_at: "2026-12-21T09:00:00Z",
+					document_changed_at: "2026-12-14T11:59:00Z",
+				},
+				NOW,
+			).map((change) => change.label),
+		).toEqual(["Keys changed"]);
+		expect(
+			recentChanges(
+				{ keys_changed_at: null, document_changed_at: "2026-12-15T12:00:00Z" },
+				NOW,
+			),
+		).toEqual([
+			{ label: "Connection details changed", at: "2026-12-15T12:00:00Z" },
+		]);
+	});
+});
+
+it("writes counts in the singular and the plural", () => {
+	expect(countOf(1, "public key", "public keys")).toBe("1 public key");
+	expect(countOf(2, "public key", "public keys")).toBe("2 public keys");
 });

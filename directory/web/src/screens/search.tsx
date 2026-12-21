@@ -9,6 +9,7 @@ import { useApi, useNow } from "../hooks";
 import { navigate } from "../router";
 import { routeHref } from "../routes";
 import { ResultList, ResultSkeletons } from "../ui/result-list";
+import { VerifiedNote } from "../ui/verified-note";
 
 const LIMIT = 50;
 
@@ -77,13 +78,14 @@ export default function Search({ query }: { query: string }) {
 				</form>
 				<p className="voice text-micro text-ink-3" aria-live="polite">
 					{active === ""
-						? "Words search names, descriptions and capabilities. A host such as example.com matches that host and its subdomains."
+						? "Words search names, descriptions and capabilities. A host such as example.com returns that exact host."
 						: results.status === "done"
 							? `${results.value.length} ${results.value.length === 1 ? "listing" : "listings"} for “${active}”`
 							: results.status === "loading"
 								? `Searching for “${active}”`
 								: ""}
 				</p>
+				<VerifiedNote />
 			</div>
 
 			{results.status === "error" && (
