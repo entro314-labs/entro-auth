@@ -1,11 +1,11 @@
 import { SearchX } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { searchProviders } from "../api";
 import { Alert } from "../components/iris/alert/alert";
 import { Button } from "../components/iris/button/button";
 import { EmptyState } from "../components/iris/empty-state/empty-state";
 import { SearchField } from "../components/iris/search-field/search-field";
-import { useApi, useDebounced, useNow } from "../hooks";
+import { useApi, useNow } from "../hooks";
 import { navigate } from "../router";
 import { routeHref } from "../routes";
 import { ResultList, ResultSkeletons } from "../ui/result-list";
@@ -15,18 +15,28 @@ const LIMIT = 50;
 /** Search results, with the query in the URL so a page of results can be shared. */
 export default function Search({ query }: { query: string }) {
 	const [text, setText] = useState(query);
-	const settled = useDebounced(text.trim(), 250);
 	const now = useNow();
+	const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-	// The box follows the URL when it changes from outside (back and forward).
-	useEffect(() => setText(query), [query]);
-	// The URL follows the box, without a history entry per keystroke.
+	// The box follows the URL when it changes from outside (back and
+	// forward, the palette, a link), dropping any update still pending.
 	useEffect(() => {
-		if (settled !== query.trim())
-			navigate(routeHref({ name: "search", query: settled }), {
+		clearTimeout(typing.current);
+		setText(query);
+	}, [query]);
+	useEffect(() => () => clearTimeout(typing.current), []);
+
+	// The URL follows the box once typing pauses, without a history entry
+	// per keystroke.
+	function onType(next: string) {
+		setText(next);
+		clearTimeout(typing.current);
+		typing.current = setTimeout(() => {
+			navigate(routeHref({ name: "search", query: next.trim() }), {
 				replace: true,
 			});
-	}, [settled, query]);
+		}, 250);
+	}
 
 	const active = query.trim();
 	const [results, retry] = useApi(
@@ -57,7 +67,7 @@ export default function Search({ query }: { query: string }) {
 						label="Search the directory"
 						labelHidden
 						value={text}
-						onValueChange={setText}
+						onValueChange={onType}
 						placeholder="What do you need done, or which host?"
 						autoFocus={query === ""}
 						autoComplete="off"

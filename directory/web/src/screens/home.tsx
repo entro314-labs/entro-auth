@@ -24,7 +24,9 @@ const STEPS = [
 
 export default function Home() {
 	const now = useNow();
-	const [recent] = useApi("recent", (signal) => recentProviders(6, signal));
+	const [recent, retryRecent] = useApi("recent", (signal) =>
+		recentProviders(6, signal),
+	);
 
 	return (
 		<>
@@ -100,12 +102,8 @@ export default function Home() {
 						title="The listings did not load"
 						description={recent.problem.message}
 						action={
-							<Button
-								variant="secondary"
-								size="sm"
-								href={routeHref({ name: "home" })}
-							>
-								Reload
+							<Button variant="secondary" size="sm" onClick={retryRecent}>
+								Try again
 							</Button>
 						}
 					/>

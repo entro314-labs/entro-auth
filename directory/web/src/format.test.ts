@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	absoluteTime,
+	answeredFromRecentCheck,
 	describeEvent,
 	failedStep,
 	httpsHref,
@@ -145,4 +146,9 @@ describe("routes", () => {
 			expect(parseRoute(url.pathname, url.search)).toEqual(route);
 		}
 	});
+});
+
+it("tells a submission answered from the ten-minute window from a new check", () => {
+	expect(answeredFromRecentCheck("2026-12-21T11:55:00Z", NOW)).toBe(true);
+	expect(answeredFromRecentCheck("2026-12-21T12:00:01Z", NOW)).toBe(false);
 });

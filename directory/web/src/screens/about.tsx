@@ -122,9 +122,11 @@ export default function About({ docsUrl }: { docsUrl: string }) {
 				<p>
 					That, when it was last checked, the origin served a well-formed
 					document naming itself as the issuer. Not who runs it, not that the
-					name or description is true, and not that its endpoints work. A
-					brand's own domain ranks above other listings that use the brand's
-					name, but a name is the provider's own claim.
+					name or description is true, and not that its endpoints work. A name
+					is the provider's own claim. A search word that names a listing's
+					domain (github for github.com) ranks that listing first, but only
+					among domains registered directly under a public suffix, and two such
+					domains with the same name (github.com, github.xyz) rank by age.
 				</p>
 			</Block>
 
@@ -137,9 +139,10 @@ export default function About({ docsUrl }: { docsUrl: string }) {
 				</p>
 				<p>
 					There is no delete request: an origin leaves by no longer serving the
-					document, or at once by serving it with the response header{" "}
+					document, or sooner by serving it with the response header{" "}
 					<Code>X-Robots-Tag: noindex</Code> (or{" "}
-					<Code>X-Robots-Tag: entro-auth-directory: noindex</Code>).
+					<Code>X-Robots-Tag: entro-auth-directory: noindex</Code>): the listing
+					is removed at its next check, or as soon as anyone submits the origin.
 				</p>
 			</Block>
 

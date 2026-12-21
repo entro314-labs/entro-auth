@@ -8,14 +8,19 @@ import { Input } from "../components/iris/input/input";
 import { SectionHeader } from "../components/iris/section-header/section-header";
 import { Stepper } from "../components/iris/stepper/stepper";
 import type { StepperStep } from "../components/iris/stepper/stepper";
-import { failedStep, VERIFICATION_STEPS } from "../format";
+import {
+	absoluteTime,
+	answeredFromRecentCheck,
+	failedStep,
+	VERIFICATION_STEPS,
+} from "../format";
 import type { OriginCheck } from "../origin-check";
 import { routeHref } from "../routes";
 
 type Outcome =
 	| { kind: "idle" }
 	| { kind: "checking"; origin: string }
-	| { kind: "listed"; listing: Listing; created: boolean }
+	| { kind: "listed"; listing: Listing; created: boolean; recent: boolean }
 	| { kind: "failed"; problem: ApiError };
 
 const STEP_HINTS = [
@@ -67,7 +72,9 @@ function steps(outcome: Outcome): { steps: StepperStep[]; current: number } {
 									...step,
 									description: outcome.created
 										? "New listing"
-										: "Listing refreshed",
+										: outcome.recent
+											? "Already checked in the last ten minutes"
+											: "Listing refreshed",
 								}
 							: step,
 				),
@@ -124,6 +131,7 @@ export default function Submit({ initialOrigin }: { initialOrigin: string }) {
 		setTouched(true);
 		if (!checked.ok || outcome.kind === "checking") return;
 		setOutcome({ kind: "checking", origin: checked.origin });
+		const requestedAt = Date.now();
 		const result = await submitOrigin(checked.origin);
 		setOutcome(
 			result.ok
@@ -131,6 +139,10 @@ export default function Submit({ initialOrigin }: { initialOrigin: string }) {
 						kind: "listed",
 						listing: result.value,
 						created: result.status === 201,
+						recent: answeredFromRecentCheck(
+							result.value.checked_at,
+							requestedAt,
+						),
 					}
 				: { kind: "failed", problem: result.problem },
 		);
@@ -192,11 +204,18 @@ export default function Submit({ initialOrigin }: { initialOrigin: string }) {
 					{outcome.kind === "listed" && (
 						<Alert
 							tone="success"
-							title={outcome.created ? "Listed" : "Listing refreshed"}
+							title={
+								outcome.created
+									? "Listed"
+									: outcome.recent
+										? "Checked recently"
+										: "Listing refreshed"
+							}
 						>
 							<p>
-								{outcome.listing.provider.provider_name} at{" "}
-								{outcome.listing.host} verified and is in search now.
+								{outcome.recent
+									? `${outcome.listing.provider.provider_name} at ${outcome.listing.host} was verified at ${absoluteTime(outcome.listing.checked_at)}. A listing is checked at most once every ten minutes, so this is that result.`
+									: `${outcome.listing.provider.provider_name} at ${outcome.listing.host} verified and is in search now.`}
 							</p>
 							<Button
 								variant="secondary"

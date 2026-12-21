@@ -22,6 +22,7 @@ import { Timeline } from "../components/iris/timeline/timeline";
 import type { TimelineEvent } from "../components/iris/timeline/timeline";
 import {
 	absoluteTime,
+	answeredFromRecentCheck,
 	describeEvent,
 	httpsHref,
 	relativeTime,
@@ -158,12 +159,15 @@ function ListingView({
 	onCheck,
 	checking,
 	checkProblem,
+	checkedRecently,
 }: {
 	listing: Listing;
 	now: number;
 	onCheck: () => void;
 	checking: boolean;
 	checkProblem: ApiError | null;
+	/** The last check answered from the ten-minute window, not a new fetch. */
+	checkedRecently: boolean;
 }) {
 	const site = httpsHref(listing.url);
 	const events: TimelineEvent[] = listing.history.map((event, index) => {
@@ -208,6 +212,15 @@ function ListingView({
 				}
 			/>
 
+			{checkedRecently && (
+				<Alert tone="info" title="Checked in the last ten minutes">
+					<p>
+						This listing was verified at {absoluteTime(listing.checked_at)}. A
+						listing is checked at most once every ten minutes, so the directory
+						returned that result without fetching again.
+					</p>
+				</Alert>
+			)}
 			{checkProblem && (
 				<Alert
 					tone={checkProblem.status === 429 ? "warning" : "danger"}
@@ -366,19 +379,27 @@ export default function ListingPage({ host }: { host: string }) {
 	const [fresh, setFresh] = useState<Listing | null>(null);
 	const [checking, setChecking] = useState(false);
 	const [checkProblem, setCheckProblem] = useState<ApiError | null>(null);
+	const [checkedRecently, setCheckedRecently] = useState(false);
 
 	useEffect(() => {
 		setFresh(null);
 		setCheckProblem(null);
+		setCheckedRecently(false);
 	}, [host]);
 
 	async function check(listing: Listing) {
 		setChecking(true);
 		setCheckProblem(null);
+		setCheckedRecently(false);
+		const requestedAt = Date.now();
 		const result = await submitOrigin(listing.url);
 		setChecking(false);
-		if (result.ok) setFresh(result.value);
-		else {
+		if (result.ok) {
+			setFresh(result.value);
+			setCheckedRecently(
+				answeredFromRecentCheck(result.value.checked_at, requestedAt),
+			);
+		} else {
 			setCheckProblem(result.problem);
 			reload();
 		}
@@ -442,6 +463,7 @@ export default function ListingPage({ host }: { host: string }) {
 			onCheck={() => void check(listing)}
 			checking={checking}
 			checkProblem={checkProblem}
+			checkedRecently={checkedRecently}
 		/>
 	);
 }

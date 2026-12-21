@@ -146,3 +146,16 @@ export function failedStep(error: string, message: string): number {
 	}
 	return 1;
 }
+
+/**
+ * Whether a submission's answer is the listing as it was rather than a new
+ * check: the directory returns a listing verified in the last ten minutes
+ * without fetching again, so its check time is older than the request.
+ */
+export function answeredFromRecentCheck(
+	checkedAt: string,
+	requestedAt: number,
+): boolean {
+	const at = Date.parse(checkedAt);
+	return !Number.isNaN(at) && at < requestedAt - 5_000;
+}
