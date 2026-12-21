@@ -1,9 +1,15 @@
 import { createHmac } from "node:crypto";
+import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../../auth/full";
+import { symmetricDecrypt } from "../../crypto";
+import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { getTestInstance } from "../../test-utils/test-instance";
+import { admin } from "../admin";
+import { organization } from "../organization";
 import { outbox } from "../outbox";
-import type { AccountEvent } from ".";
+import { twoFactor } from "../two-factor";
+import type { AccountEvent, AccountEventType } from ".";
 import { accountEvents } from ".";
 
 const RECEIVER = "https://api.receiver.test/account-events";
@@ -229,5 +235,479 @@ describe("account events", () => {
 			.update(`${again?.headers.get("webhook-id")}.${timestamp}.${again?.body}`)
 			.digest("base64");
 		expect(again?.headers.get("webhook-signature")).toBe(`v1,${expected}`);
+	});
+});
+
+describe("account events: the catalogue", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const PASSWORD = "a-password-for-events";
+
+	/** Every delivery, checked as the receiver would: signed with the key. */
+	function received(deliveries: Delivery[]) {
+		return deliveries.map((delivery) => {
+			const id = delivery.headers.get("webhook-id");
+			const timestamp = delivery.headers.get("webhook-timestamp");
+			const expected = createHmac("sha256", KEY)
+				.update(`${id}.${timestamp}.${delivery.body}`)
+				.digest("base64");
+			expect(delivery.headers.get("webhook-signature")).toBe(`v1,${expected}`);
+			return JSON.parse(delivery.body) as AccountEvent<AccountEventType>;
+		});
+	}
+
+	function signUp(
+		auth: {
+			api: {
+				signUpEmail: (input: {
+					body: { email: string; password: string; name: string };
+				}) => Promise<{ user: { id: string } }>;
+			};
+		},
+		email: string,
+	) {
+		return auth.api.signUpEmail({
+			body: { email, password: PASSWORD, name: "Person" },
+		});
+	}
+
+	it("sends user.signed_up for a sign-up, with the user", async () => {
+		const deliveries = receiver();
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: ["user.signed_up"],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+
+		const { user } = await signUp(auth, "new@example.com");
+
+		expect(received(deliveries)).toEqual([
+			{
+				type: "user.signed_up",
+				data: {
+					user: { id: user.id, email: "new@example.com", name: "Person" },
+					metadata: {},
+				},
+			},
+		]);
+	});
+
+	it("sends user.updated with the names of the fields and not their values", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.updated"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const { user } = (await auth.api.getSession({ headers }))!;
+
+		await auth.api.updateUser({
+			headers,
+			body: { name: "Renamed", image: "https://example.com/me.png" },
+		});
+
+		const events = received(deliveries);
+		expect(events).toEqual([
+			{
+				type: "user.updated",
+				data: {
+					user: { id: user.id, email: user.email, name: "Renamed" },
+					metadata: { fields: "image,name" },
+				},
+			},
+		]);
+		expect(JSON.stringify(events)).not.toContain("me.png");
+	});
+
+	it("sends user.email_verified when the address is verified", async () => {
+		const deliveries = receiver();
+		let token = "";
+		const { auth } = await getTestInstance(
+			{
+				emailVerification: {
+					async sendVerificationEmail(data) {
+						token = data.token;
+					},
+				},
+				plugins: [
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: ["user.email_verified"],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const { user } = await signUp(auth, "verify@example.com");
+		await auth.api.sendVerificationEmail({
+			body: { email: "verify@example.com" },
+		});
+
+		await auth.api.verifyEmail({ query: { token } });
+
+		expect(received(deliveries)).toEqual([
+			{
+				type: "user.email_verified",
+				data: {
+					user: { id: user.id, email: "verify@example.com", name: "Person" },
+					metadata: {},
+				},
+			},
+		]);
+	});
+
+	it("sends user.password_changed for a change and for a reset, never the password", async () => {
+		const deliveries = receiver();
+		let resetToken = "";
+		const { auth, signInWithTestUser, testUser } = await getTestInstance({
+			emailAndPassword: {
+				enabled: true,
+				async sendResetPassword(data) {
+					resetToken = data.token;
+				},
+			},
+			plugins: [
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.password_changed"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const { user } = (await auth.api.getSession({ headers }))!;
+
+		await auth.api.changePassword({
+			headers,
+			body: { currentPassword: testUser.password, newPassword: PASSWORD },
+		});
+		await auth.api.requestPasswordReset({ body: { email: testUser.email } });
+		await auth.api.resetPassword({
+			body: { token: resetToken, newPassword: `${PASSWORD}-again` },
+		});
+
+		const events = received(deliveries);
+		expect(events).toEqual([
+			{
+				type: "user.password_changed",
+				data: {
+					user: { id: user.id },
+					metadata: { method: "change" },
+				},
+			},
+			{
+				type: "user.password_changed",
+				data: { user: { id: user.id }, metadata: { method: "reset" } },
+			},
+		]);
+		expect(deliveries.map((delivery) => delivery.body).join()).not.toContain(
+			PASSWORD,
+		);
+	});
+
+	it("sends two_factor.enabled and two_factor.disabled", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser, testUser } = await getTestInstance({
+			plugins: [
+				twoFactor(),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["two_factor.enabled", "two_factor.disabled"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const { user } = (await auth.api.getSession({ headers }))!;
+		await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+		const context = await auth.$context;
+		const record = await context.adapter.findOne<{ secret: string }>({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+		});
+		const secret = await symmetricDecrypt({
+			key: context.secret,
+			data: record!.secret,
+		});
+		const verified = await auth.api.verifyTOTP({
+			body: { code: await createOTP(secret).totp() },
+			headers,
+			asResponse: true,
+		});
+		// Turning two-factor on renews the session.
+		const renewed = convertSetCookieToCookie(verified.headers);
+		const after = await auth.api.disableTwoFactor({
+			body: { password: testUser.password },
+			headers: renewed,
+			asResponse: true,
+		});
+		expect(after.status).toBe(200);
+
+		const subject = { id: user.id, email: user.email, name: user.name };
+		expect(received(deliveries)).toEqual([
+			{ type: "two_factor.enabled", data: { user: subject, metadata: {} } },
+			{ type: "two_factor.disabled", data: { user: subject, metadata: {} } },
+		]);
+		expect(deliveries.map((delivery) => delivery.body).join()).not.toContain(
+			secret,
+		);
+	});
+
+	it("sends session.created for a sign-in, and names the impersonating administrator", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				admin(),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["session.created"],
+				}),
+			],
+		});
+		// The test user's sign-up made one before this.
+		deliveries.length = 0;
+		const { headers } = await signInWithTestUser();
+		const { session, user } = (await auth.api.getSession({ headers }))!;
+		expect(received(deliveries)).toEqual([
+			{
+				type: "session.created",
+				data: { user: { id: user.id }, sessionId: session.id, metadata: {} },
+			},
+		]);
+
+		const context = await auth.$context;
+		await context.internalAdapter.updateUser(user.id, { role: "admin" });
+		const target = await signUp(auth, "target@example.com");
+		deliveries.length = 0;
+		const impersonating = await auth.api.impersonateUser({
+			headers,
+			body: { userId: target.user.id },
+		});
+
+		expect(received(deliveries)).toEqual([
+			{
+				type: "session.created",
+				data: {
+					user: { id: target.user.id },
+					sessionId: impersonating.session.id,
+					metadata: { impersonatedBy: user.id },
+				},
+			},
+		]);
+	});
+
+	it("sends user.banned and user.unbanned for an administrator's ban, and the password an administrator sets", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				admin(),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.banned", "user.unbanned", "user.password_changed"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const adminId = (await auth.api.getSession({ headers }))!.user.id;
+		const context = await auth.$context;
+		await context.internalAdapter.updateUser(adminId, { role: "admin" });
+		const { user } = await signUp(auth, "banned@example.com");
+		const subject = {
+			id: user.id,
+			email: "banned@example.com",
+			name: "Person",
+		};
+
+		await auth.api.banUser({
+			headers,
+			body: { userId: user.id, banReason: "spam", banExpiresIn: 3600 },
+		});
+		await auth.api.unbanUser({ headers, body: { userId: user.id } });
+		await auth.api.setUserPassword({
+			headers,
+			body: { userId: user.id, newPassword: `${PASSWORD}-admin` },
+		});
+
+		const events = received(deliveries);
+		expect(events).toEqual([
+			{
+				type: "user.banned",
+				data: {
+					user: subject,
+					metadata: {
+						actorId: adminId,
+						reason: "spam",
+						expiresAt: expect.any(String),
+					},
+				},
+			},
+			{
+				type: "user.unbanned",
+				data: { user: subject, metadata: { actorId: adminId } },
+			},
+			{
+				type: "user.password_changed",
+				data: {
+					user: { id: user.id },
+					metadata: { actorId: adminId, method: "admin" },
+				},
+			},
+		]);
+		const [banned] = events;
+		expect(
+			banned?.type === "user.banned" &&
+				Math.abs(
+					new Date(banned.data.metadata.expiresAt ?? 0).getTime() -
+						(Date.now() + 3_600_000),
+				),
+		).toBeLessThan(60_000);
+	});
+
+	it("sends organization.member_added, member_role_changed and member_removed", async () => {
+		const deliveries = receiver();
+		let invitationId = "";
+		const { auth, signInWithTestUser, signInWithUser } = await getTestInstance({
+			plugins: [
+				organization({
+					async sendInvitationEmail(data) {
+						invitationId = data.id;
+					},
+				}),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: [
+						"organization.member_added",
+						"organization.member_removed",
+						"organization.member_role_changed",
+					],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const ownerId = (await auth.api.getSession({ headers }))!.user.id;
+		const added = await signUp(auth, "added@example.com");
+		const invited = await signUp(auth, "invited@example.com");
+
+		const created = await auth.api.createOrganization({
+			headers,
+			body: { name: "Acme", slug: "acme" },
+		});
+		const organizationId = created!.id;
+		const member = await auth.api.addMember({
+			body: { userId: added.user.id, organizationId, role: "member" },
+		});
+		await auth.api.updateMemberRole({
+			headers,
+			body: { memberId: member!.id, role: "admin", organizationId },
+		});
+		await auth.api.createInvitation({
+			headers,
+			body: { email: "invited@example.com", role: "member", organizationId },
+		});
+		const guest = await signInWithUser("invited@example.com", PASSWORD);
+		await auth.api.acceptInvitation({
+			headers: guest.headers,
+			body: { invitationId },
+		});
+		await auth.api.removeMember({
+			headers,
+			body: { memberIdOrEmail: member!.id, organizationId },
+		});
+
+		expect(received(deliveries)).toEqual([
+			{
+				type: "organization.member_added",
+				data: {
+					user: { id: ownerId },
+					organizationId,
+					metadata: { role: "owner", via: "create" },
+				},
+			},
+			{
+				type: "organization.member_added",
+				data: {
+					user: { id: added.user.id },
+					organizationId,
+					metadata: { role: "member", via: "add" },
+				},
+			},
+			{
+				type: "organization.member_role_changed",
+				data: {
+					user: { id: added.user.id },
+					organizationId,
+					metadata: { actorId: ownerId, role: "admin" },
+				},
+			},
+			{
+				type: "organization.member_added",
+				data: {
+					user: { id: invited.user.id },
+					organizationId,
+					metadata: { role: "member", via: "invitation" },
+				},
+			},
+			{
+				type: "organization.member_removed",
+				data: {
+					user: { id: added.user.id },
+					organizationId,
+					metadata: { actorId: ownerId, role: "admin" },
+				},
+			},
+		]);
+	});
+
+	it("sends only the events it was asked for", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.updated"],
+				}),
+			],
+		});
+		// A sign-in, a sign-out and a new account: none of them asked for.
+		const { headers } = await signInWithTestUser();
+		await signUp(auth, "unasked@example.com");
+		await auth.api.updateUser({ headers, body: { name: "Asked" } });
+		await auth.api.signOut({ headers });
+
+		expect(received(deliveries).map((event) => event.type)).toEqual([
+			"user.updated",
+		]);
+	});
+
+	it("refuses an event that does not exist", () => {
+		expect(() =>
+			accountEvents({
+				url: RECEIVER,
+				secret: SECRET,
+				events: ["user.renamed" as AccountEventType],
+			}),
+		).toThrow(/user\.renamed/);
 	});
 });

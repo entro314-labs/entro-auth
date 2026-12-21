@@ -5,6 +5,17 @@ import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { generateId } from "@entro-auth/core/utils/id";
 import { PACKAGE_VERSION } from "../../version";
 import { outboxOf } from "../outbox";
+import type { AccountEvent, AccountEventType } from "./catalogue";
+import { ACCOUNT_EVENT_TYPES, observeAccountEvents } from "./catalogue";
+
+export type {
+	AccountEvent,
+	AccountEventData,
+	AccountEventType,
+	AccountEventUser,
+	PasswordChangeMethod,
+} from "./catalogue";
+export { ACCOUNT_EVENT_TYPES } from "./catalogue";
 
 declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
@@ -13,11 +24,6 @@ declare module "@entro-auth/core" {
 		};
 	}
 }
-
-/** What a receiver is told. `data.id` names the session or the user. */
-export type AccountEvent =
-	| { type: "session.ended"; data: { id: string; user_id: string } }
-	| { type: "user.deleted"; data: { id: string } };
 
 export interface AccountEventsOptions {
 	/** Where each event is posted. */
@@ -28,6 +34,13 @@ export interface AccountEventsOptions {
 	 */
 	secret: string;
 	/**
+	 * The events this receiver is sent. The plugin's documentation lists each
+	 * one with what it carries.
+	 *
+	 * @default ["session.ended", "user.deleted"]
+	 */
+	events?: AccountEventType[] | undefined;
+	/**
 	 * How long one delivery may take, in milliseconds.
 	 * @default 5000
 	 */
@@ -36,6 +49,7 @@ export interface AccountEventsOptions {
 
 const SECRET_PREFIX = "whsec_";
 const OUTBOX_TOPIC = "account-events";
+const DEFAULT_EVENTS: AccountEventType[] = ["session.ended", "user.deleted"];
 
 /**
  * One delivery, signed as Standard Webhooks: HMAC-SHA256 over
@@ -43,7 +57,7 @@ const OUTBOX_TOPIC = "account-events";
  */
 export async function signAccountEvent(
 	secret: string,
-	event: AccountEvent,
+	event: AccountEvent<AccountEventType>,
 	now: Date = new Date(),
 	/**
 	 * The `webhook-id`. A delivery that is tried again keeps its id, so the
@@ -72,17 +86,21 @@ export async function signAccountEvent(
 }
 
 /**
- * Tells another service when a session ends or an account is deleted, so a
- * session that service opened for the person does not outlive this one.
+ * Tells another service what happens to accounts here. By default that is
+ * when a session ends or an account is deleted, so a session that service
+ * opened for the person does not outlive this one; `events` adds sign-ups,
+ * changes to the account, password and two-factor changes, bans, new sessions
+ * and organization membership.
  *
  * It is for a service that exchanges a token from here for a session of its
- * own, for example a backend that verifies the `jwt` plugin's token. Clients
- * of the OAuth provider plugin have back-channel logout for this instead.
+ * own, for example a backend that verifies the `jwt` plugin's token, or one
+ * that keeps its own copy of the people who use it. Clients of the OAuth
+ * provider plugin have back-channel logout for ending sessions instead.
  *
  * Each event is one signed POST (Standard Webhooks). A delivery the receiver
- * does not take is logged and does not fail the request that caused it: the
- * session or the account is already gone here. With the `outbox` plugin it is
- * also kept and tried again, under the same `webhook-id`.
+ * does not take is logged and does not fail the request that caused it: what
+ * it reports has already happened here. With the `outbox` plugin it is also
+ * kept and tried again, under the same `webhook-id`.
  */
 export const accountEvents = (options: AccountEventsOptions) => {
 	// A secret in another shape signs nothing a receiver can check, so say so
@@ -95,9 +113,20 @@ export const accountEvents = (options: AccountEventsOptions) => {
 			"accountEvents: `secret` must be `whsec_` followed by the base64 of the signing key",
 		);
 	}
+	const subscribed = new Set<string>(options.events ?? DEFAULT_EVENTS);
+	const known = new Set<string>(ACCOUNT_EVENT_TYPES);
+	const unknown = [...subscribed].filter((type) => !known.has(type));
+	if (unknown.length) {
+		throw new EntroAuthError(
+			`accountEvents: there is no event called ${unknown.map((type) => `"${type}"`).join(", ")}`,
+		);
+	}
 	const timeout = options.timeout ?? 5000;
 
-	const deliver = async (event: AccountEvent, id?: string) => {
+	const deliver = async (
+		event: AccountEvent<AccountEventType>,
+		id?: string,
+	) => {
 		const { headers, body } = await signAccountEvent(
 			options.secret,
 			event,
@@ -117,78 +146,63 @@ export const accountEvents = (options: AccountEventsOptions) => {
 		}
 	};
 
+	const observer = observeAccountEvents(async (ctx, { event }) => {
+		if (!subscribed.has(event.type)) return;
+		// With the outbox plugin a delivery is kept until the receiver takes
+		// it, and tried again when it does not. Without it there is one try.
+		const kept = outboxOf(ctx);
+		if (kept) {
+			try {
+				await kept.enqueue(ctx, {
+					topic: OUTBOX_TOPIC,
+					key: `msg_${generateId(32)}`,
+					payload: event,
+				});
+			} catch (error) {
+				// What the event reports has already happened: this must not
+				// turn into a failed request.
+				ctx.logger.error(
+					`accountEvents: ${event.type} could not be recorded for delivery`,
+					error,
+				);
+			}
+			return;
+		}
+		await ctx.runInBackgroundOrAwait(
+			deliver(event).catch((error: unknown) => {
+				ctx.logger.error(
+					`accountEvents: ${event.type} was not delivered`,
+					error,
+				);
+			}),
+		);
+	});
+
 	return {
 		id: "account-events",
 		version: PACKAGE_VERSION,
 		init(ctx) {
-			// These events come from the session and user rows being deleted.
-			// Where a session is not a row, ending it deletes none.
+			// `session.ended` comes from session rows being deleted. Where a
+			// session is not a row, ending it deletes none.
 			if (
-				!ctx.options.database ||
-				(ctx.options.secondaryStorage &&
-					!ctx.options.session?.storeSessionInDatabase)
+				subscribed.has("session.ended") &&
+				(!ctx.options.database ||
+					(ctx.options.secondaryStorage &&
+						!ctx.options.session?.storeSessionInDatabase))
 			) {
 				ctx.logger.warn(
 					"accountEvents: sessions are not stored in a database here, so no `session.ended` event is sent when one ends. Set a database (with `session.storeSessionInDatabase` when you use secondary storage).",
 				);
 			}
-			// With the outbox plugin a delivery is kept until the receiver takes
-			// it, and tried again when it does not. Without it there is one try.
-			const kept = outboxOf(ctx);
-			kept?.register(OUTBOX_TOPIC, async ({ key, payload }) => {
-				await deliver(payload as AccountEvent, key);
+			outboxOf(ctx)?.register(OUTBOX_TOPIC, async ({ key, payload }) => {
+				await deliver(payload as AccountEvent<AccountEventType>, key);
 			});
-			const send = async (event: AccountEvent) => {
-				if (kept) {
-					try {
-						await kept.enqueue(ctx, {
-							topic: OUTBOX_TOPIC,
-							key: `msg_${generateId(32)}`,
-							payload: event,
-						});
-					} catch (error) {
-						// The session or the account is already gone: this must
-						// not turn into a failed sign-out.
-						ctx.logger.error(
-							`accountEvents: ${event.type} could not be recorded for delivery`,
-							error,
-						);
-					}
-					return;
-				}
-				await ctx.runInBackgroundOrAwait(
-					deliver(event).catch((error: unknown) => {
-						ctx.logger.error(
-							`accountEvents: ${event.type} was not delivered`,
-							error,
-						);
-					}),
-				);
-			};
 			return {
-				options: {
-					databaseHooks: {
-						session: {
-							delete: {
-								after: async (session) => {
-									await send({
-										type: "session.ended",
-										data: { id: session.id, user_id: session.userId },
-									});
-								},
-							},
-						},
-						user: {
-							delete: {
-								after: async (user) => {
-									await send({ type: "user.deleted", data: { id: user.id } });
-								},
-							},
-						},
-					},
-				},
+				options: { databaseHooks: observer.databaseHooks(ctx) },
 			};
 		},
+		hooks: { after: observer.afterHooks },
+		onPasswordReset: observer.onPasswordReset,
 		options,
 	} satisfies EntroAuthPlugin;
 };

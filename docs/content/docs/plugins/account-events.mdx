@@ -1,12 +1,14 @@
 ---
 icon: pluginsJWT
 title: Account Events
-description: Tell another service when a session ends or an account is deleted
+description: Tell another service when a session ends, an account is deleted, or something else happens to an account
 ---
 
-A backend that exchanges a token from Entro Auth for a session of its own has no way to know that the person signed out here. Its session lives on until its own time runs out. The account events plugin tells it: each time a session ends or an account is deleted, it posts one signed request to an address you give.
+A backend that exchanges a token from Entro Auth for a session of its own has no way to know that the person signed out here. Its session lives on until its own time runs out. The account events plugin tells it: each time a session ends or an account is deleted, it posts one signed request to an address you give. On request it also reports sign-ups, changes to an account, password and two-factor changes, bans, new sessions and organization membership.
 
-Use it for a service that trusts this one without being an OAuth client of it, for example an API that verifies the [JWT plugin](/docs/plugins/jwt)'s token and then keeps its own session. Clients of the [OAuth provider plugin](/docs/plugins/oauth-provider/openid-connect) have OpenID Connect back-channel logout for the same purpose.
+Use it for a service that trusts this one without being an OAuth client of it, for example an API that verifies the [JWT plugin](/docs/plugins/jwt)'s token and then keeps its own session, or one that keeps its own copy of the people who use it. Clients of the [OAuth provider plugin](/docs/plugins/oauth-provider/openid-connect) have OpenID Connect back-channel logout for ending sessions.
+
+To keep the same events in your own database instead, use the [audit log plugin](/docs/plugins/audit-log).
 
 ## Installation
 
@@ -35,6 +37,18 @@ A secret in another shape is refused when the server starts.
 
 ## Events
 
+By default a receiver is sent `session.ended` and `user.deleted`. Name the events it should get with `events`; upgrading never adds one it did not ask for.
+
+```ts title="auth.ts"
+accountEvents({
+    url: "https://api.example.com/auth/events",
+    secret: process.env.ACCOUNT_EVENTS_SECRET!,
+    events: ["session.ended", "user.deleted", "user.updated", "user.password_changed"], // [!code highlight]
+})
+```
+
+Each request body is `{ "type": ..., "data": ... }`. The first two keep the shape they were released with:
+
 | Event           | `data`          | Sent when                                                              |
 | --------------- | --------------- | ---------------------------------------------------------------------- |
 | `session.ended` | `id`, `user_id` | a session is removed: sign-out, revoking one or all, deleting the user |
@@ -43,6 +57,58 @@ A secret in another shape is refused when the server starts.
 ```json
 { "type": "session.ended", "data": { "id": "<session id>", "user_id": "<user id>" } }
 ```
+
+The others carry `user` (`id`, and `email` and `name` where the event had the account at hand), `organizationId` or `sessionId` where they apply, and a flat `metadata` object:
+
+| Event                              | `metadata`                       | Sent when                                                                                                                       |
+| ---------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                   | `actorId`                        | an account is made, by sign-up of any kind or by an administrator                                                               |
+| `user.updated`                     | `fields`, `actorId`              | an account's fields are written                                                                                                 |
+| `user.email_verified`              | `actorId`                        | a write marks the address verified                                                                                              |
+| `user.password_changed`            | `method`, `actorId`              | a password is changed, set for the first time, reset, or set by an administrator                                                |
+| `user.banned`                      | `reason`, `expiresAt`, `actorId` | an account is banned (admin plugin)                                                                                             |
+| `user.unbanned`                    | `actorId`                        | a ban is lifted, by an administrator or because it ran out when the person signs in                                             |
+| `two_factor.enabled`               | `actorId`                        | two-factor authentication is turned on                                                                                          |
+| `two_factor.disabled`              | `actorId`                        | two-factor authentication is turned off                                                                                         |
+| `session.created`                  | `impersonatedBy`                 | a session is made: a sign-in of any kind, a session renewed by a password change, an impersonation                              |
+| `organization.member_added`        | `role`, `via`, `actorId`         | someone becomes a member: makes the organization (`via: "create"`), accepts an invitation, or is added by server code (`"add"`) |
+| `organization.member_removed`      | `role`, `actorId`                | a member is removed or leaves                                                                                                   |
+| `organization.member_role_changed` | `role` (the new one), `actorId`  | a member's role is changed                                                                                                      |
+
+```json
+{
+  "type": "user.updated",
+  "data": {
+    "user": { "id": "<user id>", "email": "ada@example.com", "name": "Ada" },
+    "metadata": { "fields": "image,name" }
+  }
+}
+```
+
+* **`actorId`** is there when the request was made by a signed-in user other than the one the event is about: an administrator, an organization owner.
+* **`fields`** lists the fields a write set, sorted and comma separated, without `updatedAt`, `emailVerified` and `lastLoginMethod`. Their values are never sent; read the account from your own copy or through the API. A ban or a two-factor change is also a `user.updated`, since it writes the account.
+* **`method`** is `change`, `set` (a first password), `reset`, `email-code`, `sms-code` or `admin`, and is left out when the write came from code that is none of these.
+* No event carries a password or its hash, a token, a two-factor secret or a backup code.
+* An event marks the write, not a change of state: an administrator who lifts a ban that had already run out still sends `user.unbanned`.
+
+In TypeScript, `AccountEvent` is the two default events. Name the ones a receiver subscribes to for the rest:
+
+```ts
+import type { AccountEvent } from "entro-auth/plugins"
+
+type Received = AccountEvent<"session.ended" | "user.password_changed">
+```
+
+### Where each event is seen
+
+Events are taken from the library's own writes, so a change made through `auth.api` from server code, by the admin plugin or by another plugin is reported like one made by the person over HTTP. Account and session events come from database hooks on the user, session and account rows. Password resets come from the `onPasswordReset` hook every reset endpoint calls, and a password an administrator sets from the after hook of `/admin/set-user-password`. Organization members are not written through database hooks, so their events come from the after hooks of the organization plugin's endpoints.
+
+Not reported:
+
+* a member removed because the organization or the user was deleted, and members that other code writes to the `member` table directly (for example SSO or SCIM provisioning);
+* a password written by your own code calling `internalAdapter.updatePassword`.
+
+A user write is matched with the change it was asked to make, which a database hook does not hand to the next one. When another plugin's `databaseHooks.user.update.before` rewrites a value, the match fails and the write is reported as `user.updated` without `fields` (and without the more specific event). Outside any request (your code calling `internalAdapter.updateUser` directly), two writes running at the same moment whose values overlap can each be matched with the other's change.
 
 To let the receiver match a session, put its id in the token it exchanges. With the JWT plugin:
 
@@ -61,7 +127,7 @@ The receiver records `sid` with the session it opens, and ends that session when
 
 ### A changed password
 
-There is no event for a password change. With `emailAndPassword.revokeSessionsOnPasswordReset` on, as it is by default, a reset ends every session of the person, which sends one `session.ended` for each.
+Subscribe to `user.password_changed` to hear of it. With `emailAndPassword.revokeSessionsOnPasswordReset` on, as it is by default, a reset also ends every session of the person, which sends one `session.ended` for each.
 
 ## Verifying a delivery
 
@@ -92,7 +158,7 @@ Refuse a delivery whose timestamp is more than a few minutes old, so a captured 
 ## What it does not do
 
 <Callout type="warn">
-  A delivery the receiver does not take (an error status, a timeout, no connection) is written to the log with the event's type. It never fails the request that caused it: the session or the account is already gone here. On its own this plugin does not send it again. Add the [outbox plugin](/docs/plugins/outbox) and the delivery is kept and tried again, under the same `webhook-id` with a new timestamp and signature. Either way, give the receiver's own session a lifetime you can live with.
+  A delivery the receiver does not take (an error status, a timeout, no connection) is written to the log with the event's type. It never fails the request that caused it: what it reports has already happened here. On its own this plugin does not send it again. Add the [outbox plugin](/docs/plugins/outbox) and the delivery is kept and tried again, under the same `webhook-id` with a new timestamp and signature. Either way, give the receiver's own session a lifetime you can live with.
 </Callout>
 
 * **An expired session sends nothing.** Events come from a session being removed. One that simply runs out is not removed at that moment, so the receiver's session needs an expiry of its own.
@@ -104,5 +170,7 @@ Refuse a delivery whose timestamp is more than a few minutes old, so a captured 
 **`url`**: where each event is posted.
 
 **`secret`**: the signing secret, `whsec_` followed by base64.
+
+**`events`**: the events this receiver is sent. Default `["session.ended", "user.deleted"]`. An unknown name is refused when the server starts.
 
 **`timeout`**: how long one delivery may take, in milliseconds. Default `5000`.
