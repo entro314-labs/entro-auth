@@ -38,6 +38,7 @@ async function setup(
 		context.adapter.findMany<AuditLogRow>({
 			model: "auditLog",
 			sortBy: { field: "sequence", direction: "asc" },
+			limit: 10_000,
 		});
 	const signUp = async (email: string) => {
 		const { user } = await instance.auth.api.signUpEmail({
@@ -328,6 +329,31 @@ describe("audit log", () => {
 			});
 		});
 
+		it("still verifies after more removals than one read returns", async () => {
+			const { auth, rows, signUp } = await setup({
+				auditLog: { retentionDays: 30 },
+				// One read answers three rows unless it asks for more.
+				advanced: { database: { defaultFindManyLimit: 3 } },
+			});
+			await signUp("first@example.com");
+			await signUp("second@example.com");
+			vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+			vi.setSystemTime(Date.now() + 31 * 86_400_000);
+
+			for (let removal = 0; removal < 5; removal++) {
+				// oxlint-disable-next-line no-await-in-loop
+				expect(await auth.api.pruneAuditLog({ body: { limit: 1 } })).toEqual({
+					deleted: 1,
+				});
+			}
+
+			const anchors = (await rows()).filter(
+				(row) => row.type === "audit_log.pruned",
+			);
+			expect(anchors).toHaveLength(5);
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({ valid: true });
+		});
+
 		it("keeps everything without a retention", async () => {
 			const { auth, rows, signUp } = await setup();
 			await signUp("kept@example.com");
@@ -465,6 +491,34 @@ describe("audit log", () => {
 					["organization.member_added", bob.user.id],
 				]),
 			);
+		});
+
+		it("an organization's administrator reads that organization's entries", async () => {
+			const { auth, client, alice, bob, a } = await world();
+			const members = await auth.api.listMembers({
+				headers: alice.headers,
+				query: { organizationId: a },
+			});
+			const bobs = members.members.find(
+				(entry) => entry.userId === bob.user.id,
+			);
+			await auth.api.updateMemberRole({
+				headers: alice.headers,
+				body: { memberId: bobs!.id, role: "admin", organizationId: a },
+			});
+
+			const page = await client.auditLog.list({
+				query: { organizationId: a },
+				fetchOptions: { headers: bob.headers },
+			});
+
+			expect(page.error).toBeNull();
+			expect(page.data?.entries.map((entry) => entry.type)).toContain(
+				"organization.member_role_changed",
+			);
+			expect(
+				page.data?.entries.every((entry) => entry.organizationId === a),
+			).toBe(true);
 		});
 
 		it("an organization's owner cannot read another organization's entries", async () => {

@@ -166,15 +166,27 @@ function prunedThrough(row: AuditLogRow) {
 /** Walks the chain from its first entry and reports the first broken link. */
 export async function verify(ctx: AuthContext): Promise<VerifyResult> {
 	// Where the chain may start: at 1, or right after a recorded removal.
+	// Read in pages: a read without a limit answers only
+	// `advanced.database.defaultFindManyLimit` rows.
 	const removals = new Map<number, string>();
-	const recorded = await ctx.adapter.findMany<AuditLogRow>({
-		model: MODEL,
-		where: [{ field: "type", value: PRUNED_TYPE }],
-	});
-	for (const row of recorded) {
-		if (row.type !== PRUNED_TYPE) continue;
-		const through = prunedThrough(row);
-		if (through) removals.set(through.sequence, through.hash);
+	let after = 0;
+	for (;;) {
+		const recorded: AuditLogRow[] = await ctx.adapter.findMany<AuditLogRow>({
+			model: MODEL,
+			where: [
+				{ field: "type", value: PRUNED_TYPE },
+				{ field: "sequence", operator: "gt", value: after },
+			],
+			sortBy: { field: "sequence", direction: "asc" },
+			limit: VERIFY_PAGE,
+		});
+		for (const row of recorded) {
+			after = Number(row.sequence);
+			if (row.type !== PRUNED_TYPE) continue;
+			const through = prunedThrough(row);
+			if (through) removals.set(through.sequence, through.hash);
+		}
+		if (recorded.length < VERIFY_PAGE) break;
 	}
 
 	let previous: { sequence: number; hash: string } | null = null;
