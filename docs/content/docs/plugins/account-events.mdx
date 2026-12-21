@@ -86,7 +86,7 @@ The others carry `user` (`id`, and `email` and `name` where the event had the ac
 ```
 
 * **`actorId`** is there when the request was made by a signed-in user other than the one the event is about: an administrator, an organization owner.
-* **`fields`** lists the fields a write set, sorted and comma separated, without `updatedAt`, `emailVerified` and `lastLoginMethod`. Their values are never sent; read the account from your own copy or through the API. A ban or a two-factor change is also a `user.updated`, since it writes the account.
+* **`fields`** lists the fields a write set, sorted and comma separated, without `updatedAt`, `emailVerified` and `lastLoginMethod`. `user` carries the account's current `email` and `name`, so a change to either shows there; the values of other fields are never sent. Read them through the API. A ban or a two-factor change is also a `user.updated`, since it writes the account.
 * **`method`** is `change`, `set` (a first password), `reset`, `email-code`, `sms-code` or `admin`, and is left out when the write came from code that is none of these.
 * No event carries a password or its hash, a token, a two-factor secret or a backup code.
 * An event marks the write, not a change of state: an administrator who lifts a ban that had already run out still sends `user.unbanned`.

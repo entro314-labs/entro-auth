@@ -12,8 +12,9 @@
  * `accountEvents` first released them with.
  *
  * Nothing secret is ever part of an event: no password or its hash, no token,
- * no two-factor secret or backup code. `user.updated` names the fields a write
- * changed and never their values.
+ * no two-factor secret or backup code. `user` carries the account's current id,
+ * email and name; `user.updated` names the other fields a write changed without
+ * their values.
  */
 import type {
 	AuthContext,
@@ -654,7 +655,12 @@ export function observeAccountEvents(
 					 * hook name the user for those.
 					 */
 					after: async (row: unknown, context: HookContext) => {
-						if (!isRecord(row) || typeof row.userId !== "string") return;
+						if (!isRecord(row) || typeof row.userId !== "string") {
+							// A count: drop the oldest password waiting, so no hash
+							// is held longer than its write.
+							(await pending("account")).shift();
+							return;
+						}
 						if (!take(await pending("account"), row)) return;
 						await passwordChange(auth, context, { id: row.userId });
 					},
