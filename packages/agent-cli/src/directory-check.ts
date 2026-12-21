@@ -51,9 +51,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The origin as the directory takes it, or why it will not fetch it. */
-export function originOf(
-	input: string,
-): { origin: string } | { problem: string } {
+function originOf(input: string): { origin: string } | { problem: string } {
 	let url: URL;
 	try {
 		url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);

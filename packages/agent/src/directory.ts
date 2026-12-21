@@ -25,7 +25,7 @@ const DIRECTORY_TIMEOUT_MS = 5_000;
 /** The largest directory answer read (50 listings at their largest fit). */
 const MAX_DIRECTORY_BYTES = 2 * 1024 * 1024;
 /** How long a change to a listing's keys or connection details is warned about. */
-export const DIRECTORY_CHANGE_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
+const DIRECTORY_CHANGE_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A listing's state in the directory. Only `verified` listings are used. */
 export type DirectoryListingState = "verified" | "stale" | "removed";
@@ -333,6 +333,8 @@ export async function getDirectoryListing(
  * The directory's listing for the exact host of `serviceUrl` (a URL or a
  * bare domain; `www.` is part of the host), or `null` when there is none or
  * the directory is unavailable.
+ *
+ * @internal Used by the directory's tests of the SDK contract.
  */
 export async function lookupByUrl(
 	directoryUrl: string,
