@@ -36,6 +36,13 @@ const MAX_CAPABILITY_DESCRIPTION = 200;
 const MAX_LIST = 16;
 const MAX_ENDPOINTS = 32;
 const MAX_URL = 2048;
+/**
+ * Characters the URL parser strips (tabs, newlines, surrounding spaces) or
+ * rewrites (`\\` to `/`). A URL containing one is refused rather than
+ * stored in a form that differs from what was checked.
+ */
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+const URL_NOISE = /[\u0000-\u0020\u007f\\]/;
 const MAX_ISSUER_PATH = 256;
 
 /** Short protocol identifiers: versions, algorithm, mode and approval method names. */
@@ -86,7 +93,13 @@ function tokenList(value: unknown, field: string): Checked<string[]> {
  * credentials, port or fragment; `null` otherwise.
  */
 function scopedUrl(value: unknown, host: string): string | null {
-	if (typeof value !== "string" || value.length > MAX_URL) return null;
+	if (
+		typeof value !== "string" ||
+		value.length > MAX_URL ||
+		URL_NOISE.test(value)
+	) {
+		return null;
+	}
 	let url: URL;
 	try {
 		url = new URL(value);
@@ -128,7 +141,11 @@ export function validateDocument(
 		return fail('"version" must be a short identifier such as "1.0-draft".');
 	}
 
-	if (typeof json.issuer !== "string" || json.issuer.length > MAX_URL) {
+	if (
+		typeof json.issuer !== "string" ||
+		json.issuer.length > MAX_URL ||
+		URL_NOISE.test(json.issuer)
+	) {
 		return fail('"issuer" must be a URL.');
 	}
 	let issuer: URL;

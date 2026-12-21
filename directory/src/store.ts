@@ -345,19 +345,23 @@ export async function saveFailure(
 	await db.batch([statement, ...eventStatements(db, host, now, events)]);
 }
 
-/** Listings to re-check: verified or stale, not checked since `checkedBefore`, oldest first. */
+/**
+ * Listings to re-check, oldest check first: verified ones not checked since
+ * `verifiedBefore`, stale ones not checked since `staleBefore`.
+ */
 export async function listDue(
 	db: SqlDatabase,
-	checkedBefore: number,
+	due: { verifiedBefore: number; staleBefore: number },
 	limit: number,
 ): Promise<Listing[]> {
 	const { results } = await db
 		.prepare(
 			`SELECT * FROM listings
-			WHERE state IN ('verified', 'stale') AND checked_at < ?1
-			ORDER BY checked_at, host LIMIT ?2`,
+			WHERE (state = 'verified' AND checked_at < ?1)
+				OR (state = 'stale' AND checked_at < ?2)
+			ORDER BY checked_at, host LIMIT ?3`,
 		)
-		.bind(checkedBefore, limit)
+		.bind(due.verifiedBefore, due.staleBefore, limit)
 		.all();
 	return results.map(readListing);
 }

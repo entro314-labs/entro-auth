@@ -9,6 +9,7 @@ import {
 	FAILURES_BEFORE_REMOVAL,
 	REFRESH_BATCH,
 	REFRESH_INTERVAL_MS,
+	STALE_RETRY_MS,
 	SUBMISSIONS_PER_CLIENT,
 	SUBMISSIONS_PER_HOST,
 } from "../src/directory";
@@ -659,6 +660,21 @@ describe("validating the discovery document", () => {
 			{ jwks_uri: "https://cdn.example.net/jwks.json" },
 			'"jwks_uri"',
 		],
+		[
+			"an issuer with a leading space",
+			{ issuer: ` ${origin}/api/auth` },
+			'"issuer" must be a URL',
+		],
+		[
+			"an endpoint with an embedded newline",
+			{ endpoints: { register: `${origin}/agent/\nregister` } },
+			'Endpoint "register"',
+		],
+		[
+			"an endpoint with a backslash",
+			{ endpoints: { register: `${origin}\\agent\\register` } },
+			'Endpoint "register"',
+		],
 	];
 	it.each(cases)("refuses %s", async (_, overrides, message) => {
 		const env = setup();
@@ -886,6 +902,22 @@ describe("refresh and removal", () => {
 		});
 	});
 
+	it("re-checks a stale listing sooner than a verified one", async () => {
+		const env = setup();
+		await listed(env, origin);
+		env.routes.delete(`${origin}/.well-known/agent-configuration`);
+		env.advance(REFRESH_INTERVAL_MS + 1);
+		await env.directory.refresh();
+		env.serve(origin, entroDocument(origin));
+		env.advance(STALE_RETRY_MS + 1);
+		await env.directory.refresh();
+		const detail: { state: string } = await (
+			await env.get("/api/providers/flaky.example.com")
+		).json();
+		expect(STALE_RETRY_MS).toBeLessThan(REFRESH_INTERVAL_MS);
+		expect(detail.state).toBe("verified");
+	});
+
 	it("marks a listing stale when its issuer changes", async () => {
 		const env = setup();
 		await listed(env, origin);
@@ -1042,6 +1074,21 @@ describe("hostname queries and public suffixes", () => {
 		expect(await env.searchHosts("attacker.pages.dev")).toEqual([
 			"attacker.pages.dev",
 		]);
+	});
+
+	it("reads a host starting with http as a host, not as text", async () => {
+		const env = setup();
+		await listed(env, "https://example.com", { description: "Shop" });
+		await listed(env, "https://tools.example.org", {
+			description: "Tools for org charts",
+		});
+		expect(await env.searchHosts("http-gateway.example.com")).toEqual([]);
+		expect(
+			await lookupByUrl(DIRECTORY, "https://http-gateway.example.com", {
+				fetchFn: env.sdkFetch,
+			}),
+		).toBeNull();
+		expect(await env.searchHosts("httpbin.org")).toEqual([]);
 	});
 
 	it("keeps text search from answering a hostname-shaped word with a suffix match", async () => {

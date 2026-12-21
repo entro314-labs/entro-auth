@@ -32,6 +32,7 @@
 		"packages/agent-auth/src/utils/constraints.ts": ["exports"],
 		"packages/agent-auth/src/utils/jti-cache.ts": ["exports"],
 		"packages/tanstack-start/src/token.ts": ["exports"],
+		"directory/src/directory.ts": ["exports"],
 		"directory/src/fetch.ts": ["exports"]
 	},
 	"rules": {

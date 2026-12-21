@@ -66,15 +66,17 @@ export function refuseHost(
 }
 
 /**
- * The hostname the agent SDK derives from a service URL: `extractHostname`
- * in `packages/agent/src/discovery.ts`, which `lookupByUrl` sends to the
- * directory as the search intent and compares issuers against. Mirrored
- * exactly, `www.` stripping included, so the directory reasons about the same
- * strings the SDK does.
+ * The hostname an intent names, derived like the agent SDK's
+ * `extractHostname` (`packages/agent/src/discovery.ts`), which `lookupByUrl`
+ * sends to the directory and compares issuers against: lowercased, `www.`
+ * dropped. One difference: only a leading `http://` or `https://` is read as
+ * a scheme. The SDK reads any input starting with `http` as a URL, so a
+ * hostname such as `http-gateway.example.com` would fail to parse and slip
+ * past the host rules into text search.
  */
-export function sdkHostname(input: string): string | null {
+export function queryHostname(input: string): string | null {
 	try {
-		const normalized = input.startsWith("http") ? input : `https://${input}`;
+		const normalized = /^https?:\/\//i.test(input) ? input : `https://${input}`;
 		return new URL(normalized).hostname.replace(/^www\./, "");
 	} catch {
 		return null;

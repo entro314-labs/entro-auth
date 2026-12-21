@@ -44,6 +44,11 @@ export const SUBMISSIONS_PER_HOST = 6;
 /** How long a listing goes unchecked before the Cron Trigger re-checks it. */
 export const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /**
+ * How long a stale listing waits for its next check. Shorter, so a provider
+ * that was down for a moment is back in search within the hour.
+ */
+export const STALE_RETRY_MS = 30 * 60 * 1000;
+/**
  * Listings re-checked per Cron Trigger run. Each check makes at most four
  * outgoing requests (two discovery paths, `jwks_uri`, capability list), so
  * ten stay under the 50 external subrequests a Workers Free invocation gets.
@@ -440,13 +445,22 @@ export function createDirectory(options: DirectoryOptions) {
 	/**
 	 * Re-checks the listings checked longest ago, at most
 	 * {@link REFRESH_BATCH}, one at a time. A failed check, or a document
-	 * whose `issuer` changed, makes the listing `stale` (out of search);
-	 * {@link FAILURES_BEFORE_REMOVAL} in a row make it `removed`. An opt-out
+	 * whose `issuer` changed, makes the listing `stale` (out of search,
+	 * re-checked after {@link STALE_RETRY_MS} rather than
+	 * {@link REFRESH_INTERVAL_MS}); {@link FAILURES_BEFORE_REMOVAL} in a row
+	 * make it `removed`. An opt-out
 	 * removes it at once. A successful check makes it `verified` again.
 	 */
 	async function refresh(): Promise<void> {
 		const started = options.now();
-		const due = await listDue(db, started - REFRESH_INTERVAL_MS, REFRESH_BATCH);
+		const due = await listDue(
+			db,
+			{
+				verifiedBefore: started - REFRESH_INTERVAL_MS,
+				staleBefore: started - STALE_RETRY_MS,
+			},
+			REFRESH_BATCH,
+		);
 		for (const listing of due) {
 			const result = await verifyOrigin(listing.origin, fetchOptions);
 			const now = options.now();

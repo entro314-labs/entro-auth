@@ -1,4 +1,4 @@
-import { hostMatch, sdkHostname, sdkWouldAccept } from "./hosts";
+import { hostMatch, queryHostname, sdkWouldAccept } from "./hosts";
 import type { Listing, SqlDatabase } from "./store";
 import { hostCandidates, textCandidates } from "./store";
 
@@ -44,7 +44,7 @@ function hostQuery(intent: string): string | null {
 	const trimmed = intent.trim();
 	if (/\s/.test(trimmed)) return null;
 	if (!trimmed.startsWith("http") && !trimmed.includes(".")) return null;
-	return sdkHostname(trimmed);
+	return queryHostname(trimmed);
 }
 
 function compare(a: string, b: string): number {
@@ -87,7 +87,7 @@ export async function search(
 
 	const tokens = tokenize(intent);
 	const phrase = tokens.join(" ");
-	const asHost = sdkHostname(intent.trim());
+	const asHost = queryHostname(intent.trim());
 	const candidates = await textCandidates(db, tokens, CANDIDATES);
 	const scored = candidates
 		.filter(
