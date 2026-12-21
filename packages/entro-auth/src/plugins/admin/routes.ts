@@ -1140,15 +1140,17 @@ export const unbanUser = (opts: AdminOptions) =>
 				throw APIError.from("NOT_FOUND", BASE_ERROR_CODES.USER_NOT_FOUND);
 			}
 
-			const user = await ctx.context.internalAdapter.updateUser(
-				ctx.body.userId,
-				{
-					banned: false,
-					banExpires: null,
-					banReason: null,
-					updatedAt: new Date(),
-				},
-			);
+			// A user who is not banned is left as is: an unban that changes
+			// nothing writes nothing (and is reported as nothing).
+			const user =
+				Reflect.get(isUserExist, "banned") === true
+					? await ctx.context.internalAdapter.updateUser(ctx.body.userId, {
+							banned: false,
+							banExpires: null,
+							banReason: null,
+							updatedAt: new Date(),
+						})
+					: isUserExist;
 			return ctx.json({
 				user: parseUserOutput(ctx.context.options, user) as UserWithRole,
 			});

@@ -559,6 +559,10 @@ export async function handleOAuthUserInfo(
 				providerProfile,
 				"update",
 			);
+			const emailVerified =
+				userInfo.email.toLowerCase() === dbUser.user.email
+					? dbUser.user.emailVerified || userInfo.emailVerified
+					: userInfo.emailVerified;
 			// update user info from the provider if overrideUserInfo is true
 			const updatedUser = await c.context.internalAdapter.updateUser(
 				dbUser.user.id,
@@ -567,10 +571,12 @@ export async function handleOAuthUserInfo(
 					image: providerUserImage(c, image),
 					...additionalUserFields,
 					email: userInfo.email.toLowerCase(),
-					emailVerified:
-						userInfo.email.toLowerCase() === dbUser.user.email
-							? dbUser.user.emailVerified || userInfo.emailVerified
-							: userInfo.emailVerified,
+					// Written only when it changes, compared with the row this
+					// sign-in already holds (after any promotion above), so a
+					// verified address is not verified again at every sign-in.
+					...(emailVerified !== (user ?? dbUser.user).emailVerified
+						? { emailVerified }
+						: {}),
 				},
 			);
 			if (updatedUser == null) {

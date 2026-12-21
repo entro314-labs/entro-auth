@@ -249,4 +249,93 @@ describe("SSO OIDC callback: account events and audit log", () => {
 		expect(fields).toContain("banExpires,banReason,banned");
 		expect(fields.some((list) => list?.split(",").includes("name"))).toBe(true);
 	});
+
+	it("reports a verified address once across two sign-ins that override the profile", async () => {
+		const events = receiver();
+		const sqlite = new DatabaseSync(":memory:");
+		const db = new Kysely({
+			dialect: new (
+				await import("@entro-auth/kysely-adapter/node-sqlite-dialect")
+			).NodeSqliteDialect({ database: sqlite }),
+		});
+		const instance = await getHttpTestInstance(
+			{
+				database: { db, type: "sqlite", transaction: true },
+				account: { accountLinking: { requireLocalEmailVerified: false } },
+				plugins: [
+					sso({
+						trustEmailVerified: true,
+						defaultSSO: [
+							{
+								domain: "example.com",
+								providerId: "workforce",
+								oidcConfig: {
+									issuer: identityProvider.issuer.url!,
+									clientId: "workforce-client",
+									clientSecret: "workforce-secret",
+									pkce: false,
+									// Every sign-in writes the provider's profile.
+									overrideUserInfo: true,
+									discoveryEndpoint: `${identityProvider.issuer.url}/.well-known/openid-configuration`,
+								},
+							},
+						],
+					}),
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: ["user.email_verified"],
+					}),
+				],
+				trustedOrigins: [identityProvider.issuer.url!],
+			},
+			{ disableTestUser: true, testWith: "sqlite" },
+		);
+		await (await getMigrations(instance.auth.options)).runMigrations();
+		cleanups.push(async () => {
+			await db.destroy();
+		});
+		cleanups.push(() => instance.server.close());
+		const context = await instance.auth.$context;
+		const existing = await context.adapter.create<User>({
+			model: "user",
+			data: {
+				email: EMAIL,
+				emailVerified: false,
+				name: "Local Name",
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+		});
+		const signInOnce = async () => {
+			const cookies: CookieJar = new Map();
+			const signIn = await fetch(`${instance.baseURL}/api/auth/sign-in/sso`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: instance.baseURL,
+				},
+				body: JSON.stringify({
+					providerId: "workforce",
+					callbackURL: `${instance.baseURL}/employee`,
+				}),
+			});
+			storeCookies(signIn, cookies);
+			const { url } = (await signIn.json()) as { url: string };
+			const authorization = await fetch(url, { redirect: "manual" });
+			const callback = await fetch(authorization.headers.get("location")!, {
+				headers: { cookie: cookieHeader(cookies) },
+				redirect: "manual",
+			});
+			expect(callback.headers.get("location")).toBe(
+				`${instance.baseURL}/employee`,
+			);
+		};
+
+		await signInOnce();
+		await signInOnce();
+
+		expect(events.map((event) => event.type)).toEqual(["user.email_verified"]);
+		expect(events[0]).toMatchObject({ data: { user: { id: existing.id } } });
+	});
 });
