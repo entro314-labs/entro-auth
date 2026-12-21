@@ -116,8 +116,11 @@ Not reported:
 
 The events say what a write set, not what it changed, since a hook is told the change and not the row as it was:
 
-* `user.unbanned` follows a write of `banned: false`, also to a user who was not banned (an administrator lifting a ban that had already run out);
-* `user.email_verified` follows a write of `emailVerified: true`. The library writes it only to an unverified account, except a sign-in through a provider with `overrideUserInfo` on, which writes it at every sign-in.
+* `user.banned` follows a write of `banned: true`, also to a user who was already banned (a ban whose reason or end an administrator changes is reported again);
+* `user.unbanned` follows a write of `banned: false`, also to a user whose ban had already run out; an administrator's unban of a user who is not banned writes nothing and sends nothing;
+* `user.email_verified` follows a write of `emailVerified: true`. The library writes it only when it changes, so it is sent once for an address.
+
+An event is sent only for what the row as stored holds: a field the database schema lacks (a ban without the admin plugin, two-factor without the two-factor plugin) sends nothing and is not listed in `fields`.
 
 One account's change is never reported for another.
 

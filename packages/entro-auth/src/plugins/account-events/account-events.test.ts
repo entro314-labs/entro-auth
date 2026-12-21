@@ -1160,4 +1160,103 @@ describe("account events: attributing a change to the right account", () => {
 			]);
 		});
 	});
+
+	describe("only what was stored", () => {
+		it("sends nothing for a password write that matched no account", async () => {
+			const deliveries = receiver();
+			const { auth } = await getTestInstance(
+				{
+					plugins: [
+						accountEvents({
+							url: RECEIVER,
+							secret: SECRET,
+							events: ["user.password_changed"],
+						}),
+					],
+				},
+				{ disableTestUser: true },
+			);
+			const context = await auth.$context;
+
+			await context.internalAdapter.updatePassword(
+				"nobody",
+				await context.password.hash("a-password-for-nobody"),
+			);
+
+			expect(deliveries).toEqual([]);
+		});
+
+		it("sends no ban or two-factor event where the schema has no such field", async () => {
+			const deliveries = receiver();
+			// Neither the admin nor the two-factor plugin: no such columns.
+			const { auth } = await getTestInstance(
+				{
+					plugins: [
+						accountEvents({
+							url: RECEIVER,
+							secret: SECRET,
+							events: ["user.banned", "user.updated", "two_factor.enabled"],
+						}),
+					],
+				},
+				{ disableTestUser: true },
+			);
+			const context = await auth.$context;
+			const { user } = await auth.api.signUpEmail({
+				body: {
+					email: "plain@example.com",
+					password: "a-password-123",
+					name: "P",
+				},
+			});
+
+			await context.internalAdapter.updateUser(user.id, {
+				banned: true,
+				twoFactorEnabled: true,
+				name: "Stored",
+			});
+
+			expect(
+				deliveries.map((delivery) => {
+					const event = delivery.event as AccountEvent<AccountEventType>;
+					return event.type === "user.updated"
+						? `user.updated ${event.data.metadata.fields}`
+						: event.type;
+				}),
+			).toEqual(["user.updated name"]);
+		});
+
+		it("sends no user.unbanned when an administrator unbans a user who is not banned", async () => {
+			const deliveries = receiver();
+			const { auth, signInWithTestUser } = await getTestInstance({
+				plugins: [
+					admin(),
+					accountEvents({
+						url: RECEIVER,
+						secret: SECRET,
+						events: ["user.unbanned"],
+					}),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			const adminId = (await auth.api.getSession({ headers }))!.user.id;
+			const context = await auth.$context;
+			await context.internalAdapter.updateUser(adminId, { role: "admin" });
+			const { user } = await auth.api.signUpEmail({
+				body: {
+					email: "free@example.com",
+					password: "a-password-123",
+					name: "F",
+				},
+			});
+
+			const answer = await auth.api.unbanUser({
+				headers,
+				body: { userId: user.id },
+			});
+
+			expect(answer.user).toMatchObject({ id: user.id, banned: false });
+			expect(deliveries).toEqual([]);
+		});
+	});
 });

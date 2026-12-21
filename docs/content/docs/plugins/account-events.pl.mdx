@@ -116,8 +116,11 @@ Nie są zgłaszane:
 
 Zdarzenia mówią, co zapisał zapis, a nie co zmienił, bo hook dowiaduje się o zmianie, a nie o tym, jak wiersz wyglądał wcześniej:
 
-* `user.unbanned` następuje po zapisie `banned: false`, także dla użytkownika, który nie był zablokowany (administrator zdejmujący blokadę, która już wygasła);
-* `user.email_verified` następuje po zapisie `emailVerified: true`. Biblioteka zapisuje to tylko w niezweryfikowanym koncie, z wyjątkiem logowania przez dostawcę z włączonym `overrideUserInfo`, które zapisuje to przy każdym logowaniu.
+* `user.banned` następuje po zapisie `banned: true`, także dla użytkownika, który już był zablokowany (blokada, której powód albo koniec zmienia administrator, jest zgłaszana ponownie);
+* `user.unbanned` następuje po zapisie `banned: false`, także dla użytkownika, którego blokada już wygasła; zdjęcie przez administratora blokady z użytkownika, który nie jest zablokowany, niczego nie zapisuje i niczego nie wysyła;
+* `user.email_verified` następuje po zapisie `emailVerified: true`. Biblioteka zapisuje to tylko wtedy, gdy wartość się zmienia, więc jest wysyłane raz dla danego adresu.
+
+Zdarzenie jest wysyłane tylko dla tego, co zawiera zapisany wiersz: pole, którego nie ma w schemacie bazy danych (blokada bez wtyczki admin, uwierzytelnianie dwuskładnikowe bez wtyczki two-factor), niczego nie wysyła i nie pojawia się w `fields`.
 
 Zmiana jednego konta nigdy nie jest zgłaszana dla innego.
 

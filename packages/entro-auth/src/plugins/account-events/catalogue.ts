@@ -24,7 +24,6 @@ import type {
 	HookEndpointContext,
 } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
-import type { Where } from "@entro-auth/core/db/adapter";
 import { getIP } from "@entro-auth/core/utils/ip";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
@@ -557,12 +556,18 @@ export function observeAccountEvents(
 		if (written.emailVerified === true && row.emailVerified === true) {
 			events.push({ type: "user.email_verified", data: { user, metadata } });
 		}
-		if (written.twoFactorEnabled === true) {
+		// What was handed to the adapter counts only where the row it returned
+		// holds it: a field the schema lacks (no admin or two-factor plugin)
+		// is not stored.
+		if (written.twoFactorEnabled === true && row.twoFactorEnabled === true) {
 			events.push({ type: "two_factor.enabled", data: { user, metadata } });
-		} else if (written.twoFactorEnabled === false) {
+		} else if (
+			written.twoFactorEnabled === false &&
+			row.twoFactorEnabled === false
+		) {
 			events.push({ type: "two_factor.disabled", data: { user, metadata } });
 		}
-		if (written.banned === true) {
+		if (written.banned === true && row.banned === true) {
 			const reason = stringOf(row, "banReason");
 			const cleanReason = reason ? cleanText(reason, TEXT_LIMITS.reason) : "";
 			const expires = row.banExpires;
@@ -579,13 +584,15 @@ export function observeAccountEvents(
 					},
 				},
 			});
-		} else if (written.banned === false) {
+		} else if (written.banned === false && row.banned === false) {
 			events.push({ type: "user.unbanned", data: { user, metadata } });
 		}
 		const fields = Object.keys(written)
 			.filter(
 				(field) =>
-					written[field] !== undefined && !BOOKKEEPING_FIELDS.has(field),
+					written[field] !== undefined &&
+					!BOOKKEEPING_FIELDS.has(field) &&
+					Object.hasOwn(row, field),
 			)
 			.sort();
 		if (fields.length) {
@@ -597,10 +604,23 @@ export function observeAccountEvents(
 		return events;
 	}
 
-	/** The user a credential account write is for: the row's, or the condition's. */
-	function accountOwner(row: unknown, where: Where[]) {
-		if (isRecord(row) && typeof row.userId === "string") return row.userId;
-		const condition = where.find(
+	/**
+	 * The user whose password a credential account write set. `updateAccount`
+	 * hands the row, which must hold the password written. `updatePassword`
+	 * writes every credential account of one user and hands the number of
+	 * rows: none means nothing was set; otherwise every row written matched
+	 * its exact `userId` condition, so that is the accounts' user. The
+	 * `account` table always has `password`, so it was stored.
+	 */
+	function accountOwner(row: unknown, written: DatabaseHookWrite<Written>) {
+		if (isRecord(row)) {
+			return typeof row.userId === "string" &&
+				row.password === written.data.password
+				? row.userId
+				: undefined;
+		}
+		if (typeof row !== "number" || row < 1) return undefined;
+		const condition = written.where.find(
 			(item) =>
 				item.field === "userId" &&
 				(item.operator === undefined || item.operator === "eq"),
@@ -759,7 +779,7 @@ export function observeAccountEvents(
 									written: DatabaseHookWrite<Record<string, unknown>>,
 								) => {
 									if (typeof written.data.password !== "string") return;
-									const userId = accountOwner(row, written.where);
+									const userId = accountOwner(row, written);
 									if (userId) await passwordChange(auth, context, userId);
 								},
 							},
