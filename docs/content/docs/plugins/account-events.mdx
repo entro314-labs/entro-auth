@@ -85,11 +85,16 @@ The others carry `user` (`id`, and `email` and `name` where the event had the ac
 }
 ```
 
-* **`actorId`** is there when the request was made by a signed-in user other than the one the event is about: an administrator, an organization owner.
+* **`actorId`** is there when the request was made by a signed-in user other than the one the event is about: an administrator, an organization owner. A session past its expiry names nobody.
 * **`fields`** lists the fields a write set, sorted and comma separated, without `updatedAt`, `emailVerified` and `lastLoginMethod`. `user` carries the account's current `email` and `name`, so a change to either shows there; the values of other fields are never sent. Read them through the API. A ban or a two-factor change is also a `user.updated`, since it writes the account.
 * **`method`** is `change`, `set` (a first password), `reset`, `email-code`, `sms-code` or `admin`, and is left out when the write came from code that is none of these.
 * No event carries a password or its hash, a token, a two-factor secret or a backup code.
+* Free text (a name, a ban reason, a role) loses control and bidirectional characters and is cut: names to 256 characters, ban reasons to 512, roles to 128.
 * An event marks the write, not a change of state: an administrator who lifts a ban that had already run out still sends `user.unbanned`.
+
+<Callout type="info">
+  The receiver gets personal data: the events made from the account row (`user.signed_up`, `user.updated`, `user.email_verified`, `user.banned`, `user.unbanned`, `two_factor.enabled`, `two_factor.disabled`) carry its current email address and name, and `organization.*` events name the member and their role. Send events only to a service you would also give your user table to, and subscribe only to the events it needs.
+</Callout>
 
 In TypeScript, `AccountEvent` is the two default events. Name the ones a receiver subscribes to for the rest:
 
@@ -106,9 +111,18 @@ Events are taken from the library's own writes, so a change made through `auth.a
 Not reported:
 
 * a member removed because the organization or the user was deleted, and members that other code writes to the `member` table directly (for example SSO or SCIM provisioning);
-* a password written by your own code calling `internalAdapter.updatePassword`.
+* a password written by your own code calling `internalAdapter.updatePassword`, and a first password created by your own code outside any request.
 
-A user write is matched with the change it was asked to make, which a database hook does not hand to the next one. When another plugin's `databaseHooks.user.update.before` rewrites a value, the match fails and the write is reported as `user.updated` without `fields` (and without the more specific event). Outside any request (your code calling `internalAdapter.updateUser` directly), two writes running at the same moment whose values overlap can each be matched with the other's change.
+A database hook is handed the change before a user is written and the written row after, but nothing that ties the two together. So a write is matched with its change only when that is certain: inside a request (an HTTP request or an `auth.api` call), with exactly one change waiting. In every other case the write is reported as `user.updated` without `fields`, and none of `user.email_verified`, `user.banned`, `user.unbanned`, `two_factor.enabled` or `two_factor.disabled` is sent for it:
+
+* a write made outside any request (your code calling `internalAdapter.updateUser` directly);
+* two user writes in one transaction, or running at the same moment in one request;
+* a write right after another one in the same request that matched no row or that another plugin's `update.before` hook refused;
+* a write whose values another plugin's `update.before` hook rewrote.
+
+One account's change is never reported for another.
+
+The framework runs the database after hooks of all plugins in a row, and one that throws stops those after it, this plugin's among them. List `accountEvents()` before plugins whose hooks may throw. A failure inside this plugin is logged and never fails the request.
 
 To let the receiver match a session, put its id in the token it exchanges. With the JWT plugin:
 
