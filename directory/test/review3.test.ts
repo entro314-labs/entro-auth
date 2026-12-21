@@ -26,6 +26,12 @@ const START = Date.UTC(2026, 11, 21, 12, 0, 0);
 
 type Env = ReturnType<typeof setup>;
 
+/**
+ * Fetch limits far above the 20 ms a slow document takes, so a loaded
+ * machine cannot turn a stalled verification into a timeout.
+ */
+const SLOW = { timeoutMs: 5_000, totalMs: 10_000 };
+
 /** Serves a document that takes 20 ms to arrive, so submissions overlap. */
 function serveSlowly(
 	env: Env,
@@ -60,7 +66,7 @@ async function concurrently(
 
 describe("1: no cap holds less under concurrent submissions", () => {
 	it("lists at most 10 a day from one address", async () => {
-		const env = setup();
+		const env = setup({}, SLOW);
 		const listedCount = await concurrently(
 			env,
 			Array.from({ length: 15 }, (_, i) => ({
@@ -73,7 +79,7 @@ describe("1: no cap holds less under concurrent submissions", () => {
 	});
 
 	it("lists at most 20 a day from one IPv4 /24 and one IPv6 /48", async () => {
-		const env = setup();
+		const env = setup({}, SLOW);
 		const v4 = await concurrently(
 			env,
 			Array.from({ length: 30 }, (_, i) => ({
@@ -94,7 +100,7 @@ describe("1: no cap holds less under concurrent submissions", () => {
 	});
 
 	it("lists at most 50 a day from one network once the day's total is under pressure", async () => {
-		const env = setup();
+		const env = setup({}, SLOW);
 		prefill(env, 250);
 		const listedCount = await concurrently(
 			env,
@@ -108,7 +114,7 @@ describe("1: no cap holds less under concurrent submissions", () => {
 	});
 
 	it("lists at most 5 on one registrable domain", async () => {
-		const env = setup();
+		const env = setup({}, SLOW);
 		const listedCount = await concurrently(
 			env,
 			Array.from({ length: 12 }, (_, i) => ({
@@ -128,7 +134,7 @@ describe("1: no cap holds less under concurrent submissions", () => {
 	});
 
 	it("lists at most 500 a day in total", async () => {
-		const env = setup();
+		const env = setup({}, SLOW);
 		prefill(env, 495);
 		const listedCount = await concurrently(
 			env,
@@ -141,38 +147,58 @@ describe("1: no cap holds less under concurrent submissions", () => {
 		expect(listedCount).toBe(5);
 	});
 
-	it("gives back what a failed verification reserved, and only that", async () => {
-		const env = setup();
-		for (let i = 0; i < 15; i++) {
-			await env.submit(
-				{ url: `https://nope${i}-example.com` },
-				"203.0.113.60",
-				"AS64503",
-			);
-		}
-		// Past the hourly submission limit; the daily new-listing count stays.
-		env.advance(HOUR);
+	it("gives back what a failed verification reserved, once, while others succeed", async () => {
+		const env = setup({}, SLOW);
+		const address = "203.0.113.70";
+		const failing = (i: number) => `https://bad${i}-example.com`;
 		for (let i = 0; i < 10; i++) {
-			await listed(
-				env,
-				`https://ok${i}-example.com`,
-				{},
-				"203.0.113.60",
-				freshNetwork(),
+			env.routes.set(
+				`${failing(i)}/.well-known/agent-configuration`,
+				() =>
+					new Promise<Response>((resolve) =>
+						setTimeout(
+							() => resolve(new Response("gone", { status: 404 })),
+							20,
+						),
+					),
 			);
 		}
-		env.serve(
-			"https://ok10-example.com",
-			entroDocument("https://ok10-example.com"),
-		);
-		const refused = await errorOf(
-			await env.submit(
-				{ url: "https://ok10-example.com" },
-				"203.0.113.60",
-				freshNetwork(),
+		// Ten succeed and ten fail, interleaved and all at once: the first ten
+		// to reserve are five of each, the other ten find the cap taken.
+		const origins = Array.from({ length: 10 }, (_, i) => [
+			`https://good${i}-example.com`,
+			failing(i),
+		]).flat();
+		for (const origin of origins) {
+			if (origin.includes("good")) serveSlowly(env, origin);
+		}
+		const first = await Promise.all(
+			origins.map((origin) =>
+				env.submit({ url: origin }, address, freshNetwork()),
 			),
 		);
-		expect(refused.status).toBe(429);
+		const statuses = first.map((response) => response.status);
+		expect(statuses.filter((status) => status === 201)).toHaveLength(5);
+		expect(statuses.filter((status) => status === 422)).toHaveLength(5);
+		expect(statuses.filter((status) => status === 429)).toHaveLength(10);
+		const count = () =>
+			env.db.sqlite
+				.prepare("SELECT count FROM rate_limits WHERE key = ?1")
+				.get(`new:client:${address}`);
+		// Five kept; the five failures each gave back one, once.
+		expect(count()).toEqual({ count: 5 });
+
+		env.advance(HOUR);
+		const second = await concurrently(
+			env,
+			Array.from({ length: 10 }, (_, i) => ({
+				origin: `https://more${i}-example.com`,
+				address,
+				network: freshNetwork(),
+			})),
+		);
+		expect(second).toBe(5);
+		expect(count()).toEqual({ count: 10 });
 	});
 });
 
@@ -260,28 +286,39 @@ describe("2: a removed listing keeps guarding its host", () => {
 		).toBe(201);
 	});
 
-	it("moves a live listing to a new issuer once the origin has served it for 7 days", async () => {
+	it("keeps a live listing's issuer, tells the owner what happens next, and names no way round", async () => {
 		const env = setup();
 		await listed(env, origin);
 		env.serve(origin, entroDocument(origin, { issuer: `${origin}/v2` }));
 		env.advance(6 * HOUR + 1);
 		await env.directory.refresh();
-		const stale: { state: string; last_error: string } = await (
-			await env.get("/api/providers/victim.example.com")
-		).json();
+		const stale: {
+			state: string;
+			last_error: string;
+			provider: { issuer: string };
+		} = await (await env.get("/api/providers/victim.example.com")).json();
 		expect(stale.state).toBe("stale");
-		expect(stale.last_error).toContain("7 days");
-		for (let day = 0; day < 7; day++) {
+		expect(stale.provider.issuer).toBe(`${origin}/api/auth`);
+		expect(stale.last_error).toContain(
+			"keep serving the new document: the listing is removed after 7 days of failed checks, and the host can be listed with the new issuer 90 days after that",
+		);
+		expect(stale.last_error).not.toMatch(/noindex|robots|opt/i);
+		// Days of the new issuer move nothing: the listing is removed, not moved.
+		for (let day = 0; day < 8; day++) {
 			env.advance(DAY);
 			await env.directory.refresh();
 		}
-		const moved: {
-			state: string;
-			provider: { issuer: string; directory: { document_changed_at: string } };
-		} = await (await env.get("/api/providers/victim.example.com")).json();
-		expect(moved.state).toBe("verified");
-		expect(moved.provider.issuer).toBe(`${origin}/v2`);
-		expect(moved.provider.directory.document_changed_at).not.toBeNull();
+		const removed: { state: string; provider: { issuer: string } } = await (
+			await env.get("/api/providers/victim.example.com")
+		).json();
+		expect(removed).toMatchObject({
+			state: "removed",
+			provider: { issuer: `${origin}/api/auth` },
+		});
+		const refused = await errorOf(
+			await env.submit({ url: origin }, freshAddress(), freshNetwork()),
+		);
+		expect(refused).toMatchObject({ status: 422, error: "issuer_changed" });
 	});
 });
 
@@ -336,6 +373,10 @@ const REFUSED_NAMES: [string, string][] = [
 	["stripe\u0701com", "U+0701"],
 	["stripe\u06D4com", "U+06D4"],
 	["stripe\u0F0Bcom", "U+0F0B"],
+	["stripe\uA78Fcom", "U+A78F"],
+	["stripe\u02D1com", "U+02D1"],
+	["stripe\u02D0com", "U+02D0"],
+	["stripe\uA718com", "U+A718"],
 	["stripe\uA4F8com", "mixes scripts"],
 	["stripe\u05C5com", "mixes scripts"],
 	["https://stripe.com", '":"'],
@@ -485,45 +526,79 @@ describe("6: the history keeps what a takeover did", () => {
 		});
 	});
 
-	it("keeps the pre-takeover key set and the first key change however busy the history gets", async () => {
+	it("keeps at most 20 key sets, never the first one seen or the latest", async () => {
+		let keys: unknown[] = [RFC7638_KEY];
+		const env = setup({ [`${origin}/jwks`]: () => jsonResponse({ keys }) });
+		await listed(env, origin, { jwks_uri: `${origin}/jwks` });
+		const letters = "BCDEFGHIJKLMNOPQRSTUVWXYZ";
+		for (const letter of letters) {
+			keys = [{ ...OKP_KEY, x: `${OKP_KEY.x.slice(0, -2)}${letter}A` }];
+			env.advance(11 * MINUTE);
+			await env.submit({ url: origin }, freshAddress(), freshNetwork());
+		}
+		const detail: {
+			jwk_thumbprints: string[];
+			key_sets: { thumbprints: string[] }[];
+		} = await (await env.get("/api/providers/flap.example.com")).json();
+		const kept = detail.key_sets.map((set) => set.thumbprints);
+		expect(kept).toHaveLength(20);
+		expect(kept[0]).toEqual([RFC7638_THUMBPRINT]);
+		expect(kept).toContainEqual(detail.jwk_thumbprints);
+	});
+
+	it("never drops the first listing, the first key change or the latest from the history it shows", async () => {
 		let keys: unknown[] = [RFC7638_KEY];
 		const env = setup({ [`${origin}/jwks`]: () => jsonResponse({ keys }) });
 		await listed(env, origin, {
 			jwks_uri: `${origin}/jwks`,
 			provider_name: "Flap",
 		});
-		env.advance(DAY);
-		keys = [OKP_KEY];
-		env.advance(11 * MINUTE);
-		await env.submit({ url: origin }, freshAddress(), freshNetwork());
-		for (let n = 0; n < 150; n++) {
-			keys = [{ ...OKP_KEY, x: `${OKP_KEY.x.slice(0, -2)}${n % 3}A` }];
+		const keySet = (letter: string) => [
+			{ ...OKP_KEY, x: `${OKP_KEY.x.slice(0, -2)}${letter}A` },
+		];
+		const resubmit = async (name: string) => {
 			env.serve(
 				origin,
 				entroDocument(origin, {
 					jwks_uri: `${origin}/jwks`,
-					provider_name: `Flap ${n % 2}`,
+					provider_name: name,
 				}),
 			);
-			env.advance(DAY / 4);
+			// More than a day apart, so no two events merge.
+			env.advance(DAY + 1);
 			await env.submit({ url: origin }, freshAddress(), freshNetwork());
-		}
+		};
+		keys = keySet("B");
+		await resubmit("Flap");
+		const firstChange: { jwk_thumbprints: string[] } = await (
+			await env.get("/api/providers/flap.example.com")
+		).json();
+		for (let n = 0; n < 30; n++) await resubmit(`Flap ${n % 2}`);
+		keys = keySet("C");
+		await resubmit("Flap 1");
+		const latestChange: { jwk_thumbprints: string[] } = await (
+			await env.get("/api/providers/flap.example.com")
+		).json();
+		for (let n = 0; n < 55; n++) await resubmit(`Flap ${n % 2}`);
 		const detail: {
-			key_sets: { thumbprints: string[] }[];
-			history: { kind: string; detail: { before?: string[] } }[];
+			history: {
+				kind: string;
+				detail: { before?: string[]; after?: string[] };
+			}[];
 		} = await (await env.get("/api/providers/flap.example.com")).json();
-		expect(
-			detail.key_sets.some((set) => set.thumbprints[0] === RFC7638_THUMBPRINT),
-		).toBe(true);
-		expect(detail.history.some((event) => event.kind === "listed")).toBe(true);
-		expect(
-			detail.history.some(
-				(event) =>
-					event.kind === "keys_changed" &&
-					JSON.stringify(event.detail.before) ===
-						JSON.stringify([RFC7638_THUMBPRINT]),
-			),
-		).toBe(true);
+		const kinds = detail.history.map((event) => event.kind);
+		expect(kinds.filter((kind) => kind === "document_changed")).toHaveLength(
+			50,
+		);
+		expect(kinds.slice(50)).toEqual(["keys_changed", "keys_changed", "listed"]);
+		expect(detail.history[50]?.detail).toMatchObject({
+			before: firstChange.jwk_thumbprints,
+			after: latestChange.jwk_thumbprints,
+		});
+		expect(detail.history[51]?.detail).toMatchObject({
+			before: [RFC7638_THUMBPRINT],
+			after: firstChange.jwk_thumbprints,
+		});
 	});
 });
 
@@ -565,6 +640,11 @@ describe("8: buckets and cache headers", () => {
 	it("reads an IPv4-mapped IPv6 address as the IPv4 address", () => {
 		expect(clientBucket("::ffff:198.51.100.7")).toBe("198.51.100.7");
 		expect(clientBucket("::FFFF:203.0.113.9")).toBe("203.0.113.9");
+		expect(clientBucket("::ffff:c633:6407")).toBe("198.51.100.7");
+		expect(clientBucket("0:0:0:0:0:ffff:c633:6407")).toBe("198.51.100.7");
+		expect(clientBucket("0:0:0:0:0:ffff:198.51.100.7")).toBe("198.51.100.7");
+		// Not mapped: an ordinary IPv6 address keeps its /64.
+		expect(clientBucket("2001:db8::ffff:c633:6407")).toBe("2001:db8:0:0::/64");
 	});
 
 	it("counts a request without a network as from its IPv4 /16 or IPv6 /32", async () => {

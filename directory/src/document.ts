@@ -186,6 +186,16 @@ const NAME_PUNCTUATION = new Set([
 	"/",
 ]);
 
+/**
+ * Letters drawn as a dot or a colon, refused although they are letters:
+ * modifier colons (U+02D0, U+02D1, U+10781, U+10782), modifier dots
+ * (U+A717 to U+A719), a Latin letter drawn as a raised dot (U+A78F) and the Canadian
+ * syllabics final middle dot (U+1427). Found by checking every letter,
+ * mark and digit whose Unicode name has a dot, a stop, a point or a colon.
+ */
+const DOT_LETTERS =
+	/[\u02D0\u02D1\u1427\uA717-\uA719\uA78F\u{10781}\u{10782}]/u;
+
 function codePoint(char: string): string {
 	return `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}`;
 }
@@ -203,10 +213,15 @@ function codePoint(char: string): string {
  */
 export function checkName(raw: string): Checked<string> {
 	const fail = (message: string): Checked<string> => ({ ok: false, message });
-	const cleaned = cleanText(raw, MAX_NAME).normalize("NFKC");
+	// NFKC first: it can lengthen text, and the cap applies to what is kept.
+	const cleaned = cleanText(raw.normalize("NFKC"), MAX_NAME).normalize("NFKC");
 	for (const char of cleaned) {
-		if (/[\p{L}\p{M}\p{N} .]/u.test(char) || NAME_PUNCTUATION.has(char))
+		if (
+			(/[\p{L}\p{M}\p{N} .]/u.test(char) && !DOT_LETTERS.test(char)) ||
+			NAME_PUNCTUATION.has(char)
+		) {
 			continue;
+		}
 		return fail(
 			`"provider_name" contains "${char}" (${codePoint(char)}), which a name may not contain: use letters, digits, spaces and & - ' + ! , ( ) /.`,
 		);

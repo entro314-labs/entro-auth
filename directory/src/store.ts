@@ -80,9 +80,6 @@ export interface Listing extends ListingSummary {
 	lastError: string | null;
 	/** When it was removed; `null` unless its state is `removed`. */
 	removedAt: number | null;
-	/** A different issuer the origin has been serving, and since when. */
-	pendingIssuer: string | null;
-	pendingIssuerSince: number | null;
 }
 
 /** The longest `last_error` kept. */
@@ -209,8 +206,6 @@ function readListing(row: SqlRow): Listing {
 		failingSince: optionalInteger(row, "failing_since"),
 		lastError: optionalText(row, "last_error"),
 		removedAt: optionalInteger(row, "removed_at"),
-		pendingIssuer: optionalText(row, "pending_issuer"),
-		pendingIssuerSince: optionalInteger(row, "pending_issuer_since"),
 	};
 }
 
@@ -533,7 +528,7 @@ export interface NewListingCaps {
 
 /**
  * Inserts or refreshes a listing as `verified`, clearing its failures and
- * any pending issuer and scheduling its next check, then records the
+ * scheduling its next check, then records the
  * events and the key set seen. Returns `false`, having stored nothing, when
  * `caps` is given and the listing would not fit under them.
  *
@@ -573,10 +568,10 @@ export async function saveVerified(
 				description, issuer, algorithms, modes, approval_methods, endpoints, jwks_uri,
 				jwk_thumbprints, capabilities, name_search, name_phrase, description_search, capability_search,
 				listed_at, verified_at, checked_at, next_check_at, failures, failing_since, last_error,
-				keys_changed_at, document_changed_at, removed_at, pending_issuer, pending_issuer_since
+				keys_changed_at, document_changed_at, removed_at
 			)
 			SELECT ?1, ?2, ?3, 'verified', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-				?16, ?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+				?16, ?17, ?18, ?19, ?20, ?20, ?20, ?21, 0, NULL, NULL, NULL, NULL, NULL
 			WHERE (SELECT count(*) FROM listings
 					WHERE domain = ?3 AND host != ?1 AND state != 'removed') < ?22
 				AND (SELECT count(*) FROM listings
@@ -610,8 +605,6 @@ export async function saveVerified(
 				failing_since = NULL,
 				last_error = NULL,
 				removed_at = NULL,
-				pending_issuer = NULL,
-				pending_issuer_since = NULL,
 				keys_changed_at = CASE
 					WHEN listings.jwk_thumbprints IS NOT excluded.jwk_thumbprints THEN excluded.verified_at
 					ELSE listings.keys_changed_at END,
@@ -676,8 +669,6 @@ export async function saveFailure(
 		failingSince: number | null;
 		nextCheckAt: number;
 		error: string;
-		/** A different issuer seen, and since when; omitted: the pending issuer is kept as it is. */
-		pendingIssuer?: { issuer: string; since: number };
 	},
 	now: number,
 	events: ListingEvent[],
@@ -686,9 +677,7 @@ export async function saveFailure(
 		.prepare(
 			`UPDATE listings SET state = ?2, failures = ?3, failing_since = ?4, next_check_at = ?5,
 				last_error = ?6, checked_at = ?7,
-				removed_at = CASE WHEN ?2 = 'removed' THEN coalesce(removed_at, ?7) ELSE NULL END,
-				pending_issuer = CASE WHEN ?8 IS NULL THEN pending_issuer ELSE ?8 END,
-				pending_issuer_since = CASE WHEN ?8 IS NULL THEN pending_issuer_since ELSE ?9 END
+				removed_at = CASE WHEN ?2 = 'removed' THEN coalesce(removed_at, ?7) ELSE NULL END
 			WHERE host = ?1`,
 		)
 		.bind(
@@ -699,8 +688,6 @@ export async function saveFailure(
 			update.nextCheckAt,
 			cleanText(update.error, MAX_ERROR),
 			now,
-			update.pendingIssuer?.issuer ?? null,
-			update.pendingIssuer?.since ?? null,
 		);
 	await db.batch([statement, ...eventStatements(db, host, now, events)]);
 }
@@ -835,17 +822,20 @@ export interface StoredEvent {
 	detail: unknown;
 }
 
-/** A listing's most recent events, newest first. */
+/**
+ * Every event kept for a listing, newest first: at most {@link MAX_EVENTS}
+ * plus the three that are never dropped (see `eventStatements`), so the
+ * protected oldest events are shown too.
+ */
 export async function listEvents(
 	db: SqlDatabase,
 	host: string,
-	limit: number,
 ): Promise<StoredEvent[]> {
 	const { results } = await db
 		.prepare(
-			"SELECT at, kind, detail FROM listing_events WHERE host = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
+			"SELECT at, kind, detail FROM listing_events WHERE host = ?1 ORDER BY at DESC, id DESC",
 		)
-		.bind(host, limit)
+		.bind(host)
 		.all();
 	return results.map((row) => {
 		const detail = optionalText(row, "detail");

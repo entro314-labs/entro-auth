@@ -55,11 +55,7 @@ CREATE TABLE listings (
 	document_changed_at INTEGER,
 	-- When the listing was removed; for 90 days after, the removed row still
 	-- guards the host (a re-listing must name the same issuer).
-	removed_at INTEGER,
-	-- A different issuer the origin has been serving, and since when; it
-	-- replaces the listed one once served for 7 days.
-	pending_issuer TEXT,
-	pending_issuer_since INTEGER
+	removed_at INTEGER
 );
 
 CREATE INDEX listings_due ON listings (next_check_at)

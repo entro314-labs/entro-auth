@@ -543,7 +543,7 @@ describe("validating the discovery document", () => {
 		const env = setup();
 		await listed(env, origin, {
 			provider_name: "  Pay\u202e\u2066Now\u2069\u0000\nToday  ",
-			description: `Line one\r\nline\ttwo ${"x".repeat(600)}`,
+			description: `Line one\r\nline\ttwo <b>Now</b> ${"x".repeat(600)}`,
 		});
 		const response = await env.get("/api/search?intent=service.example.com");
 		expect(response.headers.get("content-type")).toBe(
@@ -555,9 +555,9 @@ describe("validating the discovery document", () => {
 		} = await response.json();
 		const provider = body.providers[0];
 		expect(provider?.provider_name).toBe("PayNow Today");
-		expect(provider?.description.startsWith("Line one line two xxx")).toBe(
-			true,
-		);
+		expect(
+			provider?.description.startsWith("Line one line two <b>Now</b> xxx"),
+		).toBe(true);
 		expect(Array.from(provider?.description ?? "")).toHaveLength(500);
 	});
 });
@@ -777,7 +777,7 @@ describe("refresh and removal", () => {
 		).json();
 		expect(detail.state).toBe("stale");
 		expect(detail.last_error).toContain(
-			`names the issuer ${origin}/auth, not ${origin}/api/auth as listed`,
+			`names the issuer ${origin}/auth; this host is listed with ${origin}/api/auth`,
 		);
 	});
 

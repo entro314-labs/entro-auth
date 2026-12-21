@@ -123,10 +123,19 @@ export const NEW_LISTINGS_PER_NETWORK = 50;
  * customer there listed 50; above it, what is left is shared out.
  */
 export const NETWORK_CAP_FROM_DAILY_TOTAL = 250;
-/** How long a removed listing still guards its host: a re-listing must name the same issuer. */
+/**
+ * How long a removed listing still guards its host: for 90 days after the
+ * removal, a listing of the host must name the issuer the removed one had.
+ * 90 days outlasts the cycle in which a lapsed gTLD domain can pass to
+ * someone else (up to 45 days of auto-renew grace, 30 of redemption, 5 of
+ * pending delete), and more than ten times the 7 days of failed checks
+ * after which a listing is removed, so opting out, or letting checks fail,
+ * is no quicker a way to a new issuer than waiting. It is not forever,
+ * because hosts do change hands for good; a listing made after the guard
+ * still shows its keys and connection details as changed against the
+ * removed one.
+ */
 export const REMOVED_GUARD_MS = 90 * DAY;
-/** How long an origin must serve a different issuer before its listing moves to it. */
-export const ISSUER_CHANGE_MS = 7 * DAY;
 /**
  * New listings per day across the directory. Reaching it raises an alarm
  * in the Worker's log and refuses further new listings until the day's
@@ -166,7 +175,6 @@ const MAX_INTENT = 200;
 const DEFAULT_RESULTS = 10;
 const MAX_RESULTS = 50;
 const DEFAULT_RECENT = 12;
-const HISTORY_ENTRIES = 50;
 
 const CORS = { "access-control-allow-origin": "*" };
 const NO_STORE = { "cache-control": "no-store" };
@@ -231,11 +239,13 @@ function preflight(): Response {
  */
 export function clientBucket(address: string | null): string {
 	if (!address) return "unknown";
-	// An IPv4 address carried in IPv6 (::ffff:a.b.c.d) is that IPv4 address.
-	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-	if (mapped?.[1]) return mapped[1];
 	if (!address.includes(":")) return address;
-	const [head = "", tail] = address.toLowerCase().split("::");
+	// An IPv4 address carried in IPv6 (::ffff:a.b.c.d) is that IPv4 address.
+	const dotted = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(address);
+	const hex = dotted
+		? `${dotted[1]}${((Number(dotted[2]) << 8) | Number(dotted[3])).toString(16)}:${((Number(dotted[4]) << 8) | Number(dotted[5])).toString(16)}`
+		: address;
+	const [head = "", tail] = hex.toLowerCase().split("::");
 	const headGroups = head === "" ? [] : head.split(":");
 	const tailGroups = tail === undefined || tail === "" ? [] : tail.split(":");
 	const groups =
@@ -249,6 +259,15 @@ export function clientBucket(address: string | null): string {
 					),
 					...tailGroups,
 				];
+	const values = groups.map((group) => Number.parseInt(group, 16) || 0);
+	if (
+		values.length === 8 &&
+		values.slice(0, 5).every((v) => v === 0) &&
+		values[5] === 0xffff
+	) {
+		const [high = 0, low = 0] = values.slice(6);
+		return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+	}
 	const prefix = groups
 		.slice(0, 4)
 		.map((group) => group.replace(/^0+(?=.)/, ""));
@@ -393,7 +412,7 @@ export function createDirectory(options: DirectoryOptions) {
 		options.waitUntil ? options.waitUntil(work) : work;
 
 	async function listingDetail(listing: Listing) {
-		const history = await listEvents(db, listing.host, HISTORY_ENTRIES);
+		const history = await listEvents(db, listing.host);
 		const keySets = await listKeySets(db, listing.host);
 		return {
 			host: listing.host,
@@ -622,12 +641,7 @@ export function createDirectory(options: DirectoryOptions) {
 	 * after {@link REMOVE_AFTER_FAILING_MS} of failures, the next check after
 	 * {@link retryDelay}.
 	 */
-	async function recordFailure(
-		listing: Listing,
-		error: string,
-		now: number,
-		pendingIssuer?: { issuer: string; since: number },
-	) {
+	async function recordFailure(listing: Listing, error: string, now: number) {
 		const failures = listing.failures + 1;
 		const failingSince = listing.failingSince ?? now;
 		const state =
@@ -641,7 +655,6 @@ export function createDirectory(options: DirectoryOptions) {
 				failingSince,
 				nextCheckAt: now + retryDelay(failures),
 				error,
-				pendingIssuer,
 			},
 			now,
 			state === listing.state ? [] : [{ kind: state, detail: { error } }],
@@ -649,34 +662,16 @@ export function createDirectory(options: DirectoryOptions) {
 	}
 
 	/**
-	 * A verified document that names a different issuer than the listing.
-	 * The listing goes `stale` and the new issuer is noted; once the origin
-	 * has served that same issuer for {@link ISSUER_CHANGE_MS}, the listing
-	 * moves to it (with `document_changed_at` set). Returns `true` when it
-	 * moved, otherwise the message the failure was recorded with.
+	 * Why a listing cannot take the issuer a verified document names. The
+	 * issuer is what agents trust a listing for, so a new one is never
+	 * accepted on anyone's say-so: the listing keeps the issuer it was
+	 * verified with, goes `stale` while the origin serves another, and is
+	 * removed after 7 days of that; a new listing of the host may name the
+	 * new issuer once the removed one stops guarding it
+	 * ({@link REMOVED_GUARD_MS}).
 	 */
-	async function issuerChange(
-		listing: Listing,
-		next: VerifiedListing,
-		now: number,
-	): Promise<true | string> {
-		const issuer = next.provider.issuer;
-		const since =
-			listing.pendingIssuer === issuer && listing.pendingIssuerSince !== null
-				? listing.pendingIssuerSince
-				: now;
-		if (now - since >= ISSUER_CHANGE_MS) {
-			await saveVerified(
-				db,
-				next,
-				{ now, nextCheckAt: now + REFRESH_INTERVAL_MS },
-				changeEvents(listing, next),
-			);
-			return true;
-		}
-		const message = `The document names the issuer ${issuer}, not ${listing.provider.issuer} as listed. The listing stays out of search while the directory keeps checking; once the origin has served the new issuer for 7 days, the listing moves to it.`;
-		await recordFailure(listing, message, now, { issuer, since });
-		return message;
+	function issuerChanged(listing: Listing, issuer: string): string {
+		return `The document names the issuer ${issuer}; this host is listed with ${listing.provider.issuer}. A listing keeps the issuer it was verified with. If the change is intended, keep serving the new document: the listing is removed after 7 days of failed checks, and the host can be listed with the new issuer 90 days after that.`;
 	}
 
 	async function handleSubmission(request: Request): Promise<Response> {
@@ -764,106 +759,106 @@ export function createDirectory(options: DirectoryOptions) {
 			reserved = reservation.reserved;
 		}
 
-		const result = await verifyOrigin(url.origin, fetchOptions);
-		const finished = options.now();
-		if (result.kind !== "verified") await releaseAll(reserved);
-		switch (result.kind) {
-			case "failed":
-				// A failed submission leaves an existing listing as it is; only the
-				// scheduled re-check demotes listings.
-				await countHit(db, failKey, hourStart);
-				return failure(422, "verification_failed", result.message);
-			case "opted_out":
-				// The origin's own answer: an existing listing is removed now.
-				if (existing) {
-					await saveFailure(
-						db,
-						host,
-						{
-							state: "removed",
-							failures: existing.failures,
-							failingSince: existing.failingSince,
-							nextCheckAt: existing.nextCheckAt,
-							error: "The origin opted out with X-Robots-Tag.",
-						},
-						finished,
-						[
-							{
-								kind: "opted_out",
-								detail: { discovery_url: result.discoveryUrl },
-							},
-						],
-					);
-				}
-				return failure(
-					422,
-					"opted_out",
-					`${result.discoveryUrl} is served with X-Robots-Tag: noindex, so the origin is not listed.`,
-				);
-			case "verified": {
-				const issuer = result.listing.provider.issuer;
-				// The same rule as a scheduled check: a new issuer is not accepted
-				// on anyone's say-so.
-				if (existing && issuer !== existing.provider.issuer) {
-					const outcome = await issuerChange(
-						existing,
-						result.listing,
-						finished,
-					);
-					if (outcome !== true) {
-						await countHit(db, failKey, hourStart);
-						return failure(422, "issuer_changed", outcome);
-					}
-					const saved = await getListing(db, host);
-					if (!saved) throw new Error(`The listing on ${host} was not saved.`);
-					return json(await listingDetail(saved), 200, NO_STORE);
-				}
-				// A removed listing keeps guarding its host for a while.
-				if (
-					stored?.state === "removed" &&
-					issuer !== stored.provider.issuer &&
-					stored.removedAt !== null &&
-					finished - stored.removedAt < REMOVED_GUARD_MS
-				) {
-					await releaseAll(reserved);
+		// What was reserved is given back, once, unless a listing was made:
+		// on a refusal, a failed check, or an error.
+		let kept = false;
+		try {
+			const result = await verifyOrigin(url.origin, fetchOptions);
+			const finished = options.now();
+			switch (result.kind) {
+				case "failed":
+					// A failed submission leaves an existing listing as it is; only the
+					// scheduled re-check demotes listings.
 					await countHit(db, failKey, hourStart);
-					const until = new Date(stored.removedAt + REMOVED_GUARD_MS)
-						.toISOString()
-						.slice(0, 10);
+					return failure(422, "verification_failed", result.message);
+				case "opted_out":
+					// The origin's own answer: an existing listing is removed now.
+					if (existing) {
+						await saveFailure(
+							db,
+							host,
+							{
+								state: "removed",
+								failures: existing.failures,
+								failingSince: existing.failingSince,
+								nextCheckAt: existing.nextCheckAt,
+								error: "The origin opted out with X-Robots-Tag.",
+							},
+							finished,
+							[
+								{
+									kind: "opted_out",
+									detail: { discovery_url: result.discoveryUrl },
+								},
+							],
+						);
+					}
 					return failure(
 						422,
-						"issuer_changed",
-						`${host} was listed with the issuer ${stored.provider.issuer}; this document names ${issuer}. A listing for this host with a different issuer can be made from ${until}, 90 days after the last one was removed.`,
+						"opted_out",
+						`${result.discoveryUrl} is served with X-Robots-Tag: noindex, so the origin is not listed.`,
+					);
+				case "verified": {
+					const issuer = result.listing.provider.issuer;
+					// The same rule as a scheduled check: a new issuer is not accepted
+					// on anyone's say-so.
+					if (existing && issuer !== existing.provider.issuer) {
+						const message = issuerChanged(existing, issuer);
+						await countHit(db, failKey, hourStart);
+						await recordFailure(existing, message, finished);
+						return failure(422, "issuer_changed", message);
+					}
+					// A removed listing keeps guarding its host for a while.
+					// A removed row with no removal time (none is written so) guards
+					// as if just removed.
+					const removedAt = stored?.removedAt ?? finished;
+					if (
+						stored?.state === "removed" &&
+						issuer !== stored.provider.issuer &&
+						finished - removedAt < REMOVED_GUARD_MS
+					) {
+						await countHit(db, failKey, hourStart);
+						const from = new Date(removedAt + REMOVED_GUARD_MS)
+							.toISOString()
+							.slice(0, 10);
+						return failure(
+							422,
+							"issuer_changed",
+							`The document names the issuer ${issuer}; this host was listed with ${stored.provider.issuer}. A listing of this host can name a different issuer from ${from}, 90 days after the last one was removed.`,
+						);
+					}
+					const saved = await saveVerified(
+						db,
+						result.listing,
+						{ now: finished, nextCheckAt: finished + REFRESH_INTERVAL_MS },
+						changeEvents(stored, result.listing),
+						existing
+							? undefined
+							: {
+									perDomain: MAX_LISTINGS_PER_DOMAIN,
+									perDay: NEW_LISTINGS_PER_DAY,
+								},
+					);
+					kept = saved;
+					if (!saved) {
+						const domain = registrableDomain(host) ?? host;
+						return (await countDomainListings(db, domain, host)) >=
+							MAX_LISTINGS_PER_DOMAIN
+							? domainLimit(domain)
+							: notAccepting(await countListedSince(db, finished - DAY));
+					}
+					const listing = await getListing(db, host);
+					if (!listing)
+						throw new Error(`The listing on ${host} was not saved.`);
+					return json(
+						await listingDetail(listing),
+						existing ? 200 : 201,
+						NO_STORE,
 					);
 				}
-				const saved = await saveVerified(
-					db,
-					result.listing,
-					{ now: finished, nextCheckAt: finished + REFRESH_INTERVAL_MS },
-					changeEvents(stored, result.listing),
-					existing
-						? undefined
-						: {
-								perDomain: MAX_LISTINGS_PER_DOMAIN,
-								perDay: NEW_LISTINGS_PER_DAY,
-							},
-				);
-				if (!saved) {
-					await releaseAll(reserved);
-					const domain = registrableDomain(host) ?? host;
-					return (await countDomainListings(db, domain, host)) >=
-						MAX_LISTINGS_PER_DOMAIN
-						? domainLimit(domain)
-						: notAccepting(await countListedSince(db, finished - DAY));
-				}
-				const listing = await getListing(db, host);
-				if (!listing) throw new Error(`The listing on ${host} was not saved.`);
-				return json(
-					await listingDetail(listing),
-					existing ? 200 : 201,
-					NO_STORE,
-				);
 			}
+		} finally {
+			if (!kept) await releaseAll(reserved);
 		}
 	}
 
@@ -937,7 +932,11 @@ export function createDirectory(options: DirectoryOptions) {
 				);
 				return;
 			}
-			await issuerChange(listing, result.listing, now);
+			await recordFailure(
+				listing,
+				issuerChanged(listing, result.listing.provider.issuer),
+				now,
+			);
 			return;
 		}
 		if (result.kind === "opted_out") {
