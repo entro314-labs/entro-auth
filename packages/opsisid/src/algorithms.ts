@@ -1,34 +1,23 @@
-/**
- * The asymmetric JWS algorithms an OpsisID ID token may be signed with: those
- * Entro Auth's JWT plugin and `private_key_jwt` sign with. `none` and the
- * symmetric `HS*` algorithms are never among them. ML-DSA verifies only where
- * the runtime's Web Crypto API has it.
- */
-export const OPSISID_ID_TOKEN_ALGORITHMS = [
-	"RS256",
-	"RS384",
-	"RS512",
-	"PS256",
-	"PS384",
-	"PS512",
-	"ES256",
-	"ES384",
-	"ES512",
-	"EdDSA",
-	"ML-DSA-44",
-	"ML-DSA-65",
-	"ML-DSA-87",
-] as const;
+import type { AsymmetricSigningAlgorithm } from "@entro-auth/core/oauth2";
+import {
+	ASYMMETRIC_SIGNING_ALGORITHMS,
+	idTokenAlgorithmsFromDiscovery,
+	isAsymmetricSigningAlgorithm,
+} from "@entro-auth/core/oauth2";
 
-export type OpsisIDIdTokenAlgorithm =
-	(typeof OPSISID_ID_TOKEN_ALGORITHMS)[number];
+/**
+ * The asymmetric JWS algorithms an OpsisID ID token may be signed with:
+ * Entro Auth's shared allow-list, `ASYMMETRIC_SIGNING_ALGORITHMS` from
+ * `@entro-auth/core/oauth2`. `none` and the symmetric `HS*` algorithms are
+ * never among them. ML-DSA verifies only where the runtime's Web Crypto API
+ * has it.
+ */
+export const OPSISID_ID_TOKEN_ALGORITHMS = ASYMMETRIC_SIGNING_ALGORITHMS;
+
+export type OpsisIDIdTokenAlgorithm = AsymmetricSigningAlgorithm;
 
 /** What OpsisID signs with when its discovery document names nothing usable. */
 const FALLBACK: OpsisIDIdTokenAlgorithm[] = ["ES256"];
-
-function isAllowed(alg: unknown): alg is OpsisIDIdTokenAlgorithm {
-	return OPSISID_ID_TOKEN_ALGORITHMS.some((allowed) => allowed === alg);
-}
 
 /**
  * The algorithms an ID token is verified with: the discovery document's
@@ -39,8 +28,7 @@ function isAllowed(alg: unknown): alg is OpsisIDIdTokenAlgorithm {
 export function idTokenAlgorithms(
 	advertised: unknown,
 ): OpsisIDIdTokenAlgorithm[] {
-	const usable = Array.isArray(advertised) ? advertised.filter(isAllowed) : [];
-	return usable.length > 0 ? usable : FALLBACK;
+	return idTokenAlgorithmsFromDiscovery(advertised, FALLBACK);
 }
 
 /**
@@ -48,7 +36,7 @@ export function idTokenAlgorithms(
  * it must name at least one algorithm, all from the allow-list.
  */
 export function assertPinnedAlgorithms(pinned: readonly unknown[]) {
-	const refused = pinned.filter((alg) => !isAllowed(alg));
+	const refused = pinned.filter((alg) => !isAsymmetricSigningAlgorithm(alg));
 	if (pinned.length === 0 || refused.length > 0) {
 		throw new TypeError(
 			`opsisid: \`algorithms\` must name one or more of ${OPSISID_ID_TOKEN_ALGORITHMS.join(", ")}${refused.length > 0 ? `; got ${refused.map(String).join(", ")}` : ""}`,
