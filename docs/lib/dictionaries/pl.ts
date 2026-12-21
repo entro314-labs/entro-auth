@@ -80,7 +80,7 @@ export const pl: Dictionary = {
 			community: "Społeczność",
 		},
 		github: "GitHub",
-		getStarted: "Zacznij",
+		install: "Instalacja",
 		themeLabel: "Zmień motyw kolorystyczny",
 		release: {
 			text: "Entro Auth 2.0 jest dostępne: nasze pierwsze duże wydanie.",
@@ -173,7 +173,6 @@ export const pl: Dictionary = {
 		eyebrow: "Open source · TypeScript · MIT",
 		title: "Uwierzytelnianie dla ludzi i agentów.",
 		lead: "Logowanie, sesje, organizacje, EU eID i dostęp dla agentów w twojej aplikacji TypeScript, na twojej bazie danych. Działa bez konfiguracji: tokeny OAuth szyfrowane w spoczynku, sesje unieważniane po resecie hasła i tokeny JWT podpisywane ML-DSA-65 tam, gdzie runtime to obsługuje.",
-		getStarted: "Zacznij",
 		seeCode: "Zobacz kod",
 		stack: {
 			runtimes: {
@@ -214,7 +213,7 @@ export const pl: Dictionary = {
 			},
 		},
 		code: {
-			eyebrow: "● Architektura · TypeScript od początku do końca",
+			eyebrow: "Architektura · TypeScript od początku do końca",
 			title: "Konfiguracja w jednym pliku. Całość w twoim repozytorium.",
 			lead: "Jeden plik określa adapter bazy danych, strategię sesji i wtyczki. CLI generuje dokładnie te tabele, których potrzebują twoje wtyczki, a klient sam wnioskuje typy każdej trasy, payloadu i claimu, bez generowania kodu.",
 			tables: "Tabele generujesz poleceniem",
@@ -352,7 +351,7 @@ export const pl: Dictionary = {
 				navLabel: "Nadużycia",
 				title: "Odrzucaj ruch botów, reaguj na nieuczciwych użytkowników.",
 				intro:
-					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, i daj operatorom natychmiastowe blokady oraz ograniczoną w czasie impersonację. Kontrole behawioralne (Sentinel) są w trakcie prac.",
+					"Chroń publiczne endpointy uwierzytelniania, zanim cokolwiek trafi do bazy, i daj operatorom natychmiastowe blokady oraz ograniczoną w czasie impersonację. Kontrole logowania Sentinel są częścią Entro Auth Infrastructure, dostępnego w wersji podglądowej tylko na zaproszenie.",
 				cards: {
 					captcha: {
 						title: "Captcha na poziomie trasy",
@@ -365,16 +364,16 @@ export const pl: Dictionary = {
 							"Unieważniaj wszystkie aktywne sesje przy blokowaniu konta albo otwieraj audytowaną, godzinną sesję wsparcia jako użytkownik.",
 					},
 					sentinel: {
-						title: "Sentinel · w trakcie prac",
+						title: "Sentinel · wersja podglądowa",
 						description:
-							"Wykrywanie credential stuffingu, niemożliwych podróży i nadużyć okresów próbnych w Entro Auth Infrastructure. Podgląd na przykładowych danych.",
+							"Sprawdza rejestracje i logowania pod kątem adresów jednorazowych, credential stuffingu, niemożliwych podróży i botów, przez Entro Auth Infrastructure. Tutaj pokazany na przykładowych danych.",
 					},
 				},
 			},
 		},
 		liveUi: {
 			navLabel: "UI na żywo",
-			eyebrow: "● Na żywo · Prawdziwe komponenty",
+			eyebrow: "Na żywo · Prawdziwe komponenty",
 			title: "Twoje komponenty, działające na żywo.",
 			hint: "Interaktywne komponenty · wypróbuj dowolny e-mail z kodem",
 			alsoInBox: "W zestawie także:",
@@ -393,11 +392,11 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Cennik",
 			description:
-				"Framework Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, usługa hostowana, jest w planach; jej plany i ceny nie zostały jeszcze ogłoszone.",
+				"Entro Auth jest darmowy i open source na licencji MIT. Entro Auth Infrastructure, hostowany dodatek, jest dostępny w wersji podglądowej tylko na zaproszenie; jego ceny nie zostały jeszcze ogłoszone.",
 		},
 		eyebrow: "Cennik",
-		title: "Framework jest darmowy. Panel jest w planach.",
-		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, usługa hostowana dla twojego self-hosted Entro Auth, jest w trakcie prac i nie jest dostępna. Jej plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
+		title: "Framework jest darmowy. Panel jest w wersji podglądowej.",
+		lead: "Entro Auth jest darmowy i open source. Entro Auth Infrastructure, hostowany dodatek dla aplikacji, które same uruchamiają Entro Auth, jest w wersji podglądowej i dostępny tylko na zaproszenie. Jego plany, ceny i limity nie są jeszcze ustalone: poniższe plany to placeholdery.",
 		frameworkTitle: "Framework",
 		free: "darmowy i open source",
 		framework: [
@@ -406,18 +405,19 @@ export const pl: Dictionary = {
 			"Wszystkie funkcje uwierzytelniania i wtyczki",
 			"Działa na twoim serwerze i twojej bazie danych",
 		],
-		getStarted: "Zacznij",
+		install: "Przeczytaj przewodnik instalacji",
 		readFramework: "Przeczytaj o frameworku",
 		plansTitle: "Plany Infrastructure",
-		inDevelopment: "W trakcie prac",
+		status: "Podgląd na zaproszenie",
 		contactSales: "Kontakt ze sprzedażą",
+		requestAccess: "Poproś o dostęp",
 		plansNote:
-			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić.",
+			"Nazwy, ceny, limity i funkcje planów pojawią się tutaj, gdy zostaną ustalone. Na tej stronie nie można jeszcze niczego kupić. Aby wypróbować wersję podglądową, poproś o zaproszenie.",
 		compareTitle: "Porównaj plany",
-		previewTitle: "Co pokaże panel",
+		previewTitle: "Co pokazuje panel",
 		aboutInfrastructure: "O Infrastructure",
 		previewLead:
-			"Podgląd planowanego panelu, zbudowany z tych samych komponentów, których będzie używał. Wszystkie nazwy i liczby to przykładowe dane.",
+			"Ilustracja panelu. Wszystkie nazwy i liczby to przykładowe dane.",
 		enterpriseEyebrow: "Enterprise",
 		enterpriseTitle: "Nietypowe wymagania bezpieczeństwa lub skali?",
 		plans,
@@ -446,7 +446,7 @@ export const pl: Dictionary = {
 		planTitle: "Plan Enterprise",
 		inDevelopment: "W trakcie prac",
 		planLead:
-			"Enterprise to planowany plan Entro Auth Infrastructure, nad którym trwają prace. Co będzie obejmował, nie zostało jeszcze ustalone.",
+			"Enterprise to planowany plan Entro Auth Infrastructure, który jest w wersji podglądowej dostępnej tylko na zaproszenie. Co plan będzie obejmował, nie zostało jeszcze ustalone.",
 		contactTitle: "Skontaktuj się z nami",
 		contactLead:
 			"Napisz, co budujesz, a ktoś z naszego zespołu odpowie ci e-mailem.",
@@ -462,7 +462,8 @@ export const pl: Dictionary = {
 			description: "W czym możemy pomóc?",
 			descriptionPlaceholder: "Opowiedz nam o swoim projekcie i wymaganiach",
 			failedTitle: "Wiadomość nie została wysłana",
-			genericFailure: "Coś poszło nie tak. Spróbuj ponownie.",
+			genericFailure:
+				"Formularz nie mógł wysłać wiadomości. Spróbuj ponownie albo napisz na labs@entroauth.com.",
 			send: "Wyślij wiadomość",
 			consentBefore: "Wysyłając ten formularz, akceptujesz nasz",
 			terms: "regulamin",
@@ -470,7 +471,7 @@ export const pl: Dictionary = {
 			privacy: "politykę prywatności",
 			consentAfter: ".",
 			sentTitle: "Wiadomość wysłana",
-			sentBody: "Dziękujemy za kontakt. Wkrótce się odezwiemy.",
+			sentBody: "Dziękujemy. Odpowiemy na podany adres.",
 		},
 	},
 	community: {
@@ -480,8 +481,8 @@ export const pl: Dictionary = {
 				"Społeczność Entro Auth: kontrybutorzy, statystyki projektu oraz wtyczki i adaptery tworzone przez społeczność.",
 		},
 		eyebrow: "Społeczność",
-		title: "Dołącz do społeczności i twórz razem z nami.",
-		lead: "Poznaj programistów, którzy budują z Entro Auth. Zgłaszaj problemy, proponuj zmiany i dziel się wtyczkami oraz adapterami, które piszesz.",
+		title: "Wtyczki, adaptery i ludzie, którzy je piszą.",
+		lead: "Zgłaszaj problemy, proponuj zmiany i dziel się wtyczkami oraz adapterami, które piszesz.",
 		github: "Zobacz na GitHubie",
 		contributing: "Przeczytaj przewodnik dla kontrybutorów",
 		npmDownloads: "Pobrania z npm",
@@ -502,7 +503,8 @@ export const pl: Dictionary = {
 	changelog: {
 		meta: {
 			title: "Lista zmian",
-			description: "Najnowsze zmiany, poprawki i aktualizacje Entro Auth",
+			description:
+				"Informacje o każdym wydaniu Entro Auth: funkcje, poprawki i zmiany łamiące zgodność, pobierane z wydań na GitHubie.",
 		},
 		eyebrow: "Lista zmian",
 		title: "Wszystkie zmiany, poprawki i aktualizacje.",
@@ -533,13 +535,13 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Blog",
 			description:
-				"Najnowsze aktualizacje, artykuły i spostrzeżenia na temat Entro Auth",
+				"Ogłoszenia wydań i notatki techniczne od zespołu tworzącego Entro Auth, framework uwierzytelniania open source dla TypeScriptu.",
 			socialTitle: "Blog - Entro Auth",
 			feedTitle: "Blog Entro Auth",
 		},
 		eyebrow: "Blog",
 		posts: postCount,
-		title: "Nowości, wydania i spostrzeżenia.",
+		title: "Wydania i notatki techniczne.",
 		lead: "Zobacz, jak budujemy Entro Auth, framework uwierzytelniania dla TypeScriptu, który działa w twojej aplikacji.",
 		rss: "Subskrybuj kanał RSS",
 		github: "Zobacz na GitHubie",
@@ -626,60 +628,68 @@ export const pl: Dictionary = {
 				},
 			},
 			infraEyebrow: "Infrastructure",
-			infraTitle: "Hostowany panel jako nadbudowa, w trakcie prac.",
+			infraTitle: "Hostowany panel jako nadbudowa, w wersji podglądowej.",
 			infraLead:
-				"Entro Auth Infrastructure doda panel, logi audytu i wykrywanie zagrożeń do twojego self-hosted Entro Auth. Zobacz, co planujemy, i podgląd na przykładowych danych.",
+				"Entro Auth Infrastructure dodaje panel, logi audytu, kontrole logowania Sentinel oraz wysyłkę e-maili i SMS-ów do aplikacji, która sama uruchamia Entro Auth. Jest w wersji podglądowej i dostępny tylko na zaproszenie.",
 			readInfra: "Przeczytaj o Infrastructure",
 		},
 		infrastructure: {
 			meta: {
 				title: "Infrastructure",
 				description:
-					"Entro Auth Infrastructure, hostowany panel z logami audytu i wykrywaniem zagrożeń dla twojego uwierzytelniania. W trakcie prac.",
+					"Entro Auth Infrastructure: hostowany panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów dla aplikacji, które uruchamiają Entro Auth. Wersja podglądowa tylko na zaproszenie.",
 			},
 			tab: "Infrastructure",
 			eyebrow: "Infrastructure",
-			inDevelopment: "W trakcie prac",
+			status: "Podgląd na zaproszenie",
 			title:
 				"Panel, bezpieczeństwo i logi audytu dla twojego uwierzytelniania.",
-			lead: "Zarządzana infrastruktura na bazie frameworka open source: panel, logi audytu, wykrywanie zagrożeń i nie tylko, bez budowania tego samodzielnie. Prace wciąż trwają, więc nic z tego nie jest jeszcze dostępne, a poniższy podgląd korzysta z przykładowych danych.",
+			lead: "Hostowany dodatek dla aplikacji, które uruchamiają framework open source: panel, logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów. Twoja instancja zostaje na twoim serwerze i w twojej bazie danych. Usługa jest w wersji podglądowej i dostępna tylko na zaproszenie, a poniższa prezentacja korzysta z przykładowych danych.",
 			pricing: "Zobacz planowany cennik",
-			contactSales: "Kontakt ze sprzedażą",
+			requestAccess: "Poproś o dostęp",
 			preview: "Podgląd",
 			sampleData: "przykładowe dane",
-			coversTitle: "Co ma obejmować",
+			coversTitle: "Co obejmuje",
 			capabilities: {
 				dashboard: {
 					title: "Panel",
-					details: ["Planowany zakres: do ogłoszenia"],
+					details: [
+						"Rejestracje, logowania i nieudane logowania jako zdarzenia konta",
+						"Lista, blokowanie, odblokowywanie i usuwanie użytkowników oraz kończenie ich sesji",
+					],
 				},
 				auditLogs: {
 					title: "Logi audytu",
-					details: ["Planowany zakres: do ogłoszenia"],
+					details: [
+						"Zdarzenia użytkowników, sesji i organizacji z adresem, user agentem i krajem",
+						"Odczyt z twojego serwera przez getAuditLogs",
+					],
 				},
 				security: {
-					title: "Wykrywanie zagrożeń",
-					details: ["Planowany zakres: do ogłoszenia"],
+					title: "Sentinel",
+					details: [
+						"Sprawdza rejestracje i logowania pod kątem adresów jednorazowych, credential stuffingu, niemożliwych podróży i botów",
+						"Każda kontrola jest wyłączona, tylko logowana albo blokująca, osobno dla każdej podłączonej aplikacji",
+					],
 				},
 				enterprise: {
 					title: "Enterprise",
 					details: ["Planowany zakres: do ogłoszenia"],
 				},
 			},
-			howTitle: "Jak to będzie działać",
-			planned: "planowane",
+			howTitle: "Jak to działa",
 			steps: [
 				{
-					label: "Zainstaluj framework",
-					text: "Self-hosted, działa na twojej bazie danych.",
+					label: "Uruchom Entro Auth w swojej aplikacji",
+					text: "Self-hosted, na twoim serwerze i w twojej bazie danych.",
 				},
 				{
-					label: "Połącz z panelem",
-					text: "Jedna zmiana w konfiguracji podłącza twoją instancję.",
+					label: "Dodaj wtyczki",
+					text: "Zainstaluj @entro-auth/infra, ustaw klucz podłączonej aplikacji i dodaj dash() oraz sentinel().",
 				},
 				{
-					label: "Monitoruj i zarządzaj",
-					text: "Logi, alerty, użytkownicy i dostęp zespołu.",
+					label: "Obserwuj i działaj z panelu",
+					text: "Zdarzenia kont, decyzje Sentinela oraz blokowanie i usuwanie użytkowników i kończenie sesji.",
 				},
 			],
 			plansTitle: "Plany",
@@ -691,6 +701,6 @@ export const pl: Dictionary = {
 		englishOnly:
 			"Nasze dokumenty prawne są publikowane w języku angielskim. Sprawdzone tłumaczenie pojawi się później; do tego czasu obowiązuje tekst angielski.",
 		draft:
-			"Wersja robocza do weryfikacji prawnej. Te dokumenty nie zostały sprawdzone przez prawnika i mogą się zmienić. Żadna hostowana usługa Entro Auth nie jest jeszcze oferowana.",
+			"Wersja robocza do weryfikacji prawnej. Te dokumenty nie zostały sprawdzone przez prawnika i mogą się zmienić. Hostowana usługa jest w wersji podglądowej dostępnej tylko na zaproszenie.",
 	},
 };

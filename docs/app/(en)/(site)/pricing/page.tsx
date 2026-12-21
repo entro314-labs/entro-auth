@@ -87,14 +87,14 @@ function PlanCard({ plan, t }: { plan: Plan; t: Dictionary["pricing"] }) {
 						{t.contactSales}
 					</Button>
 				) : (
-					<StatusPill tone="orange">{t.inDevelopment}</StatusPill>
+					<StatusPill tone="orange">{t.status}</StatusPill>
 				)}
 			</div>
 		</article>
 	);
 }
 
-/** Pricing: the free framework, then the planned Infrastructure plans and their full comparison. */
+/** Pricing: the free framework, then the Infrastructure plans (not decided yet) and their full comparison. */
 export default async function PricingPage({
 	params,
 }: {
@@ -154,7 +154,7 @@ export default async function PricingPage({
 					</div>
 					<div className="flex flex-wrap gap-3">
 						<Button href="/docs/installation" variant="primary">
-							{t.getStarted}
+							{t.install}
 						</Button>
 						<Button href="/products/framework" variant="secondary">
 							{t.readFramework}
@@ -172,7 +172,7 @@ export default async function PricingPage({
 					title={t.plansTitle}
 					aside={
 						<Badge tone="warning" variant="soft" size="sm">
-							{t.inDevelopment}
+							{t.status}
 						</Badge>
 					}
 				/>
@@ -184,6 +184,11 @@ export default async function PricingPage({
 				<p className="mt-5 max-w-[72ch] text-sm leading-body text-ink-2">
 					{t.plansNote}
 				</p>
+				<div className="mt-5">
+					<Button href="/enterprise" variant="secondary">
+						{t.requestAccess}
+					</Button>
+				</div>
 			</section>
 
 			<section

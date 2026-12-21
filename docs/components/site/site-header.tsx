@@ -40,7 +40,7 @@ export function SiteHeader({ extra }: { extra?: ReactNode }) {
 				</>
 			}
 			secondaryAction={{ label: header.github, href: site.github }}
-			primaryAction={{ label: header.getStarted, href: "/docs/installation" }}
+			primaryAction={{ label: header.install, href: "/docs/installation" }}
 		/>
 	);
 }

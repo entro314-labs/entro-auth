@@ -80,7 +80,7 @@ export const en = {
 			community: "Community",
 		},
 		github: "GitHub",
-		getStarted: "Get started",
+		install: "Install",
 		themeLabel: "Switch the colour theme",
 		release: {
 			text: "Entro Auth 2.0 is out: our first major release.",
@@ -173,7 +173,6 @@ export const en = {
 		eyebrow: "Open source · TypeScript · MIT",
 		title: "Auth for people and agents.",
 		lead: "Sign-in, sessions, organizations, EU eID and agent access in your TypeScript app, on your database. On without configuration: OAuth tokens encrypted at rest, sessions revoked on password reset, and JWTs signed with ML-DSA-65 where the runtime supports it.",
-		getStarted: "Get started",
 		seeCode: "See the code",
 		stack: {
 			runtimes: {
@@ -214,7 +213,7 @@ export const en = {
 			},
 		},
 		code: {
-			eyebrow: "● Architecture · End-to-end TypeScript",
+			eyebrow: "Architecture · End-to-end TypeScript",
 			title: "Configured in one file. Owned in your repo.",
 			lead: "One file declares your database adapter, session strategy, and plugins. The CLI generates the exact tables your plugins need, and the client infers every route, payload, and claim without codegen.",
 			tables: "Tables generated via",
@@ -245,7 +244,7 @@ export const en = {
 					passkey: {
 						title: "Passkeys",
 						description:
-							"Register and sign in with biometrics or a security key—no password stored—and prefer ML-DSA-44 keys where Web Crypto verifies them.",
+							"Register and sign in with biometrics or a security key, with no password stored. ML-DSA-44 keys are preferred where Web Crypto verifies them.",
 					},
 					twoFactor: {
 						title: "Two-factor, everywhere",
@@ -269,7 +268,7 @@ export const en = {
 					claims: {
 						title: "Claims in the cookie",
 						description:
-							"Embed derived claims like the active organization and role inside the signed cookie cache—verified with public keys alone.",
+							"Embed derived claims like the active organization and role inside the signed cookie cache, verified with public keys alone.",
 					},
 				},
 			},
@@ -322,9 +321,9 @@ export const en = {
 				},
 			},
 			provider: {
-				name: "OAuth & Post-quantum keys",
+				name: "OAuth & post-quantum keys",
 				navLabel: "OAuth & PQ keys",
-				title: "Sign tokens for partner apps—and for post-quantum verifiers.",
+				title: "Sign tokens for partner apps and for post-quantum verifiers.",
 				intro:
 					"Turn your app into an OAuth 2.1 and OpenID Connect provider, publish ML-DSA (RFC 9964) keys beside EdDSA in your JWKS so services can move one at a time, and send account events as signed webhooks with retries.",
 				cards: {
@@ -350,10 +349,10 @@ export const en = {
 				navLabel: "Abuse defense",
 				title: "Refuse automated traffic, act on bad actors.",
 				intro:
-					"Protect public auth endpoints before database writes happen, and give operators immediate bans and time-boxed impersonation. Behavioral checks (Sentinel) are in development.",
+					"Protect public auth endpoints before database writes happen, and give operators immediate bans and time-boxed impersonation. Sentinel sign-in checks come with Entro Auth Infrastructure, which is in an invite-only preview.",
 				cards: {
 					captcha: {
-						title: "Route-level Captcha",
+						title: "Route-level captcha",
 						description:
 							"Enforce Turnstile, reCAPTCHA, hCaptcha, or CaptchaFox on selected endpoints; scores below threshold are rejected at the gate.",
 					},
@@ -363,16 +362,16 @@ export const en = {
 							"Revoke every active session when banning an account, or open an audited, one-hour support session as a user.",
 					},
 					sentinel: {
-						title: "Sentinel · in development",
+						title: "Sentinel · in preview",
 						description:
-							"Credential stuffing, impossible travel, and free-trial abuse detection for Entro Auth Infrastructure. Preview with sample data.",
+							"Checks sign-ups and sign-ins for disposable addresses, credential stuffing, impossible travel and bots, through Entro Auth Infrastructure. Shown here with sample data.",
 					},
 				},
 			},
 		},
 		liveUi: {
 			navLabel: "Live UI",
-			eyebrow: "● Live proof · Real components",
+			eyebrow: "Live proof · Real components",
 			title: "Components you own, running live.",
 			hint: "Interactive components · try any email with code",
 			alsoInBox: "Also in the box:",
@@ -391,11 +390,11 @@ export const en = {
 		meta: {
 			title: "Pricing",
 			description:
-				"The Entro Auth framework is free and open source under the MIT license. Entro Auth Infrastructure, a hosted service, is planned; its plans and prices are not announced yet.",
+				"Entro Auth is free and open source under the MIT license. Entro Auth Infrastructure, the hosted add-on, is in an invite-only preview; its prices are not announced yet.",
 		},
 		eyebrow: "Pricing",
-		title: "The framework is free. The dashboard is planned.",
-		lead: "Entro Auth is free and open source. Entro Auth Infrastructure, a hosted service for your self-hosted Entro Auth, is in development and not available. Its plans, prices and limits are not decided: the plans below are placeholders.",
+		title: "The framework is free. The dashboard is in preview.",
+		lead: "Entro Auth is free and open source. Entro Auth Infrastructure, a hosted add-on for apps that run Entro Auth themselves, is in preview and invite-only. Its plans, prices and limits are not decided: the plans below are placeholders.",
 		frameworkTitle: "Framework",
 		free: "free and open source",
 		framework: [
@@ -404,18 +403,19 @@ export const en = {
 			"Every auth feature and plugin",
 			"Runs on your server and your database",
 		],
-		getStarted: "Get started",
+		install: "Read the installation guide",
 		readFramework: "Read about the framework",
 		plansTitle: "Infrastructure plans",
-		inDevelopment: "In development",
+		status: "Invite-only preview",
 		contactSales: "Contact sales",
+		requestAccess: "Request access",
 		plansNote:
-			"Plan names, prices, limits and features will be published here once they are decided. Nothing on this page can be bought yet.",
+			"Plan names, prices, limits and features will be published here once they are decided. Nothing on this page can be bought yet. To try the preview, ask for an invitation.",
 		compareTitle: "Compare plans",
-		previewTitle: "What the dashboard will show",
+		previewTitle: "What the dashboard shows",
 		aboutInfrastructure: "About Infrastructure",
 		previewLead:
-			"A preview of the planned dashboard, built from the same components it will use. Every name and number in it is sample data.",
+			"An illustration of the dashboard. Every name and number in it is sample data.",
 		enterpriseEyebrow: "Enterprise",
 		enterpriseTitle: "Bespoke security or volume needs?",
 		plans,
@@ -444,7 +444,7 @@ export const en = {
 		planTitle: "The Enterprise plan",
 		inDevelopment: "In development",
 		planLead:
-			"Enterprise is a planned plan of Entro Auth Infrastructure, which is in development. What it will include is not decided yet.",
+			"Enterprise is a planned plan of Entro Auth Infrastructure, which is in an invite-only preview. What the plan will include is not decided yet.",
 		contactTitle: "Get in touch",
 		contactLead:
 			"Tell us what you are building, and someone from our team will reply by email.",
@@ -460,7 +460,8 @@ export const en = {
 			description: "What do you need help with?",
 			descriptionPlaceholder: "Tell us about your project and requirements",
 			failedTitle: "Your message wasn’t sent",
-			genericFailure: "Something went wrong. Please try again.",
+			genericFailure:
+				"The form could not reach us. Try again, or write to labs@entroauth.com.",
 			send: "Send message",
 			consentBefore: "By sending this form you agree to our",
 			terms: "terms of service",
@@ -468,7 +469,7 @@ export const en = {
 			privacy: "privacy policy",
 			consentAfter: ".",
 			sentTitle: "Message sent",
-			sentBody: "Thanks for reaching out. We’ll be in touch soon.",
+			sentBody: "Thanks. We will reply to the address you gave.",
 		},
 	},
 	community: {
@@ -478,8 +479,8 @@ export const en = {
 				"The Entro Auth community: contributors, project stats, and community plugins and adapters.",
 		},
 		eyebrow: "Community",
-		title: "Join the community, build together.",
-		lead: "Connect with developers building with Entro Auth. Report issues, propose changes and share the plugins and adapters you write.",
+		title: "Plugins, adapters and the people who write them.",
+		lead: "Report issues, propose changes and share the plugins and adapters you write.",
 		github: "View on GitHub",
 		contributing: "Read the contributing guide",
 		npmDownloads: "npm downloads",
@@ -500,7 +501,8 @@ export const en = {
 	changelog: {
 		meta: {
 			title: "Changelog",
-			description: "Latest changes, fixes, and updates to Entro Auth",
+			description:
+				"Release notes for every Entro Auth version: features, fixes and breaking changes, taken from the GitHub releases.",
 		},
 		eyebrow: "Changelog",
 		title: "All changes, fixes and updates.",
@@ -530,13 +532,14 @@ export const en = {
 	blog: {
 		meta: {
 			title: "Blog",
-			description: "Latest updates, articles, and insights about Entro Auth",
+			description:
+				"Release announcements and engineering notes from the team building Entro Auth, the open-source authentication framework for TypeScript.",
 			socialTitle: "Blog - Entro Auth",
 			feedTitle: "Entro Auth Blog",
 		},
 		eyebrow: "Blog",
 		posts: postCount,
-		title: "News, releases and insights.",
+		title: "Releases and engineering notes.",
 		lead: "Follow along as we build Entro Auth, the authentication framework for TypeScript that runs in your app.",
 		rss: "Follow the RSS feed",
 		github: "View on GitHub",
@@ -600,7 +603,7 @@ export const en = {
 					},
 				},
 				identity: {
-					title: "Identity, SSO and Agents",
+					title: "Identity, SSO and agents",
 					items: {
 						organizations: "Organizations, teams and RBAC",
 						sso: "SAML and OIDC enterprise SSO",
@@ -611,7 +614,7 @@ export const en = {
 					},
 				},
 				hardened: {
-					title: "Hardened and Edge-Ready",
+					title: "Hardened and edge-ready",
 					items: {
 						pq: "Post-quantum ML-DSA-65 JWTs",
 						security: "Encrypted tokens and CSRF checks",
@@ -623,59 +626,67 @@ export const en = {
 				},
 			},
 			infraEyebrow: "Infrastructure",
-			infraTitle: "A hosted dashboard on top, in development.",
+			infraTitle: "A hosted dashboard on top, in preview.",
 			infraLead:
-				"Entro Auth Infrastructure will add a dashboard, audit logs and security detection to your self-hosted Entro Auth. See what is planned and a preview with sample data.",
+				"Entro Auth Infrastructure adds a dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending to an app that runs Entro Auth itself. It is in preview and invite-only.",
 			readInfra: "Read about Infrastructure",
 		},
 		infrastructure: {
 			meta: {
 				title: "Infrastructure",
 				description:
-					"Entro Auth Infrastructure, a hosted dashboard with audit logs and security detection for your auth. In development.",
+					"Entro Auth Infrastructure: a hosted dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending for apps that run Entro Auth. In invite-only preview.",
 			},
 			tab: "Infrastructure",
 			eyebrow: "Infrastructure",
-			inDevelopment: "In development",
+			status: "Invite-only preview",
 			title: "Dashboard, security and audit logs for your auth.",
-			lead: "Managed infrastructure on top of the open-source framework: a dashboard, audit logs, security detection and more, without building them yourself. It is in development, so nothing here can be used yet, and the preview below uses sample data.",
+			lead: "A hosted add-on for apps that run the open-source framework: a dashboard, audit logs, Sentinel sign-in checks, and e-mail and SMS sending. Your instance stays on your server and your database. The service is in preview and invite-only, and the tour below uses sample data.",
 			pricing: "See planned pricing",
-			contactSales: "Contact sales",
+			requestAccess: "Request access",
 			preview: "Preview",
 			sampleData: "sample data",
-			coversTitle: "What it is planned to cover",
+			coversTitle: "What it covers",
 			capabilities: {
 				dashboard: {
 					title: "Dashboard",
-					details: ["Planned scope: to be announced"],
+					details: [
+						"Sign-ups, sign-ins and failed sign-ins as account events",
+						"List, ban, unban and delete users, and end their sessions",
+					],
 				},
 				auditLogs: {
 					title: "Audit logs",
-					details: ["Planned scope: to be announced"],
+					details: [
+						"User, session and organization events, with address, user agent and country",
+						"Read from your server with getAuditLogs",
+					],
 				},
 				security: {
-					title: "Security detection",
-					details: ["Planned scope: to be announced"],
+					title: "Sentinel",
+					details: [
+						"Checks sign-ups and sign-ins for disposable addresses, credential stuffing, impossible travel and bots",
+						"Each check is off, logged or blocking, per connected app",
+					],
 				},
 				enterprise: {
 					title: "Enterprise",
 					details: ["Planned scope: to be announced"],
 				},
 			},
-			howTitle: "How it will work",
-			planned: "planned",
+			howTitle: "How it works",
 			steps: [
 				{
-					label: "Install the framework",
-					text: "Self-hosted, runs on your database.",
+					label: "Run Entro Auth in your app",
+					text: "Self-hosted, on your server and your database.",
 				},
 				{
-					label: "Connect to the dashboard",
-					text: "One config change to link your instance.",
+					label: "Add the plugins",
+					text: "Install @entro-auth/infra, set the key of a connected app, and add dash() and sentinel().",
 				},
 				{
-					label: "Monitor and manage",
-					text: "Logs, alerts, users and team access.",
+					label: "Watch and act from the dashboard",
+					text: "Account events, Sentinel decisions, and user bans, deletions and session ends.",
 				},
 			],
 			plansTitle: "Plans",
@@ -687,7 +698,7 @@ export const en = {
 		englishOnly:
 			"Our legal documents are published in English. A reviewed translation will follow; until then the English text is the one that applies.",
 		draft:
-			"Draft pending legal review. These documents have not been reviewed by a lawyer and may change. No hosted Entro Auth service is offered yet.",
+			"Draft pending legal review. These documents have not been reviewed by a lawyer and may change. The hosted service is in an invite-only preview.",
 	},
 };
 

@@ -359,7 +359,7 @@ export default async function HomePage({
 						</p>
 						<div className="flex flex-wrap items-center gap-3">
 							<Button href="/docs/installation" variant="primary" size="lg">
-								{t.getStarted}
+								{t.start.install}
 							</Button>
 							<Button href="#code" variant="secondary" size="lg">
 								{t.seeCode}
@@ -444,6 +444,7 @@ export default async function HomePage({
 				<div className="mx-auto grid max-w-[1120px] grid-cols-[0.82fr_1.18fr] items-start gap-12 px-8 max-[900px]:grid-cols-1 max-[900px]:gap-8 max-[900px]:px-5">
 					<div className="grid gap-5">
 						<p className="voice text-micro tracking-[0.1em] text-record uppercase">
+							<span aria-hidden="true">● </span>
 							{t.code.eyebrow}
 						</p>
 						<h2
@@ -553,6 +554,7 @@ export default async function HomePage({
 					<div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
 						<div className="grid gap-2">
 							<p className="voice text-micro tracking-[0.1em] text-record uppercase">
+								<span aria-hidden="true">● </span>
 								{t.liveUi.eyebrow}
 							</p>
 							<h2

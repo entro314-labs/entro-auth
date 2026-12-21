@@ -24,7 +24,7 @@ function SectionHead({ title, aside }: { title: string; aside?: ReactNode }) {
 	);
 }
 
-/** The Infrastructure tab: the planned hosted dashboard, shown with sample data and marked in development. */
+/** The Infrastructure tab: the hosted add-on in its invite-only preview, shown with sample data. */
 export function InfrastructureContent({
 	t,
 	plans,
@@ -43,7 +43,7 @@ export function InfrastructureContent({
 						{t.eyebrow}
 					</span>
 					<Badge tone="warning" variant="soft" size="sm">
-						{t.inDevelopment}
+						{t.status}
 					</Badge>
 				</p>
 				<h1 className="display max-w-[18ch] text-[64px] max-[900px]:text-[42px]">
@@ -53,11 +53,11 @@ export function InfrastructureContent({
 					{t.lead}
 				</p>
 				<div className="flex flex-wrap gap-3">
-					<Button href="/pricing" variant="primary" size="lg">
-						{t.pricing}
+					<Button href="/enterprise" variant="primary" size="lg">
+						{t.requestAccess}
 					</Button>
-					<Button href="/enterprise" variant="secondary" size="lg">
-						{t.contactSales}
+					<Button href="/pricing" variant="secondary" size="lg">
+						{t.pricing}
 					</Button>
 				</div>
 			</section>
@@ -105,10 +105,7 @@ export function InfrastructureContent({
 			</section>
 
 			<section className="mx-auto max-w-[1120px] px-8 pb-20 max-[900px]:px-5">
-				<SectionHead
-					title={t.howTitle}
-					aside={<span className="voice text-xs text-ink-2">{t.planned}</span>}
-				/>
+				<SectionHead title={t.howTitle} />
 				<ol className="grid grid-cols-3 gap-x-12 max-[900px]:grid-cols-1">
 					{t.steps.map((step, index) => (
 						<li
