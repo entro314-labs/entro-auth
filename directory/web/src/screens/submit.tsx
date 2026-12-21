@@ -134,10 +134,15 @@ export default function Submit({ initialOrigin }: { initialOrigin: string }) {
 
 	async function submit() {
 		setTouched(true);
-		if (!checked.ok || outcome.kind === "checking") return;
-		setOutcome({ kind: "checking", origin: checked.origin });
+		if (outcome.kind === "checking") return;
+		// Submitted before the check finished loading: wait for it rather than
+		// ignore the press.
+		const check = checker ?? (await import("../origin-check")).checkOrigin;
+		const verdict = check(value);
+		if (!verdict.ok) return;
+		setOutcome({ kind: "checking", origin: verdict.origin });
 		const requestedAt = Date.now();
-		const result = await submitOrigin(checked.origin);
+		const result = await submitOrigin(verdict.origin);
 		setOutcome(
 			result.ok
 				? {
