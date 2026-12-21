@@ -134,6 +134,11 @@ jobs:
       # `pnpm build` runs `tsc --build` before the package builds, as a release
       # does; turbo's test task then rebuilds on top of it (builds are uncached).
       - run: pnpm build
+      # Which workspaces run is the list of --filter flags in the root
+      # package.json `test` script: ./packages/* and ./test. A workspace
+      # outside packages/ with a `test` script (directory/, say) joins with
+      # one more flag there, e.g. --filter=./directory, and a database it
+      # needs goes under `services` above.
       # Two packages at a time: each vitest run already uses every core, and
       # with more the timing-bound race tests run out of their time limits.
       - run: pnpm test --concurrency=2

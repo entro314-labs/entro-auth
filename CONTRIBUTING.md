@@ -202,7 +202,7 @@ repository root:
 | Typecheck | `pnpm typecheck` |
 | Build and package checks | `pnpm build`, then `pnpm check:declarations`, `pnpm typecheck:packed`, `pnpm -r --filter "./packages/*" --filter "!@entro-auth/agent-cli" run lint:package` and `pnpm -r --filter "./packages/*" run lint:types` |
 | Dependencies | `pnpm lint:dependencies` (knip, then knip in production mode) |
-| Test | `docker compose up -d postgres postgres-kysely mysql mysql-kysely`, `pnpm build`, then `pnpm test` |
+| Test | `docker compose up -d postgres postgres-kysely mysql mysql-kysely`, `pnpm build`, then `pnpm test --concurrency=2` |
 | Docs | `pnpm build`, then `pnpm -F docs build`, `pnpm -F docs validate:docs` and `pnpm vitest run --project docs` |
 
 Without those containers some database tests fail and others skip themselves,
