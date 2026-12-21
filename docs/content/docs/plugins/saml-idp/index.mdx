@@ -40,7 +40,9 @@ To let other applications sign in with your app over OAuth 2.1 or OpenID Connect
 * [Step-up authentication](/docs/plugins/saml-idp/flows#requested-authentication-context) through `RequestedAuthnContext`
 * [Events and an audit log](/docs/plugins/saml-idp/reference#events)
 
-The plugin signs users in. Creating, updating, or deactivating accounts at a service provider ahead of sign-in (provisioning) is not part of this plugin.
+## Provisioning
+
+The plugin signs users in. To create, update, and deactivate their accounts at service providers ahead of sign-in, use the [SCIM provisioning plugin](/docs/plugins/scim-provisioning) alongside it. Some service providers, such as Microsoft 365 and Google Workspace, do not create accounts from SAML sign-ins. The NameID this plugin sends must then equal the value provisioning wrote for the account. See [Use with the SAML IdP plugin](/docs/plugins/scim-provisioning/with-saml).
 
 ## Requirements
 

@@ -30,6 +30,7 @@
     "sso",
     "saml-idp",
     "scim",
+    "scim-provisioning",
     "---Βοηθητικά---",
     "bearer",
     "dbsc",

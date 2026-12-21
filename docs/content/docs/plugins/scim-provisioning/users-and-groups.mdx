@@ -1,0 +1,204 @@
+---
+icon: pluginsSCIMProvisioningUsersAndGroups
+sidebarTitle: "Users and groups"
+title: Users and groups
+description: Choose who is provisioned to each target, what is sent, when accounts are deactivated, and which groups exist.
+---
+
+Each target decides on its own which users it receives and what it sends them. The plugin applies those rules at every delivery, to the user as stored at that moment.
+
+## Who is provisioned
+
+A user has an account at a target when all of these hold:
+
+* **They are not banned.** A ban through the [admin plugin](/docs/plugins/admin) counts until its `banExpires`, if it has one.
+* **Their email is verified**, unless the target sets `requireVerifiedEmail: false`. Set it to `false` only when your sign-in leaves `emailVerified` false for addresses you trust.
+* **They are a member of `organizationId`**, if the target sets one.
+* **`include` returns exactly `true`**, if the target sets it. Anything else, a thrown error aside, counts as "no".
+
+```ts title="auth.ts"
+{
+  id: "crm",
+  url,
+  token,
+  organizationId: "org_sales",
+  include: (user) => user.department === "sales",
+}
+```
+
+`include` runs at each delivery, on the user as stored, and may be async. An error it throws is retried, and fails the job at `retry.maxAttempts`.
+
+A change to a target's options, such as `include` or `organizationId`, reaches each user at their next delivery. To apply it to everyone at once, run a [reconcile](/docs/plugins/scim-provisioning/operations#reconcile) after the new version is deployed.
+
+## Deprovisioning
+
+A user who no longer passes the rules above is deprovisioned at their next delivery. These changes queue that delivery:
+
+| Change                                 | What queues it                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Banned                                 | The user update. A timed ban is lifted at its end by the scheduled run, which then provisions the user again. |
+| Deleted                                | The user delete. Their groups are noted just before it, so they also leave those groups.                      |
+| Removed from the target's organization | The organization plugin's endpoints, or `scimProvisioningQueue` for a removal made another way.               |
+| Their organization deleted             | Deleting it queues everyone with an account at that organization's targets.                                   |
+| Email no longer verified               | The user update.                                                                                              |
+| `include` no longer returns `true`     | The user's next change, or a reconcile.                                                                       |
+
+`deprovision` says what leaving means at the application:
+
+* `"deactivate"`, the default: the account is kept and set inactive (`active: false`). At Google Workspace the user is suspended. At Entra ID the account is disabled and its sign-in sessions revoked. A webhook receives `user.deactivate`.
+* `"delete"`: the account is deleted. A webhook receives `user.delete`.
+
+An account the plugin took over with [`adopt`](#existing-accounts) is only ever deactivated, whatever `deprovision` says.
+
+With `"deactivate"`, the plugin keeps its record of a deleted user's account, including the `userName` it sent, so that the account can still be found later, for example by a switch to `"delete"`. If you need that data gone, delete the rows for that user from `scimProvisioningLink`.
+
+## What is sent
+
+By default, each target receives the SCIM user that `defaultScimUser(user)` builds:
+
+| Attribute     | Value                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userName`    | The user's email.                                                                                                                                                             |
+| `externalId`  | The Entro Auth user ID.                                                                                                                                                       |
+| `name`        | `givenName` and `familyName` split from the user's `name`: the last word is the family name, and a one-word name fills both. Without a name, both are the email's local part. |
+| `displayName` | The user's `name`, or their email when it is empty.                                                                                                                           |
+| `emails`      | One entry: the email, `type: "work"`, `primary: true`.                                                                                                                        |
+| `active`      | `true`.                                                                                                                                                                       |
+
+To send something else, set `mapUser`. It receives the user and `{ context }`, Entro Auth's auth context, and may be async. Build on `defaultScimUser`:
+
+```ts title="auth.ts"
+import { defaultScimUser } from "@entro-auth/scim-provisioning";
+
+{
+  id: "erp",
+  url,
+  token,
+  mapUser: (user) => ({
+    ...defaultScimUser(user),
+    userName: String(user.employeeNumber),
+  }),
+}
+```
+
+Keep `externalId` stable. The plugin uses it to recognize its own accounts at the application. It is also the user's ID at a webhook receiver, and the `onPremisesImmutableId` at Entra ID. An error `mapUser` throws is retried, and fails the job at `retry.maxAttempts`.
+
+### More attributes
+
+`attributes` sends more of the user's details, read from fields of your users, which you add as `user.additionalFields`:
+
+```ts title="auth.ts"
+{ id: "crm", url, token, attributes: true }
+{ id: "hr", url, token, attributes: { title: "jobTitle", phone: "workPhone", locality: "city" } }
+```
+
+* `true` reads `title`, `phone`, `mobile`, `streetAddress`, `locality`, `region`, `postalCode`, and `country`, from fields of those names that your users have.
+* A map names your fields, and only those attributes are sent. A field it names that your users do not have stops the plugin at startup.
+* `preferredLanguage`, `locale`, `timezone`, `userType`, `photo`, `nickName`, `profileUrl`, `middleName`, `honorificPrefix`, and `honorificSuffix` are sent only when the map names them. Entro Auth's `image` is the photo: `{ photo: "image" }`.
+
+They are sent as SCIM's `title`, `phoneNumbers` (types `work` and `mobile`), one `addresses` entry of type `work`, `photos`, the parts of `name`, and the rest under their own names. Values are checked first: `preferredLanguage` and `locale` must be language tags such as `en-CA`, `timezone` a time zone the runtime knows such as `America/Toronto`, and `photo` and `profileUrl` `https` URLs. A value that fails is left out and logged at `warn`, once an hour per target and attribute.
+
+An empty field clears the attribute at the application: a `PUT` leaves it out, and a `PATCH` removes it. A `mapUser` that sets one of these attributes itself wins for that attribute.
+
+At Google Workspace, the title goes in the user's primary organization, and the phones and the work address in the user's own phones and addresses. Language, locale, time zone, and user type are not sent there. At Entra ID, they become `jobTitle`, `businessPhones`, `mobilePhone`, the address fields, and `preferredLanguage`. The photo, `nickName`, `profileUrl`, and the name parts go to SCIM and webhook targets only.
+
+### Enterprise User attributes
+
+`enterprise` sends the SCIM Enterprise User extension ([RFC 7643, section 4.3](https://www.rfc-editor.org/rfc/rfc7643#section-4.3)): employee number, cost center, organization, division, department, and manager. Add the fields to your users first:
+
+```ts title="auth.ts"
+entroAuth({
+  user: {
+    additionalFields: {
+      employeeNumber: { type: "string", required: false },
+      department: { type: "string", required: false },
+      managerId: { type: "string", required: false, index: true },
+    },
+  },
+  plugins: [
+    scimProvisioning({
+      targets: [
+        { id: "aws", url, token, enterprise: true },
+        { id: "hr", url, token, enterprise: { employeeNumber: "employeeId", manager: "reportsTo" } },
+      ],
+    }),
+  ],
+})
+```
+
+* `true` reads `employeeNumber`, `costCenter`, `organization`, `division`, and `department`, and the manager's user ID from `managerId`, for the fields your users have.
+* A map names your fields, and only those attributes are sent. A field it names that your users do not have stops the plugin at startup.
+* The manager is sent as their ID at that application, once they are provisioned and active there. When that changes, the users who report to them are queued again. They are looked up by the manager field, so index it.
+* An empty field clears the attribute at the application. A `mapUser` that sets the extension itself is sent as it is.
+
+At Google Workspace, the organization, cost center, and department go in the user's primary organization, the employee number becomes an `organization` external ID, and the manager a `manager` relation. At Entra ID, they become `employeeId`, `department`, `companyName`, `employeeOrgData`, and the user's `manager`.
+
+### Roles and entitlements
+
+These go to SCIM and webhook targets only.
+
+* **`roles: true`** sends the user's organization roles as SCIM `roles`. At a target with `organizationId`, their roles there, as `{ value: "admin", type: "organization" }`. At any other target, their roles in every organization they belong to, each with the organization's slug as `type`.
+* **`entitlements`** is a function of the user that returns strings, sent as `{ value }` entries. It runs at every delivery of the user, with the target's timeout. When what it reads changes outside the user, such as a billing system, queue the user with `scimProvisioningQueue`. It cannot be set on a stored target.
+
+No roles, or `[]` from `entitlements`, clears them at the application. A `mapUser` that sets `roles` or `entitlements` itself wins.
+
+## Existing accounts
+
+An account may already exist at the application when the plugin first creates the user there, made by hand or by another tool. The application then refuses the create as a conflict, and the plugin looks the account up by `userName`:
+
+* **It is provably this user's.** The plugin had started a create for this user whose reply was lost, or one of the user's records already points to that account. The plugin links it and updates it.
+* **Otherwise, it is taken over only with `adopt: true` on the target.** That includes an account that already carries the same `externalId`, for example one an administrator set by hand, or at Entra ID one whose `onPremisesImmutableId` was set when the domain was federated. Carrying the value does not make an account the plugin's.
+
+With `adopt: true`, an account is taken over only when no other user here is linked to it, it is active, and the user's email is verified. An account that carries no `externalId` must also have that email as its `userName`.
+
+Adoption is off by default. Without `adopt: true`, the job fails with an error that names the option, and the account stays as it was. A failed job is not retried until the user changes again or a reconcile runs, and it reaches [`onFailure`](/docs/plugins/scim-provisioning/operations#alerts). Resolve it at the application, or turn on `adopt` for that target.
+
+Think before you turn it on:
+
+* Taking an account over sends the plugin's attributes over the account's own. With `update: "put"`, every attribute an administrator set there is replaced.
+* At Google Workspace and Entra ID, an account with the user's email can be a real person's mailbox. At Entra ID, taking it over sets its `onPremisesImmutableId`, which changes how that person signs in on a federated domain.
+* A deactivated, suspended, or disabled account is never taken over: reactivate it at the application first.
+* With a `mapUser` whose `userName` is not the email, no account is ever taken over.
+
+An account taken over is marked `adopted` and is only ever deactivated, never deleted, even with `deprovision: "delete"` or a purge.
+
+If a create's reply was lost and the account found has no `externalId`, as at an application that does not keep it, the plugin cannot tell its own account from one made by hand. Unless the account can be taken over under the rules above, it fails the job with an error that says so, and keeps its pending record, so that a later deprovisioning still looks for the account.
+
+Groups follow the same rule. A group with the same name that the plugin did not create is taken over only with `adopt: true`, and then only when it has members and every one of them is someone the plugin would put there. Without `adopt`, the job fails with an error that names the option and the group stays as it was. A group taken over is marked `adopted`: when its organization, team, or role goes away, or on a purge, the plugin empties it and never deletes it. Where an application can only rename a group by making a new one (`groupRename: "recreate"`), a group that is not the plugin's is left alone. At Google Workspace the plugin finds groups only by its own marker, so a group made by hand is never matched.
+
+## Groups
+
+Organizations, teams, and roles from the [organization plugin](/docs/plugins/organization) can become groups at the application. Their members are the members who are provisioned and active at that target, so a banned or unverified member is not in them.
+
+| Option       | Groups                                                                          | Default display name                              |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `groups`     | Each organization: `true`, or a function `(organization) => boolean`            | The organization's name                           |
+| `teamGroups` | Each team: `true`, or `(team, organization) => boolean`. Needs teams turned on. | The organization's name, `/`, and the team's name |
+| `roleGroups` | Each role: `true` for every role held, or a list such as `["admin"]`            | The organization's name, `/`, and the role        |
+
+`groupName`, `teamGroupName`, and `roleGroupName` set the display names. With `organizationId`, only that organization's groups are sent. A member with several roles is in each role's group. Groups are not available at Entra ID targets.
+
+```ts title="auth.ts"
+{
+  id: "aws",
+  url,
+  token,
+  groups: (organization) => organization.slug?.startsWith("team-") === true,
+  roleGroups: ["admin"],
+}
+```
+
+<Callout type="warn">
+  By default, any signed-in user can create organizations, and each one would become a group at the application, named as its creator chooses. Some applications grant access by group name. Restrict who creates and renames organizations in the organization plugin, or choose groups with a function.
+</Callout>
+
+A group is recomputed from the database at every delivery. It is updated when:
+
+* members join, leave, or change role, or join or leave a team, through the organization plugin's endpoints;
+* a member is provisioned, deprovisioned, or deleted;
+* the organization or team is renamed or deleted;
+* a reconcile runs.
+
+A deleted organization or team has its group removed at the application. With `roleGroups: true`, so does a role no one holds any more. A role named in a `roleGroups` list keeps its group while no one holds it.
+
+Each group's `externalId` is the organization's ID, `team:<team id>`, or `role:<organization id>:<role>`.

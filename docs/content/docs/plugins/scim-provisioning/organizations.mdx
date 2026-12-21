@@ -1,0 +1,161 @@
+---
+icon: pluginsSCIMProvisioningOrganizations
+sidebarTitle: "Organizations' targets"
+title: Organizations' targets
+description: Let each organization connect its own SCIM applications, Google Workspace domain, or webhooks at runtime, with encrypted credentials.
+---
+
+With `registry`, each organization connects its own targets at runtime, through an API its administrators use, instead of you adding them in code. A stored target belongs to one organization and only ever receives that organization's members and groups. Targets in code keep working beside them.
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scimProvisioning } from "@entro-auth/scim-provisioning";
+
+export const auth = entroAuth({
+  plugins: [
+    organization(),
+    scimProvisioning({
+      targets: [],
+      registry: {
+        // Optional: your own administrators manage every organization's targets.
+        canManage: ({ user }) => user.role === "admin",
+      },
+    }),
+  ],
+});
+```
+
+The registry needs the [organization plugin](/docs/plugins/organization), and adds the `scimProvisioningTarget` table: run your migration before you deploy it. Without `registry`, the table does not exist and the routes answer 404.
+
+Stored targets can be SCIM applications, Google Workspace domains, or webhooks. Microsoft Entra ID targets are set in code only.
+
+## Who may manage targets
+
+Every route reads the session from its store, without the cookie cache, and the user again from the database. Banned users and impersonated sessions are refused. Then:
+
+* **Host administrators**, the users for whom `canManage` returns exactly `true`, manage every organization's targets. An error `canManage` throws is logged and counts as `false`.
+* **An organization's administrators**, its members with a role in `organizationRoles` (`["owner", "admin"]` by default), manage that organization's targets. Memberships are read from the database, not from the session's active organization.
+
+Creating, changing, and deleting a target also need a fresh session: signed in within Entro Auth's `session.freshAge`, a day by default. A target of an organization the user does not administer answers 404, so its existence is not confirmed. Each change is logged at `warn` with the acting user.
+
+<Callout type="warn">
+  With the organization plugin's defaults, any signed-up user can create organizations, and so becomes an owner who can connect targets. Their deliveries share your scheduled run with everyone else's, and your server makes the requests. Limit who creates organizations, or set `organizationRoles: []` so that only `canManage` decides.
+</Callout>
+
+When an organization is deleted, its members are deprovisioned through its targets as usual. Nobody holds a role in it after that, so only host administrators can manage its targets.
+
+## Connect a target
+
+From your server, pass the user's headers:
+
+```ts title="connect-target.ts"
+const { target } = await auth.api.scimProvisioningCreateTarget({
+  headers,
+  body: {
+    organizationId,
+    settings: {
+      name: "CRM",
+      url: "https://crm.example.net/scim/v2",
+      groups: true,
+    },
+    credentials: { token: crmScimToken },
+    requestId: crypto.randomUUID(),
+  },
+});
+```
+
+The same route is `POST /scim-provisioning/targets/create` under your auth base path. The target's ID is generated, such as `t-` followed by a UUID. Creating it queues the organization's members and groups at it, as one job that deliveries expand a page at a time, so that the request stays small for a large organization. An organization has at most `maxTargetsPerOrganization` targets, 10 by default.
+
+`requestId`, optional, makes a create safe to retry. It is 8 to 128 letters, digits, and `.`, `_`, `:`, or `-`, one per target you mean to create. The target's ID is derived from it and the organization, so a create sent again after a timeout, or twice at once, makes one target, and the repeat answers with it and `replayed: true`. A repeat that asks for other settings, credentials, or `enabled` is refused with 409. Without `requestId`, each create makes a new target.
+
+### Settings
+
+`settings` holds the target options that are data. Functions cannot be stored, and the organization is always the target's owner.
+
+| Setting                                                 | Notes                                                                                                                                          |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                                                  | A label for people, up to 100 characters.                                                                                                      |
+| `type`                                                  | `"scim"` (default), `"google-workspace"`, or `"webhook"`. It cannot change later.                                                              |
+| `url`                                                   | Required, except for Google Workspace. See [URL checks](#url-checks).                                                                          |
+| `profile`                                               | A profile by name: `awsIamIdentityCenter`, `slack`, `atlassian`, `githubEnterprise`, or `cloudflareAccess`. SCIM only.                         |
+| `update`, `compat`                                      | As for targets in code. SCIM only.                                                                                                             |
+| `groups`, `teamGroups`                                  | `true` or `false`.                                                                                                                             |
+| `roleGroups`                                            | `true`, `false`, or a list of roles.                                                                                                           |
+| `adopt`, `deprovision`, `requireVerifiedEmail`, `roles` | As for targets in code. `roles` is not for Google Workspace.                                                                                   |
+| `enterprise`, `attributes`                              | As for targets in code, but only reading the user fields `registry.enterpriseFields` and `registry.attributeFields` allow.                     |
+| `timeoutMs`                                             | At most 30000.                                                                                                                                 |
+| `credentialsExpireAt`                                   | An ISO 8601 date. Replacing the credentials clears it, unless the settings give it again. A bearer token that is a JWT sets it from its `exp`. |
+| `google`                                                | For Google Workspace: `{ clientEmail, adminEmail, orgUnitPath?, groupDomain? }`.                                                               |
+
+Settings cannot hold `mapUser`, `include`, `entitlements`, the group name functions, `google.groupEmail`, `organizationId`, `maxRequestsPerMinute`, `fetch`, or `decommission`. The settings are at most 16 KiB.
+
+`registry.enterpriseFields` and `registry.attributeFields` decide which of your users' fields an organization's administrators may send to their application. Never list a field you would not show them.
+
+### Credentials
+
+`credentials` holds one of:
+
+* `{ token }`: a bearer token, for SCIM.
+* `{ auth: { type: "basic", username, password } }`, `{ auth: { type: "header", name, value } }`, or `{ auth: { type: "oauth2", tokenUrl, clientId, clientSecret, scope?, clientAuth? } }`, for SCIM.
+* `{ secret }`: for a webhook, at least 32 characters.
+* `{ privateKey }`: the service account's PEM private key, for Google Workspace.
+
+Credentials are never returned. A stored target shows only their kind, such as `"bearer"`, and a webhook's URL shows only its origin, since some webhook URLs carry a secret in their path or query.
+
+## Change, check, and remove a target
+
+| Route                                      | What it does                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /scim-provisioning/targets`           | Lists an organization's targets. A host administrator may omit `organizationId` to list all.                                                                                               |
+| `POST /scim-provisioning/targets/update`   | `settings` replaces the settings, `credentials` the credentials, and `enabled: false` pauses the target. What is not given stays as it was.                                                |
+| `POST /scim-provisioning/targets/check`    | Tries the URL and credentials with a lookup of a user who does not exist, changing nothing. Answers in broad terms, such as "the credentials were refused". A webhook has no such request. |
+| `POST /scim-provisioning/targets/status`   | The target's counts, its latest failures by status, and its decommission.                                                                                                                  |
+| `POST /scim-provisioning/targets/accounts` | The accounts made through the target, a page at a time.                                                                                                                                    |
+| `POST /scim-provisioning/targets/drift`    | A [drift report](/docs/plugins/scim-provisioning/operations#drift) for the target. Read only.                                                                                              |
+| `POST /scim-provisioning/targets/events`   | The organization's [audit history](/docs/plugins/scim-provisioning/operations#audit-history), with the `audit` option.                                                                     |
+| `POST /scim-provisioning/targets/delete`   | Removes the target, its queued jobs, and its record of the accounts and groups it made.                                                                                                    |
+
+The full list, with bodies and answers, is in the [reference](/docs/plugins/scim-provisioning/reference#registry-api).
+
+**Updating:**
+
+* Changing where a target sends, its URL or Google's `clientEmail` or `adminEmail`, needs the credentials given again.
+* A target's type cannot change: remove it and connect a new one.
+* Two changes to one target at once cannot mix: the second is refused with 409, to be made again on what the first left.
+* A change to what is sent, new credentials, or enabling the target queues the organization again, and new credentials or enabling also make what was waiting or failed due now. Renaming the label sends nothing.
+* A paused target still queues changes. They wait until it is enabled again.
+
+**Deleting** leaves the accounts at the application as they are, and nothing tells the application any more. The answer says what it left there, as `abandoned: { accounts, groups }`. To take everyone off the application first, [retire the target](#retire-a-stored-target). With `registry.deleteRequiresDecommission: true`, a delete that would leave active accounts is refused with 409 unless it sets `abandon: true`, for an application that is gone. `targets/accounts` lists those accounts, so you can keep a record first.
+
+## How credentials are stored
+
+A stored target's settings are kept as JSON in `config`. Its credentials are encrypted in `sealed`:
+
+* **The key is derived for this purpose** from Entro Auth's secret, with Entro Auth's key derivation and the purpose `scim-provisioning:target-credentials`. It is not the secret itself.
+* **The ciphertext is bound** to the target's ID, its organization, and where it sends: its type, its URL, and for Google Workspace the service account and administrator. A row copied onto another target, or a URL changed in the database rather than through the API, cannot use the credentials.
+* **Rotation.** With Entro Auth's [`secrets`](/docs/reference/options#secrets), credentials sealed with an older version still open, and are sealed again with the current one the next time the target is read. Keep the old versions until then.
+
+A target whose credentials cannot be read, for example after the secret changed without a rotation, is paused and logged. Its jobs are tried again every 15 minutes without counting attempts, so they go once the right secret is back or the credentials are given again through the update route.
+
+## URL checks
+
+A stored target's URLs, `url` and an OAuth `tokenUrl`, are checked when they are saved:
+
+* `https` on the standard port, with no credentials or fragment. Only a webhook URL may have a query.
+* Not an internal name: `localhost`, a name without a dot, or a name ending in `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.intranet`, `.corp`, `.svc`, or `.cluster.local`.
+* Not a private, loopback, link-local, shared, benchmarking, documentation, multicast, or reserved address, IPv4 written inside IPv6 included.
+
+`registry.allowHosts` names exceptions, such as `["scim.internal.example"]`, and a listed host may use another port.
+
+Every request a stored target makes is checked again as it is made, by the same rules, so a row allowed once, or written outside the API, cannot reach inside your network. Where the runtime can look names up, the host name is then resolved, and the request is refused if any address is private or the name does not resolve. Redirects are never followed. See [Security](/docs/plugins/scim-provisioning/security#stored-target-urls) for what these checks do not cover.
+
+## Retire a stored target
+
+Organizations decommission their own targets through `POST /scim-provisioning/targets/decommission`, with the same `preview`, `confirm`, `cancel`, `forget`, and `phase: "purge"` as [for targets in code](/docs/plugins/scim-provisioning/operations#retire-a-target), and without a mark: starting it is enough. It needs the plugin's `decommission` option.
+
+* Only holders of `registry.decommissionRoles` (`["owner"]` by default, counting only roles also in `organizationRoles`) and host administrators may start, cancel, purge, or forget, signed in within `registry.decommissionFreshAge`, 15 minutes by default. A preview needs no fresh session.
+* The target must be enabled, with credentials that can be read.
+* While a decommission runs, or once it is complete, the target cannot be pointed at another application, and only those who may decommission it may pause or delete it.
+
+Its progress is in `targets/status`, as `decommission`.

@@ -1,0 +1,136 @@
+---
+icon: pluginsSCIMProvisioningWithSAML
+sidebarTitle: "With the SAML IdP"
+title: Use with the SAML IdP plugin
+description: Make the account that provisioning creates at an application the account that SAML sign-in lands in.
+---
+
+When your app is also the identity provider for an application, the two plugins split the work:
+
+* This plugin creates the user's account at the application ahead of time, keeps it up to date, and deactivates it.
+* The [SAML IdP plugin](/docs/plugins/saml-idp) signs the user in to it. Its assertion carries a NameID, the identifier the application finds the account by.
+
+Sign-in lands in the provisioned account only when the NameID equals the value provisioning wrote to the attribute the application matches it against. Neither package depends on the other, so you keep the two in step in your configuration.
+
+Which attribute an application matches the NameID against is the application's choice. The product notes on this page, for AWS IAM Identity Center, Google Workspace, and Microsoft Entra ID, were worked out against those services before this code was packaged here, and have not been run again against these packages. Try each with a test user first.
+
+## The defaults: email on both sides
+
+By default, both plugins use the user's email:
+
+| Plugin            | Default                                                                   |
+| ----------------- | ------------------------------------------------------------------------- |
+| SAML IdP          | `nameIdFormat: "emailAddress"`: the NameID is the user's email.           |
+| SCIM provisioning | `defaultScimUser`: `userName` and the primary email are the user's email. |
+
+So an application that matches the NameID against the SCIM `userName` finds the account with no further setup. AWS IAM Identity Center asks for exactly that. Google Workspace matches the NameID against the user's primary email, which a [Google Workspace target](/docs/plugins/scim-provisioning/targets#google-workspace) sets from `userName`.
+
+Both plugins also refuse unverified emails by default: the SAML IdP plugin does not assert them, and this plugin does not provision them, and deprovisions an account it made once the email is no longer verified.
+
+When a user's email changes, the SAML IdP plugin sends the new email from then on, and this plugin sends the new `userName` at the user's next delivery. Until that delivery reaches the application, a sign-in may not find the account.
+
+## Persistent NameIDs
+
+With `nameIdFormat: "persistent"`, the SAML IdP plugin sends an opaque, stable value per user and service provider: an HMAC of the user ID and the service provider's entity ID, keyed with the [identifier secret](/docs/plugins/saml-idp/users-and-access#the-identifier-secret). To write the same value at the application, compute it in the target's `mapUser`. `@entro-auth/saml-idp` exports the two functions it uses:
+
+* `persistentNameId(secret, spEntityId, tenantId, userId)` returns the NameID.
+* `identifierSecret(ctx, configured)` returns the identifier secret: `configured` when it is set, otherwise the oldest of Entro Auth's secrets. `ctx` is anything with the auth context as `context`.
+
+`mapUser` receives `{ context }`, Entro Auth's auth context, as its second argument, and may be async. Pass that straight to `identifierSecret`:
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { identifierSecret, persistentNameId, samlIdp } from "@entro-auth/saml-idp";
+import { defaultScimUser, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+const appEntityId = "https://app.example.net/saml/metadata";
+const samlIdentifierSecret = process.env.SAML_IDP_IDENTIFIER_SECRET;
+
+export const auth = entroAuth({
+  plugins: [
+    samlIdp({
+      // entityId, loginPage, and signing as you have them
+      identifierSecret: samlIdentifierSecret,
+      serviceProviders: [
+        {
+          id: "app",
+          entityId: appEntityId,
+          acsUrls: ["https://app.example.net/saml/acs"],
+          nameIdFormat: "persistent",
+        },
+      ],
+    }),
+    scimProvisioning({
+      targets: [
+        {
+          id: "app",
+          url: "https://app.example.net/scim/v2",
+          token: process.env.APP_SCIM_TOKEN,
+          mapUser: (user, ctx) => ({
+            ...defaultScimUser(user),
+            userName: persistentNameId(
+              identifierSecret(ctx, samlIdentifierSecret),
+              appEntityId,
+              undefined,
+              user.id,
+            ),
+          }),
+        },
+      ],
+    }),
+  ],
+});
+```
+
+Each argument must mirror the SAML configuration exactly, or the two values differ:
+
+* **The secret.** Pass the same value you give `samlIdp({ identifierSecret })`, or `undefined` on both sides to use the oldest of Entro Auth's secrets.
+* **`spEntityId`.** The service provider's `entityId`, character for character.
+* **`tenantId`.** `undefined` for a service provider of your root identity provider. For a [tenant](/docs/plugins/saml-idp/multi-tenant)'s service provider, the tenant's organization ID.
+* **`userId`.** The Entro Auth user ID.
+
+The example puts the value in `userName`, for an application that matches the NameID against it. With a `userName` that is not the user's email, the plugin never takes over an existing account at that target. See [Existing accounts](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts).
+
+Leave `externalId` as the user ID unless the application matches the NameID against `externalId`. The plugin recognizes its own accounts at the application by `externalId`, a webhook receiver knows the user by it, and Entra ID stores it as `onPremisesImmutableId`.
+
+Set `identifierSecret` and keep it. Without it, removing the oldest of Entro Auth's secrets changes every persistent NameID, and so every value `mapUser` computes: each user's account is renamed at their next delivery, and sign-ins with the new NameID find nothing until then.
+
+## Microsoft Entra ID
+
+Microsoft Entra ID matches a federated sign-in's NameID against the user's `onPremisesImmutableId`. Both plugins already agree on it by default:
+
+* An [Entra ID target](/docs/plugins/scim-provisioning/targets#microsoft-entra-id) writes its `externalId`, by default the Entro Auth user ID, as `onPremisesImmutableId` when it creates the account.
+* The SAML IdP's [Microsoft 365 guide](/docs/plugins/saml-idp/service-provider-guides#microsoft-365) registers Microsoft with `nameIdFormat: "persistent"` and `nameId: { field: "id" }`, so the NameID is the same user ID.
+
+```ts title="auth.ts"
+plugins: [
+  samlIdp({
+    // ...
+    serviceProviders: [
+      {
+        id: "microsoft-365",
+        entityId: "urn:federation:MicrosoftOnline",
+        acsUrls: ["https://login.microsoftonline.com/login.srf"],
+        nameIdFormat: "persistent",
+        nameId: { field: "id" },
+        attributes: { IDPEmail: "email" },
+      },
+    ],
+  }),
+  scimProvisioning({
+    targets: [
+      {
+        id: "entra",
+        type: "entra-id",
+        entra: { tenantId, clientId, clientSecret },
+      },
+    ],
+  }),
+],
+```
+
+So keep the target's default `externalId`. The plugin sets `onPremisesImmutableId` when it creates an account, and on an update only while the account has none. It never changes a value that is set, so a later `mapUser` change to `externalId` does not reach accounts that already exist.
+
+`IDPEmail` must be the user's sign-in name at Microsoft, their `userPrincipalName`, which the target sets from `userName`: the email, by default.
+
+Microsoft does not create accounts from SAML sign-ins, and changing `onPremisesImmutableId` on a federated domain is restricted, which is why the account must exist with the right value before the first sign-in. Run a [reconcile](/docs/plugins/scim-provisioning/operations#reconcile) after adding the target, before you federate the domain or send users to sign in.

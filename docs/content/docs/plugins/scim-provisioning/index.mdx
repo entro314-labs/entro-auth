@@ -1,0 +1,197 @@
+---
+icon: pluginsSCIMProvisioning
+sidebarTitle: "SCIM provisioning"
+title: SCIM provisioning
+description: Create, update, and deactivate your users' accounts in other applications over SCIM 2.0, Google Workspace, Microsoft Entra ID, or signed webhooks.
+---
+
+The SCIM provisioning plugin keeps your users' accounts in step at the applications they use. When a user is created, changes, is banned, leaves an organization, or is deleted in Entro Auth, the plugin creates, updates, or deactivates their account at each application, before their first sign-in there and without anyone copying users by hand.
+
+This is outbound provisioning: your Entro Auth server is the source of the accounts, and each application receives them. The plugin calls each application, called a **target**, in one of four ways:
+
+* **SCIM 2.0**, the System for Cross-domain Identity Management ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), an open standard for provisioning accounts.
+* **Google Workspace**, through Google's Directory API.
+* **Microsoft Entra ID**, through Microsoft Graph.
+* **Signed webhooks**, JSON events posted to a URL of your own, for anything that does not speak SCIM.
+
+Optionally, organizations, teams, and roles from the [organization plugin](/docs/plugins/organization) become groups at the application.
+
+## When to use it
+
+This plugin and the [SCIM plugin](/docs/plugins/scim) are the two directions of SCIM:
+
+| You want                                                                                 | Use                                      |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------- |
+| A company's directory creates, updates, and removes users in **your app**                | [`@entro-auth/scim`](/docs/plugins/scim) |
+| **Your app** creates, updates, and deactivates its users' accounts in other applications | `@entro-auth/scim-provisioning`          |
+
+Provisioning creates the account. Signing in to it is a separate step. When your app is also the identity provider those applications accept sign-ins from, use it with the [SAML IdP plugin](/docs/plugins/saml-idp), and see [Use with the SAML IdP plugin](/docs/plugins/scim-provisioning/with-saml) so that the account provisioning creates is the one sign-in lands in.
+
+## Features
+
+* [SCIM 2.0, Google Workspace, Microsoft Entra ID, and webhook targets](/docs/plugins/scim-provisioning/targets), with bearer tokens, Basic, an API key header, or OAuth 2.0 client credentials
+* [Profiles](/docs/plugins/scim-provisioning/targets#profiles) for AWS IAM Identity Center, Slack, Atlassian, GitHub Enterprise Managed Users, and Cloudflare Access
+* [Who is provisioned and what is sent](/docs/plugins/scim-provisioning/users-and-groups), including Enterprise User attributes, roles, and entitlements
+* [Deprovisioning](/docs/plugins/scim-provisioning/users-and-groups#deprovisioning) on a ban, a delete, a removal from an organization, or an unverified email
+* [Organizations, teams, and roles as groups](/docs/plugins/scim-provisioning/users-and-groups#groups)
+* [A queue in your database](/docs/plugins/scim-provisioning/operations), with retries, rate limits, status, drift reports, an audit history, and decommissioning of a target
+* [Targets that each organization connects itself](/docs/plugins/scim-provisioning/organizations), with encrypted credentials
+
+## Requirements
+
+* **A scheduled call to `scimProvisioningRun`.** Changes are delivered right away, but only the scheduled run retries what failed and delivers what was cut short. See [How deliveries run](#how-deliveries-run).
+* **A background task handler on serverless platforms.** Deliveries run after the response through Entro Auth's [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks). Where the platform stops work after the response, set it to the platform's `waitUntil`. Otherwise those deliveries wait for the scheduled run.
+* **The [organization plugin](/docs/plugins/organization)** for `organizationId`, groups, and the registry. Team groups need its teams turned on.
+* **Node.js 24.7 or later**, as the package's `engines` field states. The plugin uses `fetch` and Web Crypto. Its tests in this repository run on Node.js only.
+
+## Installation
+
+<Steps>
+  <Step>
+    ### Install the plugin
+
+    ```package-install
+    @entro-auth/scim-provisioning
+    ```
+  </Step>
+
+  <Step>
+    ### Add the plugin to the server
+
+    Add one target per application. This one is an application that accepts SCIM with a bearer token:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { scimProvisioning } from "@entro-auth/scim-provisioning"; // [!code highlight]
+
+    const url = process.env.APP_SCIM_URL;
+    const token = process.env.APP_SCIM_TOKEN;
+
+    if (!url || !token) {
+      throw new Error("APP_SCIM_URL and APP_SCIM_TOKEN are required");
+    }
+
+    export const auth = entroAuth({
+      plugins: [
+        scimProvisioning({ // [!code highlight]
+          targets: [ // [!code highlight]
+            { id: "crm", url, token }, // [!code highlight]
+          ], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * `id` names the target in the queue, the logs, and the status. Keep it stable.
+    * `url` is the application's SCIM base URL, without `/Users`. It must be `https`, or `http` only for `localhost`.
+    * `token` is the bearer token the application gave you. For other kinds of credentials, see [SCIM 2.0 targets](/docs/plugins/scim-provisioning/targets#scim-20-targets).
+
+    By default, every user with a verified email who is not banned is provisioned, as `userName` and email set to their email. See [Users and groups](/docs/plugins/scim-provisioning/users-and-groups).
+  </Step>
+
+  <Step>
+    ### Migrate the database
+
+    The plugin keeps its queue and its record of the accounts it made in your database. Run the migration or generate the schema, and run it again when you turn on `registry`, `decommission`, or `audit`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    See the [Schema](/docs/plugins/scim-provisioning/reference#schema) section for the tables.
+  </Step>
+
+  <Step>
+    ### Schedule the run
+
+    Call `scimProvisioningRun` from a scheduled job, every minute for example:
+
+    ```ts title="provisioning-cron.ts"
+    import { auth } from "./auth";
+
+    /** Call this from your scheduler. */
+    export async function runProvisioning() {
+      const { done, retry, failed, busy } = await auth.api.scimProvisioningRun({
+        body: {},
+      });
+      console.log({ done, retry, failed, busy });
+    }
+    ```
+
+    `scimProvisioningRun` is a server-only endpoint: it has no URL. If your scheduler can only call a URL, write a route of your own that calls it, and protect that route.
+  </Step>
+
+  <Step>
+    ### Queue everyone once
+
+    A new target only hears about users when they change. To send everyone who exists now, run a reconcile once, a page at a time:
+
+    ```ts title="reconcile.ts"
+    let next: string | null = null;
+    do {
+      ({ next } = await auth.api.scimProvisioningReconcile({
+        body: { limit: 200, after: next ?? undefined },
+      }));
+    } while (next);
+    ```
+
+    The scheduled run then delivers what the reconcile queued. Run a reconcile again after you change a target's options.
+  </Step>
+</Steps>
+
+## How deliveries run
+
+The plugin keeps a queue in your database: one job per target and user, or per target and group. A job says only "make the application match this user". It carries no user data, so several quick changes to one user become one request with their latest state.
+
+1. **A change is queued.** Entro Auth's database hooks queue a user when they are created, updated, or deleted, including a ban through the admin plugin. The organization plugin's endpoints that add, remove, or change members, teams, and organizations queue the users and groups they change, and so does a server-side `addMember` call.
+2. **It is delivered in the background.** Right after it is queued, the plugin delivers the job through Entro Auth's background task handler. The request that made the change does not wait for it.
+3. **The scheduled run delivers what is left.** Each call to `scimProvisioningRun` delivers up to 50 due jobs, 4 at a time by default: retries whose backoff has passed, jobs whose background delivery was cut short, and jobs that wait for a timed ban to end. See [The scheduled run](/docs/plugins/scim-provisioning/operations#the-scheduled-run).
+
+Provisioning never fails the user's own change. If a job cannot be queued, the error is logged, and the next reconcile catches up.
+
+Changes the plugin cannot see are not queued. That includes memberships written by an SSO sync, by the inbound [SCIM plugin](/docs/plugins/scim), or by your own database writes, and data your `include` or `entitlements` functions read from elsewhere. Queue those yourself:
+
+```ts title="membership-sync.ts"
+// A user added to or removed from an organization outside the organization plugin's endpoints.
+await auth.api.scimProvisioningQueue({ body: { userId, organizationId } });
+```
+
+Pass `organizationId` too for a removal: the user is no longer in that organization's groups, so queueing only the user does not update them.
+
+## Next steps
+
+<Cards>
+  <Card href="/docs/plugins/scim-provisioning/targets" title="Targets">
+    Set up SCIM 2.0, Google Workspace, Microsoft Entra ID, and webhook targets.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/users-and-groups" title="Users and groups">
+    Choose who is provisioned, what is sent, and which groups exist.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/with-saml" title="Use with the SAML IdP plugin">
+    Make sign-in land in the account provisioning created.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/operations" title="Operations">
+    Watch the queue, handle failures, and retire a target.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/organizations" title="Organizations' targets">
+    Let each organization connect its own applications.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/reference" title="Reference">
+    Review options, endpoints, webhook events, and schema.
+  </Card>
+</Cards>

@@ -1,0 +1,239 @@
+---
+icon: pluginsSCIMProvisioningTargets
+sidebarTitle: "Targets"
+title: Targets
+description: Set up SCIM 2.0 applications, Google Workspace, Microsoft Entra ID, and signed webhooks as provisioning targets.
+---
+
+A target is one application the plugin provisions. Its `type` says how the plugin talks to it:
+
+| `type`               | Application                                 | Users | Groups                |
+| -------------------- | ------------------------------------------- | ----- | --------------------- |
+| `"scim"` (default)   | Any application that accepts SCIM 2.0       | Yes   | Yes                   |
+| `"google-workspace"` | Google Workspace, through the Directory API | Yes   | Yes, as Google Groups |
+| `"entra-id"`         | Microsoft Entra ID, through Microsoft Graph | Yes   | No                    |
+| `"webhook"`          | Your own code, through signed JSON events   | Yes   | Yes                   |
+
+Every option is in the [reference](/docs/plugins/scim-provisioning/reference#target-options). The plugin checks targets in code when it starts. Organizations' stored targets are checked when they are saved: see [Organizations' targets](/docs/plugins/scim-provisioning/organizations).
+
+The notes on specific products on this page (AWS IAM Identity Center, Slack, Atlassian, GitHub, Cloudflare Access, Google, and Microsoft: their settings, limits, and console paths) were worked out against those services before this code was packaged as `@entro-auth/scim-provisioning`. They have not been run again against this package, so try each target with a test user first. The menu paths are the products' own and can change.
+
+## SCIM 2.0 targets
+
+A SCIM target needs the application's SCIM base URL and its credentials:
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets: [
+    {
+      id: "crm",
+      url: "https://crm.example.net/scim/v2",
+      token: process.env.CRM_SCIM_TOKEN,
+    },
+  ],
+})
+```
+
+`url` is the base URL, without `/Users`. It must be `https`, or `http` for `localhost`, `127.0.0.1`, and `[::1]`, with no credentials, query, or fragment. The plugin never follows a redirect: a redirect would send the token wherever it points.
+
+### Credentials
+
+Give `token` for a bearer token, or `auth` for anything else:
+
+```ts title="auth.ts"
+// HTTP Basic
+{ id: "app", url, auth: { type: "basic", username, password } }
+
+// An API key in a header of the application's own
+{ id: "app", url, auth: { type: "header", name: "X-Api-Key", value: apiKey } }
+
+// OAuth 2.0 client credentials
+{
+  id: "app",
+  url,
+  auth: {
+    type: "oauth2",
+    tokenUrl: "https://login.example.net/oauth/token",
+    clientId,
+    clientSecret,
+    scope: "scim",
+  },
+}
+```
+
+With `oauth2`, the plugin fetches an access token, keeps it in memory for the process, and fetches a new one shortly before it expires, or once when the application refuses it with a 401. `clientAuth: "basic"` sends the client ID and secret as HTTP Basic instead of form fields, and `params` adds form fields to the token request.
+
+### Update with PUT or PATCH
+
+By default, a change is sent as a `PUT`, which replaces the whole user at the application, including attributes someone set there by hand. With `update: "patch"`, the plugin sends a `PATCH` that replaces only the attributes it sends, and removes by path the ones it manages that have no value. Check which the application accepts before you choose.
+
+### How the application differs
+
+Some applications depart from the SCIM standard. `compat` tells the plugin how:
+
+* `groupUpdate: "patch"` updates groups by a diff of members, for applications without `PUT` on groups.
+* `groupMembers: "users-filter"` reads a group's members with `Users?filter=groups.value eq`, for applications whose groups do not list them.
+* `maxGroupMembersPerRequest` sends member changes in batches.
+* `groupRename: "recreate"` replaces a renamed group: the plugin creates a group with the new name and the members, then deletes the old one.
+
+### Profiles
+
+A profile sets a target up for one product. Pass the target through it. Options you set on the target win over the profile's.
+
+```ts title="auth.ts"
+import { awsIamIdentityCenter, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+scimProvisioning({
+  targets: [
+    awsIamIdentityCenter({ id: "aws", url: awsScimUrl, token: awsScimToken, groups: true }),
+  ],
+})
+```
+
+| Profile                | Product                         | What it sets, and what to know                                                                                                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `awsIamIdentityCenter` | AWS IAM Identity Center         | Groups have no `PUT` and do not list their members, so they are updated by a diff read through the users filter, at most 100 members a request. Users need a given name, a family name, a display name, and one primary email, which the default mapping sends. Its tokens last a year. Your identity provider's NameID must equal the SCIM `userName`. |
+| `slack`                | Slack                           | `userName` is the email's local part, lowercased, with characters other than letters, digits, `.`, `_`, and `-` replaced by `_`, at most 21 characters (`slackUserName`). Two users with the same local part collide: give one a `userName` of its own in `mapUser`. Deleting a Slack user only deactivates them.                                       |
+| `atlassian`            | Atlassian                       | Groups cannot be renamed, so a renamed group is created anew and the old one deleted. Members change by `PATCH`. Deleting a managed user only deactivates them.                                                                                                                                                                                         |
+| `githubEnterprise`     | GitHub Enterprise Managed Users | GitHub's `DELETE` suspends the account for good, so the profile only deactivates and throws for `deprovision: "delete"`. It sets `maxRequestsPerMinute: 30`, under GitHub's 1,000 users an hour. The token is a classic personal access token of the setup user with `scim:enterprise`, and only one system may provision the enterprise.               |
+| `cloudflareAccess`     | Cloudflare Access               | Nothing differs from the standard. Turn on user deprovisioning in the identity provider's SCIM settings at Cloudflare, or deactivated users keep their seats.                                                                                                                                                                                           |
+
+For another application that departs from the standard in the same ways, set `compat` by hand.
+
+### Another Entro Auth app
+
+An Entro Auth app with the [SCIM plugin](/docs/plugins/scim) accepts SCIM at its base URL followed by `/scim/v2`. Point a target at it with a token from one of its connections. That app answers `501` to every SCIM request while its database has no transactions. The plugin retries those, as it retries any `5xx`, with that reason in the job's error, so queued changes go through once the app's host fixes it.
+
+## Google Workspace
+
+Google Workspace does not accept SCIM, so it is a target type of its own. The plugin calls Google's Directory API as a service account with domain-wide delegation, acting as a Workspace administrator:
+
+```ts title="auth.ts"
+{
+  id: "google",
+  type: "google-workspace",
+  google: {
+    clientEmail, // client_email in the JSON key
+    privateKey, // private_key in the JSON key, PEM
+    adminEmail: "provisioning-admin@example.com",
+    orgUnitPath: "/Provisioned", // optional: where new users go
+  },
+  groups: true, // optional: organizations as Google Groups
+}
+```
+
+**Set it up:**
+
+1. In Google Cloud, enable the Admin SDK API in a project, create a service account, and add a JSON key to it.
+2. In the Workspace Admin console, as a super admin, open **Security → Access and data control → API controls → Domain-wide delegation**, and add the service account's client ID with the scope `https://www.googleapis.com/auth/admin.directory.user`. For a target with groups, also add `https://www.googleapis.com/auth/admin.directory.group`. Such a target asks for both scopes, so delegation must allow both.
+3. Choose an administrator with permission to manage users for `adminEmail`.
+4. Optionally, create an organizational unit for the users the plugin creates and set `orgUnitPath`.
+
+**How it maps:**
+
+* `userName` becomes the user's `primaryEmail`, which must be on one of the Workspace's domains. The names map to `name`.
+* The plugin's `externalId` is kept in `externalIds` as a custom entry of type `entro-auth`. Other external IDs an administrator set stay.
+* Google requires a password at creation, so the plugin sets a random one. Users sign in through your identity provider.
+* `orgUnitPath` applies only when a user is created. Users an administrator moved stay where they are.
+* Leaving suspends the user, or deletes them with `deprovision: "delete"`. When a user comes back, the plugin lifts only a suspension it made itself. A suspension by an administrator, or by Google itself, is left alone.
+* Google's rate limit answers, a `403` with `rateLimitExceeded` or `userRateLimitExceeded`, are handled like a `429`.
+
+**Groups.** With `groups`, `teamGroups`, or `roleGroups`, each group is a Google Group whose address comes from its `externalId`, so a rename does not move it. The default address is `ea-` followed by the `externalId` in lower case, with each run of other characters than letters and digits made one `-`, at `google.groupDomain` or the administrator's domain. Past 60 characters, or when another of the plugin's groups already has that address, a hash of the `externalId` is used instead. Set `google.groupEmail` to choose the addresses yourself, and keep them stable and distinct. The plugin marks its groups in their description. A group at the same address without that mark is never taken over. Members are added and removed one request at a time, and members that are not users, such as nested groups, are left alone.
+
+## Microsoft Entra ID
+
+Entra ID is a target type of its own, through Microsoft Graph. It provisions users only: groups are not supported yet.
+
+```ts title="auth.ts"
+{
+  id: "entra",
+  type: "entra-id",
+  entra: {
+    tenantId: "00000000-0000-0000-0000-000000000000",
+    clientId, // the app registration's application (client) ID
+    clientSecret,
+  },
+}
+```
+
+**Set it up:**
+
+1. In the Entra admin center, register a single-tenant application without a redirect URI.
+2. Give it the Microsoft Graph application permission `User.ReadWrite.All`, and grant admin consent.
+3. Create a client secret and note when it expires. Set `credentialsExpireAt` to that date, so the plugin warns you before it does.
+4. Users' emails must be on domains verified in the tenant. To sign them in through your identity provider, federate the domain to it.
+
+**How it maps:**
+
+* `userName` becomes the `userPrincipalName`, and its local part the `mailNickname`. The names map to `displayName`, `givenName`, and `surname`.
+* The plugin's `externalId`, by default the Entro Auth user ID, becomes the user's `onPremisesImmutableId`. Entra matches a federated sign-in's NameID against it. It is set when the account is created, or taken over with `adopt` while it has none, and not changed after that. An account that already carries that value and that the plugin did not create is taken over only with `adopt: true`. See [Use with the SAML IdP plugin](/docs/plugins/scim-provisioning/with-saml#microsoft-entra-id).
+* A user is created without a password. If Graph requires one, as on a domain that is not federated, the plugin sets a random one.
+* Leaving disables the account and revokes its sign-in sessions. With `deprovision: "delete"`, the user goes to Entra's recycle bin, and the plugin keeps its record of that account, so a user who comes back while it is there gets it restored. An account in the recycle bin that the plugin has no record of is not restored. A minute after it disables or deletes a user, the plugin checks that Graph shows the change, and sends it again if not.
+* An account is enabled again only if the plugin disabled it.
+
+For a national cloud, set `url` to its Graph endpoint and `entra.tokenUrl` to its token endpoint. The token's scope follows `url`. Behind a proxy, set `url` to the proxy and `entra.scope` to `https://graph.microsoft.com/.default`.
+
+## Signed webhooks
+
+A webhook target posts every change to a URL as a JSON event, signed with HMAC-SHA256. Use it for your own applications, or for anything else that can receive an HTTPS request:
+
+```ts title="auth.ts"
+{
+  id: "billing",
+  type: "webhook",
+  url: "https://billing.example.com/hooks/provisioning",
+  secret, // shared with the receiver, at least 32 characters
+}
+```
+
+The URL may carry a query. Events are `user.upsert`, `user.deactivate`, `user.delete`, `group.upsert`, and `group.delete`; see [Webhook events](/docs/plugins/scim-provisioning/reference#webhook-events). Each event holds the full current state, so applying one twice is harmless. A user's `externalId` is their ID at the receiver: keep it stable, because a `mapUser` that changes it makes the receiver see new users, and the old ones are never deactivated.
+
+### The signature
+
+The `x-scim-provisioning-signature` header is `t=<unix seconds>,v1=<hex>`. `v1` is the HMAC-SHA256, keyed with the target's `secret`, of the timestamp, a period, and the raw body.
+
+Check it on the receiving side with `verifyWebhookSignature`, on the raw body exactly as received:
+
+```ts title="receiver.ts"
+import {
+  isWebhookSignatureError,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+} from "@entro-auth/scim-provisioning";
+
+export async function POST(request: Request) {
+  const secret = process.env.PROVISIONING_WEBHOOK_SECRET;
+  if (!secret) throw new Error("PROVISIONING_WEBHOOK_SECRET is required");
+
+  const body = await request.text();
+  try {
+    const event = await verifyWebhookSignature({
+      body,
+      signature: request.headers.get(WEBHOOK_SIGNATURE_HEADER),
+      secret,
+    });
+    // Apply event.user or event.group, by event.type.
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    if (isWebhookSignatureError(error)) {
+      return new Response(error.reason, { status: 401 });
+    }
+    throw error;
+  }
+}
+```
+
+It throws a `WebhookSignatureError` whose `reason` is `"malformed"`, `"expired"`, or `"mismatch"`. A signature older or newer than 5 minutes is refused (`toleranceSeconds` changes that), so a captured request cannot be replayed later. Answer 401: the plugin retries it and its error says to check the target's secret.
+
+Within those 5 minutes a captured request could still be replayed, and every retry of one change carries the same event `id`. So apply events idempotently: remember the `id`s you applied for a while, and drop an event whose `occurredAt` is older than the last one you applied for that user or group. `occurredAt` is when that attempt was sent.
+
+To rotate the secret, let the receiver accept both, `secret: [newSecret, oldSecret]`, switch the target to the new secret, then drop the old one from the receiver.
+
+### What the receiver answers
+
+* A `2xx` is success.
+* `408`, `429`, `5xx`, `401`, `403`, timeouts, and network errors are retried.
+* A `404` or a redirect is taken as a wrong URL and retried, never as "already gone".
+* Any other `4xx` fails the job until the subject changes again or a reconcile runs.
+
+A webhook receiver cannot be listed, so drift reports and the registry's check route are not available for it.

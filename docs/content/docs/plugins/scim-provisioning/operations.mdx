@@ -1,0 +1,251 @@
+---
+icon: pluginsSCIMProvisioningOperations
+sidebarTitle: "Operations"
+title: Operations
+description: Run the provisioning queue, handle retries and rate limits, watch status and drift, alert on failures, keep an audit history, and retire a target.
+---
+
+The plugin's queue lives in your database, in the `scimProvisioningJob` table. This page covers how it runs and how to watch it. All endpoints here are server-only: call them through `auth.api` from your own server code.
+
+## The scheduled run
+
+`scimProvisioningRun` delivers the jobs that are due. Call it on a schedule, every minute for example:
+
+```ts title="provisioning-cron.ts"
+const { done, retry, failed, busy } = await auth.api.scimProvisioningRun({
+  body: { limit: 50 },
+});
+```
+
+Each run:
+
+1. Takes up to `limit` due jobs, 50 by default and at most 500. The batch is shared evenly between the targets that have jobs due, so one slow application or one large backlog does not hold up the others.
+2. Delivers them, `concurrency` at a time, 4 by default.
+3. Afterwards, removes audit events older than `audit.keepDays` and checks when targets' credentials expire. Each of these runs at most once an hour per server process.
+
+The answer counts the jobs that were delivered (`done`), will be retried (`retry`), gave up (`failed`), or were being delivered by someone else (`busy`).
+
+A delivery claims its job for a limited time before it starts, so two servers never deliver the same job at once. Several servers, or several scheduled runs, can share one queue. A delivery that was cut short, for example when a serverless platform stopped the background work, is picked up by a later run once its claim runs out.
+
+## Retries
+
+A failed delivery counts as an attempt, except a rate limit. The next attempt waits `retry.baseDelayMs`, 30 seconds by default, doubled for each attempt and capped at 6 hours, or longer if the application's `Retry-After` asks for it, up to a day.
+
+What happens next depends on the error:
+
+| Error                                                                                   | Handling                                                                                                         |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `408`, `429`, `5xx`, a timeout, or a network error                                      | Retried.                                                                                                         |
+| `401` or `403`                                                                          | Retried, with a hint in the error to check the target's credentials. They are the host's to fix, not the user's. |
+| A redirect, or a `404` for the whole `/Users` or `/Groups` collection                   | Retried, with "check the target's url" in the error.                                                             |
+| A successful answer larger than the plugin reads                                        | Retried. See [Response size](/docs/plugins/scim-provisioning/security#response-size).                            |
+| Any other `4xx`, such as a refused attribute or an account that cannot be taken over    | Fails the job at once.                                                                                           |
+| An error in your own code or database: `mapUser`, `include`, `entitlements`, or a query | Retried, and fails the job at `retry.maxAttempts`.                                                               |
+
+An error from the application that is retried keeps being retried past `retry.maxAttempts`, every 6 hours. Such a job counts as **stuck** in the status. It recovers on its own once the application, or its credentials, are fixed.
+
+A job that **failed** waits until its user or group changes again, or a reconcile runs: either one queues it again with its attempts reset. After you fix a target's credentials or an outage ends, run a [reconcile](#reconcile) to deliver what is waiting now rather than at its next retry.
+
+A `404` for one account is not taken as "already gone" on its own word. The plugin asks the application's list whether the account still exists, perhaps under another ID, because a wrong URL answers `404` for everything.
+
+Before it creates an account or a group, the plugin records it as pending. If the application's reply is lost, the next delivery looks for the account first, so it is linked rather than created twice, and a later deprovisioning still finds it.
+
+## Rate limits
+
+When an application answers `429`, or Google Workspace answers its rate-limit `403`, the job waits for the application's `Retry-After`, or a minute if it gives none, and at least 10 seconds. The target's other queued jobs wait until then too, instead of each finding out with a request of its own. A rate limit never counts as an attempt, so a large first sync never leaves jobs stuck or calls `onFailure`.
+
+The status counts the jobs a rate limit holds as `rateLimited`. A rate-limited job that was queued more than a day ago is logged as an error, because the application may never let it through.
+
+For an application that publishes its limit, set `maxRequestsPerMinute` on the target. Requests then wait their turn. A request that would wait more than 30 seconds is put back in the queue as if the application had answered `429`, and a scheduled run takes only about a minute's worth of that target's jobs. The limit is counted per server process: with several processes delivering at once, divide it between them.
+
+## Reconcile
+
+A reconcile queues everything again:
+
+* every user, at the targets that concern them;
+* every user who still has an account at a target but no longer exists here, so that a lost deprovisioning is repaired;
+* every group of every target with groups, including groups whose organization, team, or role is gone.
+
+It works a page at a time. Call it until `next` is `null`:
+
+```ts title="reconcile.ts"
+let next: string | null = null;
+do {
+  ({ next } = await auth.api.scimProvisioningReconcile({
+    body: { limit: 200, after: next ?? undefined },
+  }));
+} while (next);
+```
+
+`limit` is 1 to 10000, 500 by default. Pass `targetId` to reconcile one target. The scheduled run delivers what a reconcile queued. On a platform that limits the work of one invocation, call one page per invocation and pass `next` to the next one.
+
+Run a reconcile after you add a target, after you change a target's options, and after an outage or a credentials fix.
+
+## Queue a change
+
+Some changes do not pass through the hooks the plugin watches: memberships written by an SSO sync, by the inbound [SCIM plugin](/docs/plugins/scim), or by your own database writes, and data your `include` or `entitlements` functions read from elsewhere. Queue them:
+
+```ts title="queue.ts"
+// A user's account, and the groups they are in now.
+await auth.api.scimProvisioningQueue({ body: { userId } });
+
+// An organization's groups: its own, its teams', and its roles'.
+await auth.api.scimProvisioningQueue({ body: { organizationId } });
+
+// Someone removed from an organization: pass both.
+await auth.api.scimProvisioningQueue({ body: { userId, organizationId } });
+```
+
+Add `targetId` to queue at one target only. The answer says how many jobs were queued, and the deliveries start in the background.
+
+## Status
+
+```ts title="status.ts"
+// Every target: queued, waiting, stuck, failed, rate limited, accounts, groups.
+const { targets } = await auth.api.scimProvisioningStatus({ body: {} });
+
+// One user's account and job at each target.
+const { user } = await auth.api.scimProvisioningStatus({ body: { userId } });
+
+// The jobs that failed or are stuck, with their last error.
+const { items, next } = await auth.api.scimProvisioningFailures({ body: { limit: 100 } });
+```
+
+`scimProvisioningStatus` returns every target, unless you page with `limit` and `after`. With the registry, it returns 25 targets a page by default. The fields are in the [reference](/docs/plugins/scim-provisioning/reference#status-fields).
+
+### Drift
+
+`scimProvisioningDrift` reads a page of the application's own list of accounts and reports each one that is not as the plugin would have it:
+
+```ts title="drift.ts"
+const { items, scanned, next } = await auth.api.scimProvisioningDrift({
+  body: { targetId: "crm", limit: 100 },
+});
+```
+
+Each item has a `finding`: `unmanaged` (made by hand or by another tool), `unlinked` (carries the `externalId` of a user here, but no record points to it), `mismatch` (deactivated or renamed at the application, or still active though the user was deleted), or `ours-active` (still active at a target being retired). It changes nothing: a reconcile, or queueing the user, sends the plugin's state again. At Google Workspace and Entra ID, every account the plugin did not make is `unmanaged`, since the whole directory is listed. A webhook receiver cannot be listed, so it has no drift report.
+
+## Alerts
+
+`onFailure` is called when a delivery gives up, and once when a delivery reaches `retry.maxAttempts`. Use it to alert on a deprovisioning that is not getting through:
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets,
+  onFailure: async ({ targetId, kind, subjectId, error, status, attempts, failed }) => {
+    await alerts.send(`provisioning ${kind} ${subjectId} at ${targetId}: ${error}`);
+  },
+});
+```
+
+| Field       | Description                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targetId`  | The target.                                                                                                                                    |
+| `kind`      | `"user"`, `"group"` (an organization's group), `"team"`, `"role"`, or `"credentials"`. More values may be added.                               |
+| `subjectId` | The user's, organization's, or team's ID, `<organization id>:<role>`, or for `"credentials"` the target's ID.                                  |
+| `error`     | The error, with the application's own message where it gave one, [sanitized](/docs/plugins/scim-provisioning/security#text-from-applications). |
+| `status`    | The application's HTTP status, or `null`: a timeout, a network error, an error from your own code, or a webhook receiver's `404` or redirect.  |
+| `attempts`  | Attempts so far.                                                                                                                               |
+| `failed`    | `true` if the job gave up, `false` if it is still retried.                                                                                     |
+
+`onFailure` has 5 seconds. An error it throws, or a timeout, is logged and does not affect delivery. It is not called for rate limits.
+
+## Credentials expiry
+
+Tokens and client secrets expire. Tell the plugin when, with `credentialsExpireAt` on the target, as a `Date` or an ISO 8601 date. Without it, a bearer token that is a JWT is read for its own `exp`.
+
+The scheduled run checks every target's expiry, at most once an hour per process:
+
+* **Within 30 days:** a warning in the log, once a day.
+* **Within 7 days, or past:** an error in the log, and `onFailure` with `kind: "credentials"`, once a day per target. `failed` is `true` once the credentials have expired.
+
+"Once a day" holds across all your servers: the plugin notes each alert in the database. `scimProvisioningStatus` shows each target's `credentialsExpireAt`.
+
+## Audit history
+
+With `audit`, the plugin records who connected, changed, removed, or decommissioned which target, and when, in the `scimProvisioningAuditEvent` table. Run your migration after you turn it on.
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets,
+  audit: { keepDays: 400, onEvent: (event) => siem.send(event) },
+});
+
+const { items, next } = await auth.api.scimProvisioningAuditEvents({
+  body: { targetId: "crm", limit: 100 },
+});
+```
+
+Each event has `at`, `targetId`, `organizationId` (`null` for a target in code), `actor`, `action`, and `detail`:
+
+* `action` is `target.created`, `target.updated`, or `target.deleted` for organizations' stored targets, or `decommission.started`, `decommission.cancelled`, `decommission.completed`, `decommission.forgot`, `purge.started`, or `purge.completed`. More values may be added.
+* `actor` is `user:<id>` through the registry's routes, `server` for an `auth.api` call from your code, or `system` for the plugin itself, such as a decommission completing.
+* `detail` holds a few fields, such as which of `settings`, `credentials`, and `enabled` changed. It never holds a secret.
+
+Events are listed newest first, for one target (a removed one's too), one organization, or all. Changes are recorded, not reads. An event is written after the change it records: if that write fails, it is logged, and the change stands. `onEvent` receives each event as it is recorded, with 5 seconds to take it.
+
+## Retire a target
+
+Removing a target from your configuration stops sending to it, and that is all: every account it made stays active at the application, and every group keeps its members. To take everyone off the application first, decommission the target. Every account the plugin made there is deactivated, and every group is emptied but kept. Nothing is deleted, whatever the target's `deprovision` says.
+
+<Steps>
+  <Step>
+    ### Turn on decommissioning
+
+    Set the plugin's `decommission: true`, which adds the `scimProvisioningDecommission` table, and run your migration.
+  </Step>
+
+  <Step>
+    ### Mark the target, and deploy
+
+    Set `decommission: true` on the target. It is then frozen: nothing is sent to it, and changes wait. Nothing is deactivated yet.
+  </Step>
+
+  <Step>
+    ### Start it
+
+    Preview it first. The answer has `accounts`, the number of accounts it will deactivate, `groups`, `shared`, and `decommission`. Then start it with `confirm` set to that number of accounts, so that whoever starts it has read the preview:
+
+    ```ts title="retire.ts"
+    const preview = await auth.api.scimProvisioningDecommission({
+      body: { targetId: "crm", preview: true },
+    });
+    console.log(preview);
+
+    // After reading the preview: confirm the number of accounts it showed.
+    await auth.api.scimProvisioningDecommission({
+      body: { targetId: "crm", confirm: 120 },
+    });
+    ```
+
+    `shared` says how many of those accounts and groups another target at the same application still uses. Those are left as they are, and only this target's record of them is removed. `shared` is `null` when there are too many to count.
+  </Step>
+
+  <Step>
+    ### Wait for it to complete
+
+    The scheduled run carries it on, a page of 50 accounts at a time, at the target's pace. It is complete once none of the plugin's accounts there is active and nothing for the target is queued or failing.
+  </Step>
+
+  <Step>
+    ### Remove the target
+
+    Once it is complete, remove the target from your configuration. A complete decommission is final for that target ID: to use the application again, add it under a new ID.
+  </Step>
+</Steps>
+
+The status shows the decommission on each target as `decommission`, with `phase`, `state`, `accounts` (still active), `groups`, `total`, `groupsTotal`, `startedAt`, `startedBy`, `completedAt`, `cancelledAt`, and, while it runs, `estimatedCompletionAt`. `state` is one of:
+
+* `frozen`: marked, not started.
+* `running`.
+* `blocked`: all that is left has failed or is stuck, or the target now points at another application than the one it was started at. `scimProvisioningFailures` says why.
+* `paused`: a stored target that is disabled, or whose credentials cannot be read.
+* `complete` or `cancelled`.
+
+**Cancel** with `{ targetId, cancel: true }` before it completes. Every account it deactivated whose user is still wanted is switched back on, and the groups get their members back. Cancel first, then remove the mark: while the target is marked, it stays frozen. Removing the mark alone does not cancel a decommission that has started.
+
+**An account it cannot get through**, for example one the application refuses to deactivate, can be dealt with at the application by hand and then forgotten: `{ targetId, forget: [userId] }`, up to 100 at a time. That removes the plugin's record of those accounts and their jobs, so the decommission can complete. Only accounts whose job failed or is stuck are forgotten. The others are returned as `skipped`.
+
+**Purge** with `{ targetId, phase: "purge" }`, only after the decommission is complete, to delete every account it deactivated and remove its groups. Accounts the plugin took over with `adopt` stay, deactivated, and groups it took over stay, emptied. A purge of more than 500 accounts needs `confirm` with their number, which `preview: true` shows. A purge cannot be cancelled, and at most applications it cannot be undone.
+
+`scimProvisioningDecommission` is for targets in code. An organization's stored target is decommissioned through the [registry](/docs/plugins/scim-provisioning/organizations#retire-a-stored-target), without a mark.

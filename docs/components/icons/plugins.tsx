@@ -1,4 +1,5 @@
 import {
+	Activity,
 	AppWindow,
 	BadgeCheck,
 	Book,
@@ -23,8 +24,10 @@ import {
 	Send,
 	ShieldAlert,
 	ShieldCheck,
+	Target,
 	Ticket,
 	UserCircle,
+	UserPlus,
 	UserSquare2,
 	Users2,
 	Workflow,
@@ -284,6 +287,14 @@ export const pluginIcons = {
 	),
 	pluginsSCIMGroupsAndRoles: () => <Users2 className="size-4" />,
 	pluginsSCIMReference: () => <Book className="size-4" />,
+	pluginsSCIMProvisioning: () => <UserPlus className="size-4" />,
+	pluginsSCIMProvisioningTargets: () => <Target className="size-4" />,
+	pluginsSCIMProvisioningUsersAndGroups: () => <Users2 className="size-4" />,
+	pluginsSCIMProvisioningWithSAML: () => <BadgeCheck className="size-4" />,
+	pluginsSCIMProvisioningOperations: () => <Activity className="size-4" />,
+	pluginsSCIMProvisioningOrganizations: () => <Building2 className="size-4" />,
+	pluginsSCIMProvisioningSecurity: () => <ShieldAlert className="size-4" />,
+	pluginsSCIMProvisioningReference: () => <Book className="size-4" />,
 	pluginsBearer: () => <Key className="w-4 h-4" />,
 	pluginsDeviceAuthorization: () => (
 		<svg

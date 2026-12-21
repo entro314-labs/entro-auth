@@ -1,0 +1,90 @@
+---
+icon: pluginsSCIMProvisioningSecurity
+sidebarTitle: "Security"
+title: SCIM provisioning security
+description: What leaves your server and where it goes, how credentials are handled, the checks on URLs and responses, and their known limits.
+---
+
+The plugin sends your users' data to other applications, with credentials that can create and change accounts there. This page lists what it sends, the controls around it, and what those controls do not cover.
+
+## What leaves your server
+
+Each delivery sends one user or one group to one target:
+
+* **A user:** the SCIM user that `mapUser` builds, by default the email as `userName` and email, the name, the Entro Auth user ID as `externalId`, and whether the account is active. With `attributes`, `enterprise`, `roles`, or `entitlements`, also the fields they read. See [What is sent](/docs/plugins/scim-provisioning/users-and-groups#what-is-sent).
+* **A group:** its display name, its `externalId`, and its members' IDs at the application.
+
+Requests go only to the target's configured URLs: the SCIM base URL, the webhook URL, Google's Directory API and token endpoint, or Microsoft Graph and its token endpoint. A redirect is never followed, so credentials and data are not sent on to wherever it points.
+
+With the registry, an organization's administrators choose where their own organization's members are sent. A stored target receives only that organization's members and groups, and reads only the user fields you allow in `registry.enterpriseFields` and `registry.attributeFields`.
+
+## Threats and controls
+
+| Threat                                                                       | Control                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An account sent to someone who typed another person's email                  | Only users with a verified email are provisioned by default (`requireVerifiedEmail`).                                                                                                                                                                                                                                                                                                                                                        |
+| An existing account at the application handed to the wrong user              | Adoption is off by default, for accounts and for groups: an account or group the plugin did not create is left alone, also when it already carries the same `externalId`. With `adopt: true`, only an account linked to no other user, active, and belonging to a user with a verified email is taken over, and it is never deleted afterwards. See [Existing accounts](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts). |
+| A deleted user's email reused by a new sign-up                               | An account that carries another user's `externalId`, or that another user is linked to, is never handed over.                                                                                                                                                                                                                                                                                                                                |
+| A departed user who keeps access                                             | A ban, a delete, a removal from the organization, or an unverified email deprovisions at the next delivery. A `404` for one account is checked against the application's list before it counts as gone.                                                                                                                                                                                                                                      |
+| A group named to match an access rule at the application                     | Groups follow organizations, which any user can create by default. Restrict organization creation, or choose groups with a function. See [Groups](/docs/plugins/scim-provisioning/users-and-groups#groups).                                                                                                                                                                                                                                  |
+| Credentials sent elsewhere by a redirect                                     | Redirects are never followed.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| A stored target pointed inside your network                                  | Stored URLs must be public `https`, and every request is checked again as it is made. See [Stored target URLs](#stored-target-urls).                                                                                                                                                                                                                                                                                                         |
+| Stored credentials read from a backup or a database leak                     | They are encrypted with a key derived from Entro Auth's secret, which the database does not hold.                                                                                                                                                                                                                                                                                                                                            |
+| Stored credentials moved to another target, or a URL changed in the database | The ciphertext is bound to the target, its organization, and its destination. Such a row cannot use them.                                                                                                                                                                                                                                                                                                                                    |
+| An unauthorized change to an organization's targets                          | Each route reads the session from its store without the cookie cache and the user again from the database, refuses banned users and impersonated sessions, and needs a fresh session to change anything. See [Who may manage targets](/docs/plugins/scim-provisioning/organizations#who-may-manage-targets).                                                                                                                                 |
+| A captured webhook replayed later                                            | Signatures carry a timestamp, and receivers refuse those older than 5 minutes.                                                                                                                                                                                                                                                                                                                                                               |
+| A forged log line, or control characters, in text from an application        | Text from applications is sanitized before it is logged or stored. See [Text from applications](#text-from-applications).                                                                                                                                                                                                                                                                                                                    |
+| A target that answers with an endless body                                   | Responses are read up to a size limit. See [Response size](#response-size).                                                                                                                                                                                                                                                                                                                                                                  |
+
+## Credentials
+
+Credentials of targets in code live in your configuration, usually environment variables. Treat them like any other secret: they can create, change, and remove accounts at the application.
+
+Credentials of stored targets are encrypted in the database, never returned by the API, and never written to the audit history. A change of credentials is recorded only as `changed: ["credentials"]`. See [How credentials are stored](/docs/plugins/scim-provisioning/organizations#how-credentials-are-stored).
+
+Secrets and header values with control characters, such as a line break, are refused when the options are checked. When a request cannot be built because of a header, the error does not repeat the header's text, so a token does not end up in a log. OAuth access tokens are kept in memory per process, and a token fetched with an old client secret is not reused after the secret changes.
+
+Set `credentialsExpireAt` so the plugin warns you before credentials expire. See [Credentials expiry](/docs/plugins/scim-provisioning/operations#credentials-expiry).
+
+## URL checks
+
+### Targets in code
+
+A target's URL, an OAuth `tokenUrl`, and Google's and Microsoft's `tokenUrl` must be `https`, or `http` for `localhost`, `127.0.0.1`, and `[::1]`. They may not carry credentials or a fragment, and only a webhook URL may carry a query. These targets are yours, so the plugin does not check whether their hosts are public.
+
+### Stored target URLs
+
+Organizations' stored targets are checked more strictly, because your server makes the requests on their behalf. Their URLs must be public `https` on the standard port, and every request is checked again by the same rules as it is made. Where the runtime can look names up, the host name is resolved before each request, and the request is refused if any address is private or the name does not resolve. See [URL checks](/docs/plugins/scim-provisioning/organizations#url-checks) for the rules.
+
+These checks have limits:
+
+* **DNS rebinding.** A name can resolve to a public address when it is checked and to a private one a moment later, when the request connects. The check cannot rule that out.
+* **Runtimes that cannot resolve names.** On Cloudflare Workers, names are not resolved, and only the URL is checked. On a runtime without `process.getBuiltinModule` and `node:dns`, the plugin logs a warning once and also checks the URL only.
+
+If your server can reach internal services, route stored targets through an egress proxy that refuses private addresses, with `registry.fetch`. Your `fetch` replaces the plugin's check, so it must do the same job.
+
+## Response size
+
+The plugin reads at most 1 MiB of a response, or 16 MiB for a `GET` with a query, such as a page of users or a group's members. An answer larger than that is not read:
+
+* A successful answer is treated as a wrong URL and retried. The plugin cannot use it, and a create may already have happened, so the create's pending record is kept.
+* An error answer keeps its status's handling, without its text.
+
+A group whose member list is larger than 16 MiB cannot be read, so its delivery fails and is retried.
+
+## Text from applications
+
+Error details, redirect locations, and messages from applications, webhook receivers, and token endpoints can contain anything. Before the plugin logs such text, stores it as a job's `lastError`, or passes it to `onFailure`, it removes control characters, line and paragraph separators, and the characters that change text direction, and cuts it to a fixed length.
+
+When the registry's check and drift routes fail to reach an application, they tell organizations' administrators what went wrong in broad terms only, such as "the credentials were refused", never with the application's own words, and `targets/status` lists failures by status only. Otherwise these routes could be used to read the answers of other services.
+
+## Webhook signing
+
+Every webhook event is signed with HMAC-SHA256, keyed with the target's `secret`, over a timestamp and the raw body. `verifyWebhookSignature` checks the signature in constant time and refuses a timestamp more than 5 minutes away. Receivers must check the raw body exactly as received, and should apply events idempotently, since a captured event could be replayed within those 5 minutes. See [The signature](/docs/plugins/scim-provisioning/targets#the-signature).
+
+The secret is at least 32 characters. To rotate it, let the receiver accept the old and the new one while the target switches over.
+
+## Management endpoints
+
+* **Server-only endpoints**, such as `scimProvisioningRun`, `scimProvisioningReconcile`, `scimProvisioningStatus`, `scimProvisioningDrift`, and `scimProvisioningDecommission`, have no URL. Only your server code can call them. If you expose one through a route of your own, for a scheduler or an admin page, protect that route.
+* **Registry routes** are on the HTTP router, and decide who may act as described in [Who may manage targets](/docs/plugins/scim-provisioning/organizations#who-may-manage-targets). Without `registry`, they answer 404.

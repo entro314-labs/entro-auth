@@ -344,6 +344,8 @@ From `@entro-auth/saml-idp`:
 * `samlIdpStatements`, for the admin plugin's access control.
 * `libxml2Validator`, the default schema validator.
 * `getSamlIdpExchange`, `AssertionExchangeError`, and `MAX_ASSERTION_BYTES`.
+* `persistentNameId(secret, spEntityId, tenantId, userId)`, the persistent NameID the IdP sends to a service provider. `secret` is the identifier secret, `tenantId` the service provider's tenant organization ID or `undefined`, and `userId` the Entro Auth user ID.
+* `identifierSecret(ctx, configured)`, the [identifier secret](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): `configured`, the plugin's `identifierSecret` option, when set, otherwise the oldest of Entro Auth's secrets. `ctx` is an endpoint context or `{ context }` with Entro Auth's auth context. With `persistentNameId`, it computes the value outside a sign-in, for example to [provision it](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
 * Types such as `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult`, and the event types.
 
 From `@entro-auth/saml-idp/client`: `samlIdpClient` and `SAML_IDP_ERROR_CODES`.
