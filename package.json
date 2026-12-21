@@ -34,7 +34,7 @@
     "lint:types": "turbo lint:types --filter=./packages/*",
     "postcoverage": "pnpm coverage:collect && pnpm coverage:merge && pnpm coverage:report",
     "release": "release-kit --dist-tag latest",
-    "test": "turbo test --continue --filter=./packages/* --filter=./test",
+    "test": "turbo test --continue --filter=./packages/* --filter=./test --filter=./directory",
     "typecheck": "tsc --build --force",
     "typecheck:consumers": "turbo run typecheck:consumer",
     "typecheck:dist": "tsc --project tsconfig.dist-check.json",
