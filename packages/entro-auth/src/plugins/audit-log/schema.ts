@@ -6,7 +6,8 @@ export const schema = {
 		fields: {
 			// The place in the chain, from 1. Unique: two writers that read the
 			// same last entry cannot both take the next place, so one tries again.
-			sequence: { type: "number", required: true, unique: true },
+			// A big integer: a busy app passes 2^31 entries.
+			sequence: { type: "number", required: true, unique: true, bigint: true },
 			type: { type: "string", required: true, index: true },
 			occurredAt: { type: "date", required: true, index: true },
 			// The signed-in user of the request that caused it.
@@ -23,9 +24,13 @@ export const schema = {
 			userAgent: { type: "string", required: false },
 			// JSON: the event's flat metadata. Never a secret.
 			payload: { type: "string", required: true },
+			// What was hashed, exactly: the values above as one line of ASCII
+			// JSON. Checking hashes this text, then compares the columns with
+			// it, so a column the database rounds or re-encodes still checks.
+			record: { type: "string", required: true },
 			// The hash of the entry before this one; none for the first entry.
 			previousHash: { type: "string", required: false },
-			// SHA-256, hex, of this entry and `previousHash`.
+			// SHA-256, or HMAC-SHA256 with the `secret` option, hex, of `record`.
 			hash: { type: "string", required: true },
 		},
 	},
@@ -39,7 +44,8 @@ export type AuditLogEntryType = AccountEventType | typeof PRUNED_TYPE;
 /** One row as the table holds it. */
 export type AuditLogRow = {
 	id: string;
-	sequence: number;
+	/** A number, or a decimal string where the driver answers big integers so. */
+	sequence: number | string;
 	type: AuditLogEntryType;
 	occurredAt: Date;
 	actorId?: string | null | undefined;
@@ -51,6 +57,7 @@ export type AuditLogRow = {
 	ipAddress?: string | null | undefined;
 	userAgent?: string | null | undefined;
 	payload: string;
+	record: string;
 	previousHash?: string | null | undefined;
 	hash: string;
 };

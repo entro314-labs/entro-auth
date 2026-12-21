@@ -20,14 +20,19 @@ import type { AdminOptions } from "../admin/types";
 import { hasPermission as organizationHasPermission } from "../organization/has-permission";
 import type { OrganizationOptions } from "../organization/types";
 import type { AuditLogEntryInput, VerifyResult } from "./chain";
-import { MODEL, append, prune, verify } from "./chain";
+import { MODEL, asciiText, createChain } from "./chain";
 import { AUDIT_LOG_ERROR_CODES } from "./error-codes";
 import type { AuditLogEntryType, AuditLogRow } from "./schema";
 import { PRUNED_TYPE, schema } from "./schema";
 
 export * from "./client";
 export * from "./error-codes";
-export type { BrokenLinkReason, VerifyResult } from "./chain";
+export type {
+	AcceptedRemoval,
+	BrokenLinkReason,
+	ChainMode,
+	VerifyResult,
+} from "./chain";
 export type { AuditLogEntryType, AuditLogRow } from "./schema";
 
 declare module "@entro-auth/core" {
@@ -44,6 +49,14 @@ export interface AuditLogOptions {
 	 * schedule, removes older ones. Without it nothing is removed.
 	 */
 	retentionDays?: number | undefined;
+	/**
+	 * Turns on keyed hashes: each entry's hash is an HMAC under a key derived
+	 * from this secret, so someone who can write the table but does not have
+	 * the secret cannot add or change entries, removal records included,
+	 * without `verifyAuditLog` noticing. At least 32 characters. Keep it apart
+	 * from the database. Changing it makes earlier keyed entries uncheckable.
+	 */
+	secret?: string | undefined;
 	/**
 	 * Custom schema for the plugin
 	 */
@@ -276,6 +289,16 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 		);
 	}
 
+	if (options.secret !== undefined && options.secret.length < 32) {
+		throw new EntroAuthError(
+			"auditLog: `secret` must be at least 32 characters",
+		);
+	}
+	const chain = createChain({
+		secret: options.secret,
+		retentionDays,
+	});
+
 	const observer = observeAccountEvents(
 		async (ctx: AuthContext, { event, circumstances }) => {
 			const subject = subjectOf(event);
@@ -289,15 +312,17 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 				organizationId: subject.organizationId ?? null,
 				sessionId: subject.sessionId ?? null,
 				ipAddress: circumstances.ipAddress ?? null,
-				userAgent: circumstances.userAgent ?? null,
-				payload: JSON.stringify(
-					"metadata" in event.data ? event.data.metadata : {},
+				userAgent: circumstances.userAgent
+					? asciiText(circumstances.userAgent)
+					: null,
+				payload: asciiText(
+					JSON.stringify("metadata" in event.data ? event.data.metadata : {}),
 				),
 			};
 			await ctx.runInBackgroundOrAwait(
 				(async () => {
 					try {
-						await append(ctx, entry);
+						await chain.append(ctx, entry);
 					} catch (error) {
 						// What the entry records has already happened: say so and
 						// leave the request alone.
@@ -431,7 +456,7 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 			 */
 			verifyAuditLog: createAuthEndpoint.serverOnly(
 				{ method: "POST" },
-				async (ctx) => ctx.json<VerifyResult>(await verify(ctx.context)),
+				async (ctx) => ctx.json<VerifyResult>(await chain.verify(ctx.context)),
 			),
 			/**
 			 * Removes entries older than `retentionDays`, at most `limit` of them
@@ -448,10 +473,8 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 						.optional(),
 				},
 				async (ctx) => {
-					if (retentionDays === undefined) return ctx.json({ deleted: 0 });
-					const deleted = await prune(
+					const deleted = await chain.prune(
 						ctx.context,
-						new Date(Date.now() - retentionDays * 86_400_000),
 						ctx.body?.limit ?? PRUNE_DEFAULT,
 					);
 					return ctx.json({ deleted });

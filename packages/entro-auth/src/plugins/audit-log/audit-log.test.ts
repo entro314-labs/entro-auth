@@ -7,6 +7,8 @@ import { admin } from "../admin";
 import { organization } from "../organization";
 import type { AuditLogRow } from ".";
 import { AUDIT_LOG_ERROR_CODES, auditLog, auditLogClient } from ".";
+import { sealEntry } from "./chain";
+import { schema } from "./schema";
 
 const PASSWORD = "a-password-for-the-trail";
 const VISITOR = {
@@ -201,6 +203,24 @@ describe("audit log", () => {
 				update: { userId: "someone-else" },
 			});
 
+			// The column no longer says what was hashed.
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({
+				valid: false,
+				broken: { sequence: victim.sequence, reason: "column" },
+			});
+		});
+
+		it("reports an entry whose hashed record was changed", async () => {
+			const { auth, context, rows, signUp } = await setup();
+			await signUp("one@example.com");
+			const victim = (await rows())[2]!;
+
+			await context.adapter.update({
+				model: "auditLog",
+				where: [{ field: "id", value: victim.id }],
+				update: { record: victim.record.replace(victim.type, "user.deleted") },
+			});
+
 			expect(await auth.api.verifyAuditLog({})).toMatchObject({
 				valid: false,
 				broken: { sequence: victim.sequence, reason: "hash" },
@@ -220,7 +240,7 @@ describe("audit log", () => {
 
 			expect(await auth.api.verifyAuditLog({})).toMatchObject({
 				valid: false,
-				broken: { sequence: removed.sequence + 1, reason: "missing" },
+				broken: { sequence: Number(removed.sequence) + 1, reason: "missing" },
 			});
 		});
 
@@ -259,7 +279,7 @@ describe("audit log", () => {
 			const signedUp = all.filter((row) => row.type === "user.signed_up");
 			// The test user's and twelve more.
 			expect(signedUp).toHaveLength(13);
-			expect(all.map((row) => row.sequence)).toEqual(
+			expect(all.map((row) => Number(row.sequence))).toEqual(
 				all.map((_, index) => index + 1),
 			);
 			expect(await auth.api.verifyAuditLog({})).toMatchObject({
@@ -289,7 +309,7 @@ describe("audit log", () => {
 			const anchor = afterFirst.at(-1)!;
 			expect(anchor.type).toBe("audit_log.pruned");
 			expect(JSON.parse(anchor.payload)).toMatchObject({
-				throughSequence: old[1]!.sequence,
+				throughSequence: Number(old[1]!.sequence),
 				throughHash: old[1]!.hash,
 			});
 			expect(await auth.api.verifyAuditLog({})).toMatchObject({ valid: true });
@@ -608,5 +628,260 @@ describe("audit log", () => {
 		} finally {
 			vi.unstubAllGlobals();
 		}
+	});
+
+	describe("the chain's guarantees", () => {
+		/** What someone with write access to the table, and no key, can add. */
+		async function forgeRemoval(
+			context: Awaited<ReturnType<typeof setup>>["context"],
+			through: AuditLogRow,
+			before: Date,
+		) {
+			const [last] = await context.adapter.findMany<AuditLogRow>({
+				model: "auditLog",
+				sortBy: { field: "sequence", direction: "desc" },
+				limit: 1,
+			});
+			const entry = {
+				type: "audit_log.pruned" as const,
+				occurredAt: new Date(),
+				payload: JSON.stringify({
+					throughSequence: Number(through.sequence),
+					throughHash: through.hash,
+					before: before.toISOString(),
+					removed: Number(through.sequence),
+				}),
+			};
+			const sealed = await sealEntry(entry, {
+				sequence: Number(last!.sequence) + 1,
+				previousHash: last!.hash,
+				key: null,
+			});
+			await context.adapter.create({ model: "auditLog", data: sealed });
+			await context.adapter.deleteMany({
+				model: "auditLog",
+				where: [
+					{
+						field: "sequence",
+						operator: "lte",
+						value: Number(through.sequence),
+					},
+				],
+			});
+		}
+
+		it("refuses a removal record when no retention is configured", async () => {
+			const { auth, context, rows, signUp } = await setup();
+			await signUp("one@example.com");
+			const [, second] = await rows();
+
+			await forgeRemoval(context, second!, new Date(0));
+
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({
+				valid: false,
+				broken: { reason: "removal" },
+			});
+		});
+
+		it("refuses a removal whose cut-off is newer than the retention allows", async () => {
+			const { auth, context, rows, signUp } = await setup({
+				auditLog: { retentionDays: 30 },
+			});
+			await signUp("one@example.com");
+			const [, second] = await rows();
+
+			// Rows from today, cut as if they were old.
+			await forgeRemoval(context, second!, new Date());
+
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({
+				valid: false,
+				broken: { reason: "removal" },
+			});
+		});
+
+		it("names where the chain starts and every removal it accepted, to compare with a stored head", async () => {
+			const { auth, context, rows, signUp } = await setup({
+				auditLog: { retentionDays: 30 },
+			});
+			await signUp("one@example.com");
+			const before = await auth.api.verifyAuditLog({});
+			const [, second] = await rows();
+
+			// A removal that looks like retention, without the key there is none.
+			await forgeRemoval(
+				context,
+				second!,
+				new Date(Date.now() - 40 * 86_400_000),
+			);
+
+			const after = await auth.api.verifyAuditLog({});
+			expect(before).toMatchObject({ valid: true, first: 1, removals: [] });
+			expect(after).toMatchObject({
+				valid: true,
+				first: Number(second!.sequence) + 1,
+				removals: [{ throughSequence: Number(second!.sequence), removed: 2 }],
+				modes: { keyed: 0 },
+			});
+		});
+
+		it("with a key, refuses rows forged by someone without it", async () => {
+			const keyed = { secret: "audit-signing-secret-of-at-least-32-chars" };
+			const { auth, context, rows, signUp } = await setup({
+				auditLog: { ...keyed, retentionDays: 30 },
+			});
+			await signUp("one@example.com");
+			const fine = await auth.api.verifyAuditLog({});
+			expect(fine).toMatchObject({ valid: true, modes: { plain: 0 } });
+			const [, second] = await rows();
+
+			await forgeRemoval(
+				context,
+				second!,
+				new Date(Date.now() - 40 * 86_400_000),
+			);
+
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({
+				valid: false,
+				broken: { reason: "downgraded" },
+			});
+		});
+
+		it("says a keyed row cannot be checked without the key", async () => {
+			const keyed = { secret: "audit-signing-secret-of-at-least-32-chars" };
+			const { context, signUp } = await setup({ auditLog: keyed });
+			await signUp("one@example.com");
+			const all = await context.adapter.findMany<AuditLogRow>({
+				model: "auditLog",
+				sortBy: { field: "sequence", direction: "asc" },
+				limit: 1000,
+			});
+			const other = await setup();
+			for (const row of all) {
+				const { id: _id, ...data } = row;
+				// oxlint-disable-next-line no-await-in-loop
+				await other.context.adapter.deleteMany({
+					model: "auditLog",
+					where: [{ field: "sequence", value: Number(row.sequence) }],
+				});
+				// oxlint-disable-next-line no-await-in-loop
+				await other.context.adapter.create({ model: "auditLog", data });
+			}
+
+			expect(await other.auth.api.verifyAuditLog({})).toMatchObject({
+				valid: false,
+				broken: { sequence: 1, reason: "key" },
+			});
+		});
+
+		it("does not depend on how precisely the database keeps the time", async () => {
+			const { auth, context, rows, signUp } = await setup();
+			await signUp("one@example.com");
+
+			// As a column without fractional seconds would hold it.
+			for (const row of await rows()) {
+				const at = new Date(row.occurredAt);
+				at.setMilliseconds(0);
+				// oxlint-disable-next-line no-await-in-loop
+				await context.adapter.update({
+					model: "auditLog",
+					where: [{ field: "id", value: row.id }],
+					update: { occurredAt: at },
+				});
+			}
+
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({ valid: true });
+		});
+
+		it("stores free text as ASCII, so a column that is not Unicode keeps it whole", async () => {
+			const { auth, context, rows, signUp } = await setup();
+			const boss = await signUp("boss@example.com");
+			await context.internalAdapter.updateUser(boss.user.id, { role: "admin" });
+			const target = await signUp("target@example.com");
+			boss.headers.set("user-agent", "Café/1.0");
+
+			await auth.api.banUser({
+				headers: boss.headers,
+				body: { userId: target.user.id, banReason: "Ανεπιθύμητο" },
+			});
+
+			const banned = (await rows()).find((row) => row.type === "user.banned");
+			expect(banned?.payload).toMatch(/^[\x20-\x7e]*$/);
+			expect(JSON.parse(banned!.payload)).toMatchObject({
+				reason: "Ανεπιθύμητο",
+			});
+			expect(banned?.userAgent).toBe("Caf\\u00e9/1.0");
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({ valid: true });
+		});
+
+		it("keeps the place as a big integer and hashes it the same in either shape", async () => {
+			expect(schema.auditLog.fields.sequence).toMatchObject({
+				type: "number",
+				bigint: true,
+				unique: true,
+			});
+			const entry = {
+				type: "user.updated" as const,
+				occurredAt: new Date("2026-12-21T10:00:00.123Z"),
+				payload: "{}",
+			};
+			const asNumber = await sealEntry(entry, {
+				sequence: 9_007_199,
+				previousHash: null,
+				key: null,
+			});
+			const asString = await sealEntry(entry, {
+				sequence: "9007199",
+				previousHash: null,
+				key: null,
+			});
+			expect(asString.record).toBe(asNumber.record);
+			expect(asString.hash).toBe(asNumber.hash);
+		});
+
+		it("is not misled by old rows removed while it reads", async () => {
+			const { auth, context, signUp } = await setup({
+				auditLog: { retentionDays: 30 },
+			});
+			await signUp("old@example.com");
+			vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+			vi.setSystemTime(Date.now() + 31 * 86_400_000);
+			await signUp("new@example.com");
+			const read = context.adapter.findMany.bind(context.adapter);
+			let pruned = false;
+			vi.spyOn(context.adapter, "findMany").mockImplementation(
+				async (query) => {
+					const answer = await read(query);
+					if (!pruned && query.model === "auditLog") {
+						pruned = true;
+						await auth.api.pruneAuditLog({ body: {} });
+					}
+					return answer;
+				},
+			);
+
+			expect(await auth.api.verifyAuditLog({})).toMatchObject({ valid: true });
+		});
+
+		it("gives up on a row it cannot place within its time, and counts it", async () => {
+			const { auth, context, signUp } = await setup();
+			await signUp("one@example.com");
+			const write = context.adapter.create.bind(context.adapter);
+			vi.spyOn(context.adapter, "create").mockImplementation(async (query) => {
+				if (query.model === "auditLog") {
+					throw Object.assign(new Error("UNIQUE constraint failed"), {
+						code: "SQLITE_CONSTRAINT_UNIQUE",
+					});
+				}
+				return write(query);
+			});
+			const started = Date.now();
+
+			await signUp("two@example.com");
+
+			expect(Date.now() - started).toBeLessThan(1500);
+			vi.restoreAllMocks();
+			const result = await auth.api.verifyAuditLog({});
+			expect(result.dropped).toBeGreaterThan(0);
+		});
 	});
 });
