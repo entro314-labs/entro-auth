@@ -7,14 +7,20 @@ const DEFAULT_TTL_MS = 5 * 60 * 1000;
 /** A key id the cached set lacks triggers a refetch at most this often. */
 const MIN_REFETCH_MS = 60_000;
 /**
- * At most this many key sets never fetched before are fetched from one
- * origin (scheme, host and port) a minute, whatever their paths: enough for a
+ * Key sets never fetched before are fetched from one origin (scheme, host and
+ * port) at most this many times a minute for one requester (the signed-in
+ * user, or the host whose URL it is), whatever their paths: enough for a
  * host's key set and its agents' on the same origin, and a bound on what one
- * origin can make the server fetch by varying its URLs. A key set fetched
- * before is refreshed under the per-URL limit only, so new URLs cannot keep
- * a known one from being refreshed.
+ * requester can make the server fetch by varying its URLs. A requester's
+ * junk URLs spend its own budget, not another's.
  */
-const MAX_FETCHES_PER_ORIGIN = 4;
+const MAX_NEW_FETCHES_PER_REQUESTER = 4;
+/**
+ * And at most this many for an origin, whoever asks: a ceiling no single
+ * requester can reach alone. A key set fetched before is refreshed under the
+ * per-URL limit only, so new URLs never keep a known one from refreshing.
+ */
+const MAX_NEW_FETCHES_PER_ORIGIN = 60;
 /** How long secondary storage keeps a key set, stale or not, as "known". */
 const KNOWN_SET_TTL_SEC = 24 * 60 * 60;
 const MAX_URL_LENGTH = 2048;
@@ -27,10 +33,24 @@ const MAX_REDIRECTS = 3;
 export const JWKS_URL_RULE =
 	"A JWKS URL must be an HTTPS URL on a public host.";
 
+/**
+ * Who a fetch is made for: `user:<id>` for a signed-in user setting a URL,
+ * `host:<id>` for a host's own or its agents' key sets. A URL never fetched
+ * before is charged to it.
+ */
+export type JwksRequester = `user:${string}` | `host:${string}`;
+
 export interface JwksCacheStore {
-	getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null>;
+	getKeyByKid(
+		jwksUrl: string,
+		kid: string,
+		requester: JwksRequester,
+	): Promise<AgentJWK | null>;
 	/** The keys served at `jwksUrl`, from the cache or a fetch the limits allow. */
-	getKeys(jwksUrl: string): Promise<AgentJWK[] | null>;
+	getKeys(
+		jwksUrl: string,
+		requester: JwksRequester,
+	): Promise<AgentJWK[] | null>;
 	clear(): void | Promise<void>;
 }
 
@@ -178,29 +198,46 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 	// When each URL was last fetched, whatever came of it: a failed fetch
 	// counts against the once-a-minute limit too.
 	const attempts = new Map<string, number>();
-	// Fetches per origin in the current minute.
-	const originFetches = new Map<string, { since: number; count: number }>();
+	// Fetches of new key sets in the current minute, per origin and per
+	// requester on an origin.
+	const newFetches = new Map<string, { since: number; count: number }>();
 
-	function originAllows(jwksUrl: string, now: number): boolean {
-		const origin = new URL(jwksUrl).origin;
-		const window = originFetches.get(origin);
+	/** Counts one more in `key`'s window; whether it stays within `max`. */
+	function within(key: string, max: number, now: number): boolean {
+		const window = newFetches.get(key);
 		if (!window || now - window.since >= MIN_REFETCH_MS) {
-			originFetches.set(origin, { since: now, count: 1 });
+			newFetches.set(key, { since: now, count: 1 });
 			return true;
 		}
 		window.count++;
-		return window.count <= MAX_FETCHES_PER_ORIGIN;
+		return window.count <= max;
+	}
+
+	function newFetchAllowed(
+		jwksUrl: string,
+		requester: JwksRequester,
+		now: number,
+	): boolean {
+		const origin = new URL(jwksUrl).origin;
+		return (
+			within(`${origin} ${requester}`, MAX_NEW_FETCHES_PER_REQUESTER, now) &&
+			within(origin, MAX_NEW_FETCHES_PER_ORIGIN, now)
+		);
 	}
 
 	/** Cached keys, or a fetch when they are stale (or `refresh`) and allowed. */
-	async function load(jwksUrl: string, refresh: boolean) {
+	async function load(
+		jwksUrl: string,
+		refresh: boolean,
+		requester: JwksRequester,
+	) {
 		const entry = cache.get(jwksUrl);
 		const now = Date.now();
 		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
 		const last = attempts.get(jwksUrl);
 		if (
 			(last !== undefined && now - last < MIN_REFETCH_MS) ||
-			(!entry && !originAllows(jwksUrl, now))
+			(!entry && !newFetchAllowed(jwksUrl, requester, now))
 		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
@@ -212,22 +249,27 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 	}
 
 	return {
-		async getKeyByKid(jwksUrl, kid) {
+		async getKeyByKid(jwksUrl, kid, requester) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-			const match = (await load(jwksUrl, false))?.find((k) => k.kid === kid);
+			const match = (await load(jwksUrl, false, requester))?.find(
+				(k) => k.kid === kid,
+			);
 			if (match) return match;
 			// An unknown key id refetches (the host may have rotated), at most
 			// once a minute per URL.
-			return (await load(jwksUrl, true))?.find((k) => k.kid === kid) ?? null;
+			return (
+				(await load(jwksUrl, true, requester))?.find((k) => k.kid === kid) ??
+				null
+			);
 		},
-		async getKeys(jwksUrl) {
+		async getKeys(jwksUrl, requester) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-			return load(jwksUrl, false);
+			return load(jwksUrl, false, requester);
 		},
 		clear() {
 			cache.clear();
 			attempts.clear();
-			originFetches.clear();
+			newFetches.clear();
 		},
 	};
 }
@@ -268,21 +310,27 @@ function createSecondaryStorageJwksCache(
 ): JwksCacheStore {
 	const ttlSec = Math.ceil(ttlMs / 1000);
 
-	async function load(jwksUrl: string, refresh: boolean) {
+	async function load(
+		jwksUrl: string,
+		refresh: boolean,
+		requester: JwksRequester,
+	) {
 		const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
 		const attemptKey = `${JWKS_ATTEMPT_PREFIX}${jwksUrl}`;
 		const entry = readCachedKeySet(await storage.get(cacheKey));
 		const now = Date.now();
 		if (entry && !refresh && now - entry.fetchedAt <= ttlMs) return entry.keys;
-		// One fetch a minute per URL, and a few new URLs per origin, across
-		// instances, whatever their outcome.
+		// One fetch a minute per URL, and a few new URLs per requester and
+		// per origin, across instances, whatever their outcome.
+		const origin = `${JWKS_ORIGIN_PREFIX}${new URL(jwksUrl).origin}`;
+		const windowSec = MIN_REFETCH_MS / 1000;
 		if (
-			(await storage.increment(attemptKey, MIN_REFETCH_MS / 1000)) > 1 ||
+			(await storage.increment(attemptKey, windowSec)) > 1 ||
 			(!entry &&
-				(await storage.increment(
-					`${JWKS_ORIGIN_PREFIX}${new URL(jwksUrl).origin}`,
-					MIN_REFETCH_MS / 1000,
-				)) > MAX_FETCHES_PER_ORIGIN)
+				((await storage.increment(`${origin} ${requester}`, windowSec)) >
+					MAX_NEW_FETCHES_PER_REQUESTER ||
+					(await storage.increment(origin, windowSec)) >
+						MAX_NEW_FETCHES_PER_ORIGIN))
 		) {
 			return entry && now - entry.fetchedAt <= ttlMs ? entry.keys : null;
 		}
@@ -299,15 +347,20 @@ function createSecondaryStorageJwksCache(
 	}
 
 	return {
-		async getKeyByKid(jwksUrl, kid) {
+		async getKeyByKid(jwksUrl, kid, requester) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-			const match = (await load(jwksUrl, false))?.find((k) => k.kid === kid);
+			const match = (await load(jwksUrl, false, requester))?.find(
+				(k) => k.kid === kid,
+			);
 			if (match) return match;
-			return (await load(jwksUrl, true))?.find((k) => k.kid === kid) ?? null;
+			return (
+				(await load(jwksUrl, true, requester))?.find((k) => k.kid === kid) ??
+				null
+			);
 		},
-		async getKeys(jwksUrl) {
+		async getKeys(jwksUrl, requester) {
 			if (!isFetchableJwksUrl(jwksUrl)) return null;
-			return load(jwksUrl, false);
+			return load(jwksUrl, false, requester);
 		},
 		async clear() {
 			// Secondary storage doesn't support prefix deletion;
@@ -330,11 +383,11 @@ export function createJwksCacheProxy(ttlMs = DEFAULT_TTL_MS): JwksCacheProxy {
 			memory = null;
 			inner = createSecondaryStorageJwksCache(storage);
 		},
-		getKeyByKid(jwksUrl, kid) {
-			return inner.getKeyByKid(jwksUrl, kid);
+		getKeyByKid(jwksUrl, kid, requester) {
+			return inner.getKeyByKid(jwksUrl, kid, requester);
 		},
-		getKeys(jwksUrl) {
-			return inner.getKeys(jwksUrl);
+		getKeys(jwksUrl, requester) {
+			return inner.getKeys(jwksUrl, requester);
 		},
 		clear() {
 			return inner.clear();

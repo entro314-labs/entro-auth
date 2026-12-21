@@ -312,7 +312,9 @@ describe("the JWKS cache", () => {
 			"100.64.0.1",
 			"[::1]",
 		]) {
-			expect(await cache.getKeyByKid(`https://${host}/jwks`, "k")).toBeNull();
+			expect(
+				await cache.getKeyByKid(`https://${host}/jwks`, "k", "host:test"),
+			).toBeNull();
 		}
 		expect(urls).toEqual([]);
 	});
@@ -327,7 +329,11 @@ describe("the JWKS cache", () => {
 		);
 		const cache = createMemoryJwksCache();
 		expect(
-			await cache.getKeyByKid("https://host.example.com/jwks", "k"),
+			await cache.getKeyByKid(
+				"https://host.example.com/jwks",
+				"k",
+				"host:test",
+			),
 		).toBeNull();
 		expect(urls).toEqual(["https://host.example.com/jwks"]);
 	});
@@ -348,7 +354,11 @@ describe("the JWKS cache", () => {
 		);
 		const cache = createMemoryJwksCache();
 		expect(
-			await cache.getKeyByKid("https://host.example.com/jwks", "k"),
+			await cache.getKeyByKid(
+				"https://host.example.com/jwks",
+				"k",
+				"host:test",
+			),
 		).toBeNull();
 		expect(pulled).toBeLessThan(40);
 	});
@@ -366,21 +376,45 @@ describe("the JWKS cache", () => {
 				),
 		);
 		const cache = createMemoryJwksCache();
-		const pending = cache.getKeyByKid("https://host.example.com/jwks", "k");
+		const pending = cache.getKeyByKid(
+			"https://host.example.com/jwks",
+			"k",
+			"host:test",
+		);
 		await vi.advanceTimersByTimeAsync(10_000);
 		await expect(pending).resolves.toBeNull();
 	});
 
-	it("fetches at most four key sets a minute from one origin, whatever their paths", async () => {
+	it("fetches at most four new key sets a minute from one origin for one requester, whatever their paths", async () => {
 		const urls = stubFetch(() => Response.json({ keys: [] }));
 		const cache = createMemoryJwksCache();
 		for (let i = 0; i < 10; i++) {
-			await cache.getKeys(`https://host.example.com/jwks/${i}?v=${i}`);
+			await cache.getKeys(
+				`https://host.example.com/jwks/${i}?v=${i}`,
+				"host:test",
+			);
 		}
 		expect(urls).toHaveLength(4);
 		// Another origin (here another port) has its own budget.
-		await cache.getKeys("https://host.example.com:8443/jwks");
+		await cache.getKeys("https://host.example.com:8443/jwks", "host:test");
 		expect(urls).toHaveLength(5);
+	});
+
+	it("gives each requester its own budget on an origin, under a ceiling of 60 a minute", async () => {
+		for (const cache of [createMemoryJwksCache(), secondaryCache()]) {
+			const urls = stubFetch(() => Response.json({ keys: [] }));
+			for (let r = 0; r < 20; r++) {
+				for (let i = 0; i < 5; i++) {
+					await cache.getKeys(
+						`https://host.example.com/r${r}/${i}`,
+						`user:${r}`,
+					);
+				}
+			}
+			// Four for each of the first fifteen requesters, then the ceiling.
+			expect(urls).toHaveLength(60);
+			vi.restoreAllMocks();
+		}
 	});
 
 	it("still refreshes a key set it has fetched before when new URLs have spent its origin's budget", async () => {
@@ -395,15 +429,15 @@ describe("the JWKS cache", () => {
 			const known = "https://host.example.com/known";
 			for (const cache of [createMemoryJwksCache(), secondaryCache()]) {
 				urls.length = 0;
-				expect(await cache.getKeys(known)).toHaveLength(1);
+				expect(await cache.getKeys(known, "host:test")).toHaveLength(1);
 				// The cached set goes stale.
 				vi.setSystemTime(Date.now() + 6 * 60_000);
 				for (let i = 0; i < 4; i++) {
-					await cache.getKeys(`https://host.example.com/new/${i}`);
+					await cache.getKeys(`https://host.example.com/new/${i}`, "host:test");
 				}
 				// A fifth new URL is not fetched; the known one is refreshed.
-				await cache.getKeys("https://host.example.com/new/4");
-				expect(await cache.getKeys(known)).toHaveLength(1);
+				await cache.getKeys("https://host.example.com/new/4", "host:test");
+				expect(await cache.getKeys(known, "host:test")).toHaveLength(1);
 				expect(urls.filter((u) => u === known)).toHaveLength(2);
 				expect(urls).not.toContain("https://host.example.com/new/4");
 			}
@@ -412,7 +446,7 @@ describe("the JWKS cache", () => {
 		}
 	});
 
-	it("fetches at most four key sets a minute from one origin across instances sharing storage", async () => {
+	it("fetches at most four new key sets a minute from one origin for one requester across instances sharing storage", async () => {
 		const urls = stubFetch(() => Response.json({ keys: [] }));
 		const store = new Map<string, string>();
 		const storage = {
@@ -437,7 +471,7 @@ describe("the JWKS cache", () => {
 		for (let i = 0; i < 10; i++) {
 			const cache = createJwksCacheProxy();
 			cache.useSecondaryStorage(storage);
-			await cache.getKeys(`https://host.example.com/jwks/${i}`);
+			await cache.getKeys(`https://host.example.com/jwks/${i}`, "host:test");
 		}
 		expect(urls).toHaveLength(4);
 	});
@@ -449,11 +483,13 @@ describe("the JWKS cache", () => {
 		);
 		const cache = createMemoryJwksCache();
 		const url = "https://host.example.com/jwks";
-		expect(await cache.getKeyByKid(url, "known")).toMatchObject({
+		expect(await cache.getKeyByKid(url, "known", "host:test")).toMatchObject({
 			kid: "known",
 		});
 		for (let i = 0; i < 5; i++) {
-			expect(await cache.getKeyByKid(url, `unknown-${i}`)).toBeNull();
+			expect(
+				await cache.getKeyByKid(url, `unknown-${i}`, "host:test"),
+			).toBeNull();
 		}
 		expect(urls).toHaveLength(1);
 	});
@@ -491,8 +527,76 @@ describe("setting a JWKS URL", () => {
 		served = [{ ...host.publicKey, kid: "k1" }];
 		vi.restoreAllMocks();
 		stubFetch(() => Response.json({ keys: served }));
-		const ok = await createJwksCacheProxy().getKeys(url);
+		const ok = await createJwksCacheProxy().getKeys(url, "host:test");
 		expect(ok).toHaveLength(1);
+	});
+});
+
+describe("a shared JWKS origin", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("serves a tenant's valid key set while another user spends their budget on junk URLs", async () => {
+		const { t, client } = await setup();
+		const SHARED = "https://keys.shared.example";
+		const victimKey = await generateTestKeypair();
+		const victimUrl = `${SHARED}/tenants/victim.json`;
+		const urls = stubFetch(async (url) =>
+			url === victimUrl
+				? Response.json({
+						keys: [
+							{
+								...victimKey.publicKey,
+								kid: await computeThumbprint(victimKey.publicKey),
+							},
+						],
+					})
+				: new Response("not found", { status: 404 }),
+		);
+		const signUp = async (email: string) => {
+			await t.client.signUp.email({
+				email,
+				password: "password1234",
+				name: email,
+			});
+			const signedIn = await t.signInWithUser(email, "password1234");
+			return {
+				cookie: signedIn.headers.get("cookie") ?? "",
+				id: signedIn.res.user.id,
+			};
+		};
+		const attacker = await signUp("mallory@example.com");
+		const victim = await signUp("tenant@example.com");
+		const create = async (
+			user: { cookie: string; id: string },
+			key: Awaited<ReturnType<typeof generateTestKeypair>>,
+			jwksUrl: string,
+		) =>
+			client.api("/host/create", {
+				method: "POST",
+				headers: { cookie: user.cookie },
+				body: JSON.stringify({
+					name: "jwks",
+					jwks_url: jwksUrl,
+					proof: await hostKeyProof(key, user.id),
+				}),
+			});
+
+		for (let i = 0; i < 10; i++) {
+			const junk = await create(
+				attacker,
+				await generateTestKeypair(),
+				`${SHARED}/junk/${i}.json`,
+			);
+			expect(junk.status).toBe(400);
+		}
+		// The attacker's own budget on the origin is spent...
+		expect(urls.filter((u) => u.includes("/junk/"))).toHaveLength(4);
+		// ...and the tenant's valid key set is still fetched.
+		const ok = await create(victim, victimKey, victimUrl);
+		expect(ok.status, JSON.stringify(await json(ok.clone()))).toBe(200);
+		expect(urls).toContain(victimUrl);
 	});
 });
 
@@ -506,7 +610,11 @@ describe("a JWKS that cannot be fetched", () => {
 		const cache = createMemoryJwksCache();
 		for (let i = 0; i < 5; i++) {
 			expect(
-				await cache.getKeyByKid("https://host.example.com/jwks", `k${i}`),
+				await cache.getKeyByKid(
+					"https://host.example.com/jwks",
+					`k${i}`,
+					"host:test",
+				),
 			).toBeNull();
 		}
 		expect(urls).toHaveLength(1);
@@ -538,7 +646,11 @@ describe("a JWKS that cannot be fetched", () => {
 			const cache = createJwksCacheProxy();
 			cache.useSecondaryStorage(storage);
 			expect(
-				await cache.getKeyByKid("https://host.example.com/jwks", `k${i}`),
+				await cache.getKeyByKid(
+					"https://host.example.com/jwks",
+					`k${i}`,
+					"host:test",
+				),
 			).toBeNull();
 		}
 		expect(urls).toHaveLength(1);

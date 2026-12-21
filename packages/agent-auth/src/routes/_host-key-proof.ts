@@ -6,7 +6,7 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
 import type { ResolvedAgentAuthOptions } from "../types";
 import { verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
-import type { JwksCacheStore } from "../utils/jwks-cache";
+import type { JwksCacheStore, JwksRequester } from "../utils/jwks-cache";
 import { claimSharedJti } from "../utils/replay";
 import {
 	findHostByKey,
@@ -161,9 +161,10 @@ export async function assertJwksServesKey(
 	jwksCache: JwksCacheStore,
 	jwksUrl: string,
 	key: Record<string, unknown>,
+	requester: JwksRequester,
 ): Promise<void> {
 	const thumbprint = await hostKeyThumbprint(key);
-	for (const served of (await jwksCache.getKeys(jwksUrl)) ?? []) {
+	for (const served of (await jwksCache.getKeys(jwksUrl, requester)) ?? []) {
 		const servedThumbprint = await hostKeyThumbprint(served).catch(() => null);
 		if (servedThumbprint === thumbprint) return;
 	}

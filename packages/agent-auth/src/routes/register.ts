@@ -242,7 +242,11 @@ export function register(
 					if (!header.kid) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
 					}
-					const key = await cache.getKeyByKid(hostRecord.jwksUrl, header.kid);
+					const key = await cache.getKeyByKid(
+						hostRecord.jwksUrl,
+						header.kid,
+						`host:${hostRecord.id}`,
+					);
 					if (!key) {
 						throw agentError("UNAUTHORIZED", ERR.INVALID_PUBLIC_KEY);
 					}

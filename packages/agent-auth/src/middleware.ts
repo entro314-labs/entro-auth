@@ -247,6 +247,7 @@ export function createAgentAuthBeforeHook(
 								hostPubKey = await jwksCache.getKeyByKid(
 									host.jwksUrl,
 									header.kid,
+									`host:${host.id}`,
 								);
 							}
 						} catch (err) {
@@ -405,6 +406,7 @@ export function createAgentAuthBeforeHook(
 							publicKey = await jwksCache.getKeyByKid(
 								agent.jwksUrl,
 								header.kid,
+								`host:${agent.hostId}`,
 							);
 						}
 					} catch (err) {

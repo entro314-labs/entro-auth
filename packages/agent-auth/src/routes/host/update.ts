@@ -122,7 +122,12 @@ export function updateHost(
 				if (!publicKey) {
 					throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
 				}
-				await assertJwksServesKey(jwksCache, jwksUrl, publicKey);
+				await assertJwksServesKey(
+					jwksCache,
+					jwksUrl,
+					publicKey,
+					`user:${session.user.id}`,
+				);
 				update.jwksUrl = jwksUrl;
 			}
 

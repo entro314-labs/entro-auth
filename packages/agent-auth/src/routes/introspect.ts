@@ -98,7 +98,11 @@ export function introspect(
 				try {
 					const header = decodeProtectedHeader(token);
 					if (header.kid) {
-						publicKey = await jwksCache.getKeyByKid(agent.jwksUrl, header.kid);
+						publicKey = await jwksCache.getKeyByKid(
+							agent.jwksUrl,
+							header.kid,
+							`host:${agent.hostId}`,
+						);
 					}
 				} catch {}
 			}

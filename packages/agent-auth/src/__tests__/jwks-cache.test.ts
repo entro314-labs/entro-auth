@@ -14,47 +14,83 @@ describe("MemoryJwksCache — URL validation", () => {
 	const cache = createMemoryJwksCache();
 
 	it("rejects non-HTTPS URLs", async () => {
-		const result = await cache.getKeyByKid("http://example.com/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"http://example.com/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects localhost", async () => {
-		const result = await cache.getKeyByKid("https://localhost/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://localhost/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects 127.0.0.1", async () => {
-		const result = await cache.getKeyByKid("https://127.0.0.1/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://127.0.0.1/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects ::1", async () => {
-		const result = await cache.getKeyByKid("https://[::1]/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://[::1]/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects 0.0.0.0", async () => {
-		const result = await cache.getKeyByKid("https://0.0.0.0/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://0.0.0.0/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects 10.x private range", async () => {
-		const result = await cache.getKeyByKid("https://10.0.0.1/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://10.0.0.1/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects 172.16-31.x private range", async () => {
-		const result = await cache.getKeyByKid("https://172.16.0.1/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://172.16.0.1/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects 192.168.x private range", async () => {
-		const result = await cache.getKeyByKid("https://192.168.1.1/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://192.168.1.1/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects .local domains", async () => {
-		const result = await cache.getKeyByKid("https://myhost.local/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://myhost.local/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
@@ -62,6 +98,7 @@ describe("MemoryJwksCache — URL validation", () => {
 		const result = await cache.getKeyByKid(
 			"https://service.internal/jwks",
 			"kid",
+			"host:test",
 		);
 		expect(result).toBeNull();
 	});
@@ -71,22 +108,35 @@ describe("MemoryJwksCache — URL validation", () => {
 		const result = await cache.getKeyByKid(
 			"https://169.254.169.254/jwks",
 			"kid",
+			"host:test",
 		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects IPv6 link-local (fe80::)", async () => {
-		const result = await cache.getKeyByKid("https://[fe80::1]/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://[fe80::1]/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects IPv6 unique-local (fc00::)", async () => {
-		const result = await cache.getKeyByKid("https://[fc00::1]/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://[fc00::1]/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 
 	it("rejects IPv6 unique-local (fd00::)", async () => {
-		const result = await cache.getKeyByKid("https://[fd00::1]/jwks", "kid");
+		const result = await cache.getKeyByKid(
+			"https://[fd00::1]/jwks",
+			"kid",
+			"host:test",
+		);
 		expect(result).toBeNull();
 	});
 });
@@ -111,7 +161,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 		);
 
 		const cache = createMemoryJwksCache();
-		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(key).toEqual(TEST_KEY);
 	});
 
@@ -121,7 +171,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 		);
 
 		const cache = createMemoryJwksCache();
-		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(key).toBeNull();
 	});
 
@@ -134,7 +184,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 		);
 
 		const cache = createMemoryJwksCache();
-		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(key).toBeNull();
 	});
 
@@ -142,7 +192,7 @@ describe("MemoryJwksCache — fetch behavior", () => {
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("timeout"));
 
 		const cache = createMemoryJwksCache();
-		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		const key = await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(key).toBeNull();
 	});
 
@@ -153,7 +203,11 @@ describe("MemoryJwksCache — fetch behavior", () => {
 		);
 
 		const cache = createMemoryJwksCache();
-		const key = await cache.getKeyByKid(VALID_JWKS_URL, "nonexistent-kid");
+		const key = await cache.getKeyByKid(
+			VALID_JWKS_URL,
+			"nonexistent-kid",
+			"host:test",
+		);
 		expect(key).toBeNull();
 	});
 });
@@ -178,11 +232,11 @@ describe("MemoryJwksCache — caching behavior", () => {
 
 		const cache = createMemoryJwksCache(60_000);
 
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		const callCount = fetchMock.mock.calls.length;
 
 		// Second call within TTL should use cache
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(fetchMock.mock.calls.length).toBe(callCount);
 	});
 
@@ -193,12 +247,12 @@ describe("MemoryJwksCache — caching behavior", () => {
 
 		const cache = createMemoryJwksCache(60_000);
 
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		const callsAfterFirst = fetchMock.mock.calls.length;
 
 		vi.advanceTimersByTime(61_000);
 
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst);
 	});
 
@@ -208,12 +262,12 @@ describe("MemoryJwksCache — caching behavior", () => {
 			.mockResolvedValue(new Response(VALID_JWKS_RESPONSE, { status: 200 }));
 
 		const cache = createMemoryJwksCache();
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		const callsAfterFirst = fetchMock.mock.calls.length;
 
 		cache.clear();
 
-		await cache.getKeyByKid(VALID_JWKS_URL, "key-1");
+		await cache.getKeyByKid(VALID_JWKS_URL, "key-1", "host:test");
 		expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst);
 	});
 });
