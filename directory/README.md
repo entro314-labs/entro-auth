@@ -33,7 +33,7 @@ Each provider carries the fields of its discovery document that the SDK reads, a
 
 The intent is read one of two ways:
 
-- **A host.** One word with a dot, or a URL (`github.com`, `https://www.example.com/x`). The host is derived exactly as the SDK's `extractHostname` does it (lowercased, `www.` dropped) and matched on hosts only, never on names or descriptions: the listing on that host first, then listings on its subdomains inside the same registrable domain, shorter hosts first. A public suffix (`github.io`, `pages.dev`, `co.uk`) matches nothing. See [Public suffixes](#public-suffixes).
+- **A host.** One word with a dot, or a URL (`github.com`, `https://www.example.com/x`). The host is derived as the SDK's `extractHostname` does it (lowercased, `www.` dropped), except that only a leading `http://` or `https://` counts as a scheme (the SDK reads anything starting with `http` as a URL, which would let `http-gateway.example.com` fail to parse and fall through to text search), and matched on hosts only, never on names or descriptions: the listing on that host first, then listings on its subdomains inside the same registrable domain, shorter hosts first. A public suffix (`github.io`, `pages.dev`, `co.uk`) matches nothing. See [Public suffixes](#public-suffixes).
 - **Text.** Anything else is split into lowercase words (letters and digits, two characters or more, a few stopwords dropped, at most eight). Each listing scores, per word, its best field: name 4, host 3, description 2, capability names and descriptions 1; the whole intent appearing in the name adds 8. Ties go to the name, then the host. Listings the SDK would take for the intent read as a hostname (a listing on `x.dev` for the word `dev`) are left out unless the host rule allows them. At most 500 rows are read per query before ranking.
 
 Responses carry `Access-Control-Allow-Origin: *` (no credentials) and `Cache-Control: public, max-age=60`.
@@ -66,7 +66,7 @@ The submission names an origin; the origin's own document is the proof.
    - `issuer`: an https URL whose origin equals the submitted origin, without credentials, query or fragment. It may have a path, since an Entro Auth server's issuer is its `baseURL` (`https://host/api/auth` by default);
    - `provider_name` (required) and `description` (optional): cleaned as untrusted text and capped at 100 and 500 characters;
    - `algorithms`, `modes`, `approval_methods`: arrays of at most 16 short identifiers;
-   - `endpoints`: 1–32 snake_case names, each an https URL on the issuer's host or a subdomain of it, without credentials, port or fragment;
+   - `endpoints`: 1–32 snake_case names, each an https URL on the issuer's host or a subdomain of it, without credentials, port or fragment. URLs containing spaces, control characters or backslashes, which the URL parser would silently strip or rewrite, are refused, so what is stored is what was checked;
    - `jwks_uri` (optional): the same rule as an endpoint.
    Other members are ignored and not stored.
 3. When `jwks_uri` is present it is fetched under the same rules and must be a JWK Set of 1–32 keys with at least one RSA, EC or OKP public key, and no key may carry private or symmetric material (`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`, `k`, or `kty: "oct"`). The RFC 7638 SHA-256 thumbprints of the public keys are stored; a change shows up as a `keys_changed` event in the listing's history.
@@ -80,7 +80,7 @@ Submitting the same origin again re-verifies it and refreshes the listing. A fai
 
 A Cron Trigger runs every 15 minutes and re-checks up to 10 listings (`verified` or `stale`) not checked for 6 hours, oldest first, one at a time. Each check makes at most four outgoing requests, so a run stays under the 50 external subrequests a Workers Free invocation is allowed.
 
-- A failed check, or a document whose `issuer` differs from the stored one, makes the listing `stale`: out of search at once, still re-checked.
+- A failed check, or a document whose `issuer` differs from the stored one, makes the listing `stale`: out of search at once, and re-checked every 30 minutes instead of every 6 hours, so a provider that was down for a moment is back within the hour.
 - Three failed checks in a row make it `removed`: no longer re-checked; the row and its history stay. Submitting the origin again restores it.
 - A successful check makes it `verified` again and resets the failure count.
 
@@ -88,8 +88,8 @@ Every state change is an event in the listing's history (`listed`, `restored`, `
 
 There is no public `DELETE`. An origin leaves the directory by:
 
-- **no longer serving the document** at either path: removed after three failed checks (12 hours or more); or
-- **opting out**: serving the document with the response header `X-Robots-Tag: noindex` (or `none`), unscoped or scoped to this directory (`X-Robots-Tag: entro-auth-directory: noindex`). A submission is refused and an existing listing is removed at its next check, with an `opted_out` event. This is the header's existing meaning ("do not list this in an index"); the protocol document needs no new field. A `noindex` scoped to another robot (`googlebot: noindex`) is ignored. A site that sends `noindex` on every response opts out by doing so.
+- **no longer serving the document** at either path: removed after three failed checks in a row (about 7 hours after the first one); or
+- **opting out**: serving the document with the response header `X-Robots-Tag: noindex` (or `none`), unscoped or scoped to this directory (`X-Robots-Tag: entro-auth-directory: noindex`). A submission is refused and an existing listing is removed at its next check, with an `opted_out` event. This is the header's existing meaning ("do not list this in an index"); the protocol document needs no new field. A `noindex` scoped to another robot (`googlebot: noindex`) is ignored. A site that sends `noindex` on every response (some hosts do so on API routes or preview deployments) opts out by doing so; honoring only the scoped form is the alternative, and is a decision for the owner. A removed listing's last verified document stays readable at `GET /api/providers/<host>`, with its state.
 
 ## Threat notes
 
@@ -158,7 +158,7 @@ pnpm vitest run --project directory           # the tests
 pnpm --filter @entro-auth-services/directory typecheck
 ```
 
-The tests run the Worker's handler with injected `fetch` (no network) against an in-memory SQLite database with `migrations/` applied, through a D1-shaped wrapper (`test/sqlite-d1.ts`). That exercises the SQL as written on SQLite, not D1 itself. They include the SDK's own `searchDirectoryFull` and `lookupByUrl` running against the handler.
+The tests run the Worker's handler with injected `fetch` (no network) against an in-memory SQLite database with `migrations/` applied, through a D1-shaped wrapper (`test/sqlite-d1.ts`). That exercises the SQL as written on SQLite, not D1 itself. Once, by hand, the migrations, both search queries, the listing read, the rate-limit upsert and the rate-limit prune also ran against a local D1 under `wrangler dev --local` (Wrangler 4.176.0); the listing upsert, the failure update and the event inserts (the `batch` writes) ran only on SQLite. They include the SDK's own `searchDirectoryFull` and `lookupByUrl` running against the handler.
 
 Wrangler is not a dependency of this repository. With a Wrangler you have installed, a local D1 and `wrangler dev` need no Cloudflare login:
 
@@ -183,5 +183,7 @@ A `POST` under `wrangler dev` fetches real origins.
    - reserve the label `directory` in the hosted service, as `mcp` and `demo` are, so no tenant can claim it.
 4. Deploy: `wrangler deploy` from `directory/`. This attaches the custom domain `directory.entroauth.com` and the Cron Trigger (`*/15 * * * *`) from `wrangler.jsonc`.
 5. Check: `curl https://directory.entroauth.com/healthz`, list a known provider with `POST /api/providers`, and search for it.
+
+**Unresolved:** Cloudflare documents that a Worker's global `fetch()` to a hostname in its own zone that is served by a Worker *route* fails without a service binding (only Custom Domains can be the target of a same-zone fetch). The hosted service runs on the route `*.entroauth.com/*`, so tenants on `<name>.entroauth.com` most likely cannot be verified by this directory as it stands. Untested; it needs a decision (a service binding to the hosted service for those hosts, or listing them another way) before such tenants are expected to be listed.
 
 Pointing the SDK at the directory by default is a separate decision: once `directoryUrl` is set, the SDK turns direct discovery off unless `allowDirectDiscovery` is set, which changes released callers' behavior.
