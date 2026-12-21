@@ -1,7 +1,7 @@
 ---
 icon: infrastructurePluginsDashboard
 title: Dashboard
-description: The dash() plugin reports what happens in your Entro Auth instance to Entro Auth Infrastructure, where the dashboard shows it as audit logs.
+description: The dash() plugin reports what happens in your Entro Auth instance to Entro Auth Infrastructure, and lets the dashboard list and manage your users.
 ---
 
 <Callout type="warn">
@@ -19,7 +19,7 @@ export const auth = entroAuth({
 });
 ```
 
-It needs no migration and adds no endpoints.
+It needs no migration. It adds one endpoint, `POST /dash/command`, through which the dashboard manages your users (see [Managing users from the dashboard](#managing-users-from-the-dashboard)).
 
 ## How events are sent
 
@@ -27,6 +27,7 @@ It needs no migration and adds no endpoints.
 * Sending runs through `advanced.backgroundTasks.handler` when you set one (see [Serverless hosts](/docs/infrastructure/getting-started#serverless-hosts)).
 * A service that is slow, down or refuses the key never delays or fails the request. The failure is logged through the instance's logger and those events are dropped; each request is tried once.
 * Each event has a random `id`, so the service ignores an event it already has.
+* Each call also carries your auth handler's address (base URL and base path, such as `https://app.example.com/api/auth`), where the service sends commands. With a dynamic `baseURL` it is the address the request resolved to. It is left out when it is not https (http is accepted only on `localhost`) or cannot be told.
 * Without a key, `dash()` logs one warning when the instance starts and does nothing.
 
 The [audit logs page](/docs/infrastructure/plugins/audit-logs) lists the events and what each carries.
@@ -37,10 +38,46 @@ Each event carries what is known of the user (`id`, `email`, `name`), the sessio
 
 Passwords, password hashes, session tokens, verification tokens and codes are never sent.
 
+## Managing users from the dashboard
+
+The dashboard lists your app's users and, for one user, shows their sessions, bans them or lifts a ban, ends their sessions or deletes them. It does that by calling your app: `POST <your auth handler>/dash/command`, for example `https://app.example.com/api/auth/dash/command`. The service learns the address from the events `dash()` sends, so the dashboard can manage users once your app has sent its first events from an address the service can reach.
+
+| Command                | What your app does                                                               |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `users.list`           | Lists users, newest first, optionally those whose address contains a search term |
+| `user.get`             | Returns one user and their sessions (never a session token)                      |
+| `user.ban`             | Bans the user and ends their sessions                                            |
+| `user.unban`           | Lifts the ban                                                                    |
+| `user.revoke_sessions` | Ends all of the user's sessions                                                  |
+| `user.delete`          | Deletes the user                                                                 |
+
+Banning needs the [admin plugin](/docs/plugins/admin), whose `banned` field the ban sets; without it the dashboard can do everything else. What a command did is recorded like any other change (`user.updated` for a ban, `session.revoked`, `user.deleted`), with `metadata.actor` set to `dashboard`.
+
+### How a command is authenticated
+
+The endpoint needs no session and no cookie: the service's signature is the only thing that authenticates a command, and a request without a valid one changes nothing and is answered `401`. Your app runs a command only when all of these hold:
+
+* the `entro-auth-signature` header carries an Ed25519 signature over the timestamp and the exact request body, made with one of the service's keys. The keys are public, read from `GET /infra/v1/command-keys` and kept for an hour;
+* the timestamp is within 300 seconds of your server's clock;
+* the command's `audience` is your own auth handler address;
+* the command's `app` is your app's own id at the service. Your app reads it once with its key (`GET /infra/v1/app`), so a command made for another workspace's app is refused even when it is signed and sent to your address. When your app cannot read its id, it runs no command and answers `503`.
+
+The signature covers the raw body, so the auth handler has to receive the request body untouched: a body parser that runs before it (in an Express or Fastify app, say) breaks every command.
+
+### Turning it off
+
+```ts title="auth.ts"
+dash({ commands: false });
+```
+
+The endpoint then answers `404`, as it does when `dash()` has no key. Events are still sent.
+
+The dashboard cannot edit a user's name or address, change roles, set passwords or sign in as a user: do that in your app, for example with the [admin plugin](/docs/plugins/admin).
+
 ## Options
 
-`dash()` takes the [shared options](/docs/infrastructure/getting-started#shared-options) and nothing else.
+Besides the [shared options](/docs/infrastructure/getting-started#shared-options):
 
-## What the dashboard does not do
-
-The dashboard shows what your instance reported. It cannot ban, delete or edit the users of an embedded instance, or end their sessions: do that in your app, for example with the [admin plugin](/docs/plugins/admin). Those changes are then reported as events.
+| Option     | Type      | Description                                                                                  |
+| ---------- | --------- | -------------------------------------------------------------------------------------------- |
+| `commands` | `boolean` | Serve `POST /dash/command`, through which the dashboard manages your users. Default: `true`. |

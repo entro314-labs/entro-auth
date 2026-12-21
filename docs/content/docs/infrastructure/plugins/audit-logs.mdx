@@ -8,7 +8,7 @@ description: The events the dash() plugin records, and how to read them back wit
   Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
-With [`dash()`](/docs/infrastructure/plugins/dashboard) in your plugins, these events are recorded without other setup.
+With [`dash()`](/docs/infrastructure/plugins/dashboard) in your plugins, these events are recorded without other setup. The last two are written by the service itself, for [Sentinel](/docs/infrastructure/plugins/sentinel).
 
 ## Events
 
@@ -27,12 +27,16 @@ With [`dash()`](/docs/infrastructure/plugins/dashboard) in your plugins, these e
 | `organization.created`          | `/organization/create`                                                                                                    | The creator                                                                              | `slug`                                                                                                    |
 | `organization.member_added`     | `/organization/accept-invitation`                                                                                         | The new member                                                                           | `role`                                                                                                    |
 | `organization.member_removed`   | `/organization/remove-member`, `/organization/leave`                                                                      | The member                                                                               | `role`                                                                                                    |
+| `sentinel.blocked`              | Sentinel refused a sign-up or sign-in (written by the service)                                                            | Left out                                                                                 | `action`, `email`, `reasons` (comma-separated)                                                            |
+| `sentinel.flagged`              | A Sentinel check fired without blocking (written by the service)                                                          | Left out                                                                                 | `action`, `email`, `reasons` (comma-separated)                                                            |
 
 The organization events need the [organization plugin](/docs/plugins/organization). A member added by the server's `addMember` call is not recorded: that call has no endpoint path for the plugin to recognize.
 
 `method` names how a sign-in or sign-up was made: `password` (e-mail, username or phone number with a password), `email-code`, `sms-code`, `email-link` (an e-mail verification that signs in), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>`, or `admin` for a user created by an admin.
 
-A failed sign-in is recorded for the `/sign-in/*` endpoints, passkey sign-in and two-factor verification. A social or magic-link sign-in that fails redirects to your error page and is not recorded as failed. A request [Sentinel](/docs/infrastructure/plugins/sentinel) refuses is not recorded either.
+A failed sign-in is recorded for the `/sign-in/*` endpoints, passkey sign-in and two-factor verification. A social or magic-link sign-in that fails redirects to your error page and is not recorded as failed. A request [Sentinel](/docs/infrastructure/plugins/sentinel) refuses is recorded by the service as `sentinel.blocked`, with the id of Sentinel's answer (`requestId`), `success: false` and the request's address, user agent and country.
+
+A change made from the dashboard (see [Managing users from the dashboard](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) is recorded as any other, with `metadata.actor` set to `dashboard`: `user.updated` for a ban or an unban, `session.revoked`, `user.deleted`.
 
 ### Fields of an event
 
@@ -47,7 +51,7 @@ A failed sign-in is recorded for the `/sign-in/*` endpoints, passkey sign-in and
 | `ip`             | The client address as your instance resolves it.                   |
 | `userAgent`      | The request's user agent.                                          |
 | `country`        | ISO 3166-1 alpha-2, from a hosting platform's header.              |
-| `success`        | `false` for a failed sign-in, else `true`.                         |
+| `success`        | `false` for a failed sign-in or a Sentinel block, else `true`.     |
 | `metadata`       | A flat object of strings, numbers, booleans and nulls.             |
 
 ## Reading events

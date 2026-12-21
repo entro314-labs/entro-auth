@@ -9,7 +9,7 @@ description: The sentinel() plugin asks Entro Auth Infrastructure whether a sign
   Entro Auth Infrastructure is in preview and invite-only. Make a key for your app in the dashboard at [dash.entroauth.com](https://dash.entroauth.com) under **Connected apps**.
 </Callout>
 
-`sentinel()` asks the service (`POST /infra/v1/sentinel/check`) before a sign-up or sign-in is processed. When the answer is `block`, the request is refused with `403 FORBIDDEN` and the code `SENTINEL_BLOCKED`, before any user or session is created.
+`sentinel()` asks the service (`POST /infra/v1/sentinel/check`) whether a sign-up or sign-in should go on, before any user or session is created. When the answer is `block`, the request is refused with the code `SENTINEL_BLOCKED`: `403 FORBIDDEN` for an API call, a redirect to your error page for a provider's callback.
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -33,6 +33,8 @@ Each check is set to off, log or block per connected app in the dashboard. The a
 
 A check that lacks what it needs is skipped.
 
+A check that fires is written to the connected app's audit log by the service itself: `sentinel.blocked` when the answer was `block`, `sentinel.flagged` when a check fired without blocking. Your app sends nothing for them. See [Audit Logs](/docs/infrastructure/plugins/audit-logs#events).
+
 ## Checked endpoints
 
 | Endpoint                                                  | Asked as                                               | Address sent |
@@ -41,10 +43,17 @@ A check that lacks what it needs is skipped.
 | `/sign-in/email`                                          | `sign-in`                                              | Yes          |
 | `/email-otp/send-verification-otp` with `type: "sign-in"` | `sign-up` when no user has the address, else `sign-in` | Yes          |
 | `/sign-in/magic-link`                                     | `sign-up` when no user has the address, else `sign-in` | Yes          |
-| `/sign-in/social` with an `idToken`                       | `sign-in`                                              | No           |
-| `/callback/:id` (social and generic OAuth sign-in)        | `sign-in`                                              | No           |
 
-An e-mail code or a magic link is checked when it is asked for, so a blocked request gets no e-mail; the step that uses the code or the link is not checked again. A social sign-in is checked in the callback, where the provider has not yet named the address: the disposable-address and impossible-travel checks do not apply to it, and a refused callback answers with the JSON error, not a redirect to your error page. Every request also sends the client address, the user agent and the country header, when there are any.
+An e-mail code or a magic link is checked when it is asked for, so a blocked request gets no e-mail; the step that uses the code or the link is not checked again. Every request also sends the client address, the user agent and the country header, when there are any.
+
+### Provider sign-ins
+
+A social or generic OAuth sign-in (`/callback/:id`) and a sign-in with a provider's ID token (`/sign-in/social` with an `idToken`) start without an address: the provider names it only once it has answered. These are checked at that moment, once per sign-in, with the provider's address:
+
+* before the user is created, as `sign-up`, when no account has the address yet;
+* before the session is created, as `sign-in`, for an existing user.
+
+A blocked callback redirects to your error page (`errorCallbackURL`, else `onAPIError.errorURL`, else `/error`) with `error=SENTINEL_BLOCKED` and sets no session cookie. A blocked ID-token sign-in answers `403` with the code `SENTINEL_BLOCKED`. `failOpen` applies here too: a check that cannot be made lets the sign-in go on, or ends it with `SENTINEL_UNAVAILABLE`.
 
 Not checked: sign-in with a username or a phone number, passkeys, anonymous sign-in, Google One Tap, the OAuth proxy's callbacks, SSO and SIWE.
 
@@ -84,3 +93,5 @@ if (error?.code === "SENTINEL_BLOCKED") {
   // Show a generic message; do not reveal why.
 }
 ```
+
+For a provider sign-in, read the `error` query parameter on your error page.

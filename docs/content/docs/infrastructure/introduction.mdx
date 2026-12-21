@@ -14,7 +14,7 @@ Entro Auth Infrastructure is a hosted add-on for an app that runs Entro Auth its
 The first version has three parts:
 
 <Cards>
-  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard and audit logs" description="dash() reports sign-ups, sign-ins, failed sign-ins and other account events; the dashboard and getAuditLogs read them back." />
+  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard and audit logs" description="dash() reports sign-ups, sign-ins, failed sign-ins and other account events, and lets the dashboard list, ban and delete your users." />
 
   <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="sentinel() asks the service before a sign-up or sign-in and refuses the ones it blocks." />
 
@@ -34,7 +34,7 @@ export const auth = entroAuth({
 
 ## What the first version does not do
 
-* The dashboard shows what your instance reports. It cannot ban, delete or edit users, or end sessions, of an embedded instance: those stay in your app.
+* The dashboard can list, ban, unban and delete your users and end their sessions, through a signed endpoint `dash()` adds. It cannot edit a user's name or address, change roles or set passwords: those stay in your app.
 * There are no client plugins: everything in the package runs on your server.
 * SMS is sent only where the service has an SMS provider configured; elsewhere `sendSMS` rejects with `sms_not_configured`.
 * E-mail and SMS use the service's own templates. A body of your own is never sent.
