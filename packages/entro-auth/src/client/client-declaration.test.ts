@@ -31,6 +31,30 @@ describe("client declaration emit", () => {
 			path.join(dir, "node_modules/@repo/auth"),
 			"junction",
 		);
+		// The app names entro-auth among its own dependencies. Its client's type is
+		// made of types entro-auth exports, and a declaration file can only refer
+		// to them through a package the app itself can resolve: TypeScript 7.1
+		// refuses (TS2883) what earlier versions wrote out as an import that did
+		// not resolve from the app.
+		fs.mkdirSync(path.join(webAppDir, "node_modules"), { recursive: true });
+		fs.symlinkSync(
+			entroAuthDir,
+			path.join(webAppDir, "node_modules/entro-auth"),
+			"junction",
+		);
+		fs.writeFileSync(
+			path.join(webAppDir, "package.json"),
+			JSON.stringify(
+				{
+					name: "web",
+					version: "0.0.0",
+					type: "module",
+					dependencies: { "@repo/auth": "0.0.0", "entro-auth": "*" },
+				},
+				null,
+				2,
+			),
+		);
 
 		const compilerOptions = {
 			target: "ES2022",
@@ -170,6 +194,7 @@ authClient.useSession();
 			const err = error as { stdout?: string; stderr?: string };
 			const output = `${err.stdout ?? ""}${err.stderr ?? ""}`;
 			expect(output).not.toContain("TS2742");
+			expect(output).not.toContain("TS2883");
 			throw new Error(output, { cause: error });
 		} finally {
 			cleanup();

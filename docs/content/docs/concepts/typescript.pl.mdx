@@ -42,6 +42,21 @@ Gdy `strict` ma wartość `true`, `strictNullChecks` też jest włączone. Jeśl
 Pakiet, który eksportuje swoją instancję auth i jest budowany z `declaration: true` (jak często bywa ze współdzielonym pakietem w monorepo), potrzebuje tylko tych pakietów Entro Auth, od których już zależy. Kompilator zapisuje typ instancji w pliku deklaracji pakietu, a każda nazwa w tym typie jest eksportowana przez te pakiety.
 Jeśli budowanie kończy się błędem TS2883 (`The inferred type of 'auth' cannot be named without a reference to …`) lub TS4023, oznacza to, że typ z jednej z naszych zależności trafił do instancji pod nazwą, której nie eksportujemy. To błąd po naszej stronie. Dopóki nie zostanie naprawiony, dodanie pakietu wskazanego w komunikacie (np. `zod`) do twoich zależności pozwala ukończyć budowanie.
 
+### Ponowny eksport klienta z pakietu \[#re-exporting-the-client-from-a-package]
+
+Gdy jeden pakiet monorepo tworzy klienta auth, a aplikacja eksportuje to, co on zwraca, plik deklaracji aplikacji musi nazwać typ klienta, który składa się z typów eksportowanych przez Entro Auth. Plik deklaracji może je nazwać tylko przez pakiet, od którego aplikacja sama zależy. Dodaj `entro-auth` do `dependencies` aplikacji, obok swojego współdzielonego pakietu:
+
+```json title="apps/web/package.json"
+{
+  "dependencies": {
+    "@repo/auth": "workspace:*",
+    "entro-auth": "^2.2.0"
+  }
+}
+```
+
+Bez tego TypeScript 7.1 i nowsze zatrzymują build błędem TS2883 (`The inferred type of 'authClient' cannot be named without a reference to 'ReactAuthClient' from …/node_modules/entro-auth/…`). Wcześniejsze wersje zapisywały w pliku deklaracji import, którego aplikacja nie mogła rozwiązać, co przy `skipLibCheck` pozostawało niezauważone. Możesz też nadać eksportowi własny, jawny typ.
+
 ## Wnioskowanie typów \[#inferring-types]
 
 Zarówno SDK klienta, jak i serwer udostępniają typy, które możesz wywnioskować za pomocą właściwości `$Infer`. Wtyczki mogą rozszerzać typy bazowe, takie jak `User` i `Session`, a `$Infer` pozwala wywnioskować te typy. Wtyczki mogą też dostarczać dodatkowe typy, które również da się wywnioskować przez `$Infer`.

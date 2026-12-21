@@ -42,6 +42,21 @@ When `strict` is `true`, `strictNullChecks` is enabled as well. If you explicitl
 A package that exports its auth instance and is built with `declaration: true`, as a shared package of a monorepo often is, needs only the Entro Auth packages it already depends on. The compiler writes the type of the instance into the package's declaration file, and every name in that type is one those packages export.
 If the build stops with TS2883 (`The inferred type of 'auth' cannot be named without a reference to …`) or TS4023, a type of one of our own dependencies has reached the instance under a name we do not export. That is a defect on our side. Until it is fixed, adding the package the message names (`zod`, for example) to your own dependencies gets the build through.
 
+### Re-exporting the client from a package
+
+When one package of a monorepo creates the auth client and an app exports what it returns, the app's declaration file has to name the client's type, which is made of types Entro Auth exports. A declaration file can only name them through a package the app itself depends on. Add `entro-auth` to the app's own `dependencies`, beside your shared package:
+
+```json title="apps/web/package.json"
+{
+  "dependencies": {
+    "@repo/auth": "workspace:*",
+    "entro-auth": "^2.2.0"
+  }
+}
+```
+
+Without it, TypeScript 7.1 and later stop the build with TS2883 (`The inferred type of 'authClient' cannot be named without a reference to 'ReactAuthClient' from …/node_modules/entro-auth/…`). Earlier versions wrote an import into the declaration file that the app could not resolve, which went unnoticed with `skipLibCheck`. Annotating the export with a type of your own works too.
+
 ## Inferring Types
 
 Both the client SDK and the server offer types that can be inferred using the `$Infer` property. Plugins can extend base types like `User` and `Session`, and you can use `$Infer` to infer these types. Additionally, plugins can provide extra types that can also be inferred through `$Infer`.
