@@ -263,6 +263,8 @@ export const ko: TranslationDictionary = {
 	INVITATION_REQUIRED: "가입하려면 초대가 필요합니다",
 	INVALID_INVITATION: "초대가 유효하지 않거나 만료되었습니다",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "대기자 명단을 관리할 권한이 없습니다",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "이 감사 로그 항목을 읽을 권한이 없습니다",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"패스키 출처가 설정되어 있지 않습니다. 패스키 플러그인의 `origin` 옵션을 설정하거나 `baseURL`을 구성해 주세요.",

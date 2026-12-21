@@ -259,6 +259,8 @@ export const bn: TranslationDictionary = {
 	INVITATION_REQUIRED: "সাইন আপ করতে আমন্ত্রণ প্রয়োজন",
 	INVALID_INVITATION: "আমন্ত্রণটি বৈধ নয় বা এর মেয়াদ শেষ হয়ে গেছে",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "আপনার অপেক্ষমাণ তালিকা পরিচালনা করার অনুমতি নেই",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "আপনার এই অডিট লগ এন্ট্রিগুলি পড়ার অনুমতি নেই",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"পাসকির অরিজিন কনফিগার করা নেই। পাসকি প্লাগইনের `origin` অপশন সেট করুন অথবা `baseURL` কনফিগার করুন।",

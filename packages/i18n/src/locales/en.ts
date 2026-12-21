@@ -269,6 +269,9 @@ export const en: TranslationDictionary = {
 	INVITATION_REQUIRED: "An invitation is required to sign up",
 	INVALID_INVITATION: "The invitation is not valid or has expired",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "You are not allowed to manage the waitlist",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"You are not allowed to read these audit log entries",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Passkey origin is not configured. Set the `origin` option of the passkey plugin or configure `baseURL`.",

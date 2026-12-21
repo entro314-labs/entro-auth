@@ -284,6 +284,9 @@ export const ru: TranslationDictionary = {
 	INVALID_INVITATION: "Приглашение недействительно или его срок действия истёк",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"У вас нет прав на управление списком ожидания",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"У вас нет прав на чтение этих записей журнала аудита",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin для ключей доступа не настроен. Задайте параметр `origin` плагина passkey или настройте `baseURL`.",

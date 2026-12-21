@@ -274,6 +274,9 @@ export const sv: TranslationDictionary = {
 	INVALID_INVITATION: "Inbjudan är ogiltig eller har gått ut",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"Du har inte behörighet att hantera väntelistan",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Du har inte behörighet att läsa dessa poster i granskningsloggen",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Passkey-origin är inte konfigurerad. Ange alternativet `origin` för passkey-pluginet eller konfigurera `baseURL`.",

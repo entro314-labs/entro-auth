@@ -286,6 +286,9 @@ export const el: TranslationDictionary = {
 	INVALID_INVITATION: "Η πρόσκληση δεν είναι έγκυρη ή έχει λήξει",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"Δεν επιτρέπεται να διαχειριστείτε τη λίστα αναμονής",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Δεν επιτρέπεται να διαβάσετε αυτές τις εγγραφές του αρχείου ελέγχου",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Η προέλευση για τα κλειδιά πρόσβασης δεν έχει ρυθμιστεί. Ορίστε την επιλογή `origin` του πρόσθετου passkey ή ρυθμίστε το `baseURL`.",

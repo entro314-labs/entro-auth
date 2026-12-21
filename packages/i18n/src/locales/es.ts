@@ -284,6 +284,9 @@ export const es: TranslationDictionary = {
 	INVALID_INVITATION: "La invitación no es válida o ha caducado",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"No tienes permiso para gestionar la lista de espera",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"No tienes permiso para leer estas entradas del registro de auditoría",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"El origen de las llaves de acceso no está configurado. Establece la opción `origin` del plugin de llaves de acceso o configura `baseURL`.",

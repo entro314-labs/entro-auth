@@ -273,6 +273,8 @@ export const nl: TranslationDictionary = {
 	INVITATION_REQUIRED: "Er is een uitnodiging nodig om je te registreren",
 	INVALID_INVITATION: "De uitnodiging is ongeldig of verlopen",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Je mag de wachtlijst niet beheren",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "Je mag deze auditlogvermeldingen niet lezen",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"De passkey-origin is niet geconfigureerd. Stel de optie `origin` van de passkey-plugin in of configureer `baseURL`.",

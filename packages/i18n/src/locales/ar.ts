@@ -259,6 +259,8 @@ export const ar: TranslationDictionary = {
 	INVITATION_REQUIRED: "التسجيل يتطلب دعوة",
 	INVALID_INVITATION: "الدعوة غير صالحة أو انتهت صلاحيتها",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "غير مسموح لك بإدارة قائمة الانتظار",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "غير مسموح لك بقراءة إدخالات سجل التدقيق هذه",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"مصدر مفتاح المرور غير مُعدّ. عيّن خيار `origin` في إضافة مفاتيح المرور أو اضبط `baseURL`.",

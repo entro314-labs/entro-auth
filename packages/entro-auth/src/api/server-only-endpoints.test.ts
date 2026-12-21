@@ -1,6 +1,7 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { describe, expect, it } from "vitest";
 import { additionalEmails } from "../plugins/additional-emails";
+import { auditLog } from "../plugins/audit-log";
 import { emailOTP } from "../plugins/email-otp";
 import { jwt } from "../plugins/jwt";
 import { organization } from "../plugins/organization";
@@ -35,6 +36,8 @@ const SERVER_ONLY_ENDPOINTS = [
 	"verifyJWT",
 	"enqueueOutboxEvent",
 	"deliverOutbox",
+	"verifyAuditLog",
+	"pruneAuditLog",
 	"listVerifiedEmails",
 ] as const;
 
@@ -50,6 +53,7 @@ describe("server-only endpoints", async () => {
 			}),
 			jwt(),
 			outbox(),
+			auditLog(),
 			additionalEmails({ async sendVerificationCode() {} }),
 		],
 	});

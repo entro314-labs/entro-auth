@@ -282,6 +282,9 @@ export const uk: TranslationDictionary = {
 	INVALID_INVITATION: "Запрошення недійсне або термін його дії минув",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"У вас немає прав на керування списком очікування",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"У вас немає прав на читання цих записів журналу аудиту",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin для ключів доступу не налаштовано. Задайте параметр `origin` плагіна passkey або налаштуйте `baseURL`.",

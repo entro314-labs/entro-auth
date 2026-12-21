@@ -286,6 +286,9 @@ export const de: TranslationDictionary = {
 	INVITATION_REQUIRED: "Für die Registrierung ist eine Einladung erforderlich",
 	INVALID_INVITATION: "Die Einladung ist ungültig oder abgelaufen",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Sie dürfen die Warteliste nicht verwalten",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Sie dürfen diese Audit-Log-Einträge nicht lesen",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Der Passkey-Origin ist nicht konfiguriert. Setzen Sie die Option `origin` des Passkey-Plugins oder konfigurieren Sie `baseURL`.",

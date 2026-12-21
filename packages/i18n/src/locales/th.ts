@@ -244,6 +244,8 @@ export const th: TranslationDictionary = {
 	INVITATION_REQUIRED: "ต้องมีคำเชิญจึงจะสมัครใช้งานได้",
 	INVALID_INVITATION: "คำเชิญไม่ถูกต้องหรือหมดอายุแล้ว",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "คุณไม่ได้รับอนุญาตให้จัดการรายชื่อรอ",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "คุณไม่ได้รับอนุญาตให้อ่านรายการบันทึกการตรวจสอบเหล่านี้",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"ยังไม่ได้ตั้งค่า origin ของพาสคีย์ กรุณาตั้งค่าตัวเลือก `origin` ของปลั๊กอินพาสคีย์หรือกำหนดค่า `baseURL`",

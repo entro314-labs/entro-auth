@@ -282,6 +282,9 @@ export const id: TranslationDictionary = {
 	INVALID_INVITATION: "Undangan tidak valid atau sudah kedaluwarsa",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"Anda tidak diizinkan mengelola daftar tunggu",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Anda tidak diizinkan membaca entri log audit ini",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin passkey belum dikonfigurasi. Atur opsi `origin` pada plugin passkey atau konfigurasikan `baseURL`.",

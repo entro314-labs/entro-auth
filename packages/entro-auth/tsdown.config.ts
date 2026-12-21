@@ -61,6 +61,7 @@ export default defineConfig({
 		"./src/plugins/one-time-token/index.ts",
 		"./src/plugins/siwe/index.ts",
 		"./src/plugins/waitlist/index.ts",
+		"./src/plugins/audit-log/index.ts",
 		"./src/test-utils/index.ts",
 	],
 	treeshake: true,

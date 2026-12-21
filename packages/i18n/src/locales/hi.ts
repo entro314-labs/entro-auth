@@ -265,6 +265,9 @@ export const hi: TranslationDictionary = {
 	INVITATION_REQUIRED: "साइन अप करने के लिए आमंत्रण आवश्यक है",
 	INVALID_INVITATION: "आमंत्रण मान्य नहीं है या उसकी समय-सीमा समाप्त हो गई है",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "आपको प्रतीक्षा सूची प्रबंधित करने की अनुमति नहीं है",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"आपको इन ऑडिट लॉग प्रविष्टियों को पढ़ने की अनुमति नहीं है",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"पासकी का ऑरिजिन कॉन्फ़िगर नहीं है। पासकी प्लगइन का `origin` विकल्प सेट करें या `baseURL` कॉन्फ़िगर करें।",

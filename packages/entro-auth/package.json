@@ -164,6 +164,9 @@
       "plugins/waitlist": [
         "./dist/plugins/waitlist/index.d.mts"
       ],
+      "plugins/audit-log": [
+        "./dist/plugins/audit-log/index.d.mts"
+      ],
       "plugins/one-tap": [
         "./dist/plugins/one-tap/index.d.mts"
       ],
@@ -452,6 +455,11 @@
       "dev-source": "./src/plugins/waitlist/index.ts",
       "types": "./dist/plugins/waitlist/index.d.mts",
       "default": "./dist/plugins/waitlist/index.mjs"
+    },
+    "./plugins/audit-log": {
+      "dev-source": "./src/plugins/audit-log/index.ts",
+      "types": "./dist/plugins/audit-log/index.d.mts",
+      "default": "./dist/plugins/audit-log/index.mjs"
     },
     "./plugins/one-tap": {
       "dev-source": "./src/plugins/one-tap/index.ts",

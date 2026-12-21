@@ -263,6 +263,9 @@ export const fa: TranslationDictionary = {
 	INVITATION_REQUIRED: "برای ثبت‌نام دعوت‌نامه لازم است",
 	INVALID_INVITATION: "دعوت‌نامه معتبر نیست یا منقضی شده است",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "شما اجازه مدیریت فهرست انتظار را ندارید",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"شما اجازه خواندن این ورودی‌های گزارش ممیزی را ندارید",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"مبدأ کلید عبور پیکربندی نشده است. گزینه `origin` افزونه کلید عبور را تنظیم کنید یا `baseURL` را پیکربندی کنید.",

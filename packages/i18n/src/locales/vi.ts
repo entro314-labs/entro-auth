@@ -273,6 +273,9 @@ export const vi: TranslationDictionary = {
 	INVITATION_REQUIRED: "Cần có lời mời để đăng ký",
 	INVALID_INVITATION: "Lời mời không hợp lệ hoặc đã hết hạn",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Bạn không được phép quản lý danh sách chờ",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Bạn không được phép đọc các mục nhật ký kiểm tra này",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin của khóa truy cập chưa được cấu hình. Hãy đặt tùy chọn `origin` của plugin passkey hoặc cấu hình `baseURL`.",

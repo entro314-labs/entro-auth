@@ -290,6 +290,9 @@ export const pt: TranslationDictionary = {
 	INVALID_INVITATION: "O convite não é válido ou expirou",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"Você não tem permissão para gerenciar a lista de espera",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Você não tem permissão para ler estas entradas do registro de auditoria",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"A origem das chaves de acesso não está configurada. Defina a opção `origin` do plugin de chaves de acesso ou configure `baseURL`.",

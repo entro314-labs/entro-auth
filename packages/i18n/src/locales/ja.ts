@@ -274,6 +274,9 @@ export const ja: TranslationDictionary = {
 	INVALID_INVITATION: "招待が無効か、有効期限が切れています",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST:
 		"ウェイティングリストを管理する権限がありません",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"これらの監査ログのエントリを読む権限がありません",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"パスキーのオリジンが設定されていません。パスキープラグインの `origin` オプションを設定するか、`baseURL` を設定してください。",

@@ -5,6 +5,7 @@ export * from "./account-events";
 export * from "./additional-emails";
 export * from "./admin";
 export * from "./anonymous";
+export * from "./audit-log";
 export * from "./bearer";
 export * from "./captcha";
 export * from "./custom-session";

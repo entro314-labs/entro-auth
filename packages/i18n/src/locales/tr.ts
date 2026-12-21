@@ -265,6 +265,9 @@ export const tr: TranslationDictionary = {
 	INVITATION_REQUIRED: "Kaydolmak için davet gerekli",
 	INVALID_INVITATION: "Davet geçerli değil veya süresi dolmuş",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Bekleme listesini yönetme izniniz yok",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG:
+		"Bu denetim günlüğü kayıtlarını okuma izniniz yok",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Geçiş anahtarı kökeni yapılandırılmamış. passkey eklentisinin `origin` seçeneğini ayarlayın veya `baseURL` değerini yapılandırın.",

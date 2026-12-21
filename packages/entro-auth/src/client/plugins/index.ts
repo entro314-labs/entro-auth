@@ -10,6 +10,7 @@ export type * from "../../types/helper";
 export * from "../../plugins/additional-fields/client";
 export * from "../../plugins/additional-emails/client";
 export * from "../../plugins/admin/client";
+export * from "../../plugins/audit-log/client";
 export * from "../../plugins/anonymous/client";
 export * from "../../plugins/captcha/client";
 export * from "../../plugins/custom-session/client";

@@ -227,6 +227,8 @@ export const zh: TranslationDictionary = {
 	INVITATION_REQUIRED: "注册需要邀请",
 	INVALID_INVITATION: "邀请无效或已过期",
 	NOT_ALLOWED_TO_MANAGE_WAITLIST: "您无权管理候补名单",
+	// Audit log plugin
+	NOT_ALLOWED_TO_READ_AUDIT_LOG: "您无权读取这些审计日志条目",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"未配置通行密钥的来源。请设置通行密钥插件的 `origin` 选项，或配置 `baseURL`",
