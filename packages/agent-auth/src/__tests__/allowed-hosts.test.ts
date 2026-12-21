@@ -243,6 +243,40 @@ describe("a dynamic baseURL.allowedHosts", () => {
 		expect(ok.status).toBe(200);
 	});
 
+	it("reports an agent of a host registered under one base URL as inactive when introspected under another", async () => {
+		const s = await setup();
+		const host = await generateTestKeypair();
+		const { agent, agentId } = await s.selfRegister(A, host, "first");
+		const introspect = async (base: string) => {
+			const token = await sign(
+				agent,
+				"agent+jwt",
+				{},
+				{
+					sub: agentId,
+					aud: base,
+					url: `${base}/agent/session`,
+					method: "GET",
+					body: "",
+				},
+			);
+			const res = await s.t.auth.handler(
+				new Request(`${base}/agent/introspect`, {
+					method: "POST",
+					headers: {
+						host: new URL(base).host,
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({ token }),
+				}),
+			);
+			expect(res.status).toBe(200);
+			return (await json<{ active: boolean }>(res)).active;
+		};
+		expect(await introspect(B)).toBe(false);
+		expect(await introspect(A)).toBe(true);
+	});
+
 	it("binds a host created before its base URL was recorded to its first verified request", async () => {
 		const s = await setup();
 		const host = await generateTestKeypair();

@@ -6,6 +6,7 @@ import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../constants";
 import type {
 	Agent,
 	AgentCapabilityGrant,
+	AgentHost,
 	AgentJWK,
 	ResolvedAgentAuthOptions,
 } from "../types";
@@ -14,6 +15,7 @@ import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
 import {
 	activeGrants,
+	currentAudience,
 	getCapabilityLocation,
 	verifyAudience,
 } from "./_helpers";
@@ -78,6 +80,17 @@ export function introspect(
 
 			if (!agent) return ctx.json(inactive);
 			if (agent.status !== "active") return ctx.json(inactive);
+			// With a dynamic base URL, an agent of a host created under another
+			// allowed host is not active here (see checkHostAudience).
+			if (opts.dynamicBaseURL && agent.hostId) {
+				const host = await ctx.context.adapter.findOne<AgentHost>({
+					model: TABLE.host,
+					where: [{ field: "id", value: agent.hostId }],
+				});
+				if (host?.audience && host.audience !== currentAudience(ctx)) {
+					return ctx.json(inactive);
+				}
+			}
 
 			let publicKey: AgentJWK | null = null;
 
