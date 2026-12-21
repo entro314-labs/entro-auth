@@ -102,3 +102,59 @@ describe("OIDC ID token claim validation", async () => {
 		);
 	});
 });
+
+/**
+ * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+ */
+describe("OIDC ID token algorithms", async () => {
+	const jwksEndpoint = "https://idp.example.com/jwks";
+	const issuer = "https://idp.example.com";
+	const clientId = "workforce-client";
+	const ed25519 = await generateKeyPair("Ed25519");
+	const es256 = await generateKeyPair("ES256");
+	const jwks = {
+		keys: [
+			{ ...(await exportJWK(ed25519.publicKey)), kid: "ed", alg: "Ed25519" },
+			{ ...(await exportJWK(es256.publicKey)), kid: "es", alg: "ES256" },
+		],
+	};
+	const signIdToken = (alg: "Ed25519" | "ES256") =>
+		new SignJWT({})
+			.setProtectedHeader({ alg, kid: alg === "ES256" ? "es" : "ed" })
+			.setIssuer(issuer)
+			.setAudience(clientId)
+			.setSubject(`user-${alg}`)
+			.setIssuedAt()
+			.setExpirationTime("5m")
+			.sign(alg === "ES256" ? es256.privateKey : ed25519.privateKey);
+	const validate = (token: string) =>
+		validateOIDCIdToken(
+			token,
+			jwksEndpoint,
+			{ audience: clientId, issuer },
+			() => true,
+		);
+
+	beforeEach(() => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json(jwks)),
+		);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("refuses an algorithm outside the allow-list", async () => {
+		await expect(validate(await signIdToken("Ed25519"))).rejects.toMatchObject({
+			code: "ERR_JOSE_ALG_NOT_ALLOWED",
+		});
+	});
+
+	it("accepts an algorithm on the allow-list", async () => {
+		await expect(validate(await signIdToken("ES256"))).resolves.toMatchObject({
+			payload: { sub: "user-ES256" },
+		});
+	});
+});

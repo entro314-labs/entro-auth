@@ -8,6 +8,7 @@
  * @see https://openid.net/specs/openid-connect-discovery-1_0.html
  */
 
+import { ASYMMETRIC_SIGNING_ALGORITHMS } from "@entro-auth/core/oauth2";
 import {
 	classifyResolvedHost,
 	verifyIdToken,
@@ -456,6 +457,8 @@ export async function validateOIDCIdToken(
 		jwks,
 		audience: options.audience,
 		issuer: options.issuer,
+		// Only the asymmetric algorithms on the framework's allow-list.
+		algorithms: [...ASYMMETRIC_SIGNING_ALGORITHMS],
 	});
 	assertOIDCAuthorizedParty(verified.payload, options.audience);
 	return verified;
