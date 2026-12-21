@@ -612,13 +612,13 @@ describe("opsisid", async () => {
 			);
 		});
 
-		it("refuses a token signed with an advertised algorithm outside the allow-list", async () => {
-			// jose would verify Ed25519 with the published key; the allow-list does not.
+		/**
+		 * @see https://www.rfc-editor.org/rfc/rfc9864
+		 */
+		it("verifies a token signed with Ed25519 when OpsisID advertises it", async () => {
 			op.behaviour.algs = ["Ed25519"];
 			op.behaviour.signAlg = "Ed25519";
-			expect(await verifyThrough(await verifyInstance())).toBe(
-				"/account?error=invalid_token",
-			);
+			expect(await verifyThrough(await verifyInstance())).toBe("/account");
 		});
 
 		it("verifies only the pinned algorithms when `algorithms` is set", async () => {
@@ -732,7 +732,8 @@ describe("idTokenAlgorithms", () => {
 	it("falls back to ES256 when discovery advertises nothing usable", () => {
 		expect(idTokenAlgorithms(undefined)).toEqual(["ES256"]);
 		expect(idTokenAlgorithms([])).toEqual(["ES256"]);
-		expect(idTokenAlgorithms(["none", "HS256", "Ed25519"])).toEqual(["ES256"]);
+		expect(idTokenAlgorithms(["none", "HS256", "ES256K"])).toEqual(["ES256"]);
+		expect(idTokenAlgorithms(["none", "Ed25519"])).toEqual(["Ed25519"]);
 		expect(idTokenAlgorithms("ES384")).toEqual(["ES256"]);
 	});
 
