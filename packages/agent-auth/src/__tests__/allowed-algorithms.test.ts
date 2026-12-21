@@ -154,11 +154,10 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 		}
 	});
 
-	it("register: an unknown host's JWKS key", async () => {
-		for (const [allowed, accepted] of [
-			[NOT_LISTED, false],
-			[LISTED, true],
-		] as const) {
+	it("register: an unknown host's JWKS key is never fetched before its JWT is verified", async () => {
+		// A host the server does not know must carry its key in the JWT; a JWKS
+		// URL alone is refused without a fetch, listed algorithm or not.
+		for (const allowed of [NOT_LISTED, LISTED]) {
 			const { client, hostJWT } = await setup([...allowed]);
 			const host = await generateTestKeypair("P-256");
 			const url = "https://dynamic.example.com/jwks.json";
@@ -177,12 +176,8 @@ describe("allowedKeyAlgorithms on every verification path", () => {
 				},
 				body: JSON.stringify({ name: "Agent", mode: "autonomous" }),
 			});
-			if (accepted) {
-				expect(res.ok).toBe(true);
-			} else {
-				expect(res.ok).toBe(false);
-				expect(await errorOf(res)).toBe("unsupported_algorithm");
-			}
+			expect(res.status).toBe(401);
+			expect(globalThis.fetch).not.toHaveBeenCalled();
 			vi.restoreAllMocks();
 		}
 	});

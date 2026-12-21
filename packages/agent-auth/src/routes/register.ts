@@ -18,7 +18,11 @@ import { hasCapability, parseCapabilityIds } from "../utils/capabilities";
 import { verifyJWT } from "../utils/crypto";
 import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore } from "../utils/jwks-cache";
-import { createMemoryJwksCache } from "../utils/jwks-cache";
+import {
+	createMemoryJwksCache,
+	isFetchableJwksUrl,
+	JWKS_URL_RULE,
+} from "../utils/jwks-cache";
 import { DISPLAY_LIMITS, sanitizeDisplayText } from "../utils/sanitize";
 import {
 	buildApprovalInfo,
@@ -169,6 +173,12 @@ export function register(
 				decoded.host_jwks_url && typeof decoded.host_jwks_url === "string"
 					? decoded.host_jwks_url
 					: null;
+			if (
+				(hostJwksUrl && !isFetchableJwksUrl(hostJwksUrl)) ||
+				(agentJwksUrl && !isFetchableJwksUrl(agentJwksUrl))
+			) {
+				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
+			}
 			const hostInlinePubKey =
 				decoded.host_public_key && typeof decoded.host_public_key === "object"
 					? (decoded.host_public_key as AgentJWK)
@@ -354,22 +364,16 @@ export function register(
 					throw agentError("FORBIDDEN", ERR.DYNAMIC_HOST_REGISTRATION_DISABLED);
 				}
 
-				let resolvedHostPubKey: AgentJWK | null = null;
-
-				if (hostJwksUrl) {
-					const header = decodeProtectedHeader(hostJWT);
-					if (header.kid) {
-						const key = await cache.getKeyByKid(hostJwksUrl, header.kid);
-						if (key) resolvedHostPubKey = key;
-					}
-				}
-
-				if (!resolvedHostPubKey && hostInlinePubKey) {
-					resolvedHostPubKey = hostInlinePubKey;
-				}
-
+				// A host the server does not know carries its key in the JWT. Its
+				// JWKS URL, if any, is fetched only once it is a registered host:
+				// never on the word of a JWT nobody has verified yet.
+				const resolvedHostPubKey = hostInlinePubKey;
 				if (!resolvedHostPubKey) {
-					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
+					throw agentError(
+						"UNAUTHORIZED",
+						ERR.INVALID_JWT,
+						"A host that registers itself must carry host_public_key.",
+					);
 				}
 
 				// The key is stored with the new host: refuse it as /host/create would.

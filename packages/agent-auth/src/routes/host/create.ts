@@ -7,6 +7,7 @@ import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";
 import type { AgentHost, ResolvedAgentAuthOptions } from "../../types";
 import { generateEnrollmentToken } from "../../utils/approval";
 import type { JtiCacheStore } from "../../utils/jti-cache";
+import { isFetchableJwksUrl, JWKS_URL_RULE } from "../../utils/jwks-cache";
 import {
 	findHostByKey,
 	hostKeyThumbprint,
@@ -76,6 +77,9 @@ export function createHost(
 				publicKey: bodyPublicKey,
 				nonce: session.user.id,
 			});
+			if (jwksUrl && !isFetchableJwksUrl(jwksUrl)) {
+				throw agentError("BAD_REQUEST", ERR.INVALID_REQUEST, JWKS_URL_RULE);
+			}
 			const isEnrollmentFlow = !publicKey && !jwksUrl;
 
 			const defaultCapabilityIds =

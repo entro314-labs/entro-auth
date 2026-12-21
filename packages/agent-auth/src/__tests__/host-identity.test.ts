@@ -216,6 +216,7 @@ describe("host identity", () => {
 				signer: victim,
 				iss: victimThumbprint,
 				kid: "victim-key",
+				hostPublicKey: { ...victim.publicKey, kid: "victim-key" },
 				claims: { host_jwks_url: victimJwks },
 			}),
 			"victim-agent",

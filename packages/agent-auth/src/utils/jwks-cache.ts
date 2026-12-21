@@ -1,57 +1,112 @@
 import type { SecondaryStorage } from "@entro-auth/core/db";
+import { isPublicRoutableHost } from "@entro-auth/core/utils/host";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import type { AgentJWK } from "../types";
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
+/** A key id the cached set lacks triggers a refetch at most this often. */
+const MIN_REFETCH_MS = 60_000;
 const MAX_URL_LENGTH = 2048;
+/** One deadline over the whole exchange: redirects, headers and body. */
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 1_048_576;
 const MAX_REDIRECTS = 3;
 
-const BLOCKED_HOSTNAMES = new Set([
-	"localhost",
-	"127.0.0.1",
-	"[::1]",
-	"0.0.0.0",
-]);
-
-function isBlockedHostname(hostname: string): boolean {
-	if (BLOCKED_HOSTNAMES.has(hostname)) return true;
-	const bare = hostname.replace(/^\[|\]$/g, "");
-	if (bare === "::1" || bare === "0:0:0:0:0:0:0:1") return true;
-	if (/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.)/.test(hostname))
-		return true;
-	// IPv6 link-local (fe80::/10) and unique-local (fc00::/7)
-	if (/^fe[89ab]/i.test(bare) || /^f[cd]/i.test(bare)) return true;
-	if (hostname.endsWith(".local") || hostname.endsWith(".internal"))
-		return true;
-	return false;
-}
+/** What a JWKS URL must be, for error messages. */
+export const JWKS_URL_RULE =
+	"A JWKS URL must be an HTTPS URL on a public host.";
 
 export interface JwksCacheStore {
 	getKeyByKid(jwksUrl: string, kid: string): Promise<AgentJWK | null>;
 	clear(): void | Promise<void>;
 }
 
+/**
+ * Whether the server may fetch a JWKS from `url`: HTTPS, at most 2048
+ * characters, on a host that is publicly routable by the framework's own
+ * check (no loopback, private, link-local, shared, reserved or metadata
+ * address, IPv4-mapped IPv6 included). The check is on the name as written:
+ * a public name that resolves to a private address is not caught here.
+ */
+export function isFetchableJwksUrl(url: string): boolean {
+	if (url.length > MAX_URL_LENGTH) return false;
+	try {
+		const parsed = new URL(url);
+		const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
+		return (
+			parsed.protocol === "https:" &&
+			isPublicRoutableHost(hostname) &&
+			// mDNS and other local-only names the framework's check accepts.
+			!hostname.endsWith(".local") &&
+			!hostname.endsWith(".localhost")
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Reads a body up to `max` bytes, as it streams; null past that, or when
+ * `signal` aborts first.
+ */
+async function readLimited(
+	res: Response,
+	max: number,
+	signal: AbortSignal,
+): Promise<string | null> {
+	if (!res.body) return "";
+	const reader = res.body.getReader();
+	const onAbort = () => {
+		void reader.cancel().catch(() => {});
+	};
+	signal.addEventListener("abort", onAbort, { once: true });
+	try {
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (signal.aborted) return null;
+			if (done) break;
+			total += value.byteLength;
+			if (total > max) {
+				await reader.cancel().catch(() => {});
+				return null;
+			}
+			chunks.push(value);
+		}
+		const all = new Uint8Array(total);
+		let at = 0;
+		for (const chunk of chunks) {
+			all.set(chunk, at);
+			at += chunk.byteLength;
+		}
+		return new TextDecoder().decode(all);
+	} finally {
+		signal.removeEventListener("abort", onAbort);
+	}
+}
+
 async function fetchKeys(url: string): Promise<AgentJWK[] | null> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 	try {
 		let currentUrl = url;
 
 		for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-			const parsed = new URL(currentUrl);
-			if (parsed.protocol !== "https:") return null;
-			if (isBlockedHostname(parsed.hostname)) return null;
-
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+			// Every hop, the first included, must be a public HTTPS host.
+			if (!isFetchableJwksUrl(currentUrl)) return null;
 
 			const res = await fetch(currentUrl, {
 				signal: controller.signal,
 				headers: { Accept: "application/json" },
 				redirect: "manual",
 			});
-			clearTimeout(timer);
 
-			if (res.status >= 300 && res.status < 400) {
+			if (
+				res.type === "opaqueredirect" ||
+				(res.status >= 300 && res.status < 400)
+			) {
+				await res.body?.cancel().catch(() => {});
 				const location = res.headers.get("location");
 				if (!location || redirects === MAX_REDIRECTS) return null;
 				currentUrl = new URL(location, currentUrl).href;
@@ -59,6 +114,7 @@ async function fetchKeys(url: string): Promise<AgentJWK[] | null> {
 			}
 
 			if (!res.ok) {
+				await res.body?.cancel().catch(() => {});
 				console.error(
 					`[agent-auth] JWKS fetch failed: ${currentUrl} responded with status ${res.status}`,
 				);
@@ -67,11 +123,16 @@ async function fetchKeys(url: string): Promise<AgentJWK[] | null> {
 
 			const contentLength = res.headers.get("content-length");
 			if (contentLength && Number(contentLength) > MAX_RESPONSE_BYTES) {
+				await res.body?.cancel().catch(() => {});
 				return null;
 			}
 
-			const text = await res.text();
-			if (text.length > MAX_RESPONSE_BYTES) return null;
+			const text = await readLimited(
+				res,
+				MAX_RESPONSE_BYTES,
+				controller.signal,
+			);
+			if (text === null) return null;
 
 			const body = JSON.parse(text) as { keys?: AgentJWK[] };
 			if (!body.keys || !Array.isArray(body.keys)) return null;
@@ -83,17 +144,8 @@ async function fetchKeys(url: string): Promise<AgentJWK[] | null> {
 	} catch (err) {
 		console.error("[agent-auth] JWKS fetch error:", err);
 		return null;
-	}
-}
-
-function validateUrl(url: string): boolean {
-	if (url.length > MAX_URL_LENGTH || !url.startsWith("https://")) return false;
-	try {
-		const parsed = new URL(url);
-		if (isBlockedHostname(parsed.hostname)) return false;
-		return true;
-	} catch {
-		return false;
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
@@ -113,7 +165,7 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 
 	return {
 		async getKeyByKid(jwksUrl, kid) {
-			if (!validateUrl(jwksUrl)) return null;
+			if (!isFetchableJwksUrl(jwksUrl)) return null;
 
 			let entry = cache.get(jwksUrl);
 			const now = Date.now();
@@ -128,6 +180,9 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 			const match = entry.keys.find((k) => k.kid === kid);
 			if (match) return match;
 
+			// An unknown key id refetches (the host may have rotated), but at
+			// most once a minute per URL, so it cannot be used to hammer it.
+			if (Date.now() - entry.fetchedAt < MIN_REFETCH_MS) return null;
 			const freshKeys = await fetchKeys(jwksUrl);
 			if (!freshKeys) return null;
 			entry = { keys: freshKeys, fetchedAt: Date.now() };
@@ -143,6 +198,32 @@ export function createMemoryJwksCache(ttlMs = DEFAULT_TTL_MS): MemoryJwksCache {
 
 const JWKS_PREFIX = "agent-auth:jwks:";
 
+/**
+ * A key set read back from secondary storage: `{ keys, fetchedAt }`, or a
+ * bare array written by an earlier version (treated as fetched long ago).
+ */
+function readCachedKeySet(
+	cached: unknown,
+): { keys: AgentJWK[]; fetchedAt: number } | null {
+	let value: unknown = cached;
+	if (typeof cached === "string") {
+		try {
+			value = JSON.parse(cached);
+		} catch {
+			return null;
+		}
+	}
+	if (Array.isArray(value)) return { keys: value as AgentJWK[], fetchedAt: 0 };
+	if (
+		isRecord(value) &&
+		Array.isArray(value.keys) &&
+		typeof value.fetchedAt === "number"
+	) {
+		return { keys: value.keys as AgentJWK[], fetchedAt: value.fetchedAt };
+	}
+	return null;
+}
+
 function createSecondaryStorageJwksCache(
 	storage: SecondaryStorage,
 	ttlMs = DEFAULT_TTL_MS,
@@ -151,35 +232,33 @@ function createSecondaryStorageJwksCache(
 
 	return {
 		async getKeyByKid(jwksUrl, kid) {
-			if (!validateUrl(jwksUrl)) return null;
+			if (!isFetchableJwksUrl(jwksUrl)) return null;
 
 			const cacheKey = `${JWKS_PREFIX}${jwksUrl}`;
-			const cached = await storage.get(cacheKey);
+			const cached = readCachedKeySet(await storage.get(cacheKey));
+			const store = (keys: AgentJWK[]) =>
+				storage.set(
+					cacheKey,
+					JSON.stringify({ keys, fetchedAt: Date.now() }),
+					ttlSec,
+				);
 
-			let keys: AgentJWK[] | null = null;
-			if (cached) {
-				try {
-					keys =
-						typeof cached === "string"
-							? (JSON.parse(cached) as AgentJWK[])
-							: (cached as AgentJWK[] | null);
-				} catch {
-					keys = null;
-				}
-			}
-
-			if (!keys) {
-				keys = await fetchKeys(jwksUrl);
+			let entry = cached;
+			if (!entry) {
+				const keys = await fetchKeys(jwksUrl);
 				if (!keys) return null;
-				await storage.set(cacheKey, JSON.stringify(keys), ttlSec);
+				await store(keys);
+				entry = { keys, fetchedAt: Date.now() };
 			}
 
-			const match = keys.find((k) => k.kid === kid);
+			const match = entry.keys.find((k) => k.kid === kid);
 			if (match) return match;
 
+			// An unknown key id refetches at most once a minute per URL.
+			if (Date.now() - entry.fetchedAt < MIN_REFETCH_MS) return null;
 			const freshKeys = await fetchKeys(jwksUrl);
 			if (!freshKeys) return null;
-			await storage.set(cacheKey, JSON.stringify(freshKeys), ttlSec);
+			await store(freshKeys);
 
 			return freshKeys.find((k) => k.kid === kid) ?? null;
 		},

@@ -112,10 +112,6 @@ export function claimAgent(
 				decoded.host_public_key && typeof decoded.host_public_key === "object"
 					? (decoded.host_public_key as AgentJWK)
 					: null;
-			const hostJwksUrl =
-				decoded.host_jwks_url && typeof decoded.host_jwks_url === "string"
-					? decoded.host_jwks_url
-					: null;
 
 			let hostRecord: AgentHost | null = null;
 
@@ -183,19 +179,15 @@ export function claimAgent(
 					throw agentError("FORBIDDEN", ERR.DYNAMIC_HOST_REGISTRATION_DISABLED);
 				}
 
-				let resolvedHostPubKey: AgentJWK | null = null;
-
-				if (hostJwksUrl) {
-					if (header.kid) {
-						const key = await cache.getKeyByKid(hostJwksUrl, header.kid);
-						if (key) resolvedHostPubKey = key;
-					}
-				}
-				if (!resolvedHostPubKey && hostInlinePubKey) {
-					resolvedHostPubKey = hostInlinePubKey;
-				}
+				// A host the server does not know carries its key in the JWT; a
+				// JWKS URL is never fetched on the word of an unverified JWT.
+				const resolvedHostPubKey = hostInlinePubKey;
 				if (!resolvedHostPubKey) {
-					throw agentError("UNAUTHORIZED", ERR.INVALID_JWT);
+					throw agentError(
+						"UNAUTHORIZED",
+						ERR.INVALID_JWT,
+						"A host that registers itself must carry host_public_key.",
+					);
 				}
 
 				await validatePublicKey(resolvedHostPubKey, opts.allowedKeyAlgorithms);
