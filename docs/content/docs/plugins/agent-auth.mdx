@@ -219,6 +219,34 @@ A listing keeps the `issuer` it was verified with. A document that names another
 
 Hosts and agents sign their JWTs with their own key pairs. By default the plugin accepts Ed25519 keys only, and the discovery document lists `"algorithms": ["Ed25519"]`. The server always takes the algorithm from the registered key, never from the JWT header.
 
+A deployment accepts exactly the algorithms in `allowedKeyAlgorithms`, which is also what discovery lists. This applies to every key: keys in request bodies, keys carried in host JWTs, stored keys, and keys read from a host's or agent's JWKS URL. If your hosts or agents use P-256 or RSA keys, inline or through a JWKS, list them:
+
+```ts title="auth.ts"
+agentAuth({
+  allowedKeyAlgorithms: ["Ed25519", "P-256", "RSA"], // curve names, "RSA", or ML-DSA parameter sets
+});
+```
+
+A key with an algorithm outside the list is refused with `unsupported_algorithm`: `400` when it is submitted, and `401` when a JWT is verified with it. Introspection reports such a token as inactive.
+
+### Host identity
+
+A host is identified by its key: the JWK thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)) that the server computes from the key that verified the host JWT. A `kid` that the client puts in the key is not used to find a host. When a host registers itself (`allowDynamicHostRegistration`), its JWT's `iss` must be that thumbprint, which is what `@entro-auth/agent` sends. A known host may also use its server-assigned ID as `iss`.
+
+A claim on an autonomous agent (`/agent/claim`) must come from the agent's own host. A CIBA request (`/agent/ciba/authorize`) may name only an agent of the host that signs it.
+
+### Key checks
+
+The plugin imports every key when it arrives, so a key that could not verify anything is never stored. It refuses a key, instead of guessing an algorithm for it, when:
+
+* its algorithm is not in `allowedKeyAlgorithms` (`unsupported_algorithm`)
+* it carries private or symmetric key material, such as `d` or `priv`, whatever its type (`invalid_public_key`)
+* it cannot be imported, for example a truncated `x` or `pub` or an EC point that is not on its curve, or it is an RSA key under 2048 bits (`invalid_public_key`)
+* its `alg` does not match its `kty` and `crv`, for example an `OKP` key with `alg: "ML-DSA-65"` or an `AKP` key with no `alg` (`invalid_public_key`)
+* its key type is unknown (`invalid_public_key`)
+
+A key already stored by an earlier version that fails these checks is refused when it is used: the JWT gets `401 invalid_public_key`, and introspection reports it as inactive.
+
 ### ML-DSA (post-quantum)
 
 To accept ML-DSA keys (FIPS 204, JWK key type `AKP` as defined in [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)), add the parameter sets you accept to `allowedKeyAlgorithms`. Keep `"Ed25519"` in the list so that existing hosts and agents keep working:
@@ -229,16 +257,9 @@ agentAuth({
 });
 ```
 
-ML-DSA runs on the runtime's Web Crypto API: Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag. On startup the plugin checks whether the runtime has it. If it does not, the ML-DSA entries are removed from the list, so discovery does not advertise them and keys that use them are refused, and a warning is logged.
+ML-DSA runs on the runtime's Web Crypto API: Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag. On startup the plugin checks whether the runtime has it, by generating a key, importing its public key from a JWK and verifying a signature with it. If it does not, the ML-DSA entries are removed from the list, so discovery does not advertise them and keys that use them are refused, and a warning is logged.
 
-The plugin refuses a key, instead of guessing an algorithm for it, when:
-
-* its algorithm is not in `allowedKeyAlgorithms` (`unsupported_algorithm`)
-* its `alg` does not match its `kty` and `crv`, for example an `OKP` key with `alg: "ML-DSA-65"` or an `AKP` key with no `alg` (`invalid_public_key`)
-* it is an `AKP` key that carries its private seed (`priv`) (`invalid_public_key`)
-* its key type is unknown (`invalid_public_key`)
-
-These checks apply to keys in request bodies, to keys carried inside host JWTs, and to keys read from a host's or agent's JWKS URL. A host's ID is the JWK thumbprint of its key, and this holds for ML-DSA keys too.
+The key checks above apply to ML-DSA keys too, and a host's ID is the JWK thumbprint of its ML-DSA key.
 
 On the agent side, `@entro-auth/agent` generates Ed25519 keys unless you ask for another algorithm:
 
@@ -525,7 +546,9 @@ agentAuth({
 
 With `proofOfPresence: { enabled: true }` and the [passkey plugin](/docs/plugins/passkey) installed, approving a capability with `approvalStrength: "webauthn"` (or a new host's first agent) takes a passkey assertion. The first call to `/agent/approve-capability` answers `webauthn_required` with `webauthn_options`; the app runs the ceremony and calls it again with `webauthn_response`.
 
-The challenge is stored as a verification value, bound to the user and the agent, for two minutes, and can be answered once. Any instance that shares the database (or the secondary storage that holds verification values) can take the answer, so the two requests may land on different Workers isolates, serverless functions or processes.
+The challenge is stored as a verification value (identifier `agent-auth:webauthn:<userId>:<agentId>`) for two minutes, and can be answered once. Any instance that shares the database (or the secondary storage that holds verification values) can take the answer, so the two requests may land on different Workers isolates, serverless functions or processes. A `databaseHooks.verification.create.before` hook that refuses these rows makes the approval request fail.
+
+The challenge is bound to the user, the agent and the approval it was issued for: the agent's activation, and which pending grants the request approves and which it denies. The answer must make the same request. An answer that names other capabilities, or that would approve a grant the agent added after the challenge was issued, is refused and spends the challenge; request a new one.
 
 ## Events and Auditing
 
