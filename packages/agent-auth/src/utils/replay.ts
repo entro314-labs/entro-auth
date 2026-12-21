@@ -30,7 +30,7 @@ export const SHARED_REPLAY_PATHS: ReadonlySet<string> = new Set([
  * recorded once whichever way it names its host (by id or by thumbprint) and
  * whether the host existed when it was first sent.
  */
-export function hostJtiKey(thumbprint: string, jti: string): string {
+function hostJtiKey(thumbprint: string, jti: string): string {
 	return `host:${thumbprint}:${jti}`;
 }
 
