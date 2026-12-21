@@ -834,6 +834,8 @@ export interface ResolvedServiceProvider {
 	/** The declarative map, when one was configured (for diagnostics). */
 	attributeMap: AttributeMap | undefined;
 	requestSignatures: RequestSignaturePolicy;
+	/** The policy above is the default, not the configuration's: metadata may tighten it. */
+	requestSignaturesDefaulted: boolean;
 	/** Normalized to a list; empty when none configured. */
 	spCertificates: string[];
 	allowIdpInitiated: boolean;

@@ -24,6 +24,8 @@ const STUCK_MS = 30_000;
 
 interface Learned {
 	signingCertificates: string[];
+	/** The metadata declares `AuthnRequestsSigned="true"` and publishes a usable certificate. */
+	signsRequests: boolean;
 	encryption: AssertionEncryption | undefined;
 	fetchedAt: number;
 	fingerprints: string;
@@ -175,7 +177,14 @@ export class SpMetadataCache {
 						certificateBase64: learned.encryption.certificateBase64,
 					}
 				: sp.encryption;
-		return { ...sp, spCertificates: certs, encryption };
+		// An SP that declares it signs every AuthnRequest is held to that, unless the configuration
+		// chose a policy itself: otherwise a request with its signature stripped would pass as an
+		// unsigned one.
+		const requestSignatures =
+			learned.signsRequests && sp.requestSignaturesDefaulted
+				? ("require" as const)
+				: sp.requestSignatures;
+		return { ...sp, spCertificates: certs, encryption, requestSignatures };
 	}
 
 	private async refresh(
@@ -306,6 +315,9 @@ export class SpMetadataCache {
 		}
 		return {
 			signingCertificates: signing,
+			signsRequests:
+				result.serviceProvider.requestSignatures === "require" &&
+				signing.length > 0,
 			encryption,
 			fetchedAt: this.now(),
 			fingerprints: [

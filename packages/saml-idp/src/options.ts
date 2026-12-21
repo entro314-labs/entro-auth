@@ -1048,6 +1048,7 @@ function resolveServiceProvider(
 			(sp.spCertificates !== undefined || sp.metadata !== undefined
 				? "verify-if-signed"
 				: "ignore"),
+		requestSignaturesDefaulted: sp.requestSignatures === undefined,
 		organization: tenantOrganization(sp, path, d, issues),
 		singleLogoutService: sp.singleLogoutService
 			? {

@@ -10,6 +10,7 @@ import {
 	Browser,
 	deflateRaw,
 	readAutoPost,
+	redirectUrl,
 	SSO_URL,
 } from "../support/sp";
 import { decryptWithNode } from "../support/xmlenc";
@@ -28,11 +29,12 @@ function metadata(
 		acs?: string;
 		validUntil?: string;
 		signWith?: { key: string };
+		authnRequestsSigned?: boolean;
 	} = {},
 ) {
 	const xml =
 		`<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="_md" entityID="${o.entityId ?? SP_ENTITY_ID}"${o.validUntil ? ` validUntil="${o.validUntil}"` : ""}>` +
-		`<md:SPSSODescriptor AuthnRequestsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">` +
+		`<md:SPSSODescriptor AuthnRequestsSigned="${o.authnRequestsSigned ?? true}" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">` +
 		(o.signing ?? [keys.sp.certificate]).map((c) => kd(c, "signing")).join("") +
 		(o.encryption ? kd(o.encryption, "encryption") : "") +
 		`<md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${o.acs ?? SP_ACS}" index="0"/>` +
@@ -113,6 +115,36 @@ async function host(sp: Record<string, unknown> = {}, logs: string[] = []) {
 const code = async (res: Response) =>
 	/<code>([A-Z_]+)<\/code>/.exec(await res.clone().text())?.[1];
 const flush = () => new Promise((r) => setTimeout(r, 50));
+
+describe("the signing declaration in fetched metadata", () => {
+	const unsigned = async (browser: Browser) =>
+		browser.fetch(await redirectUrl(authnRequestXml().xml));
+
+	it("an SP whose metadata declares AuthnRequestsSigned is held to it by default: a request without a signature is refused", async () => {
+		serve(() => metadata());
+		const browser = await host({ requestSignatures: undefined });
+		const refused = await unsigned(browser);
+		expect(refused.status).toBe(400);
+		expect(await code(refused)).toBe("UNSIGNED_SAML_REQUEST");
+		// The same SP's signed request still goes through.
+		const signed = await browser.fetch(
+			await signedRedirect(keys.sp.privateKey),
+		);
+		expect(signed.status).toBe(200);
+	});
+
+	it("a policy set in the configuration is kept, whatever the metadata declares", async () => {
+		serve(() => metadata());
+		const browser = await host({ requestSignatures: "verify-if-signed" });
+		expect((await unsigned(browser)).status).toBe(200);
+	});
+
+	it("metadata that does not declare it leaves the default: unsigned requests are accepted", async () => {
+		serve(() => metadata({ authnRequestsSigned: false }));
+		const browser = await host({ requestSignatures: undefined });
+		expect((await unsigned(browser)).status).toBe(200);
+	});
+});
 
 describe("SP metadata URL with refresh", () => {
 	it("first use waits for the metadata; its signing certificate verifies the SP's requests", async () => {
