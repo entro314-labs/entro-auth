@@ -531,8 +531,9 @@ describe("account security", () => {
 		const key = new URL(started?.uri ?? "").searchParams.get("secret") ?? "";
 		const otp = createOTP(new TextDecoder().decode(base32.decode(key)));
 		// Each TOTP time step verifies only once, so every right code comes from
-		// the next step: the previous, current and next steps are all accepted.
-		let step = Math.floor(Date.now() / 30_000) - 1;
+		// the next step. The previous, current and next steps are accepted, so
+		// starting at the current one leaves both codes valid across a step change.
+		let step = Math.floor(Date.now() / 30_000);
 		const code = () => otp.hotp(step++);
 		await setupHandlers.onConfirmTwoFactor?.(await code(), "totp");
 
