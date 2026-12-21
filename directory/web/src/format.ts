@@ -165,7 +165,7 @@ export function answeredFromRecentCheck(
  * changed: a week, several refresh cycles and a weekly review, long enough
  * for someone who connected before the change to see it.
  */
-export const CHANGE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
+const CHANGE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The changes to point out on a listing now: keys first, then connection details. */
 export function recentChanges(
