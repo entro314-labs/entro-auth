@@ -146,37 +146,39 @@ export const accountEvents = (options: AccountEventsOptions) => {
 		}
 	};
 
-	const observer = observeAccountEvents(async (ctx, { event }) => {
-		if (!subscribed.has(event.type)) return;
-		// With the outbox plugin a delivery is kept until the receiver takes
-		// it, and tried again when it does not. Without it there is one try.
-		const kept = outboxOf(ctx);
-		if (kept) {
-			try {
-				await kept.enqueue(ctx, {
-					topic: OUTBOX_TOPIC,
-					key: `msg_${generateId(32)}`,
-					payload: event,
-				});
-			} catch (error) {
-				// What the event reports has already happened: this must not
-				// turn into a failed request.
-				ctx.logger.error(
-					`accountEvents: ${event.type} could not be recorded for delivery`,
-					error,
-				);
+	const observer = observeAccountEvents(
+		async (ctx, { event }) => {
+			// With the outbox plugin a delivery is kept until the receiver takes
+			// it, and tried again when it does not. Without it there is one try.
+			const kept = outboxOf(ctx);
+			if (kept) {
+				try {
+					await kept.enqueue(ctx, {
+						topic: OUTBOX_TOPIC,
+						key: `msg_${generateId(32)}`,
+						payload: event,
+					});
+				} catch (error) {
+					// What the event reports has already happened: this must not
+					// turn into a failed request.
+					ctx.logger.error(
+						`accountEvents: ${event.type} could not be recorded for delivery`,
+						error,
+					);
+				}
+				return;
 			}
-			return;
-		}
-		await ctx.runInBackgroundOrAwait(
-			deliver(event).catch((error: unknown) => {
-				ctx.logger.error(
-					`accountEvents: ${event.type} was not delivered`,
-					error,
-				);
-			}),
-		);
-	});
+			await ctx.runInBackgroundOrAwait(
+				deliver(event).catch((error: unknown) => {
+					ctx.logger.error(
+						`accountEvents: ${event.type} was not delivered`,
+						error,
+					);
+				}),
+			);
+		},
+		(type) => subscribed.has(type),
+	);
 
 	return {
 		id: "account-events",

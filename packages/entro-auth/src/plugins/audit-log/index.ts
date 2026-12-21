@@ -306,6 +306,8 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 				})(),
 			);
 		},
+		// Every event of the catalogue.
+		() => true,
 	);
 
 	return {

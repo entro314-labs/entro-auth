@@ -24,6 +24,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
+import { createHash } from "@entro-auth/core/utils/hash";
 import { getIP } from "@entro-auth/core/utils/ip";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
@@ -203,16 +204,44 @@ const BOOKKEEPING_FIELDS = new Set([
 	"lastLoginMethod",
 ]);
 
-/** A user agent is kept to this many characters. */
-const USER_AGENT_MAX = 512;
-
-/** Writes held outside a request, waiting for their after hook. */
-const OUTSIDE_MAX = 50;
+/** The most characters a free-text value keeps, by what it is. */
+export const TEXT_LIMITS = {
+	userAgent: 512,
+	name: 256,
+	email: 320,
+	reason: 512,
+	role: 128,
+} as const;
 
 /**
- * The fields of one write, read by the before hook. The after hook is handed
- * the written row and not the change, so the two are paired: by the request,
- * and within it by the values the change set.
+ * Control characters (C0, DEL, C1), the line and paragraph separators and the
+ * bidirectional controls: ALM, LRM, RLM, the embeddings and overrides and the
+ * isolates. Text that names a person or comes from a request is kept without
+ * them, so a log or a terminal that shows it cannot be steered by it.
+ */
+const UNSAFE_TEXT =
+	// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+	/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
+
+/**
+ * Free text as it may be stored or sent: without the characters above, and
+ * cut to `max` characters (code points, so none is split in two).
+ */
+export function cleanText(text: string, max: number): string {
+	let out = "";
+	let count = 0;
+	for (const character of text.replace(UNSAFE_TEXT, "")) {
+		if (count++ >= max) break;
+		out += character;
+	}
+	return out;
+}
+
+/**
+ * A write to a user or a credential account, read by the before hook. The
+ * after hook is handed the written row but not the change, so the two are
+ * paired within one request, and only when no other change is waiting there:
+ * see `pairedChange`.
  */
 type Change = Record<string, unknown>;
 
@@ -228,8 +257,8 @@ function userOf(row: Record<string, unknown> & { id: string }) {
 	const user: AccountEventUser = { id: row.id };
 	const email = stringOf(row, "email");
 	const name = stringOf(row, "name");
-	if (email) user.email = email.toLowerCase();
-	if (name) user.name = name;
+	if (email) user.email = cleanText(email.toLowerCase(), TEXT_LIMITS.email);
+	if (name) user.name = cleanText(name, TEXT_LIMITS.name);
 	return user;
 }
 
@@ -251,13 +280,16 @@ export function circumstancesOf(
 		? Reflect.get(context.context, "agentSession")
 		: null;
 	const userAgent = headers?.get("user-agent");
+	const cleanAgent = userAgent
+		? cleanText(userAgent, TEXT_LIMITS.userAgent)
+		: "";
 	return {
 		occurredAt: new Date(),
 		actorId: session?.user.id,
 		impersonatorId: stringOf(session?.session, "impersonatedBy"),
 		agentId: stringOf(agent, "agentId"),
 		ipAddress: (headers && getIP(headers, options)) || undefined,
-		userAgent: userAgent ? userAgent.slice(0, USER_AGENT_MAX) : undefined,
+		userAgent: cleanAgent || undefined,
 	};
 }
 
@@ -268,7 +300,7 @@ function actedBy(circumstances: EventCircumstances, subject: string): Acted {
 		: {};
 }
 
-/** Every value the change set is in the row: it is the row this change wrote. */
+/** Every value the change set is in the row. */
 function wrote(change: Change, row: Record<string, unknown>) {
 	for (const [key, value] of Object.entries(change)) {
 		if (value === undefined) continue;
@@ -284,9 +316,9 @@ function wrote(change: Change, row: Record<string, unknown>) {
 	return true;
 }
 
-function take(changes: Change[], row: Record<string, unknown>) {
-	const index = changes.findIndex((change) => wrote(change, row));
-	return index === -1 ? undefined : changes.splice(index, 1)[0];
+/** Only a digest of a password hash is held while its write is under way. */
+function digestOf(passwordHash: string) {
+	return createHash("SHA-256", "hex").digest(passwordHash);
 }
 
 function passwordMethodOf(
@@ -378,7 +410,8 @@ function membershipChange(ctx: HookEndpointContext) {
  * The session of the request an after hook runs for. The endpoint's own
  * session middleware does not hand its session to the hooks, so it is read
  * again: the one `auth.api.$asUser` stands in, or the one the session cookie
- * names. Read only, so the answer's cookies are left as they are.
+ * names, while that session is still stored (not revoked) and not past its
+ * expiry. Read only, so the answer's cookies are left as they are.
  */
 async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
 	if (ctx.context.session) return ctx.context.session;
@@ -388,17 +421,37 @@ async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
 			ctx.context.authCookies.sessionToken.name,
 			ctx.context.secret,
 		);
-		return token ? await ctx.context.internalAdapter.findSession(token) : null;
+		const found = token
+			? await ctx.context.internalAdapter.findSession(token)
+			: null;
+		if (!found || new Date(found.session.expiresAt).getTime() <= Date.now()) {
+			return null;
+		}
+		return found;
 	} catch {
 		// Without a readable session the event names no actor; it still happens.
 		return null;
 	}
 }
 
+const USER_UPDATE_EVENTS: readonly AccountEventType[] = [
+	"user.updated",
+	"user.email_verified",
+	"user.banned",
+	"user.unbanned",
+	"two_factor.enabled",
+	"two_factor.disabled",
+];
+const MEMBERSHIP_EVENTS: readonly AccountEventType[] = [
+	"organization.member_added",
+	"organization.member_removed",
+	"organization.member_role_changed",
+];
+
 /**
- * Watches the library for the events of the catalogue and hands each to
- * `emit`, which must not throw: a failure there is logged and never fails the
- * request that caused the event, which has already happened.
+ * Watches the library for the events of the catalogue that `wants` asks for,
+ * and hands each to `emit`. Nothing it does can fail the request that caused
+ * the event, which has already happened: every step is caught and logged.
  *
  * Observed at:
  * - user rows (`databaseHooks.user`): `user.signed_up`, `user.updated`,
@@ -412,30 +465,55 @@ async function requestSession(ctx: HookEndpointContext): Promise<SessionLike> {
  * - after hooks of the organization plugin's member endpoints:
  *   `organization.member_*`. Member rows are not written through database
  *   hooks.
+ *
+ * A database after hook of a plugin listed earlier that throws stops the
+ * framework from running the hooks after it, these among them.
+ *
+ * State: only per request (`defineRequestState`). Nothing is kept between
+ * requests, so nothing one request leaves behind reaches another, in one
+ * process or in one Workers isolate.
  */
 export function observeAccountEvents(
 	emit: (auth: AuthContext, observed: ObservedEvent) => Promise<void>,
+	wants: (type: AccountEventType) => boolean,
 ) {
 	const userChanges = defineRequestState<Change[]>(() => []);
-	const passwordWrites = defineRequestState<Change[]>(() => []);
+	const passwordWrites = defineRequestState<string[]>(() => []);
 	const signedUp = defineRequestState<Set<string>>(() => new Set());
 	const passwordChanged = defineRequestState<Set<string>>(() => new Set());
-	// Outside a request a write still runs its before hook, then its after
-	// hook; a write a later hook refused leaves its change here, so it is kept
-	// short.
-	const outside = { user: [] as Change[], account: [] as Change[] };
 
-	async function pending(kind: "user" | "account") {
-		if (await hasRequestState()) {
-			return (kind === "user" ? userChanges : passwordWrites).get();
+	async function guarded(
+		auth: AuthContext,
+		what: string,
+		work: () => Promise<void>,
+	) {
+		try {
+			await work();
+		} catch (error) {
+			try {
+				auth.logger.error(`account events: ${what}`, error);
+			} catch {
+				// A failing logger must not fail the request either.
+			}
 		}
-		return outside[kind];
 	}
 
-	async function remember(kind: "user" | "account", change: Change) {
-		const list = await pending(kind);
-		list.push({ ...change });
-		if (!(await hasRequestState()) && list.length > OUTSIDE_MAX) list.shift();
+	/**
+	 * The change this write made, when that is certain: inside a request, with
+	 * exactly one change waiting and the row holding its values. A write that
+	 * another hook refused or that matched no row leaves its change waiting
+	 * without an after hook, and writes in one transaction run their after
+	 * hooks together at the end; with two or more waiting, none can be told
+	 * apart from the others, so none is used. Every after hook empties the
+	 * list, so nothing waits beyond the next write.
+	 */
+	async function pairedChange(row: Record<string, unknown>) {
+		if (!(await hasRequestState())) return undefined;
+		const waiting = await userChanges.get();
+		const [only] = waiting;
+		const certain = waiting.length === 1 && only && wrote(only, row);
+		waiting.length = 0;
+		return certain ? only : undefined;
 	}
 
 	async function send(
@@ -444,14 +522,13 @@ export function observeAccountEvents(
 		events: (circumstances: EventCircumstances) => AnyEvent[],
 		session?: SessionLike,
 	) {
-		try {
+		await guarded(auth, "an event was not observed", async () => {
 			const circumstances = circumstancesOf(context, auth, session);
 			for (const event of events(circumstances)) {
+				if (!wants(event.type)) continue;
 				await emit(auth, { event, circumstances });
 			}
-		} catch (error) {
-			auth.logger.error("account events: an event was not observed", error);
-		}
+		});
 	}
 
 	async function passwordChange(
@@ -466,262 +543,345 @@ export function observeAccountEvents(
 			seen.add(user.id);
 		}
 		const method = passwordMethodOf(context);
-		await send(auth, context, (circumstances) => [
-			{
-				type: "user.password_changed",
+		await send(
+			auth,
+			context,
+			(circumstances) => [
+				{
+					type: "user.password_changed",
+					data: {
+						user,
+						metadata: {
+							...actedBy(circumstances, user.id),
+							...(method ? { method } : {}),
+						},
+					},
+				},
+			],
+			session,
+		);
+	}
+
+	function userUpdateEvents(
+		row: Record<string, unknown> & { id: string },
+		change: Change | undefined,
+		circumstances: EventCircumstances,
+	): AnyEvent[] {
+		const user = userOf(row);
+		const metadata = actedBy(circumstances, user.id);
+		const events: AnyEvent[] = [];
+		if (change?.emailVerified === true && row.emailVerified === true) {
+			events.push({ type: "user.email_verified", data: { user, metadata } });
+		}
+		if (change?.twoFactorEnabled === true) {
+			events.push({ type: "two_factor.enabled", data: { user, metadata } });
+		} else if (change?.twoFactorEnabled === false) {
+			events.push({ type: "two_factor.disabled", data: { user, metadata } });
+		}
+		if (change?.banned === true) {
+			const reason = stringOf(row, "banReason");
+			const cleanReason = reason ? cleanText(reason, TEXT_LIMITS.reason) : "";
+			const expires = row.banExpires;
+			events.push({
+				type: "user.banned",
 				data: {
 					user,
 					metadata: {
-						...actedBy(circumstances, user.id),
-						...(method ? { method } : {}),
+						...metadata,
+						...(cleanReason ? { reason: cleanReason } : {}),
+						...(expires instanceof Date || typeof expires === "string"
+							? { expiresAt: new Date(expires).toISOString() }
+							: {}),
 					},
 				},
-			},
-		]);
+			});
+		} else if (change?.banned === false) {
+			events.push({ type: "user.unbanned", data: { user, metadata } });
+		}
+		const fields = change
+			? Object.keys(change)
+					.filter(
+						(field) =>
+							change[field] !== undefined && !BOOKKEEPING_FIELDS.has(field),
+					)
+					.sort()
+			: undefined;
+		if (!fields || fields.length) {
+			events.push({
+				type: "user.updated",
+				data: {
+					user,
+					metadata: {
+						...metadata,
+						...(fields ? { fields: fields.join(",") } : {}),
+					},
+				},
+			});
+		}
+		return events;
 	}
 
 	function databaseHooks(auth: AuthContext) {
+		const passwords = wants("user.password_changed");
+		const userUpdates = USER_UPDATE_EVENTS.some(wants);
 		return {
 			user: {
-				create: {
-					after: async (
-						row: Record<string, unknown> & { id: string },
-						context: HookContext,
-					) => {
-						if (await hasRequestState()) (await signedUp.get()).add(row.id);
-						const user = userOf(row);
-						await send(auth, context, (circumstances) => [
-							{
-								type: "user.signed_up",
-								data: { user, metadata: actedBy(circumstances, user.id) },
-							},
-						]);
-					},
-				},
-				update: {
-					before: async (data: Change) => {
-						await remember("user", data);
-					},
-					after: async (
-						row: Record<string, unknown> & { id: string },
-						context: HookContext,
-					) => {
-						const change = take(await pending("user"), row);
-						const user = userOf(row);
-						await send(auth, context, (circumstances) => {
-							const metadata = actedBy(circumstances, user.id);
-							const events: AnyEvent[] = [];
-							if (
-								change?.emailVerified === true &&
-								row.emailVerified === true
-							) {
-								events.push({
-									type: "user.email_verified",
-									data: { user, metadata },
-								});
-							}
-							if (change?.twoFactorEnabled === true) {
-								events.push({
-									type: "two_factor.enabled",
-									data: { user, metadata },
-								});
-							} else if (change?.twoFactorEnabled === false) {
-								events.push({
-									type: "two_factor.disabled",
-									data: { user, metadata },
-								});
-							}
-							if (change?.banned === true) {
-								const reason = stringOf(row, "banReason");
-								const expires = row.banExpires;
-								events.push({
-									type: "user.banned",
-									data: {
-										user,
-										metadata: {
-											...metadata,
-											...(reason ? { reason } : {}),
-											...(expires instanceof Date || typeof expires === "string"
-												? { expiresAt: new Date(expires).toISOString() }
-												: {}),
+				...(wants("user.signed_up") || passwords
+					? {
+							create: {
+								after: async (
+									row: Record<string, unknown> & { id: string },
+									context: HookContext,
+								) => {
+									await guarded(
+										auth,
+										"a sign-up was not observed",
+										async () => {
+											if (await hasRequestState()) {
+												(await signedUp.get()).add(row.id);
+											}
 										},
-									},
-								});
-							} else if (change?.banned === false) {
-								events.push({
-									type: "user.unbanned",
-									data: { user, metadata },
-								});
-							}
-							const fields = change
-								? Object.keys(change)
-										.filter(
-											(field) =>
-												change[field] !== undefined &&
-												!BOOKKEEPING_FIELDS.has(field),
-										)
-										.sort()
-								: undefined;
-							if (!fields || fields.length) {
-								events.push({
-									type: "user.updated",
-									data: {
-										user,
-										metadata: {
-											...metadata,
-											...(fields ? { fields: fields.join(",") } : {}),
+									);
+									const user = userOf(row);
+									await send(auth, context, (circumstances) => [
+										{
+											type: "user.signed_up",
+											data: { user, metadata: actedBy(circumstances, user.id) },
 										},
-									},
-								});
-							}
-							return events;
-						});
-					},
-				},
-				delete: {
-					after: async (row: { id: string }, context: HookContext) => {
-						await send(auth, context, () => [
-							{ type: "user.deleted", data: { id: row.id } },
-						]);
-					},
-				},
-			},
-			session: {
-				create: {
-					after: async (
-						row: Record<string, unknown> & { id: string; userId: string },
-						context: HookContext,
-					) => {
-						const impersonatedBy = stringOf(row, "impersonatedBy");
-						await send(auth, context, () => [
-							{
-								type: "session.created",
-								data: {
-									user: { id: row.userId },
-									sessionId: row.id,
-									metadata: impersonatedBy ? { impersonatedBy } : {},
+									]);
 								},
 							},
-						]);
-					},
-				},
-				delete: {
-					after: async (
-						row: { id: string; userId: string },
-						context: HookContext,
-					) => {
-						await send(auth, context, () => [
-							{
-								type: "session.ended",
-								data: { id: row.id, user_id: row.userId },
+						}
+					: {}),
+				...(userUpdates
+					? {
+							update: {
+								before: async (data: Change) => {
+									await guarded(auth, "a user write was not read", async () => {
+										if (await hasRequestState()) {
+											(await userChanges.get()).push({ ...data });
+										}
+									});
+								},
+								after: async (
+									row: Record<string, unknown> & { id: string },
+									context: HookContext,
+								) => {
+									let change: Change | undefined;
+									await guarded(
+										auth,
+										"a user write was not paired",
+										async () => {
+											change = await pairedChange(row);
+										},
+									);
+									await send(auth, context, (circumstances) =>
+										userUpdateEvents(row, change, circumstances),
+									);
+								},
 							},
-						]);
-					},
-				},
+						}
+					: {}),
+				...(wants("user.deleted")
+					? {
+							delete: {
+								after: async (row: { id: string }, context: HookContext) => {
+									await send(auth, context, () => [
+										{ type: "user.deleted", data: { id: row.id } },
+									]);
+								},
+							},
+						}
+					: {}),
 			},
-			account: {
-				create: {
-					/**
-					 * A credential account made with a password, for a user that
-					 * existed before this request: a first password (set-password,
-					 * a reset or an administrator's for an account that had none).
-					 * The one a sign-up makes is part of the sign-up.
-					 */
-					after: async (
-						row: Record<string, unknown> & { userId: string },
-						context: HookContext,
-					) => {
-						if (
-							row.providerId !== "credential" ||
-							typeof row.password !== "string" ||
-							!(await hasRequestState()) ||
-							(await signedUp.get()).has(row.userId)
-						) {
-							return;
+			session: {
+				...(wants("session.created")
+					? {
+							create: {
+								after: async (
+									row: Record<string, unknown> & { id: string; userId: string },
+									context: HookContext,
+								) => {
+									const impersonatedBy = stringOf(row, "impersonatedBy");
+									await send(auth, context, () => [
+										{
+											type: "session.created",
+											data: {
+												user: { id: row.userId },
+												sessionId: row.id,
+												metadata: impersonatedBy ? { impersonatedBy } : {},
+											},
+										},
+									]);
+								},
+							},
 						}
-						await passwordChange(auth, context, { id: row.userId });
-					},
-				},
-				update: {
-					before: async (data: Change) => {
-						if (typeof data.password === "string") {
-							await remember("account", { password: data.password });
+					: {}),
+				...(wants("session.ended")
+					? {
+							delete: {
+								after: async (
+									row: { id: string; userId: string },
+									context: HookContext,
+								) => {
+									await send(auth, context, () => [
+										{
+											type: "session.ended",
+											data: { id: row.id, user_id: row.userId },
+										},
+									]);
+								},
+							},
 						}
-					},
-					/**
-					 * `updateAccount` hands the row. `updatePassword` writes every
-					 * credential row of the user at once and hands a count, which
-					 * names nobody: the reset hook and the admin endpoint's after
-					 * hook name the user for those.
-					 */
-					after: async (row: unknown, context: HookContext) => {
-						if (!isRecord(row) || typeof row.userId !== "string") {
-							// A count: drop the oldest password waiting, so no hash
-							// is held longer than its write.
-							(await pending("account")).shift();
-							return;
-						}
-						if (!take(await pending("account"), row)) return;
-						await passwordChange(auth, context, { id: row.userId });
-					},
-				},
+					: {}),
 			},
+			...(passwords
+				? {
+						account: {
+							create: {
+								/**
+								 * A credential account made with a password, for a user
+								 * that existed before this request: a first password
+								 * (set-password, a reset or an administrator's for an
+								 * account that had none). The one a sign-up makes is part
+								 * of the sign-up. Outside a request that cannot be told,
+								 * so nothing is sent.
+								 */
+								after: async (
+									row: Record<string, unknown> & { userId: string },
+									context: HookContext,
+								) => {
+									let first = false;
+									await guarded(auth, "an account was not read", async () => {
+										first =
+											row.providerId === "credential" &&
+											typeof row.password === "string" &&
+											(await hasRequestState()) &&
+											!(await signedUp.get()).has(row.userId);
+									});
+									if (first) {
+										await passwordChange(auth, context, { id: row.userId });
+									}
+								},
+							},
+							update: {
+								before: async (data: Change) => {
+									await guarded(
+										auth,
+										"an account write was not read",
+										async () => {
+											if (
+												typeof data.password === "string" &&
+												(await hasRequestState())
+											) {
+												(await passwordWrites.get()).push(
+													await digestOf(data.password),
+												);
+											}
+										},
+									);
+								},
+								/**
+								 * `updateAccount` hands the row. `updatePassword` writes
+								 * every credential row of the user at once and hands a
+								 * count, which names nobody: the reset hook and the admin
+								 * endpoint's after hook name the user for those. Either
+								 * way the digests waiting are dropped.
+								 */
+								after: async (row: unknown, context: HookContext) => {
+									let changed: string | undefined;
+									await guarded(
+										auth,
+										"an account write was not paired",
+										async () => {
+											if (!(await hasRequestState())) return;
+											const waiting = await passwordWrites.get();
+											const [only] = waiting;
+											const single = waiting.length === 1;
+											waiting.length = 0;
+											if (
+												!single ||
+												!only ||
+												!isRecord(row) ||
+												typeof row.userId !== "string" ||
+												typeof row.password !== "string" ||
+												(await digestOf(row.password)) !== only
+											) {
+												return;
+											}
+											changed = row.userId;
+										},
+									);
+									if (changed) {
+										await passwordChange(auth, context, { id: changed });
+									}
+								},
+							},
+						},
+					}
+				: {}),
 		};
 	}
 
+	const memberships = MEMBERSHIP_EVENTS.some(wants);
+	const passwords = wants("user.password_changed");
 	const afterHooks = [
 		{
 			matcher: (ctx: HookEndpointContext) =>
-				ctx.path === "/admin/set-user-password" ||
-				!!ctx.path?.startsWith("/organization/") ||
-				operationOf(ctx) === "addOrganizationMember",
+				(passwords && ctx.path === "/admin/set-user-password") ||
+				(memberships &&
+					(!!ctx.path?.startsWith("/organization/") ||
+						operationOf(ctx) === "addOrganizationMember")),
 			handler: createAuthMiddleware(async (ctx) => {
-				if (isAPIError(ctx.context.returned)) return;
-				const change =
-					ctx.path === "/admin/set-user-password"
-						? null
-						: membershipChange(ctx);
-				if (change === undefined) return;
-				const session = await requestSession(ctx);
-				if (!change) {
-					const userId = stringOf(ctx.body, "userId");
-					if (userId) {
-						await passwordChange(ctx.context, ctx, { id: userId }, session);
+				await guarded(ctx.context, "an endpoint was not observed", async () => {
+					if (isAPIError(ctx.context.returned)) return;
+					const change =
+						ctx.path === "/admin/set-user-password"
+							? null
+							: membershipChange(ctx);
+					if (change === undefined) return;
+					const session = await requestSession(ctx);
+					if (!change) {
+						const userId = stringOf(ctx.body, "userId");
+						if (userId) {
+							await passwordChange(ctx.context, ctx, { id: userId }, session);
+						}
+						return;
 					}
-					return;
-				}
-				const { member } = change;
-				const user = { id: member.userId };
-				await send(
-					ctx.context,
-					ctx,
-					(circumstances) => {
-						const acted = actedBy(circumstances, member.userId);
-						if (change.type === "organization.member_added") {
+					const { member } = change;
+					const user = { id: member.userId };
+					const role = cleanText(member.role, TEXT_LIMITS.role);
+					await send(
+						ctx.context,
+						ctx,
+						(circumstances) => {
+							const acted = actedBy(circumstances, member.userId);
+							if (change.type === "organization.member_added") {
+								return [
+									{
+										type: change.type,
+										data: {
+											user,
+											organizationId: member.organizationId,
+											metadata: { ...acted, role, via: change.via },
+										},
+									},
+								];
+							}
 							return [
 								{
 									type: change.type,
 									data: {
 										user,
 										organizationId: member.organizationId,
-										metadata: { ...acted, role: member.role, via: change.via },
+										metadata: { ...acted, role },
 									},
 								},
 							];
-						}
-						return [
-							{
-								type: change.type,
-								data: {
-									user,
-									organizationId: member.organizationId,
-									metadata: { ...acted, role: member.role },
-								},
-							},
-						];
-					},
-					session,
-				);
+						},
+						session,
+					);
+				});
 			}),
 		},
 	];
@@ -734,6 +894,7 @@ export function observeAccountEvents(
 			data: { userId: string },
 			ctx: GenericEndpointContext,
 		) => {
+			if (!passwords) return;
 			await passwordChange(ctx.context, ctx, { id: data.userId });
 		},
 	};

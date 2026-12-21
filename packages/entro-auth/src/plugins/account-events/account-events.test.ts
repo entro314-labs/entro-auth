@@ -1,4 +1,9 @@
 import { createHmac } from "node:crypto";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import {
+	runWithRequestState,
+	runWithTransaction,
+} from "@entro-auth/core/context";
 import { createOTP } from "@entro-auth/core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../../auth/full";
@@ -709,5 +714,234 @@ describe("account events: the catalogue", () => {
 				events: ["user.renamed" as AccountEventType],
 			}),
 		).toThrow(/user\.renamed/);
+	});
+});
+
+describe("account events: attributing a change to the right account", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const EVENTS: AccountEventType[] = [
+		"user.updated",
+		"user.banned",
+		"user.unbanned",
+	];
+
+	/** Writes made in one request, without a route: the request scope alone. */
+	const inOneRequest = <T>(work: () => Promise<T>) =>
+		runWithRequestState(new WeakMap(), work);
+
+	async function people(extra: EntroAuthPlugin[] = []) {
+		const deliveries = receiver();
+		const instance = await getTestInstance(
+			{
+				plugins: [
+					admin(),
+					accountEvents({ url: RECEIVER, secret: SECRET, events: EVENTS }),
+					...extra,
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const make = async (email: string) =>
+			(
+				await instance.auth.api.signUpEmail({
+					body: { email, password: "a-password-for-events", name: "P" },
+				})
+			).user;
+		const other = await make("other@example.com");
+		const target = await make("target@example.com");
+		const context = await instance.auth.$context;
+		return { ...instance, deliveries, other, target, context };
+	}
+
+	const eventsFor = (deliveries: Delivery[], id: string) =>
+		deliveries
+			.map((delivery) => delivery.event as AccountEvent<AccountEventType>)
+			.filter((event) => "user" in event.data && event.data.user.id === id);
+
+	it("outside a request, a write that matched no row lends its change to no later write", async () => {
+		const { deliveries, target, context } = await people();
+
+		await context.internalAdapter.updateUser("no-such-id", { banned: false });
+		await context.internalAdapter.updateUser(target.id, { name: "Target" });
+
+		expect(eventsFor(deliveries, target.id).map((event) => event.type)).toEqual(
+			["user.updated"],
+		);
+	});
+
+	it("in a request, a write another plugin refused lends its change to no later write", async () => {
+		const veto = {
+			id: "veto",
+			init: () => ({
+				options: {
+					databaseHooks: {
+						user: {
+							update: {
+								before: async (data: Record<string, unknown>) =>
+									data.banned === false ? false : undefined,
+							},
+						},
+					},
+				},
+			}),
+		} satisfies EntroAuthPlugin;
+		const { deliveries, other, target, context } = await people([veto]);
+
+		await inOneRequest(async () => {
+			await context.internalAdapter.updateUser(other.id, { banned: false });
+			await context.internalAdapter.updateUser(target.id, { name: "Target" });
+		});
+
+		expect(eventsFor(deliveries, target.id).map((event) => event.type)).toEqual(
+			["user.updated"],
+		);
+		expect(eventsFor(deliveries, other.id)).toEqual([]);
+	});
+
+	it("in a request, a write that matched no row lends its change to no later write", async () => {
+		const { deliveries, target, context } = await people();
+
+		await inOneRequest(async () => {
+			await context.internalAdapter.updateUser("no-such-id", { banned: false });
+			await context.internalAdapter.updateUser(target.id, { name: "Target" });
+		});
+
+		expect(eventsFor(deliveries, target.id).map((event) => event.type)).toEqual(
+			["user.updated"],
+		);
+	});
+
+	it("two accounts written in one transaction never get each other's change", async () => {
+		const { deliveries, other, target, context } = await people();
+
+		await inOneRequest(() =>
+			runWithTransaction(context.adapter, async () => {
+				await context.internalAdapter.updateUser(other.id, { banned: true });
+				await context.internalAdapter.updateUser(target.id, { name: "Target" });
+			}),
+		);
+
+		const forTarget = eventsFor(deliveries, target.id);
+		expect(forTarget.map((event) => event.type)).toEqual(["user.updated"]);
+		// Nothing says the target was banned, or that its name was the change.
+		expect(JSON.stringify(forTarget)).not.toContain("banned");
+		expect(eventsFor(deliveries, other.id).map((event) => event.type)).toEqual([
+			"user.updated",
+		]);
+	});
+
+	it("names no actor from a session cookie whose session has expired", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				organization(),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["organization.member_added"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const { session } = (await auth.api.getSession({ headers }))!;
+		const created = await auth.api.createOrganization({
+			headers,
+			body: { name: "Acme", slug: "acme-expired" },
+		});
+		const join = async (email: string) => {
+			const { user } = await auth.api.signUpEmail({
+				body: { email, password: "a-password", name: "J" },
+			});
+			deliveries.length = 0;
+			await auth.api.addMember({
+				headers,
+				body: { userId: user.id, organizationId: created!.id, role: "member" },
+			});
+			return deliveries.map((delivery) => delivery.event);
+		};
+		// While the session lives, it names the actor.
+		expect(await join("early@example.com")).toMatchObject([
+			{ data: { metadata: { actorId: session.userId } } },
+		]);
+		const context = await auth.$context;
+		await context.adapter.update({
+			model: "session",
+			where: [{ field: "id", value: session.id }],
+			update: { expiresAt: new Date(Date.now() - 60_000) },
+		});
+
+		const [added] = await join("late@example.com");
+		expect(added).toMatchObject({ type: "organization.member_added" });
+		expect(JSON.stringify(added)).not.toContain("actorId");
+	});
+
+	it("strips control characters from free text and caps its length", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				admin(),
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.banned"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const adminId = (await auth.api.getSession({ headers }))!.user.id;
+		const context = await auth.$context;
+		await context.internalAdapter.updateUser(adminId, { role: "admin" });
+		const { user } = await auth.api.signUpEmail({
+			body: {
+				email: "noisy@example.com",
+				password: "a-password-for-events",
+				name: "\u202eevil\u001b[2J",
+			},
+		});
+
+		await auth.api.banUser({
+			headers,
+			body: {
+				userId: user.id,
+				banReason: `\u001b[31mspam\u0007${"x".repeat(5000)}`,
+			},
+		});
+
+		const [banned] = deliveries.map(
+			(delivery) => delivery.event as AccountEvent<AccountEventType>,
+		);
+		expect(banned?.type).toBe("user.banned");
+		if (banned?.type !== "user.banned") return;
+		expect(banned.data.user.name).toBe("evil[2J");
+		expect(banned.data.metadata.reason?.startsWith("[31mspam")).toBe(true);
+		expect(banned.data.metadata.reason).toHaveLength(512);
+		expect(deliveries[0]?.body).not.toMatch(/\\u001b|\\u0007|\\u202e/);
+	});
+
+	it("with the default events, an organization request reads no session of its own", async () => {
+		const countLookups = async (plugins: EntroAuthPlugin[]) => {
+			const { auth, signInWithTestUser } = await getTestInstance({
+				plugins: [organization(), ...plugins],
+			});
+			const { headers } = await signInWithTestUser();
+			const context = await auth.$context;
+			const findSession = vi.spyOn(context.internalAdapter, "findSession");
+			await auth.api.createOrganization({
+				headers,
+				body: { name: "Count", slug: "count" },
+			});
+			return findSession.mock.calls.length;
+		};
+		receiver();
+
+		const without = await countLookups([]);
+		const withDefaults = await countLookups([
+			accountEvents({ url: RECEIVER, secret: SECRET }),
+		]);
+
+		expect(withDefaults).toBe(without);
 	});
 });
