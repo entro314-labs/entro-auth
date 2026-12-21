@@ -8,8 +8,9 @@ CREATE TABLE listings (
 	id INTEGER PRIMARY KEY,
 	host TEXT NOT NULL UNIQUE,
 	origin TEXT NOT NULL,
-	-- The host's registrable domain (entroauth.com counts as a public suffix)
-	-- and that domain's first label: caps per domain, and brand matching.
+	-- The host's registrable domain (entroauth.com counts as a public suffix),
+	-- for the per-domain cap, and its brand label for ranking: the domain's
+	-- first label under an ICANN suffix, empty under a platform suffix.
 	domain TEXT NOT NULL,
 	domain_label TEXT NOT NULL,
 	-- Only 'verified' listings are returned by search.

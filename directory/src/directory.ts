@@ -702,8 +702,16 @@ export function createDirectory(options: DirectoryOptions) {
 				if (options.now() - started > RUN_BUDGET_MS) return;
 				const listing = due[next++];
 				if (!listing) return;
-				await check(listing);
-				checked++;
+				try {
+					await check(listing);
+					checked++;
+				} catch (error) {
+					// One failing check (a D1 error, say) must not end the run: the
+					// listing stays claimed and is tried again when its claim ends.
+					alarm(
+						`directory refresh: the check of ${listing.host} failed: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				}
 			}
 		}
 		await Promise.all(

@@ -52,7 +52,7 @@ function tokenize(intent: string): string[] {
 function hostQuery(intent: string): string | null {
 	const trimmed = intent.trim();
 	if (/\s/.test(trimmed)) return null;
-	if (!trimmed.startsWith("http") && !trimmed.includes(".")) return null;
+	if (!/^https?:\/\//i.test(trimmed) && !trimmed.includes(".")) return null;
 	return queryHostname(trimmed);
 }
 

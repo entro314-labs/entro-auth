@@ -1,6 +1,6 @@
 import type { CapabilitySummary, ProviderDocument } from "./document";
 import { cleanText } from "./document";
-import { domainLabel, registrableDomain } from "./hosts";
+import { brandLabel, registrableDomain } from "./hosts";
 
 /** A value bound to a statement parameter. */
 export type SqlValue = string | number | null;
@@ -332,10 +332,12 @@ export async function saveVerified(
 ): Promise<void> {
 	const p = listing.provider;
 	const domain = registrableDomain(listing.host);
-	const label = domainLabel(listing.host);
-	if (domain === null || label === null) {
+	if (domain === null) {
 		throw new Error(`${listing.host} has no registrable domain.`);
 	}
+	// Empty when the domain names no brand (see brandLabel): it then never
+	// takes the top rank in text search.
+	const label = brandLabel(listing.host) ?? "";
 	const capabilitySearch = searchForm(
 		listing.capabilities.map((c) => `${c.name} ${c.description}`).join(" "),
 	);
@@ -500,8 +502,9 @@ export async function hostCandidates(
  * ranking. Candidates come from the full-text index (each word as a prefix,
  * any word matching); the ranking is done in SQL:
  *
- * 1. a word equal to the listing's registrable-domain label (`github` for
- *    `github.com`) puts the listing above every listing without one;
+ * 1. a word equal to the listing's brand label (`github` for `github.com`;
+ *    none for a host under a platform suffix, see `brandLabel`) puts the
+ *    listing above every listing without one;
  * 2. then a score: per word, its best field (name 4, host 3, description
  *    2, capabilities 1), plus 8 when all the words appear together in the
  *    name;

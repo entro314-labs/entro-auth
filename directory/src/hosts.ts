@@ -62,9 +62,21 @@ export function registrableDomain(hostname: string): string | null {
 	return parsed.domain;
 }
 
-/** The first label of a hostname's registrable domain: `github` for `api.github.com`. */
-export function domainLabel(hostname: string): string | null {
-	return registrableDomain(hostname)?.split(".")[0] ?? null;
+/**
+ * The brand a hostname's registrable domain names, for ranking: `github`
+ * for `api.github.com`. Only for a domain registered under an ICANN suffix
+ * (`.com`, `.co.uk`): a name under a platform suffix (`github.pages.dev`,
+ * `github.workers.dev`) or a tenant of the directory's own zone is chosen
+ * by whoever signs up first, so it names no brand. `null` otherwise.
+ *
+ * Two ICANN domains with the same label (`github.com`, `github.xyz`) both
+ * count; search ranks the older listing first between them.
+ */
+export function brandLabel(hostname: string): string | null {
+	const domain = registrableDomain(hostname);
+	if (domain === null || domain.endsWith(`.${OWN_ZONE}`)) return null;
+	if (parse(hostname, PSL).isPrivate) return null;
+	return domain.split(".")[0] ?? null;
 }
 
 /**

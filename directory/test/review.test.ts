@@ -165,6 +165,25 @@ describe("finding 2: a listing cannot pass for another service by its name", () 
 		},
 	);
 
+	it("gives no brand rank to a name chosen under a platform suffix or in the directory's zone", async () => {
+		const env = setup();
+		await listed(env, "https://github.pages.dev", { provider_name: "GitHub" });
+		await listed(env, "https://github.entroauth.com", {
+			provider_name: "GitHub",
+		});
+		env.advance(1000);
+		await listed(env, "https://github.com", { provider_name: "GitHub" });
+		expect((await env.searchHosts("github"))[0]).toBe("github.com");
+	});
+
+	it("reads a single word starting with http as words, not as a host", async () => {
+		const env = setup();
+		await listed(env, "https://mirror.example.com", {
+			provider_name: "Httpbin mirror",
+		});
+		expect(await env.searchHosts("httpbin")).toEqual(["mirror.example.com"]);
+	});
+
 	it("ranks the listing whose domain is named by the intent above a listing that only uses the name", async () => {
 		const env = setup();
 		await listed(env, "https://0.attacker.com", {
@@ -236,29 +255,36 @@ describe("finding 4: the refresh job keeps up and cannot get stuck", () => {
 		expect(failure.message).toContain("No complete answer within");
 	}, 3_000);
 
-	it("does not keep retrying first the listings of a run that died", async () => {
-		const env = setup();
+	it("does not keep retrying first the listings whose checks failed, and finishes the run", async () => {
+		const alarms: string[] = [];
+		const env = setup({}, { alarm: (message) => alarms.push(message) });
 		await listed(env, "https://one.example.com");
 		await listed(env, "https://two.example.com");
+		await listed(env, "https://three.example.com");
 		env.advance(6 * HOUR);
+		// Saving one listing's result fails; the run goes on with the others.
 		const batch = env.db.batch;
-		env.db.batch = async () => {
-			throw new Error("The run was cut short.");
+		let failed = false;
+		env.db.batch = async (statements) => {
+			if (!failed) {
+				failed = true;
+				throw new Error("D1 was unavailable.");
+			}
+			return batch(statements);
 		};
-		await expect(env.directory.refresh()).rejects.toThrow("cut short");
+		expect(await env.directory.refresh()).toEqual({ checked: 2 });
+		expect(alarms).toHaveLength(1);
+		expect(alarms[0]).toContain("D1 was unavailable");
 		env.db.batch = batch;
 
+		// The listing whose save failed stays claimed: not checked again at once.
 		env.calls.length = 0;
 		env.advance(MINUTE);
-		await env.directory.refresh();
+		expect(await env.directory.refresh()).toEqual({ checked: 0 });
 		expect(env.calls).toHaveLength(0);
 
 		env.advance(HOUR);
-		await env.directory.refresh();
-		expect(
-			env.calls.filter((call) => call.url.endsWith("agent-configuration"))
-				.length,
-		).toBe(2);
+		expect(await env.directory.refresh()).toEqual({ checked: 1 });
 	});
 
 	it("retries a failing listing after 30 minutes, then backs off", async () => {
