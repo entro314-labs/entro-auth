@@ -10,7 +10,12 @@ import {
 	remarkAutoTypeTable,
 } from "fumadocs-typescript";
 import type { HighlighterCore, ShikiTransformer } from "shiki";
-import { createHighlighter, createJavaScriptRegexEngine } from "shiki";
+import {
+	bundledLanguages,
+	createHighlighter,
+	createJavaScriptRegexEngine,
+	isSpecialLang,
+} from "shiki";
 import { irisCodeTheme } from "./lib/shiki-theme";
 
 const generator = createGenerator({
@@ -36,11 +41,25 @@ function getShiki(): Promise<HighlighterCore> {
  * (`transformers`: notations and icons) and `tab="..."` meta.
  */
 function highlighter({ transformers }: { transformers: ShikiTransformer[] }) {
-	return createShikiHighlighter(getShiki, {
+	const shiki = createShikiHighlighter(getShiki, {
 		themes: { light: irisCodeTheme, dark: irisCodeTheme },
 		defaultColor: false,
 		transformers: [...transformers, transformerTab()],
 	});
+	return {
+		...shiki,
+		// Shiki's highlighter shows code in an unknown language as plain text; a typo in a code fence fails the build.
+		async loadLanguage(...langs: string[]) {
+			const unknown = langs.filter(
+				(lang) => !isSpecialLang(lang) && !(lang in bundledLanguages),
+			);
+			if (unknown.length > 0)
+				throw new Error(
+					`Unknown language ${unknown.map((lang) => `"${lang}"`).join(", ")} in a code block.`,
+				);
+			await shiki.loadLanguage(...langs);
+		},
+	};
 }
 
 /** MDX options of every collection; the collections themselves are defined in `lib/source.ts`. */
