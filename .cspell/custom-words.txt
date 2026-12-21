@@ -38,6 +38,7 @@ syns
 tion
 webauthn
 entro314labs
+entroauth
 clazz
 dbsc
 IDJAG

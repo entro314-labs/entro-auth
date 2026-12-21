@@ -3187,7 +3187,7 @@ describe("oauth authorize - scope omitted without registration default scopes", 
 
 /**
  * @see https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1
- * @see https://auth.entro314.com/docs/concepts/database#database-hooks
+ * @see https://entroauth.com/docs/concepts/database#database-hooks
  */
 describe("oauth authorize - authorization code vetoed by a verification hook", () => {
 	it("redirects with server_error instead of a code that was not stored", async () => {

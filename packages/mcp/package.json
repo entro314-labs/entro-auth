@@ -61,8 +61,8 @@
   "devDependencies": {
     "@entro-auth/call": "workspace:*",
     "@entro-auth/core": "workspace:*",
-    "@modelcontextprotocol/client": "2.5.0",
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "entro-auth": "workspace:*",
     "tsdown": "catalog:"
   },

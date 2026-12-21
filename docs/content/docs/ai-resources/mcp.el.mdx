@@ -6,7 +6,7 @@ description: Συνδέστε την τεκμηρίωση του Entro Auth σε
 
 Το Entro Auth φιλοξενεί έναν **απομακρυσμένο διακομιστή MCP** για κάθε client με υποστήριξη MCP (Cursor, Codex, Claude Code, Open Code και άλλους). Έχει τρία εργαλεία μόνο ανάγνωσης: το `search_docs` αναζητά σε τίτλους, επικεφαλίδες και κείμενο και επιστρέφει τις ενότητες που ταιριάζουν με συνδέσμους, το `get_doc` επιστρέφει μια σελίδα σε Markdown και το `list_docs` επιστρέφει το ευρετήριο των σελίδων. Όπου ισχύει, δέχονται προαιρετικό `language` (`en`, `el`, `pl`).
 
-**Endpoint:** `https://mcp.auth.entro314.com/mcp`
+**Endpoint:** `https://mcp.entroauth.com/mcp`
 
 Ο διακομιστής αυτός είναι ξεχωριστός από το [plugin MCP](/docs/plugins/mcp), που κάνει την εφαρμογή σας *πάροχο ελέγχου ταυτότητας για MCP*. Ο παραπάνω διακομιστής χρησιμεύει για να **χρησιμοποιείτε** την τεκμηρίωση του Entro Auth μέσα στον editor ή στον agent σας.
 
@@ -69,7 +69,7 @@ npx @entro-auth/cli@latest mcp
     ```json
     {
       "entro-auth": {
-        "url": "https://mcp.auth.entro314.com/mcp"
+        "url": "https://mcp.entroauth.com/mcp"
       }
     }
     ```

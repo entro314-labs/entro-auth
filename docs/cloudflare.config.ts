@@ -6,7 +6,7 @@ export default defineConfig({
 		name: "entro-auth-docs",
 		entrypoint: "vinext/server/fetch-handler",
 		compatibilityDate: "2026-12-03",
-		domains: ["auth.entro314.com"],
+		domains: ["entroauth.com", "auth.entro314.com"],
 		assets: {
 			htmlHandling: "none",
 			notFoundHandling: "none",

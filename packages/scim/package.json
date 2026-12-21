@@ -51,7 +51,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@noble/hashes": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -61,7 +61,7 @@
     "@entro-auth/test-utils": "workspace:*",
     "entro-auth": "workspace:*",
     "kysely": "catalog:",
-    "oauth2-mock-server": "^9.4.0",
+    "oauth2-mock-server": "^9.5.0",
     "tsdown": "catalog:"
   },
   "peerDependencies": {

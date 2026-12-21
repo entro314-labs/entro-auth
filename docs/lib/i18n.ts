@@ -30,7 +30,7 @@ export const languageInfo = {
 } as const satisfies Record<Lang, { name: string; tag: string }>;
 
 /** The production origin, for canonical and hreflang URLs. */
-export const siteOrigin = "https://auth.entro314.com";
+export const siteOrigin = "https://entroauth.com";
 
 /** Whether a string is one of the site's language codes. */
 export function isLang(value: string | undefined): value is Lang {

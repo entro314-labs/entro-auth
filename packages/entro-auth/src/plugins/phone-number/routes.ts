@@ -132,7 +132,7 @@ const signInPhoneNumberBodySchema = z.object({
  * **client:**
  * `authClient.signIn.phoneNumber`
  *
- * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/phone-number#api-method-sign-in-phone-number)
+ * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/phone-number#api-method-sign-in-phone-number)
  */
 export const signInPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 	createAuthEndpoint(
@@ -328,7 +328,7 @@ const consumePhoneNumberOTPBodySchema = z.object({
  * **client:**
  * `authClient.phoneNumber.sendOtp`
  *
- * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/phone-number#api-method-phone-number-send-otp)
+ * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/phone-number#api-method-phone-number-send-otp)
  */
 export const sendPhoneNumberOTP = (opts: RequiredPhoneNumberOptions) =>
 	createAuthEndpoint(
@@ -531,7 +531,7 @@ const verifyPhoneNumberBodySchema = z
  * **client:**
  * `authClient.phoneNumber.verify`
  *
- * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/phone-number#api-method-phone-number-verify)
+ * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/phone-number#api-method-phone-number-verify)
  */
 export const verifyPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 	createAuthEndpoint(

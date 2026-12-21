@@ -6,7 +6,7 @@ description: Podłącz dokumentację Entro Auth do klientów obsługujących MCP
 
 Entro Auth udostępnia **zdalny serwer MCP**, dla każdego klienta obsługującego MCP (Cursor, Codex, Claude Code, Open Code i innych). Ma trzy narzędzia tylko do odczytu: `search_docs` przeszukuje tytuły, nagłówki i tekst i zwraca pasujące sekcje z linkami, `get_doc` zwraca stronę w Markdown, a `list_docs` zwraca indeks stron. Tam, gdzie to ma sens, przyjmują opcjonalny `language` (`en`, `el`, `pl`).
 
-**Endpoint:** `https://mcp.auth.entro314.com/mcp`
+**Endpoint:** `https://mcp.entroauth.com/mcp`
 
 To coś innego niż [wtyczka MCP](/docs/plugins/mcp), która dodaje do twojej aplikacji *uwierzytelnianie dostawcy MCP*. Powyższy serwer służy do **korzystania** z dokumentacji Entro Auth w edytorze lub agencie.
 
@@ -69,7 +69,7 @@ Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też pod
     ```json
     {
       "entro-auth": {
-        "url": "https://mcp.auth.entro314.com/mcp"
+        "url": "https://mcp.entroauth.com/mcp"
       }
     }
     ```

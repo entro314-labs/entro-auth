@@ -32,7 +32,7 @@
  *   @entro-auth/call, @entro-auth/fetch and
  *   @entro-auth/core/utils/*; imports and dependencies follow
  * - addresses on better-auth.com and its service hosts point at this fork's
- *   site, auth.entro314.com, and its hosts under it
+ *   site, entroauth.com, and its hosts under it
  *
  * Left as upstream wrote them, on purpose:
  * - packages published outside this monorepo (EXTERNAL_PACKAGES) and
@@ -299,10 +299,10 @@ const OWNED_WORKSPACE_LINE =
 const OWNED_AGENT_NAMES = [
 	[/@auth\/agent-cli/g, "@entro-auth/agent-cli"],
 	[/(?<![\w-])@auth\/agent(?![\w-])/g, "@entro-auth/agent"],
-	[/https:\/\/agent-auth\.directory/g, "https://directory.auth.entro314.com"],
+	[/https:\/\/agent-auth\.directory/g, "https://directory.entroauth.com"],
 	[
 		/https:\/\/agent-auth-protocol\.com(?:\/docs\/[a-z#-]+)?/g,
-		"https://auth.entro314.com/docs/plugins/agent-auth",
+		"https://entroauth.com/docs/plugins/agent-auth",
 	],
 ];
 
@@ -313,7 +313,7 @@ const NOT_OWNED_FILES = [/^packages\/cli\/test\/upgrade\.test\.ts$/];
 const OWN_REPOSITORY = "entro314-labs/entro-auth";
 
 /** This fork's site, which takes the place of better-auth.com. */
-const OWN_SITE = "auth.entro314.com";
+const OWN_SITE = "entroauth.com";
 
 /** A module specifier of a vendored package, as this fork names it. */
 function ownSpecifier(name, subpath, file) {

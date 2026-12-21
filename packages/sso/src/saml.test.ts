@@ -10512,7 +10512,7 @@ describe("SAML SSO Hardening", () => {
 });
 
 /**
- * @see https://auth.entro314.com/docs/concepts/database#database-hooks
+ * @see https://entroauth.com/docs/concepts/database#database-hooks
  */
 describe("SAML AuthnRequest vetoed by a verification hook", () => {
 	it("does not redirect to the IdP when the AuthnRequest was not stored", async () => {

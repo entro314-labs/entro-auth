@@ -222,7 +222,7 @@ function applyResponseCookies(cookie: string, setCookie: string) {
 /**
  * oAuth 2.1 provider plugin for Entro Auth.
  *
- * @see https://auth.entro314.com/docs/plugins/oauth-provider
+ * @see https://entroauth.com/docs/plugins/oauth-provider
  * @param options - The options for the oAuth Provider plugin.
  * @returns A Entro Auth plugin.
  */

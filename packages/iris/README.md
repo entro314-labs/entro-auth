@@ -52,7 +52,7 @@ export default function SignInPage() {
 
 ## Documentation
 
-[Iris UI integration](https://auth.entro314.com/docs/integrations/iris-ui): every block, its handlers, two-factor, account and organization pages, and errors.
+[Iris UI integration](https://entroauth.com/docs/integrations/iris-ui): every block, its handlers, two-factor, account and organization pages, and errors.
 
 ## License
 

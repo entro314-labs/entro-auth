@@ -1,6 +1,6 @@
 <div align="center">
 
-  <picture><source media="(prefers-color-scheme: dark)" srcset="https://auth.entro314.com/brand/entro-auth-dark.svg"><img src="https://auth.entro314.com/brand/entro-auth-light.svg" height="64" alt="Entro Auth"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://entroauth.com/brand/entro-auth-dark.svg"><img src="https://entroauth.com/brand/entro-auth-light.svg" height="64" alt="Entro Auth"></picture>
 
   <p><b>Auth for people and agents.</b></p>
 
@@ -8,9 +8,9 @@
   [![npm version](https://img.shields.io/npm/v/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/entro-auth)
 
   <p>
-    <a href="https://auth.entro314.com">Website</a>
+    <a href="https://entroauth.com">Website</a>
     ·
-    <a href="https://auth.entro314.com/docs">Docs</a>
+    <a href="https://entroauth.com/docs">Docs</a>
     ·
     <a href="https://github.com/entro314-labs/entro-auth">GitHub</a>
     ·
@@ -67,7 +67,7 @@ Create the tables:
 npx @entro-auth/cli@latest migrate
 ```
 
-Mount the handler. Next.js App Router shown; the [installation guide](https://auth.entro314.com/docs/installation) covers the other frameworks:
+Mount the handler. Next.js App Router shown; the [installation guide](https://entroauth.com/docs/installation) covers the other frameworks:
 
 ```ts
 // app/api/auth/[...all]/route.ts
@@ -91,12 +91,12 @@ export const authClient = createAuthClient({
 
 ## Documentation
 
-- [Installation](https://auth.entro314.com/docs/installation)
-- [Basic usage](https://auth.entro314.com/docs/basic-usage)
-- [Passkey plugin](https://auth.entro314.com/docs/plugins/passkey)
-- [Drizzle adapter](https://auth.entro314.com/docs/adapters/drizzle) and [CapyDB adapter](https://auth.entro314.com/docs/adapters/capydb)
-- [Security reference](https://auth.entro314.com/docs/reference/security)
-- [Upgrading to 1.8](https://auth.entro314.com/docs/guides/1-8-upgrade-guide)
+- [Installation](https://entroauth.com/docs/installation)
+- [Basic usage](https://entroauth.com/docs/basic-usage)
+- [Passkey plugin](https://entroauth.com/docs/plugins/passkey)
+- [Drizzle adapter](https://entroauth.com/docs/adapters/drizzle) and [CapyDB adapter](https://entroauth.com/docs/adapters/capydb)
+- [Security reference](https://entroauth.com/docs/reference/security)
+- [Upgrading to 1.8](https://entroauth.com/docs/guides/1-8-upgrade-guide)
 
 ## Contributing and security
 

@@ -129,7 +129,7 @@ export const oneTimeToken = (options?: OneTimeTokenOptions | undefined) => {
 			 * **client:**
 			 * `authClient.oneTimeToken.generate`
 			 *
-			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/one-time-token#api-method-one-time-token-generate)
+			 * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/one-time-token#api-method-one-time-token-generate)
 			 */
 			generateOneTimeToken: createAuthEndpoint(
 				"/one-time-token/generate",
@@ -168,7 +168,7 @@ export const oneTimeToken = (options?: OneTimeTokenOptions | undefined) => {
 			 * **client:**
 			 * `authClient.oneTimeToken.verify`
 			 *
-			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/one-time-token#api-method-one-time-token-verify)
+			 * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/one-time-token#api-method-one-time-token-verify)
 			 */
 			verifyOneTimeToken: createAuthEndpoint(
 				"/one-time-token/verify",

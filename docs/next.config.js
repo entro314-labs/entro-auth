@@ -31,7 +31,7 @@ const nextConfig = {
 			// Infrastructure backwards compatibility redirects
 			{
 				source: "/dashboard/:path*",
-				destination: "https://dash.auth.entro314.com",
+				destination: "https://dash.entroauth.com",
 				permanent: true,
 			},
 			{

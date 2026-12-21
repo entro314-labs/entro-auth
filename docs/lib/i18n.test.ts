@@ -112,17 +112,15 @@ describe("untranslated docs pages", () => {
 
 	it("points a fallback page's canonical and hreflang at English", () => {
 		const fallback = getAlternates("/docs/plugins/2fa", "pl", ["en"]);
-		expect(fallback.canonical).toBe(
-			"https://auth.entro314.com/docs/plugins/2fa",
-		);
+		expect(fallback.canonical).toBe("https://entroauth.com/docs/plugins/2fa");
 		expect(fallback.languages).toEqual({
-			en: "https://auth.entro314.com/docs/plugins/2fa",
-			"x-default": "https://auth.entro314.com/docs/plugins/2fa",
+			en: "https://entroauth.com/docs/plugins/2fa",
+			"x-default": "https://entroauth.com/docs/plugins/2fa",
 		});
 
 		const translated = getAlternates("/docs/introduction", "el", ["en", "el"]);
 		expect(translated.canonical).toBe(
-			"https://auth.entro314.com/el/docs/introduction",
+			"https://entroauth.com/el/docs/introduction",
 		);
 		expect(Object.keys(translated.languages)).toEqual([
 			"en",
@@ -133,12 +131,12 @@ describe("untranslated docs pages", () => {
 
 	it("lists every language for site pages", () => {
 		expect(getAlternates("/", "pl")).toEqual({
-			canonical: "https://auth.entro314.com/pl",
+			canonical: "https://entroauth.com/pl",
 			languages: {
-				en: "https://auth.entro314.com/",
-				el: "https://auth.entro314.com/el",
-				pl: "https://auth.entro314.com/pl",
-				"x-default": "https://auth.entro314.com/",
+				en: "https://entroauth.com/",
+				el: "https://entroauth.com/el",
+				pl: "https://entroauth.com/pl",
+				"x-default": "https://entroauth.com/",
 			},
 		});
 	});

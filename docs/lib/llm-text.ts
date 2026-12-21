@@ -18,7 +18,7 @@ import { scopeMarkdownLinks } from "./markdown-links";
 import type { source } from "./source";
 
 const docsPathPattern = /^\/docs(?:\/|$)/;
-const productionUrl = new URL("https://auth.entro314.com");
+const productionUrl = new URL("https://entroauth.com");
 const llmsDescription =
 	"An open-source authentication framework for TypeScript";
 function unwrapCodeBlock(markdown: string): string {
@@ -153,8 +153,8 @@ Use the documentation version that matches the Entro Auth version installed in t
 
 ## Documentation
 
-- [Current documentation index](https://auth.entro314.com/docs/llms.txt): All pages for the latest stable release.
-- [Documentation MCP server](https://mcp.auth.entro314.com/mcp): Search and retrieve Entro Auth documentation from MCP-capable clients.
+- [Current documentation index](https://entroauth.com/docs/llms.txt): All pages for the latest stable release.
+- [Documentation MCP server](https://mcp.entroauth.com/mcp): Search and retrieve Entro Auth documentation from MCP-capable clients.
 
 ## Versions
 
@@ -285,7 +285,7 @@ The Markdown document \`${path}\` does not exist.
 
 ## Find the correct page
 
-- [Current documentation index](https://auth.entro314.com/docs/llms.txt)
-- [Documentation versions](https://auth.entro314.com/llms.txt)
-- [Documentation MCP server](https://mcp.auth.entro314.com/mcp)`;
+- [Current documentation index](https://entroauth.com/docs/llms.txt)
+- [Documentation versions](https://entroauth.com/llms.txt)
+- [Documentation MCP server](https://mcp.entroauth.com/mcp)`;
 }

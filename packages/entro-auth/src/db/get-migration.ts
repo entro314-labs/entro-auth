@@ -962,7 +962,7 @@ export async function getMigrations(
 		}
 		if (!(type in typeMap)) {
 			throw new Error(
-				`Unsupported field type '${String(type)}' for field '${fieldName}'. Allowed types are: string, number, boolean, date, string[], number[]. If you need to store structured data, store it as a JSON string (type: "string") or split it into primitive fields. See https://auth.entro314.com/docs/advanced/schema#additional-fields`,
+				`Unsupported field type '${String(type)}' for field '${fieldName}'. Allowed types are: string, number, boolean, date, string[], number[]. If you need to store structured data, store it as a JSON string (type: "string") or split it into primitive fields. See https://entroauth.com/docs/advanced/schema#additional-fields`,
 			);
 		}
 		return typeMap[type][provider];

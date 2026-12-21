@@ -1,6 +1,6 @@
 # Entro Auth SAML identity provider
 
-`@entro-auth/saml-idp` makes an [Entro Auth](https://auth.entro314.com) server a SAML 2.0 identity provider. Your users sign in to Microsoft 365, Google Workspace, Okta, Salesforce, AWS and other SAML service providers with the session they already have.
+`@entro-auth/saml-idp` makes an [Entro Auth](https://entroauth.com) server a SAML 2.0 identity provider. Your users sign in to Microsoft 365, Google Workspace, Okta, Salesforce, AWS and other SAML service providers with the session they already have.
 
 To accept sign-ins from another company's identity provider instead, use [`@entro-auth/sso`](../sso).
 

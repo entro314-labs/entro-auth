@@ -299,7 +299,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			 * **server:**
 			 * `auth.api.verifyTwoFactorCode`
 			 *
-			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#checking-a-code-without-a-session)
+			 * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/2fa#checking-a-code-without-a-session)
 			 */
 			verifyTwoFactorCode: verifyTwoFactorCodeEndpoint(
 				opts.twoFactorTable,
@@ -319,7 +319,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			 * **client:**
 			 * `authClient.twoFactor.enable`
 			 *
-			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-enable)
+			 * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/2fa#api-method-two-factor-enable)
 			 */
 			enableTwoFactor: createAuthEndpoint(
 				"/two-factor/enable",
@@ -668,7 +668,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			 * **client:**
 			 * `authClient.twoFactor.disable`
 			 *
-			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-disable)
+			 * @see [Read our docs to learn more.](https://entroauth.com/docs/plugins/2fa#api-method-two-factor-disable)
 			 */
 			disableTwoFactor: createAuthEndpoint(
 				"/two-factor/disable",

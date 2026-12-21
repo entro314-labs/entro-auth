@@ -707,7 +707,7 @@ describe("oauth-provider - grant revocation in secondary storage", async () => {
  *
  * @see https://datatracker.ietf.org/doc/html/rfc7009#section-2.2
  * @see https://datatracker.ietf.org/doc/html/rfc7009#section-2.2.1
- * @see https://auth.entro314.com/docs/concepts/database#database-hooks
+ * @see https://entroauth.com/docs/concepts/database#database-hooks
  */
 describe("oauth-provider - revocation records vetoed by a verification hook", async () => {
 	const veto = { prefix: "" };

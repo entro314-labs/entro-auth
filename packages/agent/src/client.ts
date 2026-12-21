@@ -328,7 +328,7 @@ export function createAgentAuthClient(
 			? opts.directoryUrl
 			: urlMode
 				? null
-				: // No directory runs yet at https://directory.auth.entro314.com, so
+				: // No directory runs yet at https://directory.entroauth.com, so
 					// providers are found by their URL until one does.
 					null;
 	const allowDirectDiscovery =

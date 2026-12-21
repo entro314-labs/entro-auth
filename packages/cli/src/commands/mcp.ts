@@ -14,7 +14,7 @@ interface MCPOptions {
 	manual?: boolean;
 }
 
-const REMOTE_MCP_URL = "https://mcp.auth.entro314.com/mcp";
+const REMOTE_MCP_URL = "https://mcp.entroauth.com/mcp";
 
 async function mcpAction(options: MCPOptions) {
 	if (options.cursor) {

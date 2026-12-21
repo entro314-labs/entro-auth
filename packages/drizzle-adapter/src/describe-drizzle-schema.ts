@@ -144,7 +144,7 @@ export function describeDrizzleSchema({
 }: DescribeDrizzleSchemaInput): DrizzleSchemaDescription {
 	if (!provider) {
 		throw new Error(
-			`Database provider type is undefined during Drizzle schema generation. Please define a \`provider\` in the Drizzle adapter config. Read more at https://auth.entro314.com/docs/adapters/drizzle`,
+			`Database provider type is undefined during Drizzle schema generation. Please define a \`provider\` in the Drizzle adapter config. Read more at https://entroauth.com/docs/adapters/drizzle`,
 		);
 	}
 	const tables = propsTables ?? getAuthTables(options);
