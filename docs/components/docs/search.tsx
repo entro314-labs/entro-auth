@@ -1,7 +1,8 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { useDocsSearch } from "fumadocs-core/search/client";
+import { useStaticSearch } from "fumadocs-core/search/client";
+import type { SearchResultRecord } from "fumadocs-core/search/client";
 import { AlignLeft, FileText, Hash, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -104,17 +105,25 @@ function SearchDialog({
 	const pages = usePages();
 	const lang = useLang();
 	const { search: t } = useChrome();
-	const { search, setSearch, query } = useDocsSearch({
-		type: "static",
-		...searchIndexSource(lang, process.env.NODE_ENV === "production"),
-	});
+	const { search, onSearchChange, isLoading, data } = useStaticSearch(
+		searchIndexSource(lang, process.env.NODE_ENV === "production"),
+	);
 	const starterUrls = useMemo(
 		() => starters.map((url) => localizePath(url, lang)),
 		[lang],
 	);
 
+	// Rows of a table come grouped under it; list each row as its own result, as before tables were grouped.
+	const records = useMemo<SearchResultRecord[]>(
+		() =>
+			data?.items.flatMap((item) =>
+				item.type === "table" ? item.rows : [item],
+			) ?? [],
+		[data],
+	);
+
 	const items = useMemo<CommandItem[]>(() => {
-		if (search.trim() === "" || query.data === "empty") {
+		if (search.trim() === "" || data === undefined) {
 			return pages
 				.filter((page) => starterUrls.includes(page.url))
 				.map((page) => ({
@@ -125,7 +134,7 @@ function SearchDialog({
 					icon: kindIcon.page,
 				}));
 		}
-		return (query.data ?? []).slice(0, 40).map((record) => ({
+		return records.slice(0, 40).map((record) => ({
 			id: record.id,
 			label: record.content.replaceAll("`", ""),
 			// The root folder ("Get Started") opens every trail; leave it out.
@@ -139,14 +148,13 @@ function SearchDialog({
 			icon: kindIcon[record.type],
 			keywords: [record.url],
 		}));
-	}, [pages, query.data, search, starterUrls, t]);
+	}, [pages, data, records, search, starterUrls, t]);
 
 	const urls = useMemo(() => {
 		const map = new Map<string, string>();
-		for (const record of query.data === "empty" ? [] : (query.data ?? []))
-			map.set(record.id, record.url);
+		for (const record of records) map.set(record.id, record.url);
 		return map;
-	}, [query.data]);
+	}, [records]);
 
 	return (
 		<Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -162,7 +170,7 @@ function SearchDialog({
 						filter={false}
 						items={items}
 						query={search}
-						onQueryChange={setSearch}
+						onQueryChange={onSearchChange}
 						placeholder={t.placeholder}
 						label={t.results}
 						onClose={() => onOpenChange(false)}
@@ -171,8 +179,8 @@ function SearchDialog({
 							router.push(urls.get(item.id) ?? item.id);
 						}}
 						labels={{
-							emptyTitle: query.isLoading ? t.searching : t.noMatches,
-							emptyHint: query.isLoading ? t.loading : t.tryAnother,
+							emptyTitle: isLoading ? t.searching : t.noMatches,
+							emptyHint: isLoading ? t.loading : t.tryAnother,
 							group: t.group,
 							clear: t.clear,
 							close: t.close,
