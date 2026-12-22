@@ -53,7 +53,6 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		jtiCacheStorage: options?.jtiCacheStorage ?? "memory",
 		jwksCacheStorage: options?.jwksCacheStorage ?? "memory",
 		dangerouslySkipJtiCheck: options?.dangerouslySkipJtiCheck ?? false,
-		requireHostKeyProof: options?.requireHostKeyProof ?? true,
 		trustProxy: options?.trustProxy ?? false,
 		dynamicBaseURL: false,
 		requestOriginFallback: false,

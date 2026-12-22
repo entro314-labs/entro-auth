@@ -176,7 +176,6 @@ Requires the Entro Auth passkey plugin for passkey registration.
 | `requireAuthForCapabilities` | `boolean`      | `false`                            | Require auth to list capabilities   |
 | `deviceAuthorizationPage`    | `string`       | `"/device/capabilities"`           | Device auth approval page URL       |
 | `proofOfPresence`            | `object`       | `{ enabled: false }`               | WebAuthn proof-of-presence config   |
-| `requireHostKeyProof`        | `boolean`      | `true`                             | Require a proof for host keys       |
 | `trustProxy`                 | `boolean`      | -                                  | No effect; logs a warning when set  |
 
 ## Agent session outside `onExecute`

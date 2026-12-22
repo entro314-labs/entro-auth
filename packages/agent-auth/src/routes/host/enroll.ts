@@ -32,7 +32,7 @@ export function enrollHost(
 					.optional()
 					.meta({
 						description:
-							"Host public key as JWK. Accepted without a proof only when requireHostKeyProof is off and no host holds the key.",
+							"Host public key as JWK. Optional beside proof, and must be the key the proof carries; without a proof it is refused.",
 					}),
 				proof: z.string().optional().meta({
 					description:

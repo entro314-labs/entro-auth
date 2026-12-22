@@ -131,25 +131,22 @@ describe("a host no user owns", () => {
 	it("is not linked to whoever posts its public key to /host/create", async () => {
 		// An attacker has the host's public key, not its private key: a bare key
 		// is all they can send.
-		for (const requireHostKeyProof of [true, false]) {
-			const s = await setup({ requireHostKeyProof });
-			const v = await s.unownedHost();
-			const res = await s.client.api("/host/create", {
-				method: "POST",
-				headers: { cookie: s.attacker.cookie },
-				body: JSON.stringify({
-					name: "mine",
-					public_key: v.host.publicKey,
-					jwks_url: "https://elsewhere.example/jwks.json",
-				}),
-			});
-			// A JWKS URL needs a proof that it serves a key the caller holds,
-			// so even with requireHostKeyProof off this is refused.
-			expect(res.status).toBe(400);
-			const host = await s.row("agentHost", v.hostId);
-			expect(host?.userId ?? null).toBeNull();
-			expect(host?.jwksUrl ?? null).toBeNull();
-		}
+		const s = await setup();
+		const v = await s.unownedHost();
+		const res = await s.client.api("/host/create", {
+			method: "POST",
+			headers: { cookie: s.attacker.cookie },
+			body: JSON.stringify({
+				name: "mine",
+				public_key: v.host.publicKey,
+				jwks_url: "https://elsewhere.example/jwks.json",
+			}),
+		});
+		// A key, and a JWKS URL, need a proof signed by a key the caller holds.
+		expect(res.status).toBe(400);
+		const host = await s.row("agentHost", v.hostId);
+		expect(host?.userId ?? null).toBeNull();
+		expect(host?.jwksUrl ?? null).toBeNull();
 	});
 
 	it("cannot be revoked by a signed-in user, but can revoke itself", async () => {
@@ -178,9 +175,9 @@ describe("a host no user owns", () => {
 	});
 
 	it("is not linked through an enrollment token whose submitted key it holds", async () => {
-		// Without proof (compatibility mode) the attacker can send the bare key;
-		// the key is still refused because another host holds it.
-		const s = await setup({ requireHostKeyProof: false });
+		// The attacker holds no private key, so a bare key is all they can send
+		// with their enrollment token, and a bare key is refused.
+		const s = await setup();
 		const v = await s.unownedHost();
 		const created = await s.client.authedPost(
 			"/host/create",
@@ -197,7 +194,10 @@ describe("a host no user owns", () => {
 				public_key: v.host.publicKey,
 			}),
 		});
-		expect(res.status).toBe(409);
+		expect(res.status).toBe(400);
+		expect((await json<{ error: string }>(res)).error).toBe(
+			"host_key_proof_required",
+		);
 		expect((await s.row("agent", v.agentId))?.userId ?? null).toBeNull();
 		expect((await s.row("agentHost", v.hostId))?.userId ?? null).toBeNull();
 	});

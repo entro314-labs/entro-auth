@@ -87,8 +87,6 @@ export function updateHost(
 				proof,
 				publicKey: bodyPublicKey,
 				nonce: session.user.id,
-				// Replacing a key always needs a proof, whatever requireHostKeyProof.
-				always: true,
 			});
 			if (publicKey) {
 				const holder = await findHostByKey(ctx.context.adapter, publicKey);

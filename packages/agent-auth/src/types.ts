@@ -621,22 +621,6 @@ export interface AgentAuthOptions {
 	 */
 	dangerouslySkipJtiCheck?: boolean;
 	/**
-	 * Require proof that the caller holds a host key before the key is
-	 * stored: `/host/create`, `/host/update` and `/host/enroll` take a
-	 * `proof`, a host key proof JWT (`typ: "host-key-proof+jwt"`) signed by
-	 * the key, and `/host/rotate-key` takes one for the new key. Without it,
-	 * anyone who learned a host's public key could register it first and
-	 * capture that host's later self-registration.
-	 *
-	 * Set to `false` only while clients that send no proof
-	 * (`@entro-auth/agent` 2.2.0 and earlier) are still in use. A key sent
-	 * without proof is then accepted only when no host holds it yet, which
-	 * leaves that capture open for keys the server has not seen.
-	 *
-	 * @default true
-	 */
-	requireHostKeyProof?: boolean;
-	/**
 	 * Per-path rate limit overrides for agent endpoints.
 	 *
 	 * Sensible defaults are applied to every path automatically.
@@ -802,7 +786,6 @@ export type ResolvedAgentAuthOptions = Required<
 		| "jtiCacheStorage"
 		| "jwksCacheStorage"
 		| "dangerouslySkipJtiCheck"
-		| "requireHostKeyProof"
 		| "trustProxy"
 	>
 > & {

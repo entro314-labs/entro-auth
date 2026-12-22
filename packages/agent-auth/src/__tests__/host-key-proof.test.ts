@@ -343,25 +343,41 @@ describe("registering a host key", () => {
 	});
 });
 
-describe("requireHostKeyProof: false", () => {
-	it("accepts a bare key no host holds, and refuses one a host holds", async () => {
-		const s = await setup({ requireHostKeyProof: false });
+describe("a bare key, as clients before the proof send it", () => {
+	it("is refused on create and enroll with the error that says to upgrade, for a key no host holds", async () => {
+		const s = await setup();
 		const fresh = await generateTestKeypair();
-		const ok = await s.post(
+		const created = await s.post(
 			"/host/create",
 			{ name: "old client", public_key: fresh.publicKey },
 			s.user.cookie,
 		);
-		expect(ok.ok).toBe(true);
-
-		const seen = await generateTestKeypair();
-		expect((await s.selfRegister(seen, "seen")).ok).toBe(true);
-		const conflict = await s.post(
+		const pending = await s.post(
 			"/host/create",
-			{ name: "taken", public_key: seen.publicKey },
-			s.attacker.cookie,
+			{ name: "enroll me", default_capabilities: [] },
+			s.user.cookie,
 		);
-		expect(conflict.status).toBe(409);
+		const { enrollmentToken } = await json<{ enrollmentToken: string }>(
+			pending,
+		);
+		const enrolled = await s.post("/host/enroll", {
+			token: enrollmentToken,
+			public_key: fresh.publicKey,
+		});
+		for (const res of [created, enrolled]) {
+			expect(res.status).toBe(400);
+			const body = await json<{ error: string; message: string }>(res);
+			expect(body.error).toBe("host_key_proof_required");
+			expect(body.message).toContain("Upgrade @entro-auth/agent");
+		}
+		expect(
+			await s.context.adapter.findMany({
+				model: "agentHost",
+				where: [
+					{ field: "kid", value: await computeThumbprint(fresh.publicKey) },
+				],
+			}),
+		).toHaveLength(0);
 	});
 });
 

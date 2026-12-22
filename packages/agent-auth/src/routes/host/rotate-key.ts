@@ -124,7 +124,6 @@ export function rotateHostKey(
 				proof,
 				publicKey: bodyPublicKey,
 				nonce: payload.jti,
-				always: true,
 			});
 			if (!publicKey) {
 				throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);

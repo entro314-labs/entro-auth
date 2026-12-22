@@ -9,7 +9,6 @@ import type { JtiCacheStore } from "../utils/jti-cache";
 import type { JwksCacheStore, JwksRequester } from "../utils/jwks-cache";
 import { claimSharedJti } from "../utils/replay";
 import {
-	findHostByKey,
 	hostKeyThumbprint,
 	validatePublicKey,
 	verifyAudience,
@@ -111,9 +110,9 @@ async function verifyHostKeyProof(
 }
 
 /**
- * The host key a request submits, proven: from its `proof`, or, only when
- * `requireHostKeyProof` is off, a bare `public_key` that no host holds yet.
- * Null when the request submits no key.
+ * The host key a request submits, proven by its `proof`. Null when the request
+ * submits no key. A bare `public_key`, which clients before the proof sent, is
+ * refused with the error that tells them to upgrade.
  */
 export async function submittedHostKey(
 	ctx: GenericEndpointContext,
@@ -123,8 +122,6 @@ export async function submittedHostKey(
 		proof: string | undefined;
 		publicKey: Record<string, unknown> | undefined;
 		nonce: string;
-		/** Require a proof even when `requireHostKeyProof` is off. */
-		always?: boolean;
 	},
 ): Promise<Record<string, unknown> | null> {
 	if (params.proof) {
@@ -143,14 +140,7 @@ export async function submittedHostKey(
 	}
 	if (!params.publicKey) return null;
 	await validatePublicKey(params.publicKey, opts.allowedKeyAlgorithms);
-	if (opts.requireHostKeyProof || params.always) {
-		throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
-	}
-	// Compatibility with clients that send no proof: only a key no host holds.
-	if (await findHostByKey(ctx.context.adapter, params.publicKey)) {
-		throw agentError("CONFLICT", ERR.HOST_ALREADY_LINKED);
-	}
-	return params.publicKey;
+	throw agentError("BAD_REQUEST", ERR.HOST_KEY_PROOF_REQUIRED);
 }
 
 /**

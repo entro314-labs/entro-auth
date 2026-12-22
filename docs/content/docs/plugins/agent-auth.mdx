@@ -388,10 +388,6 @@ The CLI says which server and which user the proof is for before it prints it. A
 
 A key that another host already holds is refused with `409 host_already_linked`, on every one of these endpoints. A key sent without a proof gets `400 host_key_proof_required`. Setting a JWKS URL on `/host/create` or `/host/update` takes a proof signed by a key that URL serves.
 
-<Callout type="warn">
-  `requireHostKeyProof` defaults to `true`. With `requireHostKeyProof: false`, a bare `public_key` is accepted on `/host/create` and `/host/enroll`, but only for a key that no host holds yet; someone who learns a host's public key before the host first registers can then register it first, and own that host when it registers itself. Replacing a key (`/host/update`, `/host/rotate-key`) and setting a JWKS URL always need a proof, whatever the option says. The option does not let `@entro-auth/agent` 2.2.0 or earlier use the server: those clients are refused on every route (see [Upgrading to 2.3.0](#upgrading-to-230)).
-</Callout>
-
 The host table's `kid` column holds the key's thumbprint and is unique on databases created with this version, so two hosts cannot hold one key. `migrate` does not add that constraint to an existing table. On an existing deployment the plugin refuses a new duplicate, but rows written by earlier versions keep the `kid` the client sent. To add the constraint yourself, find duplicates with `SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`, resolve them, then create a unique index on `kid` (on SQL Server, a filtered index `WHERE kid IS NOT NULL`).
 
 ### Key checks
@@ -810,12 +806,6 @@ export const agentAuthOptionsType = {
   onEvent: {
     description: "Callback for audit and lifecycle events.",
     type: "function",
-    required: false,
-  },
-  requireHostKeyProof: {
-    description:
-      "Require a host key proof (host-key-proof+jwt) before a host key is stored on create, update, enroll or rotation. Set to `false` only while clients that send none are in use; a bare key is then accepted only when no host holds it. Defaults to `true`.",
-    type: "boolean",
     required: false,
   },
   allowedKeyAlgorithms: {

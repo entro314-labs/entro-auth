@@ -47,7 +47,7 @@ export function createHost(
 					}),
 				proof: z.string().optional().meta({
 					description:
-						"Host key proof: a host-key-proof+jwt signed by the host key, carrying it in host_public_key, with nonce set to the signed-in user's id. Required to register a key unless requireHostKeyProof is off.",
+						"Host key proof: a host-key-proof+jwt signed by the host key, carrying it in host_public_key, with nonce set to the signed-in user's id. Required to register a key.",
 				}),
 				jwks_url: z.string().url().optional().meta({
 					description:
@@ -84,8 +84,6 @@ export function createHost(
 				proof,
 				publicKey: bodyPublicKey,
 				nonce: session.user.id,
-				// A JWKS URL is only accepted with proof that it serves the key.
-				always: !!jwksUrl,
 			});
 			if (jwksUrl) {
 				if (!publicKey) {
