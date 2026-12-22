@@ -28,6 +28,7 @@ import type {
 import type { Awaitable } from "./types/helpers";
 import {
 	findActiveSessionId,
+	getClient,
 	getJwksSource,
 	getJwtPlugin,
 	normalizeTimestampValue,
@@ -117,14 +118,31 @@ export interface OAuthIdJagAudience {
 	 * identified by a URL such as a client ID metadata document.
 	 */
 	clientIds?: Record<string, string>;
+	/**
+	 * The client ID this authorization server has at this server, when it signs
+	 * its users in through this server with OpenID Connect. The ID-JAG's `sub`
+	 * is then the one an ID token issued to that client carries (draft §5.2),
+	 * which differs from the user's ID when the client has pairwise subjects.
+	 * Without it, `sub` is the user's ID.
+	 *
+	 * The requesting client can read that `sub` in the ID-JAG (draft §9.9).
+	 * While the ID names no enabled client, requests for this audience fail
+	 * with `server_error`.
+	 */
+	relyingPartyClientId?: string;
 }
 
 /** An ID-JAG request that passed every built-in check. */
 export interface OAuthIdJagIssuanceRequest {
 	/** The authenticated client requesting the ID-JAG. */
 	client: SchemaClient<Scope[]>;
-	/** The user the subject token represents, and the ID-JAG's `sub`. */
+	/** The user the subject token represents. */
 	user: User;
+	/**
+	 * The ID-JAG's `sub`: the user's ID, or the subject the audience's
+	 * `relyingPartyClientId` sees for the user.
+	 */
+	sub: string;
 	/** The subject token the client presented, after every built-in check. */
 	subject: OAuthIdJagSubject;
 	/**
@@ -475,6 +493,31 @@ async function resolveRefreshTokenSubject(
 }
 
 /**
+ * The subject the target authorization server knows the user by: the `sub` of
+ * an ID token issued to it as a relying party (draft §5.2), or the user's ID
+ * when the audience names no relying party.
+ */
+async function resolveAudienceSubject(
+	{ ctx, opts, provider }: OAuthExtensionGrantHandlerInput,
+	target: OAuthIdJagAudience,
+	userId: string,
+): Promise<string> {
+	if (target.relyingPartyClientId === undefined) return userId;
+	const client = await getClient(ctx, opts, target.relyingPartyClientId);
+	if (!client || client.disabled) {
+		ctx.context.logger.error(
+			`oauthTokenExchange: idJag.audiences names ${client ? "a disabled" : "an unknown"} client as relyingPartyClientId for ${target.issuer}: ${target.relyingPartyClientId}`,
+		);
+		tokenError(
+			"INTERNAL_SERVER_ERROR",
+			"server_error",
+			"the audience is misconfigured",
+		);
+	}
+	return provider.resolveSubject({ userId, client });
+}
+
+/**
  * Issues an ID-JAG for a token-exchange request with `requested_token_type`
  * `urn:ietf:params:oauth:token-type:id-jag` (draft §4.3). The client trades
  * an ID token this server issued to it for a short-lived grant it presents at
@@ -566,9 +609,11 @@ export async function issueIdJag(
 	const scopes = [
 		...new Set(parseScopes(typeof body.scope === "string" ? body.scope : "")),
 	];
+	const sub = await resolveAudienceSubject(input, target, user.id);
 	const request: OAuthIdJagIssuanceRequest = {
 		client,
 		user,
+		sub,
 		subject,
 		...(subject.type === "id_token" ? { idToken: subject.claims } : {}),
 		audience: target.issuer,
@@ -598,7 +643,7 @@ export async function issueIdJag(
 		signingAlgorithm: options.signingAlgorithm,
 		payload: {
 			iss: getIssuer(ctx, opts),
-			sub: user.id,
+			sub,
 			aud: target.issuer,
 			client_id: clientId,
 			jti: generateRandomString(32),

@@ -13,7 +13,11 @@ import {
 	SignJWT,
 } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OAuthIdJagIssuanceOptions } from "./id-jag";
+import type {
+	OAuthIdJagAudience,
+	OAuthIdJagIssuanceOptions,
+	OAuthIdJagIssuanceRequest,
+} from "./id-jag";
 import {
 	ID_JAG_GRANT_PROFILE,
 	ID_JAG_JWT_TYPE,
@@ -37,6 +41,7 @@ const rasIssuer = "http://ras.example.com";
 const otherIssuer = "https://other-ras.example.com";
 const mcp = "https://mcp.example.com";
 const redirectUri = "https://agent.example.com/callback";
+const relyingPartyRedirectUri = "https://ras.example.com/api/auth/callback/idp";
 const providerId = "acme-idp";
 
 type TokenResponse = {
@@ -188,6 +193,19 @@ async function boot({
 			...agentClient,
 		},
 	});
+	/** Registers the RAS as a relying party that signs its users in at the IdP. */
+	const createRelyingParty = (extra: Record<string, unknown> = {}) =>
+		idp.auth.api.adminCreateOAuthClient({
+			headers: idpHeaders,
+			body: {
+				token_endpoint_auth_method: "client_secret_post",
+				redirect_uris: [relyingPartyRedirectUri],
+				grant_types: ["authorization_code"],
+				scope: "openid",
+				skip_consent: true,
+				...extra,
+			},
+		});
 	const rasHeaders = (await ras.signInWithTestUser()).headers;
 	const createRasClient = () =>
 		ras.auth.api.adminCreateOAuthClient({
@@ -221,15 +239,19 @@ async function boot({
 	const postIdp = formPoster(idp.client);
 	const postRas = formPoster(ras.client);
 
-	/** Signs the IdP user in to the agent and returns its tokens. */
-	const idToken = async (scopes: string[] = ["openid"]) => {
+	/** Signs the IdP user in to a client, the agent by default, and returns its tokens. */
+	const idToken = async (
+		scopes: string[] = ["openid"],
+		client: { client_id: string; client_secret?: string } = agent,
+		redirectURI: string = redirectUri,
+	) => {
 		const codeVerifier = generateRandomString(32);
 		const url = await createAuthorizationURL({
 			id: "agent",
 			options: {
-				clientId: agent.client_id,
-				clientSecret: agent.client_secret,
-				redirectURI: redirectUri,
+				clientId: client.client_id,
+				clientSecret: client.client_secret,
+				redirectURI,
 			},
 			redirectURI: "",
 			authorizationEndpoint: `${idpIssuer}/api/auth/oauth2/authorize`,
@@ -249,9 +271,9 @@ async function boot({
 			grant_type: "authorization_code",
 			code,
 			code_verifier: codeVerifier,
-			redirect_uri: redirectUri,
-			client_id: agent.client_id,
-			client_secret: agent.client_secret!,
+			redirect_uri: redirectURI,
+			client_id: client.client_id,
+			client_secret: client.client_secret!,
 		});
 		return data!;
 	};
@@ -296,6 +318,7 @@ async function boot({
 		idpContext,
 		rasContext,
 		createRasClient,
+		createRelyingParty,
 		fetchSpy,
 		jwksUri,
 		postIdp,
@@ -1148,6 +1171,100 @@ describe("ID-JAG", () => {
 					error: "invalid_request",
 					error_description: expect.stringContaining("names its session (sid)"),
 				});
+			});
+
+			/**
+			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-5.2
+			 */
+			it("names the user as the audience's relying party registration knows them", async () => {
+				const audience: OAuthIdJagAudience = { issuer: rasIssuer };
+				const allowIssuance = vi.fn((_: OAuthIdJagIssuanceRequest) => true);
+				const {
+					createRelyingParty,
+					idToken,
+					requestIdJag,
+					redeem,
+					idpUser,
+					rasUser,
+					rasContext,
+					rasAgent,
+					agent,
+				} = await boot({
+					pairwise: true,
+					linkUser: false,
+					idJag: { audiences: [audience], allowIssuance },
+				});
+				audience.clientIds = { [agent.client_id]: rasAgent.client_id };
+				const relyingParty = await createRelyingParty({
+					subject_type: "pairwise",
+				});
+				audience.relyingPartyClientId = relyingParty.client_id;
+				// The account the RAS stored when the user signed in there.
+				const signIn = await idToken(
+					["openid"],
+					relyingParty,
+					relyingPartyRedirectUri,
+				);
+				const pairwiseSub = decodeJwt(signIn.id_token!).sub!;
+				expect(pairwiseSub).not.toBe(idpUser.id);
+				await rasContext.internalAdapter.linkAccount({
+					userId: rasUser.id,
+					providerId,
+					accountId: pairwiseSub,
+				});
+
+				const { data, error } = await requestIdJag();
+				expect(error).toBeNull();
+				expect(decodeJwt(data!.access_token).sub).toBe(pairwiseSub);
+				expect(allowIssuance.mock.calls[0]?.[0]).toMatchObject({
+					sub: pairwiseSub,
+					user: { id: idpUser.id },
+				});
+				const redeemed = await redeem(data!.access_token);
+				expect(redeemed.error).toBeNull();
+				expect(decodeJwt(redeemed.data!.access_token).sub).toBe(rasUser.id);
+			});
+
+			it("keeps the user's ID for a relying party with public subjects", async () => {
+				const audience: OAuthIdJagAudience = { issuer: rasIssuer };
+				const { createRelyingParty, requestIdJag, idpUser } = await boot({
+					pairwise: true,
+					idJag: { audiences: [audience] },
+				});
+				audience.relyingPartyClientId = (await createRelyingParty()).client_id;
+				const { data } = await requestIdJag();
+				expect(decodeJwt(data!.access_token).sub).toBe(idpUser.id);
+			});
+
+			it("answers server_error while relyingPartyClientId names no enabled client", async () => {
+				const audience: OAuthIdJagAudience = {
+					issuer: rasIssuer,
+					relyingPartyClientId: "no-such-client",
+				};
+				const { createRelyingParty, requestIdJag, idpContext } = await boot({
+					idJag: { audiences: [audience] },
+				});
+				const logged = vi.spyOn(idpContext.logger, "error");
+				const misconfigured = {
+					error: "server_error",
+					error_description: "the audience is misconfigured",
+				};
+				expect((await requestIdJag()).error).toMatchObject(misconfigured);
+				expect(logged).toHaveBeenLastCalledWith(
+					expect.stringContaining("an unknown client as relyingPartyClientId"),
+				);
+
+				const { client_id } = await createRelyingParty();
+				await idpContext.adapter.update({
+					model: "oauthClient",
+					where: [{ field: "clientId", value: client_id }],
+					update: { disabled: true },
+				});
+				audience.relyingPartyClientId = client_id;
+				expect((await requestIdJag()).error).toMatchObject(misconfigured);
+				expect(logged).toHaveBeenLastCalledWith(
+					expect.stringContaining("a disabled client as relyingPartyClientId"),
+				);
 			});
 
 			it("refuses an empty or unknown subjectTokenTypes at start-up", () => {

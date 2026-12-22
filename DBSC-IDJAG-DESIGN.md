@@ -2,6 +2,8 @@
 
 # Device bound sessions and cross-app access: protocol design for the known limits
 
+**Built 2026-12-23:** J4 (`relyingPartyClientId` on an audience). `allowIssuance` gets the value as `sub`, because `subject` is the subject token there.
+
 **Built 2026-12-16:** J10 (metadata, with a start-up warning instead of the refusal proposed below, because a key created with `createJwk()` is valid), D2 (fresh offer at renewal), J1 with J3(b) (refresh-token subjects, opt-in; pairwise ID tokens through `sid`). `allowIssuance` gets `subject`, and `idToken` is optional and deprecated.
 
 Status: design proposal, no code changed. Written 2026-12-16 against `main` at `b0a7f25fe`.
