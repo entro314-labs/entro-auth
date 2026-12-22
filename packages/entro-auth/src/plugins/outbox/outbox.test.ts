@@ -144,6 +144,92 @@ describe("outbox", () => {
 		expect(await rows()).toMatchObject([{ status: "failed", attempts: 2 }]);
 	});
 
+	it("lists events by status and topic, newest first and a page at a time", async () => {
+		const { auth, fail } = await setup({
+			maxAttempts: 1,
+			handlers: { other: () => {} },
+		});
+		fail(true);
+		await auth.api.enqueueOutboxEvent({
+			body: { topic: "mirror", key: "m1", payload: { userId: "u1" } },
+		});
+		later(1);
+		await auth.api.enqueueOutboxEvent({ body: { topic: "mirror", key: "m2" } });
+		later(1);
+		await auth.api.enqueueOutboxEvent({ body: { topic: "other", key: "o1" } });
+
+		const all = await auth.api.listOutboxEvents({});
+		expect(all.total).toBe(3);
+		expect(all.events.map((event) => event.key)).toEqual(["o1", "m2", "m1"]);
+
+		const failed = await auth.api.listOutboxEvents({
+			query: { status: "failed", topic: "mirror", limit: 1, offset: 1 },
+		});
+		expect(failed.total).toBe(2);
+		expect(failed.events).toMatchObject([
+			{
+				key: "m1",
+				payload: '{"userId":"u1"}',
+				status: "failed",
+				attempts: 1,
+				lastError: "the other side is down",
+			},
+		]);
+		expect(
+			(await auth.api.listOutboxEvents({ query: { topic: "other" } })).events,
+		).toMatchObject([{ key: "o1", status: "delivered" }]);
+	});
+
+	it("tries failed events again from the first attempt, and leaves the others alone", async () => {
+		const { auth, seen, rows, fail } = await setup({
+			maxAttempts: 1,
+			handlers: {
+				broken: () => {
+					throw new Error("still broken");
+				},
+			},
+		});
+		fail(true);
+		const first = await auth.api.enqueueOutboxEvent({
+			body: { topic: "mirror", key: "m1" },
+		});
+		await auth.api.enqueueOutboxEvent({ body: { topic: "mirror", key: "m2" } });
+		await auth.api.enqueueOutboxEvent({ body: { topic: "broken", key: "b1" } });
+		fail(false);
+		await auth.api.enqueueOutboxEvent({ body: { topic: "mirror", key: "ok" } });
+		const attemptsBefore = seen.length;
+
+		expect(
+			await auth.api.retryOutboxEvents({ body: { ids: [first.id!] } }),
+		).toEqual({ retried: 1 });
+		expect((await rows()).find((row) => row.key === "m1")).toMatchObject({
+			status: "pending",
+			attempts: 0,
+			lastError: null,
+		});
+		expect(await auth.api.deliverOutbox({})).toMatchObject({ delivered: 1 });
+		expect(seen.slice(attemptsBefore)).toMatchObject([
+			{ key: "m1", attempt: 1 },
+		]);
+
+		// The rest of the topic: not the one delivered, nor the other topic.
+		expect(
+			await auth.api.retryOutboxEvents({ body: { topic: "mirror" } }),
+		).toEqual({ retried: 1 });
+		// Every failed event.
+		expect(await auth.api.retryOutboxEvents({})).toEqual({ retried: 1 });
+		expect(await auth.api.retryOutboxEvents({})).toEqual({ retried: 0 });
+		await auth.api.deliverOutbox({});
+		expect(
+			Object.fromEntries((await rows()).map((row) => [row.key, row.status])),
+		).toEqual({
+			m1: "delivered",
+			m2: "delivered",
+			b1: "failed",
+			ok: "delivered",
+		});
+	});
+
 	it("says which topic has no handler, as a failed attempt", async () => {
 		const { auth, rows } = await setup();
 		await auth.api.enqueueOutboxEvent({ body: { topic: "nobody-listens" } });

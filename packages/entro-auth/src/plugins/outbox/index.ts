@@ -4,6 +4,7 @@ import {
 	getCurrentAdapter,
 	queueAfterTransactionHook,
 } from "@entro-auth/core/context";
+import type { Where } from "@entro-auth/core/db/adapter";
 import { isUniqueViolation } from "@entro-auth/core/db/internal";
 import { generateId } from "@entro-auth/core/utils/id";
 import * as z from "zod";
@@ -332,6 +333,81 @@ export const outbox = (options: OutboxOptions = {}) => {
 						where: [{ field: "status", value: "pending" }],
 					});
 					return ctx.json({ ...outcome, remaining });
+				},
+			),
+			/**
+			 * The events in the table as they are stored, newest first, to see
+			 * what is waiting and what failed. Server code only:
+			 * `auth.api.listOutboxEvents`.
+			 */
+			listOutboxEvents: createAuthEndpoint.serverOnly(
+				{
+					method: "GET",
+					query: z
+						.object({
+							status: z.enum(["pending", "delivered", "failed"]).optional(),
+							topic: z.string().min(1).optional(),
+							limit: z.number().int().positive().max(500).optional(),
+							offset: z.number().int().nonnegative().optional(),
+						})
+						.optional(),
+				},
+				async (ctx) => {
+					const { status, topic, limit = 50, offset } = ctx.query ?? {};
+					const where: Where[] = [
+						...(status ? [{ field: "status", value: status }] : []),
+						...(topic ? [{ field: "topic", value: topic }] : []),
+					];
+					const [events, total] = await Promise.all([
+						ctx.context.adapter.findMany<OutboxRow>({
+							model: MODEL,
+							where,
+							sortBy: { field: "createdAt", direction: "desc" },
+							limit,
+							offset,
+						}),
+						ctx.context.adapter.count({ model: MODEL, where }),
+					]);
+					return ctx.json({ events, total });
+				},
+			),
+			/**
+			 * Makes failed events pending again, due now and with all their
+			 * attempts ahead of them: the ones named, those of one topic, or
+			 * every one. The next delivery tries them. Server code only:
+			 * `auth.api.retryOutboxEvents`.
+			 */
+			retryOutboxEvents: createAuthEndpoint.serverOnly(
+				{
+					method: "POST",
+					body: z
+						.object({
+							ids: z.array(z.string().min(1)).min(1).max(500).optional(),
+							topic: z.string().min(1).optional(),
+						})
+						.optional(),
+				},
+				async (ctx) => {
+					const { ids, topic } = ctx.body ?? {};
+					// Nothing claims a failed row, so one statement is enough: of two
+					// calls at once, each row is counted by one.
+					const retried = await ctx.context.adapter.updateMany({
+						model: MODEL,
+						where: [
+							{ field: "status", value: "failed" },
+							...(ids
+								? [{ field: "id", operator: "in" as const, value: ids }]
+								: []),
+							...(topic ? [{ field: "topic", value: topic }] : []),
+						],
+						update: {
+							status: "pending",
+							attempts: 0,
+							nextAttemptAt: new Date(),
+							lastError: null,
+						},
+					});
+					return ctx.json({ retried });
 				},
 			),
 		},

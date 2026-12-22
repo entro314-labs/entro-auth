@@ -103,7 +103,24 @@ const { delivered, failed, remaining } = await auth.api.deliverOutbox({
 
 It tries the events that are due, and removes delivered ones that have been kept long enough. Recording a new event also tries a few that were waiting, so retries move without a schedule on a busy site, but do not rely on that alone.
 
-An event that failed its last attempt stays in the table with the status `failed` and its last error, for you to look at. Nothing retries it again.
+An event that failed its last attempt stays in the table with the status `failed` and its last error. Nothing retries it on its own.
+
+## Failed Events
+
+Once you have fixed what a handler failed on, look at the events that ran out of attempts and try them again. Both calls are for server code only, like the others:
+
+```ts title="admin.ts"
+const { events, total } = await auth.api.listOutboxEvents({
+    query: { status: "failed", topic: "member.added", limit: 50, offset: 0 },
+})
+
+const { retried } = await auth.api.retryOutboxEvents({
+    body: { ids: events.map((event) => event.id) },
+})
+```
+
+* **`listOutboxEvents`** answers rows as they are stored, newest first, with the `total` that match. Every filter is optional: `status` (`pending`, `delivered` or `failed`), `topic`, `limit` (50 by default, at most 500) and `offset`. `payload` is the JSON text.
+* **`retryOutboxEvents`** makes failed events `pending` again, due now, with their attempts counted from the start: the ones in `ids` (at most 500), those of one `topic`, or, with neither, every failed event. The next `deliverOutbox` tries them, with the same `key`. Pending and delivered events are left alone.
 
 ## What It Promises, and What It Does Not
 

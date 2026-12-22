@@ -103,7 +103,24 @@ const { delivered, failed, remaining } = await auth.api.deliverOutbox({
 
 Próbuje ono dostarczyć zdarzenia, których termin nadszedł, i usuwa dostarczone, przechowywane już wystarczająco długo. Zarejestrowanie nowego zdarzenia też próbuje dostarczyć kilka oczekujących, więc na ruchliwej stronie ponowienia postępują bez harmonogramu, ale nie polegaj wyłącznie na tym.
 
-Zdarzenie, którego ostatnia próba się nie powiodła, pozostaje w tabeli ze statusem `failed` i ostatnim błędem, do twojego wglądu. Nic go już nie ponawia.
+Zdarzenie, którego ostatnia próba się nie powiodła, pozostaje w tabeli ze statusem `failed` i ostatnim błędem. Nic nie ponawia go samoczynnie.
+
+## Nieudane zdarzenia \[#failed-events]
+
+Gdy usuniesz przyczynę niepowodzenia handlera, przejrzyj zdarzenia, którym skończyły się próby, i ponów je. Oba wywołania są tylko dla kodu serwera, tak jak pozostałe:
+
+```ts title="admin.ts"
+const { events, total } = await auth.api.listOutboxEvents({
+    query: { status: "failed", topic: "member.added", limit: 50, offset: 0 },
+})
+
+const { retried } = await auth.api.retryOutboxEvents({
+    body: { ids: events.map((event) => event.id) },
+})
+```
+
+* **`listOutboxEvents`** zwraca wiersze tak, jak są zapisane, od najnowszych, oraz `total`, czyli liczbę pasujących. Każdy filtr jest opcjonalny: `status` (`pending`, `delivered` lub `failed`), `topic`, `limit` (domyślnie 50, najwyżej 500) i `offset`. `payload` to tekst JSON.
+* **`retryOutboxEvents`** przywraca nieudanym zdarzeniom status `pending`, z natychmiastowym terminem i próbami liczonymi od początku: tym z `ids` (najwyżej 500), tym z jednego `topic` albo, bez obu filtrów, wszystkim nieudanym. Następne `deliverOutbox` próbuje je dostarczyć z tym samym `key`. Zdarzenia oczekujące i dostarczone pozostają bez zmian.
 
 ## Co gwarantuje, a czego nie \[#what-it-promises-and-what-it-does-not]
 
