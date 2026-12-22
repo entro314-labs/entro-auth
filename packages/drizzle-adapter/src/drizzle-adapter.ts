@@ -1271,7 +1271,8 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				(config.transaction ?? false) || rls
 					? (cb) =>
 							db.transaction(async (tx: DB) => {
-								if (rls) await tx.execute(rlsStatement(rls));
+								const settings = rls && rlsStatement(rls);
+								if (settings) await tx.execute(settings);
 								const adapter = createAdapterFactory({
 									config: {
 										...adapterOptions!.config,

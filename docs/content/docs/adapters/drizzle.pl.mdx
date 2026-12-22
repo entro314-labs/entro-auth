@@ -82,6 +82,83 @@ Aby wygenerować i zastosować migrację, uruchom następujące polecenia:
   </Tab>
 </Tabs>
 
+## Budowanie schematu w czasie działania \[#building-the-schema-at-run-time]
+
+Zamiast korzystać z wygenerowanego pliku, adapter może zbudować te same tabele i relacje
+podczas uruchamiania aplikacji, z tej samej konfiguracji:
+
+```ts title="auth.ts"
+import { entroAuth, type EntroAuthOptions } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+const options = {
+  // your Entro Auth options: plugins, user fields and so on
+} satisfies EntroAuthOptions;
+
+const { tables, relations } = buildDrizzleSchema(options, { provider: "pg" }); // [!code highlight]
+const db = drizzle({ client, relations });
+
+export const auth = entroAuth({
+  ...options,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { ...tables, relations }, // [!code highlight]
+  }),
+});
+```
+
+Przekaż do `buildDrizzleSchema` te same wartości `provider`, `usePlural`, `camelCase` i
+`schemaName` co do adaptera. Tabele muszą już istnieć w bazie danych.
+
+### Używanie tabel we własnym schemacie \[#using-the-tables-in-your-own-schema]
+
+Zbudowane tabele mają takie same typy jak te z wygenerowanego pliku: kolumny rdzenia,
+twoich wtyczek i `additionalFields`. Odwołuj się do nich z własnych tabel i wykonuj
+zapytania, które je łączą:
+
+```ts title="database.ts"
+import { defineRelations } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { integer, pgTable, text } from "drizzle-orm/pg-core";
+
+export const post = pgTable("post", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  authorId: text().notNull().references(() => tables.user.id), // [!code highlight]
+});
+
+const appRelations = defineRelations({ user: tables.user, post }, (r) => ({
+  post: {
+    author: r.one.user({ from: r.post.authorId, to: r.user.id }),
+  },
+}));
+
+export const db = drizzle({
+  client,
+  relations: { ...appRelations, ...relations }, // [!code highlight]
+});
+
+const posts = await db.query.post.findMany({ with: { author: true } });
+```
+
+Umieść relacje auth na końcu i nie definiuj własnych relacji dla `user`: adapter wykonuje
+złączenia przez swój wpis dla `user`, a twój zostałby zastąpiony.
+
+Typy wynikają z typu `options`, więc zapisz je z `satisfies EntroAuthOptions`, a nie jako
+`const options: EntroAuthOptions`. Tam, gdzie ten typ mówi za mało, tabela jest zwykłym
+`Table` z Drizzle:
+
+* Nazwa w `fields`, którą TypeScript rozszerzył do `string`: zapisz `"email_address" as const`.
+* Tabela, której kolumny zmienia opcja `schema` samej wtyczki, albo wtyczka o typie
+  `EntroAuthPlugin`.
+
+Niektóre wtyczki, na przykład passkey, nie zachowują swoich opcji w typie. Jeśli zmienisz
+nazwy ich tabel lub kolumn, typy nadal pokazują nazwy domyślne.
+
+Wartość domyślna podana jako funkcja jest w typach wymagana przy wstawianiu, nawet gdy jest
+to `() => new Date()`.
+
 ## Złączenia (joins) \[#joins]
 
 Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.

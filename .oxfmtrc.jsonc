@@ -33,6 +33,8 @@
 		// Iris UI components, written by directory/web/scripts/sync-iris.mjs and kept as Iris ships them
 		"directory/web/src/components/iris/**",
 		"directory/web/dist/**",
+		// File snapshots of test/adapter/drizzle/typed-tables.test.ts
+		"test/adapter/drizzle/generated/**",
 		"**/*.{md,mdx}",
 		"**/*.{yaml,yml}",
 		"**/*.toml",

@@ -52,6 +52,9 @@ import type {
 import { describeDrizzleSchema } from "./describe-drizzle-schema";
 import type { DB, DrizzleAdapterConfig } from "./drizzle-adapter";
 import { drizzleAdapter } from "./drizzle-adapter";
+import type { AuthTables } from "./typed-tables";
+
+export type { AuthTables } from "./typed-tables";
 
 type OnDelete = NonNullable<DrizzleColumnDescription["references"]>["onDelete"];
 
@@ -310,9 +313,12 @@ export interface BuildDrizzleSchemaConfig extends Pick<
 	tables?: EntroAuthDBSchema | undefined;
 }
 
-export interface BuiltDrizzleSchema {
+export interface BuiltDrizzleSchema<
+	Options = EntroAuthOptions,
+	Config = BuildDrizzleSchemaConfig,
+> {
 	/** The tables, by model name: the export names a generated file has. */
-	tables: Record<string, Table>;
+	tables: AuthTables<Options, Config>;
 	/**
 	 * The Relations v2 part for the tables, the generated file's
 	 * `authRelations`; empty when no table references another.
@@ -338,6 +344,10 @@ export interface BuiltDrizzleSchema {
  * });
  * ```
  */
+export function buildDrizzleSchema<
+	const Options extends EntroAuthOptions,
+	const Config extends BuildDrizzleSchemaConfig,
+>(options: Options, config: Config): BuiltDrizzleSchema<Options, Config>;
 export function buildDrizzleSchema(
 	options: EntroAuthOptions,
 	config: BuildDrizzleSchemaConfig,

@@ -119,19 +119,18 @@ line, so use `generate` and drizzle-kit as above.
 ## Building the schema at run time
 
 Instead of a generated file, the adapter can build the same tables and relations
-when your application starts, from the same configuration. Use it when you do
-not need the tables in your own code, or to keep them from drifting out of step
-with the plugins you enable.
+when your application starts, from the same configuration. Use it to
+keep the tables from drifting out of step with the plugins you enable.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth, type EntroAuthOptions } from "entro-auth";
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 const options = {
   // your Entro Auth options: plugins, user fields and so on
-};
+} satisfies EntroAuthOptions;
 
 const { tables, relations } = buildDrizzleSchema(options, { provider: "pg" }); // [!code highlight]
 const db = drizzle({ client, relations });
@@ -152,6 +151,53 @@ file's `authRelations`) and, when `schemaName` is set, `pgSchema`.
 
 The tables still have to exist in the database: create them with `migrate` on
 PostgreSQL, or with the generated file and drizzle-kit, as above.
+
+### Using the tables in your own schema
+
+The built tables are typed like the generated file's: the core's columns, your
+plugins' and your `additionalFields`. Reference them from your own tables, join
+them and query across them:
+
+```ts title="database.ts"
+import { defineRelations } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { integer, pgTable, text } from "drizzle-orm/pg-core";
+
+export const post = pgTable("post", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  authorId: text().notNull().references(() => tables.user.id), // [!code highlight]
+});
+
+const appRelations = defineRelations({ user: tables.user, post }, (r) => ({
+  post: {
+    author: r.one.user({ from: r.post.authorId, to: r.user.id }),
+  },
+}));
+
+export const db = drizzle({
+  client,
+  relations: { ...appRelations, ...relations }, // [!code highlight]
+});
+
+const posts = await db.query.post.findMany({ with: { author: true } });
+```
+
+Spread the auth relations last, and give `user` no relations of your own: the
+adapter joins with its entry for `user`, and yours would be replaced.
+
+The types come from the type of `options`, so write it with
+`satisfies EntroAuthOptions` and not as `const options: EntroAuthOptions`. Where
+that type does not say enough, a table is a plain Drizzle `Table`:
+
+* A `fields` name TypeScript widened to `string`: write `"email_address" as const`.
+* A table whose columns a plugin's own `schema` option renames, or a plugin typed
+  as `EntroAuthPlugin`.
+
+Some plugins, such as passkey, do not keep their options in their type. If you
+rename their tables or columns, the types still show the default names.
+
+A default given as a function is required on insert in the types, even when it
+is `() => new Date()`.
 
 ### Without your own Drizzle database
 

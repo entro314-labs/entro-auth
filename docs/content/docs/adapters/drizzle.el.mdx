@@ -82,6 +82,83 @@ npx @entro-auth/cli@latest generate
   </Tab>
 </Tabs>
 
+## Δημιουργία του σχήματος κατά την εκτέλεση \[#building-the-schema-at-run-time]
+
+Αντί για ένα παραγόμενο αρχείο, ο adapter μπορεί να δημιουργήσει τους ίδιους πίνακες και
+τα ίδια relations όταν ξεκινά η εφαρμογή σας, από την ίδια ρύθμιση:
+
+```ts title="auth.ts"
+import { entroAuth, type EntroAuthOptions } from "entro-auth";
+import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+const options = {
+  // your Entro Auth options: plugins, user fields and so on
+} satisfies EntroAuthOptions;
+
+const { tables, relations } = buildDrizzleSchema(options, { provider: "pg" }); // [!code highlight]
+const db = drizzle({ client, relations });
+
+export const auth = entroAuth({
+  ...options,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { ...tables, relations }, // [!code highlight]
+  }),
+});
+```
+
+Δώστε στο `buildDrizzleSchema` τις ίδιες τιμές `provider`, `usePlural`, `camelCase` και
+`schemaName` με τον adapter. Οι πίνακες πρέπει να υπάρχουν ήδη στη βάση δεδομένων.
+
+### Χρήση των πινάκων στο δικό σας σχήμα \[#using-the-tables-in-your-own-schema]
+
+Οι πίνακες έχουν τους ίδιους τύπους με εκείνους του παραγόμενου αρχείου: τις στήλες του
+πυρήνα, των plugins σας και των `additionalFields`. Αναφερθείτε σε αυτούς από τους δικούς
+σας πίνακες και εκτελέστε ερωτήματα που τους συνδυάζουν:
+
+```ts title="database.ts"
+import { defineRelations } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { integer, pgTable, text } from "drizzle-orm/pg-core";
+
+export const post = pgTable("post", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  authorId: text().notNull().references(() => tables.user.id), // [!code highlight]
+});
+
+const appRelations = defineRelations({ user: tables.user, post }, (r) => ({
+  post: {
+    author: r.one.user({ from: r.post.authorId, to: r.user.id }),
+  },
+}));
+
+export const db = drizzle({
+  client,
+  relations: { ...appRelations, ...relations }, // [!code highlight]
+});
+
+const posts = await db.query.post.findMany({ with: { author: true } });
+```
+
+Βάλτε τα relations ελέγχου ταυτότητας τελευταία και μην ορίζετε δικά σας για το `user`: ο
+adapter κάνει joins με τη δική του καταχώριση για το `user`, και η δική σας θα αντικατασταθεί.
+
+Οι τύποι προκύπτουν από τον τύπο του `options`, οπότε γράψτε το με
+`satisfies EntroAuthOptions` και όχι ως `const options: EntroAuthOptions`. Όπου ο τύπος δεν
+λέει αρκετά, ένας πίνακας είναι ένα απλό `Table` του Drizzle:
+
+* Ένα όνομα στο `fields` που η TypeScript διεύρυνε σε `string`: γράψτε `"email_address" as const`.
+* Ένας πίνακας του οποίου τις στήλες μετονομάζει η επιλογή `schema` ενός plugin, ή ένα plugin
+  με τύπο `EntroAuthPlugin`.
+
+Ορισμένα plugins, όπως το passkey, δεν κρατούν τις επιλογές τους στον τύπο τους. Αν
+μετονομάσετε τους πίνακες ή τις στήλες τους, οι τύποι δείχνουν ακόμη τα προεπιλεγμένα ονόματα.
+
+Μια προεπιλογή που δίνεται ως συνάρτηση είναι υποχρεωτική στην εισαγωγή σύμφωνα με τους
+τύπους, ακόμη κι όταν είναι `() => new Date()`.
+
 ## Joins \[#joins]
 
 Τα joins της βάσης δεδομένων είναι χρήσιμα όταν το Entro Auth χρειάζεται να φέρει σχετικά δεδομένα από πολλούς πίνακες σε ένα μόνο ερώτημα (query).

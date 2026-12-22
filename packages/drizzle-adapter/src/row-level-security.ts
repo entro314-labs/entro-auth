@@ -22,15 +22,16 @@ export type DrizzleRlsConfig = DrizzleRlsSettings | (() => DrizzleRlsSettings);
 
 /**
  * The statement that sets the row-level-security settings for the transaction
- * it runs in. `true` makes them local to it, so a pooler that hands the
+ * it runs in, or nothing when there are none. `true` makes them local to it, so a pooler that hands the
  * connection to another request does not hand them over with it.
  */
-export function rlsStatement(rls: DrizzleRlsConfig): SQL {
+export function rlsStatement(rls: DrizzleRlsConfig): SQL | undefined {
 	const settings = typeof rls === "function" ? rls() : rls;
 	const assignments = Object.entries(settings).map(
 		([name, value]) =>
 			sql`set_config(${name}, ${typeof value === "string" ? value : JSON.stringify(value)}, true)`,
 	);
+	if (!assignments.length) return undefined;
 	return sql`select ${sql.join(assignments, sql`, `)}`;
 }
 

@@ -196,6 +196,24 @@ describe("drizzleAdapter with rls", () => {
 		expect(calls).toBe(2);
 	});
 
+	it("runs without settings when a function gives none", async () => {
+		const adapter = drizzleAdapter(db, { ...config, schema, rls: () => ({}) })(
+			options,
+		);
+		await expect(adapter.count({ model: "user" })).resolves.toBe(0);
+	});
+
+	it("still reports a schema that lacks a table", async () => {
+		const adapter = drizzleAdapter(db, {
+			...config,
+			schema: { ...schema, user: undefined },
+			rls: claims,
+		})(options);
+		await expect(
+			runWithTransaction(adapter, () => adapter.count({ model: "user" })),
+		).rejects.toThrow(/Missing tables\s+user/);
+	});
+
 	it("keeps a transaction of the library in one, also for the adapter called inside it", async () => {
 		const adapter = drizzleAdapter(db, { ...config, schema, rls: claims })(
 			options,
