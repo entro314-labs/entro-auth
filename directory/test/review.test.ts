@@ -452,6 +452,16 @@ describe("finding 8: rate limits and cost", () => {
 		expect(env.calls).toHaveLength(0);
 	});
 
+	it("tells a submitter the Rate Limiting binding refused to retry within its one-minute window", async () => {
+		const env = setup(
+			{},
+			{ submitLimiter: { limit: async () => ({ success: false }) } },
+		);
+		const refused = await env.submit({ url: "https://x.example.com" });
+		expect(refused.status).toBe(429);
+		expect(Number(refused.headers.get("retry-after"))).toBe(60);
+	});
+
 	it("limits searches with the Rate Limiting binding", async () => {
 		const keys: string[] = [];
 		const env = setup(

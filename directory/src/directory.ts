@@ -78,6 +78,11 @@ const DAY = 24 * HOUR;
 /** Submissions per client address (an IPv6 /64 counts as one) per hour, when no Rate Limiting binding is configured. */
 export const SUBMISSIONS_PER_CLIENT = 20;
 /**
+ * The window of the `SUBMIT_LIMITER` Rate Limiting binding, in seconds. Keep
+ * it equal to that binding's `period` in `wrangler.jsonc`.
+ */
+const SUBMIT_LIMITER_PERIOD_SECONDS = 60;
+/**
  * Failed verifications per host per hour. Only failures count: a third
  * party cannot use up a live host's allowance, because its submissions
  * succeed and are not counted.
@@ -529,19 +534,26 @@ export function createDirectory(options: DirectoryOptions) {
 	}
 
 	/** Whether a client may submit now: the Rate Limiting binding if configured, else a D1 counter. */
-	async function clientAllowed(client: string, now: number): Promise<boolean> {
+	/**
+	 * Counts a submission against its client. Answers `null` when it may go
+	 * on, otherwise the seconds until the limit that refused it lets the
+	 * client in again: the binding's one-minute window, or the rest of the
+	 * hour the D1 count covers.
+	 */
+	async function clientRetryAfter(
+		client: string,
+		now: number,
+	): Promise<number | null> {
 		if (options.submitLimiter) {
 			const { success } = await options.submitLimiter.limit({
 				key: `submit:${client}`,
 			});
-			return success;
+			return success ? null : SUBMIT_LIMITER_PERIOD_SECONDS;
 		}
-		const count = await countHit(
-			db,
-			`client:${client}`,
-			windowStart(now, HOUR),
-		);
-		return count <= SUBMISSIONS_PER_CLIENT;
+		const hour = windowStart(now, HOUR);
+		const count = await countHit(db, `client:${client}`, hour);
+		if (count <= SUBMISSIONS_PER_CLIENT) return null;
+		return Math.max(1, Math.ceil((hour + HOUR - now) / 1000));
 	}
 
 	/** Units of allowance a submission took, to give back if it lists nothing. */
@@ -748,8 +760,9 @@ export function createDirectory(options: DirectoryOptions) {
 		}
 		const client = clientBucket(request.headers.get("cf-connecting-ip"));
 		const network = options.networkOf?.(request) ?? null;
-		if (!(await clientAllowed(client, options.now()))) {
-			return rateLimited("Too many submissions; try again later.", 3600);
+		const retryAfter = await clientRetryAfter(client, options.now());
+		if (retryAfter !== null) {
+			return rateLimited("Too many submissions; try again later.", retryAfter);
 		}
 
 		const bytes = await readCapped(request.body, MAX_SUBMISSION_BYTES);

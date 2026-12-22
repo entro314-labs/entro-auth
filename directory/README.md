@@ -219,8 +219,10 @@ cd directory
 wrangler d1 migrations apply entro-auth-directory --local --persist-to .wrangler/state
 wrangler dev --local --persist-to .wrangler/state --test-scheduled
 curl 'http://localhost:8787/api/search?intent=example.com'
-curl 'http://localhost:8787/__scheduled?cron=*/15+*+*+*+*'
+curl -X POST 'http://localhost:8787/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*'
 ```
+
+The scheduled run is triggered through `/cdn-cgi/handler/scheduled`: with static assets configured, `/__scheduled` is answered by the single-page fallback and runs nothing.
 
 A `POST` under `wrangler dev` fetches real origins.
 
