@@ -19,14 +19,16 @@ const CACHE_CONTROL = "public, max-age=3600";
 /**
  * A handler for `/.well-known/agent-configuration` at the origin root, the
  * path agents and the agent directory read. Mount it there in your app: it
- * answers what `auth.api.getAgentConfiguration()` returns for the request
- * it is given (so a dynamic `baseURL` resolves from that request), as JSON
- * with `Cache-Control: public, max-age=3600`.
+ * answers GET with what `auth.api.getAgentConfiguration()` returns for the
+ * request it is given (so a dynamic `baseURL` resolves from that request),
+ * as JSON with `Cache-Control: public, max-age=3600`; HEAD with the same
+ * headers and no body; any other method with `405` and `Allow: GET, HEAD`.
  *
  * With `listInDirectory: false` it adds `X-Robots-Tag:
- * entro-auth-directory: noindex`, which the agent directory reads as the
- * owner's request not to list the origin (an existing listing is removed at
- * its next check). Agents can still use the document.
+ * entro-auth-directory: noindex` (after any `X-Robots-Tag` in `headers`),
+ * which the agent directory reads as the owner's request not to list the
+ * origin (an existing listing is removed at its next check). Agents can
+ * still use the document.
  *
  * @example
  * ```ts
@@ -50,6 +52,12 @@ export function agentConfigurationHandler<O extends EntroAuthOptions>(
 	},
 ): (request: Request) => Promise<Response> {
 	return async (request) => {
+		if (request.method !== "GET" && request.method !== "HEAD") {
+			return new Response(null, {
+				status: 405,
+				headers: { allow: "GET, HEAD" },
+			});
+		}
 		const api: object = auth.api;
 		const endpoint =
 			"getAgentConfiguration" in api ? api.getAgentConfiguration : null;
@@ -58,8 +66,12 @@ export function agentConfigurationHandler<O extends EntroAuthOptions>(
 				"[agent-auth] agentConfigurationHandler needs the agentAuth plugin in this auth instance.",
 			);
 		}
+		// HEAD answers as GET would, without the body.
 		const document = await endpoint({
-			request,
+			request:
+				request.method === "GET"
+					? request
+					: new Request(request.url, { headers: request.headers }),
 			headers: request.headers,
 			asResponse: false,
 		});
@@ -69,8 +81,11 @@ export function agentConfigurationHandler<O extends EntroAuthOptions>(
 		}
 		headers.set("content-type", "application/json");
 		if (opts?.listInDirectory === false) {
-			headers.set("x-robots-tag", "entro-auth-directory: noindex");
+			headers.append("x-robots-tag", "entro-auth-directory: noindex");
 		}
-		return new Response(JSON.stringify(document), { status: 200, headers });
+		return new Response(
+			request.method === "HEAD" ? null : JSON.stringify(document),
+			{ status: 200, headers },
+		);
 	};
 }

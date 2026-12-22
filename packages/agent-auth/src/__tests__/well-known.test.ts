@@ -48,6 +48,32 @@ describe("agentConfigurationHandler", () => {
 		);
 	});
 
+	it("answers GET and HEAD only, and HEAD without a body", async () => {
+		const { t } = await setup();
+		const handler = agentConfigurationHandler(t.auth);
+		const url = `${BASE}/.well-known/agent-configuration`;
+		const head = await handler(new Request(url, { method: "HEAD" }));
+		expect(head.status).toBe(200);
+		expect(head.headers.get("content-type")).toMatch(/^application\/json/);
+		expect(await head.text()).toBe("");
+		for (const method of ["POST", "PUT", "DELETE"]) {
+			const res = await handler(new Request(url, { method, body: "{}" }));
+			expect(res.status, method).toBe(405);
+			expect(res.headers.get("allow")).toBe("GET, HEAD");
+		}
+	});
+
+	it("adds the opt-out to the app's own X-Robots-Tag instead of replacing it", async () => {
+		const { t } = await setup();
+		const res = await agentConfigurationHandler(t.auth, {
+			headers: { "X-Robots-Tag": "noarchive" },
+			listInDirectory: false,
+		})(new Request(`${BASE}/.well-known/agent-configuration`));
+		expect(res.headers.get("x-robots-tag")).toBe(
+			"noarchive, entro-auth-directory: noindex",
+		);
+	});
+
 	it("resolves the issuer from the request under baseURL.allowedHosts", async () => {
 		const t = await getTestInstance({
 			baseURL: {
