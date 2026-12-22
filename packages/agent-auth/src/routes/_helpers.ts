@@ -625,13 +625,14 @@ export async function checkHostAudience(
 	const current = currentAudience(ctx);
 	let recorded = host.audience ?? null;
 	if (recorded === null) {
-		const bound = await ctx.context.adapter.update<AgentHost>({
+		const bound = await ctx.context.adapter.incrementOne<AgentHost>({
 			model: TABLE.host,
 			where: [
 				{ field: "id", value: host.id },
 				{ field: "audience", value: null },
 			],
-			update: { audience: current },
+			increment: {},
+			set: { audience: current },
 		});
 		if (bound?.audience === current) return;
 		const row = await ctx.context.adapter.findOne<AgentHost>({
