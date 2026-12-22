@@ -134,8 +134,8 @@ interface OrganizationDefaultFields {
 		type: "date";
 		required: true;
 	};
-	updatedAt: {
-		type: "date";
+	metadata: {
+		type: "string";
 		required: false;
 	};
 }
@@ -184,7 +184,7 @@ interface InvitationDefaultFields {
 	};
 	role: {
 		type: "string";
-		required: true;
+		required: false;
 		sortable: true;
 	};
 	status: {
@@ -195,7 +195,7 @@ interface InvitationDefaultFields {
 	};
 	expiresAt: {
 		type: "date";
-		required: false;
+		required: true;
 	};
 	createdAt: {
 		type: "date";
