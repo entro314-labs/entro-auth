@@ -76,3 +76,21 @@ export type SignUpResult =
 	| void
 	| { account?: AuthAccount }
 	| { confirmEmail: "link" | "code" };
+
+/** The `name` of an error about one field of a block's form. */
+export const FIELD_ERROR = "FieldError";
+
+/**
+ * An error about one field of a form: a block with a field of that name shows
+ * the message under it, and any other block as the form's error.
+ */
+export interface FieldError extends Error {
+	name: "FieldError";
+	field: string;
+}
+
+/** An error the block shows under `field`. */
+export function fieldError(field: string, message: string): FieldError {
+	const name: FieldError["name"] = FIELD_ERROR;
+	return Object.assign(new Error(message), { name, field });
+}
