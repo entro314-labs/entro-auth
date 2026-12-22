@@ -216,7 +216,7 @@ Important fields for execution:
 * **`endpoints`** — Absolute URLs for each route (for example `execute` points at `POST /capability/execute` on that base).
 * **`default_location`** — The full URL of the default execute endpoint. It always matches `endpoints.execute`. Agents use it as the request URL (and `htu`) for capabilities without a custom URL; their JWT's **`aud`** is the `issuer`.
 
-Expose it from your app root with `agentConfigurationHandler(auth, opts?)`, a `(request: Request) => Promise<Response>` handler for any framework that speaks `Request` and `Response`:
+Expose it from your app root with `agentConfigurationHandler(auth, opts?)`, a `(request: Request) => Promise<Response>` handler for any framework that speaks `Request` and `Response`. It answers `GET`, and `HEAD` with the same headers and no body; any other method gets `405` with `Allow: GET, HEAD`:
 
 ```ts title="app/.well-known/agent-configuration/route.ts"
 import { agentConfigurationHandler } from "@entro-auth/agent-auth";
@@ -225,7 +225,7 @@ import { auth } from "@/lib/auth";
 export const GET = agentConfigurationHandler(auth);
 ```
 
-It answers exactly what `auth.api.getAgentConfiguration()` returns for the request it is given (so with `baseURL.allowedHosts` the issuer follows the request's host), as `application/json` with `Cache-Control: public, max-age=3600`. Options: `headers` (added to every answer) and `listInDirectory` (`false` sends `X-Robots-Tag: entro-auth-directory: noindex`; see below).
+It answers exactly what `auth.api.getAgentConfiguration()` returns for the request it is given (so with `baseURL.allowedHosts` the issuer follows the request's host), as `application/json` with `Cache-Control: public, max-age=3600`. Options: `headers` (added to every answer) and `listInDirectory` (`false` adds `X-Robots-Tag: entro-auth-directory: noindex` after any `X-Robots-Tag` you pass in `headers`; see below).
 
 <Callout>
   The discovery route should live at `/.well-known/agent-configuration`, even if your Entro Auth base path is `/api/auth`.
@@ -250,7 +250,7 @@ npx @entro-auth/agent-cli directory check https://your-app.example
 npx @entro-auth/agent-cli directory check https://your-app.example --submit
 ```
 
-`check` fetches the document (no redirects, JSON, at most 256 KiB) and prints what the directory would refuse: an `X-Robots-Tag` opt-out, an `issuer` on another origin, a missing name, algorithms or modes, endpoints or `jwks_uri` off your host, and the like. It is a subset of the directory's checks: the directory also applies the Public Suffix List, its rules for names and the JWK Set at `jwks_uri`, and its rate limits. `--submit` asks the directory to list the origin (`POST /api/providers` with `{ "url": "<origin>" }`), only after the local checks pass, and prints the directory's answer; nothing is submitted without the flag. It reports a listing only when the directory answers with one for your host.
+`check` fetches the document (no redirects, JSON, at most 256 KiB) and prints what the directory would refuse: an `X-Robots-Tag` opt-out, an `issuer` on another origin, a missing name, algorithms or modes, endpoints or `jwks_uri` off your host, and the like. It is a subset of the directory's checks: the directory also applies the Public Suffix List, its rules for names and the JWK Set at `jwks_uri`, and its rate limits. `--submit` asks the directory to list the origin (`POST /api/providers` with `{ "url": "<origin>" }`), only after the local checks pass and only once the host answers `GET /api/providers` in the directory's shape (until the directory is deployed, its host name answers something else, and nothing is sent), and prints the directory's answer; nothing is submitted without the flag. It reports a listing only when the directory answers with one for your host.
 
 The directory lists you when:
 
@@ -280,7 +280,13 @@ A listing is only a pointer. The SDK takes its host and nothing else: to use it,
 
 A change to a listing's keys or connection details in the last 7 days is a warning on the listing (`warnings`, with `keys_changed` or `document_changed` and the time): a rotation looks the same as a takeover of the origin, so confirm with the user before trusting a provider that changed. The SDK reports the warning and does not refuse; it refuses only listings that are not `verified`.
 
-The MCP tools `search_providers` and `get_directory_listing`, and the CLI's `directory search <intent>` and `directory show <host>`, show listings the same way, labelled "name (host)", with any warning and a notice that names are self-declared. A model is told to confirm the host with the user before it calls `discover_provider` with a candidate's url.
+The MCP tools `search_providers` and `get_directory_listing`, and the CLI's `directory search <intent>` and `directory show <host>`, show listings the same way: the `host` first and on its own, then the state, change times and warnings, and the provider's own words only under `self_declared: { name, description }`, with control and bidirectional characters removed and the length capped. A model is told to confirm the host with the user before it calls `discover_provider` with a candidate's url.
+
+**Hosts are origins, not names.** A provider given as a URL, or as anything that parses as a public host (`github.com`), is always discovered from that origin (`https://github.com`), never matched against a stored provider's name. A self-declared name that looks like a host or URL never selects a provider; other names are compared after Unicode normalization and case-folding, and select a stored provider only when exactly one has that name (`provider_ambiguous` otherwise).
+
+**What discovery accepts.** Discovery fetches over https (http only on `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`) and follows a redirect only within the origin it asked, at most three times; a redirect anywhere else fails. The document's issuer, endpoints and `jwks_uri` must be on that origin. A capability's `location`, where the SDK sends an agent JWT and the capability's arguments, must be https without credentials. It may be another service, because the provider's own document or capability list names it and the JWT sent there is bound to it (its `aud` and `htu` are that location, its `ath` and `htq` that request), so no other server accepts it; a plain-http location is refused.
+
+**Read-only tools write nothing.** `search`, `list_capabilities` and `describe_capability` neither store a provider discovered for the call nor cache capability lists; `discover_provider`, which stores the provider, and `agent_status`, which refreshes the stored grants, are not marked read-only. Each tool's MCP annotations say whether it is read-only, destructive (executing a capability, disconnecting, rotating keys), idempotent, and whether it reaches other services.
 
 A directory that is unreachable, slower than 5 seconds, redirects, or answers anything but its documented JSON (or more than 2 MiB) is treated as unavailable: `searchProviders` and `getDirectoryListing` throw `directory_unavailable`, and nothing else changes. Discovery by URL never contacts the directory. With `allowDirectDiscovery: false`, only origins the directory lists as verified are discovered, still from the origin itself.
 
