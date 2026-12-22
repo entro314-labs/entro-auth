@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	runWithRequestState,
 	runWithTransaction,
@@ -14,8 +15,8 @@ import { admin } from "../admin";
 import { organization } from "../organization";
 import { outbox } from "../outbox";
 import { twoFactor } from "../two-factor";
-import type { AccountEvent, AccountEventType } from ".";
-import { accountEvents } from ".";
+import type { AccountEvent, AccountEventType, ReportedAccountEvent } from ".";
+import { accountEvents, reportAccountEvent } from ".";
 
 const RECEIVER = "https://api.receiver.test/account-events";
 const KEY = Buffer.from("account-events-signing-key");
@@ -1224,6 +1225,53 @@ describe("account events: attributing a change to the right account", () => {
 						: event.type;
 				}),
 			).toEqual(["user.updated name"]);
+		});
+
+		it("sends what another plugin reports, to a receiver that subscribed to it", async () => {
+			const deliveries = receiver();
+			const event: ReportedAccountEvent = {
+				type: "identity.verification_decided",
+				data: {
+					user: { id: "u1" },
+					metadata: {
+						provider: "test",
+						verificationId: "v1",
+						purpose: "age_check",
+						outcome: "approved",
+					},
+				},
+			};
+			const verifier = {
+				id: "verifier",
+				endpoints: {
+					decide: createAuthEndpoint(
+						"/verifier/decide",
+						{ method: "POST" },
+						async (ctx) => {
+							await reportAccountEvent(ctx, event);
+							return ctx.json({ ok: true });
+						},
+					),
+				},
+			} satisfies EntroAuthPlugin;
+			const decide = async (events?: AccountEventType[]) => {
+				const { auth } = await getTestInstance({
+					plugins: [
+						verifier,
+						...(events
+							? [accountEvents({ url: RECEIVER, secret: SECRET, events })]
+							: []),
+					],
+				});
+				expect(await auth.api.decide()).toEqual({ ok: true });
+			};
+
+			await decide();
+			await decide(["session.ended"]);
+			expect(deliveries).toEqual([]);
+
+			await decide(["identity.verification_decided"]);
+			expect(deliveries.map((delivery) => delivery.event)).toEqual([event]);
 		});
 
 		it("sends no user.unbanned when an administrator unbans a user who is not banned", async () => {

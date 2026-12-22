@@ -45,6 +45,7 @@ export const ACCOUNT_EVENT_TYPES = [
 	"organization.member_added",
 	"organization.member_removed",
 	"organization.member_role_changed",
+	"identity.verification_decided",
 ] as const;
 
 export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];
@@ -131,6 +132,21 @@ export interface AccountEventData {
 		organizationId: string;
 		metadata: Acted & { role: string };
 	};
+	"identity.verification_decided": {
+		user: AccountEventUser;
+		metadata: {
+			/** Who verified the person, such as `opsisid`. */
+			provider: string;
+			/** The provider's id of the verification. */
+			verificationId: string;
+			/** Why the person was verified, in the provider's words. */
+			purpose: string;
+			/** The decision, in the provider's words, such as `approved`. */
+			outcome: string;
+			/** The level reached, where the provider grades. */
+			level?: number | undefined;
+		};
+	};
 }
 
 /**
@@ -151,6 +167,37 @@ export type AccountEvent<
 
 /** Any event of the catalogue. */
 type AnyEvent = AccountEvent<AccountEventType>;
+
+/**
+ * The events only the plugin that writes them can see: it hands them to
+ * `reportAccountEvent`. The library observes every other event itself.
+ */
+export type ReportedAccountEvent =
+	AccountEvent<"identity.verification_decided">;
+
+type Report = (
+	ctx: GenericEndpointContext,
+	event: ReportedAccountEvent,
+) => Promise<void>;
+
+/** Each observer's way in for a reported event, by its plugin's options object. */
+const reports = new WeakMap<object, Report>();
+
+/**
+ * Reports an event a plugin wrote itself to every `accountEvents` and
+ * `auditLog` plugin of the instance, and to nobody where there is none. Call
+ * it once the change is stored. It never throws: a failure is logged.
+ */
+export async function reportAccountEvent(
+	ctx: GenericEndpointContext,
+	event: ReportedAccountEvent,
+): Promise<void> {
+	await Promise.all(
+		(ctx.context.options.plugins ?? []).map((plugin) =>
+			plugin.options ? reports.get(plugin.options)?.(ctx, event) : undefined,
+		),
+	);
+}
 
 /** What the request that caused an event says about who caused it. */
 export interface EventCircumstances {
@@ -474,13 +521,17 @@ const MEMBERSHIP_EVENTS: readonly AccountEventType[] = [
  * - credential accounts (`databaseHooks.account`): `user.password_changed`;
  * - after hooks of the organization plugin's member endpoints:
  *   `organization.member_*`. Member rows are not written through database
- *   hooks.
+ *   hooks;
+ * - `reportAccountEvent`: `identity.verification_decided`, from the plugin
+ *   that stores the verification.
  *
  * The derived events say what a write set, not what it changed: the hooks are
  * handed the change, not the row as it was. `user.unbanned` follows a write of
  * `banned: false`, also to a user who was not banned.
  */
 export function observeAccountEvents(
+	/** The observing plugin's options object, by which a report finds it. */
+	owner: object,
 	emit: (auth: AuthContext, observed: ObservedEvent) => Promise<void>,
 	wants: (type: AccountEventType) => boolean,
 ) {
@@ -839,6 +890,8 @@ export function observeAccountEvents(
 			}),
 		},
 	];
+
+	reports.set(owner, (ctx, event) => send(ctx.context, ctx, () => [event]));
 
 	return { databaseHooks, afterHooks };
 }

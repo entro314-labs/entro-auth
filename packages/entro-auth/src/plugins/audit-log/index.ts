@@ -460,6 +460,7 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 	const orderKeyAt = orderKeys();
 
 	const observer = observeAccountEvents(
+		options,
 		async (ctx: AuthContext, { event, circumstances }) => {
 			const subject = subjectOf(event);
 			const metadata = "metadata" in event.data ? event.data.metadata : {};

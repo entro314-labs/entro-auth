@@ -14,6 +14,7 @@ import {
 } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
 import { mergeSchema } from "entro-auth/db";
+import { reportAccountEvent } from "entro-auth/plugins";
 import type { InferOptionSchema } from "entro-auth/types";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as z from "zod";
@@ -213,15 +214,95 @@ const sessionSchema = z.looseObject({
 });
 
 /** The row fields an OpsisID result sets. */
-function fieldsOf(result: OpsisIDResult) {
+function fieldsOf(result: {
+	status: OpsisIDStatus;
+	outcome?: string | null | undefined;
+	grade?: OpsisIDResult["grade"] | null;
+}) {
 	const grade = result.grade;
 	return {
-		status: result.status as OpsisIDStatus,
+		status: result.status,
 		outcome: result.outcome ?? null,
 		level: grade?.level ?? null,
 		levelName: grade?.level_name ?? null,
 		validUntil: grade?.valid_until ? new Date(grade.valid_until) : null,
 	};
+}
+
+type ResultFields = ReturnType<typeof fieldsOf>;
+
+/** Tells the app's account events and audit log that a verification is decided. */
+async function reportDecision(
+	ctx: GenericEndpointContext,
+	verification: Pick<OpsisIDVerification, "userId" | "sessionId" | "purpose">,
+	{ status, outcome, level }: ResultFields,
+) {
+	if (status !== "decided" || !outcome) return;
+	await reportAccountEvent(ctx, {
+		type: "identity.verification_decided",
+		data: {
+			user: { id: verification.userId },
+			metadata: {
+				provider: "opsisid",
+				verificationId: verification.sessionId,
+				purpose: verification.purpose,
+				outcome,
+				...(level === null ? {} : { level }),
+			},
+		},
+	});
+}
+
+/** Stores a verification the app has no row for yet. */
+async function createVerification(
+	ctx: GenericEndpointContext,
+	verification: Pick<
+		OpsisIDVerification,
+		"userId" | "sessionId" | "purpose" | "country"
+	>,
+	fields: ResultFields,
+) {
+	const now = new Date();
+	await ctx.context.adapter.create({
+		model: MODEL,
+		data: { ...verification, ...fields, createdAt: now, updatedAt: now },
+	});
+	await reportDecision(ctx, verification, fields);
+}
+
+/**
+ * Stores a result on the row as it was read. OpsisID delivers a decision more
+ * than once, and the person's return can carry the same one, so the write
+ * counts only while the row still holds the status and outcome it was read
+ * with: one of them changes the row, and that one reports the decision.
+ */
+async function updateVerification(
+	ctx: GenericEndpointContext,
+	row: OpsisIDVerification,
+	fields: ResultFields,
+): Promise<void> {
+	const written = await ctx.context.adapter.incrementOne<OpsisIDVerification>({
+		model: MODEL,
+		where: [
+			{ field: "id", value: row.id },
+			{ field: "status", value: row.status },
+			{ field: "outcome", value: row.outcome ?? null },
+		],
+		increment: {},
+		set: { ...fields, updatedAt: new Date() },
+	});
+	if (!written) {
+		// Another request wrote it in between: decide again from what it left.
+		const current = await ctx.context.adapter.findOne<OpsisIDVerification>({
+			model: MODEL,
+			where: [{ field: "id", value: row.id }],
+		});
+		if (current) await updateVerification(ctx, current, fields);
+		return;
+	}
+	if (row.status !== "decided" || row.outcome !== fields.outcome) {
+		await reportDecision(ctx, row, fields);
+	}
 }
 
 /**
@@ -319,24 +400,16 @@ export const opsisid = (options: OpsisIDOptions) => {
 		}
 		const s = parsed.data;
 		if (s.external_ref !== user.id || s.purpose === SIGN_IN_PURPOSE) return;
-		const now = new Date();
-		const grade = s.decision?.grade;
-		await ctx.context.adapter.create({
-			model: MODEL,
-			data: {
+		await createVerification(
+			ctx,
+			{
 				userId: user.id,
 				sessionId: s.id,
 				purpose: s.purpose,
 				country: s.country,
-				status: s.status,
-				outcome: s.decision?.outcome ?? null,
-				level: grade?.level ?? null,
-				levelName: grade?.level_name ?? null,
-				validUntil: grade?.valid_until ? new Date(grade.valid_until) : null,
-				createdAt: now,
-				updatedAt: now,
 			},
-		});
+			fieldsOf({ status: s.status, ...s.decision }),
+		);
 	};
 
 	return {
@@ -538,31 +611,24 @@ export const opsisid = (options: OpsisIDOptions) => {
 						return fail("invalid_token");
 					}
 					const result = claims.opsisid;
-					const now = new Date();
 					const existing =
 						await ctx.context.adapter.findOne<OpsisIDVerification>({
 							model: MODEL,
 							where: [{ field: "sessionId", value: result.session_id }],
 						});
 					if (existing) {
-						await ctx.context.adapter.update({
-							model: MODEL,
-							where: [{ field: "id", value: existing.id }],
-							update: { ...fieldsOf(result), updatedAt: now },
-						});
+						await updateVerification(ctx, existing, fieldsOf(result));
 					} else {
-						await ctx.context.adapter.create({
-							model: MODEL,
-							data: {
+						await createVerification(
+							ctx,
+							{
 								userId: p.userId,
 								sessionId: result.session_id,
 								purpose: result.purpose,
 								country: result.country,
-								...fieldsOf(result),
-								createdAt: now,
-								updatedAt: now,
 							},
-						});
+							fieldsOf(result),
+						);
 					}
 					throw ctx.redirect(p.callbackURL);
 				},
@@ -620,20 +686,15 @@ export const opsisid = (options: OpsisIDOptions) => {
 						return ctx.json({ received: true });
 					}
 					if (row.userId === e.external_ref) {
-						await ctx.context.adapter.update({
-							model: MODEL,
-							where: [{ field: "id", value: row.id }],
-							update: {
+						await updateVerification(
+							ctx,
+							row,
+							fieldsOf({
 								status: "decided",
 								outcome: e.outcome,
-								level: e.grade?.level ?? null,
-								levelName: e.grade?.level_name ?? null,
-								validUntil: e.grade?.valid_until
-									? new Date(e.grade.valid_until)
-									: null,
-								updatedAt: new Date(),
-							},
-						});
+								grade: e.grade,
+							}),
+						);
 					}
 					return ctx.json({ received: true });
 				},

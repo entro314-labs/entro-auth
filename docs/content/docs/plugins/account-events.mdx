@@ -60,20 +60,21 @@ Each request body is `{ "type": ..., "data": ... }`. The first two keep the shap
 
 The others carry `user` (`id`, and `email` and `name` where the event had the account at hand), `organizationId` or `sessionId` where they apply, and a flat `metadata` object:
 
-| Event                              | `metadata`                       | Sent when                                                                                                                       |
-| ---------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `user.signed_up`                   | `actorId`                        | an account is made, by sign-up of any kind or by an administrator                                                               |
-| `user.updated`                     | `fields`, `actorId`              | an account's fields are written                                                                                                 |
-| `user.email_verified`              | `actorId`                        | a write marks the address verified                                                                                              |
-| `user.password_changed`            | `method`, `actorId`              | a password is changed, set for the first time, reset, or set by an administrator                                                |
-| `user.banned`                      | `reason`, `expiresAt`, `actorId` | an account is banned (admin plugin)                                                                                             |
-| `user.unbanned`                    | `actorId`                        | a ban is lifted, by an administrator or because it ran out when the person signs in                                             |
-| `two_factor.enabled`               | `actorId`                        | two-factor authentication is turned on                                                                                          |
-| `two_factor.disabled`              | `actorId`                        | two-factor authentication is turned off                                                                                         |
-| `session.created`                  | `impersonatedBy`                 | a session is made: a sign-in of any kind, a session renewed by a password change, an impersonation                              |
-| `organization.member_added`        | `role`, `via`, `actorId`         | someone becomes a member: makes the organization (`via: "create"`), accepts an invitation, or is added by server code (`"add"`) |
-| `organization.member_removed`      | `role`, `actorId`                | a member is removed or leaves                                                                                                   |
-| `organization.member_role_changed` | `role` (the new one), `actorId`  | a member's role is changed                                                                                                      |
+| Event                              | `metadata`                                                  | Sent when                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                   | `actorId`                                                   | an account is made, by sign-up of any kind or by an administrator                                                               |
+| `user.updated`                     | `fields`, `actorId`                                         | an account's fields are written                                                                                                 |
+| `user.email_verified`              | `actorId`                                                   | a write marks the address verified                                                                                              |
+| `user.password_changed`            | `method`, `actorId`                                         | a password is changed, set for the first time, reset, or set by an administrator                                                |
+| `user.banned`                      | `reason`, `expiresAt`, `actorId`                            | an account is banned (admin plugin)                                                                                             |
+| `user.unbanned`                    | `actorId`                                                   | a ban is lifted, by an administrator or because it ran out when the person signs in                                             |
+| `two_factor.enabled`               | `actorId`                                                   | two-factor authentication is turned on                                                                                          |
+| `two_factor.disabled`              | `actorId`                                                   | two-factor authentication is turned off                                                                                         |
+| `session.created`                  | `impersonatedBy`                                            | a session is made: a sign-in of any kind, a session renewed by a password change, an impersonation                              |
+| `organization.member_added`        | `role`, `via`, `actorId`                                    | someone becomes a member: makes the organization (`via: "create"`), accepts an invitation, or is added by server code (`"add"`) |
+| `organization.member_removed`      | `role`, `actorId`                                           | a member is removed or leaves                                                                                                   |
+| `organization.member_role_changed` | `role` (the new one), `actorId`                             | a member's role is changed                                                                                                      |
+| `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | an identity verification is decided ([OpsisID plugin](/docs/plugins/opsisid))                                                   |
 
 ```json
 {
@@ -107,6 +108,20 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Where each event is seen
 
 Events are taken from the library's own writes, so a change made through `auth.api` from server code, by the admin plugin or by another plugin is reported like one made by the person over HTTP. Account, session and password events come from the after hooks of the user, session and account rows, which are told what each write set (the [`{ data, where }` argument](/docs/concepts/database#2-after-hook)), so every event is about the account that write changed, within a request or outside one. Organization members are not written through database hooks, so their events come from the after hooks of the organization plugin's endpoints.
+
+`identity.verification_decided` comes from the plugin that stores the verification. A plugin of your own that verifies people reports it the same way, once the decision is stored:
+
+```ts
+import { reportAccountEvent } from "entro-auth/plugins"
+
+await reportAccountEvent(ctx, {
+    type: "identity.verification_decided",
+    data: {
+        user: { id: userId },
+        metadata: { provider: "acme-id", verificationId, purpose: "age_check", outcome: "approved" },
+    },
+})
+```
 
 Not reported:
 

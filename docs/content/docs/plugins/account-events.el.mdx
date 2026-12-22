@@ -60,20 +60,21 @@ accountEvents({
 
 Τα υπόλοιπα περιέχουν το `user` (`id`, και `email` και `name` όπου το συμβάν είχε τον λογαριασμό διαθέσιμο), το `organizationId` ή το `sessionId` όπου ισχύουν, και ένα επίπεδο αντικείμενο `metadata`:
 
-| Συμβάν                             | `metadata`                       | Αποστέλλεται όταν                                                                                                                             |
-| ---------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user.signed_up`                   | `actorId`                        | δημιουργείται ένας λογαριασμός, με οποιονδήποτε τρόπο εγγραφής ή από έναν διαχειριστή                                                         |
-| `user.updated`                     | `fields`, `actorId`              | γράφονται πεδία ενός λογαριασμού                                                                                                              |
-| `user.email_verified`              | `actorId`                        | μια εγγραφή σημειώνει τη διεύθυνση ως επαληθευμένη                                                                                            |
-| `user.password_changed`            | `method`, `actorId`              | ένας κωδικός πρόσβασης αλλάζει, ορίζεται για πρώτη φορά, επαναφέρεται ή ορίζεται από διαχειριστή                                              |
-| `user.banned`                      | `reason`, `expiresAt`, `actorId` | ένας λογαριασμός αποκλείεται (plugin admin)                                                                                                   |
-| `user.unbanned`                    | `actorId`                        | ένας αποκλεισμός αίρεται, από διαχειριστή ή επειδή έληξε όταν ο χρήστης συνδέεται                                                             |
-| `two_factor.enabled`               | `actorId`                        | ενεργοποιείται η ταυτοποίηση δύο παραγόντων                                                                                                   |
-| `two_factor.disabled`              | `actorId`                        | απενεργοποιείται η ταυτοποίηση δύο παραγόντων                                                                                                 |
-| `session.created`                  | `impersonatedBy`                 | δημιουργείται μια συνεδρία: σύνδεση με οποιονδήποτε τρόπο, συνεδρία που ανανεώθηκε με αλλαγή κωδικού, πλαστοπροσωπία (impersonation)          |
-| `organization.member_added`        | `role`, `via`, `actorId`         | κάποιος γίνεται μέλος: δημιουργεί τον οργανισμό (`via: "create"`), αποδέχεται μια πρόσκληση ή προστίθεται από κώδικα του διακομιστή (`"add"`) |
-| `organization.member_removed`      | `role`, `actorId`                | ένα μέλος αφαιρείται ή αποχωρεί                                                                                                               |
-| `organization.member_role_changed` | `role` (ο νέος), `actorId`       | αλλάζει ο ρόλος ενός μέλους                                                                                                                   |
+| Συμβάν                             | `metadata`                                                  | Αποστέλλεται όταν                                                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                   | `actorId`                                                   | δημιουργείται ένας λογαριασμός, με οποιονδήποτε τρόπο εγγραφής ή από έναν διαχειριστή                                                         |
+| `user.updated`                     | `fields`, `actorId`                                         | γράφονται πεδία ενός λογαριασμού                                                                                                              |
+| `user.email_verified`              | `actorId`                                                   | μια εγγραφή σημειώνει τη διεύθυνση ως επαληθευμένη                                                                                            |
+| `user.password_changed`            | `method`, `actorId`                                         | ένας κωδικός πρόσβασης αλλάζει, ορίζεται για πρώτη φορά, επαναφέρεται ή ορίζεται από διαχειριστή                                              |
+| `user.banned`                      | `reason`, `expiresAt`, `actorId`                            | ένας λογαριασμός αποκλείεται (plugin admin)                                                                                                   |
+| `user.unbanned`                    | `actorId`                                                   | ένας αποκλεισμός αίρεται, από διαχειριστή ή επειδή έληξε όταν ο χρήστης συνδέεται                                                             |
+| `two_factor.enabled`               | `actorId`                                                   | ενεργοποιείται η ταυτοποίηση δύο παραγόντων                                                                                                   |
+| `two_factor.disabled`              | `actorId`                                                   | απενεργοποιείται η ταυτοποίηση δύο παραγόντων                                                                                                 |
+| `session.created`                  | `impersonatedBy`                                            | δημιουργείται μια συνεδρία: σύνδεση με οποιονδήποτε τρόπο, συνεδρία που ανανεώθηκε με αλλαγή κωδικού, πλαστοπροσωπία (impersonation)          |
+| `organization.member_added`        | `role`, `via`, `actorId`                                    | κάποιος γίνεται μέλος: δημιουργεί τον οργανισμό (`via: "create"`), αποδέχεται μια πρόσκληση ή προστίθεται από κώδικα του διακομιστή (`"add"`) |
+| `organization.member_removed`      | `role`, `actorId`                                           | ένα μέλος αφαιρείται ή αποχωρεί                                                                                                               |
+| `organization.member_role_changed` | `role` (ο νέος), `actorId`                                  | αλλάζει ο ρόλος ενός μέλους                                                                                                                   |
+| `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | βγαίνει απόφαση για μια επαλήθευση ταυτότητας ([plugin OpsisID](/docs/plugins/opsisid))                                                       |
 
 ```json
 {
@@ -107,6 +108,20 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Πού εντοπίζεται κάθε συμβάν \[#where-each-event-is-seen]
 
 Τα συμβάντα προέρχονται από τις εγγραφές της ίδιας της βιβλιοθήκης, οπότε μια αλλαγή μέσω του `auth.api` από κώδικα του διακομιστή, από το plugin admin ή από άλλο plugin αναφέρεται όπως μια αλλαγή που έκανε ο ίδιος ο χρήστης μέσω HTTP. Τα συμβάντα λογαριασμού, συνεδρίας και κωδικού πρόσβασης προέρχονται από τα after hooks των γραμμών user, session και account, τα οποία μαθαίνουν τι έγραψε κάθε εγγραφή (το [όρισμα `{ data, where }`](/docs/concepts/database#2-after-hook)), οπότε κάθε συμβάν αφορά τον λογαριασμό που άλλαξε η συγκεκριμένη εγγραφή, μέσα σε ένα αίτημα ή εκτός αυτού. Τα μέλη οργανισμών δεν γράφονται μέσω database hooks, οπότε τα συμβάντα τους προέρχονται από τα after hooks των endpoints του plugin organization.
+
+Το `identity.verification_decided` προέρχεται από το plugin που αποθηκεύει την επαλήθευση. Ένα δικό σας plugin που επαληθεύει χρήστες το αναφέρει με τον ίδιο τρόπο, αφού αποθηκευτεί η απόφαση:
+
+```ts
+import { reportAccountEvent } from "entro-auth/plugins"
+
+await reportAccountEvent(ctx, {
+    type: "identity.verification_decided",
+    data: {
+        user: { id: userId },
+        metadata: { provider: "acme-id", verificationId, purpose: "age_check", outcome: "approved" },
+    },
+})
+```
 
 Δεν αναφέρονται:
 

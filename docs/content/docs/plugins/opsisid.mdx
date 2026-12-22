@@ -135,6 +135,8 @@ const { data } = await authClient.opsisid.verifications();
 
 A row is written when the user returns, or, if they closed the page before returning, when the decision's webhook arrives (the plugin then reads the session from OpsisID with your API key). `status` is `decided` with an `outcome` when OpsisID decided at once, and `review` when a reviewer still has to look; the webhook then sets the decision. Graded purposes also store the `level` reached, its `levelName` and `validUntil`.
 
+To act on a decision, subscribe to `identity.verification_decided` with the [account events plugin](/docs/plugins/account-events), or find it in the [audit log](/docs/plugins/audit-log). It is reported when the decision is stored, whether the user brings it back or the webhook does, and once for each decision however often the webhook is delivered. It carries the user's ID, the `outcome`, the `purpose`, the `level` where there is one, and OpsisID's session ID as `verificationId`; nothing from the person's documents.
+
 The webhook endpoint checks the `Opsisid-Signature` header against `webhookSecret` and refuses deliveries more than five minutes old. Without `webhookSecret` it refuses every delivery.
 
 ### Several apps on one workspace

@@ -133,6 +133,7 @@ const EVENT_TYPES = [
 	"organization.member_added",
 	"organization.member_removed",
 	"organization.member_role_changed",
+	"identity.verification_decided",
 ] as const;
 
 type EventTypeName = (typeof EVENT_TYPES)[number];
@@ -156,6 +157,7 @@ export const auditLogEventTypes: AuditLogEventType[] = [
 	{ value: "organization.member_added", label: "Member added" },
 	{ value: "organization.member_removed", label: "Member removed" },
 	{ value: "organization.member_role_changed", label: "Member role changed" },
+	{ value: "identity.verification_decided", label: "Identity check decided" },
 ];
 
 /** What the server adds to a payload it had to shorten. */

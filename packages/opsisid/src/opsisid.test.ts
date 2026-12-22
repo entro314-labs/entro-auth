@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { auditLog } from "entro-auth/plugins/audit-log";
 import { genericOAuth } from "entro-auth/plugins/generic-oauth";
 import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -247,6 +249,7 @@ describe("opsisid", async () => {
 			OpsisIDOptions,
 			"timeout" | "algorithms" | "redirectURI" | "statePrefix"
 		>,
+		plugins: EntroAuthPlugin[] = [],
 	) =>
 		getTestInstance(
 			{
@@ -258,6 +261,7 @@ describe("opsisid", async () => {
 						webhookSecret: WEBHOOK_SECRET,
 						...extra,
 					}),
+					...plugins,
 				],
 			},
 			{ clientOptions: { plugins: [opsisidClient()] } },
@@ -476,6 +480,109 @@ describe("opsisid", async () => {
 			country: "GR",
 			status: "decided",
 			outcome: "approved",
+		});
+	});
+
+	describe("reports a decision to the audit log, once", () => {
+		const setup = async () => {
+			const instance = await verifyInstance({}, [auditLog()]);
+			const { headers, user } = await instance.signInWithTestUser();
+			const authorizeURL = await startVerification(instance, headers);
+			const sessionId = op.pushedFor(authorizeURL)!.get("_session")!;
+			const decide = async (outcome: string, grade?: object) => {
+				const body = JSON.stringify({
+					type: "session.decided",
+					session_id: sessionId,
+					external_ref: user.id,
+					outcome,
+					grade,
+				});
+				const response = await instance.auth.handler(
+					new Request("http://localhost:3000/api/auth/opsisid/webhook", {
+						method: "POST",
+						headers: {
+							"content-type": "application/json",
+							"opsisid-signature": signature(body),
+						},
+						body,
+					}),
+				);
+				expect(response.status).toBe(200);
+			};
+			const comeBack = async () => {
+				const { code, state } = op.finish(authorizeURL);
+				const response = await callback(
+					instance,
+					{ code, state, iss: op.url },
+					headers,
+				);
+				expect(response.headers.get("location")).toBe("/account");
+			};
+			const decisions = async () => {
+				const context = await instance.auth.$context;
+				const rows = await context.adapter.findMany<{
+					userId: string;
+					actorId: string | null;
+					payload: string;
+				}>({
+					model: "auditLog",
+					where: [{ field: "type", value: "identity.verification_decided" }],
+					sortBy: { field: "orderKey", direction: "asc" },
+				});
+				return rows.map(({ userId, actorId, payload }) => ({
+					userId,
+					actorId,
+					...(JSON.parse(payload) as object),
+				}));
+			};
+			const decision = {
+				userId: user.id,
+				actorId: null,
+				provider: "opsisid",
+				verificationId: sessionId,
+				purpose: "employment_screening",
+			};
+			return { decide, comeBack, decisions, decision, user };
+		};
+
+		it("when a reviewer decides after the person came back, however often it is delivered", async () => {
+			const { decide, comeBack, decisions, decision } = await setup();
+			await comeBack();
+			expect(await decisions()).toEqual([]);
+
+			await Promise.all([
+				decide("approved", { level: 2 }),
+				decide("approved", { level: 2 }),
+			]);
+			await decide("approved", { level: 2 });
+			expect(await decisions()).toEqual([
+				{ ...decision, outcome: "approved", level: 2 },
+			]);
+
+			// A decision that changes is another decision.
+			await decide("rejected");
+			expect(await decisions()).toEqual([
+				{ ...decision, outcome: "approved", level: 2 },
+				{ ...decision, outcome: "rejected" },
+			]);
+		});
+
+		it("when OpsisID decides at once, and not again from the webhook", async () => {
+			const { decide, comeBack, decisions, decision, user } = await setup();
+			Object.assign(op.behaviour, { status: "decided", outcome: "approved" });
+			await comeBack();
+			await decide("approved");
+			expect(await decisions()).toEqual([
+				{ ...decision, actorId: user.id, outcome: "approved" },
+			]);
+		});
+
+		it("when the person never came back, and not again when they do", async () => {
+			const { decide, comeBack, decisions, decision } = await setup();
+			await decide("approved");
+			Object.assign(op.behaviour, { status: "decided", outcome: "approved" });
+			await comeBack();
+			expect(await decisions()).toEqual([{ ...decision, outcome: "approved" }]);
 		});
 	});
 

@@ -60,20 +60,21 @@ Treścią każdego żądania jest `{ "type": ..., "data": ... }`. Pierwsze dwa z
 
 Pozostałe zawierają `user` (`id` oraz `email` i `name` tam, gdzie zdarzenie miało konto pod ręką), `organizationId` lub `sessionId` tam, gdzie mają zastosowanie, i płaski obiekt `metadata`:
 
-| Zdarzenie                          | `metadata`                       | Kiedy jest wysyłane                                                                                                                 |
-| ---------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `user.signed_up`                   | `actorId`                        | powstaje konto, przez dowolny rodzaj rejestracji albo przez administratora                                                          |
-| `user.updated`                     | `fields`, `actorId`              | zapisywane są pola konta                                                                                                            |
-| `user.email_verified`              | `actorId`                        | zapis oznacza adres jako zweryfikowany                                                                                              |
-| `user.password_changed`            | `method`, `actorId`              | hasło zostaje zmienione, ustawione po raz pierwszy, zresetowane albo ustawione przez administratora                                 |
-| `user.banned`                      | `reason`, `expiresAt`, `actorId` | konto zostaje zablokowane (wtyczka admin)                                                                                           |
-| `user.unbanned`                    | `actorId`                        | blokada zostaje zdjęta, przez administratora albo dlatego, że wygasła, gdy dana osoba się loguje                                    |
-| `two_factor.enabled`               | `actorId`                        | uwierzytelnianie dwuskładnikowe zostaje włączone                                                                                    |
-| `two_factor.disabled`              | `actorId`                        | uwierzytelnianie dwuskładnikowe zostaje wyłączone                                                                                   |
-| `session.created`                  | `impersonatedBy`                 | powstaje sesja: dowolny rodzaj logowania, sesja odnowiona przy zmianie hasła, podszywanie się (impersonation)                       |
-| `organization.member_added`        | `role`, `via`, `actorId`         | ktoś zostaje członkiem: tworzy organizację (`via: "create"`), przyjmuje zaproszenie albo zostaje dodany przez kod serwera (`"add"`) |
-| `organization.member_removed`      | `role`, `actorId`                | członek zostaje usunięty albo odchodzi                                                                                              |
-| `organization.member_role_changed` | `role` (nowa), `actorId`         | zmienia się rola członka                                                                                                            |
+| Zdarzenie                          | `metadata`                                                  | Kiedy jest wysyłane                                                                                                                 |
+| ---------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `user.signed_up`                   | `actorId`                                                   | powstaje konto, przez dowolny rodzaj rejestracji albo przez administratora                                                          |
+| `user.updated`                     | `fields`, `actorId`                                         | zapisywane są pola konta                                                                                                            |
+| `user.email_verified`              | `actorId`                                                   | zapis oznacza adres jako zweryfikowany                                                                                              |
+| `user.password_changed`            | `method`, `actorId`                                         | hasło zostaje zmienione, ustawione po raz pierwszy, zresetowane albo ustawione przez administratora                                 |
+| `user.banned`                      | `reason`, `expiresAt`, `actorId`                            | konto zostaje zablokowane (wtyczka admin)                                                                                           |
+| `user.unbanned`                    | `actorId`                                                   | blokada zostaje zdjęta, przez administratora albo dlatego, że wygasła, gdy dana osoba się loguje                                    |
+| `two_factor.enabled`               | `actorId`                                                   | uwierzytelnianie dwuskładnikowe zostaje włączone                                                                                    |
+| `two_factor.disabled`              | `actorId`                                                   | uwierzytelnianie dwuskładnikowe zostaje wyłączone                                                                                   |
+| `session.created`                  | `impersonatedBy`                                            | powstaje sesja: dowolny rodzaj logowania, sesja odnowiona przy zmianie hasła, podszywanie się (impersonation)                       |
+| `organization.member_added`        | `role`, `via`, `actorId`                                    | ktoś zostaje członkiem: tworzy organizację (`via: "create"`), przyjmuje zaproszenie albo zostaje dodany przez kod serwera (`"add"`) |
+| `organization.member_removed`      | `role`, `actorId`                                           | członek zostaje usunięty albo odchodzi                                                                                              |
+| `organization.member_role_changed` | `role` (nowa), `actorId`                                    | zmienia się rola członka                                                                                                            |
+| `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | zapada decyzja w weryfikacji tożsamości ([wtyczka OpsisID](/docs/plugins/opsisid))                                                  |
 
 ```json
 {
@@ -107,6 +108,20 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Gdzie widać każde zdarzenie \[#where-each-event-is-seen]
 
 Zdarzenia pochodzą z zapisów samej biblioteki, więc zmiana zrobiona przez `auth.api` z kodu serwera, przez wtyczkę admin albo przez inną wtyczkę jest zgłaszana tak samo jak zmiana zrobiona przez daną osobę przez HTTP. Zdarzenia kont, sesji i haseł pochodzą z after hooków wierszy user, session i account, które dowiadują się, co zapisał każdy zapis ([argument `{ data, where }`](/docs/concepts/database#2-after-hook)), więc każde zdarzenie dotyczy konta, które ten zapis zmienił, w żądaniu i poza nim. Członkowie organizacji nie są zapisywani przez hooki bazy danych, więc ich zdarzenia pochodzą z after hooków endpointów wtyczki organization.
+
+`identity.verification_decided` pochodzi z wtyczki, która zapisuje weryfikację. Twoja własna wtyczka weryfikująca użytkowników zgłasza je tak samo, po zapisaniu decyzji:
+
+```ts
+import { reportAccountEvent } from "entro-auth/plugins"
+
+await reportAccountEvent(ctx, {
+    type: "identity.verification_decided",
+    data: {
+        user: { id: userId },
+        metadata: { provider: "acme-id", verificationId, purpose: "age_check", outcome: "approved" },
+    },
+})
+```
 
 Nie są zgłaszane:
 

@@ -14,8 +14,9 @@ export type {
 	AccountEventType,
 	AccountEventUser,
 	PasswordChangeMethod,
+	ReportedAccountEvent,
 } from "./catalogue";
-export { ACCOUNT_EVENT_TYPES } from "./catalogue";
+export { ACCOUNT_EVENT_TYPES, reportAccountEvent } from "./catalogue";
 
 declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
@@ -147,6 +148,7 @@ export const accountEvents = (options: AccountEventsOptions) => {
 	};
 
 	const observer = observeAccountEvents(
+		options,
 		async (ctx, { event }) => {
 			// With the outbox plugin a delivery is kept until the receiver takes
 			// it, and tried again when it does not. Without it there is one try.

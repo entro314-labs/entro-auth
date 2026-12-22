@@ -135,6 +135,8 @@ const { data } = await authClient.opsisid.verifications();
 
 Wiersz jest zapisywany, gdy użytkownik wraca, albo, jeśli zamknął stronę przed powrotem, gdy nadejdzie webhook z decyzją (wtyczka odczytuje wtedy sesję z OpsisID twoim kluczem API). `status` ma wartość `decided` z `outcome`, gdy OpsisID zdecydował od razu, oraz `review`, gdy weryfikator musi jeszcze sprawdzić sprawę; decyzję ustawia wtedy webhook. Cele stopniowane zapisują też osiągnięty `level`, jego `levelName` i `validUntil`.
 
+Aby zareagować na decyzję, zasubskrybuj `identity.verification_decided` we [wtyczce zdarzeń konta](/docs/plugins/account-events) albo znajdź ją w [dzienniku audytu](/docs/plugins/audit-log). Zdarzenie jest zgłaszane, gdy decyzja zostaje zapisana, niezależnie od tego, czy przynosi ją wracający użytkownik, czy webhook, i raz dla każdej decyzji, bez względu na liczbę dostarczeń webhooka. Zawiera ID użytkownika, `outcome`, `purpose`, `level`, jeśli istnieje, oraz ID sesji OpsisID jako `verificationId`; nic z dokumentów tej osoby.
+
 Endpoint webhooka sprawdza nagłówek `Opsisid-Signature` względem `webhookSecret` i odrzuca dostarczenia starsze niż pięć minut. Bez `webhookSecret` odrzuca każde dostarczenie.
 
 ## Schemat \[#schema]
