@@ -5,13 +5,9 @@ import {
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
 import type { EntroAuthOptions } from "@entro-auth/core";
-import { getCurrentDBAdapterAsyncLocalStorage } from "@entro-auth/core/context";
-import type {
-	DBAdapter,
-	DBTransactionAdapter,
-} from "@entro-auth/core/db/adapter";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import type { DrizzleAdapterConfig } from "@entro-auth/drizzle-adapter";
-import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+import { drizzleAdapter, runInTransactions } from "@entro-auth/drizzle-adapter";
 import type { AnyRelations } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
@@ -36,7 +32,7 @@ export type CapydbRlsConfig =
 
 export interface CapydbAdapterConfig extends Omit<
 	DrizzleAdapterConfig,
-	"provider" | "transaction"
+	"provider" | "transaction" | "rls"
 > {
 	/**
 	 * Run every auth query inside a transaction that carries this
@@ -111,44 +107,16 @@ export const capydbAdapter = (
 		transaction: true,
 	});
 
-	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> => {
-		const adapter = createAdapter(options);
-		const direct: DBTransactionAdapter<EntroAuthOptions> = { ...adapter };
-
-		/**
-		 * Runs one operation in its own context block, or directly without `rls`.
-		 *
-		 * Inside a transaction core has open, the operation joins it: a cell's
-		 * pooled client holds one connection, so a second transaction could
-		 * never start while the first one waits for it.
-		 */
-		const write = async <R>(
-			operation: (scoped: DBTransactionAdapter<EntroAuthOptions>) => Promise<R>,
-		): Promise<R> => {
-			const storage = await getCurrentDBAdapterAsyncLocalStorage();
-			const open = storage.getStore();
-			if (open?.isTransactionActive) return operation(open.adapter);
-			return rls ? adapter.transaction(operation) : operation(direct);
-		};
-		const read = <R>(
-			operation: (scoped: DBTransactionAdapter<EntroAuthOptions>) => Promise<R>,
-		): Promise<R> => retryOnPause(() => write(operation));
-
-		// Assigned in place: core keeps per-adapter state keyed by this object.
-		return Object.assign(adapter, {
-			findOne: (data) => read((scoped) => scoped.findOne(data)),
-			findMany: (data) => read((scoped) => scoped.findMany(data)),
-			count: (data) => read((scoped) => scoped.count(data)),
-			create: (data) => write((scoped) => scoped.create(data)),
-			update: (data) => write((scoped) => scoped.update(data)),
-			updateMany: (data) => write((scoped) => scoped.updateMany(data)),
-			delete: (data) => write((scoped) => scoped.delete(data)),
-			deleteMany: (data) => write((scoped) => scoped.deleteMany(data)),
-			consumeOne: (data) => write((scoped) => scoped.consumeOne(data)),
-			incrementOne: (data) => write((scoped) => scoped.incrementOne(data)),
-			// A cell's tables are created by an owner role with their row-level
-			// security policies, not through the role the adapter connects as.
-			getMigrations: undefined,
-		} satisfies Partial<DBAdapter<EntroAuthOptions>>);
-	};
+	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> =>
+		Object.assign(
+			runInTransactions(createAdapter(options), {
+				transactional: !!rls,
+				read: retryOnPause,
+			}),
+			{
+				// A cell's tables are created by an owner role with their row-level
+				// security policies, not through the role the adapter connects as.
+				getMigrations: undefined,
+			},
+		);
 };

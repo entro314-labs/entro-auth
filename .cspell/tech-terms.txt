@@ -145,3 +145,5 @@ bopomofo
 hsts
 thaana
 gurmukhi
+bypassrls
+nobypassrls

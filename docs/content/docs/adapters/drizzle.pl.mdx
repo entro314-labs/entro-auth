@@ -230,6 +230,37 @@ export const auth = entroAuth({
 
 `transaction: true` wykonuje wieloetapowe zapisy adaptera w jednej transakcji. Domyślnie jest wyłączone. Synchroniczne sterowniki SQLite w Drizzle (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) zatwierdzają transakcję, gdy tylko jej callback zwróci wynik, zanim wykonają się zapisy adaptera, dlatego adapter odrzuca na nich `transaction: true` przy starcie. Zostaw tę opcję wyłączoną.
 
+## Row-level security \[#row-level-security]
+
+Jeśli w PostgreSQL tabele auth mają włączone row-level security, podaj w `rls` ustawienia, które odczytują twoje polityki. Adapter ustawia je na początku każdej transakcji i wykonuje każde zapytanie w transakcji:
+
+```ts title="auth.ts"
+drizzleAdapter(db, {
+  provider: "pg",
+  schema,
+  rls: { "app.role": "auth" }, // [!code highlight]
+});
+```
+
+```sql
+alter table "session" enable row level security;
+
+create policy auth_only on "session"
+  using (current_setting('app.role', true) = 'auth')
+  with check (current_setting('app.role', true) = 'auth');
+```
+
+Nazwa ustawienia zawiera kropkę. Wartość będąca obiektem jest ustawiana jako jego JSON, dla polityk odczytujących claims: `rls: { "request.jwt.claims": { role: "service_role" } }`. `rls: { role: "auth_service" }` przełącza na tę rolę bazy danych na czas transakcji; rola, którą się łączysz, musi mieć do tego prawo. Funkcja jest wywoływana ponownie dla każdej transakcji.
+
+Ustawienia obowiązują tylko w swojej transakcji (`set_config(..., true)`), więc nie trafiają do następnego użytkownika połączenia z puli. Wewnątrz transakcji otwartej przez Entro Auth zapytania dołączają do niej. `rls` włącza [transakcje](#transactions), więc sterownik musi obsługiwać transakcje interaktywne: sterownik HTTP Neon ich nie obsługuje.
+
+Adapter nie tworzy polityk, a `migrate` działa bez tych ustawień: uruchamiaj je jako właściciel tabel.
+
+<Callout type="warn">
+  Superużytkownik, rola z `BYPASSRLS` i właściciel tabeli omijają jej polityki.
+  Połącz się inną rolą albo użyj `force row level security` dla właściciela.
+</Callout>
+
 ## Własna przestrzeń nazw schematu \[#custom-schema-namespace]
 
 Jeśli używasz PostgreSQL i chcesz wygenerować schemat we własnej przestrzeni nazw (schema namespace),

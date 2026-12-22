@@ -230,6 +230,38 @@ export const auth = entroAuth({
 
 Το `transaction: true` εκτελεί τις εγγραφές πολλών βημάτων του adapter σε μία συναλλαγή. Είναι απενεργοποιημένο από προεπιλογή. Οι σύγχρονοι drivers SQLite του Drizzle (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) κάνουν commit μόλις επιστρέψει το callback της συναλλαγής, πριν εκτελεστούν οι εγγραφές του adapter, γι' αυτό ο adapter αρνείται το `transaction: true` σε αυτούς κατά την εκκίνηση. Αφήστε το απενεργοποιημένο εκεί.
 
+## Row-level security \[#row-level-security]
+
+Στην PostgreSQL, αν οι πίνακες ελέγχου ταυτότητας έχουν ενεργοποιημένο row-level security, δώστε στο `rls` τις ρυθμίσεις που διαβάζουν τα policies σας. Ο adapter τις ορίζει στην αρχή κάθε συναλλαγής και εκτελεί κάθε ερώτημα μέσα σε μία:
+
+```ts title="auth.ts"
+drizzleAdapter(db, {
+  provider: "pg",
+  schema,
+  rls: { "app.role": "auth" }, // [!code highlight]
+});
+```
+
+```sql
+alter table "session" enable row level security;
+
+create policy auth_only on "session"
+  using (current_setting('app.role', true) = 'auth')
+  with check (current_setting('app.role', true) = 'auth');
+```
+
+Το όνομα μιας ρύθμισης περιέχει τελεία. Μια τιμή που είναι αντικείμενο ορίζεται ως το JSON του, για policies που διαβάζουν claims: `rls: { "request.jwt.claims": { role: "service_role" } }`. Το `rls: { role: "auth_service" }` αλλάζει σε αυτόν τον ρόλο της βάσης για τη διάρκεια της συναλλαγής· ο ρόλος με τον οποίο συνδέεστε πρέπει να έχει αυτό το δικαίωμα. Μια συνάρτηση καλείται ξανά για κάθε συναλλαγή.
+
+Οι ρυθμίσεις ισχύουν μόνο για τη συναλλαγή τους (`set_config(..., true)`), οπότε δεν φτάνουν στον επόμενο χρήστη μιας σύνδεσης από pool. Μέσα σε μια συναλλαγή που έχει ανοίξει το Entro Auth, τα ερωτήματα συμμετέχουν σε αυτήν. Το `rls` ενεργοποιεί τις [συναλλαγές](#transactions), οπότε ο driver πρέπει να υποστηρίζει διαδραστικές συναλλαγές: ο HTTP driver του Neon δεν τις υποστηρίζει.
+
+Ο adapter δεν δημιουργεί policies και το `migrate` εκτελείται χωρίς τις ρυθμίσεις: εκτελέστε το ως ιδιοκτήτης των πινάκων.
+
+<Callout type="warn">
+  Ένας superuser, ένας ρόλος με `BYPASSRLS` και ο ιδιοκτήτης ενός πίνακα
+  παρακάμπτουν τα policies του. Συνδεθείτε με άλλον ρόλο ή χρησιμοποιήστε
+  `force row level security` για τον ιδιοκτήτη.
+</Callout>
+
 ## Προσαρμοσμένο namespace σχήματος \[#custom-schema-namespace]
 
 Αν χρησιμοποιείτε PostgreSQL και θέλετε να δημιουργήσετε το σχήμα σε ένα προσαρμοσμένο namespace σχήματος,

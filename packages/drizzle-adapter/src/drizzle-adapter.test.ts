@@ -10,6 +10,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { DB } from "./drizzle-adapter";
 import { drizzleAdapter } from "./drizzle-adapter";
 
+describe("rls", () => {
+	it.each(["mysql", "sqlite"] as const)("is refused on %s", (provider) => {
+		expect(() =>
+			drizzleAdapter({}, { provider, rls: { "app.role": "auth" } }),
+		).toThrow('works with `provider: "pg"` only');
+	});
+});
+
 describe("drizzle-adapter", () => {
 	it("should create drizzle adapter", () => {
 		const db = {

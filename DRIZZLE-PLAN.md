@@ -52,7 +52,7 @@ Add `drizzleAdapter.fromClient(client, { provider })` (name to settle), which wr
 
 - Export the auth tables so an application can relate its own tables to `user` and `organization` in its `defineRelations` and query across them with Relations v2.
 - Typed `additionalFields` on the built tables, so the application's Drizzle types match `auth.$Infer`.
-- Row-level security through the adapter, as `packages/capydb` does with `rls`, for any Postgres database.
+- Row-level security through the adapter, as `packages/capydb` does with `rls`, for any Postgres database. Done 2026-12-23: `rls` on `drizzleAdapter` (`src/row-level-security.ts`), whose per-operation transactions CapyDB now uses too; `test/adapter/drizzle/rls.test.ts`.
 - The schema check at start-up on by default for Drizzle (it costs one introspection).
 
 ### 7. Kysely optional (only if wanted)

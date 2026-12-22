@@ -335,6 +335,38 @@ export const auth = entroAuth({
 
 `transaction: true` runs the adapter's multi-step writes in one transaction. It is off by default. Drizzle's synchronous SQLite drivers (`node:sqlite`, better-sqlite3, `bun:sqlite`, Durable Object SQLite, Expo) commit a transaction as soon as its callback returns, before the adapter's writes run, so the adapter refuses `transaction: true` on them at start-up. Leave it off there.
 
+## Row-level security
+
+On PostgreSQL, if the auth tables have row-level security enabled, pass `rls` the settings your policies read. The adapter sets them at the start of every transaction and runs every query in one:
+
+```ts title="auth.ts"
+drizzleAdapter(db, {
+  provider: "pg",
+  schema,
+  rls: { "app.role": "auth" }, // [!code highlight]
+});
+```
+
+```sql
+alter table "session" enable row level security;
+
+create policy auth_only on "session"
+  using (current_setting('app.role', true) = 'auth')
+  with check (current_setting('app.role', true) = 'auth');
+```
+
+A setting name has a dot in it. An object value is set as its JSON, for policies that read claims: `rls: { "request.jwt.claims": { role: "service_role" } }`. `rls: { role: "auth_service" }` switches to that database role for the transaction, which the connecting role must be allowed to do. A function is called again for each transaction.
+
+The settings last for their transaction only (`set_config(..., true)`), so they do not reach the next user of a pooled connection. Inside a transaction Entro Auth has open, queries join it. `rls` turns [transactions](#transactions) on, so the driver must support interactive ones: Neon's HTTP driver does not.
+
+The adapter does not create policies, and `migrate` runs without the settings: run it as the owner of the tables.
+
+<Callout type="warn">
+  A superuser, a role with `BYPASSRLS` and the owner of a table skip its
+  policies. Connect as another role, or use `force row level security` for the
+  owner.
+</Callout>
+
 ## Custom Schema namespace
 
 If you're using PostgreSQL and you want to generate the schema with a custom schema namespace,

@@ -50,6 +50,8 @@ import {
 	insensitiveNe,
 	insensitiveNotInArray,
 } from "./query-builders";
+import type { DrizzleRlsConfig } from "./row-level-security";
+import { rlsStatement, runInTransactions } from "./row-level-security";
 import { findDrizzleSchemaProblems } from "./schema-check";
 
 export interface DB {
@@ -288,6 +290,17 @@ export interface DrizzleAdapterConfig {
 	 * @default "native"
 	 */
 	arrays?: "native" | "json" | undefined;
+	/**
+	 * Run every auth query in a transaction that carries these Postgres
+	 * settings, for auth tables with row-level security enabled. Your policies
+	 * read them with `current_setting()`; a function is called again for each
+	 * transaction. Implies `transaction: true`, so the driver must support
+	 * interactive transactions. Migrations run without the settings.
+	 *
+	 * @example { "app.role": "auth" }
+	 * @example { "request.jwt.claims": { role: "service_role" } }
+	 */
+	rls?: DrizzleRlsConfig | undefined;
 }
 
 /**
@@ -321,6 +334,12 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				"(node:sqlite, better-sqlite3, bun:sqlite, Durable Object SQLite, Expo): Drizzle commits " +
 				"before the adapter's writes run, so a failure would roll nothing back. " +
 				"Remove `transaction` or set it to `false`.",
+		);
+	}
+	const { rls } = config;
+	if (rls && config.provider !== "pg") {
+		throw new EntroAuthError(
+			'[Drizzle Adapter] `rls` sets Postgres settings and works with `provider: "pg"` only. Remove it.',
 		);
 	}
 	let lazyOptions: EntroAuthOptions | null = null;
@@ -1249,9 +1268,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				return fromDriverDate(data);
 			},
 			transaction:
-				(config.transaction ?? false)
+				(config.transaction ?? false) || rls
 					? (cb) =>
-							db.transaction((tx: DB) => {
+							db.transaction(async (tx: DB) => {
+								if (rls) await tx.execute(rlsStatement(rls));
 								const adapter = createAdapterFactory({
 									config: {
 										...adapterOptions!.config,
@@ -1287,6 +1307,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 		registerSchemaCheck(instance, schemaCheck, {
 			runtimeEnabled: checksSchema(options),
 		});
+		if (rls) runInTransactions(instance, { transactional: true });
 		return instance;
 	};
 };
