@@ -809,7 +809,6 @@ A Worker and web front end that list services implementing the Agent Auth Protoc
 
 - The zone sends no `Strict-Transport-Security` header. Turning it on is a setting of the whole zone, so it is the owner's decision.
 - No listing exists yet, so FTS5 on D1 with real rows, CPU per check, fetching a hosted-service tenant on the same zone, and a 409 from another proxied provider are unverified in production. The first real listing settles them.
-- The hosted service does not reserve the label `directory`; the exclusion route already keeps a tenant with that label from answering on the host.
 
 - Done (`@entro-auth/agent`): the SDK asks for the exact host (`www.` included), uses a listing only as a pointer to the origin's own document (refusing a non-verified listing or a different issuer), never resolves a URL by name, and selects by name only when exactly one stored provider has it.
 - Done: `agentConfigurationHandler(auth)` from `@entro-auth/agent-auth` serves the document at the well-known path (with `listInDirectory: false` as the opt-out), and `entro-auth-agent directory check <origin> [--submit]` checks and submits an origin.
