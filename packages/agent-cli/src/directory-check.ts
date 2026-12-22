@@ -9,6 +9,8 @@
  * caps, so passing here does not promise a listing.
  */
 
+import { publicHostOf } from "@entro-auth/agent";
+
 const WELL_KNOWN_PATH = "/.well-known/agent-configuration";
 const TIMEOUT_MS = 10_000;
 const MAX_DOCUMENT_BYTES = 256 * 1024;
@@ -52,32 +54,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** The origin as the directory takes it, or why it will not fetch it. */
 function originOf(input: string): { origin: string } | { problem: string } {
-	let url: URL;
-	try {
-		url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
-	} catch {
-		return { problem: `${input} is not a URL.` };
-	}
-	if (url.protocol !== "https:") {
+	const trimmed = input.trim();
+	if (/^http:\/\//i.test(trimmed)) {
 		return { problem: "The directory fetches https origins only." };
 	}
-	if (url.username || url.password || url.port) {
+	// The host rule the SDK applies to directory listings.
+	const host = publicHostOf(trimmed);
+	if (!host) {
 		return {
-			problem: "The origin must have no credentials and the default port.",
+			problem: `${input} is not an https origin on a public DNS name, with no credentials and the default port, that the directory would fetch.`,
 		};
 	}
-	const host = url.hostname;
-	if (
-		!host.includes(".") ||
-		host.endsWith(".") ||
-		/^[\d.]+$/.test(host) ||
-		host.startsWith("[")
-	) {
-		return {
-			problem: `${host} is not a public DNS name the directory would fetch.`,
-		};
-	}
-	return { origin: url.origin };
+	return { origin: `https://${host}` };
 }
 
 /** Whether `url` is an https URL on `host` or a subdomain, as endpoints must be. */
@@ -147,13 +135,38 @@ function optedOut(header: string | null): boolean {
 	});
 }
 
-async function readCapped(res: Response): Promise<string | null> {
+/** Reads a body as it arrives, abandoning it past `max` bytes (`null`). */
+async function readCapped(
+	res: Response,
+	max = MAX_DOCUMENT_BYTES,
+): Promise<string | null> {
 	const length = Number(res.headers.get("content-length"));
-	if (Number.isFinite(length) && length > MAX_DOCUMENT_BYTES) return null;
-	const text = await res.text();
-	return new TextEncoder().encode(text).byteLength > MAX_DOCUMENT_BYTES
-		? null
-		: text;
+	if (Number.isFinite(length) && length > max) return null;
+	if (!res.body) return "";
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > max) {
+			await reader.cancel();
+			return null;
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	try {
+		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} catch {
+		return null;
+	}
 }
 
 /** Checks `input` as the directory would read it. */
@@ -297,6 +310,49 @@ export async function checkListable(
 }
 
 /**
+ * Whether `base` answers `GET /api/providers?limit=1` as an agent directory
+ * does: 200, JSON, `{ providers: [...] }`, each with a `directory` record
+ * naming its host.
+ */
+async function answersAsDirectory(
+	base: URL,
+	fetchFn: FetchLike,
+): Promise<boolean> {
+	try {
+		const res = await fetchFn(
+			new URL("/api/providers?limit=1", base).toString(),
+			{
+				headers: { accept: "application/json" },
+				redirect: "manual",
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+			},
+		);
+		const type = res.headers.get("content-type") ?? "";
+		if (
+			res.status !== 200 ||
+			!/^application\/([\w.+-]+\+)?json\b/i.test(type)
+		) {
+			return false;
+		}
+		const text = await readCapped(res, 512 * 1024);
+		if (text === null) return false;
+		const body: unknown = JSON.parse(text);
+		return (
+			isRecord(body) &&
+			Array.isArray(body.providers) &&
+			body.providers.every(
+				(provider) =>
+					isRecord(provider) &&
+					isRecord(provider.directory) &&
+					typeof provider.directory.host === "string",
+			)
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Asks the directory to list `origin` (`POST /api/providers`) and reads its
  * answer. A success is reported only when the directory answers with a
  * listing for that origin's host; anything else is not a listing.
@@ -325,6 +381,15 @@ export async function submitToDirectory(
 			status: null,
 			listed: false,
 			message: "The directory URL must be https.",
+		};
+	}
+	// Nothing is sent until the host answers as an agent directory: its list
+	// of recent listings, in the directory's own shape.
+	if (!(await answersAsDirectory(base, fetchFn))) {
+		return {
+			status: null,
+			listed: false,
+			message: `${base.origin}: this host is not answering as an agent directory, so nothing was submitted.`,
 		};
 	}
 	let res: Response;

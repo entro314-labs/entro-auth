@@ -38,7 +38,9 @@ interface Sent {
 function network(opts: {
 	document?: unknown;
 	documentHeaders?: Record<string, string>;
+	documentBody?: () => Response;
 	submit?: () => Response;
+	identify?: () => Response;
 }) {
 	const sent: Sent[] = [];
 	const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -50,9 +52,17 @@ function network(opts: {
 			url.origin === ORIGIN &&
 			url.pathname === "/.well-known/agent-configuration"
 		) {
+			if (opts.documentBody) return opts.documentBody();
 			return Response.json(opts.document ?? documentFor(ORIGIN), {
 				headers: opts.documentHeaders,
 			});
+		}
+		if (
+			url.origin === DIRECTORY &&
+			url.pathname === "/api/providers" &&
+			request.method === "GET"
+		) {
+			return opts.identify?.() ?? Response.json({ providers: [] });
 		}
 		if (url.origin === DIRECTORY && url.pathname === "/api/providers") {
 			return (
@@ -229,6 +239,64 @@ describe("directory check", () => {
 	});
 });
 
+describe("directory check, more", () => {
+	it("refuses origins the directory never lists, without fetching them", async () => {
+		for (const origin of [
+			"https://127.0.0.1",
+			"https://localhost",
+			"https://app.example.com:8443",
+			"https://app.example.com.",
+		]) {
+			const net = network({});
+			const { out, exitCode } = await cli(
+				["directory", "check", origin],
+				net.fetch,
+			);
+			expect(out.ok, origin).toBe(false);
+			expect(exitCode).toBe(1);
+			expect(net.sent, origin).toEqual([]);
+		}
+	});
+
+	it("stops reading an endless document near 256 KiB", async () => {
+		let pulled = 0;
+		const net = network({
+			documentBody: () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						pull(controller) {
+							pulled += 64 * 1024;
+							controller.enqueue(new Uint8Array(64 * 1024).fill(32));
+						},
+					}),
+					{ headers: { "content-type": "application/json" } },
+				),
+		});
+		const { out } = await cli(["directory", "check", ORIGIN], net.fetch);
+		expect((out.problems as string[]).join("\n")).toMatch(/256 KiB/);
+		expect(pulled).toBeLessThan(1024 * 1024);
+	});
+
+	it("submits nothing to a host that does not answer as an agent directory", async () => {
+		const net = network({
+			identify: () =>
+				new Response("<html>coming soon</html>", {
+					headers: { "content-type": "text/html" },
+				}),
+		});
+		const { out, exitCode } = await cli(
+			["directory", "check", ORIGIN, "--submit"],
+			net.fetch,
+		);
+		expect(out).toMatchObject({ ok: true, submitted: { listed: false } });
+		expect(String((out.submitted as { message: string }).message)).toMatch(
+			/not answering as an agent directory/,
+		);
+		expect(net.sent.some((s) => s.method === "POST")).toBe(false);
+		expect(exitCode).toBe(1);
+	});
+});
+
 describe("directory search and show", () => {
 	it("labels each listing with its host and says names are self-declared", async () => {
 		const listing = {
@@ -262,13 +330,14 @@ describe("directory search and show", () => {
 		};
 		const found = await cli(["directory", "search", "book a flight"], fetch);
 		expect(found.out.notice).toMatch(/self-declared/);
-		expect(
-			(found.out.candidates as Array<{ label: string }>).map((c) => c.label),
-		).toEqual(["Skyways (flights.example)"]);
+		expect(found.out.candidates).toMatchObject([
+			{ host: "flights.example", self_declared: { name: "Skyways" } },
+		]);
 		const shown = await cli(["directory", "show", "flights.example"], fetch);
 		expect(shown.out).toMatchObject({
 			found: true,
-			label: "Skyways (flights.example)",
+			host: "flights.example",
+			self_declared: { name: "Skyways" },
 		});
 	});
 });
