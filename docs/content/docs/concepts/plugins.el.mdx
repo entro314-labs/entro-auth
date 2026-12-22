@@ -68,7 +68,7 @@ import { ORGANIZATION_ERROR_CODES } from "entro-auth/plugins/organization";
 import { SSO_ERROR_CODES } from "@entro-auth/sso";
 ```
 
-Ένα client plugin φέρει επίσης τους κωδικούς του ως `$ERROR_CODES`, και ο τύπος του `authClient.$ERROR_CODES` περιλαμβάνει τους κωδικούς κάθε client plugin που προσθέσατε, μαζί με αυτούς του πυρήνα. Ένα plugin χωρίς client plugin (generic OAuth, Have I Been Pwned) κάνει και πάλι export τους κωδικούς του από το `entro-auth/client/plugins`. Τα πακέτα γλωσσών του [plugin i18n](/docs/plugins/i18n) μεταφράζουν αυτούς τους κωδικούς. Εξαίρεση αποτελούν τα `AGENT_AUTH_ERROR_CODES` του plugin agent auth: τα σφάλματά του φέρουν το πεδίο `error` του πρωτοκόλλου, με πεζά γράμματα, αντί για `code` και δεν μεταφράζονται.
+Ένα client plugin φέρει επίσης τους κωδικούς του ως `$ERROR_CODES`, και ο τύπος του `authClient.$ERROR_CODES` περιλαμβάνει τους κωδικούς κάθε client plugin που προσθέσατε, μαζί με αυτούς του πυρήνα. Ένα plugin χωρίς client plugin (generic OAuth, Have I Been Pwned) κάνει και πάλι export τους κωδικούς του από το `entro-auth/client/plugins`. Τα πακέτα γλωσσών του [plugin i18n](/docs/plugins/i18n) μεταφράζουν αυτούς τους κωδικούς. Τα σφάλματα του plugin agent auth φέρουν δύο ονόματα: το `error` του πρωτοκόλλου, με πεζά γράμματα, που είναι το `code` μέσα σε κάθε καταχώριση του `AGENT_AUTH_ERROR_CODES`, και ένα `code`, που είναι το κλειδί της καταχώρισης ([Σφάλματα](/docs/plugins/agent-auth#errors)).
 
 Οι κωδικοί του plugin multi-session γίνονταν export ως `ERROR_CODES`. Το όνομα αυτό εξακολουθεί να λειτουργεί, αλλά είναι παρωχημένο (deprecated): κάντε import το `MULTI_SESSION_ERROR_CODES`.
 

@@ -505,4 +505,84 @@ export const it: TranslationDictionary = {
 		"OpsisID non è raggiungibile o ha rifiutato la richiesta",
 	WEBHOOK_NOT_CONFIGURED: "Nessun segreto webhook di OpsisID configurato",
 	INVALID_WEBHOOK_SIGNATURE: "La firma del webhook di OpsisID non è valida",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Richiesta non corretta, campi obbligatori mancanti o tipi di parametro non validi",
+	INVALID_JWT:
+		"JWT non valido, scaduto o con verifica della firma non riuscita",
+	AGENT_REVOKED: "L'agente è stato revocato",
+	GRANT_REVOKED: "La concessione della funzionalità è stata revocata",
+	AGENT_EXPIRED: "La sessione dell'agente è scaduta",
+	ABSOLUTE_LIFETIME_EXCEEDED: "La durata massima dell'agente è terminata",
+	AGENT_PENDING: "L'agente è ancora in attesa di approvazione",
+	AGENT_REJECTED: "La registrazione dell'agente è stata rifiutata",
+	AGENT_CLAIMED: "L'agente è stato rivendicato e non è più attivo",
+	AGENT_NOT_EXPIRED: "L'agente non è in stato scaduto",
+	HOST_REVOKED: "L'host è stato revocato",
+	HOST_PENDING: "L'host è ancora in attesa di approvazione",
+	UNAUTHORIZED: "Non sei autorizzato a eseguire questa operazione",
+	INTERNAL_ERROR: "Il server non ha potuto completare la richiesta",
+	UNSUPPORTED_MODE: "La modalità richiesta non è supportata da questo server",
+	UNSUPPORTED_ALGORITHM:
+		"L'algoritmo della chiave non è tra quelli supportati dal server",
+	INVALID_CAPABILITIES:
+		"Uno o più nomi di funzionalità richiesti non esistono o sono bloccati",
+	AGENT_EXISTS: "Un agente con questa chiave pubblica è già registrato",
+	ALREADY_GRANTED: "Tutte le funzionalità richieste sono già concesse",
+	CAPABILITY_NOT_GRANTED:
+		"L'agente non ha una concessione attiva per questa funzionalità",
+	LIMIT_EXCEEDED:
+		"La richiesta supera i limiti dell'agente per questa funzionalità",
+	CAPABILITY_BLOCKED:
+		"Una o più funzionalità richieste sono bloccate dai criteri del server",
+	AGENT_NOT_FOUND: "Agente non trovato",
+	HOST_NOT_FOUND: "Host non trovato",
+	INVALID_PUBLIC_KEY:
+		"La chiave pubblica non è valida o non è formata correttamente",
+	JWT_REPLAY: "JWT già utilizzato",
+	REQUEST_BINDING_MISMATCH: "Il vincolo della richiesta non corrisponde al JWT",
+	HOST_EXPIRED: "L'host è scaduto",
+	HOST_ALREADY_LINKED: "L'host è già collegato a un altro utente",
+	HOST_KEY_PROOF_REQUIRED:
+		"Questo endpoint richiede una prova della chiave dell'host (un host-key-proof+jwt firmato con la chiave) per registrare una chiave host. Aggiorna @entro-auth/agent e @entro-auth/agent-cli, che la inviano.",
+	HOST_KEY_PROOF_INVALID:
+		"La prova della chiave dell'host non è valida, è scaduta, è stata riutilizzata o non è vincolata a questa richiesta",
+	HOST_NOT_PENDING_ENROLLMENT: "L'host non è in attesa di iscrizione",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"La registrazione dinamica degli host è disattivata. Attivala passando `allowDynamicHostRegistration: true` a `agentAuth({...})`, oppure iscrivi in anticipo il tuo host tramite `POST /host/create` + `POST /host/enroll`. Vedi https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Il token di iscrizione non è valido",
+	ENROLLMENT_TOKEN_EXPIRED: "Il token di iscrizione è scaduto",
+	CAPABILITY_REQUEST_NOT_FOUND: "Richiesta di funzionalità non trovata",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"La richiesta di funzionalità è già stata gestita",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"La richiesta di funzionalità non appartiene a questo utente",
+	FRESH_SESSION_REQUIRED:
+		"Per questa operazione è necessaria una sessione di autenticazione recente. Esegui di nuovo l'autenticazione e riprova.",
+	CAPABILITY_DENIED: "La richiesta di funzionalità è stata rifiutata",
+	AGENT_LIMIT_REACHED:
+		"È stato raggiunto il numero massimo di agenti attivi per utente",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Per gli agenti autonomi è necessario individuare un proprietario",
+	CIBA_NOT_FOUND: "Richiesta di autenticazione CIBA non trovata",
+	CIBA_EXPIRED: "La richiesta di autenticazione CIBA è scaduta",
+	CIBA_ALREADY_RESOLVED:
+		"La richiesta di autenticazione CIBA è già stata gestita",
+	CIBA_SLOW_DOWN: "Interrogazioni troppo frequenti, rallenta",
+	UNKNOWN_CAPABILITIES: "Uno o più nomi di funzionalità non sono riconosciuti",
+	CAPABILITY_NOT_FOUND: "La funzionalità non esiste",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Questo server richiede l'autenticazione per elencare le funzionalità. Collega prima un agente, poi riprova con il JWT dell'agente.",
+	CONSTRAINT_VIOLATED:
+		"Uno o più vincoli della funzionalità sono stati violati",
+	EXECUTE_NOT_CONFIGURED:
+		"Il server non ha configurato un gestore per l'esecuzione delle funzionalità",
+	UNKNOWN_CONSTRAINT_OPERATOR:
+		"Il vincolo contiene un operatore non riconosciuto",
+	APPROVAL_EXPIRED: "La richiesta di approvazione è scaduta",
+	WEBAUTHN_NOT_ENROLLED:
+		"Nessuna passkey registrata. Registra una passkey prima di approvare funzionalità che richiedono la prova della presenza fisica.",
+	WEBAUTHN_REQUIRED:
+		"Questa approvazione richiede la prova della presenza fisica. Completa la challenge WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Verifica WebAuthn non riuscita",
 };

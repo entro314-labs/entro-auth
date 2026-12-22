@@ -491,4 +491,83 @@ export const nl: TranslationDictionary = {
 	WEBHOOK_NOT_CONFIGURED: "Er is geen OpsisID-webhookgeheim ingesteld",
 	INVALID_WEBHOOK_SIGNATURE:
 		"De handtekening van de OpsisID-webhook is ongeldig",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Onjuist opgemaakt verzoek, ontbrekende verplichte velden of ongeldige parametertypen",
+	INVALID_JWT: "JWT is ongeldig of verlopen, of de handtekening klopt niet",
+	AGENT_REVOKED: "Agent is ingetrokken",
+	GRANT_REVOKED: "De toekenning van de bevoegdheid is ingetrokken",
+	AGENT_EXPIRED: "De sessie van de agent is verlopen",
+	ABSOLUTE_LIFETIME_EXCEEDED:
+		"De maximale levensduur van de agent is verstreken",
+	AGENT_PENDING: "De agent wacht nog op goedkeuring",
+	AGENT_REJECTED: "De registratie van de agent is geweigerd",
+	AGENT_CLAIMED: "De agent is geclaimd en is niet meer actief",
+	AGENT_NOT_EXPIRED: "De agent is niet in verlopen toestand",
+	HOST_REVOKED: "Host is ingetrokken",
+	HOST_PENDING: "De host wacht nog op goedkeuring",
+	UNAUTHORIZED: "Je bent niet gemachtigd om dit te doen",
+	INTERNAL_ERROR: "De server kon het verzoek niet voltooien",
+	UNSUPPORTED_MODE:
+		"De gevraagde modus wordt niet ondersteund door deze server",
+	UNSUPPORTED_ALGORITHM:
+		"Het sleutelalgoritme hoort niet bij de algoritmen die de server ondersteunt",
+	INVALID_CAPABILITIES:
+		"Een of meer gevraagde namen van bevoegdheden bestaan niet of zijn geblokkeerd",
+	AGENT_EXISTS: "Er is al een agent met deze openbare sleutel geregistreerd",
+	ALREADY_GRANTED: "Alle gevraagde bevoegdheden zijn al toegekend",
+	CAPABILITY_NOT_GRANTED:
+		"De agent heeft geen actieve toekenning voor deze bevoegdheid",
+	LIMIT_EXCEEDED:
+		"Het verzoek overschrijdt de limieten van de agent voor deze bevoegdheid",
+	CAPABILITY_BLOCKED:
+		"Een of meer gevraagde bevoegdheden zijn geblokkeerd door het serverbeleid",
+	AGENT_NOT_FOUND: "Agent niet gevonden",
+	HOST_NOT_FOUND: "Host niet gevonden",
+	INVALID_PUBLIC_KEY: "De openbare sleutel is ongeldig of onjuist opgemaakt",
+	JWT_REPLAY: "JWT is al gebruikt",
+	REQUEST_BINDING_MISMATCH: "De verzoekbinding komt niet overeen met het JWT",
+	HOST_EXPIRED: "De host is verlopen",
+	HOST_ALREADY_LINKED: "De host is al aan een andere gebruiker gekoppeld",
+	HOST_KEY_PROOF_REQUIRED:
+		"Dit eindpunt heeft een hostsleutelbewijs nodig (een host-key-proof+jwt dat met de sleutel is ondertekend) om een hostsleutel te registreren. Werk @entro-auth/agent en @entro-auth/agent-cli bij, die het meesturen.",
+	HOST_KEY_PROOF_INVALID:
+		"Het hostsleutelbewijs is ongeldig, verlopen, hergebruikt of niet aan dit verzoek gebonden",
+	HOST_NOT_PENDING_ENROLLMENT: "De host heeft geen openstaande inschrijving",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Dynamische hostregistratie is uitgeschakeld. Schakel dit in door `allowDynamicHostRegistration: true` door te geven aan `agentAuth({...})`, of schrijf je host vooraf in via `POST /host/create` + `POST /host/enroll`. Zie https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Het inschrijvingstoken is ongeldig",
+	ENROLLMENT_TOKEN_EXPIRED: "Het inschrijvingstoken is verlopen",
+	CAPABILITY_REQUEST_NOT_FOUND: "Verzoek om bevoegdheid niet gevonden",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Het verzoek om de bevoegdheid is al afgehandeld",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Het verzoek om de bevoegdheid is niet van deze gebruiker",
+	FRESH_SESSION_REQUIRED:
+		"Voor deze bewerking is een recente authenticatiesessie vereist. Authenticeer opnieuw en probeer het nog eens.",
+	CAPABILITY_DENIED: "Het verzoek om de bevoegdheid is geweigerd",
+	AGENT_LIMIT_REACHED:
+		"Het maximale aantal actieve agents per gebruiker is bereikt",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Voor autonome agents moet een eigenaar kunnen worden bepaald",
+	CIBA_NOT_FOUND: "CIBA-authenticatieverzoek niet gevonden",
+	CIBA_EXPIRED: "Het CIBA-authenticatieverzoek is verlopen",
+	CIBA_ALREADY_RESOLVED: "Het CIBA-authenticatieverzoek is al afgehandeld",
+	CIBA_SLOW_DOWN: "Te vaak opgevraagd, doe het rustiger aan",
+	UNKNOWN_CAPABILITIES:
+		"Een of meer namen van bevoegdheden worden niet herkend",
+	CAPABILITY_NOT_FOUND: "De bevoegdheid bestaat niet",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Deze server vereist authenticatie om bevoegdheden weer te geven. Verbind eerst een agent en probeer het dan opnieuw met het JWT van de agent.",
+	CONSTRAINT_VIOLATED:
+		"Een of meer beperkingen van de bevoegdheid zijn geschonden",
+	EXECUTE_NOT_CONFIGURED:
+		"De server heeft geen handler geconfigureerd voor het uitvoeren van bevoegdheden",
+	UNKNOWN_CONSTRAINT_OPERATOR: "De beperking bevat een onbekende operator",
+	APPROVAL_EXPIRED: "Het goedkeuringsverzoek is verlopen",
+	WEBAUTHN_NOT_ENROLLED:
+		"Geen passkeys geregistreerd. Registreer een passkey voordat je bevoegdheden goedkeurt die een bewijs van fysieke aanwezigheid vereisen.",
+	WEBAUTHN_REQUIRED:
+		"Deze goedkeuring vereist een bewijs van fysieke aanwezigheid. Voltooi de WebAuthn-challenge.",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn-verificatie mislukt",
 };

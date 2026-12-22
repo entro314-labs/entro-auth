@@ -456,4 +456,72 @@ export const ko: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "OpsisID에 연결할 수 없거나 요청이 거부되었습니다",
 	WEBHOOK_NOT_CONFIGURED: "OpsisID 웹훅 시크릿이 설정되지 않았습니다",
 	INVALID_WEBHOOK_SIGNATURE: "OpsisID 웹훅 서명이 유효하지 않습니다",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"요청 형식이 잘못되었거나, 필수 필드가 없거나, 매개변수 유형이 유효하지 않습니다",
+	INVALID_JWT: "JWT가 유효하지 않거나, 만료되었거나, 서명 확인에 실패했습니다",
+	AGENT_REVOKED: "에이전트가 해지되었습니다",
+	GRANT_REVOKED: "기능 권한 부여가 취소되었습니다",
+	AGENT_EXPIRED: "에이전트 세션이 만료되었습니다",
+	ABSOLUTE_LIFETIME_EXCEEDED: "에이전트의 최대 수명이 지났습니다",
+	AGENT_PENDING: "에이전트가 아직 승인 대기 중입니다",
+	AGENT_REJECTED: "에이전트 등록이 거부되었습니다",
+	AGENT_CLAIMED: "에이전트가 인계되어 더 이상 활성 상태가 아닙니다",
+	AGENT_NOT_EXPIRED: "에이전트가 만료 상태가 아닙니다",
+	HOST_REVOKED: "호스트가 해지되었습니다",
+	HOST_PENDING: "호스트가 아직 승인 대기 중입니다",
+	UNAUTHORIZED: "이 작업을 수행할 권한이 없습니다",
+	INTERNAL_ERROR: "서버가 요청을 완료하지 못했습니다",
+	UNSUPPORTED_MODE: "요청한 모드는 이 서버에서 지원되지 않습니다",
+	UNSUPPORTED_ALGORITHM: "키 알고리즘이 서버에서 지원하는 목록에 없습니다",
+	INVALID_CAPABILITIES:
+		"요청한 기능 이름 중 존재하지 않거나 차단된 항목이 있습니다",
+	AGENT_EXISTS: "이 공개 키를 사용하는 에이전트가 이미 등록되어 있습니다",
+	ALREADY_GRANTED: "요청한 모든 기능이 이미 부여되었습니다",
+	CAPABILITY_NOT_GRANTED:
+		"에이전트에 이 기능에 대한 유효한 권한 부여가 없습니다",
+	LIMIT_EXCEEDED: "요청이 이 기능에 대한 에이전트의 한도를 초과합니다",
+	CAPABILITY_BLOCKED: "요청한 기능 중 서버 정책에 따라 차단된 항목이 있습니다",
+	AGENT_NOT_FOUND: "에이전트를 찾을 수 없습니다",
+	HOST_NOT_FOUND: "호스트를 찾을 수 없습니다",
+	INVALID_PUBLIC_KEY: "공개 키가 유효하지 않거나 형식이 잘못되었습니다",
+	JWT_REPLAY: "이미 사용된 JWT입니다",
+	REQUEST_BINDING_MISMATCH: "요청 바인딩이 JWT와 일치하지 않습니다",
+	HOST_EXPIRED: "호스트가 만료되었습니다",
+	HOST_ALREADY_LINKED: "호스트가 이미 다른 사용자에게 연결되어 있습니다",
+	HOST_KEY_PROOF_REQUIRED:
+		"이 엔드포인트에서 호스트 키를 등록하려면 호스트 키 증명(해당 키로 서명한 host-key-proof+jwt)이 필요합니다. 이 증명을 전송하는 @entro-auth/agent 및 @entro-auth/agent-cli를 업그레이드하세요.",
+	HOST_KEY_PROOF_INVALID:
+		"호스트 키 증명이 유효하지 않거나, 만료되었거나, 재사용되었거나, 이 요청에 바인딩되어 있지 않습니다",
+	HOST_NOT_PENDING_ENROLLMENT: "호스트가 등록 대기 상태가 아닙니다",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"동적 호스트 등록이 사용 중지되어 있습니다. `agentAuth({...})`에 `allowDynamicHostRegistration: true`를 전달하여 사용 설정하거나, `POST /host/create` + `POST /host/enroll`을 통해 호스트를 미리 등록하세요. https://entroauth.com/docs/plugins/agent-auth 문서를 참조하세요",
+	ENROLLMENT_TOKEN_INVALID: "등록 토큰이 유효하지 않습니다",
+	ENROLLMENT_TOKEN_EXPIRED: "등록 토큰이 만료되었습니다",
+	CAPABILITY_REQUEST_NOT_FOUND: "기능 요청을 찾을 수 없습니다",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "기능 요청이 이미 처리되었습니다",
+	CAPABILITY_REQUEST_OWNER_MISMATCH: "기능 요청이 이 사용자의 것이 아닙니다",
+	FRESH_SESSION_REQUIRED:
+		"이 작업에는 새로 인증한 세션이 필요합니다. 다시 인증한 후 시도해 주세요.",
+	CAPABILITY_DENIED: "기능 요청이 거부되었습니다",
+	AGENT_LIMIT_REACHED: "사용자당 최대 활성 에이전트 수에 도달했습니다",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"자율 에이전트에는 확인 가능한 소유자가 필요합니다",
+	CIBA_NOT_FOUND: "CIBA 인증 요청을 찾을 수 없습니다",
+	CIBA_EXPIRED: "CIBA 인증 요청이 만료되었습니다",
+	CIBA_ALREADY_RESOLVED: "CIBA 인증 요청이 이미 처리되었습니다",
+	CIBA_SLOW_DOWN: "폴링이 너무 잦습니다. 속도를 늦추세요",
+	UNKNOWN_CAPABILITIES: "인식할 수 없는 기능 이름이 있습니다",
+	CAPABILITY_NOT_FOUND: "기능이 존재하지 않습니다",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"이 서버에서 기능 목록을 조회하려면 인증이 필요합니다. 먼저 에이전트를 연결한 다음 에이전트 JWT로 다시 시도하세요.",
+	CONSTRAINT_VIOLATED: "하나 이상의 기능 제약 조건을 위반했습니다",
+	EXECUTE_NOT_CONFIGURED: "서버에 기능 실행 핸들러가 구성되어 있지 않습니다",
+	UNKNOWN_CONSTRAINT_OPERATOR: "제약 조건에 인식할 수 없는 연산자가 있습니다",
+	APPROVAL_EXPIRED: "승인 요청이 만료되었습니다",
+	WEBAUTHN_NOT_ENROLLED:
+		"등록된 패스키가 없습니다. 실제로 자리에 있음을 증명해야 하는 기능을 승인하기 전에 패스키를 등록하세요.",
+	WEBAUTHN_REQUIRED:
+		"이 승인에는 실제로 자리에 있다는 증명이 필요합니다. WebAuthn 챌린지를 완료하세요.",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn 확인에 실패했습니다",
 };

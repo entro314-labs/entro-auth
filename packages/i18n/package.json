@@ -67,6 +67,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
+    "@entro-auth/agent-auth": "workspace:*",
     "@entro-auth/api-key": "workspace:*",
     "@entro-auth/call": "workspace:*",
     "@entro-auth/ciba": "workspace:*",

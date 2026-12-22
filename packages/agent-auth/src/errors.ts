@@ -6,9 +6,35 @@ export interface ErrorDef {
 }
 
 /**
- * Create a spec-compliant error (Agent Auth Protocol §5.13).
- * Response body: `{ error: "error_code", message: "Human-readable description", ...extra }`
+ * The body of a spec-compliant error (Agent Auth Protocol §5.13):
+ * `{ error: "error_code", message: "Human-readable description", ...extra }`.
+ *
+ * With its declared message an error also carries `code`, its key in
+ * `AGENT_AUTH_ERROR_CODES`, as every other plugin's errors do: the i18n plugin
+ * translates the message by it. An `overrideMessage` says something the
+ * code's one message does not, such as which constraint is missing, so it is
+ * sent without `code` and stays as written.
  */
+export function agentErrorBody(
+	err: ErrorDef,
+	overrideMessage?: string,
+	extra?: Record<string, unknown>,
+) {
+	const key = overrideMessage === undefined ? keyOf(err) : undefined;
+	return {
+		error: err.code,
+		...(key ? { code: key } : {}),
+		message: overrideMessage ?? err.message,
+		...extra,
+	};
+}
+
+const keyOf = (err: ErrorDef) =>
+	Object.entries<ErrorDef>(AGENT_AUTH_ERROR_CODES).find(
+		([, declared]) => declared === err,
+	)?.[0];
+
+/** Create a spec-compliant error, with the body `agentErrorBody` describes. */
 export function agentError(
 	status: ConstructorParameters<typeof APIError>[0],
 	err: ErrorDef,
@@ -18,11 +44,7 @@ export function agentError(
 ): APIError {
 	return new APIError(
 		status,
-		{
-			error: err.code,
-			message: overrideMessage ?? err.message,
-			...extra,
-		},
+		agentErrorBody(err, overrideMessage, extra),
 		headers ?? {},
 	);
 }
@@ -212,7 +234,8 @@ export const AGENT_AUTH_ERROR_CODES = {
 	},
 	FRESH_SESSION_REQUIRED: {
 		code: "fresh_session_required",
-		message: "A fresh authentication session is required for this operation",
+		message:
+			"A fresh authentication session is required for this operation. Please re-authenticate and try again.",
 	},
 	CAPABILITY_DENIED: {
 		code: "capability_denied",

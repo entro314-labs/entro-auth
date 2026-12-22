@@ -1,6 +1,10 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
-import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../errors";
+import {
+	agentError,
+	agentErrorBody,
+	AGENT_AUTH_ERROR_CODES as ERR,
+} from "../errors";
 import type { Capability, ResolvedAgentAuthOptions } from "../types";
 import type {
 	AuthenticationResponseJSON,
@@ -65,13 +69,10 @@ export async function runApprovalGate(
 		if (age > freshWindow) {
 			return {
 				status: 403,
-				body: {
-					error: "fresh_session_required",
-					message:
-						"A fresh authentication session is required for this operation. Please re-authenticate and try again.",
+				body: agentErrorBody(ERR.FRESH_SESSION_REQUIRED, undefined, {
 					max_age: freshWindow,
 					session_age: Math.floor(age),
-				},
+				}),
 			};
 		}
 	}
@@ -104,11 +105,7 @@ export async function runApprovalGate(
 	if (passkeys.length === 0) {
 		return {
 			status: 403,
-			body: {
-				error: "webauthn_not_enrolled",
-				message:
-					"No passkeys registered. Register a passkey before approving capabilities that require proof of physical presence.",
-			},
+			body: agentErrorBody(ERR.WEBAUTHN_NOT_ENROLLED),
 		};
 	}
 
@@ -125,12 +122,9 @@ export async function runApprovalGate(
 		});
 		return {
 			status: 403,
-			body: {
-				error: "webauthn_required",
-				message:
-					"This approval requires proof of physical presence. Complete the WebAuthn challenge.",
+			body: agentErrorBody(ERR.WEBAUTHN_REQUIRED, undefined, {
 				webauthn_options: options,
-			},
+			}),
 		};
 	}
 

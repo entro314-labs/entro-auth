@@ -491,4 +491,77 @@ export const id: TranslationDictionary = {
 	WEBHOOK_NOT_CONFIGURED:
 		"Tidak ada rahasia webhook OpsisID yang dikonfigurasi",
 	INVALID_WEBHOOK_SIGNATURE: "Tanda tangan webhook OpsisID tidak valid",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Permintaan salah format, tidak memiliki bidang wajib, atau tipe parameternya tidak valid",
+	INVALID_JWT:
+		"JWT tidak valid, sudah kedaluwarsa, atau verifikasi tanda tangannya gagal",
+	AGENT_REVOKED: "Agen telah dicabut",
+	GRANT_REVOKED: "Pemberian izin kapabilitas telah dicabut",
+	AGENT_EXPIRED: "Sesi agen sudah kedaluwarsa",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Masa hidup maksimum agen telah habis",
+	AGENT_PENDING: "Agen masih menunggu persetujuan",
+	AGENT_REJECTED: "Pendaftaran agen ditolak",
+	AGENT_CLAIMED: "Agen telah diklaim dan tidak lagi aktif",
+	AGENT_NOT_EXPIRED: "Agen tidak dalam status kedaluwarsa",
+	HOST_REVOKED: "Host telah dicabut",
+	HOST_PENDING: "Host masih menunggu persetujuan",
+	UNAUTHORIZED: "Anda tidak diizinkan melakukan tindakan ini",
+	INTERNAL_ERROR: "Server tidak dapat menyelesaikan permintaan",
+	UNSUPPORTED_MODE: "Mode yang diminta tidak didukung oleh server ini",
+	UNSUPPORTED_ALGORITHM:
+		"Algoritma kunci tidak termasuk dalam daftar yang didukung server",
+	INVALID_CAPABILITIES:
+		"Satu atau beberapa nama kapabilitas yang diminta tidak ada atau diblokir",
+	AGENT_EXISTS: "Agen dengan kunci publik ini sudah terdaftar",
+	ALREADY_GRANTED: "Semua kapabilitas yang diminta sudah diberikan",
+	CAPABILITY_NOT_GRANTED:
+		"Agen tidak memiliki izin aktif untuk kapabilitas ini",
+	LIMIT_EXCEEDED: "Permintaan melebihi batas agen untuk kapabilitas ini",
+	CAPABILITY_BLOCKED:
+		"Satu atau beberapa kapabilitas yang diminta diblokir oleh kebijakan server",
+	AGENT_NOT_FOUND: "Agen tidak ditemukan",
+	HOST_NOT_FOUND: "Host tidak ditemukan",
+	INVALID_PUBLIC_KEY: "Kunci publik tidak valid atau salah format",
+	JWT_REPLAY: "JWT sudah pernah digunakan",
+	REQUEST_BINDING_MISMATCH: "Pengikatan permintaan tidak cocok dengan JWT",
+	HOST_EXPIRED: "Host sudah kedaluwarsa",
+	HOST_ALREADY_LINKED: "Host sudah ditautkan ke pengguna lain",
+	HOST_KEY_PROOF_REQUIRED:
+		"Endpoint ini memerlukan bukti kunci host (host-key-proof+jwt yang ditandatangani oleh kunci tersebut) untuk mendaftarkan kunci host. Tingkatkan @entro-auth/agent dan @entro-auth/agent-cli, yang mengirimkan bukti tersebut.",
+	HOST_KEY_PROOF_INVALID:
+		"Bukti kunci host tidak valid, kedaluwarsa, dikirim ulang, atau tidak terikat pada permintaan ini",
+	HOST_NOT_PENDING_ENROLLMENT: "Host tidak dalam status menunggu enrolmen",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Pendaftaran host dinamis dinonaktifkan. Aktifkan dengan meneruskan `allowDynamicHostRegistration: true` ke `agentAuth({...})`, atau enrol host Anda terlebih dahulu melalui `POST /host/create` + `POST /host/enroll`. Lihat https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Token enrolmen tidak valid",
+	ENROLLMENT_TOKEN_EXPIRED: "Token enrolmen sudah kedaluwarsa",
+	CAPABILITY_REQUEST_NOT_FOUND: "Permintaan kapabilitas tidak ditemukan",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "Permintaan kapabilitas sudah diproses",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Permintaan kapabilitas bukan milik pengguna ini",
+	FRESH_SESSION_REQUIRED:
+		"Operasi ini memerlukan sesi autentikasi yang masih baru. Lakukan autentikasi ulang dan coba lagi.",
+	CAPABILITY_DENIED: "Permintaan kapabilitas ditolak",
+	AGENT_LIMIT_REACHED: "Jumlah maksimum agen aktif per pengguna telah tercapai",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Agen otonom memerlukan pemilik yang dapat ditentukan",
+	CIBA_NOT_FOUND: "Permintaan autentikasi CIBA tidak ditemukan",
+	CIBA_EXPIRED: "Permintaan autentikasi CIBA sudah kedaluwarsa",
+	CIBA_ALREADY_RESOLVED: "Permintaan autentikasi CIBA sudah diproses",
+	CIBA_SLOW_DOWN: "Polling terlalu sering, perlambat",
+	UNKNOWN_CAPABILITIES: "Satu atau beberapa nama kapabilitas tidak dikenali",
+	CAPABILITY_NOT_FOUND: "Kapabilitas tidak ada",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Server ini memerlukan autentikasi untuk menampilkan daftar kapabilitas. Hubungkan agen terlebih dahulu, lalu coba lagi dengan JWT agen.",
+	CONSTRAINT_VIOLATED: "Satu atau beberapa batasan kapabilitas dilanggar",
+	EXECUTE_NOT_CONFIGURED:
+		"Server belum mengonfigurasi handler eksekusi kapabilitas",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Batasan berisi operator yang tidak dikenali",
+	APPROVAL_EXPIRED: "Permintaan persetujuan sudah kedaluwarsa",
+	WEBAUTHN_NOT_ENROLLED:
+		"Belum ada passkey yang terdaftar. Daftarkan passkey sebelum menyetujui kapabilitas yang memerlukan bukti kehadiran fisik.",
+	WEBAUTHN_REQUIRED:
+		"Persetujuan ini memerlukan bukti kehadiran fisik. Selesaikan tantangan WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Verifikasi WebAuthn gagal",
 };

@@ -506,4 +506,86 @@ export const el: TranslationDictionary = {
 	WEBHOOK_NOT_CONFIGURED: "Δεν έχει οριστεί μυστικό webhook του OpsisID",
 	INVALID_WEBHOOK_SIGNATURE:
 		"Η υπογραφή του webhook του OpsisID δεν είναι έγκυρη",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Η αίτηση δεν έχει σωστή μορφή, της λείπουν υποχρεωτικά πεδία ή έχει μη έγκυρους τύπους παραμέτρων",
+	INVALID_JWT:
+		"Το JWT δεν είναι έγκυρο, έχει λήξει ή η υπογραφή του δεν επαληθεύτηκε",
+	AGENT_REVOKED: "Ο agent έχει ανακληθεί",
+	GRANT_REVOKED: "Η εκχώρηση της δυνατότητας έχει ανακληθεί",
+	AGENT_EXPIRED: "Η σύνδεση του agent έληξε",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Η μέγιστη διάρκεια ζωής του agent έχει παρέλθει",
+	AGENT_PENDING: "Ο agent περιμένει ακόμη έγκριση",
+	AGENT_REJECTED: "Η καταχώριση του agent απορρίφθηκε",
+	AGENT_CLAIMED: "Ο agent έχει διεκδικηθεί και δεν είναι πλέον ενεργός",
+	AGENT_NOT_EXPIRED: "Ο agent δεν βρίσκεται σε κατάσταση λήξης",
+	HOST_REVOKED: "Ο host έχει ανακληθεί",
+	HOST_PENDING: "Ο host περιμένει ακόμη έγκριση",
+	UNAUTHORIZED: "Δεν έχετε δικαίωμα για αυτή την ενέργεια",
+	INTERNAL_ERROR: "Ο διακομιστής δεν μπόρεσε να ολοκληρώσει την αίτηση",
+	UNSUPPORTED_MODE:
+		"Ο ζητούμενος τρόπος λειτουργίας δεν υποστηρίζεται από αυτόν τον διακομιστή",
+	UNSUPPORTED_ALGORITHM:
+		"Ο αλγόριθμος του κλειδιού δεν ανήκει στους αλγορίθμους που υποστηρίζει ο διακομιστής",
+	INVALID_CAPABILITIES:
+		"Ένα ή περισσότερα ονόματα των ζητούμενων δυνατοτήτων δεν υπάρχουν ή είναι αποκλεισμένα",
+	AGENT_EXISTS: "Υπάρχει ήδη καταχωρισμένος agent με αυτό το δημόσιο κλειδί",
+	ALREADY_GRANTED: "Όλες οι ζητούμενες δυνατότητες έχουν ήδη εκχωρηθεί",
+	CAPABILITY_NOT_GRANTED:
+		"Ο agent δεν έχει ενεργή εκχώρηση για αυτή τη δυνατότητα",
+	LIMIT_EXCEEDED:
+		"Η αίτηση υπερβαίνει τα όρια του agent για αυτή τη δυνατότητα",
+	CAPABILITY_BLOCKED:
+		"Μία ή περισσότερες από τις ζητούμενες δυνατότητες είναι αποκλεισμένες από την πολιτική του διακομιστή",
+	AGENT_NOT_FOUND: "Δεν βρέθηκε ο agent",
+	HOST_NOT_FOUND: "Δεν βρέθηκε ο host",
+	INVALID_PUBLIC_KEY:
+		"Το δημόσιο κλειδί δεν είναι έγκυρο ή δεν έχει σωστή μορφή",
+	JWT_REPLAY: "Το JWT έχει ήδη χρησιμοποιηθεί",
+	REQUEST_BINDING_MISMATCH: "Η δέσμευση της αίτησης δεν αντιστοιχεί στο JWT",
+	HOST_EXPIRED: "Ο host έχει λήξει",
+	HOST_ALREADY_LINKED: "Ο host είναι ήδη συνδεδεμένος με άλλον χρήστη",
+	HOST_KEY_PROOF_REQUIRED:
+		"Αυτό το τελικό σημείο απαιτεί απόδειξη κλειδιού του host (ένα host-key-proof+jwt υπογεγραμμένο με το κλειδί) για να καταχωρίσει ένα κλειδί host. Αναβαθμίστε τα @entro-auth/agent και @entro-auth/agent-cli, που τη στέλνουν.",
+	HOST_KEY_PROOF_INVALID:
+		"Η απόδειξη κλειδιού του host δεν είναι έγκυρη, έχει λήξει, έχει ήδη χρησιμοποιηθεί ή δεν είναι δεσμευμένη σε αυτή την αίτηση",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"Ο host δεν βρίσκεται σε κατάσταση εκκρεμούς εγγραφής",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Η δυναμική καταχώριση hosts είναι απενεργοποιημένη. Ενεργοποιήστε την περνώντας `allowDynamicHostRegistration: true` στο `agentAuth({...})` ή προεγγράψτε τον host σας μέσω `POST /host/create` + `POST /host/enroll`. Δείτε https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Το διακριτικό εγγραφής δεν είναι έγκυρο",
+	ENROLLMENT_TOKEN_EXPIRED: "Το διακριτικό εγγραφής έληξε",
+	CAPABILITY_REQUEST_NOT_FOUND: "Δεν βρέθηκε η αίτηση δυνατότητας",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Η αίτηση δυνατότητας έχει ήδη διεκπεραιωθεί",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Η αίτηση δυνατότητας δεν ανήκει σε αυτόν τον χρήστη",
+	FRESH_SESSION_REQUIRED:
+		"Αυτή η ενέργεια απαιτεί πρόσφατη ταυτοποίηση. Συνδεθείτε ξανά και δοκιμάστε πάλι.",
+	CAPABILITY_DENIED: "Η αίτηση δυνατότητας απορρίφθηκε",
+	AGENT_LIMIT_REACHED:
+		"Έχει συμπληρωθεί ο μέγιστος αριθμός ενεργών agents ανά χρήστη",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Οι αυτόνομοι agents απαιτούν τον προσδιορισμό ενός κατόχου",
+	CIBA_NOT_FOUND: "Δεν βρέθηκε η αίτηση ταυτοποίησης CIBA",
+	CIBA_EXPIRED: "Η αίτηση ταυτοποίησης CIBA έληξε",
+	CIBA_ALREADY_RESOLVED: "Η αίτηση ταυτοποίησης CIBA έχει ήδη διεκπεραιωθεί",
+	CIBA_SLOW_DOWN: "Πολύ συχνοί έλεγχοι, μειώστε τον ρυθμό",
+	UNKNOWN_CAPABILITIES:
+		"Ένα ή περισσότερα ονόματα δυνατοτήτων δεν αναγνωρίζονται",
+	CAPABILITY_NOT_FOUND: "Η δυνατότητα δεν υπάρχει",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Αυτός ο διακομιστής απαιτεί ταυτοποίηση για την εμφάνιση των δυνατοτήτων. Συνδέστε πρώτα έναν agent και δοκιμάστε ξανά με το JWT του agent.",
+	CONSTRAINT_VIOLATED:
+		"Παραβιάστηκαν ένας ή περισσότεροι περιορισμοί της δυνατότητας",
+	EXECUTE_NOT_CONFIGURED:
+		"Ο διακομιστής δεν έχει ρυθμίσει χειριστή εκτέλεσης δυνατοτήτων",
+	UNKNOWN_CONSTRAINT_OPERATOR:
+		"Ο περιορισμός περιέχει έναν μη αναγνωρισμένο τελεστή",
+	APPROVAL_EXPIRED: "Η αίτηση έγκρισης έληξε",
+	WEBAUTHN_NOT_ENROLLED:
+		"Δεν υπάρχουν καταχωρισμένα κλειδιά πρόσβασης. Καταχωρίστε ένα κλειδί πρόσβασης πριν εγκρίνετε δυνατότητες που απαιτούν απόδειξη φυσικής παρουσίας.",
+	WEBAUTHN_REQUIRED:
+		"Αυτή η έγκριση απαιτεί απόδειξη φυσικής παρουσίας. Ολοκληρώστε την πρόκληση WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Η επαλήθευση WebAuthn απέτυχε",
 };

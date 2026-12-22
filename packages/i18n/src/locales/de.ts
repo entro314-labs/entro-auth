@@ -510,4 +510,89 @@ export const de: TranslationDictionary = {
 		"OpsisID war nicht erreichbar oder hat die Anfrage abgelehnt",
 	WEBHOOK_NOT_CONFIGURED: "Es ist kein OpsisID-Webhook-Geheimnis konfiguriert",
 	INVALID_WEBHOOK_SIGNATURE: "Die OpsisID-Webhook-Signatur ist ungültig",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Fehlerhafte Anfrage, fehlende Pflichtfelder oder ungültige Parametertypen",
+	INVALID_JWT:
+		"JWT ist ungültig oder abgelaufen, oder die Signaturprüfung ist fehlgeschlagen",
+	AGENT_REVOKED: "Agent wurde widerrufen",
+	GRANT_REVOKED: "Die Freigabe der Fähigkeit wurde widerrufen",
+	AGENT_EXPIRED: "Die Sitzung des Agenten ist abgelaufen",
+	ABSOLUTE_LIFETIME_EXCEEDED:
+		"Die maximale Lebensdauer des Agenten ist abgelaufen",
+	AGENT_PENDING: "Der Agent wartet noch auf Genehmigung",
+	AGENT_REJECTED: "Die Registrierung des Agenten wurde abgelehnt",
+	AGENT_CLAIMED: "Der Agent wurde übernommen und ist nicht mehr aktiv",
+	AGENT_NOT_EXPIRED: "Der Agent befindet sich nicht im Status „abgelaufen“",
+	HOST_REVOKED: "Host wurde widerrufen",
+	HOST_PENDING: "Der Host wartet noch auf Genehmigung",
+	UNAUTHORIZED: "Sie sind dazu nicht berechtigt",
+	INTERNAL_ERROR: "Der Server konnte die Anfrage nicht abschließen",
+	UNSUPPORTED_MODE:
+		"Der angeforderte Modus wird von diesem Server nicht unterstützt",
+	UNSUPPORTED_ALGORITHM:
+		"Der Schlüsselalgorithmus gehört nicht zu den vom Server unterstützten Algorithmen",
+	INVALID_CAPABILITIES:
+		"Mindestens ein angeforderter Fähigkeitsname existiert nicht oder ist gesperrt",
+	AGENT_EXISTS:
+		"Ein Agent mit diesem öffentlichen Schlüssel ist bereits registriert",
+	ALREADY_GRANTED: "Alle angeforderten Fähigkeiten sind bereits freigegeben",
+	CAPABILITY_NOT_GRANTED:
+		"Der Agent hat keine aktive Freigabe für diese Fähigkeit",
+	LIMIT_EXCEEDED:
+		"Die Anfrage überschreitet die Limits des Agenten für diese Fähigkeit",
+	CAPABILITY_BLOCKED:
+		"Mindestens eine angeforderte Fähigkeit ist durch die Serverrichtlinie gesperrt",
+	AGENT_NOT_FOUND: "Agent nicht gefunden",
+	HOST_NOT_FOUND: "Host nicht gefunden",
+	INVALID_PUBLIC_KEY: "Der öffentliche Schlüssel ist ungültig oder fehlerhaft",
+	JWT_REPLAY: "JWT wurde bereits verwendet",
+	REQUEST_BINDING_MISMATCH:
+		"Die Anfragebindung stimmt nicht mit dem JWT überein",
+	HOST_EXPIRED: "Der Host ist abgelaufen",
+	HOST_ALREADY_LINKED:
+		"Der Host ist bereits mit einem anderen Benutzer verknüpft",
+	HOST_KEY_PROOF_REQUIRED:
+		"Dieser Endpunkt benötigt einen Host-Schlüsselnachweis (ein mit dem Schlüssel signiertes host-key-proof+jwt), um einen Host-Schlüssel zu registrieren. Aktualisieren Sie @entro-auth/agent und @entro-auth/agent-cli, die ihn mitsenden.",
+	HOST_KEY_PROOF_INVALID:
+		"Der Host-Schlüsselnachweis ist ungültig, abgelaufen, wurde erneut verwendet oder ist nicht an diese Anfrage gebunden",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"Der Host befindet sich nicht im Status einer ausstehenden Einschreibung",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Die dynamische Host-Registrierung ist deaktiviert. Aktivieren Sie sie, indem Sie `allowDynamicHostRegistration: true` an `agentAuth({...})` übergeben, oder schreiben Sie Ihren Host vorab über `POST /host/create` + `POST /host/enroll` ein. Siehe https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Das Einschreibungstoken ist ungültig",
+	ENROLLMENT_TOKEN_EXPIRED: "Das Einschreibungstoken ist abgelaufen",
+	CAPABILITY_REQUEST_NOT_FOUND: "Fähigkeitsanfrage nicht gefunden",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Die Fähigkeitsanfrage wurde bereits bearbeitet",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Die Fähigkeitsanfrage gehört nicht zu diesem Benutzer",
+	FRESH_SESSION_REQUIRED:
+		"Für diesen Vorgang ist eine aktuelle Authentifizierungssitzung erforderlich. Bitte authentifizieren Sie sich erneut und versuchen Sie es noch einmal.",
+	CAPABILITY_DENIED: "Die Fähigkeitsanfrage wurde abgelehnt",
+	AGENT_LIMIT_REACHED:
+		"Die maximale Anzahl aktiver Agenten pro Benutzer ist erreicht",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Für autonome Agenten muss ein Eigentümer ermittelt werden",
+	CIBA_NOT_FOUND: "CIBA-Authentifizierungsanfrage nicht gefunden",
+	CIBA_EXPIRED: "Die CIBA-Authentifizierungsanfrage ist abgelaufen",
+	CIBA_ALREADY_RESOLVED:
+		"Die CIBA-Authentifizierungsanfrage wurde bereits bearbeitet",
+	CIBA_SLOW_DOWN: "Zu häufige Abfragen, bitte langsamer",
+	UNKNOWN_CAPABILITIES: "Mindestens ein Fähigkeitsname wird nicht erkannt",
+	CAPABILITY_NOT_FOUND: "Die Fähigkeit existiert nicht",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Dieser Server erfordert eine Authentifizierung, um Fähigkeiten aufzulisten. Verbinden Sie zuerst einen Agenten und versuchen Sie es dann erneut mit dem JWT des Agenten.",
+	CONSTRAINT_VIOLATED:
+		"Mindestens eine Einschränkung der Fähigkeit wurde verletzt",
+	EXECUTE_NOT_CONFIGURED:
+		"Auf dem Server ist kein Handler zum Ausführen von Fähigkeiten konfiguriert",
+	UNKNOWN_CONSTRAINT_OPERATOR:
+		"Die Einschränkung enthält einen unbekannten Operator",
+	APPROVAL_EXPIRED: "Die Genehmigungsanfrage ist abgelaufen",
+	WEBAUTHN_NOT_ENROLLED:
+		"Keine Passkeys registriert. Registrieren Sie einen Passkey, bevor Sie Fähigkeiten genehmigen, die einen Nachweis der physischen Anwesenheit erfordern.",
+	WEBAUTHN_REQUIRED:
+		"Diese Genehmigung erfordert einen Nachweis der physischen Anwesenheit. Schließen Sie die WebAuthn-Challenge ab.",
+	WEBAUTHN_VERIFICATION_FAILED: "Die WebAuthn-Verifizierung ist fehlgeschlagen",
 };

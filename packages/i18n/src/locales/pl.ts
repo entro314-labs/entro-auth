@@ -506,4 +506,82 @@ export const pl: TranslationDictionary = {
 		"Nie udało się połączyć z OpsisID lub odrzucił on żądanie",
 	WEBHOOK_NOT_CONFIGURED: "Nie skonfigurowano sekretu webhooka OpsisID",
 	INVALID_WEBHOOK_SIGNATURE: "Podpis webhooka OpsisID jest nieprawidłowy",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Nieprawidłowo sformułowane żądanie, brak wymaganych pól lub nieprawidłowe typy parametrów",
+	INVALID_JWT:
+		"JWT jest nieprawidłowy, wygasł lub weryfikacja podpisu nie powiodła się",
+	AGENT_REVOKED: "Agent został unieważniony",
+	GRANT_REVOKED: "Przyznane uprawnienie zostało cofnięte",
+	AGENT_EXPIRED: "Sesja agenta wygasła",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Upłynął maksymalny czas życia agenta",
+	AGENT_PENDING: "Agent nadal oczekuje na zatwierdzenie",
+	AGENT_REJECTED: "Odrzucono rejestrację agenta",
+	AGENT_CLAIMED: "Agent został przejęty i nie jest już aktywny",
+	AGENT_NOT_EXPIRED: "Agent nie jest w stanie wygaśnięcia",
+	HOST_REVOKED: "Host został unieważniony",
+	HOST_PENDING: "Host nadal oczekuje na zatwierdzenie",
+	UNAUTHORIZED: "Nie masz uprawnień do wykonania tej czynności",
+	INTERNAL_ERROR: "Serwer nie mógł zrealizować żądania",
+	UNSUPPORTED_MODE: "Ten serwer nie obsługuje żądanego trybu",
+	UNSUPPORTED_ALGORITHM:
+		"Algorytm klucza nie należy do zestawu obsługiwanego przez serwer",
+	INVALID_CAPABILITIES:
+		"Co najmniej jedna z żądanych nazw uprawnień nie istnieje lub jest zablokowana",
+	AGENT_EXISTS: "Agent z tym kluczem publicznym jest już zarejestrowany",
+	ALREADY_GRANTED: "Wszystkie żądane uprawnienia zostały już przyznane",
+	CAPABILITY_NOT_GRANTED: "Agent nie ma aktywnego przyznania tego uprawnienia",
+	LIMIT_EXCEEDED: "Żądanie przekracza limity agenta dla tego uprawnienia",
+	CAPABILITY_BLOCKED:
+		"Co najmniej jedno z żądanych uprawnień jest zablokowane przez zasady serwera",
+	AGENT_NOT_FOUND: "Agent nie znaleziony",
+	HOST_NOT_FOUND: "Host nie znaleziony",
+	INVALID_PUBLIC_KEY:
+		"Klucz publiczny jest nieprawidłowy lub błędnie sformułowany",
+	JWT_REPLAY: "JWT został już użyty",
+	REQUEST_BINDING_MISMATCH: "Powiązanie żądania nie zgadza się z JWT",
+	HOST_EXPIRED: "Host wygasł",
+	HOST_ALREADY_LINKED: "Host jest już połączony z innym użytkownikiem",
+	HOST_KEY_PROOF_REQUIRED:
+		"Ten punkt końcowy wymaga dowodu klucza hosta (host-key-proof+jwt podpisanego tym kluczem), aby zarejestrować klucz hosta. Zaktualizuj @entro-auth/agent i @entro-auth/agent-cli, które go wysyłają.",
+	HOST_KEY_PROOF_INVALID:
+		"Dowód klucza hosta jest nieprawidłowy, wygasł, został użyty ponownie lub nie jest powiązany z tym żądaniem",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"Host nie jest w stanie oczekiwania na rejestrację",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Dynamiczna rejestracja hostów jest wyłączona. Włącz ją, przekazując `allowDynamicHostRegistration: true` do `agentAuth({...})`, lub zarejestruj hosta z wyprzedzeniem przez `POST /host/create` + `POST /host/enroll`. Zobacz https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Token rejestracyjny jest nieprawidłowy",
+	ENROLLMENT_TOKEN_EXPIRED: "Token rejestracyjny wygasł",
+	CAPABILITY_REQUEST_NOT_FOUND: "Żądanie uprawnienia nie znalezione",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Żądanie uprawnienia zostało już rozpatrzone",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Żądanie uprawnienia nie należy do tego użytkownika",
+	FRESH_SESSION_REQUIRED:
+		"Ta operacja wymaga świeżej sesji uwierzytelnienia. Uwierzytelnij się ponownie i spróbuj jeszcze raz.",
+	CAPABILITY_DENIED: "Żądanie uprawnienia zostało odrzucone",
+	AGENT_LIMIT_REACHED:
+		"Osiągnięto maksymalną liczbę aktywnych agentów na użytkownika",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Autonomiczni agenci wymagają ustalenia właściciela",
+	CIBA_NOT_FOUND: "Żądanie uwierzytelnienia CIBA nie znalezione",
+	CIBA_EXPIRED: "Żądanie uwierzytelnienia CIBA wygasło",
+	CIBA_ALREADY_RESOLVED:
+		"Żądanie uwierzytelnienia CIBA zostało już rozpatrzone",
+	CIBA_SLOW_DOWN: "Zbyt częste odpytywanie, zwolnij",
+	UNKNOWN_CAPABILITIES:
+		"Co najmniej jedna nazwa uprawnienia nie jest rozpoznawana",
+	CAPABILITY_NOT_FOUND: "Uprawnienie nie istnieje",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Ten serwer wymaga uwierzytelnienia, aby wyświetlić listę uprawnień. Najpierw połącz agenta, a następnie spróbuj ponownie z JWT agenta.",
+	CONSTRAINT_VIOLATED: "Naruszono co najmniej jedno ograniczenie uprawnienia",
+	EXECUTE_NOT_CONFIGURED:
+		"Serwer nie ma skonfigurowanej obsługi wykonywania uprawnień",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Ograniczenie zawiera nierozpoznany operator",
+	APPROVAL_EXPIRED: "Żądanie zatwierdzenia wygasło",
+	WEBAUTHN_NOT_ENROLLED:
+		"Brak zarejestrowanych kluczy dostępu. Zarejestruj klucz dostępu, zanim zatwierdzisz uprawnienia wymagające potwierdzenia fizycznej obecności.",
+	WEBAUTHN_REQUIRED:
+		"To zatwierdzenie wymaga potwierdzenia fizycznej obecności. Ukończ wyzwanie WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Weryfikacja WebAuthn nie powiodła się",
 };

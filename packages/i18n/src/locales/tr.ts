@@ -475,4 +475,75 @@ export const tr: TranslationDictionary = {
 	WEBHOOK_NOT_CONFIGURED:
 		"Yapılandırılmış bir OpsisID webhook gizli anahtarı yok",
 	INVALID_WEBHOOK_SIGNATURE: "OpsisID webhook imzası geçersiz",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Hatalı biçimlendirilmiş istek, eksik zorunlu alanlar veya geçersiz parametre türleri",
+	INVALID_JWT: "JWT geçersiz, süresi dolmuş veya imza doğrulaması başarısız",
+	AGENT_REVOKED: "Ajan iptal edildi",
+	GRANT_REVOKED: "Yetenek izni iptal edildi",
+	AGENT_EXPIRED: "Ajan oturumunun süresi doldu",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Ajanın mutlak yaşam süresi doldu",
+	AGENT_PENDING: "Ajan hâlâ onay bekliyor",
+	AGENT_REJECTED: "Ajan kaydı reddedildi",
+	AGENT_CLAIMED: "Ajan sahiplenildi ve artık etkin değil",
+	AGENT_NOT_EXPIRED: "Ajan süresi dolmuş durumda değil",
+	HOST_REVOKED: "Ana makine iptal edildi",
+	HOST_PENDING: "Ana makine hâlâ onay bekliyor",
+	UNAUTHORIZED: "Bunu yapma yetkiniz yok",
+	INTERNAL_ERROR: "Sunucu isteği tamamlayamadı",
+	UNSUPPORTED_MODE: "İstenen mod bu sunucu tarafından desteklenmiyor",
+	UNSUPPORTED_ALGORITHM:
+		"Anahtar algoritması sunucunun desteklediği algoritmalar arasında değil",
+	INVALID_CAPABILITIES:
+		"İstenen yetenek adlarından biri veya birkaçı mevcut değil ya da engellenmiş",
+	AGENT_EXISTS: "Bu açık anahtara sahip bir ajan zaten kayıtlı",
+	ALREADY_GRANTED: "İstenen tüm yetenekler zaten verilmiş",
+	CAPABILITY_NOT_GRANTED: "Ajanın bu yetenek için etkin bir izni yok",
+	LIMIT_EXCEEDED: "İstek, ajanın bu yetenek için sınırlarını aşıyor",
+	CAPABILITY_BLOCKED:
+		"İstenen yeteneklerden biri veya birkaçı sunucu politikası tarafından engellenmiş",
+	AGENT_NOT_FOUND: "Ajan bulunamadı",
+	HOST_NOT_FOUND: "Ana makine bulunamadı",
+	INVALID_PUBLIC_KEY: "Açık anahtar geçersiz veya hatalı biçimlendirilmiş",
+	JWT_REPLAY: "JWT daha önce kullanılmış",
+	REQUEST_BINDING_MISMATCH: "İstek bağlaması JWT ile eşleşmiyor",
+	HOST_EXPIRED: "Ana makinenin süresi doldu",
+	HOST_ALREADY_LINKED: "Ana makine zaten farklı bir kullanıcıya bağlı",
+	HOST_KEY_PROOF_REQUIRED:
+		"Bu uç noktanın bir ana makine anahtarı kaydetmesi için ana makine anahtarı kanıtı (anahtarla imzalanmış bir host-key-proof+jwt) gerekir. Bunu gönderen @entro-auth/agent ve @entro-auth/agent-cli paketlerini yükseltin.",
+	HOST_KEY_PROOF_INVALID:
+		"Ana makine anahtarı kanıtı geçersiz, süresi dolmuş, yeniden kullanılmış veya bu isteğe bağlı değil",
+	HOST_NOT_PENDING_ENROLLMENT: "Ana makine bekleyen kayıt durumunda değil",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Dinamik ana makine kaydı devre dışı. `agentAuth({...})` için `allowDynamicHostRegistration: true` geçirerek etkinleştirin veya ana makinenizi `POST /host/create` + `POST /host/enroll` ile önceden kaydedin. Bkz. https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Kayıt token'ı geçersiz",
+	ENROLLMENT_TOKEN_EXPIRED: "Kayıt token'ının süresi doldu",
+	CAPABILITY_REQUEST_NOT_FOUND: "Yetenek isteği bulunamadı",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "Yetenek isteği zaten sonuçlandırılmış",
+	CAPABILITY_REQUEST_OWNER_MISMATCH: "Yetenek isteği bu kullanıcıya ait değil",
+	FRESH_SESSION_REQUIRED:
+		"Bu işlem için yeni bir kimlik doğrulama oturumu gerekiyor. Lütfen yeniden kimlik doğrulayıp tekrar deneyin.",
+	CAPABILITY_DENIED: "Yetenek isteği reddedildi",
+	AGENT_LIMIT_REACHED: "Kullanıcı başına en fazla etkin ajan sayısına ulaşıldı",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Otonom ajanlar için bir sahibin belirlenmesi gerekir",
+	CIBA_NOT_FOUND: "CIBA kimlik doğrulama isteği bulunamadı",
+	CIBA_EXPIRED: "CIBA kimlik doğrulama isteğinin süresi doldu",
+	CIBA_ALREADY_RESOLVED: "CIBA kimlik doğrulama isteği zaten sonuçlandırılmış",
+	CIBA_SLOW_DOWN: "Çok sık sorgulanıyor, yavaşlayın",
+	UNKNOWN_CAPABILITIES: "Yetenek adlarından biri veya birkaçı tanınmıyor",
+	CAPABILITY_NOT_FOUND: "Yetenek mevcut değil",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Bu sunucu, yetenekleri listelemek için kimlik doğrulaması gerektiriyor. Önce bir ajan bağlayın, ardından ajan JWT'siyle tekrar deneyin.",
+	CONSTRAINT_VIOLATED:
+		"Yetenek kısıtlamalarından biri veya birkaçı ihlal edildi",
+	EXECUTE_NOT_CONFIGURED:
+		"Sunucuda bir yetenek yürütme işleyicisi yapılandırılmamış",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Kısıtlama tanınmayan bir operatör içeriyor",
+	APPROVAL_EXPIRED: "Onay isteğinin süresi doldu",
+	WEBAUTHN_NOT_ENROLLED:
+		"Kayıtlı geçiş anahtarı yok. Fiziksel varlık kanıtı gerektiren yetenekleri onaylamadan önce bir geçiş anahtarı kaydedin.",
+	WEBAUTHN_REQUIRED:
+		"Bu onay fiziksel varlık kanıtı gerektiriyor. WebAuthn sınamasını tamamlayın.",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn doğrulaması başarısız oldu",
 };

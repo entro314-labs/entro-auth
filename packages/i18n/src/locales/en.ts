@@ -475,4 +475,77 @@ export const en: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "OpsisID could not be reached or refused the request",
 	WEBHOOK_NOT_CONFIGURED: "No OpsisID webhook secret is configured",
 	INVALID_WEBHOOK_SIGNATURE: "The OpsisID webhook signature is invalid",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Malformed request, missing required fields, or invalid parameter types",
+	INVALID_JWT: "JWT is invalid, expired, or signature failed",
+	AGENT_REVOKED: "Agent has been revoked",
+	GRANT_REVOKED: "Capability grant has been revoked",
+	AGENT_EXPIRED: "Agent session has expired",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Agent's absolute lifetime has elapsed",
+	AGENT_PENDING: "Agent is still pending approval",
+	AGENT_REJECTED: "Agent registration was denied",
+	AGENT_CLAIMED: "Agent has been claimed and is no longer active",
+	AGENT_NOT_EXPIRED: "Agent is not in an expired state",
+	HOST_REVOKED: "Host has been revoked",
+	HOST_PENDING: "Host is still pending approval",
+	UNAUTHORIZED: "You are not authorized to do this",
+	INTERNAL_ERROR: "The server could not complete the request",
+	UNSUPPORTED_MODE: "Requested mode is not supported by this server",
+	UNSUPPORTED_ALGORITHM: "Key algorithm is not in the server's supported set",
+	INVALID_CAPABILITIES:
+		"One or more requested capability names don't exist or are blocked",
+	AGENT_EXISTS: "An agent with this public key is already registered",
+	ALREADY_GRANTED: "All requested capabilities are already granted",
+	CAPABILITY_NOT_GRANTED:
+		"Agent does not have an active grant for this capability",
+	LIMIT_EXCEEDED: "Request exceeds the agent's limits for this capability",
+	CAPABILITY_BLOCKED:
+		"One or more requested capabilities are blocked by server policy",
+	AGENT_NOT_FOUND: "Agent not found",
+	HOST_NOT_FOUND: "Host not found",
+	INVALID_PUBLIC_KEY: "Public key is invalid or malformed",
+	JWT_REPLAY: "JWT has already been used",
+	REQUEST_BINDING_MISMATCH: "Request binding does not match the JWT",
+	HOST_EXPIRED: "Host has expired",
+	HOST_ALREADY_LINKED: "Host is already linked to a different user",
+	HOST_KEY_PROOF_REQUIRED:
+		"This endpoint needs a host key proof (a host-key-proof+jwt signed by the key) to register a host key. Upgrade @entro-auth/agent and @entro-auth/agent-cli, which send it.",
+	HOST_KEY_PROOF_INVALID:
+		"The host key proof is invalid, expired, replayed or not bound to this request",
+	HOST_NOT_PENDING_ENROLLMENT: "Host is not in a pending enrollment state",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Dynamic host registration is disabled. Enable it by passing `allowDynamicHostRegistration: true` to `agentAuth({...})`, or pre-enroll your host via `POST /host/create` + `POST /host/enroll`. See https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Enrollment token is invalid",
+	ENROLLMENT_TOKEN_EXPIRED: "Enrollment token has expired",
+	CAPABILITY_REQUEST_NOT_FOUND: "Capability request not found",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Capability request has already been resolved",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Capability request does not belong to this user",
+	FRESH_SESSION_REQUIRED:
+		"A fresh authentication session is required for this operation. Please re-authenticate and try again.",
+	CAPABILITY_DENIED: "Capability request was denied",
+	AGENT_LIMIT_REACHED: "Maximum number of active agents per user reached",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Autonomous agents require an owner to be resolved",
+	CIBA_NOT_FOUND: "CIBA authentication request not found",
+	CIBA_EXPIRED: "CIBA authentication request has expired",
+	CIBA_ALREADY_RESOLVED:
+		"CIBA authentication request has already been resolved",
+	CIBA_SLOW_DOWN: "Polling too frequently, slow down",
+	UNKNOWN_CAPABILITIES: "One or more capability names are not recognized",
+	CAPABILITY_NOT_FOUND: "Capability does not exist",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"This server requires authentication to list capabilities. Connect an agent first, then retry with the agent JWT.",
+	CONSTRAINT_VIOLATED: "One or more capability constraints were violated",
+	EXECUTE_NOT_CONFIGURED:
+		"Server has not configured a capability execution handler",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Constraint contains an unrecognized operator",
+	APPROVAL_EXPIRED: "The approval request has expired",
+	WEBAUTHN_NOT_ENROLLED:
+		"No passkeys registered. Register a passkey before approving capabilities that require proof of physical presence.",
+	WEBAUTHN_REQUIRED:
+		"This approval requires proof of physical presence. Complete the WebAuthn challenge.",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn verification failed",
 };

@@ -1,3 +1,4 @@
+import * as agentAuthEntry from "@entro-auth/agent-auth";
 import * as apiKeyEntry from "@entro-auth/api-key";
 import * as cibaEntry from "@entro-auth/ciba";
 import { BASE_ERROR_CODES } from "@entro-auth/core/error";
@@ -556,13 +557,12 @@ describe("i18n plugin", async () => {
 
 	describe("plugin errors in the built-in locales", () => {
 		// Every `*_ERROR_CODES` the plugins export, found by name, so that a
-		// plugin's new codes are checked without being listed here. The agent
-		// auth plugin's are not: it answers with the protocol's lowercase
-		// `error` field and no `code`, which the plugin never looks up.
+		// plugin's new codes are checked without being listed here.
 		const exported = new Map<string, object>();
 		for (const entry of [
 			pluginsEntry,
 			clientPluginsEntry,
+			agentAuthEntry,
 			apiKeyEntry,
 			cibaEntry,
 			dbscEntry,
@@ -582,6 +582,7 @@ describe("i18n plugin", async () => {
 
 		it("has an English message for every code a plugin exports", () => {
 			for (const name of [
+				"AGENT_AUTH_ERROR_CODES",
 				"SIWE_ERROR_CODES",
 				"HAVE_I_BEEN_PWNED_ERROR_CODES",
 				"CAPTCHA_ERROR_CODES",
@@ -602,7 +603,7 @@ describe("i18n plugin", async () => {
 		});
 
 		it("has a message for every code of the library and its plugins in every locale", () => {
-			expect(codes.length).toBeGreaterThan(330);
+			expect(codes.length).toBeGreaterThan(385);
 			expect(codes).toContain("DOMAIN_VERIFIED");
 			for (const [locale, dict] of Object.entries(locales)) {
 				for (const code of codes) {
@@ -633,6 +634,33 @@ describe("i18n plugin", async () => {
 			expect(body.code).toBe("ORGANIZATION_NOT_FOUND");
 			expect(body.message).toBe(locales.el.ORGANIZATION_NOT_FOUND);
 			expect(body.message).not.toBe(locales.en.ORGANIZATION_NOT_FOUND);
+		});
+
+		it("answers an agent auth error in the language asked for, beside its protocol's error field", async () => {
+			const { auth: instance } = await getTestInstance({
+				plugins: [
+					agentAuthEntry.agentAuth({}),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			const response = await instance.handler(
+				new Request("http://localhost:3000/api/auth/agent/device/code", {
+					method: "POST",
+					headers: {
+						"Accept-Language": "el",
+						"Content-Type": "application/json",
+						Origin: "http://localhost:3000",
+					},
+					body: JSON.stringify({ agent_id: "unknown" }),
+				}),
+			);
+			expect(await response.json()).toEqual({
+				error: "unauthorized",
+				code: "UNAUTHORIZED_SESSION",
+				message: locales.el.UNAUTHORIZED_SESSION,
+				originalMessage:
+					agentAuthEntry.AGENT_AUTH_ERROR_CODES.UNAUTHORIZED_SESSION.message,
+			});
 		});
 
 		it("answers a wrong emailed code in the language asked for", async () => {

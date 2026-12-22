@@ -458,6 +458,20 @@ Użyj `onEvent`, aby przechwytywać ważne zdarzenia cyklu życia, takie jak:
 
 Ten hook dobrze nadaje się do zapisywania logów audytu albo zasilania potoków analityki.
 
+## Błędy \[#errors]
+
+Błąd, którym odpowiada wtyczka, ma pola `error` i `message` z protokołu oraz pole `code`:
+
+```json
+{
+  "error": "agent_revoked",
+  "code": "AGENT_REVOKED",
+  "message": "Agent has been revoked"
+}
+```
+
+Agenci czytają `error`. `code` to klucz w `AGENT_AUTH_ERROR_CODES`, według którego [wtyczka i18n](/docs/plugins/i18n) tłumaczy komunikat. Błąd z komunikatem dokładniejszym niż zadeklarowany, na przykład wskazującym, którego klucza brakuje pod adresem JWKS, nie ma pola `code` i pozostaje po angielsku.
+
 ## Konfiguracja \[#configuration]
 
 Wtyczka Agent Auth ma wiele opcji. Zwykle zaczyna się od tych:

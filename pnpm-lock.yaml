@@ -1331,6 +1331,9 @@ importers:
 
   packages/i18n:
     devDependencies:
+      '@entro-auth/agent-auth':
+        specifier: workspace:*
+        version: link:../agent-auth
       '@entro-auth/api-key':
         specifier: workspace:*
         version: link:../api-key

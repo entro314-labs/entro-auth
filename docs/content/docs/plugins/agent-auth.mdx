@@ -741,6 +741,20 @@ Use `onEvent` to capture important lifecycle events such as:
 
 This hook is a good place to write audit logs or feed analytics pipelines.
 
+## Errors
+
+An error the plugin answers with has the protocol's `error` and `message`, and a `code`:
+
+```json
+{
+  "error": "agent_revoked",
+  "code": "AGENT_REVOKED",
+  "message": "Agent has been revoked"
+}
+```
+
+Agents read `error`. `code` is the key in `AGENT_AUTH_ERROR_CODES`, which the [i18n plugin](/docs/plugins/i18n) translates the message by. An error whose message is more specific than the declared one, such as which key the JWKS URL lacks, has no `code` and stays in English.
+
 ## Configuration
 
 The Agent Auth plugin supports many options. These are the ones you will usually start with:

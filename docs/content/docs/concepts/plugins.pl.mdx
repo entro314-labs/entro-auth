@@ -68,7 +68,7 @@ import { ORGANIZATION_ERROR_CODES } from "entro-auth/plugins/organization";
 import { SSO_ERROR_CODES } from "@entro-auth/sso";
 ```
 
-Wtyczka kliencka zawiera też swoje kody jako `$ERROR_CODES`, a typ `authClient.$ERROR_CODES` wymienia kody wszystkich dodanych przez ciebie wtyczek klienckich razem z kodami rdzenia. Wtyczka, która nie ma wtyczki klienckiej (generic OAuth, Have I Been Pwned), i tak eksportuje swoje kody z `entro-auth/client/plugins`. Pakiety językowe [wtyczki i18n](/docs/plugins/i18n) tłumaczą te kody. Wyjątkiem są `AGENT_AUTH_ERROR_CODES` wtyczki agent auth: jej błędy zawierają pisane małymi literami pole `error` z protokołu zamiast `code` i nie są tłumaczone.
+Wtyczka kliencka zawiera też swoje kody jako `$ERROR_CODES`, a typ `authClient.$ERROR_CODES` wymienia kody wszystkich dodanych przez ciebie wtyczek klienckich razem z kodami rdzenia. Wtyczka, która nie ma wtyczki klienckiej (generic OAuth, Have I Been Pwned), i tak eksportuje swoje kody z `entro-auth/client/plugins`. Pakiety językowe [wtyczki i18n](/docs/plugins/i18n) tłumaczą te kody. Błędy wtyczki agent auth mają dwie nazwy: pisane małymi literami `error` z protokołu, czyli `code` wewnątrz każdego wpisu `AGENT_AUTH_ERROR_CODES`, oraz `code`, czyli klucz tego wpisu ([Błędy](/docs/plugins/agent-auth#errors)).
 
 Kody wtyczki multi-session były eksportowane jako `ERROR_CODES`. Ta nazwa nadal działa, ale jest przestarzała: importuj `MULTI_SESSION_ERROR_CODES`.
 

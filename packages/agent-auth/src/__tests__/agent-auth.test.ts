@@ -97,7 +97,8 @@ describe("RFC 6749 §5.2 Error Envelope", () => {
 		// §5.13: error envelope uses { error, message }
 		expect(body).toHaveProperty("error");
 		expect(body).toHaveProperty("message");
-		expect(body).not.toHaveProperty("code");
+		// An additional member: the name of the declared error, for translations.
+		expect(body.code).toBe("UNAUTHORIZED_SESSION");
 		expect(typeof body.error).toBe("string");
 		expect(typeof body.message).toBe("string");
 	});

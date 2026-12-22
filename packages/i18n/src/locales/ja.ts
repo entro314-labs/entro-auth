@@ -483,4 +483,78 @@ export const ja: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "OpsisID に接続できないか、リクエストが拒否されました",
 	WEBHOOK_NOT_CONFIGURED: "OpsisID の Webhook シークレットが設定されていません",
 	INVALID_WEBHOOK_SIGNATURE: "OpsisID の Webhook 署名が無効です",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"リクエストの形式が正しくないか、必須フィールドが不足しているか、パラメータの型が無効です",
+	INVALID_JWT: "JWT が無効か、有効期限切れか、署名の検証に失敗しました",
+	AGENT_REVOKED: "エージェントは失効されています",
+	GRANT_REVOKED: "ケイパビリティの権限付与は取り消されています",
+	AGENT_EXPIRED: "エージェントのセッションの有効期限が切れています",
+	ABSOLUTE_LIFETIME_EXCEEDED: "エージェントの最大有効期間が経過しました",
+	AGENT_PENDING: "エージェントはまだ承認待ちです",
+	AGENT_REJECTED: "エージェントの登録は拒否されました",
+	AGENT_CLAIMED: "エージェントは引き継がれたため、現在は有効ではありません",
+	AGENT_NOT_EXPIRED: "エージェントは有効期限切れの状態ではありません",
+	HOST_REVOKED: "ホストは失効されています",
+	HOST_PENDING: "ホストはまだ承認待ちです",
+	UNAUTHORIZED: "この操作を行う権限がありません",
+	INTERNAL_ERROR: "サーバーはリクエストを完了できませんでした",
+	UNSUPPORTED_MODE: "指定されたモードはこのサーバーではサポートされていません",
+	UNSUPPORTED_ALGORITHM:
+		"鍵のアルゴリズムは、サーバーがサポートするアルゴリズムに含まれていません",
+	INVALID_CAPABILITIES:
+		"指定されたケイパビリティ名の中に、存在しないかブロックされているものがあります",
+	AGENT_EXISTS: "この公開鍵を持つエージェントはすでに登録されています",
+	ALREADY_GRANTED: "リクエストされたケイパビリティはすべて付与済みです",
+	CAPABILITY_NOT_GRANTED:
+		"エージェントには、このケイパビリティに対する有効な権限付与がありません",
+	LIMIT_EXCEEDED:
+		"リクエストが、このケイパビリティに対するエージェントの上限を超えています",
+	CAPABILITY_BLOCKED:
+		"リクエストされたケイパビリティの中に、サーバーのポリシーでブロックされているものがあります",
+	AGENT_NOT_FOUND: "エージェントが見つかりません",
+	HOST_NOT_FOUND: "ホストが見つかりません",
+	INVALID_PUBLIC_KEY: "公開鍵が無効か、形式が正しくありません",
+	JWT_REPLAY: "この JWT はすでに使用されています",
+	REQUEST_BINDING_MISMATCH: "リクエストのバインディングが JWT と一致しません",
+	HOST_EXPIRED: "ホストの有効期限が切れています",
+	HOST_ALREADY_LINKED: "ホストはすでに別のユーザーにリンクされています",
+	HOST_KEY_PROOF_REQUIRED:
+		"このエンドポイントでホスト鍵を登録するには、ホスト鍵の所有証明（その鍵で署名した host-key-proof+jwt）が必要です。この証明を送信する @entro-auth/agent と @entro-auth/agent-cli をアップグレードしてください。",
+	HOST_KEY_PROOF_INVALID:
+		"ホスト鍵の所有証明が無効か、有効期限切れか、再利用されているか、このリクエストに紐付けられていません",
+	HOST_NOT_PENDING_ENROLLMENT: "ホストは登録待ちの状態ではありません",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"ホストの動的登録は無効になっています。`agentAuth({...})` に `allowDynamicHostRegistration: true` を渡して有効にするか、`POST /host/create` と `POST /host/enroll` でホストを事前登録してください。https://entroauth.com/docs/plugins/agent-auth を参照してください",
+	ENROLLMENT_TOKEN_INVALID: "登録トークンが無効です",
+	ENROLLMENT_TOKEN_EXPIRED: "登録トークンの有効期限が切れています",
+	CAPABILITY_REQUEST_NOT_FOUND: "ケイパビリティのリクエストが見つかりません",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"ケイパビリティのリクエストはすでに処理されています",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"ケイパビリティのリクエストはこのユーザーのものではありません",
+	FRESH_SESSION_REQUIRED:
+		"この操作には、新しい認証セッションが必要です。再認証してから、もう一度お試しください。",
+	CAPABILITY_DENIED: "ケイパビリティのリクエストは拒否されました",
+	AGENT_LIMIT_REACHED: "ユーザーごとの有効なエージェント数の上限に達しました",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"自律型エージェントには、所有者を特定できる必要があります",
+	CIBA_NOT_FOUND: "CIBA 認証リクエストが見つかりません",
+	CIBA_EXPIRED: "CIBA 認証リクエストの有効期限が切れています",
+	CIBA_ALREADY_RESOLVED: "CIBA 認証リクエストはすでに処理されています",
+	CIBA_SLOW_DOWN: "ポーリングの頻度が高すぎます。間隔を空けてください",
+	UNKNOWN_CAPABILITIES: "認識できないケイパビリティ名があります",
+	CAPABILITY_NOT_FOUND: "ケイパビリティが存在しません",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"このサーバーでは、ケイパビリティを一覧表示するには認証が必要です。先にエージェントを接続してから、エージェントの JWT を使って再試行してください。",
+	CONSTRAINT_VIOLATED: "ケイパビリティの制約に違反しています",
+	EXECUTE_NOT_CONFIGURED:
+		"サーバーにケイパビリティの実行ハンドラーが設定されていません",
+	UNKNOWN_CONSTRAINT_OPERATOR: "制約に認識できない演算子が含まれています",
+	APPROVAL_EXPIRED: "承認リクエストの有効期限が切れています",
+	WEBAUTHN_NOT_ENROLLED:
+		"パスキーが登録されていません。本人がその場にいることの証明が必要なケイパビリティを承認する前に、パスキーを登録してください。",
+	WEBAUTHN_REQUIRED:
+		"この承認には、本人がその場にいることの証明が必要です。WebAuthn チャレンジを完了してください。",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn の検証に失敗しました",
 };

@@ -511,4 +511,83 @@ export const es: TranslationDictionary = {
 	WEBHOOK_NOT_CONFIGURED:
 		"No hay ningún secreto de webhook de OpsisID configurado",
 	INVALID_WEBHOOK_SIGNATURE: "La firma del webhook de OpsisID no es válida",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Solicitud mal formada, campos obligatorios ausentes o tipos de parámetros no válidos",
+	INVALID_JWT: "El JWT no es válido, ha caducado o la firma ha fallado",
+	AGENT_REVOKED: "El agente ha sido revocado",
+	GRANT_REVOKED: "El permiso de la capacidad ha sido revocado",
+	AGENT_EXPIRED: "La sesión del agente ha expirado",
+	ABSOLUTE_LIFETIME_EXCEEDED: "La vida útil absoluta del agente ha terminado",
+	AGENT_PENDING: "El agente todavía está pendiente de aprobación",
+	AGENT_REJECTED: "Se ha denegado el registro del agente",
+	AGENT_CLAIMED: "El agente ha sido reclamado y ya no está activo",
+	AGENT_NOT_EXPIRED: "El agente no está en estado expirado",
+	HOST_REVOKED: "El host ha sido revocado",
+	HOST_PENDING: "El host todavía está pendiente de aprobación",
+	UNAUTHORIZED: "No tienes autorización para hacer esto",
+	INTERNAL_ERROR: "El servidor no pudo completar la solicitud",
+	UNSUPPORTED_MODE: "Este servidor no admite el modo solicitado",
+	UNSUPPORTED_ALGORITHM:
+		"El algoritmo de la clave no está entre los que admite el servidor",
+	INVALID_CAPABILITIES:
+		"Uno o varios de los nombres de capacidad solicitados no existen o están bloqueados",
+	AGENT_EXISTS: "Ya hay un agente registrado con esta clave pública",
+	ALREADY_GRANTED: "Todas las capacidades solicitadas ya están concedidas",
+	CAPABILITY_NOT_GRANTED:
+		"El agente no tiene un permiso activo para esta capacidad",
+	LIMIT_EXCEEDED:
+		"La solicitud supera los límites del agente para esta capacidad",
+	CAPABILITY_BLOCKED:
+		"La política del servidor bloquea una o varias de las capacidades solicitadas",
+	AGENT_NOT_FOUND: "Agente no encontrado",
+	HOST_NOT_FOUND: "Host no encontrado",
+	INVALID_PUBLIC_KEY: "La clave pública no es válida o está mal formada",
+	JWT_REPLAY: "El JWT ya se ha utilizado",
+	REQUEST_BINDING_MISMATCH:
+		"La vinculación de la solicitud no coincide con el JWT",
+	HOST_EXPIRED: "El host ha expirado",
+	HOST_ALREADY_LINKED: "El host ya está vinculado a otro usuario",
+	HOST_KEY_PROOF_REQUIRED:
+		"Este endpoint necesita una prueba de clave de host (un host-key-proof+jwt firmado con la clave) para registrar una clave de host. Actualiza @entro-auth/agent y @entro-auth/agent-cli, que la envían.",
+	HOST_KEY_PROOF_INVALID:
+		"La prueba de clave de host no es válida, ha caducado, se ha reutilizado o no está vinculada a esta solicitud",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"El host no está en estado de inscripción pendiente",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"El registro dinámico de hosts está desactivado. Actívalo pasando `allowDynamicHostRegistration: true` a `agentAuth({...})`, o inscribe previamente tu host con `POST /host/create` + `POST /host/enroll`. Consulta https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "El token de inscripción no es válido",
+	ENROLLMENT_TOKEN_EXPIRED: "El token de inscripción ha expirado",
+	CAPABILITY_REQUEST_NOT_FOUND: "Solicitud de capacidad no encontrada",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"La solicitud de capacidad ya se ha resuelto",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"La solicitud de capacidad no pertenece a este usuario",
+	FRESH_SESSION_REQUIRED:
+		"Esta operación requiere una sesión de autenticación reciente. Vuelve a autenticarte e inténtalo de nuevo.",
+	CAPABILITY_DENIED: "Se ha denegado la solicitud de capacidad",
+	AGENT_LIMIT_REACHED:
+		"Se ha alcanzado el número máximo de agentes activos por usuario",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Los agentes autónomos requieren que se determine un propietario",
+	CIBA_NOT_FOUND: "Solicitud de autenticación CIBA no encontrada",
+	CIBA_EXPIRED: "La solicitud de autenticación CIBA ha expirado",
+	CIBA_ALREADY_RESOLVED: "La solicitud de autenticación CIBA ya se ha resuelto",
+	CIBA_SLOW_DOWN: "Consultas demasiado frecuentes, reduce la frecuencia",
+	UNKNOWN_CAPABILITIES: "No se reconocen uno o varios nombres de capacidad",
+	CAPABILITY_NOT_FOUND: "La capacidad no existe",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Este servidor requiere autenticación para listar las capacidades. Conecta primero un agente y vuelve a intentarlo con el JWT del agente.",
+	CONSTRAINT_VIOLATED:
+		"Se han incumplido una o varias restricciones de la capacidad",
+	EXECUTE_NOT_CONFIGURED:
+		"El servidor no tiene configurado un controlador de ejecución de capacidades",
+	UNKNOWN_CONSTRAINT_OPERATOR:
+		"La restricción contiene un operador no reconocido",
+	APPROVAL_EXPIRED: "La solicitud de aprobación ha expirado",
+	WEBAUTHN_NOT_ENROLLED:
+		"No hay llaves de acceso registradas. Registra una llave de acceso antes de aprobar capacidades que requieren una prueba de presencia física.",
+	WEBAUTHN_REQUIRED:
+		"Esta aprobación requiere una prueba de presencia física. Completa el desafío WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Error en la verificación WebAuthn",
 };

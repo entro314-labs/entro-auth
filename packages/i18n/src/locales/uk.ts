@@ -490,4 +490,77 @@ export const uk: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "OpsisID недоступний або відхилив запит",
 	WEBHOOK_NOT_CONFIGURED: "Секрет вебхука OpsisID не налаштовано",
 	INVALID_WEBHOOK_SIGNATURE: "Підпис вебхука OpsisID недійсний",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Неправильно сформований запит, відсутні обов'язкові поля або вказано недійсні типи параметрів",
+	INVALID_JWT: "JWT недійсний, прострочений або не пройшов перевірку підпису",
+	AGENT_REVOKED: "Агента відкликано",
+	GRANT_REVOKED: "Дозвіл на можливість відкликано",
+	AGENT_EXPIRED: "Сеанс агента закінчився",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Абсолютний термін життя агента минув",
+	AGENT_PENDING: "Агент ще очікує на схвалення",
+	AGENT_REJECTED: "У реєстрації агента відмовлено",
+	AGENT_CLAIMED: "Агента прийнято користувачем, і він більше не активний",
+	AGENT_NOT_EXPIRED: "Агент не перебуває в стані із закінченим терміном дії",
+	HOST_REVOKED: "Хост відкликано",
+	HOST_PENDING: "Хост ще очікує на схвалення",
+	UNAUTHORIZED: "Ви не маєте права виконувати цю дію",
+	INTERNAL_ERROR: "Серверу не вдалося виконати запит",
+	UNSUPPORTED_MODE: "Запитаний режим не підтримується цим сервером",
+	UNSUPPORTED_ALGORITHM:
+		"Алгоритм ключа не входить до переліку підтримуваних сервером",
+	INVALID_CAPABILITIES:
+		"Одна або кілька запитаних можливостей не існують або заблоковані",
+	AGENT_EXISTS: "Агента з цим відкритим ключем уже зареєстровано",
+	ALREADY_GRANTED: "Усі запитані можливості вже надано",
+	CAPABILITY_NOT_GRANTED: "Агент не має чинного дозволу на цю можливість",
+	LIMIT_EXCEEDED: "Запит перевищує обмеження агента для цієї можливості",
+	CAPABILITY_BLOCKED:
+		"Одна або кілька запитаних можливостей заблоковані політикою сервера",
+	AGENT_NOT_FOUND: "Агента не знайдено",
+	HOST_NOT_FOUND: "Хост не знайдено",
+	INVALID_PUBLIC_KEY: "Відкритий ключ недійсний або неправильно сформований",
+	JWT_REPLAY: "Цей JWT уже використано",
+	REQUEST_BINDING_MISMATCH: "Прив'язка запиту не відповідає JWT",
+	HOST_EXPIRED: "Термін дії хоста закінчився",
+	HOST_ALREADY_LINKED: "Хост уже прив'язаний до іншого користувача",
+	HOST_KEY_PROOF_REQUIRED:
+		"Щоб зареєструвати ключ хоста, цій кінцевій точці потрібне підтвердження ключа хоста (host-key-proof+jwt, підписаний цим ключем). Оновіть @entro-auth/agent і @entro-auth/agent-cli, які його надсилають.",
+	HOST_KEY_PROOF_INVALID:
+		"Підтвердження ключа хоста недійсне, прострочене, використане повторно або не прив'язане до цього запиту",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"Хост не перебуває в стані очікування підключення",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Динамічну реєстрацію хостів вимкнено. Увімкніть її, передавши `allowDynamicHostRegistration: true` в `agentAuth({...})`, або заздалегідь підключіть хост через `POST /host/create` + `POST /host/enroll`. Див. https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Токен підключення недійсний",
+	ENROLLMENT_TOKEN_EXPIRED: "Термін дії токена підключення закінчився",
+	CAPABILITY_REQUEST_NOT_FOUND: "Запит можливості не знайдено",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "Запит можливості вже опрацьовано",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Запит можливості не належить цьому користувачеві",
+	FRESH_SESSION_REQUIRED:
+		"Для цієї операції потрібен свіжий сеанс аутентифікації. Пройдіть повторну аутентифікацію та спробуйте ще раз.",
+	CAPABILITY_DENIED: "У запиті можливості відмовлено",
+	AGENT_LIMIT_REACHED:
+		"Досягнуто максимальної кількості активних агентів на користувача",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Для автономних агентів потрібно визначити власника",
+	CIBA_NOT_FOUND: "Запит аутентифікації CIBA не знайдено",
+	CIBA_EXPIRED: "Термін дії запиту аутентифікації CIBA закінчився",
+	CIBA_ALREADY_RESOLVED: "Запит аутентифікації CIBA вже опрацьовано",
+	CIBA_SLOW_DOWN: "Занадто часті опитування, зменште частоту",
+	UNKNOWN_CAPABILITIES: "Одну або кілька назв можливостей не розпізнано",
+	CAPABILITY_NOT_FOUND: "Можливість не існує",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Цьому серверу потрібна аутентифікація для отримання списку можливостей. Спочатку підключіть агента, а потім повторіть запит із JWT агента.",
+	CONSTRAINT_VIOLATED: "Порушено одне або кілька обмежень можливості",
+	EXECUTE_NOT_CONFIGURED:
+		"На сервері не налаштовано обробник виконання можливостей",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Обмеження містить нерозпізнаний оператор",
+	APPROVAL_EXPIRED: "Термін дії запиту на схвалення закінчився",
+	WEBAUTHN_NOT_ENROLLED:
+		"Немає зареєстрованих ключів доступу. Зареєструйте ключ доступу, перш ніж схвалювати можливості, що потребують підтвердження фізичної присутності.",
+	WEBAUTHN_REQUIRED:
+		"Для цього схвалення потрібне підтвердження фізичної присутності. Пройдіть перевірку WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Перевірка WebAuthn не вдалася",
 };

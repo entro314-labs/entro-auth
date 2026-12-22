@@ -68,7 +68,7 @@ import { ORGANIZATION_ERROR_CODES } from "entro-auth/plugins/organization";
 import { SSO_ERROR_CODES } from "@entro-auth/sso";
 ```
 
-A client plugin also carries its codes as `$ERROR_CODES`, and the type of `authClient.$ERROR_CODES` lists the codes of every client plugin you added, with the core's. A plugin with no client plugin (generic OAuth, Have I Been Pwned) still exports its codes from `entro-auth/client/plugins`. The [i18n plugin](/docs/plugins/i18n)'s packs translate these codes. The agent auth plugin's `AGENT_AUTH_ERROR_CODES` are the exception: its errors carry the protocol's lowercase `error` field rather than a `code`, and are not translated.
+A client plugin also carries its codes as `$ERROR_CODES`, and the type of `authClient.$ERROR_CODES` lists the codes of every client plugin you added, with the core's. A plugin with no client plugin (generic OAuth, Have I Been Pwned) still exports its codes from `entro-auth/client/plugins`. The [i18n plugin](/docs/plugins/i18n)'s packs translate these codes. The agent auth plugin's errors carry two names: the protocol's lowercase `error`, which is the `code` inside each entry of `AGENT_AUTH_ERROR_CODES`, and a `code`, which is the entry's key ([Errors](/docs/plugins/agent-auth#errors)).
 
 The multi-session plugin's codes were exported as `ERROR_CODES`. That name still works and is deprecated: import `MULTI_SESSION_ERROR_CODES`.
 

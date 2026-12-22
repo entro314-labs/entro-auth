@@ -449,4 +449,72 @@ export const ar: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "تعذّر الوصول إلى OpsisID أو رفض الطلب",
 	WEBHOOK_NOT_CONFIGURED: "لم يتم تكوين سرّ webhook لـ OpsisID",
 	INVALID_WEBHOOK_SIGNATURE: "توقيع webhook الخاص بـ OpsisID غير صالح",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"طلب غير سليم الصياغة أو تنقصه حقول مطلوبة أو أنواع معاملاته غير صالحة",
+	INVALID_JWT: "JWT غير صالح أو منتهي الصلاحية أو فشل التحقق من توقيعه",
+	AGENT_REVOKED: "تم إلغاء الوكيل",
+	GRANT_REVOKED: "تم إلغاء منح القدرة",
+	AGENT_EXPIRED: "انتهت جلسة الوكيل",
+	ABSOLUTE_LIFETIME_EXCEEDED: "انقضى العمر الأقصى المطلق للوكيل",
+	AGENT_PENDING: "لا يزال الوكيل في انتظار الموافقة",
+	AGENT_REJECTED: "تم رفض تسجيل الوكيل",
+	AGENT_CLAIMED: "تمت المطالبة بالوكيل ولم يعد نشطاً",
+	AGENT_NOT_EXPIRED: "الوكيل ليس في حالة انتهاء صلاحية",
+	HOST_REVOKED: "تم إلغاء المضيف",
+	HOST_PENDING: "لا يزال المضيف في انتظار الموافقة",
+	UNAUTHORIZED: "غير مصرح لك بتنفيذ هذا الإجراء",
+	INTERNAL_ERROR: "تعذّر على الخادم إكمال الطلب",
+	UNSUPPORTED_MODE: "الوضع المطلوب غير مدعوم من هذا الخادم",
+	UNSUPPORTED_ALGORITHM:
+		"خوارزمية المفتاح ليست ضمن المجموعة التي يدعمها الخادم",
+	INVALID_CAPABILITIES:
+		"اسم قدرة واحد أو أكثر من الأسماء المطلوبة غير موجود أو محظور",
+	AGENT_EXISTS: "يوجد وكيل مسجّل بالفعل بهذا المفتاح العام",
+	ALREADY_GRANTED: "جميع القدرات المطلوبة ممنوحة بالفعل",
+	CAPABILITY_NOT_GRANTED: "ليس لدى الوكيل منح نشط لهذه القدرة",
+	LIMIT_EXCEEDED: "يتجاوز الطلب حدود الوكيل لهذه القدرة",
+	CAPABILITY_BLOCKED:
+		"قدرة واحدة أو أكثر من القدرات المطلوبة محظورة بموجب سياسة الخادم",
+	AGENT_NOT_FOUND: "الوكيل غير موجود",
+	HOST_NOT_FOUND: "المضيف غير موجود",
+	INVALID_PUBLIC_KEY: "المفتاح العام غير صالح أو غير سليم الصياغة",
+	JWT_REPLAY: "تم استخدام JWT هذا من قبل",
+	REQUEST_BINDING_MISMATCH: "ربط الطلب لا يطابق JWT",
+	HOST_EXPIRED: "انتهت صلاحية المضيف",
+	HOST_ALREADY_LINKED: "المضيف مرتبط بالفعل بمستخدم آخر",
+	HOST_KEY_PROOF_REQUIRED:
+		"تتطلب نقطة النهاية هذه إثبات مفتاح المضيف (host-key-proof+jwt موقّع بالمفتاح) لتسجيل مفتاح المضيف. قم بترقية @entro-auth/agent و@entro-auth/agent-cli اللذين يرسلانه.",
+	HOST_KEY_PROOF_INVALID:
+		"إثبات مفتاح المضيف غير صالح أو منتهي الصلاحية أو أُعيد استخدامه أو غير مرتبط بهذا الطلب",
+	HOST_NOT_PENDING_ENROLLMENT: "المضيف ليس في حالة تسجيل معلّق",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"التسجيل الديناميكي للمضيفين معطّل. فعّله بتمرير `allowDynamicHostRegistration: true` إلى `agentAuth({...})`، أو سجّل مضيفك مسبقاً عبر `POST /host/create` + `POST /host/enroll`. راجع https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "رمز التسجيل المميز غير صالح",
+	ENROLLMENT_TOKEN_EXPIRED: "انتهت صلاحية رمز التسجيل المميز",
+	CAPABILITY_REQUEST_NOT_FOUND: "طلب القدرة غير موجود",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "تم البتّ في طلب القدرة بالفعل",
+	CAPABILITY_REQUEST_OWNER_MISMATCH: "طلب القدرة لا يخص هذا المستخدم",
+	FRESH_SESSION_REQUIRED:
+		"تتطلب هذه العملية جلسة مصادقة حديثة. يرجى إعادة المصادقة والمحاولة مرة أخرى.",
+	CAPABILITY_DENIED: "تم رفض طلب القدرة",
+	AGENT_LIMIT_REACHED: "تم بلوغ الحد الأقصى لعدد الوكلاء النشطين لكل مستخدم",
+	AUTONOMOUS_OWNER_REQUIRED: "يتطلب الوكلاء المستقلون تحديد مالك لهم",
+	CIBA_NOT_FOUND: "طلب مصادقة CIBA غير موجود",
+	CIBA_EXPIRED: "انتهت صلاحية طلب مصادقة CIBA",
+	CIBA_ALREADY_RESOLVED: "تم البتّ في طلب مصادقة CIBA بالفعل",
+	CIBA_SLOW_DOWN: "الاستعلام متكرر أكثر من اللازم، يرجى الإبطاء",
+	UNKNOWN_CAPABILITIES: "اسم قدرة واحد أو أكثر غير معروف",
+	CAPABILITY_NOT_FOUND: "القدرة غير موجودة",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"يتطلب هذا الخادم المصادقة لعرض قائمة القدرات. اربط وكيلاً أولاً، ثم أعد المحاولة باستخدام JWT الخاص بالوكيل.",
+	CONSTRAINT_VIOLATED: "تم انتهاك قيد واحد أو أكثر من قيود القدرة",
+	EXECUTE_NOT_CONFIGURED: "لم يقم الخادم بإعداد معالج لتنفيذ القدرات",
+	UNKNOWN_CONSTRAINT_OPERATOR: "يحتوي القيد على عامل تشغيل غير معروف",
+	APPROVAL_EXPIRED: "انتهت صلاحية طلب الموافقة",
+	WEBAUTHN_NOT_ENROLLED:
+		"لا توجد مفاتيح مرور مسجّلة. سجّل مفتاح مرور قبل الموافقة على القدرات التي تتطلب إثبات الحضور الفعلي.",
+	WEBAUTHN_REQUIRED:
+		"تتطلب هذه الموافقة إثبات الحضور الفعلي. أكمل تحدي WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "فشل التحقق عبر WebAuthn",
 };

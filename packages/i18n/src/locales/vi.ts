@@ -479,4 +479,74 @@ export const vi: TranslationDictionary = {
 		"Không thể kết nối tới OpsisID hoặc OpsisID đã từ chối yêu cầu",
 	WEBHOOK_NOT_CONFIGURED: "Chưa cấu hình khóa bí mật webhook của OpsisID",
 	INVALID_WEBHOOK_SIGNATURE: "Chữ ký webhook của OpsisID không hợp lệ",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Yêu cầu sai định dạng, thiếu trường bắt buộc hoặc có kiểu tham số không hợp lệ",
+	INVALID_JWT: "JWT không hợp lệ, đã hết hạn hoặc xác minh chữ ký thất bại",
+	AGENT_REVOKED: "Tác nhân đã bị thu hồi",
+	GRANT_REVOKED: "Quyền được cấp cho khả năng đã bị thu hồi",
+	AGENT_EXPIRED: "Phiên của tác nhân đã hết hạn",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Tác nhân đã vượt quá thời gian tồn tại tối đa",
+	AGENT_PENDING: "Tác nhân vẫn đang chờ phê duyệt",
+	AGENT_REJECTED: "Yêu cầu đăng ký tác nhân đã bị từ chối",
+	AGENT_CLAIMED: "Tác nhân đã được nhận quyền sở hữu và không còn hoạt động",
+	AGENT_NOT_EXPIRED: "Tác nhân không ở trạng thái hết hạn",
+	HOST_REVOKED: "Host đã bị thu hồi",
+	HOST_PENDING: "Host vẫn đang chờ phê duyệt",
+	UNAUTHORIZED: "Bạn không có quyền thực hiện thao tác này",
+	INTERNAL_ERROR: "Máy chủ không thể hoàn tất yêu cầu",
+	UNSUPPORTED_MODE: "Máy chủ này không hỗ trợ chế độ được yêu cầu",
+	UNSUPPORTED_ALGORITHM:
+		"Thuật toán khóa không nằm trong danh sách được máy chủ hỗ trợ",
+	INVALID_CAPABILITIES:
+		"Một hoặc nhiều tên khả năng được yêu cầu không tồn tại hoặc đã bị chặn",
+	AGENT_EXISTS: "Đã có tác nhân được đăng ký với khóa công khai này",
+	ALREADY_GRANTED: "Tất cả khả năng được yêu cầu đã được cấp",
+	CAPABILITY_NOT_GRANTED:
+		"Tác nhân không có quyền đang hiệu lực cho khả năng này",
+	LIMIT_EXCEEDED: "Yêu cầu vượt quá giới hạn của tác nhân đối với khả năng này",
+	CAPABILITY_BLOCKED:
+		"Một hoặc nhiều khả năng được yêu cầu bị chính sách máy chủ chặn",
+	AGENT_NOT_FOUND: "Không tìm thấy tác nhân",
+	HOST_NOT_FOUND: "Không tìm thấy host",
+	INVALID_PUBLIC_KEY: "Khóa công khai không hợp lệ hoặc sai định dạng",
+	JWT_REPLAY: "JWT đã được sử dụng",
+	REQUEST_BINDING_MISMATCH: "Ràng buộc yêu cầu không khớp với JWT",
+	HOST_EXPIRED: "Host đã hết hạn",
+	HOST_ALREADY_LINKED: "Host đã được liên kết với một người dùng khác",
+	HOST_KEY_PROOF_REQUIRED:
+		"Điểm cuối này cần bằng chứng khóa host (một host-key-proof+jwt được ký bằng khóa đó) để đăng ký khóa host. Hãy nâng cấp @entro-auth/agent và @entro-auth/agent-cli, là các gói gửi bằng chứng này.",
+	HOST_KEY_PROOF_INVALID:
+		"Bằng chứng khóa host không hợp lệ, đã hết hạn, bị phát lại hoặc không gắn với yêu cầu này",
+	HOST_NOT_PENDING_ENROLLMENT: "Host không ở trạng thái chờ ghi danh",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Đăng ký host động đã bị tắt. Hãy bật bằng cách truyền `allowDynamicHostRegistration: true` vào `agentAuth({...})`, hoặc ghi danh trước host của bạn qua `POST /host/create` + `POST /host/enroll`. Xem https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Token ghi danh không hợp lệ",
+	ENROLLMENT_TOKEN_EXPIRED: "Token ghi danh đã hết hạn",
+	CAPABILITY_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu cấp khả năng",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED: "Yêu cầu cấp khả năng đã được xử lý",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Yêu cầu cấp khả năng không thuộc về người dùng này",
+	FRESH_SESSION_REQUIRED:
+		"Thao tác này cần một phiên mới được xác thực. Hãy xác thực lại rồi thử lại.",
+	CAPABILITY_DENIED: "Yêu cầu cấp khả năng đã bị từ chối",
+	AGENT_LIMIT_REACHED: "Đã đạt số tác nhân hoạt động tối đa cho mỗi người dùng",
+	AUTONOMOUS_OWNER_REQUIRED: "Tác nhân tự chủ cần xác định được chủ sở hữu",
+	CIBA_NOT_FOUND: "Không tìm thấy yêu cầu xác thực CIBA",
+	CIBA_EXPIRED: "Yêu cầu xác thực CIBA đã hết hạn",
+	CIBA_ALREADY_RESOLVED: "Yêu cầu xác thực CIBA đã được xử lý",
+	CIBA_SLOW_DOWN: "Truy vấn quá thường xuyên, hãy chậm lại",
+	UNKNOWN_CAPABILITIES: "Không nhận dạng được một hoặc nhiều tên khả năng",
+	CAPABILITY_NOT_FOUND: "Khả năng không tồn tại",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Máy chủ này yêu cầu xác thực để liệt kê các khả năng. Hãy kết nối một tác nhân trước, rồi thử lại bằng JWT của tác nhân.",
+	CONSTRAINT_VIOLATED: "Một hoặc nhiều ràng buộc của khả năng đã bị vi phạm",
+	EXECUTE_NOT_CONFIGURED: "Máy chủ chưa cấu hình trình xử lý thực thi khả năng",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Ràng buộc chứa toán tử không được nhận dạng",
+	APPROVAL_EXPIRED: "Yêu cầu phê duyệt đã hết hạn",
+	WEBAUTHN_NOT_ENROLLED:
+		"Chưa đăng ký khóa truy cập nào. Hãy đăng ký khóa truy cập trước khi phê duyệt các khả năng yêu cầu bằng chứng về sự hiện diện trực tiếp.",
+	WEBAUTHN_REQUIRED:
+		"Việc phê duyệt này yêu cầu bằng chứng về sự hiện diện trực tiếp. Hãy hoàn thành thử thách WebAuthn.",
+	WEBAUTHN_VERIFICATION_FAILED: "Xác minh WebAuthn thất bại",
 };

@@ -489,4 +489,80 @@ export const sv: TranslationDictionary = {
 	OPSISID_UNAVAILABLE: "OpsisID kunde inte nås eller avvisade begäran",
 	WEBHOOK_NOT_CONFIGURED: "Ingen webhookhemlighet för OpsisID är konfigurerad",
 	INVALID_WEBHOOK_SIGNATURE: "OpsisID-webhookens signatur är ogiltig",
+	// Agent auth plugin
+	INVALID_REQUEST:
+		"Felaktigt utformad begäran, obligatoriska fält saknas eller ogiltiga parametertyper",
+	INVALID_JWT:
+		"JWT är ogiltig, har gått ut eller har en signatur som inte kunde verifieras",
+	AGENT_REVOKED: "Agenten har återkallats",
+	GRANT_REVOKED: "Tilldelningen av förmågan har återkallats",
+	AGENT_EXPIRED: "Agentens session har gått ut",
+	ABSOLUTE_LIFETIME_EXCEEDED: "Agentens maximala livslängd har löpt ut",
+	AGENT_PENDING: "Agenten väntar fortfarande på godkännande",
+	AGENT_REJECTED: "Registreringen av agenten nekades",
+	AGENT_CLAIMED: "Agenten har gjorts anspråk på och är inte längre aktiv",
+	AGENT_NOT_EXPIRED: "Agenten är inte i ett utgånget tillstånd",
+	HOST_REVOKED: "Värden har återkallats",
+	HOST_PENDING: "Värden väntar fortfarande på godkännande",
+	UNAUTHORIZED: "Du har inte behörighet att göra detta",
+	INTERNAL_ERROR: "Servern kunde inte slutföra begäran",
+	UNSUPPORTED_MODE: "Det begärda läget stöds inte av den här servern",
+	UNSUPPORTED_ALGORITHM:
+		"Nyckelalgoritmen ingår inte i de algoritmer som servern stöder",
+	INVALID_CAPABILITIES:
+		"Ett eller flera av de begärda förmågenamnen finns inte eller är blockerade",
+	AGENT_EXISTS: "En agent med den här publika nyckeln är redan registrerad",
+	ALREADY_GRANTED: "Alla begärda förmågor är redan tilldelade",
+	CAPABILITY_NOT_GRANTED:
+		"Agenten har ingen aktiv tilldelning för den här förmågan",
+	LIMIT_EXCEEDED: "Begäran överskrider agentens gränser för den här förmågan",
+	CAPABILITY_BLOCKED:
+		"En eller flera av de begärda förmågorna är blockerade av serverns policy",
+	AGENT_NOT_FOUND: "Agenten hittades inte",
+	HOST_NOT_FOUND: "Värden hittades inte",
+	INVALID_PUBLIC_KEY: "Den publika nyckeln är ogiltig eller felaktigt utformad",
+	JWT_REPLAY: "JWT har redan använts",
+	REQUEST_BINDING_MISMATCH: "Begärans bindning stämmer inte med JWT",
+	HOST_EXPIRED: "Värden har gått ut",
+	HOST_ALREADY_LINKED: "Värden är redan länkad till en annan användare",
+	HOST_KEY_PROOF_REQUIRED:
+		"Den här slutpunkten kräver ett värdnyckelbevis (en host-key-proof+jwt signerad med nyckeln) för att registrera en värdnyckel. Uppgradera @entro-auth/agent och @entro-auth/agent-cli, som skickar det.",
+	HOST_KEY_PROOF_INVALID:
+		"Värdnyckelbeviset är ogiltigt, har gått ut, har återanvänts eller är inte bundet till den här begäran",
+	HOST_NOT_PENDING_ENROLLMENT:
+		"Värden är inte i ett tillstånd med väntande registrering",
+	DYNAMIC_HOST_REGISTRATION_DISABLED:
+		"Dynamisk värdregistrering är inaktiverad. Aktivera den genom att skicka `allowDynamicHostRegistration: true` till `agentAuth({...})`, eller förregistrera din värd via `POST /host/create` + `POST /host/enroll`. Se https://entroauth.com/docs/plugins/agent-auth",
+	ENROLLMENT_TOKEN_INVALID: "Registreringstoken är ogiltigt",
+	ENROLLMENT_TOKEN_EXPIRED: "Registreringstoken har gått ut",
+	CAPABILITY_REQUEST_NOT_FOUND: "Förfrågan om förmåga hittades inte",
+	CAPABILITY_REQUEST_ALREADY_RESOLVED:
+		"Förfrågan om förmåga har redan behandlats",
+	CAPABILITY_REQUEST_OWNER_MISMATCH:
+		"Förfrågan om förmåga tillhör inte den här användaren",
+	FRESH_SESSION_REQUIRED:
+		"Den här åtgärden kräver en färsk autentiseringssession. Autentisera dig igen och försök på nytt.",
+	CAPABILITY_DENIED: "Förfrågan om förmåga nekades",
+	AGENT_LIMIT_REACHED:
+		"Det högsta antalet aktiva agenter per användare har uppnåtts",
+	AUTONOMOUS_OWNER_REQUIRED:
+		"Autonoma agenter kräver att en ägare kan fastställas",
+	CIBA_NOT_FOUND: "CIBA-autentiseringsbegäran hittades inte",
+	CIBA_EXPIRED: "CIBA-autentiseringsbegäran har gått ut",
+	CIBA_ALREADY_RESOLVED: "CIBA-autentiseringsbegäran har redan behandlats",
+	CIBA_SLOW_DOWN: "Förfrågningarna kommer för tätt, sakta ner",
+	UNKNOWN_CAPABILITIES: "Ett eller flera förmågenamn känns inte igen",
+	CAPABILITY_NOT_FOUND: "Förmågan finns inte",
+	AUTH_REQUIRED_FOR_CAPABILITIES:
+		"Den här servern kräver autentisering för att lista förmågor. Anslut först en agent och försök sedan igen med agentens JWT.",
+	CONSTRAINT_VIOLATED: "En eller flera av förmågans begränsningar överträddes",
+	EXECUTE_NOT_CONFIGURED:
+		"Servern har ingen konfigurerad hanterare för körning av förmågor",
+	UNKNOWN_CONSTRAINT_OPERATOR: "Begränsningen innehåller en okänd operator",
+	APPROVAL_EXPIRED: "Begäran om godkännande har gått ut",
+	WEBAUTHN_NOT_ENROLLED:
+		"Inga passkeys är registrerade. Registrera en passkey innan du godkänner förmågor som kräver bevis på fysisk närvaro.",
+	WEBAUTHN_REQUIRED:
+		"Det här godkännandet kräver bevis på fysisk närvaro. Slutför WebAuthn-utmaningen.",
+	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn-verifieringen misslyckades",
 };
