@@ -107,6 +107,24 @@ describe("SCIM tokens", () => {
 		expect((await listUsers(token)).status).toBe(401);
 	});
 
+	it("neither lists nor revokes a token from another provisioning domain", async () => {
+		const { auth, handlers, load, listUsers } = await setup();
+		const { token } = await handlers.onCreate({ expiresInDays: 30 });
+		const [listed] = (await load()).tokens;
+		const other = {
+			provisioningDomainId: "org_difference",
+			actorId: "someone-else",
+			baseURL: BASE,
+		};
+
+		expect((await loadScimTokens(auth.api, other)).tokens).toEqual([]);
+		await expect(
+			scimTokensHandlers(auth.api, other).onRevoke(listed!.id),
+		).rejects.toThrow("Managed SCIM connection not found");
+		expect((await load()).tokens[0]?.state).toBe("active");
+		expect((await listUsers(token)).status).toBe(200);
+	});
+
 	it("puts a refusal in the server's words, and one about the expiry under it", async () => {
 		const { handlers } = await setup(1);
 		await handlers.onCreate({ expiresInDays: 30 });
