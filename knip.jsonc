@@ -17,6 +17,8 @@
 		"packages/infra/src/fake-service.ts",
 		"packages/entro-auth/src/plugins/two-factor/test-totp.ts",
 		"test/adapter/drizzle/schema.ts",
+		"test/adapter/drizzle/typed-options.ts",
+		"test/adapter/drizzle/generated/**",
 		"directory/test/sqlite-d1.ts",
 		"directory/test/helpers.ts",
 		// Iris UI components synced from the registry: only some of their exports are used
