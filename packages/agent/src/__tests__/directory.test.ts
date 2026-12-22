@@ -259,7 +259,7 @@ describe("searching the directory", () => {
 		]);
 		expect(await client.listProviders()).toEqual([]);
 		expect(w.requests.every((r) => r.startsWith(DIRECTORY))).toBe(true);
-		// Two providers with one name: neither is selected by it.
+		// Search stores nothing, so no candidate's name selects it.
 		await expect(client.getProviderConfig("Flights")).rejects.toMatchObject({
 			code: "provider_not_found",
 		});
@@ -283,9 +283,10 @@ describe("a directory that is not one", () => {
 		unreachable: () => {
 			throw new TypeError("fetch failed");
 		},
-		oversized: () =>
-			new Response(`{"providers":[${" ".repeat(3 * 1024 * 1024)}]}`, {
-				headers: { "content-type": "application/json" },
+		"non-directory 404": () =>
+			new Response("<html>Not Found</html>", {
+				status: 404,
+				headers: { "content-type": "text/html" },
 			}),
 	};
 
@@ -310,6 +311,48 @@ describe("a directory that is not one", () => {
 			).rejects.toMatchObject({ code: "directory_unavailable" });
 		});
 	}
+
+	it("(oversized) stops reading an endless body near its cap", async () => {
+		let pulled = 0;
+		const client = createAgentAuthClient({
+			directoryUrl: DIRECTORY,
+			fetch: async () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						pull(controller) {
+							pulled += 64 * 1024;
+							controller.enqueue(new Uint8Array(64 * 1024).fill(32));
+						},
+					}),
+					{ headers: { "content-type": "application/json" } },
+				),
+		});
+		await expect(client.searchProviders("flights")).rejects.toMatchObject({
+			code: "directory_unavailable",
+		});
+		expect(pulled).toBeLessThan(3 * 1024 * 1024);
+	});
+
+	it("(slow) gives up when the body stalls after the headers", async () => {
+		const client = createAgentAuthClient({
+			directoryUrl: DIRECTORY,
+			fetch: async () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start(controller) {
+							controller.enqueue(new TextEncoder().encode('{"providers":['));
+							// Never closes.
+						},
+					}),
+					{ headers: { "content-type": "application/json" } },
+				),
+		});
+		const started = Date.now();
+		await expect(client.searchProviders("flights")).rejects.toMatchObject({
+			code: "directory_unavailable",
+		});
+		expect(Date.now() - started).toBeLessThan(10_000);
+	}, 15_000);
 
 	it("(slow) gives up at its deadline", async () => {
 		const w = world({

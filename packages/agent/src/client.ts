@@ -10,11 +10,14 @@ import {
 	configFromListing,
 	DEFAULT_DIRECTORY_URL,
 	getDirectoryListing as readDirectoryListing,
-	hostOf,
 	searchDirectory,
 } from "./directory";
-import { discoverProvider as discoverProviderConfig } from "./discovery";
+import {
+	assertCapabilityLocation,
+	discoverProvider as discoverProviderConfig,
+} from "./discovery";
 import { detectHostName, detectTool } from "./host-name";
+import { publicHostOf } from "./hosts";
 import { matchQueryScored } from "./search";
 import { createMemoryStorage } from "./storage";
 import type {
@@ -138,6 +141,11 @@ export interface AgentAuthClient {
 		agentId?: string;
 		cursor?: string;
 		limit?: number;
+		/**
+		 * `false`: neither store a provider discovered for this call nor
+		 * cache the capabilities on a stored one. @default true
+		 */
+		cache?: boolean;
 	}): Promise<CapabilitiesResponse>;
 	/**
 	 * Describe a single capability — returns the full definition
@@ -148,11 +156,14 @@ export interface AgentAuthClient {
 		provider: string;
 		name: string;
 		agentId?: string;
+		/** `false`: do not store a provider discovered for this call. @default true */
+		cache?: boolean;
 	}): Promise<Capability>;
 	/**
-	 * Unified capability search — searches local cache first, then the
-	 * directory if configured. Returns a flat, ranked list of capabilities
-	 * from any provider, each tagged with its provider identity.
+	 * Capability search over the providers already discovered or configured
+	 * (the directory is searched with `searchProviders`). Returns a flat,
+	 * ranked list of capabilities, each tagged with its provider identity.
+	 * With `cache: false`, capability lists it fetches are not cached.
 	 *
 	 * Results are ranked by:
 	 *  1. Query-term coverage (what fraction of the query matched)
@@ -161,7 +172,7 @@ export interface AgentAuthClient {
 	 */
 	search(
 		query: string,
-		opts?: { limit?: number },
+		opts?: { limit?: number; cache?: boolean },
 	): Promise<CapabilitySearchResult[]>;
 	/**
 	 * Connect an agent to a service — §7.3.
@@ -365,6 +376,16 @@ export interface AgentAuthClient {
 	getProviderConfig(provider: string): Promise<ProviderConfig>;
 }
 
+/** A provider name as it is compared: NFKC-normalized, case-folded, trimmed. */
+function nameKey(name: string): string {
+	return name.normalize("NFKC").toLowerCase().trim();
+}
+
+/** Whether a self-declared name looks like a URL or a host, so it may not select a provider. */
+function looksLikeAddress(name: string): boolean {
+	return /^\s*https?:\/\//i.test(name) || publicHostOf(name) !== null;
+}
+
 /**
  * Creates an Agent Auth SDK client — §7.
  *
@@ -476,7 +497,7 @@ export function createAgentAuthClient(
 		if (!listing) {
 			throw new AgentAuthSDKError(
 				"provider_not_in_directory",
-				`The directory has no listing for ${hostOf(host) ?? host}. Listings are by exact host: www.example.com and example.com are different.`,
+				`The directory has no listing for ${publicHostOf(host) ?? host}. Listings are by exact host: www.example.com and example.com are different.`,
 			);
 		}
 		const config = await configFromListing(listing, fetchFn);
@@ -485,8 +506,16 @@ export function createAgentAuthClient(
 	}
 
 	async function discoverProvider(url: string): Promise<ProviderConfig> {
+		return discoverOrigin(url, true);
+	}
+
+	/** Discovery by URL, storing the document only when `persist`. */
+	async function discoverOrigin(
+		url: string,
+		persist: boolean,
+	): Promise<ProviderConfig> {
 		if (!allowDirectDiscovery) {
-			const host = hostOf(url);
+			const host = publicHostOf(url);
 			if (!host) {
 				throw new AgentAuthSDKError(
 					"discovery_failed",
@@ -496,7 +525,7 @@ export function createAgentAuthClient(
 			return (await discoverFromDirectory(host)).config;
 		}
 		const config = await discoverProviderConfig(url, fetchFn);
-		await storage.setProviderConfig(config.issuer, config);
+		if (persist) await storage.setProviderConfig(config.issuer, config);
 		return config;
 	}
 
@@ -508,8 +537,10 @@ export function createAgentAuthClient(
 		agentId?: string;
 		cursor?: string;
 		limit?: number;
+		cache?: boolean;
 	}): Promise<CapabilitiesResponse> {
-		const config = await resolveConfig(opts.provider);
+		const cache = opts.cache !== false;
+		const config = await resolveConfig(opts.provider, { persist: cache });
 		const url = new URL(
 			resolveEndpoint(config, "capabilities", "/capability/list"),
 		);
@@ -557,7 +588,7 @@ export function createAgentAuthClient(
 		}
 		const result = (await res.json()) as CapabilitiesResponse;
 
-		if (result.capabilities.length > 0) {
+		if (cache && result.capabilities.length > 0) {
 			const existing = config.capabilities ?? [];
 			const byName = new Map(existing.map((c) => [c.name, c]));
 			for (const cap of result.capabilities) {
@@ -570,24 +601,35 @@ export function createAgentAuthClient(
 		return result;
 	}
 
-	async function loadAllCapabilities(provider: string): Promise<void> {
+	/** Every page of a provider's capability list; cached unless `cache` is false. */
+	async function loadAllCapabilities(
+		provider: string,
+		cache = true,
+	): Promise<Capability[]> {
+		const all: Capability[] = [];
 		let cursor: string | undefined;
 		do {
 			const page = await listCapabilities({
 				provider,
 				cursor,
 				limit: 200,
+				cache,
 			});
+			all.push(...page.capabilities);
 			cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
 		} while (cursor);
+		return all;
 	}
 
 	async function describeCapability(opts: {
 		provider: string;
 		name: string;
 		agentId?: string;
+		cache?: boolean;
 	}): Promise<Capability> {
-		const config = await resolveConfig(opts.provider);
+		const config = await resolveConfig(opts.provider, {
+			persist: opts.cache !== false,
+		});
 		const url = new URL(
 			resolveEndpoint(config, "describe_capability", "/capability/describe"),
 		);
@@ -617,8 +659,9 @@ export function createAgentAuthClient(
 
 	async function search(
 		query: string,
-		opts?: { limit?: number },
+		opts?: { limit?: number; cache?: boolean },
 	): Promise<CapabilitySearchResult[]> {
+		const cache = opts?.cache !== false;
 		const limit = opts?.limit ?? 5;
 		const connectedIssuers = new Set(
 			(await storage.listAgentConnections()).map((c) => c.issuer),
@@ -649,12 +692,23 @@ export function createAgentAuthClient(
 
 		const needsCaps = cachedConfigs.filter((c) => !c.capabilities?.length);
 		if (needsCaps.length > 0) {
+			const loaded = new Map<string, Capability[]>();
 			await Promise.allSettled(
-				needsCaps.map((config) =>
-					loadAllCapabilities(config.issuer).catch(() => {}),
-				),
+				needsCaps.map(async (config) => {
+					loaded.set(
+						config.issuer,
+						await loadAllCapabilities(config.issuer, cache),
+					);
+				}),
 			);
-			const refreshed = await storage.listProviderConfigs();
+			const refreshed = cache
+				? await storage.listProviderConfigs()
+				: cachedConfigs.map((config) => ({
+						...config,
+						capabilities: config.capabilities?.length
+							? config.capabilities
+							: loaded.get(config.issuer),
+					}));
 			for (const config of refreshed) {
 				scoreConfig(config);
 			}
@@ -1103,7 +1157,7 @@ export function createAgentAuthClient(
 		const conn = await requireConnection(opts.agentId);
 		const config = await requireConfig(conn.issuer);
 
-		const capLocation = resolveCapabilityLocationFromConfig(
+		const capLocation = await resolveCapabilityLocation(
 			config,
 			opts.capability,
 		);
@@ -1194,7 +1248,7 @@ export function createAgentAuthClient(
 		>();
 
 		for (const req of normalizedRequests) {
-			const capLocation = resolveCapabilityLocationFromConfig(
+			const capLocation = await resolveCapabilityLocation(
 				config,
 				req.capability,
 			);
@@ -1575,23 +1629,42 @@ export function createAgentAuthClient(
 	}
 
 	/**
-	 * The provider `providerOrUrl` names: a stored issuer; otherwise, for a
-	 * URL, the origin's own document (a name never answers for a URL);
-	 * otherwise a `provider_name` that exactly one stored provider has. Only
-	 * providers the user chose are stored (discovered by URL, chosen from the
-	 * directory, or configured), never a directory search result, and a name
-	 * shared by two providers selects neither.
+	 * The provider `providerOrUrl` names:
+	 *
+	 * 1. a stored provider whose issuer is exactly `providerOrUrl`;
+	 * 2. a URL, or anything that parses as a public host (`github.com`):
+	 *    the origin's own document (`https://<host>` for a host), never a
+	 *    stored name;
+	 * 3. a `provider_name` that exactly one stored provider has, compared
+	 *    after NFKC normalization and case-folding. A stored name that
+	 *    itself looks like a host or URL never matches: such a provider is
+	 *    selected only by its issuer or origin. Two matches select neither.
+	 *
+	 * Only providers the user chose are stored (discovered by URL, chosen
+	 * from the directory, or configured), never a directory search result.
+	 * With `persist: false`, a provider discovered here is not stored.
 	 */
-	async function resolveConfig(providerOrUrl: string): Promise<ProviderConfig> {
+	async function resolveConfig(
+		providerOrUrl: string,
+		opts?: { persist?: boolean },
+	): Promise<ProviderConfig> {
+		const persist = opts?.persist !== false;
 		const byIssuer = await storage.getProviderConfig(providerOrUrl);
 		if (byIssuer) return byIssuer;
 
-		if (/^https?:\/\//i.test(providerOrUrl)) {
-			return discoverProvider(providerOrUrl);
+		const input = providerOrUrl.trim();
+		if (/^https?:\/\//i.test(input)) {
+			return discoverOrigin(input, persist);
 		}
+		const host = publicHostOf(input);
+		if (host) return discoverOrigin(`https://${host}`, persist);
 
+		const key = nameKey(input);
 		const all = await storage.listProviderConfigs();
-		const byName = all.filter((c) => c.provider_name === providerOrUrl);
+		const byName = all.filter(
+			(c) =>
+				!looksLikeAddress(c.provider_name) && nameKey(c.provider_name) === key,
+		);
 		if (byName.length === 1) return byName[0]!;
 		if (byName.length > 1) {
 			throw new AgentAuthSDKError(
@@ -1716,19 +1789,27 @@ export function createAgentAuthClient(
 	}
 
 	/**
-	 * Look up a capability's `location` from an already-fetched provider
-	 * config. Returns `undefined` if the capability has no custom location
-	 * — the caller falls back to `default_location`.
+	 * A capability's `location`: from the cached capability list, or, when
+	 * the capability is not cached, from the provider's description of it
+	 * (not cached). `undefined` when it has none: the caller uses
+	 * `default_location`. Refuses a location that is not https without
+	 * credentials (see `assertCapabilityLocation`).
 	 */
-	function resolveCapabilityLocationFromConfig(
+	async function resolveCapabilityLocation(
 		config: ProviderConfig,
 		capabilityName: string,
-	): string | undefined {
-		if (config.capabilities) {
-			const cap = config.capabilities.find((c) => c.name === capabilityName);
-			if (cap?.location) return cap.location;
+	): Promise<string | undefined> {
+		let cap = config.capabilities?.find((c) => c.name === capabilityName);
+		if (!cap) {
+			cap = await describeCapability({
+				provider: config.issuer,
+				name: capabilityName,
+				cache: false,
+			}).catch(() => undefined);
 		}
-		return undefined;
+		const location = cap?.location || undefined;
+		assertCapabilityLocation(location);
+		return location;
 	}
 
 	/**

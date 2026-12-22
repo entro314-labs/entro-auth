@@ -13,6 +13,7 @@ export {
 export type { BoundRequest } from "./crypto";
 export { discoverProvider } from "./discovery";
 export { DEFAULT_DIRECTORY_URL } from "./directory";
+export { publicHostOf } from "./hosts";
 export type {
 	DirectoryListing,
 	DirectoryListingState,

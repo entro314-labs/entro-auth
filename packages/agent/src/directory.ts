@@ -1,4 +1,5 @@
 import { discoverProvider } from "./discovery";
+import { isLoopbackHostname, publicHostOf } from "./hosts";
 import type { FetchFn, ProviderConfig } from "./types";
 import { AgentAuthSDKError } from "./types";
 
@@ -79,20 +80,6 @@ function shortText(value: unknown, max: number): string | null {
 	return typeof value === "string" && value.length <= max ? value : null;
 }
 
-/** The host a URL or bare domain names, as the URL parser reads it, nothing dropped. */
-export function hostOf(input: string): string | null {
-	const trimmed = input.trim();
-	if (!trimmed) return null;
-	try {
-		const url = new URL(
-			/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
-		);
-		return url.hostname ? url.host : null;
-	} catch {
-		return null;
-	}
-}
-
 function warningsOf(
 	keysChangedAt: string | null,
 	documentChangedAt: string | null,
@@ -155,7 +142,7 @@ function parseListing(provider: unknown, now: number): DirectoryListing | null {
 	const origin = `https://${host}`;
 	try {
 		if (
-			hostOf(host) !== host ||
+			publicHostOf(host) !== host ||
 			new URL(url).origin !== origin ||
 			new URL(issuer).origin !== origin
 		) {
@@ -188,11 +175,7 @@ function directoryBase(directoryUrl: string): URL | null {
 		const url = new URL(directoryUrl);
 		if (url.username || url.password) return null;
 		if (url.protocol === "https:") return url;
-		const loopback =
-			url.hostname === "localhost" ||
-			url.hostname.endsWith(".localhost") ||
-			url.hostname === "127.0.0.1" ||
-			url.hostname === "[::1]";
+		const loopback = isLoopbackHostname(url.hostname);
 		return url.protocol === "http:" && loopback ? url : null;
 	} catch {
 		return null;
@@ -227,10 +210,11 @@ async function readCapped(res: Response, max: number): Promise<string | null> {
 }
 
 /**
- * GETs `path` from the directory and returns its JSON, `"not_found"` for a
- * 404, or `null` when the directory is unavailable: not https, unreachable,
- * past the deadline, a redirect, another status, not JSON, or too large.
- * Nothing it answers is an error for the caller.
+ * GETs `path` from the directory and returns its JSON, `"not_found"` for
+ * the directory's own 404 (JSON with `error: "not_found"`), or `null` when
+ * the directory is unavailable: not https, unreachable, past the deadline,
+ * a redirect, any other status or 404, not JSON, or too large. Nothing it
+ * answers is an error for the caller.
  */
 async function readDirectory(
 	directoryUrl: string,
@@ -247,10 +231,9 @@ async function readDirectory(
 			redirect: "manual",
 			signal,
 		});
-		if (res.status === 404) return "not_found";
 		const type = res.headers.get("content-type") ?? "";
 		if (
-			res.status !== 200 ||
+			(res.status !== 200 && res.status !== 404) ||
 			!/^application\/([\w.+-]+\+)?json\b/i.test(type)
 		) {
 			return null;
@@ -261,7 +244,12 @@ async function readDirectory(
 				signal.addEventListener("abort", () => resolve(null), { once: true });
 			}),
 		]);
-		return text === null ? null : JSON.parse(text);
+		if (text === null) return null;
+		const body: unknown = JSON.parse(text);
+		if (res.status === 404) {
+			return isRecord(body) && body.error === "not_found" ? "not_found" : null;
+		}
+		return body;
 	} catch {
 		return null;
 	}
@@ -306,7 +294,7 @@ export async function getDirectoryListing(
 	host: string,
 	opts?: { fetchFn?: FetchFn; now?: number },
 ): Promise<DirectoryListing | null | undefined> {
-	const asked = hostOf(host);
+	const asked = publicHostOf(host);
 	if (!asked) return null;
 	const body = await readDirectory(
 		directoryUrl,
@@ -341,7 +329,7 @@ export async function lookupByUrl(
 	serviceUrl: string,
 	opts?: { fetchFn?: FetchFn; now?: number },
 ): Promise<DirectoryListing | null> {
-	const host = hostOf(serviceUrl);
+	const host = publicHostOf(serviceUrl);
 	if (!host) return null;
 	return (await getDirectoryListing(directoryUrl, host, opts)) ?? null;
 }

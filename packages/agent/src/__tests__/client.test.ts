@@ -81,7 +81,9 @@ describe("createAgentAuthClient", () => {
 	});
 
 	it("refuses discovery of an unlisted origin when only listed origins are allowed", async () => {
-		const fetch: FetchFn = async () => new Response("{}", { status: 404 });
+		// What the directory answers for a host it has no listing for.
+		const fetch: FetchFn = async () =>
+			Response.json({ error: "not_found" }, { status: 404 });
 		const client = createAgentAuthClient({
 			directoryUrl: "https://directory.example",
 			allowDirectDiscovery: false,

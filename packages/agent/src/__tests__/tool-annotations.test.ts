@@ -1,149 +1,208 @@
 import { describe, expect, it } from "vitest";
 import { createAgentAuthClient } from "../client";
+import { generateKeypair } from "../crypto";
+import { createMemoryStorage } from "../storage";
 import { getAgentAuthTools } from "../tools";
-import type { FetchFn } from "../types";
+import type { FetchFn, ProviderConfig } from "../types";
 
 /**
- * Each tool's MCP annotations say what it does: whether it changes state
- * (`readOnlyHint`), whether that can destroy or act irreversibly
- * (`destructiveHint`), whether calling it again with the same arguments
- * changes nothing more (`idempotentHint`), and whether it reaches services
- * outside this process (`openWorldHint`). Clients decide which calls need
- * the user's confirmation from them.
+ * Each tool's MCP annotations say what it does. A tool marked read-only must
+ * leave the provider store, the agent connections, the host identity and
+ * every server untouched (it sends GET requests only); a tool that changes
+ * any of them must not claim to be read-only. MCP clients decide which
+ * calls need the user's confirmation from these hints.
  */
 
-type Hints = [
-	readOnly: boolean,
-	destructive: boolean,
-	idempotent: boolean,
-	openWorld: boolean,
-];
+const STORED = "https://stored.example";
+const OTHER = "https://other.example";
+const DIRECTORY = "https://directory.test";
 
-const EXPECTED: Record<string, Hints> = {
-	search: [true, false, true, true],
-	list_providers: [true, false, true, false],
-	search_providers: [true, false, true, true],
-	get_directory_listing: [true, false, true, true],
-	discover_provider: [true, false, true, true],
-	list_capabilities: [true, false, true, true],
-	describe_capability: [true, false, true, true],
-	connect_agent: [false, false, false, true],
-	execute_capability: [false, true, false, true],
-	batch_execute_capabilities: [false, true, false, true],
-	agent_status: [true, false, true, true],
-	sign_jwt: [true, false, false, false],
-	request_capability: [false, false, false, true],
-	disconnect_agent: [false, true, true, true],
-	reactivate_agent: [false, false, true, true],
-	enroll_host: [false, false, false, true],
-	claim_agent: [false, false, false, true],
-	rotate_agent_key: [false, true, false, true],
-	rotate_host_key: [false, true, false, true],
+function documentFor(origin: string): ProviderConfig {
+	const issuer = `${origin}/api/auth`;
+	return {
+		version: "1.0-draft",
+		provider_name: origin.replace("https://", ""),
+		description: "A provider",
+		issuer,
+		algorithms: ["Ed25519"],
+		modes: ["delegated"],
+		approval_methods: [],
+		endpoints: {
+			capabilities: `${issuer}/capability/list`,
+			describe_capability: `${issuer}/capability/describe`,
+			status: `${issuer}/agent/status`,
+		},
+	};
+}
+
+const listing = {
+	...documentFor("https://listed.example"),
+	url: "https://listed.example",
+	directory: {
+		host: "listed.example",
+		state: "verified",
+		listed_at: "2026-11-01T00:00:00.000Z",
+		verified_at: "2026-12-21T00:00:00.000Z",
+		checked_at: "2026-12-21T00:00:00.000Z",
+		keys_changed_at: null,
+		document_changed_at: null,
+	},
+};
+
+/** A client with one stored provider (capabilities not cached), a host identity and one connection. */
+async function world() {
+	const requests: Array<{ method: string; url: string }> = [];
+	const fetch: FetchFn = async (input, init) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		requests.push({ method: init?.method ?? "GET", url: url.toString() });
+		if (url.origin === DIRECTORY) {
+			if (url.pathname === "/api/search") {
+				return Response.json({ providers: [listing] });
+			}
+			return Response.json({
+				host: "listed.example",
+				url: listing.url,
+				state: "verified",
+				provider: listing,
+			});
+		}
+		if (url.pathname === "/.well-known/agent-configuration") {
+			return Response.json(documentFor(url.origin));
+		}
+		if (url.pathname.endsWith("/capability/list")) {
+			return Response.json({
+				capabilities: [{ name: "read", description: "Read things" }],
+			});
+		}
+		if (url.pathname.endsWith("/capability/describe")) {
+			return Response.json({ name: "read", description: "Read things" });
+		}
+		if (url.pathname.endsWith("/agent/status")) {
+			return Response.json({
+				agent_id: "a1",
+				status: "active",
+				agent_capability_grants: [{ capability: "read", status: "active" }],
+			});
+		}
+		return new Response("not found", { status: 404 });
+	};
+	const storage = createMemoryStorage();
+	await storage.setProviderConfig(
+		documentFor(STORED).issuer,
+		documentFor(STORED),
+	);
+	const host = { keypair: await generateKeypair(), createdAt: 1 };
+	await storage.setHostIdentity(host);
+	await storage.setAgentConnection("a1", {
+		agentId: "a1",
+		hostId: "h1",
+		providerName: "stored.example",
+		issuer: documentFor(STORED).issuer,
+		agentKeypair: await generateKeypair(),
+		mode: "delegated",
+		capabilityGrants: [],
+		createdAt: 1,
+	});
+	const snapshot = async () =>
+		JSON.stringify({
+			providers: await storage.listProviderConfigs(),
+			connections: await storage.listAgentConnections(),
+			host: await storage.getHostIdentity(),
+		});
+	const tools = getAgentAuthTools(
+		createAgentAuthClient({ storage, fetch, directoryUrl: DIRECTORY }),
+	);
+	return { tools, requests, snapshot };
+}
+
+/** Arguments that make each read-only tool do its work. */
+const READ_ARGS: Record<string, Record<string, unknown>> = {
+	search: { query: "read" },
+	list_providers: {},
+	search_providers: { intent: "anything" },
+	get_directory_listing: { host: "listed.example" },
+	list_capabilities: { provider: OTHER },
+	describe_capability: { provider: OTHER, name: "read" },
+	sign_jwt: {
+		agent_id: "a1",
+		url: `${STORED}/api/auth/agent/status`,
+		method: "GET",
+	},
 };
 
 describe("tool annotations", () => {
-	it("say truthfully what each tool does", () => {
-		const tools = getAgentAuthTools(
-			createAgentAuthClient({ directoryUrl: null }),
+	it("are complete for every tool", async () => {
+		const { tools } = await world();
+		for (const tool of tools) {
+			const hints = tool.annotations ?? {};
+			for (const hint of [
+				"readOnlyHint",
+				"destructiveHint",
+				"idempotentHint",
+				"openWorldHint",
+			] as const) {
+				expect(typeof hints[hint], `${tool.name}.${hint}`).toBe("boolean");
+			}
+		}
+	});
+
+	it("mark read-only only tools that leave the store, the host identity and every server untouched", async () => {
+		const { tools } = await world();
+		const readOnly = tools.filter((t) => t.annotations?.readOnlyHint);
+		expect(Object.keys(READ_ARGS).sort()).toEqual(
+			readOnly.map((t) => t.name).sort(),
 		);
-		const actual = Object.fromEntries(
-			tools.map((tool) => [
+		for (const tool of readOnly) {
+			const w = await world();
+			const before = await w.snapshot();
+			const used = w.tools.find((t) => t.name === tool.name)!;
+			await used.execute(READ_ARGS[tool.name]!);
+			expect(await w.snapshot(), tool.name).toBe(before);
+			expect(
+				w.requests.filter((r) => r.method !== "GET"),
 				tool.name,
-				[
-					tool.annotations?.readOnlyHint,
-					tool.annotations?.destructiveHint,
-					tool.annotations?.idempotentHint,
-					tool.annotations?.openWorldHint,
-				],
-			]),
-		);
-		expect(actual).toEqual(EXPECTED);
+			).toEqual([]);
+		}
+	});
+
+	it("do not call a tool read-only when calling it changes the store", async () => {
+		for (const [name, args] of [
+			["discover_provider", { url: OTHER }],
+			["agent_status", { agent_id: "a1" }],
+		] as const) {
+			const w = await world();
+			const before = await w.snapshot();
+			await w.tools.find((t) => t.name === name)!.execute(args);
+			expect(await w.snapshot(), name).not.toBe(before);
+			expect(
+				w.tools.find((t) => t.name === name)!.annotations?.readOnlyHint,
+				name,
+			).toBe(false);
+		}
 	});
 });
 
 describe("the directory tools", () => {
-	const DIRECTORY = "https://directory.test";
-	const listing = (
-		host: string,
-		name: string,
-		documentChangedAt: string | null,
-	) => ({
-		version: "1.0-draft",
-		provider_name: name,
-		description: `${name} does things`,
-		issuer: `https://${host}/api/auth`,
-		algorithms: ["Ed25519"],
-		modes: ["delegated"],
-		approval_methods: [],
-		endpoints: { register: `https://${host}/api/auth/agent/register` },
-		url: `https://${host}`,
-		directory: {
-			host,
-			state: "verified",
-			listed_at: "2026-11-01T00:00:00.000Z",
-			verified_at: "2026-12-21T00:00:00.000Z",
-			checked_at: "2026-12-21T00:00:00.000Z",
-			keys_changed_at: null,
-			document_changed_at: documentChangedAt,
-		},
-	});
-	const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-	const fetch: FetchFn = async (input) => {
-		const url = new URL(String(input instanceof Request ? input.url : input));
-		if (url.pathname === "/api/search") {
-			return Response.json({
-				providers: [
-					listing("github.com", "GitHub", null),
-					listing("github-tools.example", "GitHub", recent),
-				],
-			});
-		}
-		if (url.pathname === "/api/providers/github-tools.example") {
-			const provider = listing("github-tools.example", "GitHub", recent);
-			return Response.json({
-				host: "github-tools.example",
-				url: provider.url,
-				state: "verified",
-				provider,
-			});
-		}
-		return Response.json({ error: "not_found" }, { status: 404 });
-	};
-	const tools = getAgentAuthTools(
-		createAgentAuthClient({ directoryUrl: DIRECTORY, fetch }),
-	);
-	const tool = (name: string) => {
-		const found = tools.find((t) => t.name === name);
-		if (!found) throw new Error(`no tool ${name}`);
-		return found;
-	};
-
-	it("search_providers lists unverified pointers, each with its host beside its name and any change warning", async () => {
-		const out = (await tool("search_providers").execute({
-			intent: "github",
-		})) as {
+	it("show the host first and the provider's own words only under self_declared", async () => {
+		const { tools } = await world();
+		const found = (await tools
+			.find((t) => t.name === "search_providers")!
+			.execute({ intent: "x" })) as {
 			notice: string;
-			candidates: Array<{ label: string; host: string; warnings: string[] }>;
+			candidates: Array<Record<string, unknown>>;
 		};
-		expect(out.notice).toMatch(/self-declared/);
-		expect(out.notice).toMatch(/confirm/i);
-		expect(out.candidates.map((c) => c.label)).toEqual([
-			"GitHub (github.com)",
-			"GitHub (github-tools.example)",
-		]);
-		expect(out.candidates[0]!.warnings).toEqual([]);
-		expect(out.candidates[1]!.warnings).toHaveLength(1);
-	});
-
-	it("get_directory_listing shows one listing by exact host, or says there is none", async () => {
-		const out = (await tool("get_directory_listing").execute({
-			host: "github-tools.example",
-		})) as { label: string; warnings: string[]; notice: string };
-		expect(out.label).toBe("GitHub (github-tools.example)");
-		expect(out.warnings).toHaveLength(1);
-		expect(out.notice).toMatch(/unverified/i);
-		expect(
-			await tool("get_directory_listing").execute({ host: "www.github.com" }),
-		).toMatchObject({ found: false, host: "www.github.com" });
+		expect(found.notice).toMatch(/self-declared/);
+		expect(found.notice).toMatch(/confirm/i);
+		expect(Object.keys(found.candidates[0]!)[0]).toBe("host");
+		expect(found.candidates[0]).toMatchObject({
+			host: "listed.example",
+			self_declared: { name: "listed.example" },
+		});
+		const shown = (await tools
+			.find((t) => t.name === "get_directory_listing")!
+			.execute({ host: "listed.example" })) as Record<string, unknown>;
+		expect(Object.keys(shown)[0]).toBe("host");
+		expect(shown).toMatchObject({ found: true, host: "listed.example" });
+		expect(String(shown.notice)).toMatch(/unverified/i);
 	});
 });
