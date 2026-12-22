@@ -10,6 +10,12 @@
     },
     {
       "path": "../passkey/tsconfig.json"
+    },
+    {
+      "path": "../scim/tsconfig.json"
+    },
+    {
+      "path": "../sso/tsconfig.json"
     }
   ]
 }

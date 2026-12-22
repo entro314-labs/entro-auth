@@ -1389,6 +1389,12 @@ importers:
       '@entro-auth/passkey':
         specifier: workspace:*
         version: link:../passkey
+      '@entro-auth/scim':
+        specifier: workspace:*
+        version: link:../scim
+      '@entro-auth/sso':
+        specifier: workspace:*
+        version: link:../sso
       entro-auth:
         specifier: workspace:*
         version: link:../entro-auth
