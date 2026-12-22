@@ -710,6 +710,8 @@ describe("8: buckets and cache headers", () => {
 		const env = setup();
 		await listed(env, "https://c.example.com", { provider_name: "Cached" });
 		const response = await env.get("/api/search?intent=cached");
-		expect(response.headers.get("cache-control")).toBe("public, s-maxage=60");
+		expect(response.headers.get("cache-control")).toBe(
+			"public, max-age=0, must-revalidate",
+		);
 	});
 });

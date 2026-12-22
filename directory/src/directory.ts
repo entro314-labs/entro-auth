@@ -190,6 +190,24 @@ const NO_STORE = { "cache-control": "no-store" };
  * rate-limit answers are `no-store` and never cached.
  */
 const PUBLIC_CACHE = { "cache-control": "public, s-maxage=60" };
+/**
+ * What a client is told about a successful read: do not keep it. The edge
+ * copy carries {@link PUBLIC_CACHE}, and Cloudflare's cache rewrites the
+ * copy it hands back with the zone's Browser Cache TTL (hours), which would
+ * let a browser show a removed listing long after the edge dropped it.
+ */
+const CLIENT_CACHE = "public, max-age=0, must-revalidate";
+
+/** A successful read as the client gets it: the same answer, not to be kept. */
+function forClient(response: Response): Response {
+	const headers = new Headers(response.headers);
+	headers.set("cache-control", CLIENT_CACHE);
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
 
 function json(
 	body: unknown,
@@ -480,14 +498,15 @@ export function createDirectory(options: DirectoryOptions) {
 		answer: () => Promise<Response>,
 	): Promise<Response> {
 		const cached = await options.edgeCache?.match(request);
-		if (cached) return cached;
+		if (cached) return forClient(cached);
 		const limited = await readLimited(request);
 		if (limited) return limited;
 		const response = await answer();
-		if (response.status === 200 && options.edgeCache) {
+		if (response.status !== 200) return response;
+		if (options.edgeCache) {
 			await later(options.edgeCache.put(request, response.clone()));
 		}
-		return response;
+		return forClient(response);
 	}
 
 	async function handleSearch(url: URL): Promise<Response> {

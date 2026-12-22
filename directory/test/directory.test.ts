@@ -102,7 +102,9 @@ describe("the search contract of the agent SDK", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get("access-control-allow-origin")).toBe("*");
 		expect(response.headers.get("access-control-allow-credentials")).toBeNull();
-		expect(response.headers.get("cache-control")).toBe("public, s-maxage=60");
+		expect(response.headers.get("cache-control")).toBe(
+			"public, max-age=0, must-revalidate",
+		);
 		const body: { providers: Record<string, unknown>[] } =
 			await response.json();
 		expect(body.providers).toHaveLength(1);

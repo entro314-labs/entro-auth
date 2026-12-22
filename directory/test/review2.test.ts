@@ -624,7 +624,12 @@ describe("8: reads are limited, cached where correct, and errors keep the API's 
 			provider_name: "Cached",
 		});
 		const first = await env.get("/api/search?intent=cached");
-		expect(first.headers.get("cache-control")).toBe("public, s-maxage=60");
+		expect(first.headers.get("cache-control")).toBe(
+			"public, max-age=0, must-revalidate",
+		);
+		expect(
+			[...stored.values()].map((kept) => kept.headers.get("cache-control")),
+		).toEqual(["public, s-maxage=60"]);
 		const queries: string[] = [];
 		const prepare = env.db.prepare;
 		env.db.prepare = (query) => {
@@ -642,6 +647,28 @@ describe("8: reads are limited, cached where correct, and errors keep the API's 
 				(key) => key.includes("missing") || key.endsWith("intent="),
 			),
 		).toBe(false);
+	});
+
+	it("tells a browser not to keep a read, whatever lifetime the edge cache wrote on its copy", async () => {
+		// Cloudflare's cache rewrites a kept answer's Cache-Control with the
+		// zone's Browser Cache TTL (four hours by default).
+		const cache: EdgeCache = {
+			match: async () =>
+				new Response('{"providers":[]}', {
+					headers: {
+						"content-type": "application/json; charset=utf-8",
+						"cache-control": "public, max-age=14400, s-maxage=60",
+					},
+				}),
+			put: async () => {},
+		};
+		const env = setup({}, { edgeCache: cache });
+		const hit = await env.get("/api/providers");
+		expect(hit.status).toBe(200);
+		expect(hit.headers.get("cache-control")).toBe(
+			"public, max-age=0, must-revalidate",
+		);
+		expect(await hit.json()).toEqual({ providers: [] });
 	});
 
 	it("answers a storage failure with the API's JSON error and CORS, without internals", async () => {

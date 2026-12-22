@@ -1,8 +1,8 @@
 {
 	// The agent directory: the API Worker (src/index.ts) and its web front end
-	// (web/, built to web/dist and served as static assets). Not deployed yet:
-	// see the deployment checklist in README.md before running `wrangler deploy`
-	// in this folder.
+	// (web/, built to web/dist and served as static assets). Deployed at
+	// directory.entroauth.com; build the front end (`pnpm run web:build`)
+	// before `wrangler deploy`, and see the checklist in README.md.
 	"name": "entro-auth-directory",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-12-01",
@@ -25,8 +25,7 @@
 		{
 			"binding": "DB",
 			"database_name": "entro-auth-directory",
-			// Replace with the id `wrangler d1 create entro-auth-directory` prints.
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "2bfc6902-4c5b-4014-a1b1-9cd780e15468",
 			"migrations_dir": "migrations"
 		}
 	],

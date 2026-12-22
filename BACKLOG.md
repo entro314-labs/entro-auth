@@ -805,10 +805,12 @@ A design for every limit below and for the device-bound session limits, with cos
 
 ## Agent directory (`directory/`, 2026-12-22)
 
-A Worker and web front end that list services implementing the Agent Auth Protocol, verified from each origin's own `/.well-known/agent-configuration`. In the repository, not deployed. Before and after a deploy:
+A Worker and web front end that list services implementing the Agent Auth Protocol, verified from each origin's own `/.well-known/agent-configuration`. Deployed at `directory.entroauth.com` on 2026-12-22 (D1 `entro-auth-directory`, an exclusion route for the host on the zone, the cron and both rate limiters). Seen after the deploy: the wildcard route does not capture the host, the other hosts of the zone answer as before, `/_headers` is answered by the page fallback, the security headers are on the pages, an origin without a document is refused with its 404, and a host of the directory's own zone is refused. Still open:
 
-- The ordered post-deploy checks are in `directory/README.md` (the zone's wildcard route, `_headers` on the fallback page, HSTS, Pseudo IPv4, a 409 from other proxied providers, fetching a hosted-service tenant on the same zone, FTS5 on D1, CPU per check).
-- The write-id and reservation SQL ran on SQLite only. Run the concurrency cases on a local D1 before deploying.
+- The zone sends no `Strict-Transport-Security` header. Turning it on is a setting of the whole zone, so it is the owner's decision.
+- No listing exists yet, so FTS5 on D1 with real rows, CPU per check, fetching a hosted-service tenant on the same zone, and a 409 from another proxied provider are unverified in production. The first real listing settles them.
+- The hosted service does not reserve the label `directory`; the exclusion route already keeps a tenant with that label from answering on the host.
+
 - Done (`@entro-auth/agent`): the SDK asks for the exact host (`www.` included), uses a listing only as a pointer to the origin's own document (refusing a non-verified listing or a different issuer), never resolves a URL by name, and selects by name only when exactly one stored provider has it.
 - Done: `agentConfigurationHandler(auth)` from `@entro-auth/agent-auth` serves the document at the well-known path (with `listInDirectory: false` as the opt-out), and `entro-auth-agent directory check <origin> [--submit]` checks and submits an origin.
 - Across midnight UTC one address can make twice its daily number of new listings (fixed windows); the 500-a-day total is a rolling 24 hours.
