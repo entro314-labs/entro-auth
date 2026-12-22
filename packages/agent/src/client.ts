@@ -18,6 +18,7 @@ import {
 } from "./discovery";
 import { detectHostName, detectTool } from "./host-name";
 import { publicHostOf } from "./hosts";
+import { fetchProvider } from "./provider-fetch";
 import { matchQueryScored } from "./search";
 import { createMemoryStorage } from "./storage";
 import type {
@@ -570,7 +571,10 @@ export function createAgentAuthClient(
 			}
 		}
 
-		let res = await fetchFn(url.toString(), { method: "GET", headers });
+		let res = await fetchProvider(fetchFn, url.toString(), {
+			method: "GET",
+			headers,
+		});
 		if (
 			!res.ok &&
 			res.status === 401 &&
@@ -578,7 +582,7 @@ export function createAgentAuthClient(
 			headers.authorization
 		) {
 			const { authorization: _authorization, ...anonymous } = headers;
-			res = await fetchFn(url.toString(), {
+			res = await fetchProvider(fetchFn, url.toString(), {
 				method: "GET",
 				headers: anonymous,
 			});
@@ -645,7 +649,7 @@ export function createAgentAuthClient(
 			headers.authorization = `Bearer ${token.token}`;
 		}
 
-		const res = await fetchFn(url.toString(), {
+		const res = await fetchProvider(fetchFn, url.toString(), {
 			method: "GET",
 			headers,
 		});
@@ -921,7 +925,7 @@ export function createAgentAuthClient(
 			request: { url, method: "POST", body: sent },
 		});
 
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1011,7 +1015,7 @@ export function createAgentAuthClient(
 		});
 		// A failed request throws: the connection is kept, so an agent still
 		// active on the server is not forgotten here.
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1049,7 +1053,7 @@ export function createAgentAuthClient(
 			request: { url, method: "POST", body: sent },
 		});
 
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1127,7 +1131,7 @@ export function createAgentAuthClient(
 			request: { url: url.toString(), method: "GET" },
 		});
 
-		const res = await fetchFn(url.toString(), {
+		const res = await fetchProvider(fetchFn, url.toString(), {
 			method: "GET",
 			headers: {
 				accept: "application/json",
@@ -1194,7 +1198,7 @@ export function createAgentAuthClient(
 			}
 		}
 
-		const res = await fetchFn(executeLocation, {
+		const res = await fetchProvider(fetchFn, executeLocation, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1282,7 +1286,7 @@ export function createAgentAuthClient(
 					audience: config.issuer,
 					request: { url: batchEndpoint, method: "POST", body },
 				});
-				const res = await fetchFn(batchEndpoint, {
+				const res = await fetchProvider(fetchFn, batchEndpoint, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
@@ -1367,7 +1371,7 @@ export function createAgentAuthClient(
 			request: { url, method: "POST", body },
 		});
 
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1422,7 +1426,7 @@ export function createAgentAuthClient(
 			jti,
 		});
 
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1455,7 +1459,7 @@ export function createAgentAuthClient(
 
 		const url = `${config.issuer}/host/enroll`;
 
-		const res = await fetchFn(url, {
+		const res = await fetchProvider(fetchFn, url, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
@@ -1532,7 +1536,7 @@ export function createAgentAuthClient(
 			hostName: hostName,
 		});
 
-		const res = await fetchFn(claimUrl, {
+		const res = await fetchProvider(fetchFn, claimUrl, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1729,7 +1733,7 @@ export function createAgentAuthClient(
 				hostName: hostName,
 			});
 
-			const res = await fetchFn(registerUrl, {
+			const res = await fetchProvider(fetchFn, registerUrl, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
@@ -1988,7 +1992,7 @@ export function createAgentAuthClient(
 					request: { url: url.toString(), method: "GET" },
 				});
 
-				const res = await fetchFn(url.toString(), {
+				const res = await fetchProvider(fetchFn, url.toString(), {
 					method: "GET",
 					headers: {
 						accept: "application/json",
@@ -2041,7 +2045,7 @@ export function createAgentAuthClient(
 				...jwt,
 				request: { url: statusUrl, method: "GET" },
 			});
-			const res = await fetchFn(statusUrl, {
+			const res = await fetchProvider(fetchFn, statusUrl, {
 				method: "GET",
 				headers: {
 					accept: "application/json",

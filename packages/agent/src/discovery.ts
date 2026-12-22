@@ -1,10 +1,9 @@
 import { isSecureUrl } from "./hosts";
+import { fetchProvider } from "./provider-fetch";
 import type { FetchFn, ProviderConfig } from "./types";
 import { AgentAuthSDKError } from "./types";
 
 const WELL_KNOWN_PATH = "/.well-known/agent-configuration";
-/** Same-origin redirects followed while fetching a discovery document. */
-const MAX_REDIRECTS = 3;
 
 /**
  * Refuses a provider configuration whose issuer or endpoints are on another
@@ -70,40 +69,6 @@ export function assertCapabilityLocation(location: unknown): void {
 }
 
 /**
- * GETs a discovery URL, following redirects only within its origin, at
- * most {@link MAX_REDIRECTS} times. A redirect elsewhere, or past the limit,
- * is a failure.
- */
-async function fetchWithinOrigin(
-	url: string,
-	fetchFn: FetchFn,
-): Promise<Response> {
-	const origin = new URL(url).origin;
-	const signal = AbortSignal.timeout(10_000);
-	let target = url;
-	for (let hops = 0; ; hops++) {
-		const res = await fetchFn(target, {
-			method: "GET",
-			headers: { accept: "application/json" },
-			redirect: "manual",
-			signal,
-		});
-		if (res.type === "opaqueredirect") {
-			throw new Error(`${target} redirected; the target is not readable.`);
-		}
-		if (res.status < 300 || res.status >= 400) return res;
-		const location = res.headers.get("location");
-		const next = location ? new URL(location, target) : null;
-		if (!next || next.origin !== origin || hops >= MAX_REDIRECTS) {
-			throw new Error(
-				`${target} redirected to ${location ?? "nowhere"}; discovery follows redirects only within ${origin}, at most ${MAX_REDIRECTS} times.`,
-			);
-		}
-		target = next.toString();
-	}
-}
-
-/**
  * Fetch the discovery document from a service URL — §6.1.
  *
  * Tries, in order:
@@ -148,7 +113,12 @@ export async function discoverProvider(
 
 	for (const discoveryUrl of urls) {
 		try {
-			const res = await fetchWithinOrigin(discoveryUrl, fetchFn);
+			// Redirects only within the origin, at most three (fetchProvider).
+			const res = await fetchProvider(fetchFn, discoveryUrl, {
+				method: "GET",
+				headers: { accept: "application/json" },
+				signal: AbortSignal.timeout(10_000),
+			});
 			if (res.ok) {
 				const config = (await res.json()) as ProviderConfig;
 				if (!config.version || !config.issuer || !config.endpoints) {
