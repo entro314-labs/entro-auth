@@ -22,6 +22,20 @@ export default {
 		// the method Motion animates in script, which `skipAnimations` then
 		// finishes at once.
 		Reflect.deleteProperty(global.Element.prototype, "animate");
+		// happy-dom draws no canvas and loads no fonts. MiddleTruncation
+		// measures text on a canvas, here 7px a character, and fits it again
+		// when fonts load.
+		Object.assign(global.HTMLCanvasElement.prototype, {
+			getContext: () => ({
+				font: "",
+				measureText: (text: string) => ({ width: text.length * 7 }),
+			}),
+		});
+		if (!("fonts" in global.document)) {
+			Object.defineProperty(global.document, "fonts", {
+				value: new global.EventTarget(),
+			});
+		}
 		Object.assign(global, {
 			fetch,
 			Headers,

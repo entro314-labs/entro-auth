@@ -19,6 +19,15 @@ export {
 	loadAccountSecurity,
 } from "./account-security";
 export type {
+	AuditLogBlockEntry,
+	AuditLogBlockQuery,
+	AuditLogClient,
+	AuditLogEventType,
+	AuditLogHandlers,
+	AuditLogOptions,
+} from "./audit-log";
+export { auditLogEventTypes, auditLogHandlers } from "./audit-log";
+export type {
 	AuthAccount,
 	AuthProvider,
 	AuthResult,
@@ -26,8 +35,10 @@ export type {
 	SecondFactorMethod,
 	SignUpResult,
 	DeleteAccountResult,
+	FieldError,
 	OwnedOrganization,
 } from "./contract";
+export { FIELD_ERROR, fieldError } from "./contract";
 export type {
 	OrganizationMembersClient,
 	OrganizationMembersData,
@@ -53,6 +64,14 @@ export type {
 } from "./reset-password";
 export { resetPasswordHandlers } from "./reset-password";
 export type {
+	ScimTokenField,
+	ScimTokensData,
+	ScimTokensHandlers,
+	ScimTokensOptions,
+	ScimTokensServer,
+} from "./scim-tokens";
+export { loadScimTokens, scimTokensHandlers } from "./scim-tokens";
+export type {
 	SignInClient,
 	SignInHandlerOptions,
 	SignInHandlers,
@@ -66,5 +85,15 @@ export type {
 	SignupDetails,
 } from "./sign-up";
 export { signUpHandlers } from "./sign-up";
+export type {
+	SsoConnectionField,
+	SsoConnectionInput,
+	SsoConnectionsClient,
+	SsoConnectionsData,
+	SsoConnectionsHandlers,
+	SsoConnectionsOptions,
+	SsoDnsRecord,
+} from "./sso-connections";
+export { loadSsoConnections, ssoConnectionsHandlers } from "./sso-connections";
 export type { WaitlistClient, WaitlistHandlers } from "./waitlist";
 export { openInvitation, waitlistHandlers } from "./waitlist";
