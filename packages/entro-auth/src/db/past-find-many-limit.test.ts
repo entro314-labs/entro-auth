@@ -117,3 +117,56 @@ describe("sessions past the default findMany limit", () => {
 		expect(deleted).toHaveLength(total);
 	});
 });
+
+describe("linked accounts past the default findMany limit", () => {
+	async function setup() {
+		const instance = await getTestInstance({
+			advanced: { database: { defaultFindManyLimit: 2 } },
+		});
+		const { user, headers } = await instance.signInWithTestUser();
+		const context = await instance.auth.$context;
+		// The credential account is there already; four provider accounts follow,
+		// their creation times unrelated to their ids.
+		for (const [index, providerId] of ["d", "b", "a", "c"].entries()) {
+			const account = await context.internalAdapter.createAccount({
+				userId: user.id,
+				providerId,
+				accountId: `${providerId}-account`,
+			});
+			await context.adapter.update({
+				model: "account",
+				where: [{ field: "id", value: account.id }],
+				update: { createdAt: new Date(Date.UTC(2030, 0, 1, 0, 0, index)) },
+			});
+		}
+		return { ...instance, context, user, headers };
+	}
+
+	it("finds every account of the user, oldest first", async () => {
+		const { context, user } = await setup();
+
+		const accounts = await context.internalAdapter.findAccounts(user.id);
+
+		expect(accounts.map((account) => account.providerId)).toEqual([
+			"credential",
+			"d",
+			"b",
+			"a",
+			"c",
+		]);
+	});
+
+	it("lists every account to the person", async () => {
+		const { auth, headers } = await setup();
+
+		const accounts = await auth.api.listUserAccounts({ headers });
+
+		expect(accounts.map((account) => account.providerId).sort()).toEqual([
+			"a",
+			"b",
+			"c",
+			"credential",
+			"d",
+		]);
+	});
+});

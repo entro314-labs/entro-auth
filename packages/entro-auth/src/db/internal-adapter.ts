@@ -1539,19 +1539,22 @@ export const createInternalAdapter = (
 				undefined,
 			);
 		},
+		/**
+		 * Every account of the user, oldest first. Read a page at a time: the
+		 * callers decide from this list whether the user has a password, which
+		 * providers are linked and whether an account is the last one, and a
+		 * plain `findMany` stops at `defaultFindManyLimit` rows.
+		 */
 		findAccounts: async (userId: string) => {
-			const accounts = await (
-				await getCurrentAdapter(adapter)
-			).findMany<Account>({
-				model: "account",
-				where: [
-					{
-						field: "userId",
-						value: userId,
-					},
-				],
-			});
-			return accounts;
+			const accounts = await findAllPages<Account>(
+				await getCurrentAdapter(adapter),
+				{ model: "account", where: [{ field: "userId", value: userId }] },
+				pageSize,
+			);
+			return accounts.sort(
+				(a, b) =>
+					new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+			);
 		},
 		findCredentialAccount: async (userId: string) => {
 			return (await getCurrentAdapter(adapter)).findOne<Account>({

@@ -5,6 +5,7 @@ import type { OAuthConsent, OAuthOptions, Scope } from "../types";
 import {
 	deleteConsent,
 	findConsent,
+	findEveryRow,
 	getClient,
 	mergeConsentsByReference,
 	updateConsent,
@@ -68,7 +69,7 @@ export async function getConsentsEndpoint(
 	const session = await getSessionFromCtx(ctx);
 	if (!session) throw new APIError("UNAUTHORIZED");
 
-	const rows = await ctx.context.adapter.findMany<OAuthConsent<Scope[]>>({
+	const rows = await findEveryRow<OAuthConsent<Scope[]>>(ctx, {
 		model: "oauthConsent",
 		where: [
 			{

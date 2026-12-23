@@ -1,4 +1,5 @@
 import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { chunkArray } from "@entro-auth/core/db/internal";
 import { logger } from "@entro-auth/core/env";
 import { APIError } from "entro-auth/api";
 import type { JWSAlgorithms } from "entro-auth/plugins";
@@ -651,12 +652,16 @@ export async function getResourceCustomClaims(
 	resourceIdentifiers: string[],
 ): Promise<Record<string, unknown>> {
 	if (resourceIdentifiers.length === 0) return {};
-	const rows = await ctx.context.adapter.findMany<OAuthResource>({
-		model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
-		where: [
-			{ field: "identifier", operator: "in", value: resourceIdentifiers },
-		],
-	});
+	const rows: OAuthResource[] = [];
+	for (const identifiers of chunkArray([...new Set(resourceIdentifiers)])) {
+		rows.push(
+			...(await ctx.context.adapter.findMany<OAuthResource>({
+				model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
+				where: [{ field: "identifier", operator: "in", value: identifiers }],
+				limit: identifiers.length,
+			})),
+		);
+	}
 	const rowByIdentifier = new Map(rows.map((row) => [row.identifier, row]));
 	const merged: Record<string, unknown> = {};
 	// Merge in the token's resource order so "later resource wins" still holds.

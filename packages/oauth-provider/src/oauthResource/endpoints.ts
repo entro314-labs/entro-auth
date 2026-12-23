@@ -8,6 +8,7 @@ import type {
 	OAuthResourceInput,
 	Scope,
 } from "../types";
+import { findEveryRow } from "../utils";
 import { assertResourcePrivileges } from "./privileges";
 
 const resourceModel = (opts: OAuthOptions<Scope[]>) =>
@@ -143,10 +144,10 @@ export async function listResourcesEndpoint(
 	const session = await getSessionFromCtx(ctx);
 	await assertResourcePrivileges(ctx, session, opts, "list");
 	// TODO(#11725): include configured resources that have no row yet.
-	const rows = await ctx.context.adapter.findMany<OAuthResource>({
+	const rows = await findEveryRow<OAuthResource>(ctx, {
 		model: resourceModel(opts),
 	});
-	return ctx.json((rows ?? []).map(toWireResource));
+	return ctx.json(rows.map(toWireResource));
 }
 
 export async function getResourceByIdentifierEndpoint(

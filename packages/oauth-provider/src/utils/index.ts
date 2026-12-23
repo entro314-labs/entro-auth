@@ -1,5 +1,6 @@
 import { APIError } from "@entro-auth/call";
 import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
@@ -405,6 +406,28 @@ export function assertNotTrustedClient(
 			error_description: "trusted clients must be updated manually",
 		});
 	}
+}
+
+/**
+ * Every row a query matches, oldest first.
+ *
+ * `findMany` alone stops at `advanced.database.defaultFindManyLimit` rows (100
+ * by default), so a list read with it loses what is past that. The rows are
+ * read a page at a time by id, the one order that is the same from page to
+ * page, and put back in the order they were made, which is the order an
+ * unpaged query gave these lists.
+ */
+export async function findEveryRow<T extends { createdAt?: Date | undefined }>(
+	ctx: GenericEndpointContext,
+	query: Parameters<typeof findAllPages>[1],
+): Promise<T[]> {
+	const rows = await findAllPages<T>(ctx.context.adapter, query, {
+		defaultPageSize:
+			ctx.context.options.advanced?.database?.defaultFindManyLimit,
+	});
+	const madeAt = (row: T) =>
+		row.createdAt ? new Date(row.createdAt).getTime() : 0;
+	return rows.sort((a, b) => madeAt(a) - madeAt(b));
 }
 
 // RFC 6749 A.1

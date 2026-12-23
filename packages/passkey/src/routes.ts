@@ -5,6 +5,7 @@ import {
 	getCurrentAdapter,
 	runWithTransaction,
 } from "@entro-auth/core/context";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { base64 } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
@@ -66,6 +67,29 @@ export type StoredChallengeValue = WebAuthnChallengeValue & {
  * Challenge rows are readable by hooks and exports, so they hold a digest of
  * the session token rather than the token itself.
  */
+/**
+ * Every passkey of the user, oldest first. Read a page at a time: a plain
+ * `findMany` stops at `defaultFindManyLimit` rows, and a passkey left out is
+ * one the person cannot sign in with from their own session, cannot see in
+ * their list, and can register a second time.
+ */
+async function findUserPasskeys(
+	ctx: GenericEndpointContext,
+	userId: string,
+): Promise<Passkey[]> {
+	const passkeys = await findAllPages<Passkey>(
+		ctx.context.adapter,
+		{ model: "passkey", where: [{ field: "userId", value: userId }] },
+		{
+			defaultPageSize:
+				ctx.context.options.advanced?.database?.defaultFindManyLimit,
+		},
+	);
+	return passkeys.sort(
+		(a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+	);
+}
+
 const hashSessionToken = (token: string) =>
 	createHash("SHA-256", "base64urlnopad").digest(token);
 
@@ -356,15 +380,7 @@ export const generatePasskeyRegistrationOptions = (
 				ctx,
 				requireSession,
 			);
-			const userPasskeys = await ctx.context.adapter.findMany<Passkey>({
-				model: "passkey",
-				where: [
-					{
-						field: "userId",
-						value: user.id,
-					},
-				],
-			});
+			const userPasskeys = await findUserPasskeys(ctx, user.id);
 			const registrationExtensions = await resolveExtensions(
 				opts.registration?.extensions,
 				ctx,
@@ -555,15 +571,7 @@ export const generatePasskeyAuthenticationOptions = (
 			const session = await getSessionFromCtx(ctx);
 			let userPasskeys: Passkey[] = [];
 			if (session) {
-				userPasskeys = await ctx.context.adapter.findMany<Passkey>({
-					model: "passkey",
-					where: [
-						{
-							field: "userId",
-							value: session.user.id,
-						},
-					],
-				});
+				userPasskeys = await findUserPasskeys(ctx, session.user.id);
 			}
 			const baseURLString =
 				typeof ctx.context.options.baseURL === "string"
@@ -1196,10 +1204,7 @@ export const listPasskeys = createAuthEndpoint(
 		},
 	},
 	async (ctx) => {
-		const passkeys = await ctx.context.adapter.findMany<Passkey>({
-			model: "passkey",
-			where: [{ field: "userId", value: ctx.context.session.user.id }],
-		});
+		const passkeys = await findUserPasskeys(ctx, ctx.context.session.user.id);
 		return ctx.json(passkeys, {
 			status: 200,
 		});
