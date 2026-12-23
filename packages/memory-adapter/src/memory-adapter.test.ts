@@ -636,3 +636,60 @@ describe("a store that starts empty", () => {
 		expect(db.widget).toMatchObject([{ id: "w1", name: "first" }]);
 	});
 });
+
+/**
+ * A list of conditions with both `AND` and `OR` means
+ * `(every AND condition) AND (at least one OR condition)`, as the SQL adapters
+ * read it. Folding the list left to right let one matching `OR` condition pass
+ * a row that fails an `AND` condition.
+ */
+describe("memory adapter mixed AND/OR where clauses", () => {
+	async function seedMixedWidgets(adapter: DBAdapter<EntroAuthOptions>) {
+		for (const [id, name, tag] of [
+			["1", "alice", "keep"],
+			["2", "bob", "keep"],
+			["3", "carol", "keep"],
+			["4", "alice", "other"],
+		] as const) {
+			await adapter.create({
+				model: "widget",
+				data: { id, name, tag },
+				forceAllowId: true,
+			});
+		}
+	}
+
+	const mixedWhere = [
+		{ field: "tag", value: "keep" },
+		{ field: "name", value: "alice", connector: "OR" as const },
+		{ field: "name", value: "bob", connector: "OR" as const },
+	];
+
+	it("findMany applies the AND group and the OR group together", async () => {
+		const { adapter } = setup();
+		await seedMixedWidgets(adapter);
+
+		const rows = await adapter.findMany<{ id: string }>({
+			model: "widget",
+			where: mixedWhere,
+		});
+
+		expect(rows.map((r) => r.id).sort()).toEqual(["1", "2"]);
+	});
+
+	it("deleteMany only removes rows matching both the AND and OR groups", async () => {
+		const { adapter } = setup();
+		await seedMixedWidgets(adapter);
+
+		const removed = await adapter.deleteMany({
+			model: "widget",
+			where: mixedWhere,
+		});
+
+		expect(removed).toBe(2);
+		const remaining = await adapter.findMany<{ id: string }>({
+			model: "widget",
+		});
+		expect(remaining.map((r) => r.id).sort()).toEqual(["3", "4"]);
+	});
+});
