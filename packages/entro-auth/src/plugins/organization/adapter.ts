@@ -8,7 +8,7 @@ import type {
 	WhereOperator,
 } from "@entro-auth/core/db/adapter";
 import { findAllPages } from "@entro-auth/core/db/internal";
-import { EntroAuthError } from "@entro-auth/core/error";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { filterOutputFields } from "@entro-auth/core/utils/db";
 import { createHash } from "@entro-auth/core/utils/hash";
@@ -16,6 +16,7 @@ import { parseJSON } from "../../client/parser";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";
 import { getDate } from "../../utils/date";
+import { ORGANIZATION_ERROR_CODES } from "./error-codes";
 import { asRead } from "./invitation-status";
 import type {
 	InferInvitation,
@@ -503,6 +504,17 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 			data: Omit<MemberInput, "id"> &
 				// Additional fields from the plugin options
 				Record<string, any>,
+			constraints?: {
+				/**
+				 * The most members the organization may hold. It is counted again
+				 * after the row is written: two requests that both passed the
+				 * check before writing would otherwise both get in. The row that
+				 * takes the organization over the limit is removed and refused, so
+				 * of several racing for the last place none may get it, but the
+				 * limit holds.
+				 */
+				maxMembers?: number | undefined;
+			},
 		) => {
 			const adapter = await getCurrentAdapter(baseAdapter);
 			const member = await adapter.create<
@@ -512,9 +524,26 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 				model: "member",
 				data: {
 					...data,
-					createdAt: new Date(),
+					createdAt: data.createdAt ?? new Date(),
 				},
 			});
+			const maxMembers = constraints?.maxMembers;
+			if (maxMembers !== undefined && Number.isFinite(maxMembers)) {
+				const count = await adapter.count({
+					model: "member",
+					where: [{ field: "organizationId", value: member.organizationId }],
+				});
+				if (count > Math.max(0, maxMembers)) {
+					await adapter.delete({
+						model: "member",
+						where: [{ field: "id", value: member.id }],
+					});
+					throw APIError.from(
+						"FORBIDDEN",
+						ORGANIZATION_ERROR_CODES.ORGANIZATION_MEMBERSHIP_LIMIT_REACHED,
+					);
+				}
+			}
 			return member;
 		},
 		updateMember: async (memberId: string, role: string) => {

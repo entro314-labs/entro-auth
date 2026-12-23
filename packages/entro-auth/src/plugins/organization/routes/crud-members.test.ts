@@ -932,3 +932,180 @@ describe("inviteMember role validation", async () => {
 		expect(data).toBeDefined();
 	});
 });
+
+describe("what a beforeAddMember hook may change", () => {
+	it("shapes the member, but not which organization or user it is, and is not shown the team", async () => {
+		let hookMember: Record<string, unknown> | undefined;
+		// The hook also runs for the creator when the organization is made.
+		let adding = false;
+		const { auth, client, signInWithTestUser } = await getTestInstance(
+			{
+				plugins: [
+					organization({
+						teams: { enabled: true },
+						schema: {
+							member: {
+								additionalFields: {
+									department: { type: "string", required: true },
+								},
+							},
+						},
+						organizationHooks: {
+							beforeAddMember: async ({ member }) => {
+								if (!adding) return { data: { department: "founders" } };
+								hookMember = { ...member };
+								return {
+									data: {
+										role: " admin , member , admin ",
+										department: "from-hook",
+										organizationId: "another-organization",
+										userId: "another-user",
+									},
+								};
+							},
+						},
+					}),
+				],
+			},
+			{ clientOptions: { plugins: [organizationClient()] } },
+		);
+		const { headers } = await signInWithTestUser();
+		const org = await auth.api.createOrganization({
+			body: { name: "Hook Org", slug: "hook-org" },
+			headers,
+		});
+		const team = await auth.api.createTeam({
+			body: { name: "Eng", organizationId: org!.id },
+			headers,
+		});
+		const user = await client.signUp.email({
+			email: "hooked@test.com",
+			password: "password123",
+			name: "Hooked",
+		});
+
+		// `department` is required and the body leaves it out: the hook supplies it.
+		adding = true;
+		const added = await auth.api.addMember({
+			// @ts-expect-error The body's type asks every caller for `department`; a caller that relies on the hook, as SSO's automatic assignment does, leaves it out.
+			body: {
+				organizationId: org!.id,
+				userId: user.data!.user.id,
+				role: "member",
+				teamId: team!.id,
+			},
+		});
+
+		expect(added).toMatchObject({
+			organizationId: org!.id,
+			userId: user.data!.user.id,
+			role: "admin,member",
+			department: "from-hook",
+		});
+		expect(hookMember).toMatchObject({ role: "member" });
+		expect(hookMember && "teamId" in hookMember).toBe(false);
+	});
+
+	it("refuses the member when the hook leaves a required field out", async () => {
+		let adding = false;
+		const { auth, client, signInWithTestUser } = await getTestInstance(
+			{
+				plugins: [
+					organization({
+						schema: {
+							member: {
+								additionalFields: {
+									department: { type: "string", required: true },
+								},
+							},
+						},
+						organizationHooks: {
+							beforeAddMember: async () =>
+								adding ? undefined : { data: { department: "founders" } },
+						},
+					}),
+				],
+			},
+			{ clientOptions: { plugins: [organizationClient()] } },
+		);
+		const { headers } = await signInWithTestUser();
+		const org = await auth.api.createOrganization({
+			body: { name: "Strict Org", slug: "strict-org" },
+			headers,
+		});
+		const user = await client.signUp.email({
+			email: "strict@test.com",
+			password: "password123",
+			name: "Strict",
+		});
+
+		adding = true;
+		await expect(
+			auth.api.addMember({
+				// @ts-expect-error `department` is left out on purpose.
+				body: {
+					organizationId: org!.id,
+					userId: user.data!.user.id,
+					role: "member",
+				},
+			}),
+		).rejects.toMatchObject({
+			status: "BAD_REQUEST",
+			body: { code: "VALIDATION_ERROR" },
+		});
+		const ctx = await auth.$context;
+		expect(
+			await ctx.adapter.count({
+				model: "member",
+				where: [{ field: "userId", value: user.data!.user.id }],
+			}),
+		).toBe(0);
+	});
+});
+
+describe("the member limit after the row is written", () => {
+	it("removes and refuses the member that takes the organization over the limit", async () => {
+		const { auth, client, signInWithTestUser } = await getTestInstance(
+			{ plugins: [organization({ membershipLimit: 2 })] },
+			{ clientOptions: { plugins: [organizationClient()] } },
+		);
+		const { headers } = await signInWithTestUser();
+		const org = await auth.api.createOrganization({
+			body: { name: "Small Org", slug: "small-org" },
+			headers,
+		});
+		const users = await Promise.all(
+			["a", "b"].map((name) =>
+				client.signUp.email({
+					email: `${name}-small@test.com`,
+					password: "password123",
+					name,
+				}),
+			),
+		);
+
+		// One place is left and two requests take it at the same time: both pass
+		// the check made before writing.
+		const results = await Promise.allSettled(
+			users.map((user) =>
+				auth.api.addMember({
+					body: {
+						organizationId: org!.id,
+						userId: user.data!.user.id,
+						role: "member",
+					},
+				}),
+			),
+		);
+
+		const ctx = await auth.$context;
+		const members = await ctx.adapter.count({
+			model: "member",
+			where: [{ field: "organizationId", value: org!.id }],
+		});
+		expect(members).toBeLessThanOrEqual(2);
+		expect(
+			results.filter((result) => result.status === "rejected").length,
+		).toBeGreaterThanOrEqual(1);
+	});
+});

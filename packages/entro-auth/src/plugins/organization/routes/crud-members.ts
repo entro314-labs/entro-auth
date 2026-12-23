@@ -78,12 +78,17 @@ export const addMember = <O extends OrganizationOptions>(option: O) => {
 		fields: option?.schema?.member?.additionalFields || {},
 		isClientSide: true,
 	});
+	// A `beforeAddMember` hook may supply required fields, so the body need not
+	// hold them; what the hook returns is checked against the full schema.
+	const bodyAdditionalFieldsSchema = option?.organizationHooks?.beforeAddMember
+		? additionalFieldsSchema.partial()
+		: additionalFieldsSchema;
 	return createAuthEndpoint(
 		{
 			method: "POST",
 			body: z.object({
 				...baseMemberSchema.shape,
-				...additionalFieldsSchema.shape,
+				...bodyAdditionalFieldsSchema.shape,
 			}),
 			use: [orgMiddleware],
 			metadata: {
@@ -199,13 +204,18 @@ export const addMember = <O extends OrganizationOptions>(option: O) => {
 				role: _,
 				userId: __,
 				organizationId: ___,
-				...additionalFields
+				...restBody
 			} = ctx.body;
+			const { teamId: ____, ...additionalFields } =
+				restBody as typeof restBody & {
+					teamId?: string | undefined;
+				};
 
+			const normalizedRole = parseRoles(ctx.body.role);
 			let memberData = {
 				organizationId: orgId,
 				userId: user.id,
-				role: parseRoles(ctx.body.role),
+				role: normalizedRole,
 				createdAt: new Date(),
 				...(additionalFields ? additionalFields : {}),
 			};
@@ -216,18 +226,44 @@ export const addMember = <O extends OrganizationOptions>(option: O) => {
 					member: {
 						userId: user.id,
 						organizationId: orgId,
-						role: parseRoles(ctx.body.role as string | string[]),
+						role: normalizedRole,
 						...additionalFields,
 					},
 					user,
 					organization,
 				});
 				if (response && typeof response === "object" && "data" in response) {
+					const hookData = response.data as Record<string, unknown> | undefined;
+					const hasHookRole =
+						hookData !== undefined &&
+						"role" in hookData &&
+						hookData.role !== undefined;
+					// The hook shapes the member; which organization and which user
+					// were decided and checked above and are not its to change.
 					memberData = {
 						...memberData,
-						...response.data,
+						...hookData,
+						organizationId: orgId,
+						userId: user.id,
+						...(hasHookRole
+							? { role: parseRoles(hookData.role as string | string[]) }
+							: {}),
 					};
 				}
+				const parsedAdditionalFields =
+					additionalFieldsSchema.safeParse(memberData);
+				if (!parsedAdditionalFields.success) {
+					throw APIError.fromStatus("BAD_REQUEST", {
+						code: "VALIDATION_ERROR",
+						message:
+							parsedAdditionalFields.error.issues[0]?.message ??
+							"Invalid member data",
+					});
+				}
+				memberData = {
+					...memberData,
+					...parsedAdditionalFields.data,
+				};
 			}
 
 			let maximumMembersPerTeam: number | undefined;
@@ -271,7 +307,9 @@ export const addMember = <O extends OrganizationOptions>(option: O) => {
 				}
 			}
 
-			const createdMember = await adapter.createMember(memberData);
+			const createdMember = await adapter.createMember(memberData, {
+				maxMembers: limit,
+			});
 
 			if (teamId) {
 				try {

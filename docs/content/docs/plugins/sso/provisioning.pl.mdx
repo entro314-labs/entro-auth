@@ -278,7 +278,7 @@ Aprowizacja organizacji dodaje użytkowników SSO do organizacji jako członków
   * Adres e-mail zapisanego użytkownika jest zweryfikowany.
   * Domena adresu e-mail pasuje do zweryfikowanych dostawców dokładnie jednej organizacji.
 
-Nic się nie dzieje, gdy użytkownik jest już członkiem tej organizacji albo ma do niej oczekujące, niewygasłe zaproszenie. Automatyczna aprowizacja ani nie akceptuje, ani nie anuluje zaproszenia. Aby wyłączyć aprowizację, ustaw `organizationProvisioning.disabled: true`.
+Nic się nie dzieje, gdy użytkownik jest już członkiem tej organizacji albo ma do niej oczekujące, niewygasłe zaproszenie. Automatyczna aprowizacja ani nie akceptuje, ani nie anuluje zaproszenia. Członek jest dodawany tak, jak dodaje go `addMember` wtyczki organization: obowiązują `membershipLimit`, hooki `beforeAddMember` i `afterAddMember` oraz dodatkowe pola członka. Gdy organizacja jest pełna albo hook odrzuci członka, użytkownik i tak zostaje zalogowany, bez członkostwa, a w logach pojawia się ostrzeżenie. Aby wyłączyć aprowizację, ustaw `organizationProvisioning.disabled: true`.
 
 W `getRole` pole `userInfo` to zmapowany profil w OIDC, surowe atrybuty asercji w SAML i pusty obiekt przy przypisaniu według domeny. W OIDC claim taki jak `groups` jest obecny tylko wtedy, gdy zmapujesz go przez `mapping.extraFields`.
 

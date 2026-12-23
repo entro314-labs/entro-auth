@@ -278,7 +278,7 @@ Organization provisioning adds SSO users to organizations as members. You need t
   * The stored user's email is verified.
   * The email's domain matches the verified providers of exactly one organization.
 
-Nothing happens when the user is already a member or has a pending, unexpired invitation to that organization. Automatic provisioning neither accepts nor cancels the invitation. To turn provisioning off, set `organizationProvisioning.disabled: true`.
+Nothing happens when the user is already a member or has a pending, unexpired invitation to that organization. Automatic provisioning neither accepts nor cancels the invitation. The member is added the way the organization plugin's `addMember` adds one: `membershipLimit`, the `beforeAddMember` and `afterAddMember` hooks and the member's additional fields all apply. When the organization is full, or a hook refuses the member, the person is still signed in, without the membership, and a warning is logged. To turn provisioning off, set `organizationProvisioning.disabled: true`.
 
 In `getRole`, `userInfo` is the mapped profile for OIDC, the raw assertion attributes for SAML, and empty for assignment by domain. For OIDC, a claim such as `groups` is present only when you map it through `mapping.extraFields`.
 

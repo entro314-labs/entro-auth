@@ -1,5 +1,6 @@
 /**
- * Splits a role value into a list of trimmed, non-empty role names.
+ * Splits a role value into a list of distinct, trimmed, non-empty role names,
+ * in the order they first appear.
  *
  * Roles are stored as a comma separated string (`"admin,owner"`), and may be
  * submitted either as that string or as an array. Any whitespace around a
@@ -12,16 +13,20 @@
  */
 export function parseRoleList(roles: string | string[]): string[] {
 	const list = Array.isArray(roles) ? roles : [roles];
-	return list
-		.flatMap((role) => role.split(","))
-		.map((role) => role.trim())
-		.filter(Boolean);
+	return Array.from(
+		new Set(
+			list
+				.flatMap((role) => role.split(","))
+				.map((role) => role.trim())
+				.filter(Boolean),
+		),
+	);
 }
 
 /**
  * Normalizes a role value into the comma separated string that is stored in
- * the database. Whitespace around each role name is removed and empty entries
- * are dropped.
+ * the database. Whitespace around each role name is removed, and empty and
+ * repeated entries are dropped.
  */
 export function parseRoles(roles: string | string[]): string {
 	return parseRoleList(roles).join(",");
