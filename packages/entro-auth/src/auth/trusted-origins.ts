@@ -107,6 +107,15 @@ const isSafeRelativeURL = (value: string): boolean => {
 	}
 };
 
+const isWellFormedText = (value: string): boolean => {
+	try {
+		encodeURIComponent(value);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
 /**
  * Matches the given url against an origin or origin pattern
  * See "options.trustedOrigins" for details of supported patterns
@@ -121,6 +130,12 @@ export const matchesOriginPattern = (
 	pattern: string,
 	settings?: { allowRelativePaths: boolean },
 ): boolean => {
+	// Half of a surrogate pair cannot be percent-encoded, so such a string can
+	// never be sent back in a URL. Refused here, a callback address is turned
+	// down before a route looks anything up, the same way for every account.
+	if (!isWellFormedText(url)) {
+		return false;
+	}
 	if (url.startsWith("/")) {
 		return settings?.allowRelativePaths === true && isSafeRelativeURL(url);
 	}

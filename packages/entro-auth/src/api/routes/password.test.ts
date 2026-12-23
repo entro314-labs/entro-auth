@@ -57,6 +57,49 @@ describe("forgot password", async () => {
 		expect(res.error?.message).toBe("Invalid redirectURL");
 	});
 
+	/**
+	 * A lone surrogate cannot be percent-encoded. The address was encoded only
+	 * once an account had been found, so the request failed for an address with
+	 * an account and succeeded for one without.
+	 *
+	 * @see https://cwe.mitre.org/data/definitions/204.html
+	 */
+	it("answers a malformed redirectTo the same way whether the account exists or not", async () => {
+		const redirectTo = "/reset\uD800";
+		const known = await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo,
+		});
+		const unknown = await client.requestPasswordReset({
+			email: "nobody-here@test.com",
+			redirectTo,
+		});
+
+		expect(known.error?.status).toBe(400);
+		expect(known.error?.status).toBe(unknown.error?.status);
+		expect(known.error?.code).toBe(unknown.error?.code);
+	});
+
+	it("refuses a malformed redirectTo at the origin check, where that is on", async () => {
+		const { client, testUser } = await getTestInstance({
+			emailAndPassword: {
+				enabled: true,
+				async sendResetPassword() {},
+			},
+			advanced: {
+				disableOriginCheck: false,
+			},
+		});
+		for (const email of [testUser.email, "nobody-here@test.com"]) {
+			const res = await client.requestPasswordReset({
+				email,
+				redirectTo: "/reset\uD800",
+			});
+			expect(res.error?.status).toBe(403);
+			expect(res.error?.message).toBe("Invalid redirectURL");
+		}
+	});
+
 	it("should fail on invalid password", async () => {
 		const res = await client.resetPassword(
 			{

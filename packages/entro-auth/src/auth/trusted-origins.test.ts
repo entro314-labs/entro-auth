@@ -782,3 +782,34 @@ describe("http and https wildcard patterns", () => {
 		expect(matchesOriginPattern(url, pattern)).toBe(trusted);
 	});
 });
+
+/**
+ * A string with half of a surrogate pair is not text that can be sent back in
+ * a URL: percent-encoding it throws.
+ *
+ * @see https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent
+ */
+describe("addresses that are not well-formed text", () => {
+	it("are never trusted", () => {
+		for (const url of [
+			"/dashboard\uD800",
+			"/\uDC00dashboard",
+			"https://app.example.com/\uD800",
+		]) {
+			expect(
+				matchesOriginPattern(url, "https://app.example.com", {
+					allowRelativePaths: true,
+				}),
+			).toBe(false);
+		}
+		expect(
+			matchesOriginPattern(
+				"/dashboard\uD83D\uDE00",
+				"https://app.example.com",
+				{
+					allowRelativePaths: true,
+				},
+			),
+		).toBe(true);
+	});
+});

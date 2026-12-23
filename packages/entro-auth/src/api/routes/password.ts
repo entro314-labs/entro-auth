@@ -154,6 +154,21 @@ export const requestPasswordReset = createAuthEndpoint(
 			});
 		}
 		const { email, redirectTo } = ctx.body;
+		// Encoded before the account is looked up: an address that cannot be
+		// encoded (half of a surrogate pair) is refused the same way for every
+		// email, not only once an account was found. The origin check refuses
+		// such an address first, where it is on.
+		let callbackURL = "";
+		if (redirectTo) {
+			try {
+				callbackURL = encodeURIComponent(redirectTo);
+			} catch {
+				throw APIError.from(
+					"BAD_REQUEST",
+					BASE_ERROR_CODES.INVALID_REDIRECT_URL,
+				);
+			}
+		}
 
 		const user = await ctx.context.internalAdapter.findUserByEmail(email, {
 			includeAccounts: true,
@@ -211,7 +226,6 @@ export const requestPasswordReset = createAuthEndpoint(
 					"If this email exists in our system, check your email for the reset link",
 			});
 		}
-		const callbackURL = redirectTo ? encodeURIComponent(redirectTo) : "";
 		const url = `${ctx.context.baseURL}/reset-password/${verificationToken}?callbackURL=${callbackURL}`;
 		await ctx.context.runInBackgroundOrAwait(
 			ctx.context.options.emailAndPassword.sendResetPassword(
