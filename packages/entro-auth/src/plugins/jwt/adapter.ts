@@ -117,19 +117,30 @@ export function getSigningAlgorithms(options?: JwtOptions | undefined) {
 	);
 }
 
+/**
+ * The most keys read at a time. Keys are read newest first, so the live key
+ * and those still in their grace period are always among them; a plain
+ * `findMany` would stop at `defaultFindManyLimit` rows in no particular order
+ * and could miss the newest key of a deployment that rotates.
+ */
+const MAX_KEYS_READ = 1000;
+
 export const getJwksAdapter = (
 	baseAdapter: DBAdapter<EntroAuthOptions>,
 	options?: JwtOptions,
 ) => {
+	const readKeys = async () =>
+		(await getCurrentAdapter(baseAdapter)).findMany<Jwk>({
+			model: "jwks",
+			sortBy: { field: "createdAt", direction: "desc" },
+			limit: MAX_KEYS_READ,
+		});
 	return {
 		getAllKeys: async (ctx: GenericEndpointContext) => {
 			if (options?.adapter?.getJwks) {
 				return await options.adapter.getJwks(ctx);
 			}
-			const adapter = await getCurrentAdapter(baseAdapter);
-			return await adapter.findMany<Jwk>({
-				model: "jwks",
-			});
+			return await readKeys();
 		},
 		getLatestKey: async (ctx: GenericEndpointContext) => {
 			// Filter expired keys BEFORE picking the latest. Otherwise an
@@ -143,10 +154,7 @@ export const getJwksAdapter = (
 					?.filter(isLive)
 					.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 			}
-			const adapter = await getCurrentAdapter(baseAdapter);
-			const keys = await adapter.findMany<Jwk>({
-				model: "jwks",
-			});
+			const keys = await readKeys();
 			return keys
 				?.filter(isLive)
 				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
@@ -193,11 +201,7 @@ export const getJwksAdapter = (
 		) => {
 			const candidates = options?.adapter?.getJwks
 				? await options.adapter.getJwks(ctx)
-				: await (
-						await getCurrentAdapter(baseAdapter)
-					).findMany<Jwk>({
-						model: "jwks",
-					});
+				: await readKeys();
 			if (!candidates) return undefined;
 			const now = new Date();
 			return candidates
