@@ -27,7 +27,7 @@ const keysSchema = z.object({
 const appSchema = z.object({ id: z.string().min(1), name: z.string() });
 
 const commandSchema = z.object({
-	id: z.string(),
+	id: z.string().min(1).max(200),
 	app: z.string(),
 	audience: z.string(),
 	command: z.string(),
@@ -222,7 +222,7 @@ export interface CommandHost {
 /**
  * `POST /dash/command`: what the dashboard asks of the app, signed by the
  * service. The signature is the only authentication; a request without a
- * valid one changes nothing.
+ * valid one changes nothing, and a signed command is taken once.
  */
 export function commandEndpoint(host: CommandHost) {
 	return createAuthEndpoint(
@@ -236,7 +236,7 @@ export function commandEndpoint(host: CommandHost) {
 		},
 		async (ctx) => {
 			const answer = (
-				status: 400 | 401 | 404 | 503,
+				status: 400 | 401 | 404 | 409 | 503,
 				code: string,
 				message: string,
 			) => {
@@ -315,6 +315,41 @@ export function commandEndpoint(host: CommandHost) {
 			if (!isCommandName(name)) {
 				return answer(400, "invalid_command", `Unknown command ${name}`);
 			}
+
+			// A command runs once. Its id is kept in the app's database for as
+			// long as its timestamp stays acceptable, so a copy of the signed
+			// request, a read included, cannot be sent a second time. Only a
+			// command that passed every check above spends its id.
+			let first: boolean;
+			try {
+				first = await ctx.context.internalAdapter.reserveVerificationValue({
+					identifier: `infra-command:${parsed.data.id}`,
+					value: name,
+					expiresAt: new Date(
+						(signature.time + COMMAND_WINDOW_SECONDS + 1) * 1000,
+					),
+				});
+			} catch (error) {
+				ctx.context.logger.error(
+					`dash: a command was refused because its id could not be recorded: ${
+						error instanceof Error ? error.message : String(error)
+					}`,
+				);
+				return answer(
+					503,
+					"unavailable",
+					"The app cannot record the command's id",
+				);
+			}
+			if (!first) {
+				return answer(409, "replayed", "This command was already received");
+			}
+			// Reading the record back is what lets the library sweep expired ones
+			// (it does so on reads, at most once in a while): an app with no other
+			// verification traffic would otherwise keep every command's id.
+			await ctx.context.internalAdapter.findVerificationValue(
+				`infra-command:${parsed.data.id}`,
+			);
 
 			await host.begin(ctx);
 			const adapter = ctx.context.internalAdapter;

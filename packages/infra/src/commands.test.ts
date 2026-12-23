@@ -41,6 +41,30 @@ async function signer() {
 
 type Signer = Awaited<ReturnType<typeof signer>>;
 
+/** A secondary storage that lives for one test. */
+function memoryStorage() {
+	const values = new Map<string, string>();
+	return {
+		get: async (key: string) => values.get(key) ?? null,
+		getAndDelete: async (key: string) => {
+			const value = values.get(key) ?? null;
+			values.delete(key);
+			return value;
+		},
+		increment: async (key: string) => {
+			const next = Number(values.get(key) ?? 0) + 1;
+			values.set(key, String(next));
+			return next;
+		},
+		set: async (key: string, value: string) => {
+			values.set(key, value);
+		},
+		delete: async (key: string) => {
+			values.delete(key);
+		},
+	};
+}
+
 /** What a command answers, as far as the tests read it. */
 const answerSchema = z
 	.object({
@@ -63,6 +87,8 @@ async function setup(
 		productionChecks?: boolean;
 		/** Refuse every deletion, as an app's own hook may. */
 		vetoDeletes?: boolean;
+		/** Keep verification values in secondary storage only, not in the database. */
+		secondaryStorage?: boolean;
 	} = {},
 ) {
 	const service_ = await signer();
@@ -89,6 +115,9 @@ async function setup(
 			},
 			...(options.vetoDeletes
 				? { databaseHooks: { user: { delete: { before: async () => false } } } }
+				: {}),
+			...(options.secondaryStorage
+				? { secondaryStorage: memoryStorage() }
 				: {}),
 			plugins: [
 				dash({ apiKey: "ei_test", fetch: service.fetch, ...options.dash }),
@@ -120,10 +149,12 @@ async function setup(
 			audience?: string;
 			app?: string;
 			by?: Signer;
+			/** The command's id; a new one each call unless given. */
+			id?: string;
 		} = {},
 	) => {
 		const body = JSON.stringify({
-			id: crypto.randomUUID(),
+			id: overrides.id ?? crypto.randomUUID(),
 			app: overrides.app ?? "ca_test",
 			audience: overrides.audience ?? AUDIENCE,
 			command,
@@ -443,6 +474,66 @@ describe("refused commands change nothing", () => {
 		expect(
 			await instance.context.internalAdapter.findUserById(userId),
 		).not.toBeNull();
+	});
+
+	it("runs a command once: the same signed request sent again is refused", async () => {
+		const { context, send, signUp } = await setup();
+		const userId = await signUp("ada@example.com");
+		const id = crypto.randomUUID();
+		const time = Math.floor(Date.now() / 1000);
+
+		const first = await send("user.ban", { userId }, { id, time });
+		expect(first.status).toBe(200);
+		// The ban is lifted by hand, so a replay that ran would set it again.
+		await context.internalAdapter.updateUser(userId, { banned: false });
+		const replay = await send("user.ban", { userId }, { id, time });
+
+		expect(replay).toMatchObject({
+			status: 409,
+			body: { error: { code: "replayed" } },
+		});
+		const stored = await context.internalAdapter.findUserById(userId);
+		expect(Reflect.get(Object(stored), "banned")).toBe(false);
+	});
+
+	it("does not hand a replayed read its answer", async () => {
+		const { send, signUp } = await setup();
+		await signUp("ada@example.com");
+		const id = crypto.randomUUID();
+		const time = Math.floor(Date.now() / 1000);
+
+		const first = await send("users.list", { limit: 10 }, { id, time });
+		const replay = await send("users.list", { limit: 10 }, { id, time });
+
+		expect(first.body.users).toHaveLength(1);
+		expect(replay.status).toBe(409);
+		expect(replay.body.users).toBeUndefined();
+	});
+
+	it("runs no command when the id cannot be recorded in the database", async () => {
+		const { context, send, signUp } = await setup({ secondaryStorage: true });
+		const userId = await signUp("ada@example.com");
+
+		const answer = await send("user.ban", { userId });
+
+		expect(answer).toMatchObject({
+			status: 503,
+			body: { error: { code: "unavailable" } },
+		});
+		const stored = await context.internalAdapter.findUserById(userId);
+		expect(Reflect.get(Object(stored), "banned")).not.toBe(true);
+	});
+
+	it("does not spend a command's id on a request it refuses", async () => {
+		const { send, signUp } = await setup();
+		const userId = await signUp("ada@example.com");
+		const id = crypto.randomUUID();
+
+		const forged = await send("user.ban", { userId }, { id, app: "ca_other" });
+		const real = await send("user.ban", { userId }, { id });
+
+		expect(forged.status).toBe(401);
+		expect(real.status).toBe(200);
 	});
 
 	it("refuses a request without a signature", async () => {
