@@ -5,6 +5,7 @@ import { BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as dbscEntry from "@entro-auth/dbsc";
 import * as opsisidEntry from "@entro-auth/opsisid";
 import * as passkeyEntry from "@entro-auth/passkey";
+import * as samlIdpEntry from "@entro-auth/saml-idp";
 import * as ssoEntry from "@entro-auth/sso";
 import * as clientPluginsEntry from "entro-auth/client/plugins";
 import { emailOTPClient } from "entro-auth/client/plugins";
@@ -568,6 +569,7 @@ describe("i18n plugin", async () => {
 			dbscEntry,
 			opsisidEntry,
 			passkeyEntry,
+			samlIdpEntry,
 			ssoEntry,
 		]) {
 			for (const [name, value] of Object.entries(entry)) {
@@ -588,6 +590,7 @@ describe("i18n plugin", async () => {
 				"CAPTCHA_ERROR_CODES",
 				"DBSC_ERROR_CODES",
 				"OPSISID_ERROR_CODES",
+				"SAML_IDP_ERROR_CODES",
 				"SSO_ERROR_CODES",
 			]) {
 				expect(exported.has(name), name).toBe(true);

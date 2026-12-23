@@ -529,4 +529,49 @@ export const hi: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"इस स्वीकृति के लिए भौतिक उपस्थिति का प्रमाण आवश्यक है। WebAuthn चैलेंज पूरा करें।",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn सत्यापन विफल रहा",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "अज्ञात SAML सेवा प्रदाता",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL इस सेवा प्रदाता के लिए पंजीकृत नहीं है",
+	IDP_INITIATED_NOT_ALLOWED:
+		"यह एप्लिकेशन पहचान प्रदाता से शुरू किया गया साइन-इन स्वीकार नहीं करता",
+	INVALID_SAML_REQUEST: "SAML अनुरोध अमान्य है",
+	UNSIGNED_SAML_REQUEST: "इस सेवा प्रदाता को हस्ताक्षरित AuthnRequest चाहिए",
+	DUPLICATE_REQUEST_ID: "यह AuthnRequest पहले ही संसाधित किया जा चुका है",
+	RELAY_STATE_TOO_LONG: "RelayState अनुमत लंबाई से अधिक है",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML साइन-इन अनुरोध की अवधि समाप्त हो गई है या इसका उपयोग हो चुका है",
+	ACCOUNT_INACTIVE: "आपका खाता सक्रिय नहीं है",
+	SESSION_NOT_ALLOWED:
+		"इस प्रकार के सत्र का उपयोग अन्य एप्लिकेशन में साइन इन करने के लिए नहीं किया जा सकता",
+	REAUTHENTICATION_REQUIRED: "इस एप्लिकेशन के लिए आपको फिर से साइन इन करना होगा",
+	LOGOUT_NOT_SUPPORTED: "यह एप्लिकेशन सिंगल लॉगआउट के लिए सेट नहीं है",
+	LOGOUT_STATE_NOT_FOUND:
+		"लॉगआउट की अवधि समाप्त हो गई है या यह पहले ही पूरा हो चुका है",
+	INVALID_RETURN_TO: "लॉगआउट के बाद वापसी का पता अनुमत नहीं है",
+	REGISTRY_NOT_ALLOWED: "आपको SAML सेवा प्रदाताओं को प्रबंधित करने की अनुमति नहीं है",
+	INVALID_SERVICE_PROVIDER: "सेवा प्रदाता कॉन्फ़िगरेशन अमान्य है",
+	SERVICE_PROVIDER_EXISTS: "इस id या entity ID वाला सेवा प्रदाता पहले से मौजूद है",
+	SERVICE_PROVIDER_NOT_FOUND: "सेवा प्रदाता नहीं मिला",
+	SERVICE_PROVIDER_IN_CODE:
+		"यह सेवा प्रदाता कोड में परिभाषित है और इसे यहाँ प्रबंधित नहीं किया जा सकता",
+	INVALID_TENANT: "टेनेंट अमान्य है",
+	TENANT_EXISTS: "यह संगठन पहले से टेनेंट है, या टेनेंट कुंजी ली जा चुकी है",
+	TENANT_NOT_FOUND: "टेनेंट नहीं मिला",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"इस टेनेंट के पास अभी भी सेवा प्रदाता हैं; पहले उन्हें हटाएँ",
+	TENANT_KEY_RETIRED:
+		"यह टेनेंट कुंजी एक हटाए गए टेनेंट की थी और दोबारा उपयोग नहीं की जा सकती",
+	INVALID_TENANT_SIGNING_KEY: "हस्ताक्षर कुंजी अमान्य है",
+	TENANT_SIGNING_KEY_EXISTS:
+		"इस टेनेंट के पास पहले से अगली हस्ताक्षर कुंजी है; पहले उसे सक्रिय करें",
+	TENANT_SIGNING_KEY_NOT_FOUND: "इस टेनेंट के पास उस स्थिति में कोई हस्ताक्षर कुंजी नहीं है",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"अगली हस्ताक्षर कुंजी को सक्रिय करने लायक पर्याप्त समय से प्रकाशित नहीं किया गया है",
+	INVALID_SIGNING_KEY: "हस्ताक्षर कुंजी अमान्य है",
+	SIGNING_KEY_EXISTS: "अगली हस्ताक्षर कुंजी पहले से मौजूद है; पहले उसे सक्रिय करें",
+	SIGNING_KEY_NOT_FOUND: "उस स्थिति में कोई हस्ताक्षर कुंजी नहीं है",
+	SIGNING_KEY_TOO_NEW:
+		"अगली हस्ताक्षर कुंजी को सक्रिय करने लायक पर्याप्त समय से प्रकाशित नहीं किया गया है",
 };

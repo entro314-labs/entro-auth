@@ -573,4 +573,53 @@ export const nl: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Deze goedkeuring vereist een bewijs van fysieke aanwezigheid. Voltooi de WebAuthn-challenge.",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn-verificatie mislukt",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Onbekende SAML-serviceprovider",
+	ACS_URL_NOT_ALLOWED:
+		"De AssertionConsumerServiceURL is niet geregistreerd voor deze serviceprovider",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Deze applicatie accepteert geen aanmelding die door de identiteitsprovider is gestart",
+	INVALID_SAML_REQUEST: "Ongeldig SAML-verzoek",
+	UNSIGNED_SAML_REQUEST:
+		"Deze serviceprovider vereist ondertekende AuthnRequests",
+	DUPLICATE_REQUEST_ID: "Deze AuthnRequest is al verwerkt",
+	RELAY_STATE_TOO_LONG: "RelayState overschrijdt de toegestane lengte",
+	PENDING_REQUEST_NOT_FOUND:
+		"Het SAML-aanmeldverzoek is verlopen of al gebruikt",
+	ACCOUNT_INACTIVE: "Je account is niet actief",
+	SESSION_NOT_ALLOWED:
+		"Met dit soort sessie kun je niet inloggen bij andere applicaties",
+	REAUTHENTICATION_REQUIRED: "Deze applicatie vereist dat je opnieuw inlogt",
+	LOGOUT_NOT_SUPPORTED: "Deze applicatie is niet ingesteld voor single logout",
+	LOGOUT_STATE_NOT_FOUND: "Het uitloggen is verlopen of al voltooid",
+	INVALID_RETURN_TO: "Het retouradres na het uitloggen is niet toegestaan",
+	REGISTRY_NOT_ALLOWED: "Je mag geen SAML-serviceproviders beheren",
+	INVALID_SERVICE_PROVIDER: "Ongeldige configuratie van de serviceprovider",
+	SERVICE_PROVIDER_EXISTS:
+		"Er bestaat al een serviceprovider met dit id of deze entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Serviceprovider niet gevonden",
+	SERVICE_PROVIDER_IN_CODE:
+		"Deze serviceprovider is in de code gedefinieerd en kan hier niet worden beheerd",
+	INVALID_TENANT: "Ongeldige tenant",
+	TENANT_EXISTS:
+		"Deze organisatie is al een tenant, of de tenantsleutel is al in gebruik",
+	TENANT_NOT_FOUND: "Tenant niet gevonden",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Deze tenant heeft nog serviceproviders; verwijder die eerst",
+	TENANT_KEY_RETIRED:
+		"Deze tenantsleutel hoorde bij een verwijderde tenant en kan niet opnieuw worden gebruikt",
+	INVALID_TENANT_SIGNING_KEY: "Ongeldige ondertekeningssleutel",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Deze tenant heeft al een volgende ondertekeningssleutel; activeer die eerst",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Deze tenant heeft geen ondertekeningssleutel in die toestand",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"De volgende ondertekeningssleutel is nog niet lang genoeg gepubliceerd om te activeren",
+	INVALID_SIGNING_KEY: "Ongeldige ondertekeningssleutel",
+	SIGNING_KEY_EXISTS:
+		"Er is al een volgende ondertekeningssleutel; activeer die eerst",
+	SIGNING_KEY_NOT_FOUND: "Er is geen ondertekeningssleutel in die toestand",
+	SIGNING_KEY_TOO_NEW:
+		"De volgende ondertekeningssleutel is nog niet lang genoeg gepubliceerd om te activeren",
 };

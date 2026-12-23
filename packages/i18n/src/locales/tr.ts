@@ -549,4 +549,54 @@ export const tr: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Bu onay fiziksel varlık kanıtı gerektiriyor. WebAuthn sınamasını tamamlayın.",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn doğrulaması başarısız oldu",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Bilinmeyen SAML hizmet sağlayıcısı",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL bu hizmet sağlayıcısı için kayıtlı değil",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Bu uygulama, kimlik sağlayıcısından başlatılan oturum açmayı kabul etmiyor",
+	INVALID_SAML_REQUEST: "Geçersiz SAML isteği",
+	UNSIGNED_SAML_REQUEST:
+		"Bu hizmet sağlayıcısı imzalı AuthnRequest'ler gerektiriyor",
+	DUPLICATE_REQUEST_ID: "Bu AuthnRequest zaten işlendi",
+	RELAY_STATE_TOO_LONG: "RelayState izin verilen uzunluğu aşıyor",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML oturum açma isteğinin süresi doldu veya istek zaten kullanıldı",
+	ACCOUNT_INACTIVE: "Hesabınız etkin değil",
+	SESSION_NOT_ALLOWED:
+		"Bu tür bir oturum, başka uygulamalarda oturum açmak için kullanılamaz",
+	REAUTHENTICATION_REQUIRED: "Bu uygulama yeniden oturum açmanızı gerektiriyor",
+	LOGOUT_NOT_SUPPORTED: "Bu uygulama tek oturum kapatma için ayarlanmamış",
+	LOGOUT_STATE_NOT_FOUND:
+		"Oturum kapatma işleminin süresi doldu veya işlem zaten tamamlandı",
+	INVALID_RETURN_TO:
+		"Oturum kapatıldıktan sonraki dönüş adresine izin verilmiyor",
+	REGISTRY_NOT_ALLOWED: "SAML hizmet sağlayıcılarını yönetme izniniz yok",
+	INVALID_SERVICE_PROVIDER: "Geçersiz hizmet sağlayıcısı yapılandırması",
+	SERVICE_PROVIDER_EXISTS:
+		"Bu id veya entity ID ile bir hizmet sağlayıcısı zaten var",
+	SERVICE_PROVIDER_NOT_FOUND: "Hizmet sağlayıcısı bulunamadı",
+	SERVICE_PROVIDER_IN_CODE:
+		"Bu hizmet sağlayıcısı kodda tanımlı ve burada yönetilemez",
+	INVALID_TENANT: "Geçersiz kiracı",
+	TENANT_EXISTS: "Bu kuruluş zaten bir kiracı veya kiracı anahtarı kullanımda",
+	TENANT_NOT_FOUND: "Kiracı bulunamadı",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Bu kiracının hâlâ hizmet sağlayıcıları var; önce onları kaldırın",
+	TENANT_KEY_RETIRED:
+		"Bu kiracı anahtarı silinmiş bir kiracıya aitti ve yeniden kullanılamaz",
+	INVALID_TENANT_SIGNING_KEY: "Geçersiz imzalama anahtarı",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Bu kiracının zaten bir sonraki imzalama anahtarı var; önce onu etkinleştirin",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Bu kiracının bu durumda bir imzalama anahtarı yok",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Sonraki imzalama anahtarı, etkinleştirilecek kadar uzun süredir yayında değil",
+	INVALID_SIGNING_KEY: "Geçersiz imzalama anahtarı",
+	SIGNING_KEY_EXISTS:
+		"Zaten bir sonraki imzalama anahtarı var; önce onu etkinleştirin",
+	SIGNING_KEY_NOT_FOUND: "Bu durumda bir imzalama anahtarı yok",
+	SIGNING_KEY_TOO_NEW:
+		"Sonraki imzalama anahtarı, etkinleştirilecek kadar uzun süredir yayında değil",
 };

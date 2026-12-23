@@ -589,4 +589,56 @@ export const it: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Questa approvazione richiede la prova della presenza fisica. Completa la challenge WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Verifica WebAuthn non riuscita",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Service provider SAML sconosciuto",
+	ACS_URL_NOT_ALLOWED:
+		"L'AssertionConsumerServiceURL non è registrata per questo service provider",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Questa applicazione non accetta accessi avviati dal provider di identità",
+	INVALID_SAML_REQUEST: "Richiesta SAML non valida",
+	UNSIGNED_SAML_REQUEST:
+		"Questo service provider richiede AuthnRequest firmate",
+	DUPLICATE_REQUEST_ID: "Questa AuthnRequest è già stata elaborata",
+	RELAY_STATE_TOO_LONG: "RelayState supera la lunghezza consentita",
+	PENDING_REQUEST_NOT_FOUND:
+		"La richiesta di accesso SAML è scaduta o è già stata utilizzata",
+	ACCOUNT_INACTIVE: "Il tuo account non è attivo",
+	SESSION_NOT_ALLOWED:
+		"Questo tipo di sessione non può essere usato per accedere ad altre applicazioni",
+	REAUTHENTICATION_REQUIRED:
+		"Questa applicazione richiede di accedere di nuovo",
+	LOGOUT_NOT_SUPPORTED:
+		"Questa applicazione non è configurata per il single logout",
+	LOGOUT_STATE_NOT_FOUND:
+		"La disconnessione è scaduta o è già stata completata",
+	INVALID_RETURN_TO:
+		"L'indirizzo di ritorno dopo la disconnessione non è consentito",
+	REGISTRY_NOT_ALLOWED: "Non sei autorizzato a gestire i service provider SAML",
+	INVALID_SERVICE_PROVIDER: "Configurazione del service provider non valida",
+	SERVICE_PROVIDER_EXISTS:
+		"Esiste già un service provider con questo id o entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Service provider non trovato",
+	SERVICE_PROVIDER_IN_CODE:
+		"Questo service provider è definito nel codice e non può essere gestito qui",
+	INVALID_TENANT: "Tenant non valido",
+	TENANT_EXISTS:
+		"Questa organizzazione è già un tenant, oppure la chiave del tenant è già in uso",
+	TENANT_NOT_FOUND: "Tenant non trovato",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Questo tenant ha ancora dei service provider; rimuovili prima",
+	TENANT_KEY_RETIRED:
+		"Questa chiave del tenant apparteneva a un tenant eliminato e non può essere riutilizzata",
+	INVALID_TENANT_SIGNING_KEY: "Chiave di firma non valida",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Questo tenant ha già una prossima chiave di firma; attivala prima",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Questo tenant non ha alcuna chiave di firma in quello stato",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"La prossima chiave di firma non è pubblicata da abbastanza tempo per essere attivata",
+	INVALID_SIGNING_KEY: "Chiave di firma non valida",
+	SIGNING_KEY_EXISTS: "Esiste già una prossima chiave di firma; attivala prima",
+	SIGNING_KEY_NOT_FOUND: "Non c'è alcuna chiave di firma in quello stato",
+	SIGNING_KEY_TOO_NEW:
+		"La prossima chiave di firma non è pubblicata da abbastanza tempo per essere attivata",
 };

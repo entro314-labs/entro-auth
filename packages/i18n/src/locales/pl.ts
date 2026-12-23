@@ -588,4 +588,54 @@ export const pl: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"To zatwierdzenie wymaga potwierdzenia fizycznej obecności. Ukończ wyzwanie WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Weryfikacja WebAuthn nie powiodła się",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Nieznany dostawca usług SAML",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL nie jest zarejestrowany dla tego dostawcy usług",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Ta aplikacja nie przyjmuje logowania rozpoczętego przez dostawcę tożsamości",
+	INVALID_SAML_REQUEST: "Nieprawidłowe żądanie SAML",
+	UNSIGNED_SAML_REQUEST:
+		"Ten dostawca usług wymaga podpisanych żądań AuthnRequest",
+	DUPLICATE_REQUEST_ID: "To żądanie AuthnRequest zostało już przetworzone",
+	RELAY_STATE_TOO_LONG: "RelayState przekracza dozwoloną długość",
+	PENDING_REQUEST_NOT_FOUND:
+		"Żądanie logowania SAML wygasło lub zostało już użyte",
+	ACCOUNT_INACTIVE: "Twoje konto nie jest aktywne",
+	SESSION_NOT_ALLOWED:
+		"Tego rodzaju sesji nie można użyć do logowania w innych aplikacjach",
+	REAUTHENTICATION_REQUIRED: "Ta aplikacja wymaga ponownego zalogowania",
+	LOGOUT_NOT_SUPPORTED:
+		"Ta aplikacja nie jest skonfigurowana do jednokrotnego wylogowania",
+	LOGOUT_STATE_NOT_FOUND: "Wylogowanie wygasło lub zostało już zakończone",
+	INVALID_RETURN_TO: "Adres powrotu po wylogowaniu jest niedozwolony",
+	REGISTRY_NOT_ALLOWED:
+		"Nie masz uprawnień do zarządzania dostawcami usług SAML",
+	INVALID_SERVICE_PROVIDER: "Nieprawidłowa konfiguracja dostawcy usług",
+	SERVICE_PROVIDER_EXISTS: "Dostawca usług o tym id lub entity ID już istnieje",
+	SERVICE_PROVIDER_NOT_FOUND: "Nie znaleziono dostawcy usług",
+	SERVICE_PROVIDER_IN_CODE:
+		"Ten dostawca usług jest zdefiniowany w kodzie i nie można nim tutaj zarządzać",
+	INVALID_TENANT: "Nieprawidłowy tenant",
+	TENANT_EXISTS:
+		"Ta organizacja jest już tenantem albo klucz tenanta jest zajęty",
+	TENANT_NOT_FOUND: "Nie znaleziono tenanta",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Ten tenant ma jeszcze dostawców usług; najpierw ich usuń",
+	TENANT_KEY_RETIRED:
+		"Ten klucz tenanta należał do usuniętego tenanta i nie można go użyć ponownie",
+	INVALID_TENANT_SIGNING_KEY: "Nieprawidłowy klucz podpisujący",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Ten tenant ma już następny klucz podpisujący; najpierw go aktywuj",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Ten tenant nie ma klucza podpisującego w tym stanie",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Następny klucz podpisujący nie jest opublikowany wystarczająco długo, aby go aktywować",
+	INVALID_SIGNING_KEY: "Nieprawidłowy klucz podpisujący",
+	SIGNING_KEY_EXISTS:
+		"Istnieje już następny klucz podpisujący; najpierw go aktywuj",
+	SIGNING_KEY_NOT_FOUND: "Nie ma klucza podpisującego w tym stanie",
+	SIGNING_KEY_TOO_NEW:
+		"Następny klucz podpisujący nie jest opublikowany wystarczająco długo, aby go aktywować",
 };

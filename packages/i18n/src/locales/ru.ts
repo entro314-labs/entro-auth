@@ -575,4 +575,53 @@ export const ru: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Для этого одобрения требуется подтверждение физического присутствия. Пройдите проверку WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Проверка WebAuthn не пройдена",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Неизвестный поставщик услуг SAML",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL не зарегистрирован для этого поставщика услуг",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Это приложение не принимает вход, начатый поставщиком удостоверений",
+	INVALID_SAML_REQUEST: "Недопустимый запрос SAML",
+	UNSIGNED_SAML_REQUEST:
+		"Этот поставщик услуг требует подписанных AuthnRequest",
+	DUPLICATE_REQUEST_ID: "Этот AuthnRequest уже обработан",
+	RELAY_STATE_TOO_LONG: "RelayState превышает допустимую длину",
+	PENDING_REQUEST_NOT_FOUND:
+		"Срок действия запроса на вход SAML истёк, или запрос уже использован",
+	ACCOUNT_INACTIVE: "Ваша учётная запись не активна",
+	SESSION_NOT_ALLOWED:
+		"Этот тип сеанса нельзя использовать для входа в другие приложения",
+	REAUTHENTICATION_REQUIRED: "Это приложение требует войти заново",
+	LOGOUT_NOT_SUPPORTED: "Это приложение не настроено для единого выхода",
+	LOGOUT_STATE_NOT_FOUND: "Срок действия выхода истёк, или выход уже завершён",
+	INVALID_RETURN_TO: "Адрес возврата после выхода не разрешён",
+	REGISTRY_NOT_ALLOWED: "Вам не разрешено управлять поставщиками услуг SAML",
+	INVALID_SERVICE_PROVIDER: "Недопустимая конфигурация поставщика услуг",
+	SERVICE_PROVIDER_EXISTS:
+		"Поставщик услуг с таким id или entity ID уже существует",
+	SERVICE_PROVIDER_NOT_FOUND: "Поставщик услуг не найден",
+	SERVICE_PROVIDER_IN_CODE:
+		"Этот поставщик услуг задан в коде, и им нельзя управлять здесь",
+	INVALID_TENANT: "Недопустимый арендатор",
+	TENANT_EXISTS:
+		"Эта организация уже является арендатором, или ключ арендатора занят",
+	TENANT_NOT_FOUND: "Арендатор не найден",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"У этого арендатора ещё есть поставщики услуг; сначала удалите их",
+	TENANT_KEY_RETIRED:
+		"Этот ключ арендатора принадлежал удалённому арендатору и не может использоваться снова",
+	INVALID_TENANT_SIGNING_KEY: "Недопустимый ключ подписи",
+	TENANT_SIGNING_KEY_EXISTS:
+		"У этого арендатора уже есть следующий ключ подписи; сначала активируйте его",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"У этого арендатора нет ключа подписи в таком состоянии",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Следующий ключ подписи опубликован недостаточно давно, чтобы его активировать",
+	INVALID_SIGNING_KEY: "Недопустимый ключ подписи",
+	SIGNING_KEY_EXISTS:
+		"Следующий ключ подписи уже есть; сначала активируйте его",
+	SIGNING_KEY_NOT_FOUND: "Нет ключа подписи в таком состоянии",
+	SIGNING_KEY_TOO_NEW:
+		"Следующий ключ подписи опубликован недостаточно давно, чтобы его активировать",
 };

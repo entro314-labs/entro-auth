@@ -592,4 +592,57 @@ export const el: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Αυτή η έγκριση απαιτεί απόδειξη φυσικής παρουσίας. Ολοκληρώστε την πρόκληση WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Η επαλήθευση WebAuthn απέτυχε",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Άγνωστος πάροχος υπηρεσιών SAML",
+	ACS_URL_NOT_ALLOWED:
+		"Το AssertionConsumerServiceURL δεν είναι καταχωρισμένο για αυτόν τον πάροχο υπηρεσιών",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Αυτή η εφαρμογή δεν δέχεται σύνδεση που ξεκινά από τον πάροχο ταυτότητας",
+	INVALID_SAML_REQUEST: "Μη έγκυρο αίτημα SAML",
+	UNSIGNED_SAML_REQUEST:
+		"Αυτός ο πάροχος υπηρεσιών απαιτεί υπογεγραμμένα AuthnRequests",
+	DUPLICATE_REQUEST_ID:
+		"Αυτό το AuthnRequest έχει ήδη υποβληθεί σε επεξεργασία",
+	RELAY_STATE_TOO_LONG: "Το RelayState υπερβαίνει το επιτρεπόμενο μήκος",
+	PENDING_REQUEST_NOT_FOUND:
+		"Το αίτημα σύνδεσης SAML έληξε ή έχει ήδη χρησιμοποιηθεί",
+	ACCOUNT_INACTIVE: "Ο λογαριασμός σας δεν είναι ενεργός",
+	SESSION_NOT_ALLOWED:
+		"Αυτό το είδος συνεδρίας δεν μπορεί να χρησιμοποιηθεί για σύνδεση σε άλλες εφαρμογές",
+	REAUTHENTICATION_REQUIRED: "Αυτή η εφαρμογή απαιτεί να συνδεθείτε ξανά",
+	LOGOUT_NOT_SUPPORTED:
+		"Αυτή η εφαρμογή δεν έχει ρυθμιστεί για ενιαία αποσύνδεση",
+	LOGOUT_STATE_NOT_FOUND: "Η αποσύνδεση έληξε ή έχει ήδη ολοκληρωθεί",
+	INVALID_RETURN_TO:
+		"Η διεύθυνση επιστροφής μετά την αποσύνδεση δεν επιτρέπεται",
+	REGISTRY_NOT_ALLOWED:
+		"Δεν επιτρέπεται να διαχειρίζεστε παρόχους υπηρεσιών SAML",
+	INVALID_SERVICE_PROVIDER: "Μη έγκυρη ρύθμιση παρόχου υπηρεσιών",
+	SERVICE_PROVIDER_EXISTS:
+		"Υπάρχει ήδη πάροχος υπηρεσιών με αυτό το id ή entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Ο πάροχος υπηρεσιών δεν βρέθηκε",
+	SERVICE_PROVIDER_IN_CODE:
+		"Αυτός ο πάροχος υπηρεσιών ορίζεται στον κώδικα και δεν μπορεί να διαχειριστεί εδώ",
+	INVALID_TENANT: "Μη έγκυρος μισθωτής",
+	TENANT_EXISTS:
+		"Αυτός ο οργανισμός είναι ήδη μισθωτής ή το κλειδί μισθωτή χρησιμοποιείται",
+	TENANT_NOT_FOUND: "Ο μισθωτής δεν βρέθηκε",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Αυτός ο μισθωτής έχει ακόμη παρόχους υπηρεσιών· αφαιρέστε τους πρώτα",
+	TENANT_KEY_RETIRED:
+		"Αυτό το κλειδί μισθωτή ανήκε σε διαγραμμένο μισθωτή και δεν μπορεί να χρησιμοποιηθεί ξανά",
+	INVALID_TENANT_SIGNING_KEY: "Μη έγκυρο κλειδί υπογραφής",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Αυτός ο μισθωτής έχει ήδη επόμενο κλειδί υπογραφής· ενεργοποιήστε το πρώτα",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Αυτός ο μισθωτής δεν έχει κλειδί υπογραφής σε αυτή την κατάσταση",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Το επόμενο κλειδί υπογραφής δεν έχει δημοσιευτεί αρκετό καιρό ώστε να ενεργοποιηθεί",
+	INVALID_SIGNING_KEY: "Μη έγκυρο κλειδί υπογραφής",
+	SIGNING_KEY_EXISTS:
+		"Υπάρχει ήδη επόμενο κλειδί υπογραφής· ενεργοποιήστε το πρώτα",
+	SIGNING_KEY_NOT_FOUND: "Δεν υπάρχει κλειδί υπογραφής σε αυτή την κατάσταση",
+	SIGNING_KEY_TOO_NEW:
+		"Το επόμενο κλειδί υπογραφής δεν έχει δημοσιευτεί αρκετό καιρό ώστε να ενεργοποιηθεί",
 };

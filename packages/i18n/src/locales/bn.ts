@@ -517,4 +517,48 @@ export const bn: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"এই অনুমোদনের জন্য সশরীরে উপস্থিতির প্রমাণ প্রয়োজন। WebAuthn চ্যালেঞ্জ সম্পন্ন করুন।",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn যাচাইকরণ ব্যর্থ হয়েছে",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "অজানা SAML পরিষেবা প্রদানকারী",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL এই পরিষেবা প্রদানকারীর জন্য নিবন্ধিত নয়",
+	IDP_INITIATED_NOT_ALLOWED:
+		"এই অ্যাপ্লিকেশন পরিচয় প্রদানকারী থেকে শুরু করা সাইন-ইন গ্রহণ করে না",
+	INVALID_SAML_REQUEST: "SAML অনুরোধটি অবৈধ",
+	UNSIGNED_SAML_REQUEST: "এই পরিষেবা প্রদানকারীর স্বাক্ষরিত AuthnRequest প্রয়োজন",
+	DUPLICATE_REQUEST_ID: "এই AuthnRequest আগেই প্রক্রিয়া করা হয়েছে",
+	RELAY_STATE_TOO_LONG: "RelayState অনুমোদিত দৈর্ঘ্য ছাড়িয়ে গেছে",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML সাইন-ইন অনুরোধের মেয়াদ শেষ হয়েছে বা এটি আগেই ব্যবহৃত হয়েছে",
+	ACCOUNT_INACTIVE: "আপনার অ্যাকাউন্ট সক্রিয় নয়",
+	SESSION_NOT_ALLOWED: "এই ধরনের সেশন দিয়ে অন্য অ্যাপ্লিকেশনে সাইন ইন করা যায় না",
+	REAUTHENTICATION_REQUIRED: "এই অ্যাপ্লিকেশনের জন্য আপনাকে আবার সাইন ইন করতে হবে",
+	LOGOUT_NOT_SUPPORTED: "এই অ্যাপ্লিকেশন সিঙ্গেল লগআউটের জন্য সেট করা নেই",
+	LOGOUT_STATE_NOT_FOUND: "লগআউটের মেয়াদ শেষ হয়েছে বা এটি আগেই সম্পন্ন হয়েছে",
+	INVALID_RETURN_TO: "লগআউটের পরে ফেরার ঠিকানাটি অনুমোদিত নয়",
+	REGISTRY_NOT_ALLOWED: "আপনার SAML পরিষেবা প্রদানকারী পরিচালনা করার অনুমতি নেই",
+	INVALID_SERVICE_PROVIDER: "পরিষেবা প্রদানকারীর কনফিগারেশন অবৈধ",
+	SERVICE_PROVIDER_EXISTS:
+		"এই id বা entity ID সহ একটি পরিষেবা প্রদানকারী আগে থেকেই আছে",
+	SERVICE_PROVIDER_NOT_FOUND: "পরিষেবা প্রদানকারী পাওয়া যায়নি",
+	SERVICE_PROVIDER_IN_CODE:
+		"এই পরিষেবা প্রদানকারী কোডে সংজ্ঞায়িত এবং এখানে পরিচালনা করা যায় না",
+	INVALID_TENANT: "টেন্যান্ট অবৈধ",
+	TENANT_EXISTS: "এই সংস্থা আগে থেকেই একটি টেন্যান্ট, অথবা টেন্যান্ট কী ব্যবহৃত হচ্ছে",
+	TENANT_NOT_FOUND: "টেন্যান্ট পাওয়া যায়নি",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"এই টেন্যান্টের এখনও পরিষেবা প্রদানকারী আছে; আগে সেগুলো সরান",
+	TENANT_KEY_RETIRED:
+		"এই টেন্যান্ট কী একটি মুছে ফেলা টেন্যান্টের ছিল এবং আবার ব্যবহার করা যাবে না",
+	INVALID_TENANT_SIGNING_KEY: "স্বাক্ষর কী অবৈধ",
+	TENANT_SIGNING_KEY_EXISTS:
+		"এই টেন্যান্টের আগে থেকেই পরবর্তী স্বাক্ষর কী আছে; আগে সেটি সক্রিয় করুন",
+	TENANT_SIGNING_KEY_NOT_FOUND: "এই টেন্যান্টের ওই অবস্থায় কোনো স্বাক্ষর কী নেই",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"পরবর্তী স্বাক্ষর কী সক্রিয় করার মতো যথেষ্ট সময় ধরে প্রকাশিত হয়নি",
+	INVALID_SIGNING_KEY: "স্বাক্ষর কী অবৈধ",
+	SIGNING_KEY_EXISTS: "পরবর্তী স্বাক্ষর কী আগে থেকেই আছে; আগে সেটি সক্রিয় করুন",
+	SIGNING_KEY_NOT_FOUND: "ওই অবস্থায় কোনো স্বাক্ষর কী নেই",
+	SIGNING_KEY_TOO_NEW:
+		"পরবর্তী স্বাক্ষর কী সক্রিয় করার মতো যথেষ্ট সময় ধরে প্রকাশিত হয়নি",
 };

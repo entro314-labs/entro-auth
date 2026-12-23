@@ -594,4 +594,59 @@ export const es: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Esta aprobación requiere una prueba de presencia física. Completa el desafío WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Error en la verificación WebAuthn",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Proveedor de servicios SAML desconocido",
+	ACS_URL_NOT_ALLOWED:
+		"La AssertionConsumerServiceURL no está registrada para este proveedor de servicios",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Esta aplicación no acepta inicios de sesión iniciados desde el proveedor de identidad",
+	INVALID_SAML_REQUEST: "Solicitud SAML no válida",
+	UNSIGNED_SAML_REQUEST:
+		"Este proveedor de servicios exige AuthnRequests firmados",
+	DUPLICATE_REQUEST_ID: "Este AuthnRequest ya se ha procesado",
+	RELAY_STATE_TOO_LONG: "RelayState supera la longitud permitida",
+	PENDING_REQUEST_NOT_FOUND:
+		"La solicitud de inicio de sesión SAML ha caducado o ya se ha utilizado",
+	ACCOUNT_INACTIVE: "Tu cuenta no está activa",
+	SESSION_NOT_ALLOWED:
+		"Este tipo de sesión no puede usarse para iniciar sesión en otras aplicaciones",
+	REAUTHENTICATION_REQUIRED:
+		"Esta aplicación exige que vuelvas a iniciar sesión",
+	LOGOUT_NOT_SUPPORTED:
+		"Esta aplicación no está configurada para el cierre de sesión único",
+	LOGOUT_STATE_NOT_FOUND:
+		"El cierre de sesión ha caducado o ya se ha completado",
+	INVALID_RETURN_TO:
+		"La dirección de retorno tras el cierre de sesión no está permitida",
+	REGISTRY_NOT_ALLOWED:
+		"No tienes permiso para gestionar proveedores de servicios SAML",
+	INVALID_SERVICE_PROVIDER:
+		"Configuración del proveedor de servicios no válida",
+	SERVICE_PROVIDER_EXISTS:
+		"Ya existe un proveedor de servicios con este id o entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Proveedor de servicios no encontrado",
+	SERVICE_PROVIDER_IN_CODE:
+		"Este proveedor de servicios está definido en el código y no puede gestionarse aquí",
+	INVALID_TENANT: "Inquilino no válido",
+	TENANT_EXISTS:
+		"Esta organización ya es un inquilino o la clave de inquilino está en uso",
+	TENANT_NOT_FOUND: "Inquilino no encontrado",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Este inquilino todavía tiene proveedores de servicios; elimínalos primero",
+	TENANT_KEY_RETIRED:
+		"Esta clave de inquilino pertenecía a un inquilino eliminado y no puede volver a usarse",
+	INVALID_TENANT_SIGNING_KEY: "Clave de firma no válida",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Este inquilino ya tiene una siguiente clave de firma; actívala primero",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Este inquilino no tiene ninguna clave de firma en ese estado",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"La siguiente clave de firma no lleva publicada el tiempo suficiente para activarla",
+	INVALID_SIGNING_KEY: "Clave de firma no válida",
+	SIGNING_KEY_EXISTS:
+		"Ya existe una siguiente clave de firma; actívala primero",
+	SIGNING_KEY_NOT_FOUND: "No hay ninguna clave de firma en ese estado",
+	SIGNING_KEY_TOO_NEW:
+		"La siguiente clave de firma no lleva publicada el tiempo suficiente para activarla",
 };

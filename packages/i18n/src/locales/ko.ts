@@ -528,4 +528,49 @@ export const ko: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"이 승인에는 실제로 자리에 있다는 증명이 필요합니다. WebAuthn 챌린지를 완료하세요.",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn 확인에 실패했습니다",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "알 수 없는 SAML 서비스 제공자입니다",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL이 이 서비스 제공자에 등록되어 있지 않습니다",
+	IDP_INITIATED_NOT_ALLOWED:
+		"이 애플리케이션은 ID 공급자에서 시작한 로그인을 허용하지 않습니다",
+	INVALID_SAML_REQUEST: "SAML 요청이 올바르지 않습니다",
+	UNSIGNED_SAML_REQUEST: "이 서비스 제공자는 서명된 AuthnRequest를 요구합니다",
+	DUPLICATE_REQUEST_ID: "이 AuthnRequest는 이미 처리되었습니다",
+	RELAY_STATE_TOO_LONG: "RelayState가 허용된 길이를 초과합니다",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML 로그인 요청이 만료되었거나 이미 사용되었습니다",
+	ACCOUNT_INACTIVE: "계정이 활성 상태가 아닙니다",
+	SESSION_NOT_ALLOWED:
+		"이 종류의 세션으로는 다른 애플리케이션에 로그인할 수 없습니다",
+	REAUTHENTICATION_REQUIRED: "이 애플리케이션은 다시 로그인할 것을 요구합니다",
+	LOGOUT_NOT_SUPPORTED:
+		"이 애플리케이션은 단일 로그아웃이 설정되어 있지 않습니다",
+	LOGOUT_STATE_NOT_FOUND: "로그아웃이 만료되었거나 이미 완료되었습니다",
+	INVALID_RETURN_TO: "로그아웃 후 돌아갈 주소가 허용되지 않습니다",
+	REGISTRY_NOT_ALLOWED: "SAML 서비스 제공자를 관리할 권한이 없습니다",
+	INVALID_SERVICE_PROVIDER: "서비스 제공자 구성이 올바르지 않습니다",
+	SERVICE_PROVIDER_EXISTS:
+		"이 id 또는 entity ID를 가진 서비스 제공자가 이미 있습니다",
+	SERVICE_PROVIDER_NOT_FOUND: "서비스 제공자를 찾을 수 없습니다",
+	SERVICE_PROVIDER_IN_CODE:
+		"이 서비스 제공자는 코드에 정의되어 있어 여기에서 관리할 수 없습니다",
+	INVALID_TENANT: "테넌트가 올바르지 않습니다",
+	TENANT_EXISTS: "이 조직은 이미 테넌트이거나 테넌트 키가 사용 중입니다",
+	TENANT_NOT_FOUND: "테넌트를 찾을 수 없습니다",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"이 테넌트에는 아직 서비스 제공자가 있습니다. 먼저 제거하세요",
+	TENANT_KEY_RETIRED:
+		"이 테넌트 키는 삭제된 테넌트의 것이어서 다시 사용할 수 없습니다",
+	INVALID_TENANT_SIGNING_KEY: "서명 키가 올바르지 않습니다",
+	TENANT_SIGNING_KEY_EXISTS:
+		"이 테넌트에는 이미 다음 서명 키가 있습니다. 먼저 활성화하세요",
+	TENANT_SIGNING_KEY_NOT_FOUND: "이 테넌트에는 해당 상태의 서명 키가 없습니다",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"다음 서명 키가 활성화할 만큼 오래 게시되지 않았습니다",
+	INVALID_SIGNING_KEY: "서명 키가 올바르지 않습니다",
+	SIGNING_KEY_EXISTS: "다음 서명 키가 이미 있습니다. 먼저 활성화하세요",
+	SIGNING_KEY_NOT_FOUND: "해당 상태의 서명 키가 없습니다",
+	SIGNING_KEY_TOO_NEW: "다음 서명 키가 활성화할 만큼 오래 게시되지 않았습니다",
 };

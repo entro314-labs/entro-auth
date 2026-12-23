@@ -560,4 +560,54 @@ export const ja: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"この承認には、本人がその場にいることの証明が必要です。WebAuthn チャレンジを完了してください。",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn の検証に失敗しました",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "不明な SAML サービスプロバイダーです",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL はこのサービスプロバイダーに登録されていません",
+	IDP_INITIATED_NOT_ALLOWED:
+		"このアプリケーションは、ID プロバイダーから開始されたサインインを受け付けません",
+	INVALID_SAML_REQUEST: "SAML リクエストが無効です",
+	UNSIGNED_SAML_REQUEST:
+		"このサービスプロバイダーは署名付きの AuthnRequest を必要とします",
+	DUPLICATE_REQUEST_ID: "この AuthnRequest はすでに処理されています",
+	RELAY_STATE_TOO_LONG: "RelayState が許可された長さを超えています",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML サインインリクエストの有効期限が切れているか、すでに使用されています",
+	ACCOUNT_INACTIVE: "アカウントが有効ではありません",
+	SESSION_NOT_ALLOWED:
+		"この種類のセッションは、他のアプリケーションへのサインインには使用できません",
+	REAUTHENTICATION_REQUIRED:
+		"このアプリケーションでは、もう一度サインインする必要があります",
+	LOGOUT_NOT_SUPPORTED:
+		"このアプリケーションはシングルログアウト用に設定されていません",
+	LOGOUT_STATE_NOT_FOUND:
+		"ログアウトの有効期限が切れているか、すでに完了しています",
+	INVALID_RETURN_TO: "ログアウト後の戻り先アドレスは許可されていません",
+	REGISTRY_NOT_ALLOWED: "SAML サービスプロバイダーを管理する権限がありません",
+	INVALID_SERVICE_PROVIDER: "サービスプロバイダーの設定が無効です",
+	SERVICE_PROVIDER_EXISTS:
+		"この id または entity ID のサービスプロバイダーはすでに存在します",
+	SERVICE_PROVIDER_NOT_FOUND: "サービスプロバイダーが見つかりません",
+	SERVICE_PROVIDER_IN_CODE:
+		"このサービスプロバイダーはコードで定義されているため、ここでは管理できません",
+	INVALID_TENANT: "テナントが無効です",
+	TENANT_EXISTS:
+		"この組織はすでにテナントであるか、テナントキーが使用されています",
+	TENANT_NOT_FOUND: "テナントが見つかりません",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"このテナントにはまだサービスプロバイダーがあります。先に削除してください",
+	TENANT_KEY_RETIRED:
+		"このテナントキーは削除済みのテナントのものであり、再利用できません",
+	INVALID_TENANT_SIGNING_KEY: "署名キーが無効です",
+	TENANT_SIGNING_KEY_EXISTS:
+		"このテナントにはすでに次の署名キーがあります。先に有効化してください",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"このテナントには、その状態の署名キーがありません",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"次の署名キーは、有効化できるほど長く公開されていません",
+	INVALID_SIGNING_KEY: "署名キーが無効です",
+	SIGNING_KEY_EXISTS: "次の署名キーがすでにあります。先に有効化してください",
+	SIGNING_KEY_NOT_FOUND: "その状態の署名キーはありません",
+	SIGNING_KEY_TOO_NEW: "次の署名キーは、有効化できるほど長く公開されていません",
 };

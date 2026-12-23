@@ -521,4 +521,45 @@ export const ar: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"تتطلب هذه الموافقة إثبات الحضور الفعلي. أكمل تحدي WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "فشل التحقق عبر WebAuthn",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "مزود خدمة SAML غير معروف",
+	ACS_URL_NOT_ALLOWED: "AssertionConsumerServiceURL غير مسجل لمزود الخدمة هذا",
+	IDP_INITIATED_NOT_ALLOWED:
+		"هذا التطبيق لا يقبل تسجيل الدخول الذي يبدأ من مزود الهوية",
+	INVALID_SAML_REQUEST: "طلب SAML غير صالح",
+	UNSIGNED_SAML_REQUEST: "مزود الخدمة هذا يتطلب طلبات AuthnRequest موقعة",
+	DUPLICATE_REQUEST_ID: "تمت معالجة طلب AuthnRequest هذا من قبل",
+	RELAY_STATE_TOO_LONG: "RelayState يتجاوز الطول المسموح به",
+	PENDING_REQUEST_NOT_FOUND:
+		"انتهت صلاحية طلب تسجيل الدخول عبر SAML أو تم استخدامه من قبل",
+	ACCOUNT_INACTIVE: "حسابك غير نشط",
+	SESSION_NOT_ALLOWED:
+		"لا يمكن استخدام هذا النوع من الجلسات لتسجيل الدخول إلى تطبيقات أخرى",
+	REAUTHENTICATION_REQUIRED: "هذا التطبيق يتطلب منك تسجيل الدخول مرة أخرى",
+	LOGOUT_NOT_SUPPORTED: "هذا التطبيق غير مهيأ لتسجيل الخروج الموحد",
+	LOGOUT_STATE_NOT_FOUND: "انتهت صلاحية تسجيل الخروج أو اكتمل من قبل",
+	INVALID_RETURN_TO: "عنوان العودة بعد تسجيل الخروج غير مسموح به",
+	REGISTRY_NOT_ALLOWED: "غير مسموح لك بإدارة مزودي خدمة SAML",
+	INVALID_SERVICE_PROVIDER: "إعدادات مزود الخدمة غير صالحة",
+	SERVICE_PROVIDER_EXISTS: "يوجد بالفعل مزود خدمة بهذا المعرف أو entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "لم يتم العثور على مزود الخدمة",
+	SERVICE_PROVIDER_IN_CODE: "مزود الخدمة هذا معرف في الكود ولا يمكن إدارته هنا",
+	INVALID_TENANT: "مستأجر غير صالح",
+	TENANT_EXISTS: "هذه المؤسسة مستأجر بالفعل، أو مفتاح المستأجر مستخدم",
+	TENANT_NOT_FOUND: "لم يتم العثور على المستأجر",
+	TENANT_HAS_SERVICE_PROVIDERS: "ما زال لدى هذا المستأجر مزودو خدمة؛ أزلهم أولاً",
+	TENANT_KEY_RETIRED:
+		"مفتاح المستأجر هذا كان لمستأجر محذوف ولا يمكن استخدامه مرة أخرى",
+	INVALID_TENANT_SIGNING_KEY: "مفتاح التوقيع غير صالح",
+	TENANT_SIGNING_KEY_EXISTS:
+		"لدى هذا المستأجر مفتاح توقيع تالٍ بالفعل؛ فعّله أولاً",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"ليس لدى هذا المستأجر مفتاح توقيع في هذه الحالة",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"لم يمضِ على نشر مفتاح التوقيع التالي وقت كافٍ لتفعيله",
+	INVALID_SIGNING_KEY: "مفتاح التوقيع غير صالح",
+	SIGNING_KEY_EXISTS: "يوجد مفتاح توقيع تالٍ بالفعل؛ فعّله أولاً",
+	SIGNING_KEY_NOT_FOUND: "لا يوجد مفتاح توقيع في هذه الحالة",
+	SIGNING_KEY_TOO_NEW: "لم يمضِ على نشر مفتاح التوقيع التالي وقت كافٍ لتفعيله",
 };

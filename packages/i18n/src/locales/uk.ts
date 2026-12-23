@@ -567,4 +567,51 @@ export const uk: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Для цього схвалення потрібне підтвердження фізичної присутності. Пройдіть перевірку WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Перевірка WebAuthn не вдалася",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Невідомий постачальник послуг SAML",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL не зареєстровано для цього постачальника послуг",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Цей застосунок не приймає вхід, розпочатий постачальником ідентифікації",
+	INVALID_SAML_REQUEST: "Неприпустимий запит SAML",
+	UNSIGNED_SAML_REQUEST:
+		"Цей постачальник послуг вимагає підписаних AuthnRequest",
+	DUPLICATE_REQUEST_ID: "Цей AuthnRequest уже оброблено",
+	RELAY_STATE_TOO_LONG: "RelayState перевищує дозволену довжину",
+	PENDING_REQUEST_NOT_FOUND:
+		"Термін дії запиту на вхід SAML минув, або запит уже використано",
+	ACCOUNT_INACTIVE: "Ваш обліковий запис не активний",
+	SESSION_NOT_ALLOWED:
+		"Цей тип сеансу не можна використовувати для входу в інші застосунки",
+	REAUTHENTICATION_REQUIRED: "Цей застосунок вимагає ввійти знову",
+	LOGOUT_NOT_SUPPORTED: "Цей застосунок не налаштовано для єдиного виходу",
+	LOGOUT_STATE_NOT_FOUND: "Термін дії виходу минув, або вихід уже завершено",
+	INVALID_RETURN_TO: "Адреса повернення після виходу не дозволена",
+	REGISTRY_NOT_ALLOWED: "Вам не дозволено керувати постачальниками послуг SAML",
+	INVALID_SERVICE_PROVIDER: "Неприпустима конфігурація постачальника послуг",
+	SERVICE_PROVIDER_EXISTS:
+		"Постачальник послуг із таким id або entity ID уже існує",
+	SERVICE_PROVIDER_NOT_FOUND: "Постачальника послуг не знайдено",
+	SERVICE_PROVIDER_IN_CODE:
+		"Цього постачальника послуг визначено в коді, і ним не можна керувати тут",
+	INVALID_TENANT: "Неприпустимий орендар",
+	TENANT_EXISTS: "Ця організація вже є орендарем, або ключ орендаря зайнято",
+	TENANT_NOT_FOUND: "Орендаря не знайдено",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Цей орендар ще має постачальників послуг; спершу видаліть їх",
+	TENANT_KEY_RETIRED:
+		"Цей ключ орендаря належав видаленому орендарю і не може бути використаний знову",
+	INVALID_TENANT_SIGNING_KEY: "Неприпустимий ключ підпису",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Цей орендар уже має наступний ключ підпису; спершу активуйте його",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Цей орендар не має ключа підпису в такому стані",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Наступний ключ підпису опубліковано недостатньо давно, щоб його активувати",
+	INVALID_SIGNING_KEY: "Неприпустимий ключ підпису",
+	SIGNING_KEY_EXISTS: "Наступний ключ підпису вже є; спершу активуйте його",
+	SIGNING_KEY_NOT_FOUND: "Немає ключа підпису в такому стані",
+	SIGNING_KEY_TOO_NEW:
+		"Наступний ключ підпису опубліковано недостатньо давно, щоб його активувати",
 };

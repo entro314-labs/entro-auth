@@ -531,4 +531,49 @@ export const fa: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"این تأیید به اثبات حضور فیزیکی نیاز دارد. چالش WebAuthn را تکمیل کنید.",
 	WEBAUTHN_VERIFICATION_FAILED: "تأیید WebAuthn ناموفق بود",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "ارائه‌دهنده خدمت SAML ناشناخته است",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL برای این ارائه‌دهنده خدمت ثبت نشده است",
+	IDP_INITIATED_NOT_ALLOWED:
+		"این برنامه ورودی را که از ارائه‌دهنده هویت آغاز شده باشد نمی‌پذیرد",
+	INVALID_SAML_REQUEST: "درخواست SAML نامعتبر است",
+	UNSIGNED_SAML_REQUEST: "این ارائه‌دهنده خدمت AuthnRequest امضاشده لازم دارد",
+	DUPLICATE_REQUEST_ID: "این AuthnRequest قبلاً پردازش شده است",
+	RELAY_STATE_TOO_LONG: "RelayState از طول مجاز بیشتر است",
+	PENDING_REQUEST_NOT_FOUND:
+		"درخواست ورود SAML منقضی شده یا قبلاً استفاده شده است",
+	ACCOUNT_INACTIVE: "حساب شما فعال نیست",
+	SESSION_NOT_ALLOWED:
+		"از این نوع نشست نمی‌توان برای ورود به برنامه‌های دیگر استفاده کرد",
+	REAUTHENTICATION_REQUIRED: "این برنامه لازم دارد دوباره وارد شوید",
+	LOGOUT_NOT_SUPPORTED: "این برنامه برای خروج یکپارچه تنظیم نشده است",
+	LOGOUT_STATE_NOT_FOUND: "خروج منقضی شده یا قبلاً کامل شده است",
+	INVALID_RETURN_TO: "نشانی بازگشت پس از خروج مجاز نیست",
+	REGISTRY_NOT_ALLOWED: "شما اجازه مدیریت ارائه‌دهندگان خدمت SAML را ندارید",
+	INVALID_SERVICE_PROVIDER: "پیکربندی ارائه‌دهنده خدمت نامعتبر است",
+	SERVICE_PROVIDER_EXISTS:
+		"ارائه‌دهنده خدمتی با این شناسه یا entity ID از قبل وجود دارد",
+	SERVICE_PROVIDER_NOT_FOUND: "ارائه‌دهنده خدمت پیدا نشد",
+	SERVICE_PROVIDER_IN_CODE:
+		"این ارائه‌دهنده خدمت در کد تعریف شده است و اینجا قابل مدیریت نیست",
+	INVALID_TENANT: "مستأجر نامعتبر است",
+	TENANT_EXISTS: "این سازمان از قبل مستأجر است، یا کلید مستأجر گرفته شده است",
+	TENANT_NOT_FOUND: "مستأجر پیدا نشد",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"این مستأجر هنوز ارائه‌دهنده خدمت دارد؛ ابتدا آن‌ها را حذف کنید",
+	TENANT_KEY_RETIRED:
+		"این کلید مستأجر متعلق به مستأجری حذف‌شده بوده و دوباره قابل استفاده نیست",
+	INVALID_TENANT_SIGNING_KEY: "کلید امضا نامعتبر است",
+	TENANT_SIGNING_KEY_EXISTS:
+		"این مستأجر از قبل کلید امضای بعدی دارد؛ ابتدا آن را فعال کنید",
+	TENANT_SIGNING_KEY_NOT_FOUND: "این مستأجر کلید امضایی در آن وضعیت ندارد",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"کلید امضای بعدی به اندازه کافی منتشر نشده است تا فعال شود",
+	INVALID_SIGNING_KEY: "کلید امضا نامعتبر است",
+	SIGNING_KEY_EXISTS: "کلید امضای بعدی از قبل وجود دارد؛ ابتدا آن را فعال کنید",
+	SIGNING_KEY_NOT_FOUND: "کلید امضایی در آن وضعیت وجود ندارد",
+	SIGNING_KEY_TOO_NEW:
+		"کلید امضای بعدی به اندازه کافی منتشر نشده است تا فعال شود",
 };

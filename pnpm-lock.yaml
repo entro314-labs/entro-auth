@@ -1355,6 +1355,9 @@ importers:
       '@entro-auth/passkey':
         specifier: workspace:*
         version: link:../passkey
+      '@entro-auth/saml-idp':
+        specifier: workspace:*
+        version: link:../saml-idp
       '@entro-auth/sso':
         specifier: workspace:*
         version: link:../sso

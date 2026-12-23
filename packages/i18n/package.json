@@ -75,6 +75,7 @@
     "@entro-auth/dbsc": "workspace:*",
     "@entro-auth/opsisid": "workspace:*",
     "@entro-auth/passkey": "workspace:*",
+    "@entro-auth/saml-idp": "workspace:*",
     "@entro-auth/sso": "workspace:*",
     "entro-auth": "workspace:*",
     "tsdown": "catalog:"

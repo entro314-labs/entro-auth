@@ -553,4 +553,52 @@ export const vi: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Việc phê duyệt này yêu cầu bằng chứng về sự hiện diện trực tiếp. Hãy hoàn thành thử thách WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Xác minh WebAuthn thất bại",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Nhà cung cấp dịch vụ SAML không xác định",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL chưa được đăng ký cho nhà cung cấp dịch vụ này",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Ứng dụng này không chấp nhận đăng nhập bắt đầu từ nhà cung cấp danh tính",
+	INVALID_SAML_REQUEST: "Yêu cầu SAML không hợp lệ",
+	UNSIGNED_SAML_REQUEST: "Nhà cung cấp dịch vụ này yêu cầu AuthnRequest đã ký",
+	DUPLICATE_REQUEST_ID: "AuthnRequest này đã được xử lý",
+	RELAY_STATE_TOO_LONG: "RelayState vượt quá độ dài cho phép",
+	PENDING_REQUEST_NOT_FOUND:
+		"Yêu cầu đăng nhập SAML đã hết hạn hoặc đã được sử dụng",
+	ACCOUNT_INACTIVE: "Tài khoản của bạn không hoạt động",
+	SESSION_NOT_ALLOWED:
+		"Không thể dùng loại phiên này để đăng nhập vào ứng dụng khác",
+	REAUTHENTICATION_REQUIRED: "Ứng dụng này yêu cầu bạn đăng nhập lại",
+	LOGOUT_NOT_SUPPORTED:
+		"Ứng dụng này chưa được thiết lập cho đăng xuất một lần",
+	LOGOUT_STATE_NOT_FOUND: "Phiên đăng xuất đã hết hạn hoặc đã hoàn tất",
+	INVALID_RETURN_TO: "Địa chỉ quay lại sau khi đăng xuất không được phép",
+	REGISTRY_NOT_ALLOWED:
+		"Bạn không được phép quản lý các nhà cung cấp dịch vụ SAML",
+	INVALID_SERVICE_PROVIDER: "Cấu hình nhà cung cấp dịch vụ không hợp lệ",
+	SERVICE_PROVIDER_EXISTS:
+		"Đã có nhà cung cấp dịch vụ với id hoặc entity ID này",
+	SERVICE_PROVIDER_NOT_FOUND: "Không tìm thấy nhà cung cấp dịch vụ",
+	SERVICE_PROVIDER_IN_CODE:
+		"Nhà cung cấp dịch vụ này được định nghĩa trong mã và không thể quản lý tại đây",
+	INVALID_TENANT: "Đối tượng thuê không hợp lệ",
+	TENANT_EXISTS:
+		"Tổ chức này đã là đối tượng thuê, hoặc khóa đối tượng thuê đã được dùng",
+	TENANT_NOT_FOUND: "Không tìm thấy đối tượng thuê",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Đối tượng thuê này vẫn còn nhà cung cấp dịch vụ; hãy xóa chúng trước",
+	TENANT_KEY_RETIRED:
+		"Khóa đối tượng thuê này thuộc về một đối tượng thuê đã xóa và không thể dùng lại",
+	INVALID_TENANT_SIGNING_KEY: "Khóa ký không hợp lệ",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Đối tượng thuê này đã có khóa ký kế tiếp; hãy kích hoạt nó trước",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Đối tượng thuê này không có khóa ký ở trạng thái đó",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Khóa ký kế tiếp chưa được công bố đủ lâu để kích hoạt",
+	INVALID_SIGNING_KEY: "Khóa ký không hợp lệ",
+	SIGNING_KEY_EXISTS: "Đã có khóa ký kế tiếp; hãy kích hoạt nó trước",
+	SIGNING_KEY_NOT_FOUND: "Không có khóa ký ở trạng thái đó",
+	SIGNING_KEY_TOO_NEW: "Khóa ký kế tiếp chưa được công bố đủ lâu để kích hoạt",
 };

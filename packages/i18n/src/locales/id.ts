@@ -568,4 +568,54 @@ export const id: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Persetujuan ini memerlukan bukti kehadiran fisik. Selesaikan tantangan WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Verifikasi WebAuthn gagal",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Penyedia layanan SAML tidak dikenal",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL tidak terdaftar untuk penyedia layanan ini",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Aplikasi ini tidak menerima masuk yang dimulai dari penyedia identitas",
+	INVALID_SAML_REQUEST: "Permintaan SAML tidak valid",
+	UNSIGNED_SAML_REQUEST:
+		"Penyedia layanan ini mewajibkan AuthnRequest yang ditandatangani",
+	DUPLICATE_REQUEST_ID: "AuthnRequest ini sudah diproses",
+	RELAY_STATE_TOO_LONG: "RelayState melebihi panjang yang diizinkan",
+	PENDING_REQUEST_NOT_FOUND:
+		"Permintaan masuk SAML telah kedaluwarsa atau sudah digunakan",
+	ACCOUNT_INACTIVE: "Akun Anda tidak aktif",
+	SESSION_NOT_ALLOWED:
+		"Jenis sesi ini tidak dapat digunakan untuk masuk ke aplikasi lain",
+	REAUTHENTICATION_REQUIRED: "Aplikasi ini mengharuskan Anda masuk kembali",
+	LOGOUT_NOT_SUPPORTED: "Aplikasi ini tidak disiapkan untuk single logout",
+	LOGOUT_STATE_NOT_FOUND: "Proses keluar telah kedaluwarsa atau sudah selesai",
+	INVALID_RETURN_TO: "Alamat kembali setelah keluar tidak diizinkan",
+	REGISTRY_NOT_ALLOWED: "Anda tidak diizinkan mengelola penyedia layanan SAML",
+	INVALID_SERVICE_PROVIDER: "Konfigurasi penyedia layanan tidak valid",
+	SERVICE_PROVIDER_EXISTS:
+		"Penyedia layanan dengan id atau entity ID ini sudah ada",
+	SERVICE_PROVIDER_NOT_FOUND: "Penyedia layanan tidak ditemukan",
+	SERVICE_PROVIDER_IN_CODE:
+		"Penyedia layanan ini didefinisikan dalam kode dan tidak dapat dikelola di sini",
+	INVALID_TENANT: "Tenant tidak valid",
+	TENANT_EXISTS:
+		"Organisasi ini sudah menjadi tenant, atau kunci tenant sudah dipakai",
+	TENANT_NOT_FOUND: "Tenant tidak ditemukan",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Tenant ini masih memiliki penyedia layanan; hapus terlebih dahulu",
+	TENANT_KEY_RETIRED:
+		"Kunci tenant ini milik tenant yang telah dihapus dan tidak dapat digunakan lagi",
+	INVALID_TENANT_SIGNING_KEY: "Kunci penandatanganan tidak valid",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Tenant ini sudah memiliki kunci penandatanganan berikutnya; aktifkan terlebih dahulu",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Tenant ini tidak memiliki kunci penandatanganan dalam keadaan tersebut",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Kunci penandatanganan berikutnya belum cukup lama diterbitkan untuk diaktifkan",
+	INVALID_SIGNING_KEY: "Kunci penandatanganan tidak valid",
+	SIGNING_KEY_EXISTS:
+		"Sudah ada kunci penandatanganan berikutnya; aktifkan terlebih dahulu",
+	SIGNING_KEY_NOT_FOUND:
+		"Tidak ada kunci penandatanganan dalam keadaan tersebut",
+	SIGNING_KEY_TOO_NEW:
+		"Kunci penandatanganan berikutnya belum cukup lama diterbitkan untuk diaktifkan",
 };

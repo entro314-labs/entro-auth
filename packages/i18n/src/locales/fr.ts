@@ -606,4 +606,58 @@ export const fr: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Cette approbation exige une preuve de présence physique. Relevez le défi WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Échec de la vérification WebAuthn",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Fournisseur de services SAML inconnu",
+	ACS_URL_NOT_ALLOWED:
+		"L'AssertionConsumerServiceURL n'est pas enregistrée pour ce fournisseur de services",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Cette application n'accepte pas les connexions lancées depuis le fournisseur d'identité",
+	INVALID_SAML_REQUEST: "Requête SAML non valide",
+	UNSIGNED_SAML_REQUEST:
+		"Ce fournisseur de services exige des AuthnRequests signés",
+	DUPLICATE_REQUEST_ID: "Cet AuthnRequest a déjà été traité",
+	RELAY_STATE_TOO_LONG: "RelayState dépasse la longueur autorisée",
+	PENDING_REQUEST_NOT_FOUND:
+		"La demande de connexion SAML a expiré ou a déjà été utilisée",
+	ACCOUNT_INACTIVE: "Votre compte n'est pas actif",
+	SESSION_NOT_ALLOWED:
+		"Ce type de session ne peut pas servir à se connecter à d'autres applications",
+	REAUTHENTICATION_REQUIRED:
+		"Cette application exige que vous vous reconnectiez",
+	LOGOUT_NOT_SUPPORTED:
+		"Cette application n'est pas configurée pour la déconnexion unique",
+	LOGOUT_STATE_NOT_FOUND: "La déconnexion a expiré ou est déjà terminée",
+	INVALID_RETURN_TO:
+		"L'adresse de retour après la déconnexion n'est pas autorisée",
+	REGISTRY_NOT_ALLOWED:
+		"Vous n'êtes pas autorisé à gérer les fournisseurs de services SAML",
+	INVALID_SERVICE_PROVIDER:
+		"Configuration du fournisseur de services non valide",
+	SERVICE_PROVIDER_EXISTS:
+		"Un fournisseur de services avec cet id ou cet entity ID existe déjà",
+	SERVICE_PROVIDER_NOT_FOUND: "Fournisseur de services introuvable",
+	SERVICE_PROVIDER_IN_CODE:
+		"Ce fournisseur de services est défini dans le code et ne peut pas être géré ici",
+	INVALID_TENANT: "Locataire non valide",
+	TENANT_EXISTS:
+		"Cette organisation est déjà un locataire, ou la clé de locataire est déjà prise",
+	TENANT_NOT_FOUND: "Locataire introuvable",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Ce locataire a encore des fournisseurs de services ; supprimez-les d'abord",
+	TENANT_KEY_RETIRED:
+		"Cette clé de locataire appartenait à un locataire supprimé et ne peut pas être réutilisée",
+	INVALID_TENANT_SIGNING_KEY: "Clé de signature non valide",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Ce locataire a déjà une prochaine clé de signature ; activez-la d'abord",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Ce locataire n'a aucune clé de signature dans cet état",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"La prochaine clé de signature n'est pas publiée depuis assez longtemps pour être activée",
+	INVALID_SIGNING_KEY: "Clé de signature non valide",
+	SIGNING_KEY_EXISTS:
+		"Il existe déjà une prochaine clé de signature ; activez-la d'abord",
+	SIGNING_KEY_NOT_FOUND: "Il n'y a aucune clé de signature dans cet état",
+	SIGNING_KEY_TOO_NEW:
+		"La prochaine clé de signature n'est pas publiée depuis assez longtemps pour être activée",
 };

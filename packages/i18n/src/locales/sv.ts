@@ -569,4 +569,55 @@ export const sv: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Det här godkännandet kräver bevis på fysisk närvaro. Slutför WebAuthn-utmaningen.",
 	WEBAUTHN_VERIFICATION_FAILED: "WebAuthn-verifieringen misslyckades",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Okänd SAML-tjänsteleverantör",
+	ACS_URL_NOT_ALLOWED:
+		"AssertionConsumerServiceURL är inte registrerad för den här tjänsteleverantören",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Den här applikationen tar inte emot inloggning som startats från identitetsleverantören",
+	INVALID_SAML_REQUEST: "Ogiltig SAML-begäran",
+	UNSIGNED_SAML_REQUEST:
+		"Den här tjänsteleverantören kräver signerade AuthnRequests",
+	DUPLICATE_REQUEST_ID: "Den här AuthnRequest har redan behandlats",
+	RELAY_STATE_TOO_LONG: "RelayState överskrider den tillåtna längden",
+	PENDING_REQUEST_NOT_FOUND:
+		"SAML-inloggningsbegäran har gått ut eller har redan använts",
+	ACCOUNT_INACTIVE: "Ditt konto är inte aktivt",
+	SESSION_NOT_ALLOWED:
+		"Den här typen av session kan inte användas för att logga in i andra applikationer",
+	REAUTHENTICATION_REQUIRED:
+		"Den här applikationen kräver att du loggar in igen",
+	LOGOUT_NOT_SUPPORTED:
+		"Den här applikationen är inte konfigurerad för single logout",
+	LOGOUT_STATE_NOT_FOUND: "Utloggningen har gått ut eller är redan slutförd",
+	INVALID_RETURN_TO: "Returadressen efter utloggning är inte tillåten",
+	REGISTRY_NOT_ALLOWED: "Du får inte hantera SAML-tjänsteleverantörer",
+	INVALID_SERVICE_PROVIDER: "Ogiltig konfiguration för tjänsteleverantören",
+	SERVICE_PROVIDER_EXISTS:
+		"Det finns redan en tjänsteleverantör med detta id eller entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Tjänsteleverantören hittades inte",
+	SERVICE_PROVIDER_IN_CODE:
+		"Den här tjänsteleverantören är definierad i koden och kan inte hanteras här",
+	INVALID_TENANT: "Ogiltig klient",
+	TENANT_EXISTS:
+		"Den här organisationen är redan en klient, eller så är klientnyckeln upptagen",
+	TENANT_NOT_FOUND: "Klienten hittades inte",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Den här klienten har fortfarande tjänsteleverantörer; ta bort dem först",
+	TENANT_KEY_RETIRED:
+		"Den här klientnyckeln tillhörde en borttagen klient och kan inte användas igen",
+	INVALID_TENANT_SIGNING_KEY: "Ogiltig signeringsnyckel",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Den här klienten har redan en nästa signeringsnyckel; aktivera den först",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Den här klienten har ingen signeringsnyckel i det tillståndet",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Nästa signeringsnyckel har inte varit publicerad tillräckligt länge för att aktiveras",
+	INVALID_SIGNING_KEY: "Ogiltig signeringsnyckel",
+	SIGNING_KEY_EXISTS:
+		"Det finns redan en nästa signeringsnyckel; aktivera den först",
+	SIGNING_KEY_NOT_FOUND: "Det finns ingen signeringsnyckel i det tillståndet",
+	SIGNING_KEY_TOO_NEW:
+		"Nästa signeringsnyckel har inte varit publicerad tillräckligt länge för att aktiveras",
 };

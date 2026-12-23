@@ -599,4 +599,57 @@ export const de: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Diese Genehmigung erfordert einen Nachweis der physischen Anwesenheit. Schließen Sie die WebAuthn-Challenge ab.",
 	WEBAUTHN_VERIFICATION_FAILED: "Die WebAuthn-Verifizierung ist fehlgeschlagen",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Unbekannter SAML-Service-Provider",
+	ACS_URL_NOT_ALLOWED:
+		"Die AssertionConsumerServiceURL ist für diesen Service-Provider nicht registriert",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Diese Anwendung akzeptiert keine Anmeldung, die vom Identitätsanbieter gestartet wurde",
+	INVALID_SAML_REQUEST: "Ungültige SAML-Anfrage",
+	UNSIGNED_SAML_REQUEST:
+		"Dieser Service-Provider verlangt signierte AuthnRequests",
+	DUPLICATE_REQUEST_ID: "Dieser AuthnRequest wurde bereits verarbeitet",
+	RELAY_STATE_TOO_LONG: "RelayState überschreitet die zulässige Länge",
+	PENDING_REQUEST_NOT_FOUND:
+		"Die SAML-Anmeldeanfrage ist abgelaufen oder wurde bereits verwendet",
+	ACCOUNT_INACTIVE: "Ihr Konto ist nicht aktiv",
+	SESSION_NOT_ALLOWED:
+		"Mit dieser Art von Sitzung ist keine Anmeldung bei anderen Anwendungen möglich",
+	REAUTHENTICATION_REQUIRED:
+		"Diese Anwendung verlangt, dass Sie sich erneut anmelden",
+	LOGOUT_NOT_SUPPORTED:
+		"Diese Anwendung ist nicht für Single Logout eingerichtet",
+	LOGOUT_STATE_NOT_FOUND:
+		"Die Abmeldung ist abgelaufen oder wurde bereits abgeschlossen",
+	INVALID_RETURN_TO:
+		"Die Rücksprungadresse nach der Abmeldung ist nicht erlaubt",
+	REGISTRY_NOT_ALLOWED: "Sie dürfen keine SAML-Service-Provider verwalten",
+	INVALID_SERVICE_PROVIDER: "Ungültige Service-Provider-Konfiguration",
+	SERVICE_PROVIDER_EXISTS:
+		"Ein Service-Provider mit dieser ID oder Entity-ID existiert bereits",
+	SERVICE_PROVIDER_NOT_FOUND: "Service-Provider nicht gefunden",
+	SERVICE_PROVIDER_IN_CODE:
+		"Dieser Service-Provider ist im Code definiert und kann hier nicht verwaltet werden",
+	INVALID_TENANT: "Ungültiger Mandant",
+	TENANT_EXISTS:
+		"Diese Organisation ist bereits ein Mandant, oder der Mandantenschlüssel ist vergeben",
+	TENANT_NOT_FOUND: "Mandant nicht gefunden",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Dieser Mandant hat noch Service-Provider; entfernen Sie diese zuerst",
+	TENANT_KEY_RETIRED:
+		"Dieser Mandantenschlüssel gehörte zu einem gelöschten Mandanten und kann nicht erneut verwendet werden",
+	INVALID_TENANT_SIGNING_KEY: "Ungültiger Signaturschlüssel",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Dieser Mandant hat bereits einen nächsten Signaturschlüssel; aktivieren Sie ihn zuerst",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Dieser Mandant hat keinen Signaturschlüssel in diesem Zustand",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"Der nächste Signaturschlüssel ist noch nicht lange genug veröffentlicht, um aktiviert zu werden",
+	INVALID_SIGNING_KEY: "Ungültiger Signaturschlüssel",
+	SIGNING_KEY_EXISTS:
+		"Es gibt bereits einen nächsten Signaturschlüssel; aktivieren Sie ihn zuerst",
+	SIGNING_KEY_NOT_FOUND: "Es gibt keinen Signaturschlüssel in diesem Zustand",
+	SIGNING_KEY_TOO_NEW:
+		"Der nächste Signaturschlüssel ist noch nicht lange genug veröffentlicht, um aktiviert zu werden",
 };

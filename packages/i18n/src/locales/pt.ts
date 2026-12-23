@@ -588,4 +588,55 @@ export const pt: TranslationDictionary = {
 	WEBAUTHN_REQUIRED:
 		"Esta aprovação exige prova de presença física. Conclua o desafio WebAuthn.",
 	WEBAUTHN_VERIFICATION_FAILED: "Falha na verificação WebAuthn",
+
+	// SAML identity provider plugin
+	UNKNOWN_SERVICE_PROVIDER: "Provedor de serviços SAML desconhecido",
+	ACS_URL_NOT_ALLOWED:
+		"A AssertionConsumerServiceURL não está registrada para este provedor de serviços",
+	IDP_INITIATED_NOT_ALLOWED:
+		"Este aplicativo não aceita logins iniciados pelo provedor de identidade",
+	INVALID_SAML_REQUEST: "Solicitação SAML inválida",
+	UNSIGNED_SAML_REQUEST:
+		"Este provedor de serviços exige AuthnRequests assinados",
+	DUPLICATE_REQUEST_ID: "Este AuthnRequest já foi processado",
+	RELAY_STATE_TOO_LONG: "RelayState excede o comprimento permitido",
+	PENDING_REQUEST_NOT_FOUND:
+		"A solicitação de login SAML expirou ou já foi usada",
+	ACCOUNT_INACTIVE: "Sua conta não está ativa",
+	SESSION_NOT_ALLOWED:
+		"Este tipo de sessão não pode ser usado para entrar em outros aplicativos",
+	REAUTHENTICATION_REQUIRED: "Este aplicativo exige que você entre novamente",
+	LOGOUT_NOT_SUPPORTED:
+		"Este aplicativo não está configurado para logout único",
+	LOGOUT_STATE_NOT_FOUND: "O logout expirou ou já foi concluído",
+	INVALID_RETURN_TO: "O endereço de retorno após o logout não é permitido",
+	REGISTRY_NOT_ALLOWED:
+		"Você não tem permissão para gerenciar provedores de serviços SAML",
+	INVALID_SERVICE_PROVIDER: "Configuração do provedor de serviços inválida",
+	SERVICE_PROVIDER_EXISTS:
+		"Já existe um provedor de serviços com este id ou entity ID",
+	SERVICE_PROVIDER_NOT_FOUND: "Provedor de serviços não encontrado",
+	SERVICE_PROVIDER_IN_CODE:
+		"Este provedor de serviços é definido no código e não pode ser gerenciado aqui",
+	INVALID_TENANT: "Locatário inválido",
+	TENANT_EXISTS:
+		"Esta organização já é um locatário, ou a chave do locatário já está em uso",
+	TENANT_NOT_FOUND: "Locatário não encontrado",
+	TENANT_HAS_SERVICE_PROVIDERS:
+		"Este locatário ainda tem provedores de serviços; remova-os primeiro",
+	TENANT_KEY_RETIRED:
+		"Esta chave de locatário pertencia a um locatário excluído e não pode ser usada novamente",
+	INVALID_TENANT_SIGNING_KEY: "Chave de assinatura inválida",
+	TENANT_SIGNING_KEY_EXISTS:
+		"Este locatário já tem uma próxima chave de assinatura; ative-a primeiro",
+	TENANT_SIGNING_KEY_NOT_FOUND:
+		"Este locatário não tem chave de assinatura nesse estado",
+	TENANT_SIGNING_KEY_TOO_NEW:
+		"A próxima chave de assinatura não está publicada há tempo suficiente para ser ativada",
+	INVALID_SIGNING_KEY: "Chave de assinatura inválida",
+	SIGNING_KEY_EXISTS:
+		"Já existe uma próxima chave de assinatura; ative-a primeiro",
+	SIGNING_KEY_NOT_FOUND: "Não há chave de assinatura nesse estado",
+	SIGNING_KEY_TOO_NEW:
+		"A próxima chave de assinatura não está publicada há tempo suficiente para ser ativada",
 };
