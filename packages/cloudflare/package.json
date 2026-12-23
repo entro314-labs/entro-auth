@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/cloudflare",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Entro Auth on Cloudflare Workers: one auth instance per request, and the client address Cloudflare reports",
   "keywords": [
     "auth",

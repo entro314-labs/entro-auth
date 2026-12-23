@@ -1,5 +1,75 @@
 # better-auth
 
+## 2.3.0
+
+### Minor Changes
+
+- bc919fd: `accountEvents` can now report sign-ups, account changes, verified addresses, password changes, bans, two-factor changes, new sessions and organization membership, besides ended sessions and deleted accounts. Choose them with the new `events` option; the default is still `session.ended` and `user.deleted`, so an upgrade sends nothing new, and hooks are only registered for the events chosen. Each event is observed where the library writes, so changes made through `auth.api`, the admin plugin or other plugins are reported like those made over HTTP. Each event is derived from what the write itself set, so it is about the account that write changed, also when one transaction writes an account several times, as an SSO sign-in does, and when server code writes outside any request. `user.updated` names the fields that changed; apart from the account's current email and name, which events made from the account row carry, their values are not sent. No event carries a password, token or two-factor secret, free text is cleaned of control characters and capped. `AccountEvent` takes the subscribed event names as a type argument and defaults to the two original events.
+- 6e4abb0: The new `auditLog` plugin (`entro-auth/plugins/audit-log`) records what happens to accounts in the app's own `auditLog` table: the same events as `accountEvents`, each with the acting user, the impersonating administrator or agent where there is one, and the address and user agent as the app resolves them, never a secret. Each event is one insert after the change it records is committed; a request waits for it at most one second, then lets it finish in the background, and an insert the database refuses is logged with the event type and cause and never fails the request. `listAuditLog` (and `authClient.auditLog.list` with `auditLogClient()`) lets users read their own entries, organization owners and administrators their organization's, and administrators and server code every entry, with filters and a cursor that stays stable when many entries share a millisecond. Users do not see who else acted on their account, or from where, and organizations do not see members' addresses, unless the `privacy` options allow it; an act done while impersonating is shown as someone else's. With `retentionDays`, `auth.api.pruneAuditLog` deletes older entries. The log is not tamper-evident; restrict the database rights on the table if that matters. Run `npx @entro-auth/cli@latest migrate` to add the table.
+- 1fe3eb7: A database `after` hook can now run for every write that committed, whatever another hook does: set `independentAfter: true` (or `{ onError }`) next to it on `create`, `update` or `delete`. Such a hook still runs when an earlier `after` hook threw, for the same write and, in a transaction, for every later write, while the caller still gets that error; its own failure goes to `onError` or the log and never fails the request. Hooks without the option behave as before.
+- 7388c3a: An update's `after` database hook is now told what the update asked for: a third argument, `{ data, where }`, holds the data handed to the adapter after every `before` hook's changes (a field the schema does not have is in it but is not stored) and the conditions the write used. Existing two-argument hooks run as before. It is the change, not the previous row, and it holds values as written (a password hash included), so do not log it as it is. After an update of several rows (`updateMany`), `where` names them.
+- 739a77b: A decided identity verification is now an account event, `identity.verification_decided`. The OpsisID plugin reports it when it stores a decision, from the person's return or from a reviewer's later webhook, once for each decision however often the webhook is delivered. `accountEvents` sends it to a receiver that subscribes to it, `auditLog` records it, and the `AuditLog` block's filter offers it. It carries the user's ID, the provider, its ID of the verification, the purpose, the outcome and the level, and nothing from the person's documents. Plugins report it with `reportAccountEvent` from `entro-auth/plugins`.
+- 8a8e508: The outbox plugin can now show its events and try failed ones again. `auth.api.listOutboxEvents` lists them by status and topic, a page at a time, and `auth.api.retryOutboxEvents` makes failed events pending again, by id, by topic or all of them, with their attempts counted from the start. Both are for server code only. Before, an event that ran out of attempts could be read and reset only in the database.
+- 2cfc9f1: `context.data` in the `onSuccess` of a client method now has the type the method resolves to, instead of `any`. It is `unknown` in the `fetchOptions` of `createAuthClient`, whose hooks see every response, in options typed `ClientFetchOption` and in Google One Tap. This changes types only, and code that reads a field the type does not have stops compiling. For the two-factor step, replace `context.data.twoFactorRedirect` with `"twoFactorMethods" in context.data`.
+- 2cfc9f1: Requests no schema describes are typed `unknown` in the places that still had `any`. This changes types only: check a value with a schema or with `isRecord` from `@entro-auth/core/utils/is-record` before you read a field.
+  
+  - `GenericEndpointContext` and `HookEndpointContext` (a hook's `matcher`, an `originCheck`, a database hook): `ctx.body` is `unknown` and `ctx.query` is `Record<string, unknown> | undefined`.
+  - `@entro-auth/fetch`: `request.body` in every hook and the extra fields of `ErrorContext.error` are `unknown`, `request.query` and `request.params` are `object`, and `jsonParser` returns `unknown`.
+  - `@entro-auth/call`: an endpoint's own `metadata` keys, the result of a `StrictEndpoint` without a type argument, and what the router's `onRequest` and `onResponse` return are `unknown`.
+  - `@entro-auth/oauth-provider`: `OAuthAuthorizationQuery` is a type alias instead of an interface, so it can no longer be extended by declaration merging.
+
+### Patch Changes
+
+- d5ebc83: On Microsoft SQL Server, tables created by `migrate` now allow several rows without a value in an optional unique column. SQL Server's unique constraint counts NULLs as equal, so the inline `UNIQUE` that `migrate` used to put on such a column allowed only one row without a value, and the next insert without one failed. A new table now gets a unique index on that column that skips rows without a value (`<table>_<column>_uidx ... WHERE <column> IS NOT NULL`), the same index `migrate` already created for columns added to existing tables. Required unique columns, and other databases, are unchanged.
+  
+  `migrate` does not change tables created by an earlier version: their inline constraint stays. To allow several rows without a value in such a column, look up the system-generated name of the constraint on that column, then replace the constraint with a filtered unique index:
+  
+  ```sql
+  SELECT key_constraints.name
+  FROM sys.key_constraints AS key_constraints
+  INNER JOIN sys.index_columns AS index_columns
+  	ON index_columns.object_id = key_constraints.parent_object_id
+  	AND index_columns.index_id = key_constraints.unique_index_id
+  INNER JOIN sys.columns AS columns
+  	ON columns.object_id = index_columns.object_id
+  	AND columns.column_id = index_columns.column_id
+  WHERE key_constraints.type = 'UQ'
+  	AND key_constraints.parent_object_id = OBJECT_ID('<table>')
+  	AND columns.name = '<column>';
+  
+  ALTER TABLE <table> DROP CONSTRAINT <constraint_name>;
+  CREATE UNIQUE INDEX <table>_<column>_uidx ON <table> (<column>) WHERE <column> IS NOT NULL;
+  ```
+  
+  SQL Server requires `QUOTED_IDENTIFIER` on to create a filtered index and to insert, update or delete rows in a table that has one. Most drivers turn it on; the ODBC `sqlcmd` leaves it off unless you pass `-I`.
+- 7205eed: Generic OAuth discovery and userinfo requests now give up at the provider's `timeout` (10 seconds by default). A provider whose discovery endpoint never answered used to hang startup, and a userinfo endpoint that never answered hung the sign-in callback; now discovery that reaches the deadline skips the provider, which is retried on the next request that names it, and a stalled userinfo request fails the sign-in with `unable_to_get_user_info`. The profile requests of the built-in provider helpers (Gumroad, HubSpot, LINE, Microsoft Entra ID, Patreon, Slack, Yandex) end after 10 seconds too. An existing `timeout` now covers discovery and userinfo as well as the code exchange, refresh and pushed authorization request: a short value set for the token endpoint also bounds discovery, `0` now leaves discovery retries during a request without a deadline (they used to stop at 10 seconds), and with `discoveryHeaders` set each followed redirect gets its own deadline.
+- 81e3421: Generic OAuth providers configured with `discoveryUrl` now verify ID tokens only with asymmetric algorithms on Entro Auth's allow-list (`RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `Ed25519` and ML-DSA). The discovery document's `id_token_signing_alg_values_supported` used to be passed to verification as it was; now only the listed algorithms it names are used, and the whole list applies when it names none of them or omits the field. `none` and `HS*` were already refused and still are. Compatibility: only a token signed with an algorithm outside the list is refused, and no algorithm a current provider is known to sign ID tokens with is outside it.
+- e24ebaf: On SQL Server, `migrate` now creates the OAuth provider, CIBA, agent auth and SCIM tables instead of failing with "may cause cycles or multiple cascade paths". SQL Server refuses a foreign key that would let one delete reach a table along two paths, so the migration keeps the declared delete rule on the first path to each table and gives the other keys `ON DELETE NO ACTION`, judged against the keys the database already holds. Existing foreign keys are not changed.
+- d8c8a3a: On SQL Server, `migrate` now gives a column that references a field other than `id` the same type and length as the column it references. Before, it created such a column as `varchar(36)`, and SQL Server refused the foreign key whenever the referenced column was longer, such as a unique `varchar(255)` string. When the referenced table already exists, the new column copies the column the database holds.
+- a92fbe3: On SQL Server, `migrate` and `generate` now create string columns as `nvarchar`, so names, emails and other text keep characters outside the database's code page; before, `varchar` columns under the default collation stored Greek, Cyrillic, CJK and emoji as `?`. Strings that are unique, sortable or indexed become `nvarchar(255)` (an indexed column such as `verification.identifier` was `varchar(8000)` and is now bounded to 255 characters, as on MySQL), other text, JSON, arrays and enum fields become `nvarchar(max)`, and ids stay `varchar(36)`. Existing columns are left as they are and the schema check accepts them; text already stored as `?` cannot be recovered. To store Unicode in an existing database, convert its columns as the [SQL Server adapter page](https://entroauth.com/docs/adapters/mssql#databases-created-by-earlier-versions) describes.
+- b0ef075: The organization plugin's declared schema type matches the schema it uses. It listed an `updatedAt` the organization table does not have, left out `metadata`, and had an invitation's `role` as required and its `expiresAt` as optional, where it is the other way round. The tables themselves are unchanged.
+- a469ad2: `originCheck` refuses a URL that is not a string with `403 INVALID_CALLBACK_URL` instead of failing with a server error. The function you pass it may now return any value, so it can read an unchecked body.
+- 883945c: A sign-in through a provider with `overrideUserInfo` on no longer writes `emailVerified` when it has not changed, so hooks and account events no longer see the address verified again at every sign-in; and an administrator's unban of a user who is not banned now leaves the user untouched.
+- Updated dependencies [3ebc64f]
+- Updated dependencies [1fe3eb7]
+- Updated dependencies [7388c3a]
+- Updated dependencies [a4bf143]
+- Updated dependencies [36e1659]
+- Updated dependencies [fc68beb]
+- Updated dependencies [cdcb71d]
+- Updated dependencies [476bc14]
+- Updated dependencies [2a65e81]
+- Updated dependencies [a92fbe3]
+- Updated dependencies [2cc4e92]
+- Updated dependencies [2cfc9f1]
+- Updated dependencies [2cfc9f1]
+  - @entro-auth/core@2.3.0
+  - @entro-auth/drizzle-adapter@2.3.0
+  - @entro-auth/kysely-adapter@2.3.0
+  - @entro-auth/call@2.3.0
+  - @entro-auth/fetch@2.3.0
+  - @entro-auth/memory-adapter@2.3.0
+
 ## 2.2.0
 
 ### Patch Changes

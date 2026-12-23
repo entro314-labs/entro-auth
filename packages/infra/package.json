@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/infra",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Entro Auth Infrastructure for an embedded Entro Auth: audit events, Sentinel sign-in checks, and e-mail and SMS sending",
   "keywords": [
     "audit-log",

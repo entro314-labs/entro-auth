@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/scim",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "SCIM plugin for Entro Auth.",
   "keywords": [
     "auth",

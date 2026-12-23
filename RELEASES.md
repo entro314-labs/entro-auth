@@ -2,6 +2,303 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 2.3.0
+
+### Minor Changes
+
+- d0d2ac7: **Security release for Agent Auth. Clients older than this release cannot use a server on this release at all: `@entro-auth/agent` and `@entro-auth/agent-cli` 2.2.0 and earlier get `401 request_binding_mismatch` on every request, with a message saying to upgrade. Upgrade the server, `@entro-auth/agent` and `@entro-auth/agent-cli` together to this release, and run `npx @entro-auth/cli@latest migrate` (or `generate`) on every deployment**, then go through "What to do" below.
+  
+  What could happen before this release:
+  
+  - A host or agent JWT captured on its way to one endpoint, or seen by another server, could be sent to another endpoint, with another body or query, or to this server under another allowed host name, and act there.
+  - A signed-in user could take over hosts and agents that had no owner yet, link a host to their account by posting its public key, or register a host's key before the host did and own it later; with dynamic host registration on, one host could register agents as another.
+  - Members of an organization could manage, move or re-key a colleague's host.
+  - A signed-in user could approve or deny requests that were not addressed to them, and claim autonomous agents; an approval could act on more capabilities than its request named.
+  - `/agent/grant-capability` granted capabilities, including ones that need proof of presence, without that proof and for agents the user did not own.
+  - A host that registered itself could make the server fetch a JWKS URL of its choice, name JWKS URLs for its agents on any server, and one origin could make the server fetch many URLs.
+  - On several instances, a JWT that registers, claims, rotates, revokes or asks for a device code could be accepted once per instance, and a host's first registration JWT could be accepted again once the host existed.
+  - Keys outside `allowedKeyAlgorithms`, keys with private members and keys that could not be used were accepted on some paths.
+  
+  What changed, and what a client or operator must do:
+  
+  - **Every host and agent JWT is bound to its request, on every route, with no option to turn it off.** It must carry `htu` (the configured base URL plus the endpoint's path), `htm` (the method), `ath` (the SHA-256 digest of the exact body bytes) and `htq` (the digest of the exact query string); one made for another endpoint, body or query is refused. `aud` must be this server's base URL; its bare origin, the execute endpoint and a capability's `location` are no longer accepted on this server's routes. This release's SDK and CLI send all of them, serialize each body once and send those bytes. Key rotation no longer uses `new_key_thumbprint`: the body digest binds the new key.
+  - **`verifyAgentRequest(request, auth)`** checks an agent JWT on one of the app's own routes against that request: `htu` is the configured base URL's origin plus the request's path. `auth.api.getAgentSession({ headers })` without a request is refused. A service at a capability `location` on another origin checks the token with `/agent/introspect`, which now returns the verified `aud`, `htu`, `htm`, `ath`, `htq`, `jti` and `exp` to compare with the request it received, and treats a token without `aud`, or without all four binding claims, as inactive.
+  - **`/capability/list` and `/capability/describe`** answer a JWT that does not verify with `401` and the `AgentAuth` challenge instead of the anonymous answer; without a JWT they still answer anonymously. An older SDK listing capabilities without an agent retries without its JWT and gets the anonymous list.
+  - **Base URL.** Without a configured base URL (`baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`) the plugin refuses to start unless `NODE_ENV` is `development`, `dev` or `test`; an unset `NODE_ENV` is not development. In development and test it checks JWTs against the origin of each request, serves loopback hosts only (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`), and logs one warning. `trustProxy` has no effect and logs one warning when set. Without one configured base URL, `proofOfPresence` needs `rpId` and `origin`, and the plugin refuses to start without them.
+  - **Dynamic `baseURL.allowedHosts`.** A JWT's `aud` must be the base URL the request was resolved to, and a host, with its agents, is used only under the base URL it was created under, however the host is found. Hosts record it in a new `agentHost.audience` column, written on every host the plugin creates. A host created before this release is bound to the base URL of the first request its own JWT (or one of its agents') verifies on, only while the column is empty; introspection reports an agent of a host created under another base URL as inactive.
+  - **Replay protection is shared by every instance where it matters, with no configuration.** On register, claim, both key rotations, revoke, device code, `/agent/ciba/authorize`, `/agent/request-capability` and every host key proof (create, update, enroll, rotate), each `jti` is recorded in secondary storage when verification values are kept there, otherwise in the verification table with an atomic insert (rows with identifiers starting `agent-auth:jti:`, written without `databaseHooks` and removed by the verification cleanup once expired). `/capability/execute` and `/capability/batch-execute` record it in secondary storage when the deployment has one. A host JWT's `jti` is recorded under the thumbprint of the key that verified it. Other routes keep the per-process record unless `jtiCacheStorage: "secondary-storage"`.
+  - **JWKS URLs** are set only by a host's owner (`/host/create`, `/host/update`, with a proof signed by a key the URL serves); `/agent/register` refuses `host_jwks_url` with `400`. `agent_jwks_url` is accepted only on the origin of the host's own JWKS URL. Besides once a minute per URL, key sets not fetched before are charged to whoever asks (the signed-in user, or the host whose key sets they are): four a minute per origin each, and 60 a minute per origin in all, so one user cannot spend another's; key sets already known keep being refreshed. URLs must be HTTPS on a public host.
+  - **Hosts and agents are managed only by their owner.** Updating, revoking and reading a host, and reading, updating, revoking or granting to an agent, answer `404` to anyone else, including organization owners and admins. `/host/switch-account` is removed; moving a host to another user goes through an approval with the device's code (`force_approval`).
+  - **Registering a host key takes a proof** (`host-key-proof+jwt`, signed by the key and bound to this server, the endpoint and the user, enrollment token or rotation). An app dashboard that registers hosts pastes the proof the CLI's `host-key-proof` prints instead of a bare key; a bare key is refused with `400 host_key_proof_required`, and no option accepts one.
+  - **Key rotation keeps the host's id.** A host whose keys come from a JWKS URL rotates them there.
+  - **Approvals** need the device `user_code`, a CIBA request addressed to the user, or ownership of the agent; an expired code no longer blocks the fresh one; an approval acts only on what its request named; a denial no longer makes the user the agent's owner; a claim needs a claim request from the agent's own host and passes proof of presence. An approval page must send the same `capabilities` and `ttl` on both proof-of-presence calls.
+  - **Keys** outside `allowedKeyAlgorithms` are refused on every path: list P-256 or RSA there if your hosts use them. Keys with private members, keys that cannot be imported and RSA under 2048 bits are refused, and stored ones answer `401 invalid_public_key`.
+  - **Answers:** anything a caller may not act on answers `404`, where some routes answered `403`.
+  
+  What to do:
+  
+  - Run `npx @entro-auth/cli@latest migrate` (or `generate`) on every deployment: without the `agentHost.audience` column the server refuses to start with a schema mismatch.
+  - Configure the base URL; only `NODE_ENV=development`, `dev` or `test` starts without one.
+  - Upgrade `@entro-auth/agent` and `@entro-auth/agent-cli` everywhere they run, with the server.
+  - On Node, mount body parsers after the auth handler: a body rebuilt from its parsed value can differ from the bytes the client signed, and is refused with `401 request_binding_mismatch` ("The JWT's ath does not match the request body.").
+  - With `baseURL.allowedHosts`, set the base URL of existing hosts before you deploy if you do not want their first request to choose it: `UPDATE "agentHost" SET "audience" = '<base URL>' WHERE "audience" IS NULL;`.
+  - Agents that an older `disconnectAgent` removed locally after the server refused the revoke are still active: find active agents unused since the deploy and revoke them with `POST /agent/revoke` from their owner's session.
+  - Review hosts and agents created while an earlier version was deployed: hosts that registered themselves (no `userId`), hosts and agents with a JWKS URL (`jwksUrl` set on a host without `userId`, or an agent's JWKS URL on another origin than its host's), grants made through `/agent/grant-capability`, and hosts or agents claimed through an approval. The host `kid` column is unique on new databases; `migrate` does not add that to an existing table, so check for duplicates (`SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`) and add the unique index yourself.
+
+  Packages: `agent`, `agent-auth`, `agent-cli`
+
+- 8ac6693: The SDK can find providers through the agent directory at `https://directory.entroauth.com` by default, and treats every listing as a pointer: it uses the provider's own discovery document, never the directory's copy. `searchProviders(intent)` returns candidates (exact `host`, self-declared `name` and `description`, `state`, `keysChangedAt`, `documentChangedAt` and `warnings` for changes in the last 7 days) and no longer caches them or makes them usable by name; `getDirectoryListing(host)` returns one listing by exact host; `discoverFromDirectory(host)` refuses a listing that is not `verified` (`directory_listing_not_verified`) or whose host is not a public DNS name, fetches the origin's own `/.well-known/agent-configuration`, and refuses it when its issuer differs from the listing (`directory_listing_mismatch`). The directory is read only for these calls; capability `search` no longer queries it. A directory that is unreachable, slower than 5 seconds, redirects, or answers anything but its documented JSON (a 404 counts as "no listing" only when it is the directory's own `not_found`) throws `directory_unavailable` from those calls and never affects discovery by URL. `directoryUrl: null` turns the directory off. `allowDirectDiscovery` now defaults to `true` whether or not a directory is set; with `false`, only origins the directory lists as verified are discovered, still from the origin itself.
+
+  Packages: `agent`
+
+- 8ac6693: The `search_providers` tool now shows directory results as unverified pointers, and a new `get_directory_listing` tool shows one listing by exact host. Each result leads with its host, then its state, change times and any warning, and carries the provider's own name and description only under `self_declared`, with control and bidirectional characters removed and the length capped; a notice tells the model to confirm the host with the user before calling `discover_provider`. The `search` tool and the server instructions no longer say that capability search covers the directory.
+
+  Packages: `agent`
+
+- ef9307c: `disconnectAgent` no longer forgets an agent the server did not revoke: it removes the local connection only once the server has revoked the agent (or has no such agent), and otherwise throws the server's error and keeps the connection, where it used to report success and leave the agent active on the server. `disconnectAgent(id, { localOnly: true })`, and `entro-auth-agent disconnect <agent-id> --local-only`, remove only the local connection.
+
+  Packages: `agent`, `agent-cli`
+
+- 43999fa: The SDK refuses a discovery document whose issuer or endpoints are on another origin than the one it was fetched from (`untrusted_discovery`), and leaves out directory entries whose endpoints are not on their issuer's origin. Every host and agent JWT it signs is bound to the request it is sent with: `htu` (the endpoint URL), `htm` (the method), `ath` (the SHA-256 digest of the body bytes, which it serializes once and sends unchanged) and `htq` (the digest of the query string). An execution on this server's own execute endpoint names the server's base URL as `aud`; one at a capability `location` elsewhere names that location. It proves it holds its host key when it registers it: `enrollHost` and `rotateHostKey` send a host key proof, `signHostKeyProof` signs one, and `createHostKeyProof({ provider, userId })` returns one with the server, endpoint and user it is bound to, for an app's dashboard. `rotateHostKey` sends the rotation `@entro-auth/agent-auth` now requires, and `rotateAgentKey` now sends the host JWT and `agent_id` the endpoint takes (it did not work before). `claimAgent` for an agent on another host is refused with `404`. Upgrade together with the server: a server on this release refuses every request from earlier versions.
+
+  Packages: `agent`
+
+- d7c3a81: The agent SDK can generate and sign with ML-DSA keys: `generateKeypair({ algorithm: "ML-DSA-65" })` (also `"ML-DSA-44"` and `"ML-DSA-87"`), or `createAgentAuthClient({ keyAlgorithm: "ML-DSA-65" })` for every host and agent key the client generates. Ed25519 stays the default, and keys already in storage are kept. On a runtime whose Web Crypto API has no ML-DSA, generating such a key throws an `AgentAuthSDKError` with the code `unsupported_algorithm`. Signing with a key whose type names no algorithm the SDK signs with now throws the same error instead of trying EdDSA.
+
+  Packages: `agent`
+
+- d0d2ac7: `/agent/approve-capability` and `/agent/grant-capability` now answer `fresh_session_required`, `webauthn_not_enrolled` and `webauthn_required` with HTTP `403` instead of `200`; the body is unchanged. An approval page that looked for `webauthn_options` in a successful response must read it from the `403` response instead.
+
+  Packages: `agent-auth`
+
+- 75fc1a8: The Agent Auth plugin accepts ML-DSA host and agent keys (JWK key type `AKP`, RFC 9964) when `allowedKeyAlgorithms` lists `"ML-DSA-44"`, `"ML-DSA-65"` or `"ML-DSA-87"`. The default stays `["Ed25519"]`. ML-DSA is advertised in the discovery document and accepted only where the runtime's Web Crypto API verifies it (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with `webcrypto_modern_algorithms`); elsewhere it is dropped from the list with a warning. Like every other key type, an ML-DSA key is accepted only when its parameter set is in `allowedKeyAlgorithms`, whether it arrives in a request body, inside a host JWT, from a stored row or from a JWKS URL; a host that rotates to an ML-DSA key takes that key's JWK thumbprint as its ID.
+  
+  A key that names no algorithm the plugin verifies is now refused instead of being verified as EdDSA: an unknown key type, or a key whose `alg` does not match its `kty` and `crv` (for example an Ed25519 key with `alg: "ML-DSA-65"`). This also applies to keys already stored by an earlier version. Registration and key endpoints answer `invalid_public_key` or `unsupported_algorithm`, an agent or host JWT made with such a key gets `401`, and introspection reports it as inactive. RSA keys now pass registration when `allowedKeyAlgorithms` lists `"RSA"`; they used to be refused because the plugin looked for an `x` member. An `AKP` key sent to a deployment that does not allow ML-DSA now gets `unsupported_algorithm`, where it used to get `invalid_public_key`.
+
+  Packages: `agent-auth`
+
+- c3d115e: The i18n plugin now translates the agent auth plugin's errors, in all 23 languages. An agent auth error body keeps the protocol's `error` and `message` and gains `code`, its key in `AGENT_AUTH_ERROR_CODES`, which the translations are looked up by. An error with a message more specific than the declared one has no `code` and stays in English. The packs also gain `UNAUTHORIZED`, which the core answers some requests with.
+
+  Packages: `agent-auth`, `i18n`
+
+- 8ac6693: `agentConfigurationHandler(auth)` serves your discovery document at the origin root, where agents and the agent directory read it: mount it at `/.well-known/agent-configuration` and it answers `GET` with what `auth.api.getAgentConfiguration()` returns for that request, as JSON with an hour of caching, `HEAD` with the same headers and no body, and other methods with `405`. `agentConfigurationHandler(auth, { listInDirectory: false })` adds `X-Robots-Tag: entro-auth-directory: noindex` (after any `X-Robots-Tag` you pass in `headers`), which asks the agent directory not to list the origin.
+
+  Packages: `agent-auth`
+
+- 8ac6693: `entro-auth-agent directory` finds providers in the agent directory and checks your own origin before you submit it. `directory search <intent>` and `directory show <host>` print listings as unverified pointers, the host first and the provider's own words under `self_declared`, with any change warning (`search <intent>` prints the same). `directory check <origin>` fetches the origin's `/.well-known/agent-configuration` the way the directory does and prints what it would refuse; `--submit` then asks the directory to list the origin, only once its host answers as an agent directory, and nothing is submitted without the flag. The CLI reads `https://directory.entroauth.com` by default; `--directory-url` or `AGENT_AUTH_DIRECTORY_URL` points it elsewhere.
+
+  Packages: `agent-cli`
+
+- 43999fa: `entro-auth-agent host-key-proof --provider <url> --user-id <id>` prints a proof of this machine's host key, valid for 60 seconds, to paste where a provider's own dashboard registers the host. Before the proof it says which server and which user it is for, and to paste it only into that provider's dashboard. Every command sends the request-bound JWTs and proofs `@entro-auth/agent-auth` now requires; earlier versions of the CLI cannot use a server on this release.
+
+  Packages: `agent-cli`
+
+- d7c3a81: The `entro-auth-agent` CLI and its MCP server take `--key-algorithm <Ed25519|ML-DSA-44|ML-DSA-65|ML-DSA-87>` to choose the algorithm of the host and agent keys they generate. Without the flag, keys stay Ed25519; an unknown value is refused.
+
+  Packages: `agent-cli`
+
+- 2cfc9f1: Requests no schema describes are typed `unknown` in the places that still had `any`. This changes types only: check a value with a schema or with `isRecord` from `@entro-auth/core/utils/is-record` before you read a field.
+  
+  - `GenericEndpointContext` and `HookEndpointContext` (a hook's `matcher`, an `originCheck`, a database hook): `ctx.body` is `unknown` and `ctx.query` is `Record<string, unknown> | undefined`.
+  - `@entro-auth/fetch`: `request.body` in every hook and the extra fields of `ErrorContext.error` are `unknown`, `request.query` and `request.params` are `object`, and `jsonParser` returns `unknown`.
+  - `@entro-auth/call`: an endpoint's own `metadata` keys, the result of a `StrictEndpoint` without a type argument, and what the router's `onRequest` and `onResponse` return are `unknown`.
+  - `@entro-auth/oauth-provider`: `OAuthAuthorizationQuery` is a type alias instead of an interface, so it can no longer be extended by declaration merging.
+
+  Packages: `call`, `core`, `entro-auth`, `fetch`, `oauth-provider`
+
+- a4bf143: The schema check on the Drizzle and CapyDB adapters now reads the database too, so a migration that was not applied is named before the first request instead of failing in the middle of a sign-in. It used to look at your Drizzle schema object only.
+  
+  **Before you upgrade:** if a table Entro Auth uses lacks a column your Drizzle schema has, or has a required column without a default that the schema does not have, every request now fails until the database is changed. Run `npx @entro-auth/cli@latest check schema` against the database first. That command now needs a connection for Drizzle.
+  
+  The check is one catalog query on the first use of each instance.
+
+  Packages: `capydb`, `cli`, `core`, `drizzle-adapter`
+
+- 2cc4e92: `perRequest` checks the schema once per isolate instead of on every request, so on Cloudflare Workers a request that needs no query opens no connection after the first. This holds for the Drizzle, CapyDB and Kysely adapters. A mismatch is checked again on the next request, so a migration is enough to recover.
+  
+  The pass counts for every connection `open` returns. If yours picks between databases, use one `perRequest` for each, or the others are not checked.
+
+  Packages: `cloudflare`, `core`
+
+- 1fe3eb7: A database `after` hook can now run for every write that committed, whatever another hook does: set `independentAfter: true` (or `{ onError }`) next to it on `create`, `update` or `delete`. Such a hook still runs when an earlier `after` hook threw, for the same write and, in a transaction, for every later write, while the caller still gets that error; its own failure goes to `onError` or the log and never fails the request. Hooks without the option behave as before.
+
+  Packages: `core`, `entro-auth`
+
+- 7388c3a: An update's `after` database hook is now told what the update asked for: a third argument, `{ data, where }`, holds the data handed to the adapter after every `before` hook's changes (a field the schema does not have is in it but is not stored) and the conditions the write used. Existing two-argument hooks run as before. It is the change, not the previous row, and it holds values as written (a password hash included), so do not log it as it is. After an update of several rows (`updateMany`), `where` names them.
+
+  Packages: `core`, `entro-auth`
+
+- cdcb71d: The relations `buildDrizzleSchema` returns are now typed, so `db.query.user.findMany({ with: { sessions: true } })` knows its result, plugin tables included. They have the types of the generated file's `authRelations`. As with the tables, they come from the type of the options: options typed as `EntroAuthOptions` give any relations, as before. When a table has two foreign keys to the same table, the second one's relation is not in the types. A misspelled relation or table name in a query on these relations, which compiled before, is now a type error.
+
+  Packages: `core`, `drizzle-adapter`
+
+- 2cfc9f1: `context.data` in the `onSuccess` of a client method now has the type the method resolves to, instead of `any`. It is `unknown` in the `fetchOptions` of `createAuthClient`, whose hooks see every response, in options typed `ClientFetchOption` and in Google One Tap. This changes types only, and code that reads a field the type does not have stops compiling. For the two-factor step, replace `context.data.twoFactorRedirect` with `"twoFactorMethods" in context.data`.
+
+  Packages: `core`, `entro-auth`, `passkey`
+
+- 36e1659: `string[]` and `number[]` fields that Drizzle keeps in a JSON column now have their type. On MySQL, SQLite, and Postgres with `arrays: "json"`, such a column was `unknown`; `generate` now writes `.$type<string[]>()` or `.$type<number[]>()` on it, and the tables from `buildDrizzleSchema` have the same types. The columns in the database do not change, so regenerating the schema gives no migration.
+
+  Packages: `drizzle-adapter`
+
+- fc68beb: The Drizzle adapter works with row-level security on the auth tables of any Postgres database. `rls` names the settings your policies read, such as `{ "app.role": "auth" }` or `{ "request.jwt.claims": { role: "service_role" } }`, or a database `role` to switch to. Every query then runs in a transaction that carries them, and they end with it, so a pooled connection does not pass them on.
+
+  Packages: `drizzle-adapter`
+
+- 476bc14: The tables `buildDrizzleSchema` returns are now typed like those of a generated schema file, with the columns of the core, your plugins and your `additionalFields`. Your own tables can reference them, join them and query across them without a generated file. Before, each was a plain Drizzle `Table`. The types come from the type of the options, so write them with `satisfies EntroAuthOptions`; options typed as `EntroAuthOptions` give plain `Table`s, as before.
+
+  Packages: `drizzle-adapter`
+
+- bc919fd: `accountEvents` can now report sign-ups, account changes, verified addresses, password changes, bans, two-factor changes, new sessions and organization membership, besides ended sessions and deleted accounts. Choose them with the new `events` option; the default is still `session.ended` and `user.deleted`, so an upgrade sends nothing new, and hooks are only registered for the events chosen. Each event is observed where the library writes, so changes made through `auth.api`, the admin plugin or other plugins are reported like those made over HTTP. Each event is derived from what the write itself set, so it is about the account that write changed, also when one transaction writes an account several times, as an SSO sign-in does, and when server code writes outside any request. `user.updated` names the fields that changed; apart from the account's current email and name, which events made from the account row carry, their values are not sent. No event carries a password, token or two-factor secret, free text is cleaned of control characters and capped. `AccountEvent` takes the subscribed event names as a type argument and defaults to the two original events.
+
+  Packages: `entro-auth`
+
+- 6e4abb0: The new `auditLog` plugin (`entro-auth/plugins/audit-log`) records what happens to accounts in the app's own `auditLog` table: the same events as `accountEvents`, each with the acting user, the impersonating administrator or agent where there is one, and the address and user agent as the app resolves them, never a secret. Each event is one insert after the change it records is committed; a request waits for it at most one second, then lets it finish in the background, and an insert the database refuses is logged with the event type and cause and never fails the request. `listAuditLog` (and `authClient.auditLog.list` with `auditLogClient()`) lets users read their own entries, organization owners and administrators their organization's, and administrators and server code every entry, with filters and a cursor that stays stable when many entries share a millisecond. Users do not see who else acted on their account, or from where, and organizations do not see members' addresses, unless the `privacy` options allow it; an act done while impersonating is shown as someone else's. With `retentionDays`, `auth.api.pruneAuditLog` deletes older entries. The log is not tamper-evident; restrict the database rights on the table if that matters. Run `npx @entro-auth/cli@latest migrate` to add the table.
+
+  Packages: `entro-auth`
+
+- 739a77b: A decided identity verification is now an account event, `identity.verification_decided`. The OpsisID plugin reports it when it stores a decision, from the person's return or from a reviewer's later webhook, once for each decision however often the webhook is delivered. `accountEvents` sends it to a receiver that subscribes to it, `auditLog` records it, and the `AuditLog` block's filter offers it. It carries the user's ID, the provider, its ID of the verification, the purpose, the outcome and the level, and nothing from the person's documents. Plugins report it with `reportAccountEvent` from `entro-auth/plugins`.
+
+  Packages: `entro-auth`, `iris`, `opsisid`
+
+- 8a8e508: The outbox plugin can now show its events and try failed ones again. `auth.api.listOutboxEvents` lists them by status and topic, a page at a time, and `auth.api.retryOutboxEvents` makes failed events pending again, by id, by topic or all of them, with their attempts counted from the start. Both are for server code only. Before, an event that ran out of attempts could be read and reset only in the database.
+
+  Packages: `entro-auth`
+
+- 2cd005a: `auditLogHandlers` connects the Iris UI `AuditLog` block to `auditLogClient`. The block reads the log a page at a time through `onLoad`, with the event and date filters on the server, as the person signed in, an organization's owners and administrators, or an administrator. What the server leaves out for a reader stays out of the entry, and the names the reader may know are added to the IDs. `auditLogEventTypes` names the events the log records.
+
+  Packages: `iris`
+
+- 6fe914f: `loadScimTokens` and `scimTokensHandlers` connect the Iris UI `ScimTokens` block to the managed connection catalog of `@entro-auth/scim`, on the server: the SCIM base URL, each token's state, expiry and last use, a new token answered once, and revoking one. The first token creates the organization's connection and later ones are added to it.
+
+  Packages: `iris`
+
+- e34c0ef: `loadSsoConnections` and `ssoConnectionsHandlers` connect the Iris UI `SsoConnections` block to `ssoClient`: an organization's OpenID Connect and SAML providers, the app's own addresses to give the provider before a connection exists, the DNS records that prove its domains, and removing one. A refusal about one field of the form, such as an issuer the server does not trust, is thrown as a `FieldError` for that field, and nothing the handlers answer or load holds the client secret. The contract gains `FieldError` and `fieldError`.
+
+  Packages: `iris`
+
+- 97ac383: An ID-JAG can now name the user by the subject the target authorization server knows them by. Set `relyingPartyClientId` on an `idJag.audiences` entry to the client ID that server has at yours, and the ID-JAG's `sub` is the one its ID tokens carry; before, a target registered with pairwise subjects could not match the user. `allowIssuance` receives the value as `sub`. Without the option, `sub` stays the user's ID.
+
+  Packages: `oauth-provider`
+
+### Patch Changes
+
+- aeec35c: Discovery no longer follows a redirect to another origin, and refuses plain http except on loopback hosts: a provider whose well-known document redirects elsewhere could have had another server's name, key set and capability locations cached as its own. Every other request to a provider (capability lists and descriptions, registration, status, execution, rotation, approval flows) follows the same rule, so a body or capability arguments are never sent to another origin: a `GET` or `HEAD` follows a redirect within the provider's origin up to three times, and a redirect to another origin or to http, or of a request with a body, fails with `provider_redirect`, naming the endpoint and the target's origin. A document's `jwks_uri` must be https on the origin it was fetched from, and a capability `location`, where the SDK sends an agent JWT and arguments, must be https without credentials (another service is allowed: the provider names it, and the JWT sent there is bound to it); anything else is refused with `untrusted_discovery`.
+
+  Packages: `agent`
+
+- 8ac6693: A host or URL given as a provider now always selects the provider at that origin, never one whose self-declared name matches: `github.com` is discovered from `https://github.com` even when a stored provider calls itself "github.com", and a directory lookup asks for the exact host it was given (`www.example.com` no longer returns the `example.com` listing). A name that looks like a host or URL never selects a provider; other names are compared after Unicode normalization and case-folding and select a stored provider only when exactly one has that name, otherwise `provider_ambiguous`.
+
+  Packages: `agent`
+
+- 8ac6693: The agent tools' MCP annotations now say what each tool does, where every tool used to claim to be read-only: `execute_capability`, `batch_execute_capabilities`, `disconnect_agent`, `rotate_agent_key` and `rotate_host_key` are destructive; `discover_provider` (which stores the provider), `agent_status` (which refreshes stored grants), `connect_agent`, `request_capability`, `reactivate_agent`, `enroll_host` and `claim_agent` change state. The tools still marked read-only now write nothing: `search`, `list_capabilities` and `describe_capability` no longer store a provider discovered for the call or cache capability lists. Each tool also states whether it is idempotent and whether it reaches other services.
+
+  Packages: `agent`
+
+- e55731f: The Agent Auth plugin's warnings now go through the Entro Auth logger instead of `console.warn`, so `logger.level`, `logger.disabled` and a custom `logger.log` apply to them. The warnings are the same: replay protection turned off with `dangerouslySkipJtiCheck`, proof of presence without the passkey plugin, in-memory JTI or JWKS caches while secondary storage is configured, and capability names accepted unchecked. The `dangerouslySkipJtiCheck` warning is now written when the auth instance initializes rather than when the plugin is created.
+
+  Packages: `agent-auth`
+
+- 36f5914: Proof of presence no longer fails when the request that issues the WebAuthn challenge and the request that answers it reach different instances (Cloudflare Workers isolates, serverless functions, several processes): the answer was refused with "WebAuthn challenge expired or not found". Challenges were kept in one process's memory; they are now stored as verification values, bound to the user and the agent, valid for two minutes and usable once, also when two instances receive the answer at the same time. Approvals that need proof of presence now write verification rows with identifiers starting `agent-auth:webauthn:`; if a `databaseHooks.verification.create.before` hook refuses them, the approval request fails instead of offering a challenge that could never be answered.
+
+  Packages: `agent-auth`
+
+- 3ebc64f: `@entro-auth/core/oauth2` now exports `fetchWithDeadline` and `DEFAULT_OAUTH_FETCH_TIMEOUT_MS`, the 10 second deadline Entro Auth puts on requests to identity providers, and `ASYMMETRIC_SIGNING_ALGORITHMS`, `isAsymmetricSigningAlgorithm` and `idTokenAlgorithmsFromDiscovery`, the allow-list of algorithms it verifies provider ID tokens with (`Ed25519` included, per RFC 9864). Plugins can use them instead of their own timers and algorithm lists.
+
+  Packages: `core`
+
+- a92fbe3: On SQL Server, `migrate` and `generate` now create string columns as `nvarchar`, so names, emails and other text keep characters outside the database's code page; before, `varchar` columns under the default collation stored Greek, Cyrillic, CJK and emoji as `?`. Strings that are unique, sortable or indexed become `nvarchar(255)` (an indexed column such as `verification.identifier` was `varchar(8000)` and is now bounded to 255 characters, as on MySQL), other text, JSON, arrays and enum fields become `nvarchar(max)`, and ids stay `varchar(36)`. Existing columns are left as they are and the schema check accepts them; text already stored as `?` cannot be recovered. To store Unicode in an existing database, convert its columns as the [SQL Server adapter page](https://entroauth.com/docs/adapters/mssql#databases-created-by-earlier-versions) describes.
+
+  Packages: `core`, `entro-auth`
+
+- d5ebc83: On Microsoft SQL Server, tables created by `migrate` now allow several rows without a value in an optional unique column. SQL Server's unique constraint counts NULLs as equal, so the inline `UNIQUE` that `migrate` used to put on such a column allowed only one row without a value, and the next insert without one failed. A new table now gets a unique index on that column that skips rows without a value (`<table>_<column>_uidx ... WHERE <column> IS NOT NULL`), the same index `migrate` already created for columns added to existing tables. Required unique columns, and other databases, are unchanged.
+  
+  `migrate` does not change tables created by an earlier version: their inline constraint stays. To allow several rows without a value in such a column, look up the system-generated name of the constraint on that column, then replace the constraint with a filtered unique index:
+  
+  ```sql
+  SELECT key_constraints.name
+  FROM sys.key_constraints AS key_constraints
+  INNER JOIN sys.index_columns AS index_columns
+  	ON index_columns.object_id = key_constraints.parent_object_id
+  	AND index_columns.index_id = key_constraints.unique_index_id
+  INNER JOIN sys.columns AS columns
+  	ON columns.object_id = index_columns.object_id
+  	AND columns.column_id = index_columns.column_id
+  WHERE key_constraints.type = 'UQ'
+  	AND key_constraints.parent_object_id = OBJECT_ID('<table>')
+  	AND columns.name = '<column>';
+  
+  ALTER TABLE <table> DROP CONSTRAINT <constraint_name>;
+  CREATE UNIQUE INDEX <table>_<column>_uidx ON <table> (<column>) WHERE <column> IS NOT NULL;
+  ```
+  
+  SQL Server requires `QUOTED_IDENTIFIER` on to create a filtered index and to insert, update or delete rows in a table that has one. Most drivers turn it on; the ODBC `sqlcmd` leaves it off unless you pass `-I`.
+
+  Packages: `entro-auth`
+
+- 7205eed: Generic OAuth discovery and userinfo requests now give up at the provider's `timeout` (10 seconds by default). A provider whose discovery endpoint never answered used to hang startup, and a userinfo endpoint that never answered hung the sign-in callback; now discovery that reaches the deadline skips the provider, which is retried on the next request that names it, and a stalled userinfo request fails the sign-in with `unable_to_get_user_info`. The profile requests of the built-in provider helpers (Gumroad, HubSpot, LINE, Microsoft Entra ID, Patreon, Slack, Yandex) end after 10 seconds too. An existing `timeout` now covers discovery and userinfo as well as the code exchange, refresh and pushed authorization request: a short value set for the token endpoint also bounds discovery, `0` now leaves discovery retries during a request without a deadline (they used to stop at 10 seconds), and with `discoveryHeaders` set each followed redirect gets its own deadline.
+
+  Packages: `entro-auth`
+
+- 81e3421: Generic OAuth providers configured with `discoveryUrl` now verify ID tokens only with asymmetric algorithms on Entro Auth's allow-list (`RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `Ed25519` and ML-DSA). The discovery document's `id_token_signing_alg_values_supported` used to be passed to verification as it was; now only the listed algorithms it names are used, and the whole list applies when it names none of them or omits the field. `none` and `HS*` were already refused and still are. Compatibility: only a token signed with an algorithm outside the list is refused, and no algorithm a current provider is known to sign ID tokens with is outside it.
+
+  Packages: `entro-auth`
+
+- e24ebaf: On SQL Server, `migrate` now creates the OAuth provider, CIBA, agent auth and SCIM tables instead of failing with "may cause cycles or multiple cascade paths". SQL Server refuses a foreign key that would let one delete reach a table along two paths, so the migration keeps the declared delete rule on the first path to each table and gives the other keys `ON DELETE NO ACTION`, judged against the keys the database already holds. Existing foreign keys are not changed.
+
+  Packages: `entro-auth`
+
+- d8c8a3a: On SQL Server, `migrate` now gives a column that references a field other than `id` the same type and length as the column it references. Before, it created such a column as `varchar(36)`, and SQL Server refused the foreign key whenever the referenced column was longer, such as a unique `varchar(255)` string. When the referenced table already exists, the new column copies the column the database holds.
+
+  Packages: `entro-auth`
+
+- b0ef075: The organization plugin's declared schema type matches the schema it uses. It listed an `updatedAt` the organization table does not have, left out `metadata`, and had an invitation's `role` as required and its `expiresAt` as optional, where it is the other way round. The tables themselves are unchanged.
+
+  Packages: `entro-auth`
+
+- a469ad2: `originCheck` refuses a URL that is not a string with `403 INVALID_CALLBACK_URL` instead of failing with a server error. The function you pass it may now return any value, so it can read an unchecked body.
+
+  Packages: `entro-auth`
+
+- 883945c: A sign-in through a provider with `overrideUserInfo` on no longer writes `emailVerified` when it has not changed, so hooks and account events no longer see the address verified again at every sign-in; and an administrator's unban of a user who is not banned now leaves the user untouched.
+
+  Packages: `entro-auth`
+
+- 2a65e81: On SQL Server, the Kysely adapter now deletes or clears the rows that reference a row before deleting it, following each table's declared `cascade` or `set null` rule, in one transaction. Deleting a user, an OAuth client, an agent host or a session now leaves the same rows behind as on PostgreSQL, also where the migration had to create the foreign key with `ON DELETE NO ACTION`. A `cascade` key from a table to itself is the exception: deleting a row that still has children fails on SQL Server, as the database keeps that key as `NO ACTION`.
+
+  Packages: `kysely-adapter`
+
+- 8eb3df3: The OAuth provider no longer installs `@standard-schema/spec`. Its type declarations name the validation issue type through `entro-auth`, a peer dependency, so nothing in the package uses it any more.
+
+  Packages: `oauth-provider`
+
+- 22da44a: The error for an unsupported resource `signingAlgorithm` now lists each supported algorithm once; the ML-DSA names used to appear twice. Which algorithms are accepted is unchanged.
+
+  Packages: `oauth-provider`
+
+- 1b85c03: OpsisID requests now give up after 10 seconds and the ID token is checked against the algorithms OpsisID advertises. A discovery or session read that never answered used to hang identity verification and webhook deliveries, and a discovery that stalled once kept every later verification waiting; now each request fails at its deadline (set with the new `timeout` option), the webhook answers 502 so OpsisID retries, and the next verification runs discovery again. ID tokens signed with an asymmetric algorithm other than ES256, such as EdDSA or ML-DSA, were refused; they are now accepted when OpsisID's discovery document advertises them, while `none` and `HS*` are never accepted, and the new `algorithms` option pins the list.
+
+  Packages: `opsisid`
+
+- c7c70b3: OpsisID ID tokens signed with `Ed25519`, the fully-specified name RFC 9864 gives EdDSA over Ed25519, are now accepted when OpsisID's discovery document advertises it, and `algorithms` accepts `Ed25519`. `OPSISID_ID_TOKEN_ALGORITHMS` is now Entro Auth's shared allow-list, `ASYMMETRIC_SIGNING_ALGORITHMS`, which includes it.
+
+  Packages: `opsisid`
+
+- f2467f3: A person returning from OpsisID and the decision's webhook can now arrive at the same moment. Both used to try to create the verification, and the one that came second failed: the webhook answered 500, or the person saw an error instead of your `callbackURL`. Now one creates the row and the other updates it, and the decision is reported once. A return whose ID token was issued before the decision no longer sets a decided verification back to `review`.
+
+  Packages: `opsisid`
+
+- 37542fe: `opsisid()` takes a `statePrefix`, so several apps can share one OpsisID workspace. A workspace registers only a few redirect URIs; with `redirectURI` set to a shared address and a prefix per app, each verification's `state` is `<statePrefix>.<random>`, and the shared address reads the prefix and sends the browser on to that app's own `/opsisid/callback`.
+
+  Packages: `opsisid`
+
+- 934ab41: OIDC SSO now verifies ID tokens only with asymmetric algorithms on Entro Auth's allow-list (`RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `Ed25519` and ML-DSA), and refuses any other algorithm before looking up a key. It used to accept any algorithm the provider's key set had a key for, other than `none` and `HS*`. Compatibility: only a token signed with an algorithm outside the list is refused, and no algorithm a current identity provider is known to sign ID tokens with is outside it.
+
+  Packages: `sso`
+
+- bfeb1ea: `authHandlers` now forwards `PUT`, `PATCH` and `DELETE` to the auth server as well as `GET` and `POST`. Behind a route built from it, a directory's SCIM changes, deactivations and removals never reached the auth server: TanStack Start answered them itself, with the app's page or a 404, so people a directory removed kept their access and the directory was not told why.
+
+  Packages: `tanstack-start`
+
 ## 2.2.0
 
 ### Minor Changes

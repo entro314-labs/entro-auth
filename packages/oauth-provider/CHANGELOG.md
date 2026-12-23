@@ -1,5 +1,22 @@
 # @better-auth/oauth-provider
 
+## 2.3.0
+
+### Minor Changes
+
+- 97ac383: An ID-JAG can now name the user by the subject the target authorization server knows them by. Set `relyingPartyClientId` on an `idJag.audiences` entry to the client ID that server has at yours, and the ID-JAG's `sub` is the one its ID tokens carry; before, a target registered with pairwise subjects could not match the user. `allowIssuance` receives the value as `sub`. Without the option, `sub` stays the user's ID.
+- 2cfc9f1: Requests no schema describes are typed `unknown` in the places that still had `any`. This changes types only: check a value with a schema or with `isRecord` from `@entro-auth/core/utils/is-record` before you read a field.
+  
+  - `GenericEndpointContext` and `HookEndpointContext` (a hook's `matcher`, an `originCheck`, a database hook): `ctx.body` is `unknown` and `ctx.query` is `Record<string, unknown> | undefined`.
+  - `@entro-auth/fetch`: `request.body` in every hook and the extra fields of `ErrorContext.error` are `unknown`, `request.query` and `request.params` are `object`, and `jsonParser` returns `unknown`.
+  - `@entro-auth/call`: an endpoint's own `metadata` keys, the result of a `StrictEndpoint` without a type argument, and what the router's `onRequest` and `onResponse` return are `unknown`.
+  - `@entro-auth/oauth-provider`: `OAuthAuthorizationQuery` is a type alias instead of an interface, so it can no longer be extended by declaration merging.
+
+### Patch Changes
+
+- 8eb3df3: The OAuth provider no longer installs `@standard-schema/spec`. Its type declarations name the validation issue type through `entro-auth`, a peer dependency, so nothing in the package uses it any more.
+- 22da44a: The error for an unsupported resource `signingAlgorithm` now lists each supported algorithm once; the ML-DSA names used to appear twice. Which algorithms are accepted is unchanged.
+
 ## 2.2.0
 
 ### Patch Changes

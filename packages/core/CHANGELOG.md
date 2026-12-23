@@ -1,5 +1,33 @@
 # @better-auth/core
 
+## 2.3.0
+
+### Minor Changes
+
+- 1fe3eb7: A database `after` hook can now run for every write that committed, whatever another hook does: set `independentAfter: true` (or `{ onError }`) next to it on `create`, `update` or `delete`. Such a hook still runs when an earlier `after` hook threw, for the same write and, in a transaction, for every later write, while the caller still gets that error; its own failure goes to `onError` or the log and never fails the request. Hooks without the option behave as before.
+- 7388c3a: An update's `after` database hook is now told what the update asked for: a third argument, `{ data, where }`, holds the data handed to the adapter after every `before` hook's changes (a field the schema does not have is in it but is not stored) and the conditions the write used. Existing two-argument hooks run as before. It is the change, not the previous row, and it holds values as written (a password hash included), so do not log it as it is. After an update of several rows (`updateMany`), `where` names them.
+- a4bf143: The schema check on the Drizzle and CapyDB adapters now reads the database too, so a migration that was not applied is named before the first request instead of failing in the middle of a sign-in. It used to look at your Drizzle schema object only.
+  
+  **Before you upgrade:** if a table Entro Auth uses lacks a column your Drizzle schema has, or has a required column without a default that the schema does not have, every request now fails until the database is changed. Run `npx @entro-auth/cli@latest check schema` against the database first. That command now needs a connection for Drizzle.
+  
+  The check is one catalog query on the first use of each instance.
+- cdcb71d: The relations `buildDrizzleSchema` returns are now typed, so `db.query.user.findMany({ with: { sessions: true } })` knows its result, plugin tables included. They have the types of the generated file's `authRelations`. As with the tables, they come from the type of the options: options typed as `EntroAuthOptions` give any relations, as before. When a table has two foreign keys to the same table, the second one's relation is not in the types. A misspelled relation or table name in a query on these relations, which compiled before, is now a type error.
+- 2cc4e92: `perRequest` checks the schema once per isolate instead of on every request, so on Cloudflare Workers a request that needs no query opens no connection after the first. This holds for the Drizzle, CapyDB and Kysely adapters. A mismatch is checked again on the next request, so a migration is enough to recover.
+  
+  The pass counts for every connection `open` returns. If yours picks between databases, use one `perRequest` for each, or the others are not checked.
+- 2cfc9f1: `context.data` in the `onSuccess` of a client method now has the type the method resolves to, instead of `any`. It is `unknown` in the `fetchOptions` of `createAuthClient`, whose hooks see every response, in options typed `ClientFetchOption` and in Google One Tap. This changes types only, and code that reads a field the type does not have stops compiling. For the two-factor step, replace `context.data.twoFactorRedirect` with `"twoFactorMethods" in context.data`.
+- 2cfc9f1: Requests no schema describes are typed `unknown` in the places that still had `any`. This changes types only: check a value with a schema or with `isRecord` from `@entro-auth/core/utils/is-record` before you read a field.
+  
+  - `GenericEndpointContext` and `HookEndpointContext` (a hook's `matcher`, an `originCheck`, a database hook): `ctx.body` is `unknown` and `ctx.query` is `Record<string, unknown> | undefined`.
+  - `@entro-auth/fetch`: `request.body` in every hook and the extra fields of `ErrorContext.error` are `unknown`, `request.query` and `request.params` are `object`, and `jsonParser` returns `unknown`.
+  - `@entro-auth/call`: an endpoint's own `metadata` keys, the result of a `StrictEndpoint` without a type argument, and what the router's `onRequest` and `onResponse` return are `unknown`.
+  - `@entro-auth/oauth-provider`: `OAuthAuthorizationQuery` is a type alias instead of an interface, so it can no longer be extended by declaration merging.
+
+### Patch Changes
+
+- 3ebc64f: `@entro-auth/core/oauth2` now exports `fetchWithDeadline` and `DEFAULT_OAUTH_FETCH_TIMEOUT_MS`, the 10 second deadline Entro Auth puts on requests to identity providers, and `ASYMMETRIC_SIGNING_ALGORITHMS`, `isAsymmetricSigningAlgorithm` and `idTokenAlgorithmsFromDiscovery`, the allow-list of algorithms it verifies provider ID tokens with (`Ed25519` included, per RFC 9864). Plugins can use them instead of their own timers and algorithm lists.
+- a92fbe3: On SQL Server, `migrate` and `generate` now create string columns as `nvarchar`, so names, emails and other text keep characters outside the database's code page; before, `varchar` columns under the default collation stored Greek, Cyrillic, CJK and emoji as `?`. Strings that are unique, sortable or indexed become `nvarchar(255)` (an indexed column such as `verification.identifier` was `varchar(8000)` and is now bounded to 255 characters, as on MySQL), other text, JSON, arrays and enum fields become `nvarchar(max)`, and ids stay `varchar(36)`. Existing columns are left as they are and the schema check accepts them; text already stored as `?` cannot be recovered. To store Unicode in an existing database, convert its columns as the [SQL Server adapter page](https://entroauth.com/docs/adapters/mssql#databases-created-by-earlier-versions) describes.
+
 ## 2.2.0
 
 ### Patch Changes

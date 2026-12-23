@@ -1,5 +1,19 @@
 # @better-auth/drizzle-adapter
 
+## 2.3.0
+
+### Minor Changes
+
+- a4bf143: The schema check on the Drizzle and CapyDB adapters now reads the database too, so a migration that was not applied is named before the first request instead of failing in the middle of a sign-in. It used to look at your Drizzle schema object only.
+  
+  **Before you upgrade:** if a table Entro Auth uses lacks a column your Drizzle schema has, or has a required column without a default that the schema does not have, every request now fails until the database is changed. Run `npx @entro-auth/cli@latest check schema` against the database first. That command now needs a connection for Drizzle.
+  
+  The check is one catalog query on the first use of each instance.
+- 36e1659: `string[]` and `number[]` fields that Drizzle keeps in a JSON column now have their type. On MySQL, SQLite, and Postgres with `arrays: "json"`, such a column was `unknown`; `generate` now writes `.$type<string[]>()` or `.$type<number[]>()` on it, and the tables from `buildDrizzleSchema` have the same types. The columns in the database do not change, so regenerating the schema gives no migration.
+- fc68beb: The Drizzle adapter works with row-level security on the auth tables of any Postgres database. `rls` names the settings your policies read, such as `{ "app.role": "auth" }` or `{ "request.jwt.claims": { role: "service_role" } }`, or a database `role` to switch to. Every query then runs in a transaction that carries them, and they end with it, so a pooled connection does not pass them on.
+- cdcb71d: The relations `buildDrizzleSchema` returns are now typed, so `db.query.user.findMany({ with: { sessions: true } })` knows its result, plugin tables included. They have the types of the generated file's `authRelations`. As with the tables, they come from the type of the options: options typed as `EntroAuthOptions` give any relations, as before. When a table has two foreign keys to the same table, the second one's relation is not in the types. A misspelled relation or table name in a query on these relations, which compiled before, is now a type error.
+- 476bc14: The tables `buildDrizzleSchema` returns are now typed like those of a generated schema file, with the columns of the core, your plugins and your `additionalFields`. Your own tables can reference them, join them and query across them without a generated file. Before, each was a plain Drizzle `Table`. The types come from the type of the options, so write them with `satisfies EntroAuthOptions`; options typed as `EntroAuthOptions` give plain `Table`s, as before.
+
 ## 2.2.0
 
 ### Patch Changes

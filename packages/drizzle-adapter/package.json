@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/drizzle-adapter",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Drizzle adapter for Entro Auth",
   "keywords": [
     "adapter",

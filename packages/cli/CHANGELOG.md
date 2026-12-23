@@ -1,5 +1,45 @@
 # auth
 
+## 2.3.0
+
+### Minor Changes
+
+- a4bf143: The schema check on the Drizzle and CapyDB adapters now reads the database too, so a migration that was not applied is named before the first request instead of failing in the middle of a sign-in. It used to look at your Drizzle schema object only.
+  
+  **Before you upgrade:** if a table Entro Auth uses lacks a column your Drizzle schema has, or has a required column without a default that the schema does not have, every request now fails until the database is changed. Run `npx @entro-auth/cli@latest check schema` against the database first. That command now needs a connection for Drizzle.
+  
+  The check is one catalog query on the first use of each instance.
+
+### Patch Changes
+
+- Updated dependencies [bc919fd]
+- Updated dependencies [6e4abb0]
+- Updated dependencies [3ebc64f]
+- Updated dependencies [1fe3eb7]
+- Updated dependencies [7388c3a]
+- Updated dependencies [a4bf143]
+- Updated dependencies [36e1659]
+- Updated dependencies [fc68beb]
+- Updated dependencies [cdcb71d]
+- Updated dependencies [476bc14]
+- Updated dependencies [d5ebc83]
+- Updated dependencies [7205eed]
+- Updated dependencies [81e3421]
+- Updated dependencies [739a77b]
+- Updated dependencies [e24ebaf]
+- Updated dependencies [d8c8a3a]
+- Updated dependencies [a92fbe3]
+- Updated dependencies [b0ef075]
+- Updated dependencies [a469ad2]
+- Updated dependencies [8a8e508]
+- Updated dependencies [2cc4e92]
+- Updated dependencies [2cfc9f1]
+- Updated dependencies [2cfc9f1]
+- Updated dependencies [883945c]
+  - entro-auth@2.3.0
+  - @entro-auth/core@2.3.0
+  - @entro-auth/drizzle-adapter@2.3.0
+
 ## 2.2.0
 
 ### Patch Changes

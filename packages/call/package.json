@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/call",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "The endpoint and router toolkit Entro Auth is built on: typed endpoints, middleware, cookies and a typed client",
   "keywords": [
     "endpoint",

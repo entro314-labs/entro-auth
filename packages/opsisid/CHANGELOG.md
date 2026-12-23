@@ -1,5 +1,18 @@
 # @entro314labs/entro-auth-opsisid
 
+## 2.3.0
+
+### Minor Changes
+
+- 739a77b: A decided identity verification is now an account event, `identity.verification_decided`. The OpsisID plugin reports it when it stores a decision, from the person's return or from a reviewer's later webhook, once for each decision however often the webhook is delivered. `accountEvents` sends it to a receiver that subscribes to it, `auditLog` records it, and the `AuditLog` block's filter offers it. It carries the user's ID, the provider, its ID of the verification, the purpose, the outcome and the level, and nothing from the person's documents. Plugins report it with `reportAccountEvent` from `entro-auth/plugins`.
+
+### Patch Changes
+
+- 1b85c03: OpsisID requests now give up after 10 seconds and the ID token is checked against the algorithms OpsisID advertises. A discovery or session read that never answered used to hang identity verification and webhook deliveries, and a discovery that stalled once kept every later verification waiting; now each request fails at its deadline (set with the new `timeout` option), the webhook answers 502 so OpsisID retries, and the next verification runs discovery again. ID tokens signed with an asymmetric algorithm other than ES256, such as EdDSA or ML-DSA, were refused; they are now accepted when OpsisID's discovery document advertises them, while `none` and `HS*` are never accepted, and the new `algorithms` option pins the list.
+- c7c70b3: OpsisID ID tokens signed with `Ed25519`, the fully-specified name RFC 9864 gives EdDSA over Ed25519, are now accepted when OpsisID's discovery document advertises it, and `algorithms` accepts `Ed25519`. `OPSISID_ID_TOKEN_ALGORITHMS` is now Entro Auth's shared allow-list, `ASYMMETRIC_SIGNING_ALGORITHMS`, which includes it.
+- f2467f3: A person returning from OpsisID and the decision's webhook can now arrive at the same moment. Both used to try to create the verification, and the one that came second failed: the webhook answered 500, or the person saw an error instead of your `callbackURL`. Now one creates the row and the other updates it, and the decision is reported once. A return whose ID token was issued before the decision no longer sets a decided verification back to `review`.
+- 37542fe: `opsisid()` takes a `statePrefix`, so several apps can share one OpsisID workspace. A workspace registers only a few redirect URIs; with `redirectURI` set to a shared address and a prefix per app, each verification's `state` is `<statePrefix>.<random>`, and the shared address reads the prefix and sends the browser on to that app's own `/opsisid/callback`.
+
 ## 2.2.0
 
 No changes in this release.
