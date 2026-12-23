@@ -55,10 +55,48 @@ function isBanned(user: Record<string, unknown>): boolean {
 }
 
 export const admin = <O extends AdminOptions>(options?: O | undefined) => {
+	// `adminRoles` may be written in another case than the role names, or as a
+	// comma-separated string with spaces. Each entry is resolved once, here, to
+	// the name the role is configured under, because the checks that follow
+	// compare names exactly.
+	let resolvedAdminRoles: string | string[] = options?.adminRoles ?? ["admin"];
+	if (options?.adminRoles) {
+		const configuredRoles = options?.roles || defaultRoles;
+		const configuredRoleByLower = new Map<string, string>();
+		for (const key of Object.keys(configuredRoles)) {
+			const lower = key.toLowerCase();
+			if (!configuredRoleByLower.has(lower)) {
+				configuredRoleByLower.set(lower, key);
+			}
+		}
+		const adminRoles = Array.isArray(options.adminRoles)
+			? options.adminRoles
+			: options.adminRoles.split(",");
+		const canonicalAdminRoles: string[] = [];
+		const invalidRoles: string[] = [];
+		for (const role of adminRoles) {
+			const trimmed = role.trim();
+			const canonical = Object.hasOwn(configuredRoles, trimmed)
+				? trimmed
+				: configuredRoleByLower.get(trimmed.toLowerCase());
+			if (canonical === undefined) {
+				invalidRoles.push(trimmed || role);
+			} else {
+				canonicalAdminRoles.push(canonical);
+			}
+		}
+		if (invalidRoles.length > 0) {
+			throw new EntroAuthError(
+				`Invalid admin roles: ${invalidRoles.join(", ")}. Admin roles must be defined in the 'roles' configuration.`,
+			);
+		}
+		resolvedAdminRoles = canonicalAdminRoles;
+	}
+
 	const opts = {
 		...(options || {}),
 		defaultRole: options?.defaultRole ?? "user",
-		adminRoles: options?.adminRoles ?? ["admin"],
+		adminRoles: resolvedAdminRoles,
 		bannedUserMessage:
 			options?.bannedUserMessage ??
 			"You have been banned from this application. Please contact support if you believe this is an error.",
@@ -66,23 +104,6 @@ export const admin = <O extends AdminOptions>(options?: O | undefined) => {
 		Required<
 			Pick<AdminOptions, "defaultRole" | "adminRoles" | "bannedUserMessage">
 		>;
-
-	if (options?.adminRoles) {
-		const adminRoles = Array.isArray(options.adminRoles)
-			? options.adminRoles
-			: options.adminRoles.split(",");
-		const invalidRoles = adminRoles.filter(
-			(role) =>
-				!Object.keys(options?.roles || defaultRoles)
-					.map((r) => r.toLowerCase())
-					.includes(role.toLowerCase()),
-		);
-		if (invalidRoles.length > 0) {
-			throw new EntroAuthError(
-				`Invalid admin roles: ${invalidRoles.join(", ")}. Admin roles must be defined in the 'roles' configuration.`,
-			);
-		}
-	}
 
 	return {
 		id: "admin",

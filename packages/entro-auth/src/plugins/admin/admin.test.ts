@@ -3076,3 +3076,75 @@ describe("admin update-user phone number with default roles", async () => {
 		expect(updated).toMatchObject({ phoneNumber: "+15550000003" });
 	});
 });
+
+/**
+ * `adminRoles` is checked against the configured roles without regard to
+ * case, so `"ADMIN"` is accepted for the role `admin`. The rule that an admin
+ * cannot be impersonated compared the names exactly and never matched.
+ */
+describe("adminRoles written in another case than the role names", () => {
+	it.each([
+		{ adminRoles: ["ADMIN", "superadmin"] },
+		{ adminRoles: "ADMIN, superadmin" },
+	])(
+		"still protects those roles from impersonation ($adminRoles)",
+		async ({ adminRoles }) => {
+			const ac = createAccessControl({
+				user: ["impersonate", "set-role"],
+			} as const);
+			const adminRole = ac.newRole({ user: ["impersonate", "set-role"] });
+			const superAdminRole = ac.newRole({ user: ["impersonate", "set-role"] });
+			const userRole = ac.newRole({ user: [] });
+			const roles = {
+				admin: adminRole,
+				superAdmin: superAdminRole,
+				user: userRole,
+			};
+
+			const { client, signInWithTestUser } = await getTestInstance(
+				{
+					plugins: [admin({ ac, roles, adminRoles })],
+					databaseHooks: {
+						user: {
+							create: {
+								before: async (user) => {
+									if (user.name === "Caller Admin") {
+										return { data: { ...user, role: "admin" } };
+									}
+								},
+							},
+						},
+					},
+				},
+				{
+					testUser: { name: "Caller Admin" },
+					clientOptions: { plugins: [adminClient({ ac, roles })] },
+				},
+			);
+			const { headers } = await signInWithTestUser();
+
+			for (const [email, role] of [
+				["case-admin-target@test.com", "admin"],
+				["case-superadmin-target@test.com", "superAdmin"],
+			] as const) {
+				const target = await client.signUp.email({
+					email,
+					password: "password",
+					name: `Target ${role}`,
+				});
+				await client.admin.setRole(
+					{ userId: target.data!.user.id, role },
+					{ headers },
+				);
+
+				const res = await client.admin.impersonateUser(
+					{ userId: target.data!.user.id },
+					{ headers },
+				);
+
+				expect(res.error?.status, role).toBe(403);
+				expect(res.error?.code, role).toBe("YOU_CANNOT_IMPERSONATE_ADMINS");
+			}
+		},
+	);
+});
