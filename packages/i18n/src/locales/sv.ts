@@ -201,6 +201,10 @@ export const sv: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Du får inte lista roller",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Du får inte hämta en roll",
 	TOO_MANY_ROLES: "Den här organisationen har för många roller",
+	TOO_MANY_MEMBER_ROLES: "Medlemmen har tilldelats för många roller",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"För många behörigheter begärdes i en och samma kontroll",
+	INVALID_PERMISSION_REQUEST: "Ogiltig begäran om behörighetskontroll",
 	INVALID_RESOURCE: "Den angivna behörigheten innehåller en ogiltig resurs",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Det rollnamnet är redan upptaget",
 	INVALID_ROLE_NAME: "Rollnamnet är ogiltigt",

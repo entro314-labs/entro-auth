@@ -204,6 +204,10 @@ export const id: TranslationDictionary = {
 		"Anda tidak diizinkan melihat daftar peran",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Anda tidak diizinkan mendapatkan peran",
 	TOO_MANY_ROLES: "Organisasi ini memiliki terlalu banyak peran",
+	TOO_MANY_MEMBER_ROLES: "Anggota memiliki terlalu banyak peran",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"Terlalu banyak izin diminta dalam satu pemeriksaan",
+	INVALID_PERMISSION_REQUEST: "Permintaan pemeriksaan izin tidak valid",
 	INVALID_RESOURCE:
 		"Izin yang diberikan menyertakan sumber daya yang tidak valid",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Nama peran tersebut sudah digunakan",

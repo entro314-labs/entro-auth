@@ -190,6 +190,10 @@ export const ar: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "غير مسموح لك بعرض قائمة الأدوار",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "غير مسموح لك بجلب دور",
 	TOO_MANY_ROLES: "لدى هذه المؤسسة عدد كبير جداً من الأدوار",
+	TOO_MANY_MEMBER_ROLES: "تم تعيين عدد كبير جدًا من الأدوار لهذا العضو",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"تم طلب عدد كبير جدًا من الصلاحيات في فحص واحد",
+	INVALID_PERMISSION_REQUEST: "طلب فحص الصلاحيات غير صالح",
 	INVALID_RESOURCE: "الصلاحية المقدَّمة تتضمن مورداً غير صالح",
 	ROLE_NAME_IS_ALREADY_TAKEN: "اسم الدور هذا محجوز بالفعل",
 	INVALID_ROLE_NAME: "اسم الدور غير صالح",

@@ -1564,6 +1564,8 @@ const canCreateProjectAndCreateSale =
   Aby uwzględnić sprawdzanie ról i uprawnień dynamicznych, użyj API [hasPermission](#access-control-usage).
 </Callout>
 
+Sprawdzenie uprawnień liczy role członka i żądane akcje po jednym razie i ma limity: 64 różne role członka, 64 zasoby i 256 różnych akcji w jednym sprawdzeniu. Sprawdzenie po stronie serwera, które przekracza limit, odpowiada `400` z `TOO_MANY_MEMBER_ROLES` lub `PERMISSION_CHECK_LIMIT_EXCEEDED`; `checkRolePermission` zwraca `false`.
+
 ***
 
 ## Dynamiczna kontrola dostępu \[#dynamic-access-control]

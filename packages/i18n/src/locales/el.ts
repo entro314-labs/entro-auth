@@ -209,6 +209,10 @@ export const el: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Δεν επιτρέπεται να δείτε τη λίστα ρόλων",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Δεν επιτρέπεται να ανακτήσετε ρόλο",
 	TOO_MANY_ROLES: "Αυτός ο οργανισμός έχει πάρα πολλούς ρόλους",
+	TOO_MANY_MEMBER_ROLES: "Στο μέλος έχουν ανατεθεί πάρα πολλοί ρόλοι",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"Ζητήθηκαν πάρα πολλά δικαιώματα σε έναν έλεγχο",
+	INVALID_PERMISSION_REQUEST: "Μη έγκυρο αίτημα ελέγχου δικαιωμάτων",
 	INVALID_RESOURCE: "Το δικαίωμα που δόθηκε περιλαμβάνει μη έγκυρο πόρο",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Αυτό το όνομα ρόλου χρησιμοποιείται ήδη",
 	INVALID_ROLE_NAME: "Το όνομα ρόλου δεν είναι έγκυρο",

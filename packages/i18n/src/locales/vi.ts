@@ -199,6 +199,10 @@ export const vi: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Bạn không được phép liệt kê vai trò",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Bạn không được phép lấy vai trò",
 	TOO_MANY_ROLES: "Tổ chức này có quá nhiều vai trò",
+	TOO_MANY_MEMBER_ROLES: "Thành viên được gán quá nhiều vai trò",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"Yêu cầu quá nhiều quyền trong một lần kiểm tra",
+	INVALID_PERMISSION_REQUEST: "Yêu cầu kiểm tra quyền không hợp lệ",
 	INVALID_RESOURCE: "Quyền được cung cấp chứa tài nguyên không hợp lệ",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Tên vai trò đó đã được sử dụng",
 	INVALID_ROLE_NAME: "Tên vai trò không hợp lệ",

@@ -194,6 +194,10 @@ export const ko: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "역할 목록을 조회할 권한이 없습니다",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "역할을 가져올 권한이 없습니다",
 	TOO_MANY_ROLES: "이 조직에 역할이 너무 많습니다",
+	TOO_MANY_MEMBER_ROLES: "이 멤버에게 할당된 역할이 너무 많습니다",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"한 번의 확인에서 요청한 권한이 너무 많습니다",
+	INVALID_PERMISSION_REQUEST: "권한 확인 요청이 올바르지 않습니다",
 	INVALID_RESOURCE: "제공된 권한에 유효하지 않은 리소스가 포함되어 있습니다",
 	ROLE_NAME_IS_ALREADY_TAKEN: "해당 역할 이름은 이미 사용 중입니다",
 	INVALID_ROLE_NAME: "역할 이름이 유효하지 않습니다",

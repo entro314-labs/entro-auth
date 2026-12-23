@@ -208,6 +208,10 @@ export const pl: TranslationDictionary = {
 		"Nie masz uprawnień do wyświetlania listy ról",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Nie masz uprawnień do pobrania roli",
 	TOO_MANY_ROLES: "Ta organizacja ma zbyt wiele ról",
+	TOO_MANY_MEMBER_ROLES: "Członek ma przypisanych zbyt wiele ról",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"W jednym sprawdzeniu zażądano zbyt wielu uprawnień",
+	INVALID_PERMISSION_REQUEST: "Nieprawidłowe żądanie sprawdzenia uprawnień",
 	INVALID_RESOURCE: "Podane uprawnienie zawiera nieprawidłowy zasób",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Ta nazwa roli jest już zajęta",
 	INVALID_ROLE_NAME: "Nazwa roli jest nieprawidłowa",

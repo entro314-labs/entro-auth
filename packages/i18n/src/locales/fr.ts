@@ -215,6 +215,11 @@ export const fr: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE:
 		"Vous n'êtes pas autorisé à obtenir un rôle",
 	TOO_MANY_ROLES: "Cette organisation a trop de rôles",
+	TOO_MANY_MEMBER_ROLES: "Trop de rôles sont attribués à ce membre",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"Trop de permissions demandées dans une seule vérification",
+	INVALID_PERMISSION_REQUEST:
+		"Demande de vérification des permissions non valide",
 	INVALID_RESOURCE: "L'autorisation fournie contient une ressource invalide",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Ce nom de rôle est déjà utilisé",
 	INVALID_ROLE_NAME: "Le nom du rôle n'est pas valide",

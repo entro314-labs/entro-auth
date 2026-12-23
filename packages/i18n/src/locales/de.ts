@@ -209,6 +209,10 @@ export const de: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Sie dürfen keine Rollen auflisten",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Sie dürfen keine Rolle abrufen",
 	TOO_MANY_ROLES: "Diese Organisation hat zu viele Rollen",
+	TOO_MANY_MEMBER_ROLES: "Dem Mitglied sind zu viele Rollen zugewiesen",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"In einer einzelnen Prüfung wurden zu viele Berechtigungen angefragt",
+	INVALID_PERMISSION_REQUEST: "Ungültige Anfrage zur Berechtigungsprüfung",
 	INVALID_RESOURCE:
 		"Die angegebene Berechtigung enthält eine ungültige Ressource",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Dieser Rollenname ist bereits vergeben",

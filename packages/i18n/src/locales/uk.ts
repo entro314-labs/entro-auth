@@ -204,6 +204,10 @@ export const uk: TranslationDictionary = {
 		"Вам не дозволено переглядати список ролей",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Вам не дозволено отримувати роль",
 	TOO_MANY_ROLES: "У цій організації забагато ролей",
+	TOO_MANY_MEMBER_ROLES: "Учаснику призначено забагато ролей",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"В одній перевірці запитано забагато дозволів",
+	INVALID_PERMISSION_REQUEST: "Неприпустимий запит на перевірку дозволів",
 	INVALID_RESOURCE: "Наданий дозвіл містить неприпустимий ресурс",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Ця назва ролі вже зайнята",
 	INVALID_ROLE_NAME: "Неприпустима назва ролі",

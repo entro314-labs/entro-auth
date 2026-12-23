@@ -206,6 +206,10 @@ export const ru: TranslationDictionary = {
 		"Вам не разрешено просматривать список ролей",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Вам не разрешено получать роль",
 	TOO_MANY_ROLES: "В этой организации слишком много ролей",
+	TOO_MANY_MEMBER_ROLES: "Участнику назначено слишком много ролей",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"В одной проверке запрошено слишком много разрешений",
+	INVALID_PERMISSION_REQUEST: "Недопустимый запрос на проверку разрешений",
 	INVALID_RESOURCE: "Указанное разрешение содержит недопустимый ресурс",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Это название роли уже занято",
 	INVALID_ROLE_NAME: "Недопустимое название роли",

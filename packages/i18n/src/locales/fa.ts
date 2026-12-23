@@ -192,6 +192,10 @@ export const fa: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "شما مجاز به مشاهده فهرست نقش‌ها نیستید",
 	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "شما مجاز به دریافت نقش نیستید",
 	TOO_MANY_ROLES: "تعداد نقش‌های این سازمان بیش از حد است",
+	TOO_MANY_MEMBER_ROLES: "نقش‌های بسیار زیادی به این عضو اختصاص داده شده است",
+	PERMISSION_CHECK_LIMIT_EXCEEDED:
+		"در یک بررسی مجوزهای بسیار زیادی درخواست شده است",
+	INVALID_PERMISSION_REQUEST: "درخواست بررسی مجوز نامعتبر است",
 	INVALID_RESOURCE: "مجوز ارائه‌شده شامل یک منبع نامعتبر است",
 	ROLE_NAME_IS_ALREADY_TAKEN: "این نام نقش قبلاً گرفته شده است",
 	INVALID_ROLE_NAME: "نام نقش نامعتبر است",
