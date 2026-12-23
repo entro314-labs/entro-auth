@@ -27,14 +27,16 @@ import { parseAccountOutput } from "../../db/schema";
 import { resolveOAuthAccountFields } from "../../oauth2/account-fields";
 import { resolveOAuthAccountKeyForAPI } from "../../oauth2/account-key";
 import { missingEmailLogMessage } from "../../oauth2/errors";
-import { hasMismatchedRefreshedIdTokenSubject } from "../../oauth2/id-token-subject";
 import { applyUpdateUserInfoOnLink } from "../../oauth2/link-account";
+import {
+	isAccessTokenExpiring,
+	refreshAccountTokens,
+} from "../../oauth2/refresh-account-tokens";
 import { generateIdTokenNonce, generateState } from "../../oauth2/state";
 import {
 	decryptOAuthToken,
 	encryptAccountTokens,
 	getOAuthCallbackPath,
-	setTokenUtil,
 } from "../../oauth2/utils";
 import { consumeIssuedIdTokenNonce } from "./id-token-nonce";
 import {
@@ -723,33 +725,6 @@ async function resolveUserAccount(
 }
 
 /**
- * Refuses refreshed tokens whose ID token names someone other than the stored
- * one does. A provider that answers a refresh with another person's tokens,
- * through a fault of its own or a mix-up of refresh tokens, would otherwise
- * have that person's tokens stored on this account and handed to its owner.
- */
-async function assertRefreshedIdTokenSubject(
-	ctx: GenericEndpointContext,
-	account: Account,
-	refreshedIdToken: string | undefined,
-) {
-	if (!refreshedIdToken || !account.idToken) {
-		return;
-	}
-	const storedIdToken = await decryptOAuthToken(account.idToken, ctx.context);
-	if (hasMismatchedRefreshedIdTokenSubject(storedIdToken, refreshedIdToken)) {
-		ctx.context.logger.error(
-			"Refusing refreshed OAuth tokens because the returned ID token identity claims (sub, iss, oid, tid) do not match the stored ID token",
-			{
-				providerId: account.providerId,
-				accountId: account.id,
-			},
-		);
-		throw new Error("Refreshed ID token identity mismatch");
-	}
-}
-
-/**
  * Fetches a currently-valid access token for a user's provider account,
  * refreshing and persisting it when it is within five seconds of expiry.
  * Shared by the `/get-access-token` endpoint and `/account-info` so both
@@ -801,44 +776,19 @@ async function getValidAccessToken(
 
 	try {
 		let newTokens: OAuth2Tokens | null = null;
-		const accessTokenExpired =
-			account.accessTokenExpiresAt &&
-			new Date(account.accessTokenExpiresAt).getTime() - Date.now() < 5_000;
 		if (
 			account.refreshToken &&
-			accessTokenExpired &&
+			isAccessTokenExpiring(account) &&
 			provider.refreshAccessToken
 		) {
-			const refreshToken = await decryptOAuthToken(
-				account.refreshToken,
-				ctx.context,
-			);
-			newTokens = await provider.refreshAccessToken(refreshToken, ctx);
-			await assertRefreshedIdTokenSubject(ctx, account, newTokens?.idToken);
-			const updatedData = {
-				accessToken: await setTokenUtil(newTokens?.accessToken, ctx.context),
-				accessTokenExpiresAt: newTokens?.accessTokenExpiresAt,
-				refreshToken: newTokens?.refreshToken
-					? await setTokenUtil(newTokens.refreshToken, ctx.context)
-					: account.refreshToken,
-				refreshTokenExpiresAt:
-					newTokens?.refreshTokenExpiresAt ?? account.refreshTokenExpiresAt,
-				idToken: newTokens?.idToken
-					? await setTokenUtil(newTokens.idToken, ctx.context)
-					: account.idToken,
-			};
-			let updatedAccount: Partial<Account> | null = null;
-			if (account.id) {
-				updatedAccount = await ctx.context.internalAdapter.updateAccount(
-					account.id,
-					updatedData,
-				);
-			}
+			const refreshed = await refreshAccountTokens(ctx, {
+				account,
+				refreshToken: account.refreshToken,
+				refreshAccessToken: provider.refreshAccessToken,
+			});
+			newTokens = refreshed.tokens;
 			if (ctx.context.options.account?.storeAccountCookie) {
-				await setAccountCookie(ctx, {
-					...account,
-					...(updatedAccount ?? updatedData),
-				});
+				await setAccountCookie(ctx, refreshed.account);
 			}
 		}
 
@@ -1010,61 +960,27 @@ export const refreshToken = createAuthEndpoint(
 		}
 
 		try {
-			const decryptedRefreshToken = await decryptOAuthToken(
-				refreshToken,
-				ctx.context,
-			);
-			const tokens: OAuth2Tokens = await provider.refreshAccessToken(
-				decryptedRefreshToken,
+			const { tokens, account: refreshedAccount } = await refreshAccountTokens(
 				ctx,
+				{
+					account,
+					refreshToken,
+					refreshAccessToken: provider.refreshAccessToken,
+				},
 			);
-			await assertRefreshedIdTokenSubject(ctx, account, tokens.idToken);
-
-			const resolvedRefreshToken = tokens.refreshToken
-				? await setTokenUtil(tokens.refreshToken, ctx.context)
-				: refreshToken;
-			const resolvedRefreshTokenExpiresAt =
-				tokens.refreshTokenExpiresAt ?? account.refreshTokenExpiresAt;
-			const updatedTokenData: Partial<Account> = {
-				accessToken: await setTokenUtil(tokens.accessToken, ctx.context),
-				refreshToken: resolvedRefreshToken,
-				accessTokenExpiresAt: tokens.accessTokenExpiresAt,
-				refreshTokenExpiresAt: resolvedRefreshTokenExpiresAt,
-				idToken: tokens.idToken
-					? await setTokenUtil(tokens.idToken, ctx.context)
-					: account.idToken,
-			};
-			let updatedAccount: Account | null = null;
-
-			if (account.id) {
-				/**
-				 * `scope` intentionally omitted. Refresh response may be narrower.
-				 *
-				 * @see {@link Account.scope}
-				 */
-				updatedAccount = await ctx.context.internalAdapter.updateAccount(
-					account.id,
-					updatedTokenData,
-				);
-			}
-
 			if (
 				accountCookie?.id === account.id &&
 				ctx.context.options.account?.storeAccountCookie
 			) {
-				const updateData = {
-					...accountCookie,
-					...(updatedAccount ?? updatedTokenData),
-				};
-				await setAccountCookie(ctx, updateData);
+				await setAccountCookie(ctx, refreshedAccount);
 			}
-			const responseScope = updatedAccount?.scope ?? account.scope;
 			return ctx.json({
 				accessToken: tokens.accessToken,
-				refreshToken: tokens.refreshToken ?? decryptedRefreshToken,
+				refreshToken: tokens.refreshToken,
 				accessTokenExpiresAt: tokens.accessTokenExpiresAt,
-				refreshTokenExpiresAt: resolvedRefreshTokenExpiresAt,
-				scope: responseScope,
+				refreshTokenExpiresAt:
+					tokens.refreshTokenExpiresAt ?? account.refreshTokenExpiresAt,
+				scope: refreshedAccount.scope ?? account.scope,
 				idToken:
 					tokens.idToken ||
 					(await decryptOAuthToken(account.idToken, ctx.context)),
