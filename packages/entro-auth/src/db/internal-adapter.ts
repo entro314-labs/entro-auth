@@ -17,6 +17,7 @@ import {
 import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
 import {
 	encodeDeterministicIdCandidates,
+	findAllPages,
 	isUniqueViolation,
 	isValueTooLong,
 } from "@entro-auth/core/db/internal";
@@ -76,6 +77,11 @@ export const createInternalAdapter = (
 	const logger = ctx.logger;
 	const options = ctx.options;
 	const secondaryStorage = options.secondaryStorage;
+	// `findMany` alone stops at this many rows. A list that has to be whole is
+	// read a page of this size at a time.
+	const pageSize = {
+		defaultPageSize: options.advanced?.database?.defaultFindManyLimit,
+	};
 	const verificationConsumeLocks = new Map<string, Promise<void>>();
 	let nextVerificationCleanupAt = 0;
 	const sessionExpiration = options.session?.expiresIn || 60 * 60 * 24 * 7; // 7 days
@@ -508,15 +514,17 @@ export const createInternalAdapter = (
 				// The database holds every session, including ones whose cached copy
 				// failed to write, so list from it. Expired rows are skipped, as the
 				// cached list does.
-				const sessions = await (
-					await getCurrentAdapter(adapter)
-				).findMany<Session>({
-					model: "session",
-					where: [
-						{ field: "userId", value: userId },
-						{ field: "expiresAt", value: new Date(), operator: "gt" },
-					],
-				});
+				const sessions = await findAllPages<Session>(
+					await getCurrentAdapter(adapter),
+					{
+						model: "session",
+						where: [
+							{ field: "userId", value: userId },
+							{ field: "expiresAt", value: new Date(), operator: "gt" },
+						],
+					},
+					pageSize,
+				);
 				return sessions.map((session) =>
 					parseSessionOutput(ctx.options, session),
 				);
@@ -568,26 +576,28 @@ export const createInternalAdapter = (
 				return sessions;
 			}
 
-			const sessions = await (
-				await getCurrentAdapter(adapter)
-			).findMany<Session>({
-				model: "session",
-				where: [
-					{
-						field: "userId",
-						value: userId,
-					},
-					...(options?.onlyActiveSessions
-						? [
-								{
-									field: "expiresAt",
-									value: new Date(),
-									operator: "gt",
-								} satisfies Where,
-							]
-						: []),
-				],
-			});
+			const sessions = await findAllPages<Session>(
+				await getCurrentAdapter(adapter),
+				{
+					model: "session",
+					where: [
+						{
+							field: "userId",
+							value: userId,
+						},
+						...(options?.onlyActiveSessions
+							? [
+									{
+										field: "expiresAt",
+										value: new Date(),
+										operator: "gt",
+									} satisfies Where,
+								]
+							: []),
+					],
+				},
+				pageSize,
+			);
 			return sessions;
 		},
 		listUsers: async (

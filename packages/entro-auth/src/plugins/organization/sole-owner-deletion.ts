@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import { APIError } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx, sensitiveSessionMiddleware } from "../../api";
@@ -10,25 +11,20 @@ import type { OrganizationOptions } from "./types";
 
 type Named = { id: string; name: string; slug: string };
 
-const PAGE = 100;
-
 /** Every row a query matches, a page at a time: `findMany` alone stops at its limit. */
-async function all<T>(
+function all<T>(
 	ctx: GenericEndpointContext,
 	model: string,
 	where: { field: string; value: string; operator?: "contains" }[],
 ): Promise<T[]> {
-	const rows: T[] = [];
-	for (let offset = 0; ; offset += PAGE) {
-		const page = await ctx.context.adapter.findMany<T>({
-			model,
-			where,
-			limit: PAGE,
-			offset,
-		});
-		rows.push(...page);
-		if (page.length < PAGE) return rows;
-	}
+	return findAllPages<T>(
+		ctx.context.adapter,
+		{ model, where },
+		{
+			defaultPageSize:
+				ctx.context.options.advanced?.database?.defaultFindManyLimit,
+		},
+	);
 }
 
 /**

@@ -6,6 +6,7 @@ import {
 } from "@entro-auth/core/context";
 import type { BaseModelNames } from "@entro-auth/core/db";
 import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import { createLogger } from "@entro-auth/core/env";
 import {
 	ATTR_CONTEXT,
@@ -468,11 +469,24 @@ export function getWithHooks(
 			| undefined,
 	) {
 		const context = tryGetCurrentAuthEndpointContext();
-		const currentAdapter = await getCurrentAdapter(adapter);
-		const entitiesToDelete = await currentAdapter.findMany<T>({
-			model,
-			where,
-		});
+		// Every row the delete will remove, a page at a time: `findMany` alone
+		// stops at its limit, and the rows after it would go without their hooks.
+		// Without delete hooks for the model there is nothing to read them for.
+		const hasDeleteHooks = hooksEntries.some(
+			({ hooks }) =>
+				Boolean(hooks[model]?.delete?.before) ||
+				Boolean(hooks[model]?.delete?.after),
+		);
+		const entitiesToDelete = hasDeleteHooks
+			? await findAllPages<T>(
+					await getCurrentAdapter(adapter),
+					{ model, where },
+					{
+						defaultPageSize:
+							ctx.options.advanced?.database?.defaultFindManyLimit,
+					},
+				)
+			: [];
 
 		for (const entity of entitiesToDelete) {
 			for (const { source, hooks } of hooksEntries) {
