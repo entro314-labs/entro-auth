@@ -357,9 +357,15 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 						TWO_FACTOR_ERROR_CODES.OTP_HAS_EXPIRED,
 					);
 				}
-				const [otp, counter] = consumed.value?.split(":") ?? [];
+				// The attempt counter follows the last colon. The stored code is
+				// everything before it and may hold colons of its own, as the
+				// output of a custom `encrypt` can.
+				const stored = consumed.value ?? "";
+				const separator = stored.lastIndexOf(":");
+				const otp = separator === -1 ? stored : stored.slice(0, separator);
+				const counter = separator === -1 ? "" : stored.slice(separator + 1);
 				const allowedAttempts = options?.allowedAttempts || 5;
-				const attempts = parseInt(counter!, 10) || 0;
+				const attempts = parseInt(counter, 10) || 0;
 				if (attempts >= allowedAttempts) {
 					// The budget is spent. The row stays consumed, so the next
 					// submission is rejected as expired/already-consumed.
@@ -370,7 +376,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 				}
 				const [storedValue, inputValue] = await decryptOrHashForComparison(
 					ctx,
-					otp!,
+					otp,
 					ctx.body.code,
 				);
 				const isCodeValid = constantTimeEqual(

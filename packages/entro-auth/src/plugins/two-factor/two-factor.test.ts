@@ -2096,6 +2096,70 @@ describe("OTP storage modes", async () => {
 		});
 	});
 
+	describe("custom encrypt and decrypt whose stored value holds a colon", async () => {
+		let OTP = "";
+		const { auth, signInWithTestUser, testUser } = await getTestInstance({
+			secret: DEFAULT_SECRET,
+			plugins: [
+				twoFactor({
+					otpOptions: {
+						sendOTP({ otp }) {
+							OTP = otp;
+						},
+						storeOTP: {
+							async encrypt(token) {
+								return `enc:${btoa(token)}`;
+							},
+							async decrypt(stored) {
+								if (!stored.startsWith("enc:")) {
+									throw new Error("Invalid ciphertext format");
+								}
+								return atob(stored.slice(4));
+							},
+						},
+					},
+				}),
+			],
+		});
+
+		let { headers } = await signInWithTestUser();
+
+		it("verifies the right code and refuses a wrong one", async () => {
+			const enableRes = await auth.api.enableTwoFactor({
+				body: { password: testUser.password, method: "otp" },
+				headers,
+				asResponse: true,
+			});
+			headers = convertSetCookieToCookie(enableRes.headers);
+			const challenge = async () => {
+				const signInRes = await auth.api.signInEmail({
+					body: { email: testUser.email, password: testUser.password },
+					asResponse: true,
+				});
+				const challengeHeaders = convertSetCookieToCookie(signInRes.headers);
+				await auth.api.sendTwoFactorOTP({
+					headers: challengeHeaders,
+					body: {},
+				});
+				return challengeHeaders;
+			};
+
+			const wrong = await auth.api.verifyTwoFactorOTP({
+				headers: await challenge(),
+				body: { code: OTP === "000000" ? "111111" : "000000" },
+				asResponse: true,
+			});
+			expect(wrong.status).toBe(401);
+
+			const right = await auth.api.verifyTwoFactorOTP({
+				headers: await challenge(),
+				body: { code: OTP },
+				asResponse: true,
+			});
+			expect(right.status).toBe(200);
+		});
+	});
+
 	describe("custom hash function OTP storage", async () => {
 		let OTP = "";
 		const customHashFn = async (token: string) => {
