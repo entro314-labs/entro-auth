@@ -48,7 +48,7 @@ Open:
 - The tests are not typechecked (`tsconfig.json` includes `src` only); some use `any`.
 - The plugin defines no error codes (`defineErrorCodes`): its endpoints raise `APIError`s with messages only. They need declared codes, `SCIM_PROVISIONING_ERROR_CODES`, and the i18n packs.
 - The docs pages (`docs/content/docs/plugins/scim-provisioning/`) are in English only. Their code examples were compiled against the built packages; statements about how each application behaves come from the source's guides and were not re-run here.
-- `scimProvisioningDecommission`'s return type declares only `{ decommission }`, though a preview also answers `accounts`, `groups` and `shared`.
+- Fixed 2026-12-23: `scimProvisioningDecommission` is typed with its preview and `forget` answers (`SCIMProvisioningDecommissionResult`).
 - Google group addresses start with `ea-` (the source used `ba-`).
 - A group's members are read in one answer (SCIM `attributes=members`): a group whose member list passes 16 MiB fails its delivery (retried) instead of being read.
 - Its job table, leases and retries duplicate what the framework's `outbox` plugin does. Decide whether to move delivery onto it.

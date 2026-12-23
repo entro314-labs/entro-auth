@@ -363,6 +363,31 @@ const optionsSchema = z.strictObject({
 		.optional(),
 });
 
+type Outbox = ReturnType<typeof outbox>;
+type DecommissionStatus = Awaited<ReturnType<Outbox["decommissionStatus"]>>;
+
+/**
+ * What `auth.api.scimProvisioningDecommission` answers. Every answer carries
+ * where the decommission stands; a preview adds what it would touch, and
+ * `forget` adds what it forgot.
+ */
+export type SCIMProvisioningDecommissionResult =
+	| { decommission: DecommissionStatus }
+	| {
+			/** `preview: true`: the accounts and groups it would deactivate or delete. */
+			accounts: number;
+			groups: number;
+			/** Those among them another target also holds; `null` past the scan's limit. */
+			shared: Awaited<ReturnType<Outbox["sharedCounts"]>>;
+			decommission: DecommissionStatus;
+	  }
+	| {
+			/** `forget`: how many accounts were forgotten, and the user ids left as they were. */
+			forgotten: number;
+			skipped: string[];
+			decommission: DecommissionStatus;
+	  };
+
 type SchemaDef = {
 	type?: string;
 	element?: unknown;
@@ -1562,7 +1587,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							"forget goes alone",
 						),
 				},
-				async (ctx) => {
+				async (ctx): Promise<SCIMProvisioningDecommissionResult> => {
 					const s = stateOf(ctx.context);
 					if (!s) throw new Error("[scim] not initialized");
 					if (!options.decommission)
