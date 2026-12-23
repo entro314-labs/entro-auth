@@ -396,7 +396,12 @@ function buildOAuthDeviceGrant(verificationUri: string | undefined) {
 			},
 		},
 		grants: {
-			[DEVICE_CODE_GRANT_TYPE]: exchangeOAuthDeviceCode,
+			// A device asks for its own code: a client may register for this
+			// grant by itself.
+			[DEVICE_CODE_GRANT_TYPE]: {
+				handler: exchangeOAuthDeviceCode,
+				allowDynamicClientRegistration: true,
+			},
 		},
 		metadata: (metadataInput) => ({
 			device_authorization_endpoint: getAuthEndpointUrl(

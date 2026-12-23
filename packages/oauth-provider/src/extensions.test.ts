@@ -294,7 +294,7 @@ describe("oauth-provider extensions", async () => {
 		);
 	});
 
-	it("registers extension grants and auth methods through normal client creation", async () => {
+	it("registers extension grants and auth methods when an administrator creates the client", async () => {
 		const adminClient = await auth.api.adminCreateOAuthClient({
 			headers,
 			body: {
@@ -311,22 +311,22 @@ describe("oauth-provider extensions", async () => {
 		expect(adminClient?.redirect_uris).toEqual([]);
 		expect(adminClient?.response_types).toBeUndefined();
 
-		const registeredClient = await auth.api.registerOAuthClient({
-			headers,
-			body: {
-				token_endpoint_auth_method: extensionAuthMethod,
-				grant_types: [extensionGrant],
-				scope: "openid email vc",
-				application_type: "web",
-			},
+		// The grant is given as a plain handler, so only an administrator can
+		// give it to a client: registration by the client itself is refused.
+		await expect(
+			auth.api.registerOAuthClient({
+				headers,
+				body: {
+					token_endpoint_auth_method: extensionAuthMethod,
+					grant_types: [extensionGrant],
+					scope: "openid email vc",
+					application_type: "web",
+				},
+			}),
+		).rejects.toMatchObject({
+			statusCode: 400,
+			body: { error: "invalid_client_metadata" },
 		});
-		expect(registeredClient?.client_id).toBeDefined();
-		expect(registeredClient?.client_secret).toBeUndefined();
-		expect(registeredClient?.token_endpoint_auth_method).toBe(
-			extensionAuthMethod,
-		);
-		expect(registeredClient?.redirect_uris).toEqual([]);
-		expect(registeredClient?.response_types).toBeUndefined();
 	});
 
 	it("rejects code response type without authorization code grant", async () => {

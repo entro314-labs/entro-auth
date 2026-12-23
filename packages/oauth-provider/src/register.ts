@@ -26,6 +26,7 @@ import {
 	getSupportedGrantTypes,
 	hasExtensionClientMetadata,
 	isExtensionTokenEndpointAuthMethod,
+	isRestrictedExtensionGrantType,
 	validateExtensionClientMetadata,
 } from "./extensions";
 import { getIdTokenSigningAlgorithms } from "./metadata";
@@ -130,6 +131,25 @@ function resolveMutuallySupportedGrantTypes(
 		});
 	}
 	return mutualGrantTypes;
+}
+
+/**
+ * Refuses a grant an extension adds, unless that extension lets a client
+ * register for it by itself. The administrative client endpoints do not call
+ * this: an administrator can give a client any grant.
+ */
+export function assertAllowedSelfServiceGrantTypes(
+	opts: OAuthOptions<Scope[]>,
+	grantTypes: readonly GrantType[] | undefined,
+) {
+	for (const grantType of grantTypes ?? []) {
+		if (isRestrictedExtensionGrantType(opts, grantType)) {
+			throw new APIError("BAD_REQUEST", {
+				error: "invalid_client_metadata",
+				error_description: `${grantType} grant requires administrative client registration`,
+			});
+		}
+	}
 }
 
 function applyOAuthClientRegistrationDefaults(
@@ -552,6 +572,8 @@ export async function registerEndpoint(
 			});
 		}
 	}
+
+	assertAllowedSelfServiceGrantTypes(opts, registrationMetadata.grant_types);
 
 	const requestedResources = Array.isArray(body.resources)
 		? body.resources.filter(
@@ -1679,6 +1701,7 @@ export async function registerClientMetadataDocument(
 				"Client ID Metadata Document clients cannot use a shared secret",
 		});
 	}
+	assertAllowedSelfServiceGrantTypes(opts, input.metadata.grant_types);
 	const toRegistrationInput = (
 		existingClient: SchemaClient<Scope[]> | undefined,
 	) => ({
@@ -1779,6 +1802,9 @@ export async function createOAuthClientEndpoint(
 		? normalizeClientCredentialsScopes(rawClientCredentialsScopes ?? [])
 		: [];
 	const grantTypes = resolveRegistrationGrantTypes(metadata);
+	if (!settings?.admin) {
+		assertAllowedSelfServiceGrantTypes(opts, grantTypes);
+	}
 	validateClientCredentialsScopes(
 		clientCredentialsScopes,
 		grantTypes,
