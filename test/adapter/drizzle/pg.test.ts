@@ -20,11 +20,21 @@ import { pushSchema, removeGeneratedSchemas, schemaFor } from "./schema";
  * `generateDrizzleSchema` writes, so the two are checked against each other.
  *
  * Needs the Postgres from docker-compose.yml: `docker compose up -d postgres`.
- * It owns the `public` schema of that database while it runs.
+ * It creates a database of its own: `drizzle-kit push` reads the whole
+ * catalog, and fails when another file drops a schema of the shared database
+ * in the middle of that read.
  */
-const url =
+const adminUrl =
 	process.env.DRIZZLE_PG_URL ??
 	"postgres://user:password@localhost:5432/entro_auth";
+const databaseName = "entro_auth_drizzle_pg";
+const databaseUrl = new URL(adminUrl);
+databaseUrl.pathname = `/${databaseName}`;
+const url = databaseUrl.toString();
+
+const admin = new Pool({ connectionString: adminUrl });
+await admin.query(`drop database if exists ${databaseName} with (force)`);
+await admin.query(`create database ${databaseName}`);
 const pool = new Pool({ connectionString: url });
 
 async function resetPublicSchema() {
@@ -60,9 +70,10 @@ const { execute } = await testAdapter({
 		caseInsensitiveTestSuite(),
 	],
 	async onFinish() {
-		await resetPublicSchema();
 		await pool.end();
 		await removeGeneratedSchemas("pg");
+		await admin.query(`drop database if exists ${databaseName} with (force)`);
+		await admin.end();
 	},
 });
 
