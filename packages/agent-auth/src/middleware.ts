@@ -97,7 +97,7 @@ function isLoopbackHostname(hostname: string): boolean {
  * that host.
  */
 export function createLoopbackOnlyHook(opts: ResolvedAgentAuthOptions): {
-	matcher: (context: { path?: string }) => boolean;
+	matcher: (context: { path?: string | undefined }) => boolean;
 	handler: AuthMiddleware;
 } {
 	return {
@@ -129,7 +129,10 @@ export function createAgentAuthBeforeHook(
 	jtiCache: JtiCacheStore,
 	jwksCache?: JwksCacheStore,
 ): {
-	matcher: (context: { path?: string; headers?: Headers }) => boolean;
+	matcher: (context: {
+		path?: string | undefined;
+		headers?: Headers | undefined;
+	}) => boolean;
 	handler: AuthMiddleware;
 } {
 	// Paths owned by this plugin. The before-hook is registered globally on the

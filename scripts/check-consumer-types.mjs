@@ -249,6 +249,7 @@ writeFileSync(
 				module: "nodenext",
 				moduleResolution: "nodenext",
 				strict: true,
+				exactOptionalPropertyTypes: true,
 				declaration: true,
 				isolatedModules: true,
 				skipLibCheck: true,

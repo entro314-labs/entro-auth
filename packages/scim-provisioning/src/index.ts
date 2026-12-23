@@ -1,6 +1,7 @@
 // @entro-auth/scim-provisioning: keep users in the apps they use, over SCIM 2.0. A user created,
 // changed, banned or deleted in Entro Auth (or added to or removed from an organization) is queued
 // for each target, and delivered in the background; a scheduled run retries what failed.
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 import type { EntroAuthPlugin } from "entro-auth";
 import {
 	APIError,
@@ -871,7 +872,10 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 				},
 			},
 			// Only with the option: a decommission's progress, one row per target.
-			...(options.decommission
+			// Each optional table is typed as a schema, not as "this table or
+			// nothing": an optional table is not a plugin schema under
+			// `exactOptionalPropertyTypes`.
+			...((options.decommission
 				? {
 						[DECOMMISSION_MODEL]: {
 							fields: {
@@ -898,9 +902,9 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							},
 						},
 					}
-				: {}),
+				: {}) as EntroAuthPluginDBSchema),
 			// Only with the option: the audit history, one row per event.
-			...(options.audit
+			...((options.audit
 				? {
 						[AUDIT_MODEL]: {
 							fields: {
@@ -925,9 +929,9 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							],
 						},
 					}
-				: {}),
+				: {}) as EntroAuthPluginDBSchema),
 			// Only with the registry: a table nobody uses would still have to be migrated.
-			...(options.registry
+			...((options.registry
 				? {
 						[TARGET_MODEL]: {
 							fields: {
@@ -955,7 +959,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							],
 						},
 					}
-				: {}),
+				: {}) as EntroAuthPluginDBSchema),
 		},
 		init(ctx) {
 			// Options that need the organization plugin (or its teams) fail here, not on every delivery.

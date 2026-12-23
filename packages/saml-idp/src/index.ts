@@ -1,3 +1,5 @@
+import type { DefinedProperties } from "@entro-auth/core";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 import type { EntroAuthPlugin } from "entro-auth";
 import { mergeSchema } from "entro-auth/db";
 import { warnUserWritableFields } from "./attributes";
@@ -162,6 +164,46 @@ export const samlIdp = (options: SamlIdpOptions) => {
 	const exchangeApi = resolved.tokenExchange
 		? createExchange(state)
 		: undefined;
+
+	// The endpoints of features that are off are absent, never `undefined`:
+	// said in the type, for an application compiled with
+	// `exactOptionalPropertyTypes`.
+	const endpoints = {
+		getSamlIdpMetadata: metadataEndpoint(state, getIdp),
+		samlIdpSingleSignOn: ssoEndpoint(state),
+		samlIdpResume: resumeEndpoint(state),
+		samlIdpInitiatedSignOn: initEndpoint(state),
+		...(managed ? registryEndpoints(state) : {}),
+		// The managed signing key's rotation (D-080), under the registry API's checks.
+		...(managed && rootKeys ? signingKeyEndpoints(state) : {}),
+		...(resolved.singleLogout
+			? {
+					samlIdpSingleLogout: sloEndpoint(state),
+					samlIdpLogout: logoutEndpoint(state),
+				}
+			: {}),
+		...(resolved.sessionTracking
+			? {
+					samlIdpListSessionParticipants:
+						listSessionParticipantsEndpoint(state),
+				}
+			: {}),
+		// Multi-tenant IdP (D-052): no route exists unless it's on.
+		...(resolved.tenants
+			? {
+					getSamlIdpTenantMetadata: tenantMetadataEndpoint(
+						state,
+						tenantIdpCache(resolved),
+					),
+					samlIdpTenantSingleSignOn: tenantSsoEndpoint(state),
+					...(resolved.singleLogout
+						? { samlIdpTenantSingleLogout: tenantSloEndpoint(state) }
+						: {}),
+					...(managed ? tenantEndpoints(state) : {}),
+					samlIdpBackfillServiceProviderKeys: backfillEndpoint(state),
+				}
+			: {}),
+	};
 
 	return {
 		id: "saml-idp",
@@ -387,42 +429,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 				...extra,
 			};
 		},
-		endpoints: {
-			getSamlIdpMetadata: metadataEndpoint(state, getIdp),
-			samlIdpSingleSignOn: ssoEndpoint(state),
-			samlIdpResume: resumeEndpoint(state),
-			samlIdpInitiatedSignOn: initEndpoint(state),
-			...(managed ? registryEndpoints(state) : {}),
-			// The managed signing key's rotation (D-080), under the registry API's checks.
-			...(managed && rootKeys ? signingKeyEndpoints(state) : {}),
-			...(resolved.singleLogout
-				? {
-						samlIdpSingleLogout: sloEndpoint(state),
-						samlIdpLogout: logoutEndpoint(state),
-					}
-				: {}),
-			...(resolved.sessionTracking
-				? {
-						samlIdpListSessionParticipants:
-							listSessionParticipantsEndpoint(state),
-					}
-				: {}),
-			// Multi-tenant IdP (D-052): no route exists unless it's on.
-			...(resolved.tenants
-				? {
-						getSamlIdpTenantMetadata: tenantMetadataEndpoint(
-							state,
-							tenantIdpCache(resolved),
-						),
-						samlIdpTenantSingleSignOn: tenantSsoEndpoint(state),
-						...(resolved.singleLogout
-							? { samlIdpTenantSingleLogout: tenantSloEndpoint(state) }
-							: {}),
-						...(managed ? tenantEndpoints(state) : {}),
-						samlIdpBackfillServiceProviderKeys: backfillEndpoint(state),
-					}
-				: {}),
-		},
+		endpoints: endpoints as DefinedProperties<typeof endpoints>,
 		// Tenants (D-053): a tenant whose organization is deleted through Entro Auth is disabled.
 		...(resolved.tenants
 			? { hooks: { after: [organizationDeletedHook(state)] } }
@@ -439,7 +446,10 @@ export const samlIdp = (options: SamlIdpOptions) => {
 				managedSigningKey: rootKeys !== undefined,
 			}),
 			resolved.schema,
-		),
+			// Typed as a schema, not as "these tables, some of them or nothing":
+			// an optional table is not a plugin schema under
+			// `exactOptionalPropertyTypes`.
+		) as EntroAuthPluginDBSchema,
 		$ERROR_CODES: SAML_IDP_ERROR_CODES,
 		// No `options` (API decision 3): by convention it holds a plugin's configuration, and ours
 		// includes the signing key; the internal SP directory isn't public either.

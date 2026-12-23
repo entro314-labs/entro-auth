@@ -14,6 +14,22 @@ export type LiteralUnion<LiteralType, BaseType extends Primitive> =
 	| LiteralType
 	| (BaseType & Record<never, never>);
 
+/**
+ * `T` with `undefined` taken out of its properties: an optional one stays
+ * optional and holds its value or is absent.
+ *
+ * An object built with a conditional spread, `{ ...(on ? { a } : {}) }`, is
+ * inferred as `{ a?: A | undefined }`. An application compiled with
+ * `exactOptionalPropertyTypes` cannot pass that where every present member
+ * must be an `A` (a plugin's endpoints, its tables), though no member is ever
+ * `undefined`. Asserting the object as `DefinedProperties<typeof object>`
+ * states what the spread guarantees, and the name survives in the published
+ * declarations.
+ */
+export type DefinedProperties<T> = {
+	[K in keyof T]: Exclude<T[K], undefined>;
+};
+
 export type Prettify<T> = {
 	[K in keyof T]: T[K];
 } & {};

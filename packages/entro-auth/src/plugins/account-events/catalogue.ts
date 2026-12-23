@@ -679,7 +679,12 @@ export function observeAccountEvents(
 		return typeof condition?.value === "string" ? condition.value : undefined;
 	}
 
-	function databaseHooks(auth: AuthContext) {
+	// Typed as the option it is passed as. The inferred type marks each
+	// conditional hook `| undefined`, which an application compiled with
+	// `exactOptionalPropertyTypes` cannot assign to the plugin type.
+	function databaseHooks(
+		auth: AuthContext,
+	): NonNullable<EntroAuthOptions["databaseHooks"]> {
 		const passwords = wants("user.password_changed");
 		return {
 			user: {
