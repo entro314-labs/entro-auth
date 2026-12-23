@@ -970,9 +970,11 @@ export async function getMigrations(
 			if (referencedType) return referencedType;
 		}
 		if (Array.isArray(type)) {
-			// SQL Server's `text` is not Unicode and cannot be compared with the
-			// `nvarchar` parameters the driver sends.
-			return provider === "mssql" ? typeMap.string.mssql : "text";
+			// A list of allowed values is stored as a string, with a string's
+			// column type: SQL Server's `text` is not Unicode and cannot be
+			// compared with the `nvarchar` parameters the driver sends, and MySQL
+			// cannot put a key on `text`, so a unique or indexed one is bounded.
+			return typeMap.string[provider];
 		}
 		if (!(type in typeMap)) {
 			throw new Error(

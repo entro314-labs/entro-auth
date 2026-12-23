@@ -4,8 +4,11 @@ import { getDatabaseFieldIndexName } from "@entro-auth/core/db/internal";
 import { EntroAuthError } from "@entro-auth/core/error";
 import type { DatabaseConnection, Dialect, TableMetadata } from "kysely";
 import {
+	DummyDriver,
 	MssqlAdapter,
 	MssqlQueryCompiler,
+	MysqlAdapter,
+	MysqlQueryCompiler,
 	PostgresAdapter,
 	PostgresQueryCompiler,
 } from "kysely";
@@ -1197,4 +1200,47 @@ it("preserves external table references in generated migrations", async () => {
 	expect(await compileMigrations()).toContain(
 		'"externalUserId" text not null references "external_user" ("id")',
 	);
+});
+
+/**
+ * MySQL cannot put a key on a `text` column without a key length, so a column
+ * with a unique constraint or an index has to be a bounded `varchar`.
+ *
+ * @see https://dev.mysql.com/doc/refman/8.4/en/column-indexes.html#column-indexes-prefix
+ */
+describe("get-migration: fields with a list of allowed values on MySQL", () => {
+	const dialect: Dialect = {
+		createAdapter: () => new MysqlAdapter(),
+		createDriver: () => new DummyDriver(),
+		createIntrospector: () => ({
+			async getSchemas() {
+				return [];
+			},
+			async getTables() {
+				return [];
+			},
+			async getMetadata() {
+				return { tables: [] };
+			},
+		}),
+		createQueryCompiler: () => new MysqlQueryCompiler(),
+	};
+
+	it("creates a unique one as a bounded varchar, like a unique string", async () => {
+		const { compileMigrations } = await getMigrations({
+			database: { dialect, type: "mysql" },
+			user: {
+				additionalFields: {
+					plan: { type: ["free", "pro"], required: false, unique: true },
+					label: { type: "string", required: false, unique: true },
+					tier: { type: ["a", "b"], required: false },
+				},
+			},
+		});
+
+		const sql = await compileMigrations();
+		expect(sql).toContain("`label` varchar(255)");
+		expect(sql).toContain("`plan` varchar(255)");
+		expect(sql).toContain("`tier` text");
+	});
 });
