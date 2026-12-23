@@ -38,7 +38,7 @@ export const auth = entroAuth({
 Jeśli nie ustawisz go jawnie, system sprawdzi zmienną środowiskową `ENTRO_AUTH_URL`. Jeśli i ona nie jest ustawiona, adres zostanie wywnioskowany z przychodzącego żądania.
 
 <Callout type="warn">
-  Poleganie na wnioskowaniu adresu z żądania nie jest zalecane. Ze względów bezpieczeństwa i stabilności zawsze ustawiaj `baseURL` jawnie w konfiguracji albo przez zmienną środowiskową `ENTRO_AUTH_URL`.
+  Poleganie na wnioskowaniu adresu z żądania nie jest zalecane. Ze względów bezpieczeństwa i stabilności zawsze ustawiaj `baseURL` jawnie w konfiguracji albo przez zmienną środowiskową `ENTRO_AUTH_URL`. W środowisku produkcyjnym Entro Auth nie wysyła linku niosącego poświadczenie (reset hasła, weryfikacja e-maila, magic link) na base URL, który jedynie wywnioskował z żądania, ponieważ ten host wybiera nadawca żądania: te trasy odpowiadają błędem serwera, dopóki nie ustawisz `baseURL` lub `baseURL.allowedHosts`. Host loopback, taki jak `localhost`, działa nadal.
 </Callout>
 
 ### Dynamiczny base URL \[#dynamic-base-url]

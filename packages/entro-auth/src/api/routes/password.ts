@@ -11,6 +11,7 @@ import {
 } from "@entro-auth/core/utils/reset-password-token";
 import * as z from "zod";
 import type { Verification } from "../../types";
+import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { getDate } from "../../utils/date";
 import {
 	assertPasswordNotTooLong,
@@ -158,6 +159,7 @@ export const requestPasswordReset = createAuthEndpoint(
 				code: "RESET_PASSWORD_DISABLED",
 			});
 		}
+		assertCredentialLinkAuthority(ctx.context);
 		const { email, redirectTo } = ctx.body;
 		// Encoded before the account is looked up: an address that cannot be
 		// encoded (half of a surrogate pair) is refused the same way for every

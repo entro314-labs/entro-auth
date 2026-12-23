@@ -288,6 +288,11 @@ Most of the features of Entro Auth will not work correctly.`,
 	const ctx: AuthContext = {
 		appName: options.appName || "Entro Auth",
 		baseURL: baseURL || "",
+		baseURLSource: isDynamicConfig
+			? "dynamic-allowed"
+			: baseURL
+				? "configured"
+				: "inferred",
 		version: getEntroAuthVersion(),
 		socialProviders: providers,
 		options,

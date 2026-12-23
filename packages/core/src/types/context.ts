@@ -405,6 +405,14 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 	PluginContext<Options> &
 		InfoContext & {
 			options: Options;
+			/**
+			 * Where the base URL comes from: the `baseURL` option or the
+			 * environment (`configured`), a host on `baseURL.allowedHosts`
+			 * (`dynamic-allowed`), or the request alone (`inferred`).
+			 *
+			 * @internal
+			 */
+			baseURLSource: "configured" | "dynamic-allowed" | "inferred";
 			trustedOrigins: string[];
 			/**
 			 * Resolved list of trusted providers for account linking.

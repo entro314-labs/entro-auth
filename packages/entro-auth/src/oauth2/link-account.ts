@@ -19,6 +19,7 @@ import { parseAdditionalUserInputFromProviderProfile } from "../db";
 import { providerUserImage } from "../db/user-image";
 import type { StateData } from "../state";
 import type { Account, User } from "../types";
+import { assertCredentialLinkAuthority } from "../utils/credential-link";
 import { isAPIError } from "../utils/is-api-error";
 import { assertValidUserInfo } from "../utils/validate-user-info";
 import { OAUTH_CALLBACK_ERROR_CODES, redirectOnError } from "./errors";
@@ -764,6 +765,7 @@ async function dispatchVerificationEmail(
 	}
 	const send = async () => {
 		try {
+			assertCredentialLinkAuthority(c.context);
 			const token = await createEmailVerificationToken(
 				c.context.secret,
 				user.email,

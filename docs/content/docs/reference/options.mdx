@@ -38,7 +38,7 @@ export const auth = entroAuth({
 If not explicitly set, the system will check for the environment variable `ENTRO_AUTH_URL`. If that's also not set, it will be inferred from the incoming request.
 
 <Callout type="warn">
-  Relying on request inference is not recommended. For security and stability, always set `baseURL` explicitly in your config or via the `ENTRO_AUTH_URL` environment variable.
+  Relying on request inference is not recommended. For security and stability, always set `baseURL` explicitly in your config or via the `ENTRO_AUTH_URL` environment variable. In production, Entro Auth does not send a link that carries a credential (a password reset, an email verification, a magic link) on a base URL it only inferred from the request, because whoever sends the request chooses that host: those routes answer with a server error until `baseURL` or `baseURL.allowedHosts` is set. A loopback host such as `localhost` keeps working.
 </Callout>
 
 ### Dynamic Base URL

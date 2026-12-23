@@ -13,6 +13,7 @@ import { parseUserInput } from "../../db";
 import { buildSyntheticUserOutput, parseUserOutput } from "../../db/schema";
 import { assertUserImage } from "../../db/user-image";
 import type { AdditionalUserFieldsInput, User } from "../../types";
+import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { isAPIError } from "../../utils/is-api-error";
 import {
 	assertPasswordNotTooLong,
@@ -226,6 +227,16 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 
 				assertPasswordNotTooShort(ctx, password);
 				assertPasswordNotTooLong(ctx, password);
+				const shouldSendVerificationEmail =
+					ctx.context.options.emailVerification?.sendOnSignUp ??
+					ctx.context.options.emailAndPassword.requireEmailVerification;
+				const sendVerificationEmail =
+					ctx.context.options.emailVerification?.sendVerificationEmail;
+				// Before a user is made: a verification link is sent only on a
+				// base URL that was configured.
+				if (shouldSendVerificationEmail && sendVerificationEmail) {
+					assertCredentialLinkAuthority(ctx.context);
+				}
 				// Before anything that depends on whether the address is taken, so
 				// the answer to a refused picture says nothing about the address.
 				assertUserImage(ctx.context.options, { image });
@@ -300,11 +311,6 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 					});
 				};
 
-				const shouldSendVerificationEmail =
-					ctx.context.options.emailVerification?.sendOnSignUp ??
-					ctx.context.options.emailAndPassword.requireEmailVerification;
-				const sendVerificationEmail =
-					ctx.context.options.emailVerification?.sendVerificationEmail;
 				const queueVerificationEmail = async (user: User) => {
 					if (!shouldSendVerificationEmail || !sendVerificationEmail) {
 						return;
