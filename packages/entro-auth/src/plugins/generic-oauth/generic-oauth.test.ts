@@ -2095,6 +2095,57 @@ describe("oauth2", async () => {
 		expect(accounts).toHaveLength(0);
 	});
 
+	it("redirects with an error when a custom getUserInfo throws", async () => {
+		const { customFetchImpl, auth, cookieSetter } = await getTestInstance({
+			plugins: [
+				genericOAuth({
+					config: [
+						{
+							providerId: "throwing-profile",
+							authorizationUrl: `http://localhost:${port}/authorize`,
+							tokenUrl: `http://localhost:${port}/token`,
+							clientId: clientId,
+							clientSecret: clientSecret,
+							pkce: true,
+							// A profile request that times out rejects in the mapper.
+							getUserInfo: async () => {
+								throw new Error("profile request timed out");
+							},
+						},
+					],
+				}),
+			],
+		});
+		const ctx = await auth.$context;
+		const authClient = createAuthClient({
+			baseURL: "http://localhost:3000",
+			fetchOptions: { customFetchImpl },
+		});
+
+		const headers = new Headers();
+		const signIn = await authClient.signIn.social({
+			provider: "throwing-profile",
+			callbackURL: "http://localhost:3000/dashboard",
+			errorCallbackURL: "http://localhost:3000/sign-in",
+			fetchOptions: { onSuccess: cookieSetter(headers) },
+		});
+		const flow = await simulateOAuthFlow(
+			signIn.data?.url || "",
+			headers,
+			customFetchImpl,
+		);
+		// The person lands back on the application's page with a reason, not on
+		// a 500 from the callback.
+		expect(flow.callbackURL).toContain("http://localhost:3000/sign-in");
+		expect(flow.callbackURL).toContain("error=unable_to_get_user_info");
+		expect(
+			await ctx.adapter.count({
+				model: "account",
+				where: [{ field: "providerId", value: "throwing-profile" }],
+			}),
+		).toBe(0);
+	});
+
 	describe("custom getUserInfo against a verified ID token", () => {
 		async function signInWithCustomProfile(
 			providerId: string,

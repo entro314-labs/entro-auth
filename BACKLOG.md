@@ -18,7 +18,7 @@ Fixed on `fix/generic-oauth-discovery`:
 
 Open:
 
-- The core callback (`packages/entro-auth/src/oauth2/callback.ts`) does not catch a `getUserInfo` that throws, so a custom or helper `getUserInfo` whose request times out rejects through the callback instead of redirecting with an error (not tested). The plugin's default userinfo fetch catches its own failure.
+- Fixed 2026-12-23: the core callback catches a `getUserInfo` that throws and redirects with `unable_to_get_user_info`.
 - Other algorithm lists differ from the shared one and were not changed: the JWT plugin signs with `EdDSA`, `ES256/384/512`, `PS256`, `RS256` and ML-DSA (no `RS384`, `RS512`, `PS384`, `PS512`, `Ed25519`); `PRIVATE_KEY_JWT_SIGNING_ALGORITHMS` lacks ML-DSA (the OAuth provider adds it for client assertions where the runtime has it) and `Ed25519`; the OAuth provider's ID-JAG default equals the shared list.
 - With `Ed25519` on the list, jose verifies no algorithm outside it with a key set, so an end-to-end test cannot tell a filtered discovery list from an unfiltered one; the unit tests cover the filter.
 - Generic OAuth JWKS fetches keep jose's own 5 s deadline.

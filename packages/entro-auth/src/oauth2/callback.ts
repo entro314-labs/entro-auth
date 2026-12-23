@@ -69,15 +69,27 @@ export async function exchangeOAuthCallback(
 		return { error: OAUTH_CALLBACK_ERROR_CODES.INVALID_CODE };
 	}
 
-	const result = await provider.getUserInfo({
-		...tokens,
-		expectedIdTokenNonce: callback.idTokenNonce,
-		/**
-		 * The user object from the provider
-		 * This is only available for some providers like Apple
-		 */
-		user: safeJSONParse(callback.user) ?? undefined,
-	});
+	// A provider's own mapper, or its profile request, can throw (a timeout,
+	// a refused connection). The person is sent back with a reason, as for a
+	// code that does not validate, not left on a 500.
+	let result: Awaited<ReturnType<typeof provider.getUserInfo>>;
+	try {
+		result = await provider.getUserInfo({
+			...tokens,
+			expectedIdTokenNonce: callback.idTokenNonce,
+			/**
+			 * The user object from the provider
+			 * This is only available for some providers like Apple
+			 */
+			user: safeJSONParse(callback.user) ?? undefined,
+		});
+	} catch (error) {
+		ctx.context.logger.error("Unable to get user info", {
+			providerId: provider.id,
+			error,
+		});
+		return { error: OAUTH_CALLBACK_ERROR_CODES.UNABLE_TO_GET_USER_INFO };
+	}
 	if (!result?.user) {
 		ctx.context.logger.error("Unable to get user info");
 		return { error: OAUTH_CALLBACK_ERROR_CODES.UNABLE_TO_GET_USER_INFO };
