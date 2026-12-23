@@ -144,6 +144,48 @@ export const auth = entroAuth({
 
 Το `resolvePrivateKey` λαμβάνει `{ providerId, keyId, issuer }` και επιστρέφει `{ privateKeyJwk?, privateKeyPem?, kid?, algorithm? }`. Τα `keyId` και `issuer` προέρχονται από την αποθηκευμένη διαμόρφωση του παρόχου, την οποία ορίζει όποιος κάνει την καταχώριση. Αναζητήστε το κλειδί με βάση το `providerId` και επιβεβαιώστε ότι ο πάροχος ανήκει στο tenant για το οποίο εκδόθηκε το κλειδί. Μια αναζήτηση μόνο με βάση το `keyId` επιτρέπει σε κάποιον που καταχωρίζει πάροχο να ορίσει το κλειδί άλλου tenant.
 
+## Κρυπτογράφηση των client secrets \[#encrypt-client-secrets]
+
+Για να κρυπτογραφείται το `clientSecret` κάθε παρόχου στη βάση δεδομένων, ορίστε το `storeClientSecret` σε `"encrypted"`. Το κλειδί παράγεται από το secret του Entro Auth.
+
+```ts title="auth.ts"
+sso({
+	storeClientSecret: "encrypted", // [!code highlight]
+});
+```
+
+Για να χρησιμοποιήσετε τη δική σας υπηρεσία διαχείρισης κλειδιών, δώστε συναρτήσεις `encrypt` και `decrypt`.
+
+```ts title="auth.ts"
+sso({
+	storeClientSecret: {
+		encrypt: (clientSecret) => kms.encrypt(clientSecret), // [!code highlight]
+		decrypt: (storedSecret) => kms.decrypt(storedSecret), // [!code highlight]
+	},
+});
+```
+
+Τα υπάρχοντα secrets συνεχίζουν να λειτουργούν και αποθηκεύονται με τον νέο τρόπο όταν ενημερωθεί το OIDC config του παρόχου τους ή όταν [τα μεταφέρετε](#migrate-stored-secrets). Κρατήστε ρυθμισμένες τις εκδόσεις του secret του Entro Auth ή τη συνάρτηση `decrypt` που τα αποθήκευσε, όπως περιγράφεται στην [εναλλαγή secret](/docs/reference/security#secret-rotation).
+
+### Μεταφορά αποθηκευμένων secrets \[#migrate-stored-secrets]
+
+Για να αποθηκευτούν τα υπάρχοντα secrets όπως ορίζει τώρα το `storeClientSecret`, καλέστε το `auth.api.migrateSSOClientSecrets` από ένα server script, αφού όλοι οι servers τρέχουν με τη νέα ρύθμιση. Χρειάζεται database adapter με native transactions και υποστήριξη async context.
+
+```ts title="migrate-sso-secrets.ts"
+let cursor: string | undefined;
+do {
+	const result = await auth.api.migrateSSOClientSecrets({
+		body: { cursor, limit: 100 },
+	});
+	for (const { providerId, reason } of result.failed) {
+		console.warn(`Could not migrate ${providerId}: ${reason}`);
+	}
+	cursor = result.nextCursor ?? undefined;
+} while (cursor);
+```
+
+Οι πάροχοι που δεν μπόρεσε να μεταφέρει αναφέρονται στο `failed`. Η αιτία `client_secret_unreadable` σημαίνει ότι η έκδοση του secret ή η συνάρτηση `decrypt` που αποθήκευσε το secret δεν είναι πια ρυθμισμένη. Αν προστεθούν ή διαγραφούν πάροχοι όσο τρέχει η μεταφορά, η κλήση αποτυγχάνει με `SSO_CLIENT_SECRET_MIGRATION_CURSOR_STALE`: ξεκινήστε ξανά το script χωρίς `cursor`· τα secrets που έχουν ήδη μεταφερθεί παραλείπονται. Η μέθοδος δεν έχει HTTP route.
+
 ## Κοινό redirect URI \[#shared-redirect-uri]
 
 Για να μοιράζονται όλοι οι πάροχοι OIDC ένα callback, ορίστε το `redirectURI` σε μια διαδρομή που προστίθεται στο `baseURL` ή σε ένα πλήρες URL που δρομολογείται σε αυτόν τον διακομιστή. Χωρίς αυτό, κάθε πάροχος έχει το δικό του callback στο `/sso/callback/{providerId}`.

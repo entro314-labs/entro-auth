@@ -754,6 +754,30 @@ export interface SSOOptions {
 		algorithm?: string;
 	}>;
 	/**
+	 * How OIDC client secrets are stored in the `oidcConfig` column.
+	 *
+	 * - `"plain"`: stored as given.
+	 * - `"encrypted"`: encrypted with a key derived from the Entro Auth secret.
+	 * - `{ encrypt, decrypt }`: encrypted with your own functions, such as a
+	 *   key management service.
+	 *
+	 * The setting applies when a provider is registered or its OIDC config is
+	 * updated. Secrets stored earlier stay readable, whichever way they were
+	 * stored, as long as the key or `decrypt` function that wrote them is still
+	 * configured. `auth.api.migrateSSOClientSecrets` stores them again the way
+	 * this option says.
+	 *
+	 * @default "plain"
+	 */
+	storeClientSecret?:
+		| "plain"
+		| "encrypted"
+		| {
+				encrypt: (clientSecret: string) => Awaitable<string>;
+				decrypt: (storedSecret: string) => Awaitable<string>;
+		  }
+		| undefined;
+	/**
 	 * SAML security options for AuthnRequest/InResponseTo validation.
 	 * This prevents unsolicited responses, replay attacks, and cross-provider injection.
 	 */

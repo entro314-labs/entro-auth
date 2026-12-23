@@ -144,6 +144,48 @@ export const auth = entroAuth({
 
 `resolvePrivateKey` otrzymuje `{ providerId, keyId, issuer }` i zwraca `{ privateKeyJwk?, privateKeyPem?, kid?, algorithm? }`. `keyId` i `issuer` pochodzą z zapisanej konfiguracji dostawcy, którą ustawia osoba rejestrująca. Wyszukuj klucz po `providerId` i potwierdź, że dostawca należy do dzierżawy (tenant), dla której wystawiono klucz. Wyszukiwanie wyłącznie po `keyId` pozwala jednej osobie rejestrującej wskazać klucz innej dzierżawy.
 
+## Szyfrowanie client secretów \[#encrypt-client-secrets]
+
+Aby szyfrować `clientSecret` każdego dostawcy w bazie danych, ustaw `storeClientSecret` na `"encrypted"`. Klucz jest wyprowadzany z sekretu Entro Auth.
+
+```ts title="auth.ts"
+sso({
+	storeClientSecret: "encrypted", // [!code highlight]
+});
+```
+
+Aby użyć własnej usługi zarządzania kluczami, przekaż funkcje `encrypt` i `decrypt`.
+
+```ts title="auth.ts"
+sso({
+	storeClientSecret: {
+		encrypt: (clientSecret) => kms.encrypt(clientSecret), // [!code highlight]
+		decrypt: (storedSecret) => kms.decrypt(storedSecret), // [!code highlight]
+	},
+});
+```
+
+Istniejące sekrety działają dalej i są zapisywane w nowy sposób przy następnej aktualizacji konfiguracji OIDC dostawcy albo gdy [je zmigrujesz](#migrate-stored-secrets). Zachowaj skonfigurowane wersje sekretu Entro Auth lub funkcję `decrypt`, które je zapisały, jak opisano w [rotacji sekretu](/docs/reference/security#secret-rotation).
+
+### Migracja zapisanych sekretów \[#migrate-stored-secrets]
+
+Aby zapisać istniejące sekrety tak, jak teraz ustawia `storeClientSecret`, wywołaj `auth.api.migrateSSOClientSecrets` ze skryptu serwerowego, gdy wszystkie serwery działają już z nowym ustawieniem. Wymaga adaptera bazy danych z natywnymi transakcjami i obsługą kontekstu asynchronicznego.
+
+```ts title="migrate-sso-secrets.ts"
+let cursor: string | undefined;
+do {
+	const result = await auth.api.migrateSSOClientSecrets({
+		body: { cursor, limit: 100 },
+	});
+	for (const { providerId, reason } of result.failed) {
+		console.warn(`Could not migrate ${providerId}: ${reason}`);
+	}
+	cursor = result.nextCursor ?? undefined;
+} while (cursor);
+```
+
+Dostawcy, których nie udało się zmigrować, są wymienieni w `failed`. Powód `client_secret_unreadable` oznacza, że wersja sekretu lub funkcja `decrypt`, która zapisała sekret, nie jest już skonfigurowana. Jeśli w trakcie migracji dostawcy zostaną dodani lub usunięci, wywołanie kończy się błędem `SSO_CLIENT_SECRET_MIGRATION_CURSOR_STALE`: uruchom skrypt ponownie bez `cursor`; sekrety już zmigrowane są pomijane. Metoda nie ma trasy HTTP.
+
 ## Wspólny redirect URI \[#shared-redirect-uri]
 
 Aby wszyscy dostawcy OIDC współdzielili jeden callback, ustaw `redirectURI` na ścieżkę dołączaną do `baseURL` albo na pełny adres URL kierujący do tego serwera. Bez tego każdy dostawca ma własny callback pod `/sso/callback/{providerId}`.

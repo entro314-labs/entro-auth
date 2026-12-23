@@ -81,6 +81,10 @@ Jeden callback OIDC dla wszystkich dostawców, jako ścieżka albo pełny URL. Z
 
 Zwraca klucz podpisujący dla `private_key_jwt`, dzięki czemu klucze nie trafiają do bazy danych. Bez tej opcji rejestracja dostawcy z `private_key_jwt` kończy się niepowodzeniem. Zobacz [Uwierzytelnianie w endpoincie tokenu](/docs/plugins/sso/oidc#token-endpoint-authentication).
 
+`storeClientSecret` <span className="opacity-70">`"plain" | "encrypted" | { encrypt, decrypt }`</span>
+
+Sposób przechowywania client secretów OIDC. `"encrypted"` używa klucza wyprowadzonego z sekretu Entro Auth, a `{ encrypt, decrypt }` Twoich własnych funkcji. Domyślnie `"plain"`. Zobacz [Szyfrowanie client secretów](/docs/plugins/sso/oidc#encrypt-client-secrets). `auth.api.migrateSSOClientSecrets`, bez trasy HTTP, zapisuje istniejące sekrety ponownie tak, jak ustawia ta opcja.
+
 `guardProviderMutation` <span className="opacity-70">`(input, context) => Awaitable<void>`</span>
 
 Uruchamia się przed aktualizacją lub usunięciem zapisanego dostawcy. Rzuć błąd, aby odrzucić zmianę; zwraca to konflikt. Wymaga natywnej obsługi transakcji. Zobacz [Zarządzaj dostawcami](/docs/plugins/sso#manage-providers).
@@ -546,7 +550,7 @@ export const ssoProviderTableFields = [
   { name: "id", type: "string", description: "Identyfikator dostawcy w bazie danych", isPrimaryKey: true },
   { name: "issuer", type: "string", description: "Wystawca (issuer) OIDC albo entity ID dostawcy usług (SP) SAML" },
   { name: "domain", type: "string", description: "Domena adresu e-mail albo kilka domen oddzielonych przecinkami" },
-  { name: "oidcConfig", type: "string", description: "Konfiguracja OIDC jako ciąg JSON, łącznie z client secret, niezaszyfrowana", isOptional: true },
+  { name: "oidcConfig", type: "string", description: "Konfiguracja OIDC jako ciąg JSON, łącznie z client secret, który nie jest zaszyfrowany, chyba że `storeClientSecret` ma wartość `\"encrypted\"` albo własne funkcje", isOptional: true },
   { name: "samlConfig", type: "string", description: "Konfiguracja SAML jako ciąg JSON, łącznie z kluczami prywatnymi, niezaszyfrowana", isOptional: true },
   { name: "userId", type: "string", description: "Użytkownik, który zarejestrował dostawcę", isForeignKey: true, references: { model: "user", field: "id" } },
   { name: "providerId", type: "string", description: "Identyfikator dostawcy używany przy logowaniu i w adresach callback", isUnique: true },

@@ -81,6 +81,10 @@ description: Επιλογές του plugin SSO, διαμόρφωση παρόχ
 
 Επιστρέφει το κλειδί υπογραφής για το `private_key_jwt`, ώστε τα κλειδιά να μένουν εκτός βάσης δεδομένων. Χωρίς αυτό, η καταχώριση ενός παρόχου `private_key_jwt` αποτυγχάνει. Δείτε την ενότητα [Έλεγχος ταυτότητας στο token endpoint](/docs/plugins/sso/oidc#token-endpoint-authentication).
 
+`storeClientSecret` <span className="opacity-70">`"plain" | "encrypted" | { encrypt, decrypt }`</span>
+
+Πώς αποθηκεύονται τα OIDC client secrets. Το `"encrypted"` χρησιμοποιεί κλειδί που παράγεται από το secret του Entro Auth και το `{ encrypt, decrypt }` τις δικές σας συναρτήσεις. Προεπιλογή `"plain"`. Δείτε [Κρυπτογράφηση των client secrets](/docs/plugins/sso/oidc#encrypt-client-secrets). Το `auth.api.migrateSSOClientSecrets`, χωρίς HTTP route, αποθηκεύει ξανά τα υπάρχοντα secrets όπως ορίζει η επιλογή.
+
 `guardProviderMutation` <span className="opacity-70">`(input, context) => Awaitable<void>`</span>
 
 Εκτελείται πριν ενημερωθεί ή διαγραφεί ένας αποθηκευμένος πάροχος. Προκαλέστε εξαίρεση (throw) για να απορρίψετε την αλλαγή, οπότε επιστρέφεται σφάλμα σύγκρουσης (conflict). Χρειάζεται εγγενή υποστήριξη συναλλαγών. Δείτε την ενότητα [Διαχείριση παρόχων](/docs/plugins/sso#manage-providers).
@@ -546,7 +550,7 @@ export const ssoProviderTableFields = [
   { name: "id", type: "string", description: "ID του παρόχου στη βάση δεδομένων", isPrimaryKey: true },
   { name: "issuer", type: "string", description: "Ο issuer του OIDC ή το SP entity ID του SAML" },
   { name: "domain", type: "string", description: "Email domain ή πολλά χωρισμένα με κόμματα" },
-  { name: "oidcConfig", type: "string", description: "Η διαμόρφωση OIDC ως string JSON, μαζί με το client secret, μη κρυπτογραφημένη", isOptional: true },
+  { name: "oidcConfig", type: "string", description: "Η διαμόρφωση OIDC ως string JSON, μαζί με το client secret, που δεν είναι κρυπτογραφημένο εκτός αν το `storeClientSecret` είναι `\"encrypted\"` ή δικές σας συναρτήσεις", isOptional: true },
   { name: "samlConfig", type: "string", description: "Η διαμόρφωση SAML ως string JSON, μαζί με τα ιδιωτικά κλειδιά, μη κρυπτογραφημένη", isOptional: true },
   { name: "userId", type: "string", description: "Ο χρήστης που καταχώρισε τον πάροχο", isForeignKey: true, references: { model: "user", field: "id" } },
   { name: "providerId", type: "string", description: "Το ID του παρόχου που χρησιμοποιείται κατά τη σύνδεση και στα callback URLs", isUnique: true },
