@@ -48,14 +48,29 @@ An e-mail code or a magic link is checked when it is asked for, so a blocked req
 
 ### Provider sign-ins
 
-A social or generic OAuth sign-in (`/callback/:id`) and a sign-in with a provider's ID token (`/sign-in/social` with an `idToken`) start without an address: the provider names it only once it has answered. These are checked at that moment, once per sign-in, with the provider's address:
+A sign-in through a provider starts without an address: the provider names it only once it has answered. These are checked at that moment, once per sign-in, with the provider's address:
+
+| Sign-in                                                 | Endpoint                                        | When blocked           |
+| ------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
+| Social and generic OAuth providers                      | `/callback/:id`                                 | Redirect with the code |
+| A provider's ID token                                   | `/sign-in/social` with an `idToken`             | `403` with the code    |
+| [Google One Tap](/docs/plugins/one-tap)                 | `/one-tap/callback`                             | `403` with the code    |
+| [Single sign-on](/docs/plugins/sso) with OpenID Connect | `/sso/callback` and `/sso/callback/:providerId` | Redirect with the code |
+| [Single sign-on](/docs/plugins/sso) with SAML           | `/sso/saml2/sp/acs/:providerId`                 | Redirect with the code |
+| A wallet ([Sign In With Ethereum](/docs/plugins/siwe))  | `/siwe/verify`                                  | `403` with the code    |
+
+The check is made:
 
 * before the user is created, as `sign-up`, when no account has the address yet;
 * before the session is created, as `sign-in`, for an existing user.
 
-A blocked callback redirects to your error page (`errorCallbackURL`, else `onAPIError.errorURL`, else `/error`) with `error=SENTINEL_BLOCKED` and sets no session cookie. A blocked ID-token sign-in answers `403` with the code `SENTINEL_BLOCKED`. `failOpen` applies here too: a check that cannot be made lets the sign-in go on, or ends it with `SENTINEL_UNAVAILABLE`.
+A blocked callback redirects with `error=SENTINEL_BLOCKED` and sets no session cookie: a social or generic OAuth callback to your error page (`errorCallbackURL`, else `onAPIError.errorURL`, else `/error`), a single sign-on callback to the sign-in's `errorCallbackURL`, else its `callbackURL`. The other three answer `403` with the code `SENTINEL_BLOCKED`. `failOpen` applies here too: a check that cannot be made lets the sign-in go on, or ends it with `SENTINEL_UNAVAILABLE`.
 
-Not checked: sign-in with a username or a phone number, passkeys, anonymous sign-in, Google One Tap, the OAuth proxy's callbacks, SSO and SIWE.
+A wallet has no e-mail address, and the one its account is stored with is made up. A wallet sign-in is therefore checked with the address the request gave, or with none: then only the checks that need no address apply, such as the one for automation.
+
+A blocked sign-up creates no user. A blocked sign-in of an existing user creates no session; what the sign-in had already linked to that user before the session (a wallet on a new chain, for one) stays.
+
+Not checked: sign-in with a username or a phone number, passkeys, anonymous sign-in and the OAuth proxy's callbacks.
 
 ## Options
 

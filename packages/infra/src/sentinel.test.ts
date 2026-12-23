@@ -1,6 +1,6 @@
-import { genericOAuth, magicLink } from "entro-auth/plugins";
+import { genericOAuth, magicLink, oneTap, siwe } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { errorAnswer, fakeService } from "./fake-service";
 import type { SentinelOptions } from "./sentinel";
 import { sentinel } from "./sentinel";
@@ -81,6 +81,21 @@ async function userExists(
 ) {
 	const context = await auth.$context;
 	return Boolean(await context.internalAdapter.findUserByEmail(email));
+}
+
+/** How many rows each of these tables holds. */
+async function countRows<Model extends string>(
+	auth: {
+		$context: Promise<{
+			adapter: { count(query: { model: string }): Promise<number> };
+		}>;
+	},
+	...models: Model[]
+) {
+	const { adapter } = await auth.$context;
+	const counts: Partial<Record<Model, number>> = {};
+	for (const model of models) counts[model] = await adapter.count({ model });
+	return counts;
 }
 
 describe("sentinel()", () => {
@@ -539,5 +554,315 @@ describe("sentinel() and ID-token sign-ins", () => {
 		expect(response.status).toBe(403);
 		expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
 		expect(await userExists(auth, "ada@example.com")).toBe(false);
+	});
+});
+
+/**
+ * A Google key pair made here, whose public half the stubbed certs endpoint
+ * serves, so One Tap verifies a really signed token.
+ */
+describe("sentinel() and Google One Tap", () => {
+	const GOOGLE_CERTS = "https://www.googleapis.com/oauth2/v3/certs";
+	const ALGORITHM = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+	let privateKey: CryptoKey;
+
+	beforeEach(async () => {
+		const pair = await crypto.subtle.generateKey(
+			{
+				...ALGORITHM,
+				modulusLength: 2048,
+				publicExponent: new Uint8Array([1, 0, 1]),
+			},
+			true,
+			["sign", "verify"],
+		);
+		privateKey = pair.privateKey;
+		const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal(
+			"fetch",
+			async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+				const url = input instanceof Request ? input.url : String(input);
+				if (url !== GOOGLE_CERTS) return realFetch(input, init);
+				return Response.json({
+					keys: [{ ...jwk, kid: "test-key", alg: "RS256", use: "sig" }],
+				});
+			},
+		);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	async function googleIdToken(nonce: string) {
+		const part = (value: object) =>
+			Buffer.from(JSON.stringify(value)).toString("base64url");
+		const now = Math.floor(Date.now() / 1000);
+		const signed = [
+			part({ alg: "RS256", typ: "JWT", kid: "test-key" }),
+			part({
+				iss: "https://accounts.google.com",
+				aud: "google-client",
+				sub: "google-ada",
+				email: "Ada@Example.com",
+				email_verified: true,
+				name: "Ada",
+				nonce,
+				iat: now,
+				exp: now + 3600,
+			}),
+		].join(".");
+		const signature = await crypto.subtle.sign(
+			ALGORITHM,
+			privateKey,
+			new TextEncoder().encode(signed),
+		);
+		return `${signed}.${Buffer.from(signature).toString("base64url")}`;
+	}
+
+	async function oneTapSetup(answer?: Parameters<typeof fakeService>[0]) {
+		const service = fakeService(answer);
+		const onDecision = vi.fn<NonNullable<SentinelOptions["onDecision"]>>();
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					sentinel({ apiKey: "ei_test", fetch: service.fetch, onDecision }),
+					oneTap({ clientId: "google-client" }),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const signIn = async () => {
+			const issued = await post(auth, "/one-tap/nonce", {});
+			const { nonce } = (await issued.json()) as { nonce: string };
+			return post(auth, "/one-tap/callback", {
+				idToken: await googleIdToken(nonce),
+				nonce,
+			});
+		};
+		return {
+			auth,
+			signIn,
+			bodies: () => service.requests.map((request) => request.body),
+			askedFrom: () => onDecision.mock.calls.map(([, check]) => check.path),
+		};
+	}
+
+	it("asks with Google's address, once for the sign-up and once for a later sign-in", async () => {
+		const { auth, signIn, bodies, askedFrom } = await oneTapSetup();
+
+		expect((await signIn()).status).toBe(200);
+		expect(bodies()).toMatchObject([
+			{ action: "sign-up", email: "ada@example.com" },
+		]);
+		expect((await signIn()).status).toBe(200);
+
+		expect(bodies()).toMatchObject([
+			{ action: "sign-up", email: "ada@example.com" },
+			{ action: "sign-in", email: "ada@example.com" },
+		]);
+		expect(askedFrom()).toEqual(["/one-tap/callback", "/one-tap/callback"]);
+		expect(await countRows(auth, "user", "session")).toEqual({
+			user: 1,
+			session: 2,
+		});
+	});
+
+	it("refuses a blocked One Tap sign-up with 403 and creates nothing", async () => {
+		const { auth, signIn, bodies, askedFrom } = await oneTapSetup(() =>
+			decision("block", ["disposable_email"]),
+		);
+
+		const response = await signIn();
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
+		expect(response.headers.getSetCookie().join(";")).not.toContain(
+			"session_token=",
+		);
+		expect(bodies()).toMatchObject([
+			{ action: "sign-up", email: "ada@example.com" },
+		]);
+		expect(askedFrom()).toEqual(["/one-tap/callback"]);
+		expect(await countRows(auth, "user", "account", "session")).toEqual({
+			user: 0,
+			account: 0,
+			session: 0,
+		});
+	});
+});
+
+describe("sentinel() and wallet sign-ins", () => {
+	const WALLET = "0x000000000000000000000000000000000000dEaD";
+	/** What `post` tells about the sender: the whole body when no address is known. */
+	const SENDER = {
+		ip: "198.51.100.4",
+		userAgent: "Vitest/1.0",
+		country: "DE",
+	};
+
+	async function walletSetup(
+		options: {
+			answer?: Parameters<typeof fakeService>[0];
+			anonymous?: boolean;
+		} = {},
+	) {
+		const service = fakeService(options.answer);
+		const onDecision = vi.fn<NonNullable<SentinelOptions["onDecision"]>>();
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					sentinel({ apiKey: "ei_test", fetch: service.fetch, onDecision }),
+					siwe({
+						domain: "example.com",
+						anonymous: options.anonymous,
+						getNonce: async () => crypto.randomUUID().replaceAll("-", ""),
+						verifyMessage: async ({ signature }) =>
+							signature === "valid_signature",
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const signIn = async (email?: string, chainId = 1) => {
+			const issued = await post(auth, "/siwe/nonce", {});
+			const { nonce } = (await issued.json()) as { nonce: string };
+			const message = [
+				"example.com wants you to sign in with your Ethereum account:",
+				WALLET,
+				"",
+				"Sign in.",
+				"",
+				"URI: https://example.com",
+				"Version: 1",
+				`Chain ID: ${chainId}`,
+				`Nonce: ${nonce}`,
+				"Issued At: 2024-01-01T00:00:00.000Z",
+			].join("\n");
+			return post(auth, "/siwe/verify", {
+				message,
+				signature: "valid_signature",
+				email,
+			});
+		};
+		return {
+			auth,
+			signIn,
+			requests: service.requests,
+			bodies: () => service.requests.map((request) => request.body),
+			askedFrom: () => onDecision.mock.calls.map(([, check]) => check.path),
+		};
+	}
+
+	it("asks without an address for a wallet that gave none, at the sign-up and at a later sign-in", async () => {
+		const { auth, signIn, requests, bodies, askedFrom } = await walletSetup();
+
+		expect((await signIn()).status).toBe(200);
+		expect(bodies()).toEqual([{ action: "sign-up", ...SENDER }]);
+		expect((await signIn()).status).toBe(200);
+
+		expect(bodies()).toEqual([
+			{ action: "sign-up", ...SENDER },
+			{ action: "sign-in", ...SENDER },
+		]);
+		expect(askedFrom()).toEqual(["/siwe/verify", "/siwe/verify"]);
+		// The account does have a made-up address, and it was never sent.
+		const { adapter } = await auth.$context;
+		const users = await adapter.findMany<{ email: string }>({ model: "user" });
+		expect(users).toHaveLength(1);
+		expect(users[0]?.email.toLowerCase()).toContain(WALLET.toLowerCase());
+		for (const { text } of requests) {
+			expect(text).not.toContain("@");
+			expect(text.toLowerCase()).not.toContain(WALLET.toLowerCase());
+		}
+		expect(await countRows(auth, "session")).toEqual({ session: 2 });
+	});
+
+	it("asks with the address the request gave, lowercased", async () => {
+		const { auth, signIn, bodies, askedFrom } = await walletSetup({
+			anonymous: false,
+		});
+
+		expect((await signIn("Ada@Example.com")).status).toBe(200);
+
+		expect(bodies()).toEqual([
+			{ action: "sign-up", email: "ada@example.com", ...SENDER },
+		]);
+		expect(askedFrom()).toEqual(["/siwe/verify"]);
+		expect(await userExists(auth, "ada@example.com")).toBe(true);
+	});
+
+	it.each([
+		{ name: "without an address", anonymous: true, email: undefined },
+		{ name: "with an address", anonymous: false, email: "ada@mailinator.com" },
+	])(
+		"refuses a blocked wallet sign-up $name with 403 and creates nothing",
+		async ({ anonymous, email }) => {
+			const { auth, signIn, bodies, askedFrom } = await walletSetup({
+				anonymous,
+				answer: () => decision("block", ["bot"]),
+			});
+
+			const response = await signIn(email);
+
+			expect(response.status).toBe(403);
+			expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
+			expect(response.headers.getSetCookie().join(";")).not.toContain(
+				"session_token=",
+			);
+			expect(bodies()).toEqual([
+				{ action: "sign-up", ...(email && { email }), ...SENDER },
+			]);
+			expect(askedFrom()).toEqual(["/siwe/verify"]);
+			expect(
+				await countRows(auth, "user", "account", "walletAddress", "session"),
+			).toEqual({ user: 0, account: 0, walletAddress: 0, session: 0 });
+		},
+	);
+
+	it("refuses a blocked sign-in of an existing wallet with 403 and opens no session", async () => {
+		let block = false;
+		const { auth, signIn, bodies } = await walletSetup({
+			answer: () => (block ? decision("block", ["bot"]) : undefined),
+		});
+		expect((await signIn()).status).toBe(200);
+		block = true;
+
+		const response = await signIn();
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
+		expect(bodies()).toEqual([
+			{ action: "sign-up", ...SENDER },
+			{ action: "sign-in", ...SENDER },
+		]);
+		expect(await countRows(auth, "user", "session")).toEqual({
+			user: 1,
+			session: 1,
+		});
+	});
+
+	// The chain is linked before the session is made, outside a transaction, so
+	// the refusal keeps the link: the wallet's signature was verified by then.
+	it("refuses a blocked sign-in of a known wallet on a new chain, which stays linked", async () => {
+		let block = false;
+		const { auth, signIn, bodies } = await walletSetup({
+			answer: () => (block ? decision("block", ["bot"]) : undefined),
+		});
+		expect((await signIn(undefined, 1)).status).toBe(200);
+		block = true;
+
+		const response = await signIn(undefined, 10);
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toMatchObject({ code: "SENTINEL_BLOCKED" });
+		expect(bodies()).toEqual([
+			{ action: "sign-up", ...SENDER },
+			{ action: "sign-in", ...SENDER },
+		]);
+		expect(
+			await countRows(auth, "user", "walletAddress", "account", "session"),
+		).toEqual({ user: 1, walletAddress: 2, account: 2, session: 1 });
 	});
 });

@@ -12,6 +12,9 @@
       "path": "../core/tsconfig.json"
     },
     {
+      "path": "../infra/tsconfig.json"
+    },
+    {
       "path": "../oauth-provider/tsconfig.json"
     }
   ]

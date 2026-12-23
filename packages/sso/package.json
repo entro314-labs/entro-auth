@@ -75,6 +75,7 @@
   "devDependencies": {
     "@entro-auth/call": "workspace:*",
     "@entro-auth/core": "workspace:*",
+    "@entro-auth/infra": "workspace:*",
     "@entro-auth/kysely-adapter": "workspace:*",
     "@entro-auth/oauth-provider": "workspace:*",
     "@types/body-parser": "^2.2.0",

@@ -10,6 +10,8 @@ import { inflateRawSync } from "node:zlib";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
 import { entroFetch } from "@entro-auth/fetch";
+import type { SentinelDecision, SentinelOptions } from "@entro-auth/infra";
+import { sentinel } from "@entro-auth/infra";
 import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
 import bodyParser from "body-parser";
 import type {
@@ -10712,5 +10714,174 @@ describe("SAML ACS: account events and audit log", () => {
 		} finally {
 			vi.unstubAllGlobals();
 		}
+	});
+});
+
+/**
+ * `sentinel()` asks from database hooks on the ACS path. The OpenID Connect
+ * callbacks are covered in sentinel.test.ts.
+ */
+describe("SAML ACS: sentinel()", () => {
+	type Answer = Pick<SentinelDecision, "decision" | "reasons">;
+	const ALLOW: Answer = { decision: "allow", reasons: [] };
+	const BLOCK: Answer = { decision: "block", reasons: ["disposable_email"] };
+
+	async function setup(initial: Answer) {
+		let answer = initial;
+		const checks: unknown[] = [];
+		const onDecision = vi.fn<NonNullable<SentinelOptions["onDecision"]>>();
+		const { auth } = await getTestInstance(
+			{
+				trustedOrigins: ["http://localhost:8081"],
+				plugins: [
+					sentinel({
+						apiKey: "ei_test",
+						onDecision,
+						fetch: async (_url, init) => {
+							checks.push(JSON.parse(String(init.body)));
+							return Response.json({ ...answer, requestId: "req_1" });
+						},
+					}),
+					sso({
+						defaultSSO: [
+							{
+								providerId: "sentinel-saml",
+								domain: "email.com",
+								samlConfig: {
+									issuer: "https://sp.example.com/saml/sentinel",
+									entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+									cert: extractSigningCertificateFromMetadata(idpMetadata),
+									idpMetadata: {
+										entityID:
+											"http://localhost:8081/api/sso/saml2/idp/metadata",
+									},
+									spMetadata: { metadata: spMetadata },
+									identifierFormat: SAML_EMAIL_NAME_ID_FORMAT,
+								},
+							},
+						],
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		/** From `/sign-in/sso` through the mock IdP to the ACS. */
+		const signIn = async () => {
+			const { headers, response } = await auth.api.signInSSO({
+				body: {
+					providerId: "sentinel-saml",
+					callbackURL: "/dashboard",
+					errorCallbackURL: "/auth-error",
+				},
+				returnHeaders: true,
+			});
+			const asserted = await fetch(response.url);
+			const { samlResponse } = (await asserted.json()) as MockSAMLResponse;
+			return auth.handler(
+				new Request(
+					"http://localhost:3000/api/auth/sso/saml2/sp/acs/sentinel-saml",
+					{
+						method: "POST",
+						headers: {
+							"content-type": "application/x-www-form-urlencoded",
+							cookie: headers
+								.getSetCookie()
+								.map((value) => value.split(";")[0])
+								.join("; "),
+						},
+						body: new URLSearchParams({
+							SAMLResponse: samlResponse,
+							RelayState:
+								new URL(response.url).searchParams.get("RelayState") ?? "",
+						}),
+					},
+				),
+			);
+		};
+		const rows = async () => {
+			const { adapter } = await auth.$context;
+			return {
+				user: await adapter.count({ model: "user" }),
+				account: await adapter.count({ model: "account" }),
+				session: await adapter.count({ model: "session" }),
+			};
+		};
+		return {
+			signIn,
+			rows,
+			checks,
+			paths: () => onDecision.mock.calls.map(([, check]) => check.path),
+			answerWith: (next: Answer) => {
+				answer = next;
+			},
+		};
+	}
+
+	/** Where a refused ACS post sends the browser. */
+	function expectRefusal(response: Response) {
+		expect(response.status).toBe(302);
+		const location = new URL(
+			response.headers.get("location") ?? "",
+			"http://localhost:3000",
+		);
+		expect(location.origin).toBe("http://localhost:3000");
+		expect(location.pathname).toBe("/auth-error");
+		expect(location.searchParams.get("error")).toBe("SENTINEL_BLOCKED");
+		expect(location.searchParams.get("error_description")).toBe(
+			"This request cannot be completed.",
+		);
+		expect(response.headers.getSetCookie().join(";")).not.toContain(
+			"session_token=",
+		);
+	}
+
+	it("asks once with the assertion's address for a sign-up, and once for a later sign-in", async () => {
+		const { signIn, rows, checks, paths } = await setup(ALLOW);
+
+		const first = await signIn();
+		expect(first.status).toBe(302);
+		expect(first.headers.get("location")).toBe("/dashboard");
+		expect(first.headers.getSetCookie().join(";")).toContain("session_token=");
+		expect(checks).toMatchObject([
+			{ action: "sign-up", email: "test@email.com" },
+		]);
+
+		const second = await signIn();
+		expect(second.headers.get("location")).toBe("/dashboard");
+		expect(checks).toMatchObject([
+			{ action: "sign-up", email: "test@email.com" },
+			{ action: "sign-in", email: "test@email.com" },
+		]);
+		expect(paths()).toEqual([
+			"/sso/saml2/sp/acs/:providerId",
+			"/sso/saml2/sp/acs/:providerId",
+		]);
+		expect(await rows()).toEqual({ user: 1, account: 1, session: 2 });
+	});
+
+	it("sends a blocked sign-up to the error page with the code, creating nothing", async () => {
+		const { signIn, rows, checks, paths } = await setup(BLOCK);
+
+		expectRefusal(await signIn());
+
+		expect(checks).toMatchObject([
+			{ action: "sign-up", email: "test@email.com" },
+		]);
+		expect(paths()).toEqual(["/sso/saml2/sp/acs/:providerId"]);
+		expect(await rows()).toEqual({ user: 0, account: 0, session: 0 });
+	});
+
+	it("sends a blocked sign-in to the error page with the code, opening no session", async () => {
+		const { signIn, rows, checks, answerWith } = await setup(ALLOW);
+		await signIn();
+		answerWith(BLOCK);
+
+		expectRefusal(await signIn());
+
+		expect(checks).toMatchObject([
+			{ action: "sign-up", email: "test@email.com" },
+			{ action: "sign-in", email: "test@email.com" },
+		]);
+		expect(await rows()).toEqual({ user: 1, account: 1, session: 1 });
 	});
 });

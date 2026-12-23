@@ -97,8 +97,25 @@ const ENTRY_PATHS = new Set([
  * Provider sign-ins, whose address is known only once the provider has
  * answered. They are checked from the database hooks: before the user row is
  * made (a sign-up) or before the session is made (a sign-in).
+ *
+ * The value says where the address comes from. `account`: the account's own
+ * address, which the provider named. `request`: only an address the request
+ * itself gave, because the account's is made up (a wallet has none).
  */
-const PROVIDER_PATHS = new Set(["/callback/:id", "/sign-in/social"]);
+const PROVIDER_PATHS = new Map<string, "account" | "request">([
+	["/callback/:id", "account"],
+	["/sign-in/social", "account"],
+	["/one-tap/callback", "account"],
+	["/sso/callback/:providerId", "account"],
+	["/sso/callback", "account"],
+	["/sso/saml2/sp/acs/:providerId", "account"],
+	["/siwe/verify", "request"],
+]);
+
+/** The address a request itself gave, when it gave one. */
+function requestEmail(context: { body?: unknown }): string | undefined {
+	return stringField(context.body, "email")?.trim().toLowerCase() || undefined;
+}
 
 /**
  * Asks Entro Auth Infrastructure's Sentinel whether a sign-up or sign-in
@@ -112,12 +129,23 @@ const PROVIDER_PATHS = new Set(["/callback/:id", "/sign-in/social"]);
  * - `/email-otp/send-verification-otp` with `type: "sign-in"` and
  *   `/sign-in/magic-link`, before the code or link is sent: a sign-up when no
  *   user has the address, else a sign-in;
- * - provider sign-ins (`/callback/:id` for social and generic OAuth
- *   providers, `/sign-in/social` with an ID token) once
- *   the provider has named the address: before the user is created (a
- *   sign-up) or before the session is created (a sign-in). A refused callback
- *   redirects to the app's error page with `error=SENTINEL_BLOCKED`; a
- *   refused ID-token sign-in answers 403 with that code.
+ * - provider sign-ins once the provider has named the address, before the
+ *   user is created (a sign-up) or before the session is created (a
+ *   sign-in): `/callback/:id` for social and generic OAuth providers,
+ *   `/sign-in/social` with an ID token, Google One Tap
+ *   (`/one-tap/callback`), and single sign-on from `@entro-auth/sso`, both
+ *   OpenID Connect (`/sso/callback`) and SAML (`/sso/saml2/sp/acs`). A
+ *   refused callback redirects with `error=SENTINEL_BLOCKED`, to the app's
+ *   error page or, for single sign-on, to the sign-in's `errorCallbackURL`
+ *   or `callbackURL`; a refused ID-token or One Tap sign-in answers 403 with
+ *   that code;
+ * - a wallet sign-in (`/siwe/verify`), at the same two moments. A wallet has
+ *   no address, so the check is made with the one the request gave, or with
+ *   none: then only the checks that need no address apply.
+ *
+ * Not checked: sign-ins by username, phone number, passkey or anonymous
+ * session, the OAuth proxy's callbacks, and whatever a plugin of your own
+ * adds.
  *
  * Sentinel reads the events `dash()` sends (failed sign-ins for credential
  * stuffing, sign-ins with a country for impossible travel), so use both.
@@ -227,13 +255,16 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 							create: {
 								before: async (user, context) => {
 									const path = context?.path ?? "";
-									if (!context || !PROVIDER_PATHS.has(path)) return;
+									const source = PROVIDER_PATHS.get(path);
+									if (!context || !source) return;
 									await checkedSignUp.set(true);
 									await check(
 										context,
 										path,
 										"sign-up",
-										user.email.toLowerCase(),
+										source === "account"
+											? user.email.toLowerCase()
+											: requestEmail(context),
 									);
 								},
 							},
@@ -242,17 +273,17 @@ export const sentinel = (options?: SentinelOptions | undefined) => {
 							create: {
 								before: async (session, context) => {
 									const path = context?.path ?? "";
-									if (!context || !PROVIDER_PATHS.has(path)) return;
+									const source = PROVIDER_PATHS.get(path);
+									if (!context || !source) return;
 									if (await checkedSignUp.get()) return;
-									const user = await ctx.internalAdapter.findUserById(
-										session.userId,
-									);
-									await check(
-										context,
-										path,
-										"sign-in",
-										user?.email.toLowerCase(),
-									);
+									let email = requestEmail(context);
+									if (source === "account") {
+										const user = await ctx.internalAdapter.findUserById(
+											session.userId,
+										);
+										email = user?.email.toLowerCase();
+									}
+									await check(context, path, "sign-in", email);
 								},
 							},
 						},

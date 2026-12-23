@@ -1694,6 +1694,9 @@ importers:
       '@entro-auth/core':
         specifier: workspace:*
         version: link:../core
+      '@entro-auth/infra':
+        specifier: workspace:*
+        version: link:../infra
       '@entro-auth/kysely-adapter':
         specifier: workspace:*
         version: link:../kysely-adapter
