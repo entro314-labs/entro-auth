@@ -149,7 +149,7 @@ export const en = {
 		install: "Install",
 		themeLabel: "Switch the colour theme",
 		release: {
-			text: "Entro Auth 2.2 is out: a SAML identity provider, SCIM and the Infrastructure connector.",
+			text: "Entro Auth 2.3 is out: Agent Auth security fixes, an audit log plugin and typed Drizzle tables.",
 			link: "What's new",
 			dismiss: "Dismiss the release announcement",
 		},

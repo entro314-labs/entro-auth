@@ -165,7 +165,7 @@ export const pl: Dictionary = {
 		install: "Instalacja",
 		themeLabel: "Zmień motyw kolorystyczny",
 		release: {
-			text: "Entro Auth 2.2 jest dostępne: dostawca tożsamości SAML, SCIM i połączenie z Infrastructure.",
+			text: "Entro Auth 2.3 jest dostępne: poprawki bezpieczeństwa Agent Auth, wtyczka dziennika audytu i typowane tabele Drizzle.",
 			link: "Co nowego",
 			dismiss: "Zamknij ogłoszenie o wydaniu",
 		},
