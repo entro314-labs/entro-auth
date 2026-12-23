@@ -140,10 +140,15 @@ export const db = drizzle({
 });
 
 const posts = await db.query.post.findMany({ with: { author: true } });
+const users = await db.query.user.findMany({ with: { sessions: true } }); // [!code highlight]
 ```
 
 Βάλτε τα relations ελέγχου ταυτότητας τελευταία και μην ορίζετε δικά σας για το `user`: ο
 adapter κάνει joins με τη δική του καταχώριση για το `user`, και η δική σας θα αντικατασταθεί.
+
+Και τα relations των ίδιων των πινάκων ελέγχου ταυτότητας έχουν τύπους. Όταν ένας πίνακας
+έχει δύο ξένα κλειδιά προς τον ίδιο πίνακα, το relation του δεύτερου λείπει από τους τύπους:
+το όνομά του εξαρτάται από τη σειρά των πεδίων, την οποία οι τύποι δεν γνωρίζουν.
 
 Οι τύποι προκύπτουν από τον τύπο του `options`, οπότε γράψτε το με
 `satisfies EntroAuthOptions` και όχι ως `const options: EntroAuthOptions`. Όπου ο τύπος δεν

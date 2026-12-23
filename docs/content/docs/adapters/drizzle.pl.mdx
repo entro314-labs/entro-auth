@@ -140,10 +140,15 @@ export const db = drizzle({
 });
 
 const posts = await db.query.post.findMany({ with: { author: true } });
+const users = await db.query.user.findMany({ with: { sessions: true } }); // [!code highlight]
 ```
 
 Umieść relacje auth na końcu i nie definiuj własnych relacji dla `user`: adapter wykonuje
 złączenia przez swój wpis dla `user`, a twój zostałby zastąpiony.
+
+Relacje samych tabel auth też mają typy. Gdy tabela ma dwa klucze obce do tej samej tabeli,
+relacji drugiego z nich nie ma w typach: jej nazwa zależy od kolejności pól, której typy nie
+znają.
 
 Typy wynikają z typu `options`, więc zapisz je z `satisfies EntroAuthOptions`, a nie jako
 `const options: EntroAuthOptions`. Tam, gdzie ten typ mówi za mało, tabela jest zwykłym

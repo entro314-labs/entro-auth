@@ -52,8 +52,10 @@ import type {
 import { describeDrizzleSchema } from "./describe-drizzle-schema";
 import type { DB, DrizzleAdapterConfig } from "./drizzle-adapter";
 import { drizzleAdapter } from "./drizzle-adapter";
+import type { AuthRelations } from "./typed-relations";
 import type { AuthTables } from "./typed-tables";
 
+export type { AuthRelations } from "./typed-relations";
 export type { AuthTables } from "./typed-tables";
 
 type OnDelete = NonNullable<DrizzleColumnDescription["references"]>["onDelete"];
@@ -323,7 +325,7 @@ export interface BuiltDrizzleSchema<
 	 * The Relations v2 part for the tables, the generated file's
 	 * `authRelations`; empty when no table references another.
 	 */
-	relations: ReturnType<typeof defineRelationsPart>;
+	relations: AuthRelations<Options, Config>;
 	/** The Postgres schema the tables live in, when `schemaName` is set. */
 	pgSchema: PgSchema | undefined;
 }

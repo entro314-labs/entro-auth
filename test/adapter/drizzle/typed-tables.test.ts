@@ -1,5 +1,8 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
-import type { AuthTables } from "@entro-auth/drizzle-adapter/build-schema";
+import type {
+	AuthRelations,
+	AuthTables,
+} from "@entro-auth/drizzle-adapter/build-schema";
 import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
 import { generateDrizzleSchema } from "@entro-auth/drizzle-adapter/generate-schema";
 import type { Table } from "drizzle-orm";
@@ -49,6 +52,22 @@ type Differences<Generated, Built> = {
 		: never;
 }[keyof Generated];
 
+/** What a relations part says: each relation's kind, target and optionality. */
+type Relations<Part> = {
+	[Table in keyof Part]: Part[Table] extends { relations: infer Relation }
+		? {
+				[Key in keyof Relation]: Relation[Key] extends {
+					relationType: infer Kind;
+					targetTableName: infer Target;
+				}
+					? Relation[Key] extends { optional: infer Optional }
+						? [Kind, Target, Optional]
+						: [Kind, Target]
+					: never;
+			}
+		: never;
+};
+
 const pg = buildDrizzleSchema(typedOptions, { provider: "pg" });
 const mysql = buildDrizzleSchema(typedOptions, { provider: "mysql" });
 const pgSerial = buildDrizzleSchema(serialOptions, { provider: "pg" });
@@ -93,6 +112,94 @@ describe("the types of the built tables", () => {
 				{ user: Inferred & { $inferSelect: { id: number } } }
 			>
 		>().toEqualTypeOf<"user.id ($inferSelect)">();
+	});
+
+	it("relate the tables as the generated relations do", () => {
+		expectTypeOf<Relations<typeof pg.relations>>().toEqualTypeOf<
+			Relations<typeof pgSchema.authRelations>
+		>();
+		expectTypeOf<Relations<typeof mysql.relations>>().toEqualTypeOf<
+			Relations<typeof mysqlSchema.authRelations>
+		>();
+		expectTypeOf<Relations<typeof sqliteSerial.relations>>().toEqualTypeOf<
+			Relations<typeof sqliteSerialSchema.authRelations>
+		>();
+		expectTypeOf<Relations<typeof pg.relations>["session"]>().toEqualTypeOf<{
+			members: ["one", "members", true];
+		}>();
+	});
+
+	it("relate a table with several foreign keys to another, or a unique one", () => {
+		const reference = {
+			type: "string",
+			references: { model: "user", field: "id" },
+		} as const;
+		const { relations } = buildDrizzleSchema(
+			{
+				plugins: [
+					{
+						id: "tasks",
+						schema: {
+							task: { fields: { ownerId: reference, reviewerId: reference } },
+							profile: { fields: { userId: { ...reference, unique: true } } },
+						},
+					},
+				],
+			},
+			{ provider: "pg", usePlural: true },
+		);
+		expect(Object.keys(relations.users.relations).toSorted()).toEqual([
+			"accounts",
+			"profiles",
+			"sessions",
+			"tasksByOwnerId",
+			"tasksByReviewerId",
+		]);
+		expectTypeOf<Relations<typeof relations>["users"]>().toEqualTypeOf<{
+			sessions: ["many", "sessions"];
+			accounts: ["many", "accounts"];
+			tasksByOwnerId: ["many", "tasks"];
+			tasksByReviewerId: ["many", "tasks"];
+			profiles: ["one", "profiles", true];
+		}>();
+		// Which of the two is the second is not in the types.
+		expect(Object.keys(relations.tasks.relations)).toEqual([
+			"user",
+			"ReviewerIdUser",
+		]);
+		expectTypeOf<Relations<typeof relations>["tasks"]>().toEqualTypeOf<{
+			user: ["one", "users", true];
+		}>();
+	});
+
+	it("relate no table by a foreign key whose types leave it open", () => {
+		const { relations } = buildDrizzleSchema(
+			{
+				plugins: [
+					{
+						id: "notes",
+						schema: {
+							note: {
+								fields: {
+									authorId: {
+										type: "string",
+										references: { model: "user" as string, field: "id" },
+									},
+								},
+							},
+						},
+					},
+				],
+			},
+			{ provider: "pg" },
+		);
+		expect(Object.keys(relations.user.relations)).toContain("notes");
+		expectTypeOf<keyof typeof relations>().toEqualTypeOf<
+			"user" | "session" | "account"
+		>();
+		expectTypeOf<keyof typeof relations.user.relations>().toEqualTypeOf<
+			"sessions" | "accounts"
+		>();
 	});
 
 	it("name the tables that are built", () => {
@@ -206,6 +313,9 @@ describe("the types of the built tables", () => {
 		expectTypeOf<
 			AuthTables<EntroAuthOptions, { provider: "pg" }>
 		>().toEqualTypeOf<Record<string, Table>>();
+		expectTypeOf<
+			keyof AuthRelations<EntroAuthOptions, { provider: "pg" }>
+		>().toEqualTypeOf<string>();
 		// A name typed `string`: the other tables keep their types.
 		const renamed = {
 			user: { modelName: "people" as string },

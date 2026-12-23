@@ -89,6 +89,16 @@ it("queries across the application's tables and the auth tables, with their type
 		{ title: "Notes", author: { email: "ada@example.com" } },
 	]);
 
+	// From the auth tables' own relations.
+	const users = await db.query.user.findMany({
+		with: { accounts: { columns: { providerId: true } } },
+	});
+	expectTypeOf(users[0]!.plan).toEqualTypeOf<"free" | "paid">();
+	expectTypeOf(users[0]!.accounts).toEqualTypeOf<{ providerId: string }[]>();
+	expect(users).toMatchObject([
+		{ name: "Ada", accounts: [{ providerId: "credential" }] },
+	]);
+
 	// The adapter's join, from a session to its user.
 	const { headers } = await auth.api.signInEmail({
 		body: { email: "ada@example.com", password: "password1234" },

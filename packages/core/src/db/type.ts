@@ -3,6 +3,7 @@ import type {
 	Awaitable,
 	EntroAuthOptions,
 	LiteralString,
+	LiteralUnion,
 	UnionToIntersection,
 } from "../types";
 
@@ -238,11 +239,13 @@ export type DBFieldAttributeConfig = {
 				/**
 				 * The model to reference.
 				 */
-				model: string;
+				// A literal in the union keeps a plugin's own name for it in the
+				// plugin's type, where `string` alone would widen it.
+				model: LiteralUnion<"user", string>;
 				/**
 				 * The field on the referenced model.
 				 */
-				field: string;
+				field: LiteralUnion<"id", string>;
 				/**
 				 * The action to perform when the reference is deleted.
 				 * @default "cascade"

@@ -180,10 +180,15 @@ export const db = drizzle({
 });
 
 const posts = await db.query.post.findMany({ with: { author: true } });
+const users = await db.query.user.findMany({ with: { sessions: true } }); // [!code highlight]
 ```
 
 Spread the auth relations last, and give `user` no relations of your own: the
 adapter joins with its entry for `user`, and yours would be replaced.
+
+The auth tables' own relations are typed too. When a table has two foreign keys
+to the same table, the second one's relation is missing from the types: its name
+depends on the order of the fields, which the types do not have.
 
 The types come from the type of `options`, so write it with
 `satisfies EntroAuthOptions` and not as `const options: EntroAuthOptions`. Where

@@ -49,11 +49,11 @@ import type { DrizzleProvider } from "./describe-drizzle-schema";
  */
 
 /** What the types of the options do not say. */
-interface Unknown {
+export interface Unknown {
 	readonly "~unknown": true;
 }
 
-type IsUnknown<T> = [T] extends [Unknown] ? true : false;
+export type IsUnknown<T> = [T] extends [Unknown] ? true : false;
 
 /** The value of a string option, `Default` when the options do not set it. */
 type StringOption<
@@ -75,7 +75,7 @@ type Option<T, Key extends string> = Key extends keyof T
 		: T[Key]
 	: {};
 
-type Merge<A, B> = {
+export type Merge<A, B> = {
 	[Key in keyof A | keyof B]: Key extends keyof B
 		? B[Key]
 		: Key extends keyof A
@@ -96,7 +96,7 @@ interface OptionalDate {
 	required: false;
 }
 interface UserReference extends Text {
-	references: { field: "id" };
+	references: { model: "user"; field: "id" };
 }
 /** A date the database or `$onUpdate` fills in. */
 interface AutomaticDate {
@@ -251,7 +251,7 @@ type HasDisabledMigration<Plugin, Key extends string> = true extends (
 type CoreKey = "user" | "session" | "account" | "verification";
 
 /** Whether a core table may be missing, kept in secondary storage instead. */
-type MayBeMissing<Options, Key extends string> = Key extends
+export type MayBeMissing<Options, Key extends string> = Key extends
 	| "session"
 	| "verification"
 	? "secondaryStorage" extends keyof Options
@@ -273,12 +273,15 @@ type RateLimitKey<Options> = Options extends {
 	? "rateLimit"
 	: never;
 
-type TableKey<Options> =
+export type TableKey<Options> =
 	| CoreKey
 	| RateLimitKey<Options>
 	| PluginTableKey<PluginOf<Options>>;
 
-type ModelName<Options, Key extends string> = Key extends keyof CoreTableFields
+export type ModelName<
+	Options,
+	Key extends string,
+> = Key extends keyof CoreTableFields
 	? StringOption<Option<Options, Key>, "modelName", Key>
 	: NameOfPluginTable<PluginOf<Options>, Key>;
 
@@ -287,7 +290,7 @@ type AdditionalFields<Options, Key extends string> = Key extends CoreKey
 	: {};
 
 /** The fields of a table: the core's, then the plugins', then the application's. */
-type TableFields<Options, Key extends string> =
+export type TableFields<Options, Key extends string> =
 	IsUnknown<PluginFields<PluginOf<Options>, Key>> extends true
 		? Unknown
 		: IsUnknown<AdditionalFields<Options, Key>> extends true
@@ -491,7 +494,7 @@ type TableColumns<C extends Context, Fields> = {
 	>;
 };
 
-type Flatten<T> = { [Key in keyof T]: T[Key] };
+export type Flatten<T> = { [Key in keyof T]: T[Key] };
 
 // --- Names in the database -------------------------------------------------
 
@@ -607,7 +610,7 @@ type TableOf<Options, Config, C extends Context, Key extends string, Name> =
 					>
 		: never;
 
-type IsUnion<T, All = T> = T extends unknown
+export type IsUnion<T, All = T> = T extends unknown
 	? [All] extends [T]
 		? false
 		: true
@@ -644,7 +647,7 @@ type ContextOf<Options, Config> = Config extends {
 	: Unknown;
 
 /** The `s` that `usePlural` adds to a table's key. */
-type PluralOf<Config> = "usePlural" extends keyof Config
+export type PluralOf<Config> = "usePlural" extends keyof Config
 	? Config["usePlural" & keyof Config] extends true
 		? "s"
 		: Config["usePlural" & keyof Config] extends false | undefined
