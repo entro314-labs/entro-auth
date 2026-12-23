@@ -117,7 +117,7 @@ The request is refused when:
 
 * `subject_token` is not an ID token this server issued to the authenticated client, or its session has ended (`invalid_request`). An access token, another JWT type, or an ID token of another client is refused. The client must authenticate.
 * The client uses [pairwise subject identifiers](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers) and its ID token names no session (`sid`): a pairwise `sub` cannot be traced back to the user (`invalid_request`). An ID token with `sid`, which clients with logout or end session configured receive, is traced through its session. Other pairwise clients can exchange a refresh token.
-* The request names no `audience` or more than one (`invalid_request`), an unknown audience, or a resource the audience does not govern (`invalid_target`).
+* The request names no `audience` or more than one (`invalid_request`), an unknown audience, this server's own issuer as the audience, or a resource the audience does not govern (`invalid_target`).
 * The request sends `actor_token` or `authorization_details`, which this server does not support for ID-JAGs (`invalid_request`).
 * `clientIds` has no entry for the client, or `allowIssuance` returns `false` (`access_denied`).
 

@@ -117,7 +117,7 @@ curl https://idp.example.com/api/auth/oauth2/token \
 
 * Το `subject_token` δεν είναι ID token που εξέδωσε αυτός ο διακομιστής στον client που πιστοποιήθηκε, ή η συνεδρία του έχει λήξει (`invalid_request`). Ένα access token, άλλος τύπος JWT ή ένα ID token άλλου client απορρίπτεται. Ο client πρέπει να πιστοποιείται.
 * Ο client χρησιμοποιεί [pairwise subject identifiers](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers) και το ID token του δεν αναφέρει συνεδρία (`sid`): ένα pairwise `sub` δεν μπορεί να αντιστοιχιστεί πίσω στον χρήστη (`invalid_request`). Ένα ID token με `sid`, που λαμβάνουν οι clients με ρυθμισμένη αποσύνδεση ή end session, αντιστοιχίζεται μέσω της συνεδρίας του. Οι άλλοι pairwise clients μπορούν να ανταλλάξουν ένα refresh token.
-* Το αίτημα δεν ονομάζει κανένα `audience` ή ονομάζει περισσότερα από ένα (`invalid_request`), ονομάζει άγνωστο audience ή έναν πόρο που δεν διαχειρίζεται το audience (`invalid_target`).
+* Το αίτημα δεν ονομάζει κανένα `audience` ή ονομάζει περισσότερα από ένα (`invalid_request`), ονομάζει άγνωστο audience, τον issuer αυτού του ίδιου του διακομιστή ως audience ή έναν πόρο που δεν διαχειρίζεται το audience (`invalid_target`).
 * Το αίτημα στέλνει `actor_token` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει για ID-JAGs (`invalid_request`).
 * Το `clientIds` δεν έχει καταχώριση για τον client ή το `allowIssuance` επιστρέφει `false` (`access_denied`).
 

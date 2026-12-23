@@ -117,7 +117,7 @@ Znaczenie zakresów określa docelowy serwer autoryzacji, więc ten serwer nie s
 
 * `subject_token` nie jest ID tokenem wydanym przez ten serwer uwierzytelnionemu klientowi albo jego sesja się zakończyła (`invalid_request`). Token dostępu, inny typ JWT lub ID token innego klienta jest odrzucany. Klient musi się uwierzytelnić.
 * Klient używa [parami różnych identyfikatorów podmiotu (pairwise subject identifiers)](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers), a jego ID token nie wskazuje sesji (`sid`): pairwise `sub` nie da się powiązać z użytkownikiem (`invalid_request`). ID token z `sid`, który dostają klienci ze skonfigurowanym wylogowaniem lub end session, jest wiązany przez swoją sesję. Pozostali klienci pairwise mogą wymienić refresh token.
-* Żądanie nie wskazuje żadnego `audience` albo wskazuje więcej niż jeden (`invalid_request`), wskazuje nieznanego odbiorcę albo zasób, którym ten odbiorca nie zarządza (`invalid_target`).
+* Żądanie nie wskazuje żadnego `audience` albo wskazuje więcej niż jeden (`invalid_request`), wskazuje nieznanego odbiorcę, issuer tego samego serwera jako odbiorcę albo zasób, którym ten odbiorca nie zarządza (`invalid_target`).
 * Żądanie wysyła `actor_token` lub `authorization_details`, których ten serwer nie obsługuje dla ID-JAG (`invalid_request`).
 * `clientIds` nie ma wpisu dla klienta albo `allowIssuance` zwraca `false` (`access_denied`).
 

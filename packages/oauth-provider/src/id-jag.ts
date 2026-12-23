@@ -567,6 +567,19 @@ export async function issueIdJag(
 			"audience is not a known authorization server",
 		);
 	}
+	// An ID-JAG is an assertion for another authorization server. One made
+	// out to this server could be handed back to it as if a trusted issuer had
+	// made it, so its own identifier is refused even where `audiences` lists it.
+	if (getAcceptedIssuers(ctx.context, opts).includes(target.issuer)) {
+		ctx.context.logger.error(
+			`oauthTokenExchange: idJag.audiences lists this server's own issuer (${target.issuer}); an authorization server cannot be the audience of its own ID-JAG`,
+		);
+		tokenError(
+			"BAD_REQUEST",
+			"invalid_target",
+			"audience is this authorization server",
+		);
+	}
 	const resources = [
 		...new Set(
 			parameterValues(body.resource).filter(

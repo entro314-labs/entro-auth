@@ -555,6 +555,25 @@ describe("ID-JAG", () => {
 			expect(error).toMatchObject({ error: "invalid_target" });
 		});
 
+		/**
+		 * An ID-JAG is an assertion for another authorization server. One that
+		 * names its own issuer as the audience is an assertion the server could
+		 * be handed back as if a trusted issuer had made it.
+		 *
+		 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant
+		 */
+		it("refuses its own issuer as the audience, though the configuration lists it", async () => {
+			const { requestIdJag } = await boot({
+				idJag: { audiences: [{ issuer: idpIssuer }] },
+			});
+			const { data, error } = await requestIdJag({ audience: idpIssuer });
+			expect(data).toBeNull();
+			expect(error).toMatchObject({
+				error: "invalid_target",
+				error_description: "audience is this authorization server",
+			});
+		});
+
 		it("rejects more than one audience", async () => {
 			const { requestIdJag } = await boot();
 			const { error } = await requestIdJag({
