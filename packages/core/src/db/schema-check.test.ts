@@ -28,6 +28,27 @@ const issuerDrift: SchemaFinding = {
  * @see https://entroauth.com/docs/concepts/database#programmatic-migrations
  */
 describe("createSchemaCheck", () => {
+	it("reports the source the lookup compared", async () => {
+		const findings: SchemaFinding[] = [];
+		const check = createSchemaCheck(
+			() => ({ source: "drizzle-database", findings }),
+			"drizzle",
+		);
+		expect(check.source).toBe("drizzle");
+		await check();
+		expect(check.source).toBe("drizzle-database");
+
+		findings.push(issuerDrift);
+		const failing = createSchemaCheck(
+			() => ({ source: "drizzle-database", findings }),
+			"drizzle",
+		);
+		await expect(failing()).rejects.toMatchObject({
+			source: "drizzle-database",
+			findings: [issuerDrift],
+		});
+	});
+
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/11651
 	 */

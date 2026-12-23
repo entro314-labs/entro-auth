@@ -76,7 +76,7 @@ On Cloudflare Workers set secrets with `npx wrangler secret put ENTRO_AUTH_SECRE
 | `crossSubDomainCookies` | off | `{ enabled, domain, additionalCookies }`; narrowest domain. |
 | `database.generateId` | random base62 | Function, `false`, `"serial"`, `"uuid"`. |
 | `database.joins` | `false` | Fewer round trips on supporting adapters. |
-| `database.validateSchema` | `true` outside production | Compares the schema before the first request. |
+| `database.validateSchema` | `true` | Compares the schema before the first request. |
 | `database.defaultFindManyLimit` | 100 | |
 | `backgroundTasks.handler` | none | `waitUntil`; eventual consistency. |
 | `skipTrailingSlashes` | `false` | |

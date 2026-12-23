@@ -129,7 +129,7 @@ When the auth instance is first used, Entro Auth checks that your database has t
 
 To check ahead of time, run [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
-Drizzle is checked against your schema definition, so the check cannot tell whether migrations were applied.
+With Drizzle, your schema definition is checked first, then the database behind it, so a migration that was not applied is found too. Every column of the tables Entro Auth uses must exist, the ones you added included. Prisma is checked against its generated client only, so there the check cannot tell whether migrations were applied.
 
 To disable runtime validation, set `advanced.database.validateSchema` to `false`.
 

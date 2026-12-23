@@ -82,6 +82,8 @@ To generate and apply the migration, run the following commands:
   </Tab>
 </Tabs>
 
+Apply the migration before you deploy the code that needs it. The [schema check](/docs/concepts/database#schema-validation) compares the database with your Drizzle schema on first use, and every request fails while a table or column is missing.
+
 ### Migrations on PostgreSQL
 
 On PostgreSQL, the CLI's `migrate` and `runMigrations()` work with the Drizzle

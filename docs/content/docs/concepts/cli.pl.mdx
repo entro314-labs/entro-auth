@@ -88,7 +88,7 @@ Polecenie `check schema` sprawdza, czy skonfigurowany schemat pomieści to, co z
 npx @entro-auth/cli@latest check schema --config ./src/auth.ts
 ```
 
-Sprawdzenie schematu odczytuje działającą bazę danych w przypadku Kysely, a skonfigurowany obiekt schematu w przypadku Drizzle. Sprawdzenie dla Drizzle nie potwierdza, że migracje zostały zastosowane w bazie danych. Jeśli walidacja nie jest dostępna dla twojego adaptera, polecenie kończy się błędem, zamiast po cichu ją pominąć. Działa też wtedy, gdy walidacja w czasie działania jest wyłączona przez `advanced.database.validateSchema: false`.
+Sprawdzenie schematu odczytuje działającą bazę danych w przypadku Kysely, a w przypadku Drizzle najpierw skonfigurowany obiekt schematu, a potem działającą bazę danych, więc polecenie potrzebuje połączenia z nią. W przypadku Prisma odczytuje wygenerowanego klienta, co nie potwierdza, że migracje zostały zastosowane. Jeśli walidacja nie jest dostępna dla twojego adaptera, polecenie kończy się błędem, zamiast po cichu ją pominąć. Działa też wtedy, gdy walidacja w czasie działania jest wyłączona przez `advanced.database.validateSchema: false`.
 
 ### Opcje \[#options-2]
 

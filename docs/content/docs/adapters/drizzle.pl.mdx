@@ -82,6 +82,8 @@ Aby wygenerować i zastosować migrację, uruchom następujące polecenia:
   </Tab>
 </Tabs>
 
+Zastosuj migrację, zanim wdrożysz kod, który jej potrzebuje. [Sprawdzenie schematu](/docs/concepts/database#schema-validation) przy pierwszym użyciu porównuje bazę danych z twoim schematem Drizzle, a każde żądanie kończy się błędem, dopóki brakuje tabeli lub kolumny.
+
 ## Budowanie schematu w czasie działania \[#building-the-schema-at-run-time]
 
 Zamiast korzystać z wygenerowanego pliku, adapter może zbudować te same tabele i relacje

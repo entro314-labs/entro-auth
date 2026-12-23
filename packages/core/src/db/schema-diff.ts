@@ -73,9 +73,15 @@ export type SchemaFinding =
 	| { kind: "unexpected-required-column"; table: string; column: string };
 
 /**
- * How the schema reaches the store, which decides the fix each finding names.
+ * What was compared, which decides the fix each finding names: the database
+ * itself, the schema an ORM was given, or the database behind a Drizzle schema
+ * that has everything it needs (`"drizzle-database"`).
  */
-export type SchemaSource = "database" | "drizzle" | "prisma";
+export type SchemaSource =
+	| "database"
+	| "drizzle"
+	| "drizzle-database"
+	| "prisma";
 
 /**
  * Compares the tables Entro Auth writes with what the store holds.
@@ -128,6 +134,8 @@ const applyHint: Record<SchemaSource, string> = {
 	database: "Run `npx @entro-auth/cli migrate` to add it.",
 	drizzle:
 		"Run `npx @entro-auth/cli generate` to refresh the Drizzle schema, then apply it with your migration tool.",
+	"drizzle-database":
+		"Your Drizzle schema has it: apply the schema with your migration tool, such as `drizzle-kit migrate`.",
 	prisma:
 		"Run `npx @entro-auth/cli generate` to refresh the Prisma schema, then run `prisma migrate`.",
 };
@@ -136,6 +144,8 @@ const relaxHint: Record<SchemaSource, string> = {
 	database: "Drop the column, make it nullable, or give it a database default.",
 	drizzle:
 		"Remove it from the Drizzle schema, make it nullable, or give it a default, then apply the change with your migration tool.",
+	"drizzle-database":
+		"Drop the column, make it nullable, or give it a database default.",
 	prisma:
 		"Remove it from the Prisma schema, make it optional, or give it a default, then run `prisma migrate`.",
 };
@@ -143,6 +153,7 @@ const relaxHint: Record<SchemaSource, string> = {
 const sourceLabel: Record<SchemaSource, string> = {
 	database: "Database",
 	drizzle: "Drizzle",
+	"drizzle-database": "Database",
 	prisma: "Prisma",
 };
 
@@ -173,6 +184,8 @@ const repairHint: Record<SchemaSource, string> = {
 		"Make the listed columns nullable, give them defaults, or remove them.",
 	drizzle:
 		"Make the listed columns nullable in your Drizzle schema, give them defaults, or remove them.",
+	"drizzle-database":
+		"Make the listed columns nullable, give them defaults, or remove them.",
 	prisma:
 		"Make the listed fields optional in your Prisma schema, give them defaults, or remove them.",
 };
@@ -181,6 +194,8 @@ const migrationHint: Record<SchemaSource, string> = {
 	...applyHint,
 	database:
 		"Run `npx @entro-auth/cli migrate` to add the missing tables and columns.",
+	"drizzle-database":
+		"Apply your Drizzle schema with your migration tool, such as `drizzle-kit migrate`, to add the missing tables and columns.",
 };
 
 function formatSchemaMismatch(
@@ -227,7 +242,7 @@ function formatSchemaMismatch(
 	if (
 		tables.length ||
 		columns.length ||
-		(required.length && source !== "database")
+		(required.length && (source === "drizzle" || source === "prisma"))
 	) {
 		help.push(migrationHint[source]);
 	}

@@ -8,6 +8,7 @@ import { getAuth } from "../utils/get-config";
 const sourceLabels = {
 	database: "the live database",
 	drizzle: "the configured Drizzle schema",
+	"drizzle-database": "the configured Drizzle schema and the live database",
 	prisma: "the generated Prisma client model",
 } as const;
 

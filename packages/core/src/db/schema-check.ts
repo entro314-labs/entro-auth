@@ -102,6 +102,9 @@ export function runtimeSchemaCheckFor(
  * the new check if their revision is invalidated. A failure to reach
  * the store is not kept, so the next call asks again.
  *
+ * `find` may name the `source` it compared when that is known only by then. It
+ * replaces `source` on the check.
+ *
  * @example
  * ```ts
  * const checkSchema = createSchemaCheck(
@@ -113,7 +116,9 @@ export function runtimeSchemaCheckFor(
  * ```
  */
 export function createSchemaCheck(
-	find: () => Awaitable<SchemaFinding[]>,
+	find: () => Awaitable<
+		SchemaFinding[] | { source: SchemaSource; findings: SchemaFinding[] }
+	>,
 	source: SchemaSource,
 	database?: object,
 ): SchemaCheck {
@@ -149,7 +154,7 @@ export function createSchemaCheck(
 		return Promise.resolve()
 			.then(find)
 			.then(
-				(findings) => {
+				(found) => {
 					if (
 						revision?.value !== currentRevision ||
 						(verdict && sequence < verdict.sequence)
@@ -157,9 +162,13 @@ export function createSchemaCheck(
 						return checkSchema();
 					}
 
+					const { findings, source: findingsSource } = Array.isArray(found)
+						? { findings: found, source }
+						: found;
 					const error = findings.length
-						? new SchemaMismatchError(findings, source)
+						? new SchemaMismatchError(findings, findingsSource)
 						: undefined;
+					checkSchema.source = findingsSource;
 					verdict = { revision: currentRevision, sequence, error };
 					if (error) throw error;
 					return undefined;

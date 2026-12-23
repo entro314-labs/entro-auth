@@ -47,7 +47,7 @@ Check: `npx @entro-auth/cli@latest check --config <path>` runs the setup checks,
 ## Advanced options worth knowing
 - `advanced.ipAddress.ipAddressHeaders`: where the client IP comes from (default `x-forwarded-for`). List only headers your proxy overwrites. Rate limiting and session IPs depend on it. Behind Cloudflare use the `cloudflare()` plugin.
 - `advanced.useSecureCookies`, `advanced.cookiePrefix` (default prefix `entro-auth`), `advanced.crossSubDomainCookies: { enabled, domain }` (use the narrowest domain), `advanced.defaultCookieAttributes`.
-- `advanced.database`: `generateId` (function, `false`, `"serial"`, `"uuid"`), `joins` (default `false`), `validateSchema` (default on outside production), `defaultFindManyLimit` (100).
+- `advanced.database`: `generateId` (function, `false`, `"serial"`, `"uuid"`), `joins` (default `false`), `validateSchema` (default on), `defaultFindManyLimit` (100).
 - `advanced.backgroundTasks.handler`: pass `waitUntil` on Vercel or Cloudflare to defer non-critical work. This makes some writes eventually consistent.
 - `rateLimit`: on in production only unless `enabled` is set; `storage` is `"memory"` by default. Serverless needs `"database"` or secondary storage.
 - `advanced.disableCSRFCheck` and `advanced.disableOriginCheck` remove protections. Don't suggest them to fix an origin error; add the origin to `trustedOrigins`.
@@ -67,7 +67,7 @@ Check: `npx @entro-auth/cli@latest check --config <path>` runs the setup checks,
 | Drizzle or CapyDB | `npx @entro-auth/cli@latest generate`, then your ORM's migration tool |
 | No CLI access (Workers, D1) | `getMigrations(auth.options)` from `entro-auth/db/migration`, Kysely only |
 
-- Rerun the schema step after **every** plugin added, `additionalFields` change or upgrade that adds columns, before deploying. The runtime schema check otherwise fails requests with an error naming the fix. `check schema` verifies ahead of time; for Drizzle it checks the schema object, not whether migrations ran.
+- Rerun the schema step after **every** plugin added, `additionalFields` change or upgrade that adds columns, before deploying. The runtime schema check otherwise fails requests with an error naming the fix. `check schema` verifies ahead of time; with Kysely and Drizzle it reads the live database, so it also tells whether migrations ran.
 - In CI pass `--yes`. For Kysely, `generate` reads the configured database, so it must be reachable; Drizzle can generate without a connection (`--adapter drizzle --dialect <db>`).
 - With an adapter (Drizzle, CapyDB), import `entroAuth` from `entro-auth/minimal` to drop Kysely from the bundle; built-in migrations are then unavailable.
 - Details per database: [references/database.md](references/database.md).

@@ -32,7 +32,7 @@ export const auth = entroAuth({
 ## migrate vs generate
 - `npx @entro-auth/cli@latest migrate`: built-in Kysely adapter only. Compares the live database with the schema your config needs (core plus plugins plus `additionalFields`) and creates what is missing.
 - `npx @entro-auth/cli@latest generate`: Drizzle schema file for Drizzle and CapyDB, or an SQL file for Kysely holding only what the database lacks. Review it, then apply with your migration tool. Options: `--config`, `--output`, `--yes`, `--adapter` and `--dialect` (Drizzle can generate without a connection), `--if-not-exists` (Kysely on PostgreSQL).
-- `npx @entro-auth/cli@latest check schema`: verifies the schema can hold what Entro Auth writes. Kysely reads the live database; Drizzle reads the schema object and cannot tell whether migrations ran.
+- `npx @entro-auth/cli@latest check schema`: verifies the schema can hold what Entro Auth writes. Kysely reads the live database, Drizzle the schema object and then the live database, so both need a connection. Prisma reads the generated client and cannot tell whether migrations ran.
 - Order on deploy: apply the schema, then deploy the code. With the default runtime check (`advanced.database.validateSchema`), requests fail until the columns exist.
 - The CLI needs an exported `auth` instance. A per-request setup (Workers) gives the CLI its own file that builds the same config on a client that never connects, and passes `--config` to it.
 

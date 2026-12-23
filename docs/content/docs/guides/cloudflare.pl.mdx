@@ -134,7 +134,7 @@ Klient taki jak `postgres` łączy się przy pierwszym zapytaniu. Żądanie, kt�
 
 Podstawowe endpointy wykonują zapytania jedno po drugim: `/get-session` z ważnym ciasteczkiem wykonuje 2, `/sign-in/email` 3, `/sign-up/email` 4, a `/sign-out` 5. Na PostgreSQL lub MySQL używaj Hyperdrive: oszczędza około 230 ms przy każdym żądaniu z zapytaniem i dodaje około 15 ms na zapytanie, czego żaden endpoint uwierzytelniania nie odrabia. Wyłącz w nim cache zapytań dla bazy auth, inaczej odczyt sesji może zwrócić wiersz, który wylogowanie już usunęło.
 
-Tylko adapter Drizzle niczego nie otwiera dla żądania, które nie potrzebuje zapytania. Adapter Kysely sprawdza schemat przy pierwszym żądaniu każdej instancji (dwa zapytania do katalogu w PostgreSQL), a z `perRequest` każde żądanie jest nową instancją, także `/ok`. Wyłącz to sprawdzanie przez `advanced.database.validateSchema: false` i uruchamiaj [`check schema`](/docs/concepts/cli#schema) przy wdrożeniu.
+Adaptery Drizzle i Kysely sprawdzają schemat w bazie danych przy pierwszym żądaniu każdej instancji (w PostgreSQL jedno zapytanie do katalogu z Drizzle, dwa z Kysely). Z `perRequest` każde żądanie jest nową instancją, więc każde otwiera połączenie na potrzeby tego sprawdzenia, także `/ok`. Wyłącz to sprawdzanie przez `advanced.database.validateSchema: false` i uruchamiaj [`check schema`](/docs/concepts/cli#schema) przy wdrożeniu.
 
 Trzymaj żądania, które wykonuje każda strona, z dala od bazy danych:
 
@@ -158,14 +158,17 @@ Limit żądań jest włączony tylko w środowisku produkcyjnym, chyba że ustaw
 
 ### Generator schematu \[#the-schema-generator]
 
-[CLI](/docs/concepts/cli) odczytuje wyeksportowaną instancję `auth`, której konfiguracja z instancją na żądanie nie ma. Utwórz dla niego osobny plik, który buduje tę samą konfigurację na kliencie, który nigdy się nie łączy, i wskaż ten plik w `--config`:
+[CLI](/docs/concepts/cli) odczytuje wyeksportowaną instancję `auth`, której konfiguracja z instancją na żądanie nie ma. Utwórz dla niego osobny plik, który buduje tę samą konfigurację, i wskaż ten plik w `--config`. Polecenie `generate` nigdy się nie łączy, więc wystarczy mu dowolny adres. Polecenie `check schema` odczytuje bazę danych, więc potrzebuje prawdziwego:
 
 ```ts title="auth.cli.ts"
 import { createDb } from "@capydb/drizzle";
 import { build } from "./auth";
 
 export const auth = build(
-  createDb({ connectionString: "postgres://localhost:6432/unused" }),
+  createDb({
+    connectionString:
+      process.env.DATABASE_URL ?? "postgres://localhost:6432/unused",
+  }),
 );
 ```
 

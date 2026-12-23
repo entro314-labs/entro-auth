@@ -709,7 +709,7 @@ Ustaw własne strategie generowania ID, zapytań findMany i joinów w bazie dany
 * `generateId`: Określa, jak generowane są ID rekordów. Przyjmuje własną funkcję, `false`, `"serial"` lub `"uuid"` (domyślnie: [losowy ciąg base62](https://github.com/entro314-labs/entro-auth/blob/main/packages/core/src/utils/id.ts)). Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#id-generation).
 * `defaultFindManyLimit`: Domyślna maksymalna liczba rekordów zwracanych przez metodę adaptera `findMany`. (domyślnie: `100`)
 * `joins`: Włącza joiny w bazie danych dla adapterów, które je obsługują. Gdy są wyłączone (domyślnie), powiązane dane są pobierane osobnymi zapytaniami. Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#joins). (domyślnie: `false`)
-* `validateSchema`: Przed pierwszym żądaniem porównuje schemat z tabelami, do których zapisuje Entro Auth, i zgłasza każdą różnicę wraz ze sposobem jej poprawienia. Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#schema-validation). (domyślnie: `true` poza środowiskiem produkcyjnym)
+* `validateSchema`: Przed pierwszym żądaniem porównuje schemat z tabelami, do których zapisuje Entro Auth, i zgłasza każdą różnicę wraz ze sposobem jej poprawienia. Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#schema-validation). (domyślnie: `true`)
 
 ```ts
 import { entroAuth } from "entro-auth";

@@ -147,3 +147,4 @@ thaana
 gurmukhi
 bypassrls
 nobypassrls
+xinfo

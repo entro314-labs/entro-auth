@@ -37,6 +37,7 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
+import { canReadDatabase, findDatabaseProblems } from "./database-check";
 import { fromDriverDate, toDriverDate } from "./date-columns";
 import type { RelationKeysByModel } from "./join-relation-key";
 import {
@@ -1290,21 +1291,45 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> => {
 		lazyOptions = options;
 		const instance = adapter(options);
-		const schemaCheck = createSchemaCheck(() => {
-			const relations: Record<string, { table: unknown }> =
-				db._?.relations ?? {};
-			const schema = {
-				...db._?.fullSchema,
-				...Object.fromEntries(
-					Object.entries(relations).map(([name, relation]) => [
-						name,
-						relation.table,
-					]),
-				),
-				...config.schema,
-			};
-			return findDrizzleSchemaProblems(schema, options, config.usePlural);
-		}, "drizzle");
+		// The schema object first, then the database behind it. `db` may be made
+		// on first use, so nothing here touches it before the check runs.
+		const schemaCheck = createSchemaCheck(
+			async () => {
+				const relations: Record<string, { table: unknown }> =
+					db._?.relations ?? {};
+				const schema = {
+					...db._?.fullSchema,
+					...Object.fromEntries(
+						Object.entries(relations).map(([name, relation]) => [
+							name,
+							relation.table,
+						]),
+					),
+					...config.schema,
+				};
+				const findings = findDrizzleSchemaProblems(
+					schema,
+					options,
+					config.usePlural,
+				);
+				// A stand-in for a database takes no raw query.
+				if (findings.length || !canReadDatabase(db, config.provider)) {
+					return findings;
+				}
+				return {
+					source: "drizzle-database",
+					findings: await findDatabaseProblems(
+						db,
+						config.provider,
+						schema,
+						options,
+						config.usePlural,
+					),
+				};
+			},
+			"drizzle",
+			db,
+		);
 		registerSchemaCheck(instance, schemaCheck, {
 			runtimeEnabled: checksSchema(options),
 		});

@@ -1,7 +1,10 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
 import type { EntroAuthDBSchema } from "@entro-auth/core/db";
 import type { DBAdapterMigrationPlan } from "@entro-auth/core/db/adapter";
-import { requiredColumnOnPopulatedTableMessage } from "@entro-auth/core/db/internal";
+import {
+	invalidateSchemaChecks,
+	requiredColumnOnPopulatedTableMessage,
+} from "@entro-auth/core/db/internal";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { getColumns, getTableName, is, sql, Table } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -10,6 +13,7 @@ import { PgAsyncDatabase } from "drizzle-orm/pg-core/async";
 import { buildDrizzleSchema } from "./build-drizzle-schema";
 import { describeDrizzleSchema } from "./describe-drizzle-schema";
 import type { DB, DrizzleAdapterConfig } from "./drizzle-adapter";
+import { resultRows } from "./result-rows";
 
 /**
  * Statements `migrate` runs: they add a schema, a table, a column, an index or
@@ -79,27 +83,6 @@ function keepsExistingColumn(
 	return kind !== -1 && kind === kindOf(current);
 }
 
-/** The rows of a `db.execute` result: node-postgres has `rows`, postgres-js is the array. */
-function rowsOf(result: unknown): Record<string, unknown>[] {
-	const rows = Array.isArray(result)
-		? result
-		: typeof result === "object" &&
-			  result !== null &&
-			  "rows" in result &&
-			  Array.isArray(result.rows)
-			? result.rows
-			: undefined;
-	if (!rows) {
-		throw new EntroAuthError(
-			"The Drizzle database returned a result with no rows Entro Auth can read.",
-		);
-	}
-	return rows.filter(
-		(row): row is Record<string, unknown> =>
-			typeof row === "object" && row !== null,
-	);
-}
-
 type DrizzleKitPostgres = typeof import("drizzle-kit/api-postgres");
 
 /**
@@ -162,7 +145,7 @@ function withRowsResult<T extends PgAsyncDatabase<PgQueryResultHKT>>(db: T): T {
 			if (property !== "execute")
 				return Reflect.get(target, property, receiver);
 			return async (query: SQL) => ({
-				rows: rowsOf(await target.execute(query)),
+				rows: resultRows(await target.execute(query)),
 			});
 		},
 	});
@@ -240,7 +223,7 @@ export async function planDrizzleMigrations(
 
 	// Columns a table that exists is about to get, to refuse a required one
 	// without a default when the table has rows, as the Kysely migrations do.
-	const existing = rowsOf(
+	const existing = resultRows(
 		await db.execute(
 			sql`select table_name, column_name, data_type from information_schema.columns where table_schema = ${schemaName}`,
 		),
@@ -269,7 +252,7 @@ export async function planDrizzleMigrations(
 				column.generatedIdentity === undefined,
 		);
 		if (missing.length === 0) continue;
-		const rows = rowsOf(
+		const rows = resultRows(
 			await db.execute(sql`select 1 from ${ownTable} limit 1`),
 		);
 		if (rows.length === 0) continue;
@@ -375,6 +358,8 @@ export async function planDrizzleMigrations(
 					await tx.execute(sql.raw(statement));
 				}
 			});
+			// A check that found the database behind the schema looks again.
+			invalidateSchemaChecks(db);
 		},
 	};
 }

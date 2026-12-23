@@ -88,7 +88,7 @@ The `check schema` command verifies that your configured schema can hold what En
 npx @entro-auth/cli@latest check schema --config ./src/auth.ts
 ```
 
-The schema check reads the live database for Kysely and the configured schema object for Drizzle. The Drizzle check does not confirm that migrations have been applied to the database. If validation is unavailable for your adapter, the command fails instead of silently skipping it. It also runs when runtime validation is disabled with `advanced.database.validateSchema: false`.
+The schema check reads the live database for Kysely, and the configured schema object and then the live database for Drizzle, so the command needs a connection to it. For Prisma it reads the generated client, which does not confirm that migrations have been applied. If validation is unavailable for your adapter, the command fails instead of silently skipping it. It also runs when runtime validation is disabled with `advanced.database.validateSchema: false`.
 
 ### Options
 

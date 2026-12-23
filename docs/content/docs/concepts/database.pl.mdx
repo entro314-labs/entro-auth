@@ -129,7 +129,7 @@ Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych
 
 Aby sprawdzić to zawczasu, uruchom [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
-W przypadku Drizzle sprawdzana jest definicja twojego schematu, więc kontrola nie może stwierdzić, czy migracje zostały zastosowane.
+W przypadku Drizzle najpierw sprawdzana jest definicja twojego schematu, a potem sama baza danych, więc kontrola wykrywa też migrację, która nie została zastosowana. Musi istnieć każda kolumna tabel używanych przez Entro Auth, także te dodane przez ciebie. W przypadku Prisma sprawdzany jest tylko wygenerowany klient, więc tam kontrola nie może stwierdzić, czy migracje zostały zastosowane.
 
 Aby wyłączyć walidację w czasie działania, ustaw `advanced.database.validateSchema` na `false`.
 

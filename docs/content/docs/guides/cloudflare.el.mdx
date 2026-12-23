@@ -134,7 +134,7 @@ const response = await withAuth((auth) => auth.handler(request));
 
 Τα βασικά endpoints εκτελούν τα ερωτήματά τους το ένα μετά το άλλο: ένα `/get-session` με έγκυρο cookie εκτελεί 2, το `/sign-in/email` 3, το `/sign-up/email` 4 και το `/sign-out` 5. Σε PostgreSQL ή MySQL, χρησιμοποιήστε το Hyperdrive: γλιτώνει περίπου 230 ms σε κάθε αίτημα που κάνει ερώτημα και προσθέτει περίπου 15 ms ανά ερώτημα, κάτι που κανένα endpoint ελέγχου ταυτότητας δεν φτάνει να αντισταθμίσει. Απενεργοποιήστε το caching ερωτημάτων του για τη βάση δεδομένων του auth, αλλιώς μια ανάγνωση συνεδρίας μπορεί να απαντήσει με μια γραμμή που η αποσύνδεση έχει ήδη διαγράψει.
 
-Μόνο ο adapter του Drizzle δεν ανοίγει τίποτα για ένα αίτημα που δεν χρειάζεται ερώτημα. Ο adapter του Kysely ελέγχει το σχήμα στο πρώτο αίτημα κάθε instance (δύο ερωτήματα στον κατάλογο σε PostgreSQL), και με το `perRequest` κάθε αίτημα είναι νέο instance, μαζί και το `/ok`. Απενεργοποιήστε τον έλεγχο με `advanced.database.validateSchema: false` και τρέξτε το [`check schema`](/docs/concepts/cli#schema) στο deploy.
+Οι adapters του Drizzle και του Kysely ελέγχουν το σχήμα στη βάση δεδομένων στο πρώτο αίτημα κάθε instance (ένα ερώτημα στον κατάλογο με Drizzle σε PostgreSQL, δύο με Kysely). Με το `perRequest` κάθε αίτημα είναι νέο instance, οπότε κάθε αίτημα ανοίγει σύνδεση για τον έλεγχο, μαζί και το `/ok`. Απενεργοποιήστε τον έλεγχο με `advanced.database.validateSchema: false` και τρέξτε το [`check schema`](/docs/concepts/cli#schema) στο deploy.
 
 Κρατήστε τα αιτήματα που κάνει κάθε σελίδα μακριά από τη βάση δεδομένων:
 
@@ -158,14 +158,17 @@ entroAuth({
 
 ### Το εργαλείο δημιουργίας σχήματος \[#the-schema-generator]
 
-Το [CLI](/docs/concepts/cli) διαβάζει ένα εξαγόμενο instance `auth`, το οποίο δεν υπάρχει σε μια διάταξη με instance ανά αίτημα. Δώστε του ένα δικό του αρχείο, που δημιουργεί την ίδια διαμόρφωση πάνω σε έναν client που δεν συνδέεται ποτέ, και στρέψτε το `--config` σε αυτό:
+Το [CLI](/docs/concepts/cli) διαβάζει ένα εξαγόμενο instance `auth`, το οποίο δεν υπάρχει σε μια διάταξη με instance ανά αίτημα. Δώστε του ένα δικό του αρχείο, που δημιουργεί την ίδια διαμόρφωση, και στρέψτε το `--config` σε αυτό. Το `generate` δεν συνδέεται ποτέ, οπότε του αρκεί οποιαδήποτε διεύθυνση. Το `check schema` διαβάζει τη βάση δεδομένων, οπότε χρειάζεται την πραγματική:
 
 ```ts title="auth.cli.ts"
 import { createDb } from "@capydb/drizzle";
 import { build } from "./auth";
 
 export const auth = build(
-  createDb({ connectionString: "postgres://localhost:6432/unused" }),
+  createDb({
+    connectionString:
+      process.env.DATABASE_URL ?? "postgres://localhost:6432/unused",
+  }),
 );
 ```
 
