@@ -53,6 +53,25 @@ export const auth = entroAuth({
 })
 ```
 
+### Bezwzględny czas życia sesji \[#absolute-session-lifetime]
+
+Aktywna sesja jest stale przedłużana. Aby użytkownicy logowali się ponownie po ustalonym czasie, niezależnie od aktywności, ustaw bezwzględny czas życia. Wartość jest w sekundach i liczy się od `createdAt` sesji. `expiresIn` i `updateAge` nadal decydują o tym, kiedy wygasa bezczynna sesja, ale odświeżenie nigdy nie przedłuża sesji ani jej cookie poza bezwzględny czas życia.
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        expiresIn: 60 * 60, // 1 hour of inactivity
+        updateAge: 60 * 5, // 5 minutes
+        absoluteExpiresIn: 60 * 60 * 24 // sign in again after 24 hours
+    }
+})
+```
+
+Limit obowiązuje dla sesji utworzonych lub odświeżonych, gdy jest ustawiony. Sesja, która już istnieje, gdy go włączasz albo obniżasz, nie jest już odświeżana i kończy się w zapisanym terminie wygaśnięcia, najpóźniej `expiresIn` później. Aby zakończyć takie sesje od razu, [unieważnij je](#revoke-all-sessions).
+
 ### Odroczone odświeżanie sesji \[#defer-session-refresh]
 
 Domyślnie `GET /get-session` zapisuje dane w bazie, aby odświeżyć sesję. Może to sprawiać problemy w konfiguracjach z replikami do odczytu, w których żądania GET trafiają do replik tylko do odczytu.

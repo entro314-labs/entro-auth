@@ -34,7 +34,7 @@ import { getIP } from "@entro-auth/core/utils/ip";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import type { Account, Session, User, Verification } from "../types";
 import { getActor } from "../utils/actor-session";
-import { getDate } from "../utils/date";
+import { capSessionExpiresAt, getDate } from "../utils/date";
 import {
 	assertValidUserInfo,
 	assertValidUserInfoSource,
@@ -775,6 +775,11 @@ export const createInternalAdapter = (
 				...defaultAdditionalFields,
 				...(overrideAll ? rest : {}),
 			} satisfies Partial<Session>;
+			data.expiresAt = capSessionExpiresAt(
+				options,
+				data.createdAt,
+				data.expiresAt,
+			);
 			const mirrorSessionToSecondaryStorage = async (sessionData: Session) => {
 				if (!secondaryStorage) return sessionData;
 				const currentList = await secondaryStorage.get(

@@ -458,6 +458,7 @@ export const auth = entroAuth({
 		},
 		expiresIn: 604800, // 7 days
 		updateAge: 86400, // 1 day
+		absoluteExpiresIn: 2592000, // 30 days (default: off)
 		disableSessionRefresh: true, // Disable session refresh so that the session is not updated regardless of the `updateAge` option. (default: `false`)
 		additionalFields: { // Additional fields for the session table
 			customField: {
@@ -479,6 +480,7 @@ export const auth = entroAuth({
 * `fields`: Mapuje pola na inne nazwy kolumn
 * `expiresIn`: Czas wygaśnięcia tokenu sesji w sekundach (domyślnie: `604800` - 7 dni)
 * `updateAge`: Jak często sesja ma być odświeżana, w sekundach (domyślnie: `86400` - 1 dzień)
+* `absoluteExpiresIn`: Najdłuższy czas życia sesji w sekundach, liczony od jej `createdAt`. Odświeżenie nigdy nie przedłuża sesji poza ten czas (domyślnie: wyłączone)
 * `additionalFields`: Dodatkowe pola tabeli sesji
 * `storeSessionInDatabase`: Zapisuje sesję w bazie danych, gdy skonfigurowana jest pamięć pomocnicza (domyślnie: `false`)
 * `preserveSessionInDatabase`: Zachowuje rekordy sesji w bazie danych po ich usunięciu z pamięci pomocniczej (domyślnie: `false`)

@@ -1170,6 +1170,15 @@ export type EntroAuthOptions = {
 				 */
 				updateAge?: number;
 				/**
+				 * The longest a session may live, in seconds, counted from its
+				 * `createdAt`. A refresh never extends a session past it, so the
+				 * person signs in again once it ends, however active they were.
+				 * `expiresIn` and `updateAge` still decide when an idle session ends.
+				 *
+				 * Unset or `0` turns it off.
+				 */
+				absoluteExpiresIn?: number;
+				/**
 				 * Disable session refresh so that the session is not updated
 				 * regardless of the `updateAge` option.
 				 *

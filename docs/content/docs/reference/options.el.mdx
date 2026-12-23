@@ -458,6 +458,7 @@ export const auth = entroAuth({
 		},
 		expiresIn: 604800, // 7 days
 		updateAge: 86400, // 1 day
+		absoluteExpiresIn: 2592000, // 30 days (default: off)
 		disableSessionRefresh: true, // Disable session refresh so that the session is not updated regardless of the `updateAge` option. (default: `false`)
 		additionalFields: { // Additional fields for the session table
 			customField: {
@@ -479,6 +480,7 @@ export const auth = entroAuth({
 * `fields`: Αντιστοίχιση των πεδίων σε διαφορετικά ονόματα στηλών
 * `expiresIn`: Χρόνος λήξης του token συνεδρίας σε δευτερόλεπτα (προεπιλογή: `604800` - 7 ημέρες)
 * `updateAge`: Κάθε πόσα δευτερόλεπτα ανανεώνεται η συνεδρία (προεπιλογή: `86400` - 1 ημέρα)
+* `absoluteExpiresIn`: Η μέγιστη διάρκεια ζωής μιας συνεδρίας σε δευτερόλεπτα, από το `createdAt` της. Μια ανανέωση δεν την παρατείνει ποτέ πέρα από αυτήν (προεπιλογή: ανενεργό)
 * `additionalFields`: Πρόσθετα πεδία για τον πίνακα συνεδριών
 * `storeSessionInDatabase`: Αποθήκευση της συνεδρίας στη βάση δεδομένων όταν υπάρχει δευτερεύουσα αποθήκευση (προεπιλογή: `false`)
 * `preserveSessionInDatabase`: Διατήρηση των εγγραφών συνεδριών στη βάση δεδομένων όταν διαγράφονται από τη δευτερεύουσα αποθήκευση (προεπιλογή: `false`)

@@ -26,7 +26,7 @@ import {
 import { parseUserOutput } from "../db/schema";
 import type { Session, User } from "../types";
 import { isActorSession } from "../utils/actor-session";
-import { getDate } from "../utils/date";
+import { getDate, getSessionExpiryLimit } from "../utils/date";
 import { isPromise } from "../utils/is-promise";
 import { sec } from "../utils/time";
 import {
@@ -532,6 +532,23 @@ export async function decodeCookieCache(
 		: null;
 }
 
+/**
+ * The `Max-Age` of a remembered session cookie: the session's idle lifetime,
+ * or what is left of `session.absoluteExpiresIn` when that is less, so the
+ * cookie never outlives the session.
+ */
+export function getSessionCookieMaxAge(
+	ctx: GenericEndpointContext,
+	createdAt: Date | string,
+) {
+	const limit = getSessionExpiryLimit(ctx.context.options, createdAt);
+	const secondsLeft = Math.floor((limit - Date.now()) / 1000);
+	return Math.max(
+		0,
+		Math.min(ctx.context.sessionConfig.expiresIn, secondsLeft),
+	);
+}
+
 export async function setSessionCookie(
 	ctx: GenericEndpointContext,
 	session: {
@@ -562,7 +579,7 @@ export async function setSessionCookie(
 	const options = ctx.context.authCookies.sessionToken.attributes;
 	const maxAge = dontRememberMe
 		? undefined
-		: ctx.context.sessionConfig.expiresIn;
+		: getSessionCookieMaxAge(ctx, session.session.createdAt);
 	await ctx.setSignedCookie(
 		ctx.context.authCookies.sessionToken.name,
 		session.session.token,

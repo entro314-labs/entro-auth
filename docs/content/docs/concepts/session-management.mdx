@@ -53,6 +53,25 @@ export const auth = entroAuth({
 })
 ```
 
+### Absolute Session Lifetime
+
+An active session keeps being extended. To have people sign in again after a fixed time, however active they were, set an absolute lifetime. The value is in seconds and is counted from the session's `createdAt`. `expiresIn` and `updateAge` still decide when an idle session ends, but a refresh never extends a session, or its cookie, past the absolute lifetime.
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        expiresIn: 60 * 60, // 1 hour of inactivity
+        updateAge: 60 * 5, // 5 minutes
+        absoluteExpiresIn: 60 * 60 * 24 // sign in again after 24 hours
+    }
+})
+```
+
+The limit holds for sessions made or refreshed while it is set. A session that already exists when you turn it on, or lower it, is no longer refreshed and ends at its stored expiry, at most `expiresIn` later. To end such sessions at once, [revoke them](#revoke-all-sessions).
+
 ### Defer Session Refresh
 
 By default, `GET /get-session` performs database writes to refresh the session. This can cause issues with read-replica database setups where GET requests are routed to read-only replicas.
