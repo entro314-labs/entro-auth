@@ -2221,6 +2221,20 @@ export const getNormalTestSuiteTests = (
 		/**
 		 * @see https://github.com/better-auth/better-auth/issues/8313
 		 */
+		"delete - should not delete any rows when where is empty": async () => {
+			const users = (await insertRandom("user", 2)).map((x) => x[0]);
+			await adapter.delete({
+				model: "user",
+				where: [],
+			});
+			for (const user of users) {
+				const result = await adapter.findOne<User>({
+					model: "user",
+					where: [{ field: "id", value: user.id }],
+				});
+				expect(result).not.toBeNull();
+			}
+		},
 		"delete - should delete by non-unique field": async () => {
 			const [verification] = await insertRandom("verification");
 			await adapter.delete<Verification>({

@@ -457,6 +457,12 @@ export type DBAdapter<Options extends EntroAuthOptions = EntroAuthOptions> = {
 		where: Where[];
 		update: Record<string, any>;
 	}) => Promise<number>;
+	/**
+	 * Deletes the matching row.
+	 *
+	 * An empty `where` deletes nothing; use `deleteMany` to delete in bulk on
+	 * purpose.
+	 */
 	delete: <_T>(data: { model: string; where: Where[] }) => Promise<void>;
 	deleteMany: (data: { model: string; where: Where[] }) => Promise<number>;
 	/**
