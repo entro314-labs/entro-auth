@@ -9,6 +9,7 @@ import {
 } from "@capydb/drizzle";
 import type { EntroAuthOptions } from "@entro-auth/core";
 import { runWithAdapter, runWithTransaction } from "@entro-auth/core/context";
+import { schemaCheckFor } from "@entro-auth/core/db/internal";
 import { generateDrizzleSchema } from "@entro-auth/drizzle-adapter/generate-schema";
 import { entroAuth } from "entro-auth";
 import { getMigrations } from "entro-auth/db/migration";
@@ -285,6 +286,28 @@ describe("capydbAdapter on a database with forced row-level security", () => {
 		expect(found?.createdAt.getTime()).toBe(user.createdAt.getTime());
 	});
 
+	it("checks the live tables without the context they are read under", async () => {
+		const check = schemaCheckFor(
+			capydbAdapter(db, { schema, rls: { claims: systemClaims } })(options),
+		);
+		await expect(check?.()).resolves.toBeUndefined();
+		expect(check?.source).toBe("drizzle-database");
+
+		await admin.query('alter table verification rename to "verification_old"');
+		try {
+			await expect(
+				schemaCheckFor(capydbAdapter(db, { schema })(options))?.(),
+			).rejects.toMatchObject({
+				source: "drizzle-database",
+				findings: [{ kind: "missing-table", table: "verification" }],
+			});
+		} finally {
+			await admin.query(
+				'alter table "verification_old" rename to verification',
+			);
+		}
+	});
+
 	it("signs a user up and in through entroAuth", async () => {
 		const auth = entroAuth({
 			...options,
@@ -311,12 +334,12 @@ describe("capydbAdapter on a database with forced row-level security", () => {
 
 	describe("when a scale-to-zero pause cut the connection", () => {
 		/** Fails the first transaction the way a paused cell does. */
-		const pausedOnce = () => {
+		const pausedOnce = (method: "transaction" | "execute" = "transaction") => {
 			let failed = false;
 			return new Proxy(db, {
 				get(target, property) {
 					const value: unknown = Reflect.get(target, property, target);
-					if (property !== "transaction" || failed) {
+					if (property !== method || failed) {
 						return typeof value === "function" ? value.bind(target) : value;
 					}
 					return () => {
@@ -343,6 +366,11 @@ describe("capydbAdapter on a database with forced row-level security", () => {
 			await expect(adapter.count({ model: "user" })).resolves.toEqual(
 				expect.any(Number),
 			);
+		});
+
+		it("retries the schema check", async () => {
+			const adapter = capydbAdapter(pausedOnce("execute"), { schema })(options);
+			await expect(schemaCheckFor(adapter)?.()).resolves.toBeUndefined();
 		});
 
 		it("does not retry a write", async () => {

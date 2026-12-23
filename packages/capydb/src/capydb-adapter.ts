@@ -8,7 +8,7 @@ import type { EntroAuthOptions } from "@entro-auth/core";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import type { DrizzleAdapterConfig } from "@entro-auth/drizzle-adapter";
 import { drizzleAdapter, runInTransactions } from "@entro-auth/drizzle-adapter";
-import type { AnyRelations } from "drizzle-orm";
+import type { AnyRelations, SQL } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 /** A CapyDB Drizzle client, as `createDb()` from `@capydb/drizzle` returns it. */
@@ -57,7 +57,7 @@ function resolve<T extends object>(value: Resolvable<T>): T {
  *
  * - with `rls`, every operation runs in a transaction that carries the given
  *   row-level-security context, and a core transaction is a single such block
- * - reads are retried when a scale-to-zero pause cut the connection. Writes
+ * - reads, the schema check included, are retried when a scale-to-zero pause cut the connection. Writes
  *   are not, because a write can be applied before the connection drops.
  *
  * Call auth APIs outside your own `withAuthContext` / `withSupabaseJwtClaims`
@@ -91,11 +91,16 @@ export const capydbAdapter = (
 			? withSupabaseJwtClaims(db, resolve(rls.claims), callback)
 			: withAuthContext(db, resolve(rls.context), callback);
 	};
+	// Outside a transaction the Drizzle adapter sends one raw query, the schema
+	// check's, which only reads.
+	const readCatalog = (query: SQL) =>
+		retryOnPause(async () => await db.execute(query));
 	// The Drizzle adapter opens its transactions through `db.transaction`, so
 	// replacing that one member puts every transaction it opens in the context.
 	const scopedDb = new Proxy(db, {
 		get(target, property) {
 			if (property === "transaction") return transact;
+			if (property === "execute") return readCatalog;
 			const value: unknown = Reflect.get(target, property, target);
 			return typeof value === "function" ? value.bind(target) : value;
 		},
