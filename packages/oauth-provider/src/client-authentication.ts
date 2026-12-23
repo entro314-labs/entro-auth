@@ -437,6 +437,20 @@ async function readClientCredentials(
 				result.confirmation,
 				`clientAuthentication.${extensionStrategy.method}`,
 			);
+			// A strategy is the application's code: what it returns is held to
+			// the same rule as an assertion the provider verified itself.
+			if (typeof result.clientId !== "string" || result.clientId.length === 0) {
+				throw new APIError("BAD_REQUEST", {
+					error_description: "client assertion must identify a valid client_id",
+					error: "invalid_client",
+				});
+			}
+			if (body.client_id !== undefined && body.client_id !== result.clientId) {
+				throw new APIError("BAD_REQUEST", {
+					error_description: "client_id in body does not match assertion",
+					error: "invalid_client",
+				});
+			}
 			return {
 				kind: "pre_verified",
 				method: extensionStrategy.method,

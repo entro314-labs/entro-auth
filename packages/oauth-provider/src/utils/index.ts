@@ -409,6 +409,8 @@ export function assertNotTrustedClient(
 
 // RFC 6749 A.1
 const CLIENT_ID = /^[\x20-\x7E]+$/;
+/** The longest client id a client assertion may name before any lookup. */
+export const MAX_CLIENT_ID_LENGTH = 255;
 
 /**
  * Get a client by ID, checking trusted clients first, then database
@@ -418,7 +420,9 @@ export async function getClient(
 	options: OAuthOptions<Scope[]>,
 	clientId: string,
 ) {
-	if (!CLIENT_ID.test(clientId)) return null;
+	// The type says string, but the value can come from an unverified token or
+	// an extension's strategy.
+	if (typeof clientId !== "string" || !CLIENT_ID.test(clientId)) return null;
 	const trustedClientCache = getTrustedClientCache(options);
 	const trustedClient = trustedClientCache.get(clientId);
 	if (trustedClient && !trustedClient.clientDiscoveryId) {
