@@ -152,8 +152,14 @@ export const originCheckMiddleware = createAuthMiddleware(async (ctx) => {
 	newUserCallbackURL && validateURL(newUserCallbackURL, "newUserCallbackURL");
 });
 
+/**
+ * Refuses a request whose URL is not of a trusted origin. `getValue` reads the
+ * URL, or a list of them, from the request. The body and query it reads are not
+ * typed, so it may return any value: an empty one is let through, and one that
+ * is not a string is refused.
+ */
 export const originCheck = (
-	getValue: (ctx: GenericEndpointContext) => string | string[],
+	getValue: (ctx: GenericEndpointContext) => unknown,
 ) =>
 	createAuthMiddleware(async (ctx) => {
 		if (!ctx.request) {
@@ -163,13 +169,15 @@ export const originCheck = (
 			return;
 		}
 		const callbackURL = getValue(ctx);
-		const validateURL = (url: string | undefined, label: string) => {
+		const validateURL = (url: unknown, label: string) => {
 			if (!url) {
 				return;
 			}
-			const isTrustedOrigin = ctx.context.isTrustedOrigin(url, {
-				allowRelativePaths: label !== "origin",
-			});
+			const isTrustedOrigin =
+				typeof url === "string" &&
+				ctx.context.isTrustedOrigin(url, {
+					allowRelativePaths: label !== "origin",
+				});
 
 			if (!isTrustedOrigin) {
 				ctx.context.logger.error(`Invalid ${label}: ${url}`);
@@ -209,7 +217,9 @@ export const originCheck = (
 				});
 			}
 		};
-		const callbacks = Array.isArray(callbackURL) ? callbackURL : [callbackURL];
+		const callbacks: unknown[] = Array.isArray(callbackURL)
+			? callbackURL
+			: [callbackURL];
 		for (const url of callbacks) {
 			validateURL(url, "callbackURL");
 		}

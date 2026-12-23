@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { createAuthClient } from "../../client";
@@ -573,7 +574,7 @@ describe("origin check middleware", async () => {
 								query: z.object({
 									callbackURL: z.string(),
 								}),
-								use: [originCheck((c) => c.query.callbackURL)],
+								use: [originCheck((c) => c.query?.callbackURL)],
 							},
 							async (c) => {
 								return c.query.callbackURL;
@@ -624,7 +625,7 @@ describe("origin check middleware", async () => {
 								query: z.object({
 									callbackURL: z.string(),
 								}),
-								use: [originCheck((c) => c.query.callbackURL)],
+								use: [originCheck((c) => c.query?.callbackURL)],
 							},
 							async (c) => c.query.callbackURL,
 						),
@@ -635,7 +636,7 @@ describe("origin check middleware", async () => {
 								query: z.object({
 									callbackURL: z.string(),
 								}),
-								use: [originCheck((c) => c.query.callbackURL)],
+								use: [originCheck((c) => c.query?.callbackURL)],
 							},
 							async (c) => c.query.callbackURL,
 						),
@@ -679,7 +680,7 @@ describe("origin check middleware", async () => {
 								query: z.object({
 									callbackURL: z.string(),
 								}),
-								use: [originCheck((c) => c.query.callbackURL)],
+								use: [originCheck((c) => c.query?.callbackURL)],
 							},
 							async (c) => c.query.callbackURL,
 						),
@@ -694,6 +695,41 @@ describe("origin check middleware", async () => {
 			"/public/database?callbackURL=https://malicious.com",
 		);
 		expect(blocked.error?.status).toBe(403);
+	});
+
+	it("should refuse a value that is not a string, not fail on it", async () => {
+		const { client } = await getTestInstance({
+			advanced: { disableOriginCheck: false },
+			plugins: [
+				{
+					id: "test",
+					endpoints: {
+						test: createAuthEndpoint(
+							"/test",
+							{
+								method: "POST",
+								body: z.object({ next: z.unknown().optional() }),
+								use: [
+									originCheck((c) =>
+										isRecord(c.body) ? c.body.next : undefined,
+									),
+								],
+							},
+							async () => ({ ok: true }),
+						),
+					},
+				},
+			],
+		});
+		const post = (next?: unknown) =>
+			client.$fetch("/test", { method: "POST", body: { next } });
+		expect((await post({ url: "/" })).error).toMatchObject({
+			status: 403,
+			code: "INVALID_CALLBACK_URL",
+		});
+		expect((await post(["/", 1])).error?.status).toBe(403);
+		expect((await post("/")).data).toEqual({ ok: true });
+		expect((await post()).data).toEqual({ ok: true });
 	});
 
 	it("should reject a non-string redirect parameter with 400, not 500", async () => {
