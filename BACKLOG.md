@@ -93,7 +93,7 @@ Open:
 Open:
 
 - Fixed 2026-12-24: the management endpoints raise declared codes (`SCIM_ERROR_CODES`, twelve of them, on the plugin as `$ERROR_CODES`). They are server-only calls, so the codes are not in the language packs. The protocol endpoints answer with RFC 7644 error bodies (`scimType`, `detail`), which stay as they are.
-- The docs pages exist in English only.
+- The docs pages exist in English only. Sized 2026-12-24 with the other two new plugins: 3 pages and 8,300 words here, 8 pages and 17,200 words for outbound provisioning, 10 pages and 23,400 words for the SAML identity provider; Greek and Polish for all three is about 98,000 words of translation.
 - Outbound provisioning (this server creating accounts at other applications) is a separate piece: see `.nope/specs/identity-provider-expansion.md`.
 
 ## Upstream survey (2026-12-23, after 2.3.0)
