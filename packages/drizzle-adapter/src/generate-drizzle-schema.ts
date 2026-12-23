@@ -93,6 +93,7 @@ function renderColumn(
 ): string {
 	let code = renderColumnType(column);
 	if (column.array) code += ".array()";
+	if (column.jsonItems) code += `.$type<${column.jsonItems}[]>()`;
 	if (column.generated === "identity")
 		code += ".generatedByDefaultAsIdentity()";
 	if (column.generated === "autoincrement" && provider === "mysql") {

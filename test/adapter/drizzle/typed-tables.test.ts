@@ -148,6 +148,19 @@ describe("the types of the built tables", () => {
 		>().toEqualTypeOf<"two_factor">();
 	});
 
+	it("say what a JSON column's array holds", () => {
+		const { tables } = buildDrizzleSchema(typedOptions, {
+			provider: "pg",
+			arrays: "json",
+		});
+		expect(getColumns(tables.members).tags.getSQLType()).toBe("jsonb");
+		type Member = (typeof tables.members)["$inferSelect"];
+		expectTypeOf<Member["tags"]>().toEqualTypeOf<string[] | null>();
+		expectTypeOf<Member["scores"]>().toEqualTypeOf<number[] | null>();
+		// Any JSON value: the options do not say more.
+		expectTypeOf<Member["settings"]>().toEqualTypeOf<unknown>();
+	});
+
 	it("make a table optional that secondary storage may replace", () => {
 		const { tables } = buildDrizzleSchema(
 			{

@@ -384,11 +384,11 @@ type NumberBuilder<C extends Context, Field> = Field extends { bigint: true }
 	? BuilderOf<C, "bigint">
 	: BuilderOf<C, "number">;
 
-type ArrayBuilder<C extends Context, Item> = C["provider"] extends "pg"
+type ArrayBuilder<C extends Context, Item, Value> = C["provider"] extends "pg"
 	? C["jsonArrays"] extends true
-		? BuilderOf<C, "json">
+		? With<BuilderOf<C, "json">, { $type: Value[] }>
 		: With<Item, { dimensions: 1 }>
-	: BuilderOf<C, "json">;
+	: With<BuilderOf<C, "json">, { $type: Value[] }>;
 
 type ValueBuilder<C extends Context, Field> = Field extends {
 	type: infer Type;
@@ -406,9 +406,9 @@ type ValueBuilder<C extends Context, Field> = Field extends {
 						: Type extends "json"
 							? BuilderOf<C, "json">
 							: Type extends "string[]"
-								? ArrayBuilder<C, BuilderOf<C, "string">>
+								? ArrayBuilder<C, BuilderOf<C, "string">, string>
 								: Type extends "number[]"
-									? ArrayBuilder<C, NumberBuilder<C, Field>>
+									? ArrayBuilder<C, NumberBuilder<C, Field>, number>
 									: UnknownBuilder
 	: UnknownBuilder;
 
