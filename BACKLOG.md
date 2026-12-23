@@ -46,7 +46,7 @@ Open:
 
 - The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
 - The tests are not typechecked (`tsconfig.json` includes `src` only); some use `any`.
-- The plugin defines no error codes (`defineErrorCodes`): its endpoints raise `APIError`s with messages only. They need declared codes, `SCIM_PROVISIONING_ERROR_CODES`, and the i18n packs.
+- The plugin defines no error codes (`defineErrorCodes`): its endpoints raise `APIError`s with messages only. They need declared codes, `SCIM_PROVISIONING_ERROR_CODES`, and the i18n packs. Sized 2026-12-24: 24 sites in `index.ts` (server-only calls) and 41 through `refuse()` in `registry-endpoints.ts`, which a browser can reach, so those codes belong in the 23 language packs too.
 - The docs pages (`docs/content/docs/plugins/scim-provisioning/`) are in English only. Their code examples were compiled against the built packages; statements about how each application behaves come from the source's guides and were not re-run here.
 - Fixed 2026-12-23: `scimProvisioningDecommission` is typed with its preview and `forget` answers (`SCIMProvisioningDecommissionResult`).
 - Google group addresses start with `ea-` (the source used `ba-`).
@@ -72,7 +72,7 @@ Open:
 
 - The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
 - The tests are not typechecked (`tsconfig.json` includes `src` only).
-- Repository rules the source does not meet yet: 10 classes (error classes used through `instanceof`, `SpDirectory`, `SpMetadataCache`), about 90 `any`, `node:zlib` `deflateRawSync` in `saml/logout.ts` (replace with `CompressionStream`). `node:crypto` stays, as in the SSO plugin: Workers need `nodejs_compat`.
+- Repository rules the source does not meet yet: 10 classes (error classes used through `instanceof`, `SpDirectory`, `SpMetadataCache`), about 90 `any`, `node:zlib` `deflateRawSync` in `saml/logout.ts` (looked at 2026-12-24 and left: `CompressionStream` is asynchronous, so `redirectBindingUrl` and its callers, a dozen test call sites among them, would turn asynchronous, and the package still needs Node's `crypto`, so no runtime is gained). `node:crypto` stays, as in the SSO plugin: Workers need `nodejs_compat`.
 - `SAML_IDP_ERROR_CODES` are exported from both entry points but are not in the i18n packs.
 - The docs pages (`docs/content/docs/plugins/saml-idp/`) are in English only and were checked by the docs validators and the formatter, not by a site build. The provider guides' console paths, field labels and "verified" lines come from the source's guides and were not re-run here. Three JSDoc comments in `src/types.ts` are behind the code (`tenants`, `registry.canManage`, `events`); the pages follow the code.
 - `backfillMongoServiceProviderKeys` is exported though this tree ships no MongoDB adapter.
