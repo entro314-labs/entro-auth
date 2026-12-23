@@ -972,9 +972,11 @@ describe("SCIM managed connections", () => {
 		await expect(wrongDomain).rejects.toMatchObject({
 			statusCode: 404,
 			message: "Managed SCIM connection not found",
+			body: { code: "SCIM_MANAGED_CONNECTION_NOT_FOUND" },
 		});
 		await expect(unknownConnection).rejects.toMatchObject({
 			statusCode: 404,
+			body: { code: "SCIM_MANAGED_CONNECTION_NOT_FOUND" },
 			message: "Managed SCIM connection not found",
 		});
 	});

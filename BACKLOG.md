@@ -92,7 +92,7 @@ Open:
 
 Open:
 
-- No `SCIM_ERROR_CODES`. The protocol endpoints answer with RFC 7644 error bodies (`scimType`, `detail`), which stay as they are; the management endpoints (`managed-connections.ts`) raise `APIError`s with a message and, in one place, an inline code. They need declared codes and the i18n packs.
+- Fixed 2026-12-24: the management endpoints raise declared codes (`SCIM_ERROR_CODES`, twelve of them, on the plugin as `$ERROR_CODES`). They are server-only calls, so the codes are not in the language packs. The protocol endpoints answer with RFC 7644 error bodies (`scimType`, `detail`), which stay as they are.
 - The docs pages exist in English only.
 - Outbound provisioning (this server creating accounts at other applications) is a separate piece: see `.nope/specs/identity-provider-expansion.md`.
 

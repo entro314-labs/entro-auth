@@ -12,6 +12,7 @@ import type {
 	SCIMScope,
 } from "./configuration";
 import { decommissionSCIMConnection } from "./connection-decommission";
+import { SCIM_ERROR_CODES } from "./error-codes";
 import type { SCIMIdentityCoordinator } from "./identity";
 import { SCIM_UNBOUNDED_ROW_LIMIT } from "./persistence";
 import type { SCIMProjectionCoordinator } from "./projection";
@@ -21,7 +22,7 @@ export const SCIM_MANAGED_CONNECTION_ID_PREFIX = "ba_scim_connection_";
 const SCIM_MANAGED_CREDENTIAL_ID_PREFIX = "ba_scim_credential_";
 /** Error code returned when a managed connection creation request ID is reused. */
 export const SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT =
-	"SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT";
+	SCIM_ERROR_CODES.SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT.code;
 
 const SCIM_MANAGED_HASH_VERSION = "v1";
 const SCIM_MANAGED_DEFAULT_EVENT_LIMIT = 100;
@@ -228,21 +229,32 @@ type ManagedTransactionDatabase = Pick<
 	"create" | "findMany" | "findOne" | "incrementOne" | "update" | "updateMany"
 >;
 
-function createManagedNotFoundError(): APIError {
-	return new APIError("NOT_FOUND", {
-		message: "Managed SCIM connection not found",
-	});
+type SCIMErrorCode = (typeof SCIM_ERROR_CODES)[keyof typeof SCIM_ERROR_CODES];
+
+/**
+ * An error of a management call, with its declared code. `message` says more
+ * than the code's own where one code covers several moments.
+ */
+function managedError(
+	status: "BAD_REQUEST" | "NOT_FOUND" | "CONFLICT" | "INTERNAL_SERVER_ERROR",
+	error: SCIMErrorCode,
+	message: string = error.message,
+): APIError {
+	return new APIError(status, { code: error.code, message });
 }
 
-function createManagedConflictError(message: string): APIError {
-	return new APIError("CONFLICT", { message });
+function createManagedNotFoundError(): APIError {
+	return managedError(
+		"NOT_FOUND",
+		SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_NOT_FOUND,
+	);
 }
 
 function createManagedCreationRequestConflictError(): APIError {
-	return new APIError("CONFLICT", {
-		code: SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT,
-		message: "Managed SCIM connection creation request ID already exists",
-	});
+	return managedError(
+		"CONFLICT",
+		SCIM_ERROR_CODES.SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT,
+	);
 }
 
 function createActiveSlotKey(
@@ -258,9 +270,10 @@ function createInactiveSlotKey(credentialId: string): string {
 
 function assertFutureExpiry(expiresAt: Date): void {
 	if (expiresAt.getTime() <= Date.now()) {
-		throw new APIError("BAD_REQUEST", {
-			message: "Managed SCIM credential expiry must be in the future",
-		});
+		throw managedError(
+			"BAD_REQUEST",
+			SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_EXPIRY_IN_PAST,
+		);
 	}
 }
 
@@ -300,15 +313,17 @@ function parseManagedScopes(serializedScopes: string): readonly SCIMScope[] {
 	try {
 		parsed = JSON.parse(serializedScopes);
 	} catch {
-		throw new APIError("INTERNAL_SERVER_ERROR", {
-			message: "Managed SCIM credential scope policy is invalid",
-		});
+		throw managedError(
+			"INTERNAL_SERVER_ERROR",
+			SCIM_ERROR_CODES.SCIM_MANAGED_SCOPE_POLICY_INVALID,
+		);
 	}
 	const result = z.array(scimScopeSchema).min(1).safeParse(parsed);
 	if (!result.success || new Set(result.data).size !== result.data.length) {
-		throw new APIError("INTERNAL_SERVER_ERROR", {
-			message: "Managed SCIM credential scope policy is invalid",
-		});
+		throw managedError(
+			"INTERNAL_SERVER_ERROR",
+			SCIM_ERROR_CODES.SCIM_MANAGED_SCOPE_POLICY_INVALID,
+		);
 	}
 	return result.data;
 }
@@ -529,7 +544,10 @@ async function rotateManagedCredentialInCurrentTransaction(
 	);
 	if (!connection) throw createManagedNotFoundError();
 	if (connection.status !== "active") {
-		throw createManagedConflictError("Managed SCIM connection is not active");
+		throw managedError(
+			"CONFLICT",
+			SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_NOT_ACTIVE,
+		);
 	}
 	const fenced = await database.incrementOne<ManagedConnectionRow>({
 		model: "scimManagedConnection",
@@ -570,8 +588,9 @@ async function rotateManagedCredentialInCurrentTransaction(
 		}
 	}
 	if (liveSlotKeys.size >= options.maxActiveCredentials) {
-		throw createManagedConflictError(
-			"Managed SCIM connection has the maximum number of active credentials",
+		throw managedError(
+			"CONFLICT",
+			SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_LIMIT_REACHED,
 		);
 	}
 	let slotIndex: number | undefined;
@@ -586,8 +605,9 @@ async function rotateManagedCredentialInCurrentTransaction(
 		}
 	}
 	if (slotIndex === undefined) {
-		throw createManagedConflictError(
-			"Managed SCIM connection has the maximum number of active credentials",
+		throw managedError(
+			"CONFLICT",
+			SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_LIMIT_REACHED,
 		);
 	}
 	const credential = await database.create<
@@ -639,7 +659,10 @@ async function revokeManagedCredentialInCurrentTransaction(
 	if (!credential) throw createManagedNotFoundError();
 	if (credential.status === "revoked") return connection;
 	if (connection.status !== "active" || credential.status !== "active") {
-		throw createManagedConflictError("Managed SCIM credential is not active");
+		throw managedError(
+			"CONFLICT",
+			SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_NOT_ACTIVE,
+		);
 	}
 	const fenced = await database.incrementOne<ManagedConnectionRow>({
 		model: "scimManagedConnection",
@@ -755,8 +778,9 @@ async function completeManagedConnectionDecommissionInCurrentTransaction(
 	if (!connection) throw createManagedNotFoundError();
 	if (connection.status === "decommissioned") return connection;
 	if (connection.status !== "decommissioning") {
-		throw createManagedConflictError(
-			"Managed SCIM connection did not begin decommissioning",
+		throw managedError(
+			"CONFLICT",
+			SCIM_ERROR_CODES.SCIM_MANAGED_DECOMMISSION_NOT_STARTED,
 		);
 	}
 	const decommissionedAt = new Date();
@@ -883,9 +907,10 @@ export function createSCIMManagedConnectionEndpoints(
 ) {
 	const requireManagedOptions = (): ResolvedManagedConnectionOptions => {
 		if (!configuredOptions) {
-			throw new APIError("BAD_REQUEST", {
-				message: "SCIM managed connections are not configured",
-			});
+			throw managedError(
+				"BAD_REQUEST",
+				SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTIONS_NOT_CONFIGURED,
+			);
 		}
 		return configuredOptions;
 	};
@@ -902,9 +927,10 @@ export function createSCIMManagedConnectionEndpoints(
 				const options = requireManagedOptions();
 				assertFutureExpiry(ctx.body.expiresAt);
 				if (new Set(ctx.body.scopes).size !== ctx.body.scopes.length) {
-					throw new APIError("BAD_REQUEST", {
-						message: "Managed SCIM credential scopes must be unique",
-					});
+					throw managedError(
+						"BAD_REQUEST",
+						SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_SCOPES_NOT_UNIQUE,
+					);
 				}
 				const ambientDatabase = await getCurrentAdapter(ctx.context.adapter);
 				const joinsAmbientTransaction = ambientDatabase !== ctx.context.adapter;
@@ -1005,9 +1031,10 @@ export function createSCIMManagedConnectionEndpoints(
 				const options = requireManagedOptions();
 				assertFutureExpiry(ctx.body.expiresAt);
 				if (new Set(ctx.body.scopes).size !== ctx.body.scopes.length) {
-					throw new APIError("BAD_REQUEST", {
-						message: "Managed SCIM credential scopes must be unique",
-					});
+					throw managedError(
+						"BAD_REQUEST",
+						SCIM_ERROR_CODES.SCIM_MANAGED_CREDENTIAL_SCOPES_NOT_UNIQUE,
+					);
 				}
 				const createdAt = new Date();
 				const credentialId = generateOpaqueIdentifier(
@@ -1034,7 +1061,9 @@ export function createSCIMManagedConnectionEndpoints(
 						token,
 					});
 				}
-				throw createManagedConflictError(
+				throw managedError(
+					"CONFLICT",
+					SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_CHANGED,
 					"Managed SCIM connection changed repeatedly during credential rotation",
 				);
 			},
@@ -1060,7 +1089,9 @@ export function createSCIMManagedConnectionEndpoints(
 					const database = await getCurrentAdapter(ctx.context.adapter);
 					return ctx.json(await getManagedConnectionState(database, revoked));
 				}
-				throw createManagedConflictError(
+				throw managedError(
+					"CONFLICT",
+					SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_CHANGED,
 					"Managed SCIM connection changed repeatedly during credential revocation",
 				);
 			},
@@ -1141,7 +1172,9 @@ export function createSCIMManagedConnectionEndpoints(
 					break;
 				}
 				if (!started) {
-					throw createManagedConflictError(
+					throw managedError(
+						"CONFLICT",
+						SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_CHANGED,
 						"Managed SCIM connection changed repeatedly while decommissioning began",
 					);
 				}
@@ -1185,7 +1218,9 @@ export function createSCIMManagedConnectionEndpoints(
 						decommission: coreResult,
 					});
 				}
-				throw createManagedConflictError(
+				throw managedError(
+					"CONFLICT",
+					SCIM_ERROR_CODES.SCIM_MANAGED_CONNECTION_CHANGED,
 					"Managed SCIM connection changed repeatedly while decommissioning completed",
 				);
 			},
