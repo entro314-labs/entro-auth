@@ -1,4 +1,5 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { APIError, getSessionFromCtx } from "entro-auth/api";
 import type { AuthorizeEndpointSettings } from "./authorize";
 import { oAuthState } from "./oauth";
@@ -19,11 +20,12 @@ export async function continueEndpoint<Result>(
 	authorize: AuthorizeEndpointCaller<Result>,
 ) {
 	// Continue login flow (ensure it's strictly boolean true)
-	if (ctx.body.selected === true) {
+	const body = isRecord(ctx.body) ? ctx.body : {};
+	if (body.selected === true) {
 		return await selected(ctx, authorize);
-	} else if (ctx.body.created === true) {
+	} else if (body.created === true) {
 		return await created(ctx, authorize);
-	} else if (ctx.body.postLogin === true) {
+	} else if (body.postLogin === true) {
 		return await postLogin(ctx, authorize);
 	} else {
 		throw new APIError("BAD_REQUEST", {

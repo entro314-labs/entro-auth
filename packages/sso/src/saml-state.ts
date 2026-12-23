@@ -1,3 +1,4 @@
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import type { GenericEndpointContext, StateData } from "entro-auth";
 import {
 	APIError,
@@ -7,6 +8,10 @@ import {
 import { generateRandomString } from "entro-auth/crypto";
 import type { SSOProviderReference } from "./provider-reference";
 import { SSO_PROVIDER_STATE_KEY } from "./provider-reference";
+
+function getString(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
+}
 
 export async function generateRelayState(
 	c: GenericEndpointContext,
@@ -18,7 +23,8 @@ export async function generateRelayState(
 		| undefined,
 	providerReference?: SSOProviderReference,
 ) {
-	const callbackURL = c.body.callbackURL;
+	const body = isRecord(c.body) ? c.body : {};
+	const callbackURL = getString(body.callbackURL);
 	if (!callbackURL) {
 		throw new APIError("BAD_REQUEST", {
 			code: "SSO_CALLBACK_URL_REQUIRED",
@@ -30,14 +36,14 @@ export async function generateRelayState(
 	const stateData: StateData = {
 		callbackURL,
 		codeVerifier,
-		errorURL: c.body.errorCallbackURL,
-		newUserURL: c.body.newUserCallbackURL,
+		errorURL: getString(body.errorCallbackURL),
+		newUserURL: getString(body.newUserCallbackURL),
 		link,
 		/**
 		 * This is the actual expiry time of the state
 		 */
 		expiresAt: Date.now() + 10 * 60 * 1000,
-		requestSignUp: c.body.requestSignUp,
+		requestSignUp: body.requestSignUp === true || undefined,
 		serverContext: providerReference
 			? { [SSO_PROVIDER_STATE_KEY]: providerReference }
 			: undefined,
@@ -61,7 +67,7 @@ export async function generateRelayState(
 }
 
 export async function parseRelayState(c: GenericEndpointContext) {
-	const state = c.body.RelayState;
+	const state = isRecord(c.body) ? getString(c.body.RelayState) : undefined;
 	const errorURL =
 		c.context.options.onAPIError?.errorURL || `${c.context.baseURL}/error`;
 

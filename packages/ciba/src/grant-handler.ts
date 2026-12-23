@@ -1,3 +1,4 @@
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import type { OAuthExtensionGrantHandler } from "@entro-auth/oauth-provider";
 import {
 	assertConsentStillCovers,
@@ -21,7 +22,8 @@ import type { ResolvedCibaOptions } from "./types";
 export const createCibaGrantHandler =
 	(options: ResolvedCibaOptions): OAuthExtensionGrantHandler =>
 	async ({ ctx, opts, provider }) => {
-		const authReqId = ctx.body?.auth_req_id;
+		const body = isRecord(ctx.body) ? ctx.body : {};
+		const authReqId = body.auth_req_id;
 		if (typeof authReqId !== "string" || !authReqId) {
 			oauthError("invalid_request", "auth_req_id is required");
 		}
@@ -78,7 +80,7 @@ export const createCibaGrantHandler =
 
 		// Everything that can refuse runs before the claim, so a refusal keeps the
 		// approved request for another poll.
-		if (ctx.body?.authorization_details !== undefined) {
+		if (body.authorization_details !== undefined) {
 			oauthError(
 				"invalid_authorization_details",
 				CIBA_ERROR_CODES.AUTHORIZATION_DETAILS_ON_POLL.message,
@@ -100,7 +102,10 @@ export const createCibaGrantHandler =
 		validateClientScopes(client, scopes);
 		// RFC 8707 §2.2: the poll may narrow the approved resources.
 		const approvedResources = request.resources ?? [];
-		const selectedResources = toResourceList(ctx.body?.resource);
+		const selectedResources = toResourceList(
+			// The token endpoint's schema has validated it.
+			body.resource as string | string[] | undefined,
+		);
 		if (
 			selectedResources?.some(
 				(selected) => !approvedResources.includes(selected),

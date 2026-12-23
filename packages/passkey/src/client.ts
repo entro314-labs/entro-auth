@@ -30,6 +30,13 @@ import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { Passkey } from "./types";
 import { PACKAGE_VERSION } from "./version";
 
+/** Options for a request that answers with `Response`. */
+type FetchOptionsFor<Response> = ClientFetchOption<any, any, any, Response>;
+
+type AuthenticatedResponse = { session: Session; user: User };
+
+type SecondFactorResponse = { token: string; user: User };
+
 type AddPasskeyResponse = Passkey & {
 	session?: Session;
 	user?: User;
@@ -67,10 +74,10 @@ export const getPasskeyActions = (
 					 */
 					hints?: PublicKeyCredentialHint[];
 					returnWebAuthnResponse?: boolean;
-					fetchOptions?: ClientFetchOption;
+					fetchOptions?: FetchOptionsFor<AuthenticatedResponse>;
 			  }
 			| undefined,
-		options?: ClientFetchOption | undefined,
+		options?: FetchOptionsFor<AuthenticatedResponse> | undefined,
 	) => {
 		const response = await $fetch<PublicKeyCredentialRequestOptionsJSON>(
 			"/passkey/generate-authenticate-options",
@@ -113,18 +120,18 @@ export const getPasskeyActions = (
 		}
 		try {
 			const { clientExtensionResults, ...responseBody } = res;
-			const verified = await $fetch<{
-				session: Session;
-				user: User;
-			}>("/passkey/verify-authentication", {
-				body: {
-					response: responseBody,
+			const verified = await $fetch<AuthenticatedResponse>(
+				"/passkey/verify-authentication",
+				{
+					body: {
+						response: responseBody,
+					},
+					...opts?.fetchOptions,
+					...options,
+					method: "POST",
+					throw: false,
 				},
-				...opts?.fetchOptions,
-				...options,
-				method: "POST",
-				throw: false,
-			});
+			);
 			$listPasskeys.set(Math.random());
 			$store.notify("$sessionSignal");
 
@@ -158,7 +165,7 @@ export const getPasskeyActions = (
 	const registerPasskey = async (
 		opts?:
 			| {
-					fetchOptions?: ClientFetchOption;
+					fetchOptions?: FetchOptionsFor<AddPasskeyResponse>;
 					/**
 					 * Account name shown by the authenticator. Also used as the stored
 					 * passkey label unless you provide `label`.
@@ -205,7 +212,7 @@ export const getPasskeyActions = (
 					returnWebAuthnResponse?: boolean;
 			  }
 			| undefined,
-		fetchOpts?: ClientFetchOption | undefined,
+		fetchOpts?: FetchOptionsFor<AddPasskeyResponse> | undefined,
 	) => {
 		const options = await $fetch<PublicKeyCredentialCreationOptionsJSON>(
 			"/passkey/generate-register-options",
@@ -357,7 +364,7 @@ export const getPasskeyActions = (
 		opts?:
 			| {
 					trustDevice?: boolean;
-					fetchOptions?: ClientFetchOption;
+					fetchOptions?: FetchOptionsFor<SecondFactorResponse>;
 			  }
 			| undefined,
 	) => {
@@ -387,18 +394,18 @@ export const getPasskeyActions = (
 			};
 		}
 		const { clientExtensionResults: _, ...responseBody } = res;
-		const verified = await $fetch<{
-			token: string;
-			user: User;
-		}>("/two-factor/verify-passkey", {
-			body: {
-				response: responseBody,
-				trustDevice: opts?.trustDevice,
+		const verified = await $fetch<SecondFactorResponse>(
+			"/two-factor/verify-passkey",
+			{
+				body: {
+					response: responseBody,
+					trustDevice: opts?.trustDevice,
+				},
+				...opts?.fetchOptions,
+				method: "POST",
+				throw: false,
 			},
-			...opts?.fetchOptions,
-			method: "POST",
-			throw: false,
-		});
+		);
 		$store.notify("$sessionSignal");
 		return verified;
 	};

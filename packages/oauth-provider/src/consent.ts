@@ -61,9 +61,14 @@ export async function consentEndpoint<Result>(
 	}
 
 	// Check scopes if received (can only be equal or lesser than originally requested scopes)
-	const requestedScopes = (ctx.body.scope as string | undefined)
-		?.split(" ")
-		.filter(Boolean);
+	// The endpoint's schema has validated the body.
+	const body = ctx.body as {
+		accept: boolean;
+		scope?: string;
+		claims?: unknown;
+		reference_id?: string;
+	};
+	const requestedScopes = body.scope?.split(" ").filter(Boolean);
 	if (requestedScopes) {
 		if (!requestedScopes.every((sc) => originalRequestedScopes?.includes(sc))) {
 			throw new APIError("BAD_REQUEST", {
@@ -72,7 +77,7 @@ export async function consentEndpoint<Result>(
 			});
 		}
 	}
-	const acceptedClaims = ctx.body.claims as unknown | undefined;
+	const acceptedClaims = body.claims;
 	const acceptedUserInfoClaims =
 		acceptedClaims !== undefined
 			? getRequestedUserInfoClaims(acceptedClaims, supportedClaims)
@@ -115,7 +120,7 @@ export async function consentEndpoint<Result>(
 		};
 	}
 	// Consent not accepted (ensure it's strictly boolean true)
-	const accepted = ctx.body.accept === true;
+	const accepted = body.accept === true;
 	if (!accepted) {
 		if (interaction) {
 			return {
@@ -155,7 +160,7 @@ export async function consentEndpoint<Result>(
 	}
 
 	// Consent accepted
-	const chosenReferenceId = ctx.body.reference_id as string | undefined;
+	const chosenReferenceId = body.reference_id;
 	// Without the callback to verify it, a chosen reference would be dropped
 	// and the consent stored without one.
 	if (chosenReferenceId !== undefined && !opts.postLogin?.consentReferenceId) {

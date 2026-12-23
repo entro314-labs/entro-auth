@@ -1,6 +1,7 @@
 import type {
 	Endpoint,
 	EndpointContext,
+	EndpointOptions,
 	InputContext,
 	Middleware,
 } from "@entro-auth/call";
@@ -19,7 +20,8 @@ type DeepPartial<T> = T extends Function
 		: T;
 
 export type HookEndpointContext = Partial<
-	EndpointContext<string, any> & Omit<InputContext<string, any>, "method">
+	EndpointContext<string, EndpointOptions> &
+		Omit<InputContext<string, EndpointOptions>, "method" | "body" | "query">
 > & {
 	path?: string;
 	context: AuthContext & {

@@ -1,6 +1,7 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { APIError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { mergeSchema } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
 import { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
@@ -57,7 +58,7 @@ export const phoneNumber = (options?: PhoneNumberOptions | undefined) => {
 									) {
 										return;
 									}
-									if (ctx?.body?.[opts.phoneNumber]) {
+									if (isRecord(ctx?.body) && ctx.body[opts.phoneNumber]) {
 										throw APIError.from(
 											"BAD_REQUEST",
 											PHONE_NUMBER_ERROR_CODES.PHONE_NUMBER_CANNOT_BE_SET,
@@ -115,7 +116,9 @@ export const phoneNumber = (options?: PhoneNumberOptions | undefined) => {
 				{
 					matcher: (ctx) =>
 						// Block phone number changes except disassociation (when phoneNumber is null)
-						ctx.path === "/update-user" && ctx.body?.phoneNumber != null,
+						ctx.path === "/update-user" &&
+						isRecord(ctx.body) &&
+						ctx.body.phoneNumber != null,
 					handler: createAuthMiddleware(async (_ctx) => {
 						throw APIError.from(
 							"BAD_REQUEST",

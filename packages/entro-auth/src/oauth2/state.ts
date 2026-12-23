@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { getOAuthServerContext, setOAuthState } from "../api/state/oauth";
 import { generateRandomString } from "../crypto";
 import type { StateData } from "../state";
@@ -17,6 +18,10 @@ export function generateIdTokenNonce(provider: {
 	requiresIdTokenNonce?: boolean | undefined;
 }): string | undefined {
 	return provider.requiresIdTokenNonce ? generateRandomString(32) : undefined;
+}
+
+function getString(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
 }
 
 /**
@@ -40,7 +45,10 @@ export async function generateState(
 	c: GenericEndpointContext,
 	options?: GenerateStateOptions,
 ) {
-	const callbackURL = c.body?.callbackURL || c.context.options.baseURL;
+	const body = isRecord(c.body) ? c.body : {};
+	// A list of allowed hosts has been resolved to this request's address.
+	const callbackURL =
+		getString(body.callbackURL) || getString(c.context.options.baseURL);
 	if (!callbackURL) {
 		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.CALLBACK_URL_REQUIRED);
 	}
@@ -57,14 +65,14 @@ export async function generateState(
 		...(options?.additionalData ? options.additionalData : {}),
 		callbackURL,
 		codeVerifier,
-		errorURL: c.body?.errorCallbackURL,
-		newUserURL: c.body?.newUserCallbackURL,
+		errorURL: getString(body.errorCallbackURL),
+		newUserURL: getString(body.newUserCallbackURL),
 		link: options?.link,
 		// Assigned after the client-controlled `additionalData` spread so a client
 		// cannot smuggle a `serverContext` of its own through the request body.
 		serverContext,
 		expiresAt: Date.now() + 10 * 60 * 1000,
-		requestSignUp: c.body?.requestSignUp,
+		requestSignUp: body.requestSignUp === true || undefined,
 		idTokenNonce: options?.idTokenNonce,
 	};
 
@@ -82,7 +90,9 @@ export async function generateState(
 }
 
 export async function parseState(c: GenericEndpointContext) {
-	const state = c.query.state || c.body?.state;
+	const state =
+		getString(c.query?.state) ||
+		(isRecord(c.body) ? getString(c.body.state) : undefined);
 	const errorURL =
 		c.context.options.onAPIError?.errorURL || `${c.context.baseURL}/error`;
 

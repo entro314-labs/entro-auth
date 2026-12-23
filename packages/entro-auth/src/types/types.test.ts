@@ -1,6 +1,12 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
+import type {
+	ClientFetchOption,
+	EntroAuthOptions,
+	EntroAuthPlugin,
+	GenericEndpointContext,
+	HookEndpointContext,
+} from "@entro-auth/core";
 import type { GoogleProfile, JoinConfig, JoinOption } from "entro-auth/types";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { createAuthEndpoint } from "../api";
 import { entroAuth } from "../auth/minimal";
 import type { InferCtx } from "../client/path-to-object";
@@ -446,5 +452,51 @@ describe("any-poisoning guards", () => {
 		type Codes = (typeof auth)["$ERROR_CODES"];
 		expectTypeOf<Codes>().not.toBeAny();
 		expectTypeOf<Codes>().toHaveProperty("SESSION_EXPIRED");
+	});
+});
+
+describe("values no schema describes", () => {
+	it("are unknown in hook contexts", () => {
+		expectTypeOf<GenericEndpointContext["body"]>().toEqualTypeOf<unknown>();
+		expectTypeOf<HookEndpointContext["body"]>().toEqualTypeOf<unknown>();
+		expectTypeOf<GenericEndpointContext["query"]>().toEqualTypeOf<
+			Record<string, unknown> | undefined
+		>();
+		expectTypeOf<HookEndpointContext["query"]>().toEqualTypeOf<
+			Record<string, unknown> | undefined
+		>();
+	});
+
+	it("give a client method's onSuccess the data it resolves to", async () => {
+		const { client, testUser } = await getTestInstance();
+		const onSuccess = vi.fn();
+		const { data } = await client.signIn.email(
+			{ email: testUser.email, password: testUser.password },
+			{
+				onSuccess(context) {
+					expectTypeOf(context.data).toEqualTypeOf<NonNullable<typeof data>>();
+					// Another plugin's answer is not in the method's type.
+					if ("twoFactorMethods" in context.data) {
+						expectTypeOf(
+							context.data.twoFactorMethods,
+						).toEqualTypeOf<unknown>();
+					}
+					onSuccess(context.data.user.email);
+				},
+			},
+		);
+		expect(onSuccess).toHaveBeenCalledExactlyOnceWith(testUser.email);
+
+		// Options kept in a variable fit every method, whatever it sends.
+		const shared: ClientFetchOption = { throw: false };
+		await client.signIn.email(
+			{ email: testUser.email, password: testUser.password },
+			shared,
+		);
+		await client.signOut({ fetchOptions: shared });
+		await client.getSession({ fetchOptions: shared });
+
+		type Data = Parameters<NonNullable<ClientFetchOption["onSuccess"]>>[0];
+		expectTypeOf<Data["data"]>().toEqualTypeOf<unknown>();
 	});
 });

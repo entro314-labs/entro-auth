@@ -1,4 +1,8 @@
-import type { CookieOptions, EndpointContext } from "@entro-auth/call";
+import type {
+	CookieOptions,
+	EndpointContext,
+	EndpointOptions,
+} from "@entro-auth/call";
 import type {
 	Account,
 	EntroAuthDBSchema,
@@ -87,7 +91,7 @@ export type EntroAuthPluginRegistryIdentifier = keyof EntroAuthPluginRegistry<
 
 export type GenericEndpointContext<
 	Options extends EntroAuthOptions = EntroAuthOptions,
-> = EndpointContext<string, any> & {
+> = EndpointContext<string, EndpointOptions> & {
 	context: AuthContext<Options>;
 };
 

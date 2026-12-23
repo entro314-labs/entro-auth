@@ -139,7 +139,8 @@ export async function tokenEndpoint(
 	ctx: GenericEndpointContext,
 	opts: OAuthOptions<Scope[]>,
 ) {
-	const grantType: GrantType = ctx.body.grant_type;
+	// The endpoint's schema has validated the body, here and in the grants below.
+	const { grant_type: grantType } = ctx.body as { grant_type: GrantType };
 
 	if (!getSupportedGrantTypes(opts).includes(grantType)) {
 		throw new APIError("BAD_REQUEST", {
@@ -2640,17 +2641,12 @@ async function handleAuthorizationCodeGrant(
 		authMethod,
 	} = destructureCredentials(credentials);
 
-	const {
-		code,
-		code_verifier,
-		redirect_uri,
-		resource,
-	}: {
+	const { code, code_verifier, redirect_uri, resource } = ctx.body as {
 		code?: string;
 		code_verifier?: string;
 		redirect_uri?: string;
 		resource?: string | string[];
-	} = ctx.body;
+	};
 	const resources = toResourceList(resource);
 
 	if (!client_id) {
@@ -2919,8 +2915,10 @@ async function handleClientCredentialsGrant(
 		authMethod,
 		confirmation,
 	} = destructureCredentials(credentials);
-	const { scope, resource }: { scope?: string; resource?: string | string[] } =
-		ctx.body;
+	const { scope, resource } = ctx.body as {
+		scope?: string;
+		resource?: string | string[];
+	};
 	const resources = toResourceList(resource);
 
 	if (!client_id) {
@@ -3009,15 +3007,11 @@ async function handleRefreshTokenGrant(
 		authMethod,
 	} = destructureCredentials(credentials);
 
-	const {
-		refresh_token,
-		scope,
-		resource,
-	}: {
+	const { refresh_token, scope, resource } = ctx.body as {
 		refresh_token?: string;
 		scope?: string;
 		resource?: string | string[];
-	} = ctx.body;
+	};
 	const resources = toResourceList(resource);
 
 	if (!client_id) {

@@ -170,9 +170,10 @@ const resolveRegistrationUser = async (
 		);
 	}
 
+	const context = ctx.query?.context;
 	const resolvedUser = await opts.registration.resolveUser({
 		ctx,
-		context: ctx.query?.context ?? null,
+		context: typeof context === "string" ? context : null,
 	});
 
 	if (!resolvedUser?.id || !resolvedUser?.name) {

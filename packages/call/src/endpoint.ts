@@ -147,11 +147,11 @@ export interface EndpointBaseOptions {
 			/**
 			 * Body
 			 */
-			body?: any;
+			body?: unknown;
 			/**
 			 * Query
 			 */
-			query?: Record<string, any>;
+			query?: object | undefined;
 		};
 		/**
 		 * If enabled, endpoint won't be exposed over a router
@@ -192,7 +192,7 @@ export interface EndpointBaseOptions {
 		/**
 		 * Extra metadata
 		 */
-		[key: string]: any;
+		[key: string]: unknown;
 	};
 	/**
 	 * List of middlewares to use
@@ -772,7 +772,7 @@ createEndpoint.create = <E extends { use?: MiddlewareHandler[] }>(opts?: E) => {
 export type StrictEndpoint<
 	Path extends string,
 	Options extends EndpointOptions,
-	R = any,
+	R = unknown,
 > = {
 	// asResponse cases
 	(

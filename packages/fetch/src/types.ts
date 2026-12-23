@@ -105,7 +105,7 @@ export type EntroFetchOption<
 			/**
 			 * Custom JSON parser
 			 */
-			jsonParser?: (text: string) => Promise<any> | any;
+			jsonParser?: (text: string) => unknown;
 			/**
 			 * Retry count
 			 */

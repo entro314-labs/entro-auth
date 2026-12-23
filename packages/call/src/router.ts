@@ -38,7 +38,7 @@ export interface RouterConfig {
 	 * a `Response` directly. If `onResponse` throws, the error goes through
 	 * `onError` and default error handling without invoking `onResponse` again.
 	 */
-	onResponse?: (response: Response, request: Request) => any | Promise<any>;
+	onResponse?: (response: Response, request: Request) => unknown;
 	/**
 	 * A callback to run before routing a request.
 	 *
@@ -47,7 +47,7 @@ export interface RouterConfig {
 	 * downstream. Throwing sends the error through `onError` and default error
 	 * handling, and the resulting error response passes through `onResponse`.
 	 */
-	onRequest?: (request: Request) => any | Promise<any>;
+	onRequest?: (request: Request) => unknown;
 	/**
 	 * A callback to run when an error is thrown in `onRequest`, middleware,
 	 * an endpoint, or `onResponse`.

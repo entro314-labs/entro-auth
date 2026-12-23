@@ -11,7 +11,7 @@ import {
 } from "../utils";
 
 async function getConsent(
-	ctx: GenericEndpointContext & { query: { id: string } },
+	ctx: GenericEndpointContext,
 	opts: OAuthOptions<Scope[]>,
 	id: string,
 ) {
@@ -116,7 +116,9 @@ export async function deleteConsentEndpoint(
 }
 
 export async function updateConsentEndpoint(
-	ctx: GenericEndpointContext & { body: { id: string } },
+	ctx: GenericEndpointContext & {
+		body: { id: string; update: { scopes?: string[] | undefined } };
+	},
 	opts: OAuthOptions<Scope[]>,
 ) {
 	const session = await getSessionFromCtx(ctx);
@@ -151,8 +153,7 @@ export async function updateConsentEndpoint(
 	const allowedScopes = client?.scopes ?? opts.scopes ?? [];
 
 	// Check if scopes are granted to that client
-	const updates = ctx.body.update as Partial<OAuthConsent>;
-	const scopes = updates.scopes;
+	const { scopes } = ctx.body.update;
 	if (scopes && !scopes.every((val) => allowedScopes?.includes(val))) {
 		throw new APIError("BAD_REQUEST", {
 			error_description: `unable to provide scopes to ${client?.referenceId ?? client?.userId}`,

@@ -93,6 +93,10 @@ export const redirectPlugin = {
 
 Z tego samego powodu `body` w opcjach `init` pluginu ma typ `unknown`. Opcje `fetchOptions` w `createAuthClient` i jego metodach mają takie same typy jak wcześniej.
 
+<Callout type="info">
+  Od wersji 2.3 one również mają typy: `context.data` w `onSuccess` metody klienta ma typ, który zwraca ta metoda, a w `fetchOptions` klienta `createAuthClient` jest typu `unknown`. To samo dotyczy `context.request.body` oraz `ctx.body` i `ctx.query` w `GenericEndpointContext` i `HookEndpointContext`, na przykład w `matcher` hooka albo w `originCheck`. Zawężaj je w ten sam sposób.
+</Callout>
+
 ## Inne typy \[#other-types]
 
 | Typ                                                   | 1.10                  | 2.0                                                      |

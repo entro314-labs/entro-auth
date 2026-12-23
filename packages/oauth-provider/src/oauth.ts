@@ -864,7 +864,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				{
 					// Add oauth_query to request state
 					matcher(ctx) {
-						return ctx.body?.oauth_query;
+						return isRecord(ctx.body) && !!ctx.body.oauth_query;
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						// Verify query signature. Anything but a string carries no

@@ -93,6 +93,10 @@ export const redirectPlugin = {
 
 The `body` in a plugin's `init` options is `unknown` for the same reason. The `fetchOptions` of `createAuthClient` and of its methods are typed as before.
 
+<Callout type="info">
+  From 2.3 these are typed too: `context.data` in the `onSuccess` of a client method has the type the method resolves to, and in the `fetchOptions` of `createAuthClient` it is `unknown`. So are `context.request.body`, and `ctx.body` and `ctx.query` of a `GenericEndpointContext` or `HookEndpointContext`, such as in a hook's `matcher` or an `originCheck`. Narrow them in the same way.
+</Callout>
+
 ## Other types
 
 | Type                                                     | 1.10                  | 2.0                                                    |

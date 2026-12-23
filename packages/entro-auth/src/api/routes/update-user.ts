@@ -671,7 +671,7 @@ export const deleteUserCallback = createAuthEndpoint(
 				})
 				.optional(),
 		}),
-		use: [originCheck((ctx) => ctx.query.callbackURL)],
+		use: [originCheck((ctx) => ctx.query?.callbackURL)],
 		metadata: {
 			openapi: {
 				description:

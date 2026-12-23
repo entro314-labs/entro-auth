@@ -340,9 +340,12 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 
 									if (username) {
 										if (!skipValidation) {
+											const body = context?.body;
 											const targetUserId =
 												currentPath === "/admin/update-user"
-													? context?.body.userId
+													? isRecord(body) && typeof body.userId === "string"
+														? body.userId
+														: undefined
 													: (context?.context.session?.user.id ?? user.id);
 											await validateUsername(
 												username,

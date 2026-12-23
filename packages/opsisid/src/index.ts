@@ -4,6 +4,7 @@ import {
 	pushAuthorizationRequest,
 	validateAuthorizationCode,
 } from "@entro-auth/core/oauth2";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import {
 	APIError,
@@ -426,9 +427,9 @@ export const opsisid = (options: OpsisIDOptions) => {
 					use: [
 						sessionMiddleware,
 						originCheck((ctx) =>
-							[ctx.body.callbackURL, ctx.body.errorCallbackURL].filter(
-								(u): u is string => typeof u === "string",
-							),
+							isRecord(ctx.body)
+								? [ctx.body.callbackURL, ctx.body.errorCallbackURL]
+								: undefined,
 						),
 					],
 					metadata: {

@@ -36,12 +36,15 @@ export type ClientAtomListener = {
 
 /**
  * Fetch options (`@entro-auth/fetch`) with additional options for the auth client.
+ *
+ * `Body`, `Query` and `Params` default to `any` so that options typed
+ * `ClientFetchOption` can be passed to every client method, whatever it sends.
  */
 export type ClientFetchOption<
 	Body = any,
 	Query extends Record<string, any> = any,
 	Params extends Record<string, any> | Array<string> | undefined = any,
-	Res = any,
+	Res = unknown,
 > = EntroFetchOption<Body, Query, Params, Res> & {
 	/**
 	 * Certain endpoints, upon successful response, will trigger atom signals and thus rerendering all hooks related to that atom.

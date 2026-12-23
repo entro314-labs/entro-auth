@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { runWithTransaction } from "@entro-auth/core/context";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 
 export function assertPasswordNotTooShort(
 	ctx: GenericEndpointContext,
@@ -103,8 +104,9 @@ export async function validatePassword(
 }
 
 export async function checkPassword(userId: string, c: GenericEndpointContext) {
-	const password = c.body.password;
-	if (typeof password === "string") {
+	const value = isRecord(c.body) ? c.body.password : undefined;
+	const password = typeof value === "string" ? value : undefined;
+	if (password !== undefined) {
 		assertPasswordNotTooLong(c, password);
 	}
 	const credentialAccount =

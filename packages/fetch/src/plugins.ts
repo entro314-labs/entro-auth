@@ -6,10 +6,10 @@ import type { EntroFetchOption } from "./types";
 export type RequestContext<T extends Record<string, any> = any> = {
 	url: URL | string;
 	headers: Headers;
-	body: any;
+	body: unknown;
 	method: string;
 	signal: AbortSignal;
-} & EntroFetchOption<any, any, any, T>;
+} & Omit<EntroFetchOption<unknown, object, object | undefined, T>, "body">;
 export type ResponseContext = {
 	response: Response;
 	request: RequestContext;
@@ -22,7 +22,7 @@ export type SuccessContext<Res = unknown> = {
 export type ErrorContext = {
 	response: Response;
 	request: RequestContext;
-	error: EntroFetchError & Record<string, any>;
+	error: EntroFetchError & Record<string, unknown>;
 };
 export interface FetchHooks<Res = unknown> {
 	/**

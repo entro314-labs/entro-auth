@@ -337,9 +337,9 @@ export const magicLink = (options: MagicLinkOptions) => {
 					method: "GET",
 					query: magicLinkVerifyQuerySchema,
 					use: [
-						originCheck((ctx) => ctx.query.callbackURL || "/"),
-						originCheck((ctx) => ctx.query.newUserCallbackURL || "/"),
-						originCheck((ctx) => ctx.query.errorCallbackURL || "/"),
+						originCheck((ctx) => ctx.query?.callbackURL),
+						originCheck((ctx) => ctx.query?.newUserCallbackURL),
+						originCheck((ctx) => ctx.query?.errorCallbackURL),
 					],
 					requireHeaders: true,
 					metadata: {

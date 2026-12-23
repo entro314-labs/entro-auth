@@ -3,6 +3,7 @@ import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { generateId } from "@entro-auth/core/utils/id";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
 import type { Verification } from "../../types";
 import { getDate } from "../../utils/date";
@@ -136,7 +137,11 @@ export const requestPasswordReset = createAuthEndpoint(
 				},
 			},
 		},
-		use: [originCheck((ctx) => ctx.body.redirectTo)],
+		use: [
+			originCheck((ctx) =>
+				isRecord(ctx.body) ? ctx.body.redirectTo : undefined,
+			),
+		],
 	},
 	async (ctx) => {
 		if (!ctx.context.options.emailAndPassword?.sendResetPassword) {
@@ -236,7 +241,7 @@ export const requestPasswordResetCallback = createAuthEndpoint(
 				description: "The URL to redirect the user to reset their password",
 			}),
 		}),
-		use: [originCheck((ctx) => ctx.query.callbackURL)],
+		use: [originCheck((ctx) => ctx.query?.callbackURL)],
 		metadata: {
 			openapi: {
 				operationId: "resetPasswordCallback",

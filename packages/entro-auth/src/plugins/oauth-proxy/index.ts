@@ -224,7 +224,7 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 			method: "GET",
 			operationId: "oauthProxyCompletion",
 			query: oauthProxyQuerySchema,
-			use: [originCheck((ctx) => ctx.query.callbackURL)],
+			use: [originCheck((ctx) => ctx.query?.callbackURL)],
 			metadata: {
 				scope: "http",
 			},
@@ -384,7 +384,7 @@ export const oAuthProxy = <O extends OAuthProxyOptions>(opts?: O) => {
 					method: "GET",
 					operationId: "oauthProxyCallback",
 					query: oauthProxyQuerySchema,
-					use: [originCheck((ctx) => ctx.query.callbackURL)],
+					use: [originCheck((ctx) => ctx.query?.callbackURL)],
 					metadata: {
 						openapi: {
 							operationId: "oauthProxyCallback",

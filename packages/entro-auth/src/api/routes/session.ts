@@ -527,6 +527,7 @@ export const getSessionFromCtx = async <
 
 	const session = await getSession()({
 		...ctx,
+		body: undefined,
 		method: "GET",
 		asResponse: false,
 		headers: ctx.headers!,

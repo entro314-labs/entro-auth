@@ -60,7 +60,7 @@ export type InferQueryInput<
 		? Query
 		: Options["query"] extends StandardSchemaV1
 			? StandardSchemaV1.InferInput<Options["query"]>
-			: Record<string, any> | undefined,
+			: object | undefined,
 > = undefined extends Query
 	? {
 			query?: Query;

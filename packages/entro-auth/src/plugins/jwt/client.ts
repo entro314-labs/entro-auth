@@ -79,7 +79,9 @@ export const jwtClient = (options?: JwtClientOptions) => {
 
 	function actions($fetch: EntroFetch) {
 		return {
-			jwks: async (fetchOptions?: ClientFetchOption) => {
+			jwks: async (
+				fetchOptions?: ClientFetchOption<any, any, any, JSONWebKeySet>,
+			) => {
 				return await $fetch<JSONWebKeySet>(jwksPath, {
 					method: "GET",
 					...fetchOptions,
@@ -99,7 +101,7 @@ export const jwtClient = (options?: JwtClientOptions) => {
 			 * carries its session itself (a header instead of a cookie).
 			 */
 			getJwt: async (
-				fetchOptions?: ClientFetchOption,
+				fetchOptions?: ClientFetchOption<any, any, any, { token: string }>,
 			): Promise<string | null> => {
 				if (kept && kept.expiresAt - renewBefore > Date.now()) {
 					return kept.token;

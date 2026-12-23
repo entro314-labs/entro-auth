@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { APIError } from "@entro-auth/core/error";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
@@ -105,7 +106,7 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			});
 			// Always clear the two factor cookie after successful verification
 			expireCookie(ctx, twoFactorCookie);
-			if (ctx.body.trustDevice) {
+			if (isRecord(ctx.body) && ctx.body.trustDevice) {
 				const plugin = ctx.context.getPlugin("two-factor");
 				const trustDeviceMaxAge = plugin!.options?.trustDeviceMaxAge;
 				const maxAge = trustDeviceMaxAge ?? TRUST_DEVICE_COOKIE_MAX_AGE;

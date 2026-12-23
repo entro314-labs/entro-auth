@@ -176,7 +176,7 @@ await authClient.signIn.email({
     },
     {
         async onSuccess(context) {
-            if (context.data.twoFactorRedirect) {
+            if ("twoFactorMethods" in context.data) {
                 const methods = context.data.twoFactorMethods // e.g. ["totp", "otp"]
                 // Show the appropriate 2FA verification UI based on available methods
             }

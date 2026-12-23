@@ -428,14 +428,16 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							pathname.endsWith("/sign-in") || pathname.includes("/sign-in/");
 						const isLinkSocialRequest = pathname.endsWith("/link-social");
 						const { data } = context;
+						const { body } = context.request;
 						if (
 							isRecord(data) &&
 							data.redirect &&
 							typeof data.url === "string" &&
 							(isSignInRequest || isLinkSocialRequest) &&
-							!context.request?.body.includes("idToken") // id token is used for silent sign-in
+							typeof body === "string" &&
+							!body.includes("idToken") // id token is used for silent sign-in
 						) {
-							const callbackURL = JSON.parse(context.request.body)?.callbackURL;
+							const callbackURL = JSON.parse(body)?.callbackURL;
 							const to = callbackURL;
 							const signInURL = data.url;
 							let Browser: typeof import("expo-web-browser") | undefined =

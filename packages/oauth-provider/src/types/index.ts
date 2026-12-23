@@ -3054,7 +3054,7 @@ export interface OAuthOptions<
 	};
 }
 
-export interface OAuthAuthorizationQuery {
+export type OAuthAuthorizationQuery = {
 	/**
 	 * The response type.
 	 * - "code": authorization code flow.
@@ -3194,7 +3194,7 @@ export interface OAuthAuthorizationQuery {
 	 * Resource parameter as specified by [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)
 	 */
 	resource?: string | string[];
-}
+};
 
 /**
  * Format of an access token issued for a resource. A `"jwt"` token is

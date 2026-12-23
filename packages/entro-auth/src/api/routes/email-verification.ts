@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type { JWTPayload, JWTVerifyResult } from "jose";
 import { jwtVerify } from "jose";
@@ -63,9 +64,10 @@ export async function sendVerificationEmailFn(
 		ctx.context.options.emailVerification?.expiresIn,
 		{ userId: user.id },
 	);
-	const callbackURL = ctx.body.callbackURL
-		? encodeURIComponent(ctx.body.callbackURL)
-		: encodeURIComponent("/");
+	const requested = isRecord(ctx.body) ? ctx.body.callbackURL : undefined;
+	const callbackURL = encodeURIComponent(
+		typeof requested === "string" && requested ? requested : "/",
+	);
 	const url = `${ctx.context.baseURL}/verify-email?token=${token}&callbackURL=${callbackURL}`;
 	// Await directly: `runInBackgroundOrAwait` may defer work or swallow errors (see #8757).
 	// This path only runs once a real unverified user is known, so timing here does not weaken the unauthenticated anti-enumeration behavior above.
@@ -239,7 +241,7 @@ export const verifyEmail = createAuthEndpoint(
 				})
 				.optional(),
 		}),
-		use: [originCheck((ctx) => ctx.query.callbackURL)],
+		use: [originCheck((ctx) => ctx.query?.callbackURL)],
 		metadata: {
 			openapi: {
 				description: "Verify the email of the user",

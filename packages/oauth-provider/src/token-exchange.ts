@@ -605,7 +605,9 @@ export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 		name: "oauth-token-exchange",
 		grants: {
 			[TOKEN_EXCHANGE_GRANT_TYPE]: (input: OAuthExtensionGrantHandlerInput) =>
-				idJag && input.ctx.body?.requested_token_type === ID_JAG_TOKEN_TYPE
+				idJag &&
+				isRecord(input.ctx.body) &&
+				input.ctx.body.requested_token_type === ID_JAG_TOKEN_TYPE
 					? issueIdJag(input, idJag)
 					: exchangeToken(input, options, maxDepth),
 		},

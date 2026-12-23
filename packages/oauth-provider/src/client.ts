@@ -21,15 +21,20 @@ export const oauthProviderClient = () => {
 						const oauthQuery = buildSignedOAuthQuery(window.location?.search);
 						if (!oauthQuery) return;
 						// Reading FormData, Blob or stream bodies would consume them.
-						const isParams = ctx.body instanceof URLSearchParams;
-						if (ctx.body && typeof ctx.body !== "string" && !isParams) return;
+						const sent =
+							typeof ctx.body === "string" ||
+							ctx.body instanceof URLSearchParams
+								? ctx.body
+								: undefined;
+						if (ctx.body && sent === undefined) return;
+						const isParams = sent instanceof URLSearchParams;
 						const mediaType = ctx.headers
 							.get("content-type")
 							?.split(";")[0]
 							?.trim()
 							.toLowerCase();
 						if (isParams || mediaType === "application/x-www-form-urlencoded") {
-							const params = new URLSearchParams(ctx.body);
+							const params = new URLSearchParams(sent);
 							if (params.get("oauth_query")) return;
 							params.set("oauth_query", oauthQuery);
 							// Keep a URLSearchParams object so fetch derives the form content type.
@@ -39,7 +44,7 @@ export const oauthProviderClient = () => {
 						// Leave other media types, such as text/plain, untouched.
 						if (mediaType && mediaType !== "application/json") return;
 						// Plain JSON parse so ISO strings are not revived into Dates.
-						const body: unknown = await new Response(ctx.body ?? "{}")
+						const body: unknown = await new Response(sent ?? "{}")
 							.json()
 							.catch(() => null);
 						if (typeof body !== "object" || body === null) return;

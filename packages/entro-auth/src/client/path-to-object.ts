@@ -118,7 +118,7 @@ export type PathToObject<
 
 export type InferSignUpEmailCtx<
 	ClientOpts extends EntroAuthClientOptions,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > = {
 	email: string;
 	name: string;
@@ -130,7 +130,7 @@ export type InferSignUpEmailCtx<
 
 export type InferUserUpdateCtx<
 	ClientOpts extends EntroAuthClientOptions,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > = {
 	image?: (string | null) | undefined;
 	name?: string | undefined;
@@ -141,7 +141,7 @@ export type InferUserUpdateCtx<
 
 export type InferSessionUpdateCtx<
 	ClientOpts extends EntroAuthClientOptions,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > = {
 	fetchOptions?: FetchOptions | undefined;
 } & Partial<
@@ -150,7 +150,7 @@ export type InferSessionUpdateCtx<
 
 type InferCtxQuery<
 	C extends InputContext<any, any>,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > =
 	C["query"] extends Record<string, any>
 		? {
@@ -166,7 +166,10 @@ type InferCtxQuery<
 					fetchOptions?: FetchOptions | undefined;
 				};
 
-type InferBodyCtx<Body, FetchOptions extends ClientFetchOption> =
+type InferBodyCtx<
+	Body,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
+> =
 	Body extends Record<string, unknown>
 		? Body & {
 				fetchOptions?: FetchOptions | undefined;
@@ -183,7 +186,7 @@ type HasRequiredKeysInUnion<T> = true extends (
 
 type HasRequiredCtx<
 	C extends InputContext<any, any>,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > =
 	IsAny<C["body"]> extends true
 		? HasRequiredKeysInUnion<InferCtx<C, FetchOptions>>
@@ -193,7 +196,7 @@ type HasRequiredCtx<
 
 export type InferCtx<
 	C extends InputContext<any, any>,
-	FetchOptions extends ClientFetchOption,
+	FetchOptions extends ClientFetchOption<any, any, any, any>,
 > =
 	IsAny<C["body"]> extends true
 		? InferCtxQuery<C, FetchOptions>
@@ -204,6 +207,22 @@ export type InferCtx<
 				: InferCtxQuery<C, FetchOptions>;
 
 export type MergeRoutes<T> = UnionToIntersection<T>;
+
+/** What a client method resolves to, and what its `onSuccess` hook gets as `data`. */
+type InferResponse<
+	T extends Endpoint,
+	R,
+	COpts extends EntroAuthClientOptions,
+> = T["options"]["metadata"] extends {
+	CUSTOM_SESSION: boolean;
+}
+	? MergeCustomSessionWithInferred<NonNullable<Awaited<R>>, COpts>
+	: T["path"] extends "/get-session"
+		? {
+				user: InferUserFromClient<COpts>;
+				session: InferSessionFromClient<COpts>;
+			} | null
+		: RefineAuthResponse<NonNullable<Awaited<R>>, COpts>;
 
 export type InferRoute<API, COpts extends EntroAuthClientOptions> =
 	API extends Record<string, infer T>
@@ -230,7 +249,8 @@ export type InferRoute<API, COpts extends EntroAuthClientOptions> =
 										FetchOptions extends ClientFetchOption<
 											Partial<C["body"]> & Record<string, any>,
 											Partial<C["query"]> & Record<string, any>,
-											C["params"]
+											C["params"],
+											InferResponse<T, R, COpts>
 										>,
 									>(
 										...data: HasRequiredCtx<C, FetchOptions> extends true
@@ -265,19 +285,7 @@ export type InferRoute<API, COpts extends EntroAuthClientOptions> =
 												]
 									) => Promise<
 										EntroFetchResponse<
-											T["options"]["metadata"] extends {
-												CUSTOM_SESSION: boolean;
-											}
-												? MergeCustomSessionWithInferred<
-														NonNullable<Awaited<R>>,
-														COpts
-													>
-												: T["path"] extends "/get-session"
-													? {
-															user: InferUserFromClient<COpts>;
-															session: InferSessionFromClient<COpts>;
-														} | null
-													: RefineAuthResponse<NonNullable<Awaited<R>>, COpts>,
+											InferResponse<T, R, COpts>,
 											T["options"]["error"] extends StandardSchemaV1
 												? // InferOutput
 													NonNullable<
