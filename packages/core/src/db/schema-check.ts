@@ -25,6 +25,13 @@ export function checksSchema(options: EntroAuthOptions): boolean {
  */
 export type SchemaCheck = (() => Promise<void> | undefined) & {
 	source?: SchemaSource;
+	/** Whether the last lookup found nothing wrong and no migration ran since. */
+	isClean?: () => boolean;
+	/**
+	 * Takes the pass another instance found for the same configuration and
+	 * database, so this one needs no lookup until a migration runs.
+	 */
+	assumeClean?: () => void;
 };
 
 type SchemaCheckRegistration = { check: SchemaCheck; runtimeEnabled: boolean };
@@ -203,5 +210,16 @@ export function createSchemaCheck(
 	};
 
 	checkSchema.source = source;
+	checkSchema.isClean = () =>
+		verdict !== undefined &&
+		verdict.revision === revision?.value &&
+		!verdict.error;
+	checkSchema.assumeClean = () => {
+		verdict = {
+			revision: revision?.value,
+			sequence: ++lookupSequence,
+			error: undefined,
+		};
+	};
 	return checkSchema;
 }

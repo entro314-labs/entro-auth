@@ -134,7 +134,9 @@ A client such as `postgres` connects on its first query. A request that queries 
 
 The core endpoints run their queries one after another: a `/get-session` with a valid cookie runs 2, `/sign-in/email` 3, `/sign-up/email` 4 and `/sign-out` 5. On PostgreSQL or MySQL, use Hyperdrive: it saves about 230 ms on every request that queries and adds about 15 ms a query, which no auth endpoint makes back. Turn its query caching off for the auth database, or a session read can answer with a row that sign-out has already deleted.
 
-The Drizzle and Kysely adapters check the schema in the database on the first request of each instance (one catalog query with Drizzle on PostgreSQL, two with Kysely). With `perRequest` every request is a new instance, so every request opens a connection for the check, `/ok` included. Turn the check off with `advanced.database.validateSchema: false` and run [`check schema`](/docs/concepts/cli#schema) when you deploy instead.
+The Drizzle and Kysely adapters [check the schema](/docs/concepts/database#schema-validation) in the database when an instance is first used (one catalog query with Drizzle on PostgreSQL, two with Kysely). `perRequest` keeps a pass for the life of the isolate, so only the first request in each isolate, and those that overlap it, open a connection for the check. A mismatch is not kept: once you migrate, the next request passes. Because the pass counts for every connection `open` returns, use one `perRequest` for each database.
+
+Run [`check schema`](/docs/concepts/cli#schema) when you deploy as well, so a migration that was not applied is found before a visitor does. If the first request in an isolate must not pay for the check either, turn it off with `advanced.database.validateSchema: false`.
 
 Keep the requests every page makes away from the database:
 

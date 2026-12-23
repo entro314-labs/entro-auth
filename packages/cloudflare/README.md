@@ -2,7 +2,7 @@
 
 What [Entro Auth](../../README.md) needs code for on Cloudflare Workers.
 
-- `perRequest` gives every request its own database connection and auth instance. A Worker may not use a socket another request opened, so a client created once, at module level, fails as soon as two requests overlap.
+- `perRequest` gives every request its own database connection and auth instance. A Worker may not use a socket another request opened, so a client created once, at module level, fails as soon as two requests overlap. The schema check runs until it passes once, not for every instance, so use one `perRequest` for each database.
 - `cloudflare()` is a plugin that reads the visitor's address from `CF-Connecting-IP`. Without an address the rate limit counts all visitors together.
 
 ```bash

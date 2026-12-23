@@ -285,6 +285,37 @@ describe("checksSchema", () => {
 	);
 });
 
+describe("a pass another instance found", () => {
+	it("is reported only for a clean, current verdict", async () => {
+		const database = {};
+		const findings: SchemaFinding[] = [issuerDrift];
+		const check = createSchemaCheck(() => findings, "database", database);
+		expect(check.isClean?.()).toBe(false);
+		await expect(check()).rejects.toBeInstanceOf(SchemaMismatchError);
+		expect(check.isClean?.()).toBe(false);
+
+		findings.length = 0;
+		invalidateSchemaChecks(database);
+		await check();
+		expect(check.isClean?.()).toBe(true);
+		invalidateSchemaChecks(database);
+		expect(check.isClean?.()).toBe(false);
+	});
+
+	it("saves the lookup until a migration", async () => {
+		const database = {};
+		const find = vi.fn(async () => []);
+		const check = createSchemaCheck(find, "database", database);
+		check.assumeClean?.();
+		expect(check()).toBeUndefined();
+		expect(find).not.toHaveBeenCalled();
+
+		invalidateSchemaChecks(database);
+		await check();
+		expect(find).toHaveBeenCalledOnce();
+	});
+});
+
 describe("schema check registry", () => {
 	it("finds the check registered for an adapter and nothing for others", () => {
 		const adapter = {};

@@ -244,6 +244,7 @@ export const withAuth = perRequest({
 ```
 - **The CLI and `perRequest`**: the CLI needs an exported `auth`. Give it an `auth.cli.ts` that calls `build` on a client that never connects, and pass `--config auth.cli.ts` to `generate`.
 - **Rate limiting**: a Worker keeps no memory between requests, so set `rateLimit: { enabled: true, storage: "database" }` and run the schema step for its table.
+- **Schema check**: it runs once per isolate and counts for every connection `open` returns, so use one `perRequest` for each database. Run `check schema` when you deploy as well.
 - **Cost per request**:
   - Turn on `session.cookieCache` to keep `/get-session` off the database.
   - With the JWT plugin, set `disableSettingJwtHeader: true` unless you read that header.
