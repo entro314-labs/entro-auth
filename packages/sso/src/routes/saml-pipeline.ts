@@ -179,7 +179,10 @@ export function buildSAMLRedirectUrl(
 			parsedUrl.searchParams.set(key, value);
 		}
 		if (isRelativePath) {
-			return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
+			// Parsing removes dot segments, so `/..//host/` is now the path
+			// `//host/`. One leading slash keeps the address on this origin.
+			const pathname = parsedUrl.pathname.replace(/^\/+/, "/");
+			return `${pathname}${parsedUrl.search}${parsedUrl.hash}`;
 		}
 		return parsedUrl.toString();
 	} catch {

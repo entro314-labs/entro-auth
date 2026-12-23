@@ -75,6 +75,11 @@ export function appendQueryParams(
 	if (relative && parsedURL.origin !== URL_REFERENCE_ORIGIN) {
 		throw new TypeError("Expected an absolute or root-relative URL");
 	}
+	// Parsing removes dot segments, so `/..//host/` is now the path `//host/`.
+	// Returned as a relative URL, a browser would read that as another origin.
+	if (relative && parsedURL.pathname.startsWith("//")) {
+		throw new TypeError("Expected an absolute or root-relative URL");
+	}
 
 	const query = params.toString();
 	if (!query) {

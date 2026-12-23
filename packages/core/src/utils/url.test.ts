@@ -77,6 +77,37 @@ describe("appendQueryParams", () => {
 			);
 		}
 	});
+
+	/**
+	 * Dot segments are removed when a URL is parsed, so `/..//host/` becomes the
+	 * path `//host/`, which a browser reads as another origin.
+	 *
+	 * @see https://url.spec.whatwg.org/#path-state
+	 * @see https://cwe.mitre.org/data/definitions/601.html
+	 */
+	it.each([
+		new URLSearchParams({ error: "access_denied" }),
+		new URLSearchParams(),
+	])(
+		"should reject relative URLs whose dot segments leave a path starting with two slashes",
+		(params) => {
+			for (const input of [
+				"/..//evil.example.com/",
+				"/.//evil.example.com/",
+				"/x/..//evil.example.com/",
+				"/x/../..//evil.example.com/",
+				"/%2e%2e//evil.example.com/",
+				"/.%2E//evil.example.com/landing?x=1",
+			]) {
+				expect(() => appendQueryParams(input, params)).toThrow(
+					"Expected an absolute or root-relative URL",
+				);
+			}
+			expect(
+				appendQueryParams("/a/../b", new URLSearchParams({ error: "x" })),
+			).toBe("/b?error=x");
+		},
+	);
 });
 
 describe("isSafeUrlScheme", () => {

@@ -112,10 +112,13 @@ const isSafeRelativeURL = (value: string): boolean => {
 	}
 
 	try {
-		// Recheck authority after web-platform URL normalization.
+		// Recheck authority after web-platform URL normalization. It also removes
+		// dot segments: `/..//host/` becomes the path `//host/`, which names
+		// another origin once it is sent back as a relative URL.
+		const normalized = new URL(value, RELATIVE_URL_PARSER_ORIGIN);
 		return (
-			new URL(value, RELATIVE_URL_PARSER_ORIGIN).origin ===
-			RELATIVE_URL_PARSER_ORIGIN
+			normalized.origin === RELATIVE_URL_PARSER_ORIGIN &&
+			!normalized.pathname.startsWith("//")
 		);
 	} catch {
 		return false;

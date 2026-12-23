@@ -173,6 +173,32 @@ describe("trusted origins", () => {
 			).resolves.toBe(true);
 		});
 
+		/**
+		 * @see https://url.spec.whatwg.org/#path-state
+		 * @see https://cwe.mitre.org/data/definitions/601.html
+		 */
+		it("should reject relative paths whose dot segments leave a path starting with two slashes", async () => {
+			const { isTrustedOrigin } = await createAuthTestInstance();
+
+			for (const url of [
+				"/..//evil.example.com/",
+				"/.//evil.example.com/",
+				"/.././/evil.example.com/",
+				"/x/..//evil.example.com/",
+				"/x/../..//evil.example.com/",
+				"/%2e%2e//evil.example.com/",
+				"/.%2E//evil.example.com/",
+				"/..//evil.example.com/landing?x=1",
+			]) {
+				await expect(
+					isTrustedOrigin(url, { allowRelativePaths: true }),
+				).resolves.toBe(false);
+			}
+			await expect(
+				isTrustedOrigin("/a/../dashboard", { allowRelativePaths: true }),
+			).resolves.toBe(true);
+		});
+
 		it("should allow relative paths with query params", async () => {
 			const { isTrustedOrigin } = await createAuthTestInstance();
 
