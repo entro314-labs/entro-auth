@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import * as z from "zod";
 import {
@@ -365,8 +366,14 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					},
 				},
 				async (ctx) => {
-					const { session, proven, beginAttempt, completeChallenge } =
-						await verifyTwoFactor(ctx);
+					const {
+						session,
+						proven,
+						beginAttempt,
+						completeChallenge,
+						consumeChallenge,
+						restoreChallenge,
+					} = await verifyTwoFactor(ctx);
 					const user = session.user as UserWithTwoFactor;
 					const isSignIn = !session.session;
 					const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -415,23 +422,61 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							TWO_FACTOR_ERROR_CODES.INVALID_BACKUP_CODE,
 						);
 					}
-					try {
-						await storeRemainingBackupCodes(
-							ctx,
-							twoFactorTable,
-							twoFactor,
-							validate.updated,
-							opts,
-						);
-					} catch (error) {
-						// A conflict with another change to the codes, or a failing
-						// custom encrypt, is no wrong code: give the attempt back so the
-						// same challenge can be tried again.
-						await attempt?.restore();
-						throw error;
+					// The challenge goes first: one that ran out or was revoked while
+					// the code was being checked (a password reset ends it) is refused
+					// here, before a code is spent or the failure count is cleared.
+					await consumeChallenge(ctx);
+
+					// The write is guarded on the codes as they were read. When another
+					// code of the same account was used in the meantime, the codes are
+					// read again and the write repeated, as long as this code is still
+					// among them: two different codes used at once both succeed.
+					let stored = twoFactor;
+					let remaining = validate.updated;
+					for (let tries = 1; ; tries++) {
+						try {
+							await storeRemainingBackupCodes(
+								ctx,
+								twoFactorTable,
+								stored,
+								remaining,
+								opts,
+							);
+							break;
+						} catch (error) {
+							if (
+								!isAPIError(error) ||
+								error.status !== "CONFLICT" ||
+								tries === 3
+							) {
+								// No wrong code, and nothing was spent: the attempt and the
+								// challenge go back, so the same sign-in can be tried again.
+								await attempt?.restore();
+								await restoreChallenge();
+								throw error;
+							}
+							const fresh = await ctx.context.adapter.findOne<TwoFactorTable>({
+								model: twoFactorTable,
+								where: [{ field: "id", value: twoFactor.id }],
+							});
+							const again = fresh
+								? await verifyBackupCode(
+										{ backupCodes: fresh.backupCodes, code: ctx.body.code },
+										ctx.context.secretConfig,
+										opts,
+									)
+								: null;
+							if (!fresh || !again?.status || !again.updated) {
+								await attempt?.restore();
+								await restoreChallenge();
+								throw error;
+							}
+							stored = fresh;
+							remaining = again.updated;
+						}
 					}
 
-					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
+					await resetTwoFactorFailures(ctx, twoFactorTable, stored);
 					if (!ctx.body.disableSession) {
 						return proven(ctx);
 					}

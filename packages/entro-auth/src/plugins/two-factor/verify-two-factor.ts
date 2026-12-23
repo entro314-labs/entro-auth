@@ -69,7 +69,16 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			ctx.context.authCookies.dontRememberToken.name,
 			ctx.context.secret,
 		);
+		let consumedChallenge: Awaited<
+			ReturnType<typeof ctx.context.internalAdapter.consumeVerificationValue>
+		> = null;
 		const consumeChallenge = async (ctx: GenericEndpointContext) => {
+			// A second step that has to change something before the session is
+			// made (a backup code is spent) takes the challenge first; `valid`
+			// then finds it taken by this same request.
+			if (consumedChallenge) {
+				return consumedChallenge;
+			}
 			// The 2FA challenge is single-use and time-bounded. Burn it
 			// atomically before completing verification so a stale (expired)
 			// replay or two concurrent verifications of the same cookie cannot
@@ -86,7 +95,22 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 					TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
 				);
 			}
+			consumedChallenge = consumed;
 			return consumed;
+		};
+		/**
+		 * Puts back a challenge this request took, after a failure that was the
+		 * server's and not the person's (a conflicting write, a failing custom
+		 * `encrypt`): the same sign-in can then be tried again.
+		 */
+		const restoreChallenge = async () => {
+			if (!consumedChallenge) return;
+			await ctx.context.internalAdapter.createVerificationValue({
+				identifier: signedTwoFactorCookie,
+				value: consumedChallenge.value,
+				expiresAt: consumedChallenge.expiresAt,
+			});
+			consumedChallenge = null;
 		};
 		const valid = async (ctx: GenericEndpointContext) => {
 			const consumed = await consumeChallenge(ctx);
@@ -153,6 +177,13 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			valid,
 			// The second step of a sign in ends in its new session either way.
 			proven: valid,
+			/**
+			 * Takes the sign-in challenge now, before the caller spends something
+			 * that cannot be given back. A challenge that has run out or been
+			 * revoked is refused here, with nothing spent.
+			 */
+			consumeChallenge,
+			restoreChallenge,
 			/**
 			 * Ends the sign-in challenge without a session, for a second step
 			 * that asked for none (`disableSession`): the challenge cannot be
@@ -223,6 +254,9 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 		};
 	}
 	return {
+		// A signed-in session has no challenge to take.
+		consumeChallenge: async (_ctx: GenericEndpointContext) => null,
+		restoreChallenge: async () => {},
 		valid: async (ctx: GenericEndpointContext) => {
 			return ctx.json({
 				token: session.session.token,

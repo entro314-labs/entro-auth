@@ -225,7 +225,7 @@ describe("two-factor security: backup codes enforce a per-challenge attempt cap"
  * @see https://cwe.mitre.org/data/definitions/362.html
  */
 describe("two-factor security: backup-code verification restores attempt slot on non-failure exits", () => {
-	it("restores the attempt slot after a concurrent 409 conflict so the losing challenge can retry", async () => {
+	it("accepts two different backup codes used at the same moment", async () => {
 		let waiting = 0;
 		let releaseBarrier: (() => void) | null = null;
 		const barrier = new Promise<void>((resolve) => {
@@ -279,33 +279,20 @@ describe("two-factor security: backup-code verification restores attempt slot on
 				}),
 			),
 		);
-		expect(responses.map((res) => res.status).sort()).toEqual([200, 409]);
-
-		const loserIndex = responses.findIndex((res) => res.status === 409);
-		expect(loserIndex).not.toBe(-1);
-		const loserBody = (await responses[loserIndex]!.json()) as {
-			message?: string;
-		};
-		expect(loserBody.message).toBe(
-			"Failed to verify backup code. Please try again.",
-		);
-
-		const loser = attempts[loserIndex]!;
-		const retry = await auth.api.verifyBackupCode({
-			body: { code: loser.code },
-			headers: loser.headers,
-			asResponse: true,
+		// Each read the codes before the other wrote. The later write finds the
+		// codes changed, reads them again, and its own code is still there.
+		expect(responses.map((res) => res.status)).toEqual([200, 200]);
+		for (const response of responses) {
+			expect(response.headers.get("set-cookie")).toContain(
+				"entro-auth.session_token=",
+			);
+		}
+		const { backupCodes: left } = await auth.api.viewBackupCodes({
+			body: { userId },
 		});
-		expect(retry.status).toBe(200);
-		expect(retry.headers.get("set-cookie")).toContain(
-			"entro-auth.session_token=",
-		);
-		const retryBody = (await retry.json()) as {
-			token?: string;
-			user?: { id: string };
-		};
-		expect(retryBody.token).toBeTruthy();
-		expect(retryBody.user?.id).toBe(userId);
+		expect(left).not.toContain(firstCode);
+		expect(left).not.toContain(secondCode);
+		expect(left).toHaveLength(backupCodes.length - 2);
 	});
 
 	it("restores the attempt slot when re-encoding backup codes throws during verification", async () => {
