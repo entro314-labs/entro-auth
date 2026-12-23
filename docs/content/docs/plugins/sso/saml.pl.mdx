@@ -116,6 +116,30 @@ samlConfig: {
 
 Wygenerowane metadane SP nie zawierają certyfikatu podpisującego. Przekaż IdP certyfikat pasujący do klucza podpisującego albo dostarcz własne `spMetadata.metadata` z podpisującym `KeyDescriptor`.
 
+### Opcje AuthnRequest \[#authnrequest-options]
+
+`authnRequest` kształtuje AuthnRequest wysyłany przy logowaniu inicjowanym przez SP. Bez niego żądanie zawiera `<NameIDPolicy>` z `identifierFormat` i nie zawiera `<RequestedAuthnContext>`.
+
+* `nameIDPolicy: false` pomija `<NameIDPolicy>`, dla IdP, które same wybierają format NameID i odrzucają żądanie, które go wskazuje. Domyślnie `true`.
+* `requestedAuthnContext` prosi o kontekst uwierzytelnienia, na przykład poziom wiarygodności. Każdy wpis w `authnContextClassRefs` staje się elementem `<AuthnContextClassRef>`, w podanej kolejności. `comparison` to jedno z `exact`, `minimum`, `maximum` lub `better`; gdy go brak, IdP stosuje `exact`.
+* `forceAuthn: true` wysyła `ForceAuthn="true"` w każdym żądaniu do tego dostawcy, więc IdP uwierzytelnia użytkownika ponownie zamiast użyć własnej sesji. Aby poprosić o to przy jednym logowaniu, przekaż `forceAuthn: true` do `signIn.sso`.
+
+```ts
+samlConfig: {
+    authnRequest: {
+        nameIDPolicy: false,
+        requestedAuthnContext: {
+            comparison: "minimum",
+            authnContextClassRefs: [
+                "https://data.gov.dk/concept/core/nsis/loa/Substantial",
+            ],
+        },
+    },
+}
+```
+
+O tym, czy żądany kontekst zostanie uwzględniony, decyduje IdP. Entro Auth nie porównuje z nim kontekstu uwierzytelnienia z odpowiedzi.
+
 ### Szyfrowane asercje \[#encrypted-assertions]
 
 Szyfrowanie asercji uniemożliwia każdemu, kto zobaczy odpowiedź w drodze przez przeglądarkę, odczytanie atrybutów użytkownika. Aby odszyfrowywać zaszyfrowane asercje, ustaw `idpMetadata.isAssertionEncrypted: true` i przekaż klucz deszyfrujący w `spMetadata.encPrivateKey`, a gdy klucz jest zaszyfrowany, także `encPrivateKeyPass`. Wartość domyślna to `false`. Wygenerowane metadane SP nie zawierają certyfikatu szyfrującego. Przekaż IdP bezpośrednio certyfikat pasujący do `encPrivateKey` albo dostarcz własne `spMetadata.metadata` z szyfrującym `KeyDescriptor`.

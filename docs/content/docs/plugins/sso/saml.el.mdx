@@ -116,6 +116,30 @@ samlConfig: {
 
 Τα μεταδεδομένα SP που δημιουργούνται δεν περιέχουν πιστοποιητικό υπογραφής. Δώστε στον IdP το πιστοποιητικό που αντιστοιχεί στο κλειδί υπογραφής ή δώστε δικό σας `spMetadata.metadata` με ένα `KeyDescriptor` υπογραφής.
 
+### Επιλογές AuthnRequest \[#authnrequest-options]
+
+Το `authnRequest` διαμορφώνει το AuthnRequest που στέλνει μια σύνδεση SP-initiated. Χωρίς αυτό, το αίτημα έχει `<NameIDPolicy>` με το `identifierFormat` και κανένα `<RequestedAuthnContext>`.
+
+* Το `nameIDPolicy: false` παραλείπει το `<NameIDPolicy>`, για IdPs που επιλέγουν οι ίδιοι τη μορφή του NameID και απορρίπτουν ένα αίτημα που ορίζει μία. Η προεπιλογή είναι `true`.
+* Το `requestedAuthnContext` ζητά ένα πλαίσιο ελέγχου ταυτότητας, όπως ένα επίπεδο διασφάλισης. Κάθε καταχώριση στο `authnContextClassRefs` γίνεται ένα `<AuthnContextClassRef>`, με τη σειρά. Το `comparison` είναι ένα από τα `exact`, `minimum`, `maximum` ή `better`· όταν παραλείπεται, ο IdP εφαρμόζει `exact`.
+* Το `forceAuthn: true` στέλνει `ForceAuthn="true"` σε κάθε αίτημα προς αυτόν τον πάροχο, ώστε ο IdP να ελέγχει ξανά την ταυτότητα του χρήστη αντί να χρησιμοποιεί τη δική του συνεδρία. Για μία μόνο σύνδεση, περάστε `forceAuthn: true` στο `signIn.sso`.
+
+```ts
+samlConfig: {
+    authnRequest: {
+        nameIDPolicy: false,
+        requestedAuthnContext: {
+            comparison: "minimum",
+            authnContextClassRefs: [
+                "https://data.gov.dk/concept/core/nsis/loa/Substantial",
+            ],
+        },
+    },
+}
+```
+
+Ο IdP αποφασίζει αν θα τηρήσει το πλαίσιο που ζητήθηκε. Το Entro Auth δεν ελέγχει το πλαίσιο ελέγχου ταυτότητας της απόκρισης έναντι αυτού.
+
 ### Κρυπτογραφημένα assertions \[#encrypted-assertions]
 
 Η κρυπτογράφηση των assertions εμποδίζει όποιον βλέπει την απόκριση καθώς περνά από τον browser να διαβάσει τα attributes του χρήστη. Για να αποκρυπτογραφείτε κρυπτογραφημένα assertions, ορίστε `idpMetadata.isAssertionEncrypted: true` και περάστε το κλειδί αποκρυπτογράφησης στο `spMetadata.encPrivateKey`, μαζί με το `encPrivateKeyPass` όταν το κλειδί είναι κρυπτογραφημένο. Η προεπιλογή είναι `false`. Τα μεταδεδομένα SP που δημιουργούνται δεν περιέχουν πιστοποιητικό κρυπτογράφησης. Δώστε στον IdP απευθείας το πιστοποιητικό που αντιστοιχεί στο `encPrivateKey` ή δώστε δικό σας `spMetadata.metadata` με ένα `KeyDescriptor` κρυπτογράφησης.
