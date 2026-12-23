@@ -298,6 +298,28 @@ describe("getBaseURL", () => {
  * @see https://github.com/better-auth/better-auth/issues/4151
  */
 describe("matchesHostPattern", () => {
+	/**
+	 * A pattern of digits, dots and wildcards names an address range. `*`
+	 * crosses dots, so without this rule it also names host names.
+	 *
+	 * @see https://cwe.mitre.org/data/definitions/183.html
+	 */
+	it("matches an IPv4 range pattern against IPv4 addresses only", () => {
+		expect(matchesHostPattern("192.168.1.10", "192.168.*.*")).toBe(true);
+		expect(matchesHostPattern("192.168.1.10:3000", "192.168.*.*:*")).toBe(true);
+		expect(matchesHostPattern("192.168.other.test", "192.168.*.*")).toBe(false);
+		expect(matchesHostPattern("192.168.1.other.test", "192.168.*.*")).toBe(
+			false,
+		);
+		expect(matchesHostPattern("192.168.other.test:3000", "192.168.*.*:*")).toBe(
+			false,
+		);
+		expect(matchesHostPattern("10.other.test", "10.*")).toBe(false);
+		expect(
+			matchesHostPattern("preview-1.myapp.com", "preview-*.myapp.com"),
+		).toBe(true);
+	});
+
 	describe("exact matches", () => {
 		it("should match exact hostname", () => {
 			expect(matchesHostPattern("myapp.com", "myapp.com")).toBe(true);

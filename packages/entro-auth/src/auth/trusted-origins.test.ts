@@ -4,6 +4,7 @@ import * as z from "zod";
 import { getTrustedOrigins } from "../context/helpers";
 import { getTestInstance } from "../test-utils";
 import type { EntroAuthOptions } from "../types";
+import { matchesOriginPattern } from "./trusted-origins";
 
 async function createAuthTestInstance(overrides?: Partial<EntroAuthOptions>) {
 	const testServerPlugin = {
@@ -746,5 +747,38 @@ describe("trusted origins", () => {
 		);
 		await expect(isTrustedOrigin("https://plugin-fn.com")).resolves.toBe(true);
 		await expect(isTrustedOrigin("https://unknown.com")).resolves.toBe(false);
+	});
+});
+
+/**
+ * An http or https origin is a scheme, a host and a port. A wildcard pattern
+ * with a path used to be matched against the whole origin text, where `/**`
+ * also stood for what follows the host name.
+ *
+ * @see https://cwe.mitre.org/data/definitions/183.html
+ */
+describe("http and https wildcard patterns", () => {
+	it.each([
+		["https://example.com/**", "https://example.com", true],
+		["https://example.com/**", "https://example.com/any/path", true],
+		["https://example.com/**", "https://example.com.other.test", false],
+		["https://example.com/**", "https://example.com.other.test/x", false],
+		["https://example.com/**", "https://example.com:8443", false],
+		["https://example.com/*", "https://example.com.other.test", false],
+		["https://*.example.com/*", "https://api.example.com", true],
+		["https://*.example.com/**", "https://api.example.com.other.test", false],
+		["http://*.example.com", "http://api.app.example.com", true],
+		["*://example.com", "https://example.com", true],
+		["*://example.com/**", "http://example.com.other.test", false],
+		["https://*.example.com", "http://api.example.com", false],
+		["https://*.example.com", "https://otherexample.com", false],
+		["https://app?.example.com", "https://app1.example.com", true],
+		["*.example.com/**", "https://api.example.com", true],
+		["*.example.com/**", "https://api.example.com.other.test", false],
+		["https://192.168.*.*/**", "https://192.168.1.1", true],
+		["https://192.168.*.*/**", "https://192.168.example.com", false],
+		["192.168.*.*/**", "https://192.168.example.com", false],
+	] as const)("pattern %s and %s", (pattern, url, trusted) => {
+		expect(matchesOriginPattern(url, pattern)).toBe(trusted);
 	});
 });

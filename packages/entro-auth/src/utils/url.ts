@@ -1,6 +1,7 @@
 import type { BaseURLConfig, DynamicBaseURLConfig } from "@entro-auth/core";
 import { env } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isAllowedIPv4Host } from "./ipv4-pattern";
 import { wildcardMatch } from "./wildcard";
 
 const SLASH_CHAR_CODE = "/".charCodeAt(0);
@@ -378,7 +379,10 @@ export const matchesHostPattern = (host: string, pattern: string): boolean => {
 		normalizedPattern.includes("*") || normalizedPattern.includes("?");
 
 	if (hasWildcard) {
-		return wildcardMatch(normalizedPattern)(normalizedHost);
+		return (
+			wildcardMatch(normalizedPattern)(normalizedHost) &&
+			isAllowedIPv4Host(normalizedPattern, normalizedHost)
+		);
 	}
 
 	// Exact match (case-insensitive for hostnames)

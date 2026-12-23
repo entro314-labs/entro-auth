@@ -166,7 +166,7 @@ export const auth = entroAuth({
 <Callout type="info">
   **Uwagi**
 
-  * Dla URL-i `http://` i `https://` wzorce dopasowują cały origin. Ścieżki i query stringi są ignorowane.
+  * Dla URL-i `http://` i `https://` wzorce dopasowują schemat, host i port originu. Ścieżka i query string URL-a są ignorowane, podobnie jak ścieżka we wzorcu z wildcardem: `https://example.com/**` pasuje tylko do `https://example.com`.
   * Dla niestandardowych schematów (np. `exp://` lub `myapp://`) wzorzec z wildcardem dopasowuje host i ścieżkę osobno, a URL z danymi użytkownika (user info) nigdy nie pasuje. `myapp://*` ufa każdemu hostowi i każdej ścieżce `myapp://`. Wildcard schematu, taki jak `*://example.com`, nie pasuje do niestandardowych schematów. Wzorzec bez wildcardu dopasowuje schemat i authority: wpis bez hosta, taki jak `myapp://` lub `exp://`, ufa każdemu hostowi tego schematu, a wpis z hostem, taki jak `myapp://callback`, musi dokładnie pasować do tego hosta (więc nie spełnia go `myapp://callback.attacker.tld`).
   * Separatorem jest `/` (ukośnik). Oznacza to, że `http://*.example.com` pasuje zarówno do `http://api.example.com`, jak i do `http://api.app.example.com`.
   * Host z wildcardem złożony wyłącznie z cyfr, kropek i wildcardów, taki jak `192.168.*.*`, pasuje tylko do adresów IPv4 z tego zakresu.

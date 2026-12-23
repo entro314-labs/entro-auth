@@ -166,7 +166,7 @@ export const auth = entroAuth({
 <Callout type="info">
   **Σημειώσεις**
 
-  * Για URLs `http://` και `https://`, τα μοτίβα ταιριάζουν με ολόκληρο το origin. Τα paths και τα query strings αγνοούνται.
+  * Για URLs `http://` και `https://`, τα μοτίβα ταιριάζουν με το σχήμα, το host και τη θύρα του origin. Το path και το query string του URL αγνοούνται, όπως και το path ενός μοτίβου με wildcard: το `https://example.com/**` ταιριάζει μόνο με το `https://example.com`.
   * Για προσαρμοσμένα schemes (όπως `exp://` ή `myapp://`), ένα μοτίβο wildcard ταιριάζει ξεχωριστά τον host και το path, και ένα URL με στοιχεία χρήστη (user info) δεν ταιριάζει ποτέ. Το `myapp://*` εμπιστεύεται κάθε host και path του `myapp://`. Ένα wildcard στο scheme, όπως το `*://example.com`, δεν ταιριάζει με προσαρμοσμένα schemes. Ένα μοτίβο χωρίς wildcard ταιριάζει με βάση το scheme και το authority: μια καταχώριση χωρίς host, όπως `myapp://` ή `exp://`, εμπιστεύεται κάθε host αυτού του scheme, ενώ μια καταχώριση με host, όπως `myapp://callback`, πρέπει να ταιριάζει ακριβώς με αυτόν τον host (έτσι δεν ικανοποιείται από το `myapp://callback.attacker.tld`).
   * Ο διαχωριστής είναι το `/` (κάθετος). Αυτό σημαίνει ότι το `http://*.example.com` ταιριάζει τόσο με το `http://api.example.com` όσο και με το `http://api.app.example.com`.
   * Ένας host με wildcard που αποτελείται μόνο από ψηφία, τελείες και wildcards, όπως το `192.168.*.*`, ταιριάζει μόνο με διευθύνσεις IPv4 σε αυτό το εύρος.
