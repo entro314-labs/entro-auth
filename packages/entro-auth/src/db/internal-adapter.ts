@@ -85,6 +85,26 @@ export const createInternalAdapter = (
 	const verificationConsumeLocks = new Map<string, Promise<void>>();
 
 	/**
+	 * Every session a query matches, oldest first.
+	 *
+	 * The rows are read a page at a time, by id, which is the one order that
+	 * is the same from page to page. A list of sessions is shown to people,
+	 * though, and they expect it in the order the sessions were made, which an
+	 * unpaged query gave them: the whole list is put back in that order here.
+	 */
+	async function findEverySession(where: Where[]): Promise<Session[]> {
+		const sessions = await findAllPages<Session>(
+			await getCurrentAdapter(adapter),
+			{ model: "session", where },
+			pageSize,
+		);
+		return sessions.sort(
+			(a, b) =>
+				new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+		);
+	}
+
+	/**
 	 * The one account with exactly this provider and account id.
 	 *
 	 * A provider's account id is an opaque, case-sensitive string, and a
@@ -552,17 +572,10 @@ export const createInternalAdapter = (
 				// The database holds every session, including ones whose cached copy
 				// failed to write, so list from it. Expired rows are skipped, as the
 				// cached list does.
-				const sessions = await findAllPages<Session>(
-					await getCurrentAdapter(adapter),
-					{
-						model: "session",
-						where: [
-							{ field: "userId", value: userId },
-							{ field: "expiresAt", value: new Date(), operator: "gt" },
-						],
-					},
-					pageSize,
-				);
+				const sessions = await findEverySession([
+					{ field: "userId", value: userId },
+					{ field: "expiresAt", value: new Date(), operator: "gt" },
+				]);
 				return sessions.map((session) =>
 					parseSessionOutput(ctx.options, session),
 				);
@@ -614,28 +627,21 @@ export const createInternalAdapter = (
 				return sessions;
 			}
 
-			const sessions = await findAllPages<Session>(
-				await getCurrentAdapter(adapter),
+			const sessions = await findEverySession([
 				{
-					model: "session",
-					where: [
-						{
-							field: "userId",
-							value: userId,
-						},
-						...(options?.onlyActiveSessions
-							? [
-									{
-										field: "expiresAt",
-										value: new Date(),
-										operator: "gt",
-									} satisfies Where,
-								]
-							: []),
-					],
+					field: "userId",
+					value: userId,
 				},
-				pageSize,
-			);
+				...(options?.onlyActiveSessions
+					? [
+							{
+								field: "expiresAt",
+								value: new Date(),
+								operator: "gt",
+							} satisfies Where,
+						]
+					: []),
+			]);
 			return sessions;
 		},
 		listUsers: async (

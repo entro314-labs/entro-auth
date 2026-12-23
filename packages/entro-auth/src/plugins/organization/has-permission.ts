@@ -94,6 +94,11 @@ export const hasPermission = async (
 		},
 	);
 
+	// Oldest first, as an unpaged query returned them: when two rows name the
+	// same role, the one made later is the one that counts.
+	roles.sort(
+		(a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+	);
 	for (const { role, permission: permissionsString } of roles) {
 		const permissions: unknown = JSON.parse(permissionsString);
 		const result = rolePermissionsSchema.safeParse(permissions);

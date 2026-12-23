@@ -205,6 +205,19 @@ function stripTeamMembershipKeys(members: StoredTeamMember[]): TeamMember[] {
 	return members.map(stripTeamMembershipKey);
 }
 
+/** When a row was made, for sorting; a row without the time sorts first. */
+function createdAtOf(row: unknown): number {
+	if (typeof row !== "object" || row === null || !("createdAt" in row)) {
+		return 0;
+	}
+	const { createdAt } = row;
+	if (createdAt instanceof Date) return createdAt.getTime();
+	if (typeof createdAt === "string" || typeof createdAt === "number") {
+		return new Date(createdAt).getTime() || 0;
+	}
+	return 0;
+}
+
 export const getOrgAdapter = <O extends OrganizationOptions>(
 	context: AuthContext,
 	options?: O | undefined,
@@ -215,13 +228,18 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 	 * `defaultFindManyLimit` rows, which is not enough for a list that is
 	 * counted against a limit or has to hold one particular row.
 	 */
-	const findEvery = <T>(
+	const findEvery = async <T>(
 		adapter: Parameters<typeof findAllPages>[0],
 		query: Parameters<typeof findAllPages>[1],
-	) =>
-		findAllPages<T>(adapter, query, {
+	): Promise<T[]> => {
+		const rows = await findAllPages<T>(adapter, query, {
 			defaultPageSize: context.options.advanced?.database?.defaultFindManyLimit,
 		});
+		// The rows are read by id, the one order that is the same from page to
+		// page. These lists are shown to people, who expect them in the order the
+		// rows were made, as an unpaged query returned them.
+		return rows.sort((a, b) => createdAtOf(a) - createdAtOf(b));
+	};
 	const orgAdditionalFields = options?.schema?.organization?.additionalFields;
 	const memberAdditionalFields = options?.schema?.member?.additionalFields;
 	const invitationAdditionalFields =

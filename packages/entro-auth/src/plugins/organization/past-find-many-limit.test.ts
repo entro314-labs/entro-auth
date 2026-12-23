@@ -133,6 +133,72 @@ describe("organization checks past the default findMany limit", () => {
 		expect(left).toHaveLength(0);
 	});
 
+	it("lists organizations, teams and invitations oldest first", async () => {
+		const { auth, headers, org, ctx, createTeam } = await setup({
+			teams: { enabled: true },
+			invitationLimit: 50,
+		});
+		// Creation times a second apart, in an order unrelated to the ids.
+		const at = (n: number) => new Date(Date.UTC(2030, 0, 1, 0, 0, n));
+		const organizations = [org.id];
+		const teams: string[] = [];
+		const invitations: string[] = [];
+		for (let n = 1; n <= 4; n++) {
+			const created = await auth.api.createOrganization({
+				body: { name: `Org ${n}`, slug: `org-${n}` },
+				headers,
+			});
+			organizations.push(created!.id);
+			teams.push((await createTeam(`Team ${n}`)).id);
+			const invitation = await auth.api.createInvitation({
+				body: {
+					email: `ordered-${n}@example.com`,
+					role: "member",
+					organizationId: org.id,
+				},
+				headers,
+			});
+			invitations.push(invitation.id);
+		}
+		const stamp = async (model: string, field: string, ids: string[]) => {
+			for (const [index, id] of ids.toReversed().entries()) {
+				await ctx.adapter.update({
+					model,
+					where: [{ field, value: id }],
+					update: { createdAt: at(index) },
+				});
+			}
+			return ids.toReversed();
+		};
+		const organizationOrder = await stamp(
+			"member",
+			"organizationId",
+			organizations,
+		);
+		const teamOrder = await stamp("team", "id", teams);
+		const invitationOrder = await stamp("invitation", "id", invitations);
+
+		const listedOrganizations = await auth.api.listOrganizations({ headers });
+		const listedTeams = await (
+			auth.api as unknown as {
+				listOrganizationTeams: (input: {
+					query: { organizationId: string };
+					headers: Headers;
+				}) => Promise<{ id: string }[]>;
+			}
+		).listOrganizationTeams({ query: { organizationId: org.id }, headers });
+		const listedInvitations = await auth.api.listInvitations({
+			query: { organizationId: org.id },
+			headers,
+		});
+
+		expect(listedOrganizations.map((row) => row.id)).toEqual(organizationOrder);
+		expect(
+			listedTeams.map((row) => row.id).filter((id) => teams.includes(id)),
+		).toEqual(teamOrder);
+		expect(listedInvitations.map((row) => row.id)).toEqual(invitationOrder);
+	});
+
 	it("takes a removed member out of every team", async () => {
 		const { auth, headers, org, ctx, addMember, createTeam } = await setup({
 			teams: { enabled: true },

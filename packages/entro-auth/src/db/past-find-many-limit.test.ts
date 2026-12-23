@@ -46,6 +46,27 @@ describe("sessions past the default findMany limit", () => {
 		expect(sessions).toHaveLength(total);
 	});
 
+	it("lists them oldest first, as an unpaged query returned them", async () => {
+		const { auth, context, userId, signIns } = await setup();
+		// Creation times a second apart, in an order unrelated to the ids.
+		const order: string[] = [];
+		for (const [index, signIn] of signIns.toReversed().entries()) {
+			const current = await auth.api.getSession({ headers: signIn.headers });
+			await context.adapter.update({
+				model: "session",
+				where: [{ field: "id", value: current!.session.id }],
+				update: { createdAt: new Date(Date.UTC(2030, 0, 1, 0, 0, index)) },
+			});
+			order.push(current!.session.id);
+		}
+
+		const sessions = await context.internalAdapter.listSessions(userId);
+
+		expect(
+			sessions.map((session) => session.id).filter((id) => order.includes(id)),
+		).toEqual(order);
+	});
+
 	it("revokes every other session", async () => {
 		const { auth, context, userId, signIns } = await setup();
 
