@@ -50,7 +50,7 @@ export async function generateRelayState(
 	};
 
 	try {
-		return generateGenericState(c, stateData, {
+		return await generateGenericState(c, stateData, {
 			cookieName: "relay_state",
 		});
 	} catch (error) {

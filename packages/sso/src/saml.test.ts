@@ -820,6 +820,37 @@ describe("SAML SSO with defaultSSO array", async () => {
 		});
 	});
 
+	it("reports a failed relay state write as SSO_STATE_NOT_CREATED", async () => {
+		const failing = entroAuth({
+			database: memory,
+			baseURL: "http://localhost:3000",
+			emailAndPassword: {
+				enabled: true,
+			},
+			plugins: [sso(ssoOptions)],
+			databaseHooks: {
+				verification: {
+					create: {
+						async before() {
+							throw new Error("verification write failed");
+						},
+					},
+				},
+			},
+		});
+
+		await expect(
+			failing.api.signInSSO({
+				body: {
+					providerId: "default-saml",
+					callbackURL: "http://localhost:3000/dashboard",
+				},
+			}),
+		).rejects.toMatchObject({
+			body: { code: "SSO_STATE_NOT_CREATED" },
+		});
+	});
+
 	it("should reject additionalParams when routing to a SAML provider", async () => {
 		await expect(
 			auth.api.signInSSO({
