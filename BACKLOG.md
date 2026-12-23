@@ -46,7 +46,7 @@ Open:
 
 - The tests run on Node only. Nothing here runs the suite on workerd, Bun or Deno.
 - Since 2026-12-24 the tests are typechecked (`tsconfig.json` includes `test`); some still use `any`.
-- The plugin defines no error codes (`defineErrorCodes`): its endpoints raise `APIError`s with messages only. They need declared codes, `SCIM_PROVISIONING_ERROR_CODES`, and the i18n packs. Sized 2026-12-24: 24 sites in `index.ts` (server-only calls) and 41 through `refuse()` in `registry-endpoints.ts`, which a browser can reach, so those codes belong in the 23 language packs too.
+- Fixed 2026-12-24: every error carries a declared code (`SCIM_PROVISIONING_ERROR_CODES`, 36 codes over 64 sites, on the plugin as `$ERROR_CODES`); the messages are unchanged. The codes are not in the language packs: nearly every message names a target or a count, which a pack's fixed text cannot, and a translated administration screen is better served by mapping the code itself.
 - The docs pages (`docs/content/docs/plugins/scim-provisioning/`) are in English only. Their code examples were compiled against the built packages; statements about how each application behaves come from the source's guides and were not re-run here.
 - Fixed 2026-12-23: `scimProvisioningDecommission` is typed with its preview and `forget` answers (`SCIMProvisioningDecommissionResult`).
 - Google group addresses start with `ea-` (the source used `ba-`).

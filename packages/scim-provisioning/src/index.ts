@@ -10,6 +10,7 @@ import {
 } from "entro-auth/api";
 import * as z from "zod";
 import { AUDIT_MODEL, AUDIT_PAGE_MAX } from "./audit";
+import { SCIM_PROVISIONING_ERROR_CODES } from "./error-codes";
 import {
 	attributesOption,
 	enterpriseOption,
@@ -58,6 +59,7 @@ export {
 	type ScimUser,
 } from "./scim-client";
 export type { ScimAuth } from "./credentials";
+export { SCIM_PROVISIONING_ERROR_CODES } from "./error-codes";
 export type { FetchLike } from "./http";
 export {
 	verifyWebhookSignature,
@@ -388,6 +390,16 @@ export type SCIMProvisioningDecommissionResult =
 			skipped: string[];
 			decommission: DecommissionStatus;
 	  };
+
+type ErrorCode =
+	(typeof SCIM_PROVISIONING_ERROR_CODES)[keyof typeof SCIM_PROVISIONING_ERROR_CODES];
+
+/** An error with its declared code; `message` says what the code alone does not. */
+const fail = (
+	status: "BAD_REQUEST" | "NOT_FOUND",
+	error: ErrorCode,
+	message: string,
+) => new APIError(status, { code: error.code, message });
 
 type SchemaDef = {
 	type?: string;
@@ -821,6 +833,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 	return {
 		id: "scim-provisioning",
 		version: PACKAGE_VERSION,
+		$ERROR_CODES: SCIM_PROVISIONING_ERROR_CODES,
 		schema: {
 			[JOB_MODEL]: {
 				fields: {
@@ -1341,14 +1354,17 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							drift: async (targetId, after, limit) => {
 								const target = await s.source.get(targetId);
 								if (!target)
-									throw new APIError("NOT_FOUND", {
-										message: `[scim] no target ${targetId}`,
-									});
+									throw fail(
+										"NOT_FOUND",
+										SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+										`[scim] no target ${targetId}`,
+									);
 								if (pauseReason(target) === "unreadable")
-									throw new APIError("BAD_REQUEST", {
-										message:
-											"[scim] its stored credentials can't be read (was the secret changed?): give them again",
-									});
+									throw fail(
+										"BAD_REQUEST",
+										SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_UNREADABLE,
+										"[scim] its stored credentials can't be read (was the secret changed?): give them again",
+									);
 								return s.box.drift(target, after, limit);
 							},
 						};
@@ -1382,9 +1398,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					let next: string | null = null;
 					if (targetId !== undefined) {
 						if (!(await s.source.get(targetId)))
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] unknown target ${targetId}`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+								`[scim] unknown target ${targetId}`,
+							);
 						ids = [targetId];
 					} else {
 						// A page of targets (`limit`; then `after: next`): each costs a few queries, and with a
@@ -1463,9 +1481,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					const one =
 						targetId === undefined ? undefined : await s.source.get(targetId);
 					if (one === null)
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] unknown target ${targetId}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+							`[scim] unknown target ${targetId}`,
+						);
 					let queued = 0;
 					// At every target the change concerns (an organization's: its members and those with an account there), or the one named.
 					if (userId)
@@ -1500,9 +1520,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					if (!s) throw new Error("[scim] not initialized");
 					const targetId = ctx.body?.targetId;
 					if (targetId !== undefined && !(await s.source.get(targetId)))
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] unknown target ${targetId}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+							`[scim] unknown target ${targetId}`,
+						);
 					return ctx.json(
 						await s.box.failures({
 							targetId,
@@ -1535,18 +1557,23 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					if (!s) throw new Error("[scim] not initialized");
 					const target = await s.source.get(ctx.body.targetId);
 					if (!target)
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] unknown target ${ctx.body.targetId}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+							`[scim] unknown target ${ctx.body.targetId}`,
+						);
 					if (target.type === "webhook")
-						throw new APIError("BAD_REQUEST", {
-							message:
-								"[scim] a webhook receiver can't be listed, so it has no drift to report",
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_WEBHOOK_HAS_NO_DRIFT,
+							"[scim] a webhook receiver can't be listed, so it has no drift to report",
+						);
 					if (pauseReason(target) === "unreadable")
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] target ${target.id}: its stored credentials can't be read (was the secret changed?): give them again`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_UNREADABLE,
+							`[scim] target ${target.id}: its stored credentials can't be read (was the secret changed?): give them again`,
+						);
 					return ctx.json(
 						await s.box.drift(
 							target,
@@ -1595,26 +1622,33 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					const s = stateOf(ctx.context);
 					if (!s) throw new Error("[scim] not initialized");
 					if (!options.decommission)
-						throw new APIError("BAD_REQUEST", {
-							message:
-								"[scim] decommissioning needs the plugin's `decommission: true` option (and its table)",
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_NOT_ENABLED,
+							"[scim] decommissioning needs the plugin's `decommission: true` option (and its table)",
+						);
 					const { targetId, preview, confirm, cancel, forget } = ctx.body;
 					const target = await s.source.get(targetId);
 					if (!target)
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] unknown target ${targetId}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+							`[scim] unknown target ${targetId}`,
+						);
 					if (!options.targets.some((t) => t.id === targetId))
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] target ${targetId} is an organization's: decommission it through the registry`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_ORGANIZATION_TARGET_USE_REGISTRY,
+							`[scim] target ${targetId} is an organization's: decommission it through the registry`,
+						);
 					if (forget) {
 						const done = await s.box.forgetAccounts(targetId, forget, "server");
 						if (done === null)
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] target ${targetId}: accounts are forgotten only while a decommission runs, or once it's complete`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_FORGET_NEEDS_DECOMMISSION,
+								`[scim] target ${targetId}: accounts are forgotten only while a decommission runs, or once it's complete`,
+							);
 						if (done.forgotten.length)
 							await s.box.audit.record({
 								targetId,
@@ -1635,9 +1669,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					}
 					if (cancel) {
 						if (!(await s.box.cancelDecommission(targetId, "server")))
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] target ${targetId}: no decommission is running that can be cancelled (a complete one, or a purge, can't be)`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NO_DECOMMISSION_TO_CANCEL,
+								`[scim] target ${targetId}: no decommission is running that can be cancelled (a complete one, or a purge, can't be)`,
+							);
 						ctx.context.logger.warn(
 							`[scim] ${targetId}: decommission cancelled (by the server); queueing its accounts and groups again`,
 						);
@@ -1663,21 +1699,27 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 							});
 						const row = await s.box.decommissionOf(targetId);
 						if (row?.phase === "purge" && row.state === "complete")
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] target ${targetId}: its purge is complete`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_PURGE_COMPLETE,
+								`[scim] target ${targetId}: its purge is complete`,
+							);
 						if (row?.phase !== "purge") {
 							if (row?.state !== "complete")
-								throw new APIError("BAD_REQUEST", {
-									message: `[scim] target ${targetId}: a purge comes after a complete decommission`,
-								});
+								throw fail(
+									"BAD_REQUEST",
+									SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_PURGE_NEEDS_COMPLETE_DECOMMISSION,
+									`[scim] target ${targetId}: a purge comes after a complete decommission`,
+								);
 							if (
 								counts.accounts > PURGE_CONFIRM_ABOVE &&
 								confirm !== counts.accounts
 							)
-								throw new APIError("BAD_REQUEST", {
-									message: `[scim] target ${targetId}: confirm the number of accounts to delete: ${counts.accounts} (preview: true shows it)`,
-								});
+								throw fail(
+									"BAD_REQUEST",
+									SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CONFIRMATION_REQUIRED,
+									`[scim] target ${targetId}: confirm the number of accounts to delete: ${counts.accounts} (preview: true shows it)`,
+								);
 							// Only the call that started it says so (two at once: one starts, the other nudges).
 							if ((await s.box.startPurge(targetId, "server"))?.started) {
 								ctx.context.logger.warn(
@@ -1706,18 +1748,24 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 						});
 					const row = await s.box.decommissionOf(targetId);
 					if (row?.state === "complete")
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] target ${targetId}: its decommission is complete`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_COMPLETE,
+							`[scim] target ${targetId}: its decommission is complete`,
+						);
 					if (row?.state !== "running") {
 						if (target.decommission !== true)
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] target ${targetId}: mark it \`decommission: true\` in its options and deploy that first`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_NOT_MARKED,
+								`[scim] target ${targetId}: mark it \`decommission: true\` in its options and deploy that first`,
+							);
 						if (confirm !== counts.accounts)
-							throw new APIError("BAD_REQUEST", {
-								message: `[scim] target ${targetId}: confirm the number of accounts to deactivate: ${counts.accounts} (preview: true shows it)`,
-							});
+							throw fail(
+								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CONFIRMATION_REQUIRED,
+								`[scim] target ${targetId}: confirm the number of accounts to deactivate: ${counts.accounts} (preview: true shows it)`,
+							);
 						if ((await s.box.startDecommission(targetId, "server")).started) {
 							ctx.context.logger.warn(
 								`[scim] ${targetId}: decommission started (by the server): ${counts.accounts} accounts to deactivate, ${counts.groups} groups to empty`,
@@ -1758,16 +1806,19 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					const s = stateOf(ctx.context);
 					if (!s) throw new Error("[scim] not initialized");
 					if (!options.audit)
-						throw new APIError("BAD_REQUEST", {
-							message:
-								"[scim] the audit history needs the plugin's `audit` option (and its table)",
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_AUDIT_NOT_ENABLED,
+							"[scim] the audit history needs the plugin's `audit` option (and its table)",
+						);
 					try {
 						return ctx.json(await s.box.audit.list(ctx.body ?? {}));
 					} catch (e) {
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] ${(e as Error).message}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_INVALID_AUDIT_QUERY,
+							`[scim] ${(e as Error).message}`,
+						);
 					}
 				},
 			),
@@ -1811,9 +1862,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					const one =
 						targetId === undefined ? undefined : await s.source.get(targetId);
 					if (one === null)
-						throw new APIError("BAD_REQUEST", {
-							message: `[scim] unknown target ${targetId}`,
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+							`[scim] unknown target ${targetId}`,
+						);
 					const targetList = one ? [one] : await s.source.every();
 					const all = targetList.map((t) => t.id);
 					const targetIds = all;
@@ -1827,10 +1880,11 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 						cursor,
 					);
 					if (!handedOut)
-						throw new APIError("BAD_REQUEST", {
-							message:
-								"[scim] unknown cursor: pass `after` the `next` of a previous reconcile",
-						});
+						throw fail(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_UNKNOWN_CURSOR,
+							"[scim] unknown cursor: pass `after` the `next` of a previous reconcile",
+						);
 					const gone = handedOut[3];
 					if (gone !== undefined && !all.includes(gone)) {
 						// Its target was removed since (an organization deleted it): go on from the next one.

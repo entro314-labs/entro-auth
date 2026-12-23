@@ -17,6 +17,7 @@ import {
 import * as z from "zod";
 import { AUDIT_PAGE_MAX } from "./audit";
 import type { AuditInput } from "./audit";
+import { SCIM_PROVISIONING_ERROR_CODES } from "./error-codes";
 import {
 	clientFor,
 	credentialsMarkerKey,
@@ -169,12 +170,18 @@ export interface StoredTargetView {
 	updatedAt: Date | string;
 }
 
+type ErrorCode =
+	(typeof SCIM_PROVISIONING_ERROR_CODES)[keyof typeof SCIM_PROVISIONING_ERROR_CODES];
+
+/** An error with its declared code; `message` says what the code alone does not. */
 const refuse = (
 	status: "FORBIDDEN" | "BAD_REQUEST" | "NOT_FOUND" | "CONFLICT",
+	error: ErrorCode,
 	message: string,
 	issues?: string[],
 ) =>
 	new APIError(status, {
+		code: error.code,
 		message: `[scim] ${message}`,
 		...(issues ? { issues } : {}),
 	});
@@ -251,6 +258,7 @@ async function actorOf(
 	if (!options)
 		throw refuse(
 			"NOT_FOUND",
+			SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_REGISTRY_NOT_ENABLED,
 			"the target registry isn't enabled (registry option)",
 		);
 	const s = (
@@ -258,10 +266,19 @@ async function actorOf(
 			session?: { user: { id: string }; session: Record<string, unknown> };
 		}
 	).session;
-	if (!s) throw refuse("FORBIDDEN", "sign in to manage targets");
+	if (!s)
+		throw refuse(
+			"FORBIDDEN",
+			SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_SIGN_IN_REQUIRED,
+			"sign in to manage targets",
+		);
 	// An administrator acting as someone else doesn't manage targets as them.
 	if (s.session.impersonatedBy)
-		throw refuse("FORBIDDEN", "not while impersonating");
+		throw refuse(
+			"FORBIDDEN",
+			SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_WHILE_IMPERSONATING,
+			"not while impersonating",
+		);
 	if (o.change) {
 		// Fresh, as Entro Auth asks for a password or email change: a session cookie stolen days ago
 		// mustn't be able to point an organization's users at another app.
@@ -274,6 +291,7 @@ async function actorOf(
 		if (freshAge !== 0 && !(Date.now() - createdAt < freshAge * 1000))
 			throw refuse(
 				"FORBIDDEN",
+				SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_SESSION_NOT_FRESH,
 				"sign in again to change targets (the session isn't fresh)",
 			);
 	}
@@ -283,7 +301,12 @@ async function actorOf(
 				unknown
 		  >)
 		| null;
-	if (!user || isBanned(user)) throw refuse("FORBIDDEN", "not allowed");
+	if (!user || isBanned(user))
+		throw refuse(
+			"FORBIDDEN",
+			SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_ALLOWED,
+			"not allowed",
+		);
 	let host = false;
 	if (options.canManage) {
 		try {
@@ -317,7 +340,11 @@ async function actorOf(
 		}
 	}
 	if (!host && organizations.size === 0)
-		throw refuse("FORBIDDEN", "not allowed");
+		throw refuse(
+			"FORBIDDEN",
+			SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_ALLOWED,
+			"not allowed",
+		);
 	return { userId: user.id, host, organizations };
 }
 
@@ -426,6 +453,7 @@ export function registryEndpoints(
 		if (!actor || !may(actor, row.organizationId))
 			throw refuse(
 				"FORBIDDEN",
+				SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_ROLE_REQUIRED,
 				`its decommission is ${state}: only those who may decommission it may ${what} it (registry.decommissionRoles)`,
 			);
 	}
@@ -443,7 +471,11 @@ export function registryEndpoints(
 		})) as TargetRow[];
 		const row = rows.find((r) => r.targetId === id);
 		if (!row || !may(actor, row.organizationId))
-			throw refuse("NOT_FOUND", `no target ${id}`);
+			throw refuse(
+				"NOT_FOUND",
+				SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_NOT_FOUND,
+				`no target ${id}`,
+			);
 		return row;
 	}
 
@@ -484,7 +516,11 @@ export function registryEndpoints(
 	/** Throws 400 for settings too large to store, before anything parses them (GHSA-mrhx-c7xc-m3w5). */
 	const sized = (rawSettings: unknown) => {
 		if (JSON.stringify(rawSettings ?? {}).length > MAX_CONFIG_BYTES)
-			throw refuse("BAD_REQUEST", "settings are too large");
+			throw refuse(
+				"BAD_REQUEST",
+				SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_SETTINGS_TOO_LARGE,
+				"settings are too large",
+			);
 	};
 
 	/** Settings and credentials checked as a whole target; throws 400 with every problem. */
@@ -533,7 +569,13 @@ export function registryEndpoints(
 				if (whole) issues.push(...host.targetProblems(whole));
 			}
 		}
-		if (issues.length) throw refuse("BAD_REQUEST", "invalid target", issues);
+		if (issues.length)
+			throw refuse(
+				"BAD_REQUEST",
+				SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_INVALID_TARGET,
+				"invalid target",
+				issues,
+			);
 		const c = credentials.data as StoredCredentials;
 		// A token that's a JWT says when it expires: kept in the settings, so the scheduled run's
 		// check reads it there instead of decrypting every target's credentials.
@@ -579,12 +621,17 @@ export function registryEndpoints(
 					if (actor.organizations.size > 1)
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_ORGANIZATION_REQUIRED,
 							"organizationId: required (you administer several organizations)",
 						);
 					organizationId = [...actor.organizations][0];
 				}
 				if (organizationId !== undefined && !may(actor, organizationId))
-					throw refuse("FORBIDDEN", "not allowed");
+					throw refuse(
+						"FORBIDDEN",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_ALLOWED,
+						"not allowed",
+					);
 				const limit = ctx.query?.limit ?? 100;
 				const rows = (await adapterOf(ctx).findMany({
 					model: TARGET_MODEL,
@@ -627,14 +674,22 @@ export function registryEndpoints(
 				const actor = await actorOf(ctx, host.options, { change: true });
 				const { organizationId, requestId } = ctx.body;
 				if (!may(actor, organizationId))
-					throw refuse("FORBIDDEN", "not allowed");
+					throw refuse(
+						"FORBIDDEN",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_ALLOWED,
+						"not allowed",
+					);
 				const adapter = adapterOf(ctx);
 				const org = (await adapter.findOne({
 					model: "organization",
 					where: [{ field: "id", value: organizationId }],
 				})) as { id: string } | null;
 				if (!org || org.id !== organizationId)
-					throw refuse("BAD_REQUEST", `no organization ${organizationId}`);
+					throw refuse(
+						"BAD_REQUEST",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_ORGANIZATION_NOT_FOUND,
+						`no organization ${organizationId}`,
+					);
 				let targetId = requestId
 					? await requestTargetId(organizationId, requestId)
 					: `t-${crypto.randomUUID()}`;
@@ -644,7 +699,11 @@ export function registryEndpoints(
 				)
 					targetId = `t-${crypto.randomUUID()}`;
 				if (host.codeIds.some((c) => c.toLowerCase() === targetId))
-					throw refuse("CONFLICT", "requestId: use another");
+					throw refuse(
+						"CONFLICT",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_REQUEST_ID_IN_USE,
+						"requestId: use another",
+					);
 				const { settings, credentials } = check(
 					{ targetId, organizationId },
 					ctx.body.settings,
@@ -661,6 +720,7 @@ export function registryEndpoints(
 					if (stored === null)
 						throw refuse(
 							"CONFLICT",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_REQUEST_ID_CREDENTIALS_UNREADABLE,
 							"requestId: the target it created has credentials that can't be read (was Entro Auth's secret changed?); a new create needs a new requestId",
 						);
 					const same =
@@ -671,6 +731,7 @@ export function registryEndpoints(
 					if (!same)
 						throw refuse(
 							"CONFLICT",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_REQUEST_ID_MISMATCH,
 							"requestId: already used to create a target with other settings, credentials or enabled (or it was changed since); a new create needs a new requestId",
 						);
 					await instance(ctx).resync(targetId, { resume: false });
@@ -699,6 +760,7 @@ export function registryEndpoints(
 					)
 						throw refuse(
 							"CONFLICT",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_REQUEST_ID_TARGET_REMOVED,
 							"requestId: the target it created was removed since; a new create needs a new requestId",
 						);
 				}
@@ -715,6 +777,7 @@ export function registryEndpoints(
 				if (existing.length >= max)
 					throw refuse(
 						"CONFLICT",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_LIMIT_REACHED,
 						`an organization has at most ${max} targets`,
 					);
 				const now = new Date();
@@ -812,6 +875,7 @@ export function registryEndpoints(
 					if (type !== row.type)
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_TYPE_IMMUTABLE,
 							`a target's type can't change (it's ${row.type}): remove it and connect a new one`,
 						);
 					sized(settings);
@@ -822,12 +886,14 @@ export function registryEndpoints(
 						if (moves)
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_REQUIRED_FOR_DESTINATION_CHANGE,
 								"changing where a target sends (its URL, or Google's clientEmail or adminEmail) needs its credentials given again",
 							);
 						current = await readable(ctx, row);
 						if (!current)
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_UNREADABLE,
 								"its stored credentials can't be read (was the secret changed?): give credentials too",
 							);
 					}
@@ -838,6 +904,7 @@ export function registryEndpoints(
 					if (decommission === "running" || decommission === "complete")
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSIONED_TARGET_CANNOT_MOVE,
 							"a target being decommissioned (or decommissioned) can't be pointed at another app: connect a new target for that",
 						);
 					const checked = check(row, settings, ctx.body.credentials ?? current);
@@ -870,6 +937,7 @@ export function registryEndpoints(
 				if (written === 0)
 					throw refuse(
 						"CONFLICT",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_CHANGED,
 						"the target was changed meanwhile: read it again and retry",
 					);
 				const saved = { ...row, ...update } as TargetRow;
@@ -954,6 +1022,7 @@ export function registryEndpoints(
 				)
 					throw refuse(
 						"CONFLICT",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_ACCOUNTS_STILL_ACTIVE,
 						`${abandoned.accounts} accounts made through this target are still active at the app: decommission it first, or delete with abandon: true to leave them as they are`,
 					);
 				// The target first: deliveries look it up each time, so none starts after this. One
@@ -1106,6 +1175,7 @@ export function registryEndpoints(
 				if (!d)
 					throw refuse(
 						"BAD_REQUEST",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_NOT_ENABLED,
 						"decommissioning isn't enabled (the plugin's decommission option)",
 					);
 				const by = `user:${actor.userId}`;
@@ -1114,6 +1184,7 @@ export function registryEndpoints(
 					if (done === null)
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_FORGET_NEEDS_DECOMMISSION,
 							"accounts are forgotten only while a decommission runs, or once it's complete",
 						);
 					if (done.forgotten.length) {
@@ -1138,6 +1209,7 @@ export function registryEndpoints(
 					if (!(await d.cancel(row.targetId, by)))
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NO_DECOMMISSION_TO_CANCEL,
 							"no decommission is running that can be cancelled (a complete one, or a purge, can't be)",
 						);
 					const left = await i.counts(row.targetId);
@@ -1160,21 +1232,28 @@ export function registryEndpoints(
 						});
 					const current = await d.row(row.targetId);
 					if (current?.phase === "purge" && current.state === "complete")
-						throw refuse("BAD_REQUEST", "its purge is complete");
+						throw refuse(
+							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_PURGE_COMPLETE,
+							"its purge is complete",
+						);
 					if (current?.phase !== "purge") {
 						if (current?.state !== "complete")
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_PURGE_NEEDS_COMPLETE_DECOMMISSION,
 								"a purge comes after a complete decommission",
 							);
 						if (!truthy(row.enabled))
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_DISABLED,
 								"the target is disabled: enable it first",
 							);
 						if (!(await readable(ctx, row)))
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_UNREADABLE,
 								"its stored credentials can't be read (was the secret changed?): give them again first",
 							);
 						if (
@@ -1183,6 +1262,7 @@ export function registryEndpoints(
 						)
 							throw refuse(
 								"BAD_REQUEST",
+								SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CONFIRMATION_REQUIRED,
 								`confirm the number of accounts to delete: ${counts.accounts} (preview: true shows it)`,
 							);
 						if (await d.purge(row.targetId, by)) {
@@ -1206,22 +1286,29 @@ export function registryEndpoints(
 					});
 				const state = await d.state(row.targetId);
 				if (state === "complete")
-					throw refuse("BAD_REQUEST", "its decommission is complete");
+					throw refuse(
+						"BAD_REQUEST",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_DECOMMISSION_COMPLETE,
+						"its decommission is complete",
+					);
 				if (state !== "running") {
 					// Its deliveries must be able to reach the app.
 					if (!truthy(row.enabled))
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_TARGET_DISABLED,
 							"the target is disabled: enable it first",
 						);
 					if (!(await readable(ctx, row)))
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CREDENTIALS_UNREADABLE,
 							"its stored credentials can't be read (was the secret changed?): give them again first",
 						);
 					if (ctx.body.confirm !== counts.accounts)
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_CONFIRMATION_REQUIRED,
 							`confirm the number of accounts to deactivate: ${counts.accounts} (preview: true shows it)`,
 						);
 					if (await d.start(row.targetId, by)) {
@@ -1261,6 +1348,7 @@ export function registryEndpoints(
 				if (!i.audit.on)
 					throw refuse(
 						"BAD_REQUEST",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_AUDIT_NOT_ENABLED,
 						"the audit history isn't enabled (the plugin's audit option)",
 					);
 				let organizationId = ctx.body.organizationId;
@@ -1268,12 +1356,17 @@ export function registryEndpoints(
 					if (actor.organizations.size > 1)
 						throw refuse(
 							"BAD_REQUEST",
+							SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_ORGANIZATION_REQUIRED,
 							"organizationId: required (you administer several organizations)",
 						);
 					organizationId = [...actor.organizations][0];
 				}
 				if (organizationId !== undefined && !may(actor, organizationId))
-					throw refuse("FORBIDDEN", "not allowed");
+					throw refuse(
+						"FORBIDDEN",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_NOT_ALLOWED,
+						"not allowed",
+					);
 				try {
 					return ctx.json(
 						await i.audit.list({
@@ -1284,7 +1377,11 @@ export function registryEndpoints(
 						}),
 					);
 				} catch (e) {
-					throw refuse("BAD_REQUEST", (e as Error).message);
+					throw refuse(
+						"BAD_REQUEST",
+						SCIM_PROVISIONING_ERROR_CODES.SCIM_PROVISIONING_INVALID_AUDIT_QUERY,
+						(e as Error).message,
+					);
 				}
 			},
 		),
