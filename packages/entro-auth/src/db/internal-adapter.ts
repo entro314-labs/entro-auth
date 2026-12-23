@@ -83,6 +83,44 @@ export const createInternalAdapter = (
 		defaultPageSize: options.advanced?.database?.defaultFindManyLimit,
 	};
 	const verificationConsumeLocks = new Map<string, Promise<void>>();
+
+	/**
+	 * The one account with exactly this provider and account id.
+	 *
+	 * A provider's account id is an opaque, case-sensitive string, and a
+	 * database may call two of them equal when they differ in case, accents or
+	 * trailing spaces (MySQL and SQL Server do by default). Every row the
+	 * database returns is therefore compared again here, and only an exact
+	 * match is the account. Two exact matches are refused, as before.
+	 */
+	async function findAccountByExactKey<T extends Account>(
+		key: { providerId: string; accountId: string },
+		join?: { user: true },
+	): Promise<T | null> {
+		const candidates = await findAllPages<T>(
+			await getCurrentAdapter(adapter),
+			{
+				model: "account",
+				where: [
+					{ field: "providerId", value: key.providerId },
+					{ field: "accountId", value: key.accountId },
+				],
+				...(join ? { join } : {}),
+			},
+			pageSize,
+		);
+		const exact = candidates.filter(
+			(account) =>
+				account.providerId === key.providerId &&
+				account.accountId === key.accountId,
+		);
+		if (exact.length > 1) {
+			throw new EntroAuthError(
+				`Multiple accounts match the same accountId for provider ${JSON.stringify(key.providerId)}. Resolve duplicate account identities before continuing.`,
+			);
+		}
+		return exact[0] ?? null;
+	}
 	let nextVerificationCleanupAt = 0;
 	const sessionExpiration = options.session?.expiresIn || 60 * 60 * 24 * 7; // 7 days
 	// With secondary storage, the database is the authoritative session store
@@ -1336,31 +1374,9 @@ export const createInternalAdapter = (
 			);
 		},
 		findAccountOwnerByKey: async ({ providerId, accountId }) => {
-			const accountsWithUsers = await (
-				await getCurrentAdapter(adapter)
-			).findMany<Account & { user: User | null }>({
-				model: "account",
-				where: [
-					{
-						field: "providerId",
-						value: providerId,
-					},
-					{
-						field: "accountId",
-						value: accountId,
-					},
-				],
-				limit: 2,
-				join: {
-					user: true,
-				},
-			});
-			if (accountsWithUsers.length > 1) {
-				throw new EntroAuthError(
-					`Multiple accounts match the same accountId for provider ${JSON.stringify(providerId)}. Resolve duplicate account identities before continuing.`,
-				);
-			}
-			const accountWithUser = accountsWithUsers[0];
+			const accountWithUser = await findAccountByExactKey<
+				Account & { user: User | null }
+			>({ providerId, accountId }, { user: true });
 			if (!accountWithUser) return null;
 			const { user, ...account } = accountWithUser;
 			return user
@@ -1542,28 +1558,7 @@ export const createInternalAdapter = (
 			});
 		},
 		findAccountByKey: async ({ providerId, accountId }) => {
-			const accounts = await (
-				await getCurrentAdapter(adapter)
-			).findMany<Account>({
-				model: "account",
-				limit: 2,
-				where: [
-					{
-						field: "providerId",
-						value: providerId,
-					},
-					{
-						field: "accountId",
-						value: accountId,
-					},
-				],
-			});
-			if (accounts.length > 1) {
-				throw new EntroAuthError(
-					`Multiple accounts match the same accountId for provider ${JSON.stringify(providerId)}. Resolve duplicate account identities before continuing.`,
-				);
-			}
-			return accounts[0] ?? null;
+			return findAccountByExactKey<Account>({ providerId, accountId });
 		},
 		findAccountByUserId: async (userId: string) => {
 			const account = await (
