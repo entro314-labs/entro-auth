@@ -878,8 +878,10 @@ describe("internal adapter test", async () => {
 			name: "Updated Again",
 		});
 
-		// Should be rounded down to 0
-		expect(capturedTTLs.at(-1)).toBe(0);
+		// It rounds down to 0, which secondary storage reads as "no expiry": the
+		// entry is dropped, not stored for good.
+		expect(capturedTTLs).not.toContain(0);
+		expect(mockStorage.has(almostExpiredSession.token)).toBe(false);
 
 		// Test case 3: Large TTL with fractional component
 		capturedTTLs.length = 0; // Clear array

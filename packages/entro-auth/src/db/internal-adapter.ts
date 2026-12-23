@@ -150,7 +150,15 @@ export const createInternalAdapter = (
 				const parsed = safeJSONParse<{ session: Session; user: User }>(cached);
 				if (!parsed) return;
 
-				const sessionTTL = getTTLSeconds(parsed.session.expiresAt, now);
+				const sessionTTL = Math.floor(
+					getTTLSeconds(parsed.session.expiresAt, now),
+				);
+				// Secondary storage reads a zero ttl as no expiry, so a session in
+				// its last second is dropped, not stored for good.
+				if (sessionTTL <= 0) {
+					await secondaryStorage.delete(token);
+					return;
+				}
 
 				await secondaryStorage.set(
 					token,
@@ -158,7 +166,7 @@ export const createInternalAdapter = (
 						session: parsed.session,
 						user,
 					}),
-					Math.floor(sessionTTL),
+					sessionTTL,
 				);
 			}),
 		);
