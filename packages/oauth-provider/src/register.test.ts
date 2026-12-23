@@ -2101,6 +2101,40 @@ describe("oauth register - application_type", async () => {
 		expect(body.error).toBe("invalid_redirect_uri");
 	});
 
+	/**
+	 * A URL parser reads `\` as `/` in an http address, so the host of
+	 * `http://other.example\@localhost/cb` is `other.example`.
+	 *
+	 * @see https://url.spec.whatwg.org/#authority-state
+	 */
+	it.each([
+		"http://other.example\\@localhost/callback",
+		"http://other.example\\@127.0.0.1/callback",
+		"http://other.example\\@[::1]/callback",
+		"http://user@localhost/callback",
+	])(
+		"rejects %s, whose text names a loopback host and whose address does not",
+		async (redirectUri) => {
+			const response = await register({
+				application_type: "native",
+				token_endpoint_auth_method: "none",
+				redirect_uris: [redirectUri],
+			});
+			expect(response.status).toBe(400);
+			const body = (await response.json()) as { error?: string };
+			expect(body.error).toBe("invalid_redirect_uri");
+		},
+	);
+
+	it("registers a native client with an IPv6 loopback redirect URI", async () => {
+		const response = await register({
+			application_type: "native",
+			token_endpoint_auth_method: "none",
+			redirect_uris: ["http://[::1]:3005/callback"],
+		});
+		expect(response.status).toBe(201);
+	});
+
 	it("rejects loopback back-channel logout targets", async () => {
 		const response = await register({
 			application_type: "native",

@@ -278,9 +278,21 @@ function getRawHttpHostname(redirectUri: string): string | null {
 
 function isExactLoopbackHttpRedirectUri(redirectUri: string): boolean {
 	const hostname = getRawHttpHostname(redirectUri);
-	return (
-		hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
-	);
+	if (
+		hostname !== "localhost" &&
+		hostname !== "127.0.0.1" &&
+		hostname !== "[::1]"
+	) {
+		return false;
+	}
+	// The text has to name the host a browser goes to. A URL parser reads `\`
+	// as `/` in an http address, so `http://other.example\@localhost/cb` leads
+	// to other.example.
+	try {
+		return new URL(redirectUri).hostname === hostname;
+	} catch {
+		return false;
+	}
 }
 
 function assertDynamicRegistrationResourcesAllowed(
