@@ -604,11 +604,11 @@ describe("reset links issued before the password is replaced", () => {
 		);
 		// Issued after the last password write, without depending on clock ticks.
 		await storeLegacyLink(
-			"legacy-token",
+			"LegacyTokenLegacyToken00",
 			new Date(account!.updatedAt.getTime() + 1),
 		);
 
-		const res = await reset("legacy-token", "owner-password-1");
+		const res = await reset("LegacyTokenLegacyToken00", "owner-password-1");
 		expect(res.data?.status).toBe(true);
 		const ownerSignIn = await signInWith("owner-password-1");
 		expect(ownerSignIn.data?.user).toBeDefined();
@@ -623,7 +623,7 @@ describe("reset links issued before the password is replaced", () => {
 			reset,
 			signInWith,
 		} = await setup();
-		await storeLegacyLink("legacy-token", new Date());
+		await storeLegacyLink("LegacyTokenLegacyToken00", new Date());
 		const { headers } = await signInWithTestUser();
 		await auth.api.changePassword({
 			body: {
@@ -633,7 +633,7 @@ describe("reset links issued before the password is replaced", () => {
 			headers,
 		});
 
-		const res = await reset("legacy-token", "stale-link-password");
+		const res = await reset("LegacyTokenLegacyToken00", "stale-link-password");
 		expect(res.error?.code).toBe("INVALID_TOKEN");
 		const ownerSignIn = await signInWith("owner-password-1");
 		expect(ownerSignIn.data?.user).toBeDefined();
@@ -1152,5 +1152,119 @@ describe("verify password length", async () => {
 
 		expect(hash).not.toHaveBeenCalled();
 		expect(verify).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * A reset token is a credential: whoever holds it sets the account's
+ * password. It is stored as a hash, like a password, so reading the
+ * verification table gives no usable link.
+ *
+ * @see https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+ */
+describe("password reset tokens at rest", () => {
+	async function setup() {
+		let token = "";
+		const instance = await getTestInstance({
+			emailAndPassword: {
+				enabled: true,
+				async sendResetPassword({ url }) {
+					token = url.split("?")[0]!.split("/").pop() || "";
+				},
+			},
+		});
+		const context = await instance.auth.$context;
+		const rows = () =>
+			context.adapter.findMany<{ identifier: string; value: string }>({
+				model: "verification",
+				limit: 50,
+			});
+		return { ...instance, context, rows, getToken: () => token };
+	}
+
+	it("stores a hash, not the token that was sent", async () => {
+		const { client, testUser, rows, getToken } = await setup();
+
+		await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo: "/reset",
+		});
+
+		const token = getToken();
+		expect(token).toHaveLength(24);
+		const stored = (await rows()).filter((row) =>
+			row.identifier.startsWith("reset-password:"),
+		);
+		expect(stored).toHaveLength(1);
+		expect(JSON.stringify(stored)).not.toContain(token);
+	});
+
+	it("resets the password with the token that was sent, once", async () => {
+		const { client, testUser, getToken } = await setup();
+		await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo: "/reset",
+		});
+		const token = getToken();
+
+		const first = await client.resetPassword({
+			newPassword: "a-new-password-1",
+			token,
+		});
+		const second = await client.resetPassword({
+			newPassword: "a-new-password-2",
+			token,
+		});
+
+		expect(first.data?.status).toBe(true);
+		expect(second.error?.status).toBe(400);
+		const signIn = await client.signIn.email({
+			email: testUser.email,
+			password: "a-new-password-1",
+		});
+		expect(signIn.data?.user.email).toBe(testUser.email);
+	});
+
+	it("still accepts a link sent before tokens were hashed, until it expires", async () => {
+		const { client, testUser, context, rows } = await setup();
+		await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo: "/reset",
+		});
+		// The row an earlier version wrote: the token itself is in the identifier.
+		const current = (await rows()).find((row) =>
+			row.identifier.startsWith("reset-password:"),
+		);
+		const legacyToken = "LegacyTokenLegacyToken12";
+		await context.internalAdapter.createVerificationValue({
+			identifier: `reset-password:${legacyToken}`,
+			value: current!.value,
+			expiresAt: new Date(Date.now() + 60_000),
+		});
+
+		const res = await client.resetPassword({
+			newPassword: "a-new-password-3",
+			token: legacyToken,
+		});
+
+		expect(res.data?.status).toBe(true);
+	});
+
+	it("does not take a stored hash for a token", async () => {
+		const { client, testUser, rows } = await setup();
+		await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo: "/reset",
+		});
+		const stored = (await rows()).find((row) =>
+			row.identifier.startsWith("reset-password:"),
+		);
+
+		const res = await client.resetPassword({
+			newPassword: "a-new-password-4",
+			token: stored!.identifier.slice("reset-password:".length),
+		});
+
+		expect(res.error?.status).toBe(400);
 	});
 });

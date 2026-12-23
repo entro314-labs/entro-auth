@@ -6,6 +6,7 @@ import type {
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { findResetPasswordVerification } from "@entro-auth/core/utils/reset-password-token";
 import * as z from "zod";
 import type { InfraOptions } from "./client";
 import { isInfraError, resolveApiKey } from "./client";
@@ -644,13 +645,14 @@ export const dash = (options?: DashOptions | undefined) => {
 							const token =
 								stringField(ctx.body, "token") ??
 								stringField(ctx.query, "token");
-							const verification = token
-								? await ctx.context.internalAdapter.findVerificationValue(
-										`reset-password:${token}`,
+							const found = token
+								? await findResetPasswordVerification(
+										ctx.context.internalAdapter,
+										token,
 									)
 								: null;
-							const userId = verification
-								? resetTokenOwner(verification.value)
+							const userId = found
+								? resetTokenOwner(found.verification.value)
 								: undefined;
 							if (userId) await resettingUserId.set(userId);
 						});

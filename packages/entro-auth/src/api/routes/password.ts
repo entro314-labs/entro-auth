@@ -4,6 +4,11 @@ import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { generateId } from "@entro-auth/core/utils/id";
 import { isRecord } from "@entro-auth/core/utils/is-record";
+import {
+	findResetPasswordVerification,
+	getResetPasswordIdentifier,
+	RESET_PASSWORD_TOKEN_LENGTH,
+} from "@entro-auth/core/utils/reset-password-token";
 import * as z from "zod";
 import type { Verification } from "../../types";
 import { getDate } from "../../utils/date";
@@ -178,7 +183,7 @@ export const requestPasswordReset = createAuthEndpoint(
 			 * We simulate the verification token generation and the database lookup
 			 * to mitigate timing attacks.
 			 */
-			generateId(24);
+			generateId(RESET_PASSWORD_TOKEN_LENGTH);
 			await ctx.context.internalAdapter.findVerificationValue(
 				"dummy-verification-token",
 			);
@@ -195,7 +200,7 @@ export const requestPasswordReset = createAuthEndpoint(
 				defaultExpiresIn,
 			"sec",
 		);
-		const verificationToken = generateId(24);
+		const verificationToken = generateId(RESET_PASSWORD_TOKEN_LENGTH);
 		const credentialAccount = user.accounts.find(
 			(account) =>
 				account.providerId === "credential" &&
@@ -211,7 +216,7 @@ export const requestPasswordReset = createAuthEndpoint(
 					userId: user.user.id,
 					passwordDigest,
 				}),
-				identifier: `reset-password:${verificationToken}`,
+				identifier: await getResetPasswordIdentifier(verificationToken),
 				expiresAt,
 			});
 		// A vetoed token is not sent, and the response matches the one for an
@@ -308,16 +313,16 @@ export const requestPasswordResetCallback = createAuthEndpoint(
 				redirectError(ctx.context, callbackURL, { error: "INVALID_TOKEN" }),
 			);
 		}
-		const verification =
-			await ctx.context.internalAdapter.findVerificationValue(
-				`reset-password:${token}`,
-			);
-		if (!verification || verification.expiresAt < new Date()) {
+		const found = await findResetPasswordVerification(
+			ctx.context.internalAdapter,
+			token,
+		);
+		if (!found || found.verification.expiresAt < new Date()) {
 			throw ctx.redirect(
 				redirectError(ctx.context, callbackURL, { error: "INVALID_TOKEN" }),
 			);
 		}
-		const link = parseResetLink(verification);
+		const link = parseResetLink(found.verification);
 		const isCurrent = await isResetLinkCurrent(ctx.context, link);
 		if (!isCurrent) {
 			throw ctx.redirect(
@@ -385,16 +390,17 @@ export const resetPassword = createAuthEndpoint(
 		assertPasswordNotTooShort(ctx, newPassword);
 		assertPasswordNotTooLong(ctx, newPassword);
 
-		const id = `reset-password:${token}`;
-
 		// Look the token up without spending it, so a rejected password (including
 		// a haveIBeenPwned rejection inside `password.hash`) leaves the link usable.
 		// It is consumed inside the reset transaction below.
-		const verification =
-			await ctx.context.internalAdapter.findVerificationValue(id);
-		if (!verification || verification.expiresAt < new Date()) {
+		const found = await findResetPasswordVerification(
+			ctx.context.internalAdapter,
+			token,
+		);
+		if (!found || found.verification.expiresAt < new Date()) {
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 		}
+		const { identifier: id, verification } = found;
 		const link = parseResetLink(verification);
 		const userId = link.userId;
 		const user = await ctx.context.internalAdapter.findUserById(userId);
