@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
 import type { EntroAuthOptions } from "@entro-auth/core";
 import { schemaCheckFor } from "@entro-auth/core/db/internal";
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
@@ -8,8 +10,9 @@ import { buildDrizzleSchema } from "@entro-auth/drizzle-adapter/build-schema";
 import { drizzle as drizzleMysql } from "drizzle-orm/mysql2";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { drizzle as drizzleSqlite } from "drizzle-orm/node-sqlite";
-import { pgSchema, pgTable, text } from "drizzle-orm/pg-core";
+import { pgSchema, pgTable, snakeCase, text } from "drizzle-orm/pg-core";
 import { drizzle as drizzlePostgresJs } from "drizzle-orm/postgres-js";
+import { drizzle as drizzleSqliteProxy } from "drizzle-orm/sqlite-proxy";
 import { entroAuth } from "entro-auth";
 import { createPool } from "mysql2/promise";
 import { Pool } from "pg";
@@ -329,4 +332,136 @@ describe("the check on Postgres", () => {
 			],
 		});
 	});
+
+	it("reads the names the casing helpers give columns", async () => {
+		const verification = snakeCase.table("verification", {
+			id: text().primaryKey(),
+			identifier: text().notNull(),
+			value: text().notNull(),
+			expiresAt: text().notNull(),
+			createdAt: text().notNull(),
+			updatedAt: text().notNull(),
+		});
+		await expect(
+			check("pg", undefined, {}, { verification }).run(),
+		).resolves.toBeUndefined();
+		await pgPool.query("alter table verification drop column expires_at");
+		await expect(
+			check("pg", undefined, {}, { verification }).run(),
+		).rejects.toMatchObject({
+			findings: [
+				{ kind: "missing-column", table: "verification", column: "expires_at" },
+			],
+		});
+	});
 });
+
+describe.each([
+	{ named: "plural", config: { usePlural: true }, table: "users" },
+	{
+		named: "camelCase",
+		config: { camelCase: true },
+		table: "user",
+		column: "emailVerified",
+	},
+	{
+		named: "renamed",
+		config: {},
+		renamed: {
+			user: { modelName: "member", fields: { emailVerified: "verified" } },
+		},
+		table: "member",
+		column: "verified",
+	},
+])("tables with $named names", ({ config, renamed, table, column }) => {
+	it("are found under the names the database has", async () => {
+		await databases.sqlite.create();
+		sqlite.close();
+		await fs.rm(sqliteFile, { force: true });
+		const named: EntroAuthOptions = { ...options, ...renamed };
+		const { file } = await schemaFor(named, "sqlite", config);
+		pushSchema(file, "sqlite", sqliteFile);
+		sqlite = new DatabaseSync(sqliteFile);
+
+		const { usePlural }: { usePlural?: boolean } = config;
+		const { tables } = buildDrizzleSchema(named, {
+			provider: "sqlite",
+			...config,
+		});
+		const run = async () => {
+			const adapter = drizzleAdapter(drizzleSqlite({ client: sqlite }), {
+				provider: "sqlite",
+				usePlural,
+				schema: tables,
+			})(named);
+			await schemaCheckFor(adapter)?.();
+		};
+		await expect(run()).resolves.toBeUndefined();
+
+		const dropped = column ?? "email_verified";
+		sqlite.exec(`alter table "${table}" drop column "${dropped}"`);
+		await expect(run()).rejects.toMatchObject({
+			source: "drizzle-database",
+			findings: [{ kind: "missing-column", table, column: dropped }],
+		});
+	}, 60_000);
+});
+
+it("says so when a driver's rows have no names", async () => {
+	await databases.sqlite.create();
+	const all = async (query: string, params: string[]) => {
+		const statement = sqlite.prepare(query);
+		statement.setReturnArrays(true);
+		return statement.all(...params);
+	};
+	const db = drizzleSqliteProxy({
+		all: all as never,
+		get: all as never,
+		run: all,
+	});
+	await expect(check("sqlite", db).run()).rejects.toThrow(
+		"could not read this Drizzle driver's rows",
+	);
+}, 60_000);
+
+it("is what the CLI's check schema reads", async () => {
+	await databases.sqlite.create();
+	const config = path.join(path.dirname(sqliteFile), "drizzle-check-auth.ts");
+	await fs.writeFile(
+		config,
+		`import { DatabaseSync } from "node:sqlite";
+import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/node-sqlite";
+import { entroAuth } from "entro-auth";
+const client = new DatabaseSync(${JSON.stringify(sqliteFile)});
+export const auth = entroAuth({
+	...${JSON.stringify(options)},
+	database: buildDrizzleAdapter((relations) => drizzle({ client, relations }), { provider: "sqlite" }),
+});
+`,
+	);
+	const cli = path.join(
+		import.meta.dirname,
+		"../../../packages/cli/dist/index.mjs",
+	);
+	const run = () =>
+		promisify(execFile)(process.execPath, [
+			cli,
+			"check",
+			"schema",
+			"--config",
+			config,
+		]);
+	try {
+		expect((await run()).stdout).toContain(
+			"Schema check passed against the configured Drizzle schema and the live database.",
+		);
+		sqlite.exec('alter table "user" drop column "image"');
+		await expect(run()).rejects.toMatchObject({
+			code: 1,
+			stderr: expect.stringContaining("drizzle-kit migrate"),
+		});
+	} finally {
+		await fs.rm(config, { force: true });
+	}
+}, 60_000);
