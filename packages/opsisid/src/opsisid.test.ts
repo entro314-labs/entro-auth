@@ -7,7 +7,7 @@ import { auditLog } from "entro-auth/plugins/audit-log";
 import { genericOAuth } from "entro-auth/plugins/generic-oauth";
 import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { opsisid, opsisidSignIn } from ".";
 import type { OpsisIDOptions } from ".";
 import { idTokenAlgorithms } from "./algorithms";
@@ -542,7 +542,35 @@ describe("opsisid", async () => {
 				verificationId: sessionId,
 				purpose: "employment_screening",
 			};
-			return { decide, comeBack, decisions, decision, user };
+			/** Runs `other` when the next request is about to create the row. */
+			const beforeCreate = async (other: () => Promise<void>) => {
+				const { adapter } = await instance.auth.$context;
+				const create = adapter.create.bind(adapter);
+				const spy = vi.spyOn(adapter, "create").mockImplementation((async (
+					data: Parameters<typeof create>[0],
+				) => {
+					if (data.model === "opsisidVerification") {
+						spy.mockRestore();
+						await other();
+					}
+					return create(data);
+				}) as typeof adapter.create);
+			};
+			const rows = async () =>
+				(
+					await instance.client.opsisid.verifications({
+						fetchOptions: { headers },
+					})
+				).data;
+			return {
+				decide,
+				comeBack,
+				beforeCreate,
+				decisions,
+				rows,
+				decision,
+				user,
+			};
 		};
 
 		it("when a reviewer decides after the person came back, however often it is delivered", async () => {
@@ -582,6 +610,30 @@ describe("opsisid", async () => {
 			await decide("approved");
 			Object.assign(op.behaviour, { status: "decided", outcome: "approved" });
 			await comeBack();
+			expect(await decisions()).toEqual([{ ...decision, outcome: "approved" }]);
+		});
+
+		it("when the person comes back while the webhook is storing it", async () => {
+			const { decide, comeBack, beforeCreate, decisions, rows, decision } =
+				await setup();
+			await beforeCreate(comeBack);
+			await decide("approved");
+			expect(await rows()).toMatchObject([
+				{ status: "decided", outcome: "approved" },
+			]);
+			expect(await decisions()).toEqual([{ ...decision, outcome: "approved" }]);
+		});
+
+		it("when the webhook arrives while the person's return is being stored", async () => {
+			const { decide, comeBack, beforeCreate, decisions, rows, decision } =
+				await setup();
+			// The person's ID token was issued before the reviewer decided.
+			expect(op.behaviour.status).toBe("review");
+			await beforeCreate(() => decide("approved"));
+			await comeBack();
+			expect(await rows()).toMatchObject([
+				{ status: "decided", outcome: "approved" },
+			]);
 			expect(await decisions()).toEqual([{ ...decision, outcome: "approved" }]);
 		});
 	});

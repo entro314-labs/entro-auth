@@ -1,4 +1,5 @@
 import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { isUniqueViolation } from "@entro-auth/core/db/internal";
 import {
 	fetchWithDeadline,
 	pushAuthorizationRequest,
@@ -254,7 +255,11 @@ async function reportDecision(
 	});
 }
 
-/** Stores a verification the app has no row for yet. */
+/**
+ * Stores a verification the app has no row for yet. The person's return and
+ * the webhook can arrive together and both find none: `sessionId` is unique,
+ * so one of them creates the row and the other updates it.
+ */
 async function createVerification(
 	ctx: GenericEndpointContext,
 	verification: Pick<
@@ -264,10 +269,21 @@ async function createVerification(
 	fields: ResultFields,
 ) {
 	const now = new Date();
-	await ctx.context.adapter.create({
-		model: MODEL,
-		data: { ...verification, ...fields, createdAt: now, updatedAt: now },
-	});
+	try {
+		await ctx.context.adapter.create({
+			model: MODEL,
+			data: { ...verification, ...fields, createdAt: now, updatedAt: now },
+		});
+	} catch (error) {
+		if (!isUniqueViolation(error)) throw error;
+		const existing = await ctx.context.adapter.findOne<OpsisIDVerification>({
+			model: MODEL,
+			where: [{ field: "sessionId", value: verification.sessionId }],
+		});
+		if (!existing) throw error;
+		await updateVerification(ctx, existing, fields);
+		return;
+	}
 	await reportDecision(ctx, verification, fields);
 }
 
@@ -282,6 +298,9 @@ async function updateVerification(
 	row: OpsisIDVerification,
 	fields: ResultFields,
 ): Promise<void> {
+	// OpsisID never takes a decided session back to review, so a result that
+	// says so was issued before the decision.
+	if (row.status === "decided" && fields.status !== "decided") return;
 	const written = await ctx.context.adapter.incrementOne<OpsisIDVerification>({
 		model: MODEL,
 		where: [
