@@ -13,7 +13,7 @@ description: Połącz wbudowaną instancję Entro Auth z Entro Auth Infrastructu
     ## Wymagania \[#prerequisites]
 
     1. Działająca instalacja [Entro Auth](/docs/installation).
-    2. Zaproszenie do wersji zapoznawczej i klucz utworzony w panelu, w sekcji **Connected apps**. Klucz należy do jednej połączonej aplikacji i zaczyna się od `ei_`.
+    2. Zaproszenie do wersji zapoznawczej i klucz utworzony w panelu, w sekcji **Connected apps**. Klucz należy do jednej połączonej aplikacji (connected app) i zaczyna się od `ei_`.
   </Step>
 
   <Step>
@@ -33,7 +33,7 @@ description: Połącz wbudowaną instancję Entro Auth z Entro Auth Infrastructu
     ENTRO_AUTH_API_KEY=ei_...
     ```
 
-    Możesz też przekazać go jako `apiKey`. Klucz jest wysyłany z każdym żądaniem do usługi: trzymaj go na serwerze.
+    Zamiast tego możesz przekazać go jako `apiKey`. Klucz jest wysyłany z każdym żądaniem do usługi: trzymaj go na serwerze.
   </Step>
 
   <Step>
@@ -52,13 +52,13 @@ description: Połącz wbudowaną instancję Entro Auth z Entro Auth Infrastructu
     });
     ```
 
-    Każda część działa samodzielnie. Kontrole credential stuffing i niemożliwej podróży (impossible travel) w Sentinel korzystają ze zdarzeń wysyłanych przez `dash()`, więc do nich używaj obu.
+    Każda część działa samodzielnie. Kontrole Sentinel dotyczące ataków credential stuffing i niemożliwej podróży (impossible travel) odczytują zdarzenia wysyłane przez `dash()`, więc do nich używaj obu wtyczek.
   </Step>
 </Steps>
 
 ## Hosting serverless \[#serverless-hosts]
 
-`dash()` wysyła zdarzenia po odpowiedzi. Na hostingu, który zatrzymuje funkcję zaraz po wysłaniu odpowiedzi, przekaż tę pracę platformie przez `advanced.backgroundTasks`:
+`dash()` wysyła zdarzenia po wysłaniu odpowiedzi. Na hostingu, który zatrzymuje funkcję zaraz po wysłaniu odpowiedzi, przekaż tę pracę platformie przez `advanced.backgroundTasks`:
 
 ```ts title="auth.ts"
 import { waitUntil } from "@vercel/functions"; // or: import { waitUntil } from "cloudflare:workers";
@@ -81,8 +81,8 @@ export const auth = entroAuth({
 | `apiOptions.headers` | `Record<string, string>`           | Nagłówki dodawane do każdego żądania.                                                                   |
 | `fetch`              | `(url, init) => Promise<Response>` | `fetch`, którym wysyłane są żądania, do testów i środowisk uruchomieniowych, które potrzebują własnego. |
 
-Brak klucza nigdy nie powoduje błędu przy starcie serwera: `dash()` zapisuje jedno ostrzeżenie i nic nie wysyła, `sentinel()` postępuje zgodnie z opcją `failOpen`, a `sendEmail` i `sendSMS` kończą się błędem `missing_api_key`.
+Brak klucza nigdy nie powoduje błędu przy starcie serwera: `dash()` zapisuje w logach jedno ostrzeżenie i nic nie wysyła, `sentinel()` postępuje zgodnie z opcją `failOpen`, a `sendEmail` i `sendSMS` kończą się błędem `missing_api_key`.
 
 ## Limity \[#limits]
 
-Klucz może wykonać 600 żądań na minutę. Aplikacja może wysłać 200 e-maili dziennie. SMS-y to płatny dodatek, który przestrzeń robocza włącza dla aplikacji.
+Jednym kluczem można wykonać 600 żądań na minutę. Aplikacja może wysłać 200 e-maili dziennie. SMS-y to płatny dodatek, który przestrzeń robocza (workspace) włącza dla aplikacji.

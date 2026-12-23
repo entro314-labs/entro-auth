@@ -13,7 +13,7 @@ description: Wysyłaj kody weryfikacyjne i kody logowania SMS-em przez Entro Aut
   SMS-y są wysyłane tylko tam, gdzie usługa ma skonfigurowanego dostawcę SMS. Gdzie indziej każde żądanie dostaje odpowiedź `503` z kodem `sms_not_configured`.
 </Callout>
 
-`sendSMS` wysyła kod SMS-em. SMS-y to płatny dodatek: żaden nie zostanie wysłany, dopóki przestrzeń robocza (workspace) nie włączy ich dla aplikacji w panelu, w sekcji **Messages** tej aplikacji. Tam wskazuje kraje, do których trafiają wiadomości, i ustawia, ile można ich wysłać dziennie.
+`sendSMS` wysyła kod SMS-em. SMS-y to płatny dodatek: żaden nie zostanie wysłany, dopóki przestrzeń robocza (workspace) nie włączy ich dla aplikacji w panelu, w sekcji **Messages** tej aplikacji. Tam też wskazuje kraje, do których mają trafiać wiadomości, i ustawia, ile można ich wysłać w ciągu dnia.
 
 | `template`                          | `variables` |
 | ----------------------------------- | ----------- |
@@ -21,7 +21,7 @@ description: Wysyłaj kody weryfikacyjne i kody logowania SMS-em przez Entro Aut
 
 `to` to numer w formacie E.164, na przykład `+306900000000`.
 
-## Z wtyczką phone number \[#with-the-phone-number-plugin]
+## Z wtyczką numeru telefonu \[#with-the-phone-number-plugin]
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -42,17 +42,17 @@ Drugi argument `sendSMS` przyjmuje [wspólne opcje](/docs/infrastructure/getting
 
 ## Błędy \[#errors]
 
-`sendSMS` kończy się błędem rozpoznawanym przez `isInfraError`, z `status`, `code` i komunikatem usługi. Bez klucza kodem jest `missing_api_key`.
+W razie niepowodzenia `sendSMS` kończy się błędem rozpoznawanym przez `isInfraError`, który zawiera `status`, `code` i komunikat zwrócone przez usługę. Bez klucza kodem jest `missing_api_key`.
 
 | `code`                        | Kiedy                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `sms_not_configured`          | Usługa nie ma dostawcy SMS.                                                                     |
 | `sms_not_enabled`             | SMS-y są wyłączone dla aplikacji albo plan przestrzeni roboczej nie obejmuje płatnych dodatków. |
-| `sms_destination_not_allowed` | Numer nie należy do kraju wskazanego przez przestrzeń roboczą.                                  |
-| `rate_limited`                | Aplikacja wysłała dzienny limit.                                                                |
+| `sms_destination_not_allowed` | Numer nie należy do żadnego z krajów wskazanych przez przestrzeń roboczą.                       |
+| `rate_limited`                | Aplikacja wykorzystała dzienny limit.                                                           |
 | `sms_not_sent`                | Dostawca SMS odrzucił wiadomość. Nie wlicza się ona do dziennego limitu.                        |
 | `invalid_request`             | Numer nie jest w formacie E.164.                                                                |
-| `unauthorized`                | Klucz nie należy do połączonej aplikacji.                                                       |
+| `unauthorized`                | Klucz nie należy do żadnej połączonej aplikacji (connected app).                                |
 
 ```ts
 import { isInfraError, sendEmail, sendSMS } from "@entro-auth/infra";

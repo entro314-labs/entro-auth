@@ -2,21 +2,21 @@
 icon: infrastructureIntroduction
 sidebarTitle: "Wprowadzenie"
 title: Entro Auth Infrastructure
-description: Hostowany dodatek dla aplikacji, które mają Entro Auth wbudowane we własną infrastrukturę - logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów.
+description: Hostowany dodatek dla aplikacji, które mają wbudowany Entro Auth – logi audytu, kontrole logowania Sentinel oraz wysyłka e-maili i SMS-ów.
 ---
 
 <Callout type="warn">
   Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-Entro Auth Infrastructure to hostowany dodatek dla aplikacji, która sama uruchamia Entro Auth, na własnym serwerze i we własnej bazie danych. Twoja instancja zostaje tam, gdzie jest; pakiet `@entro-auth/infra` łączy ją z usługą pod adresem `https://dash.entroauth.com` za pomocą klucza połączonej aplikacji (connected app).
+Entro Auth Infrastructure to hostowany dodatek dla aplikacji, która sama uruchamia Entro Auth, na własnym serwerze i z własną bazą danych. Twoja instancja zostaje tam, gdzie jest; pakiet `@entro-auth/infra` łączy ją z usługą pod adresem `https://dash.entroauth.com` za pomocą klucza połączonej aplikacji (connected app).
 
 Pierwsza wersja ma trzy części:
 
 <Cards>
   <Card href="/docs/infrastructure/plugins/dashboard" title="Panel i logi audytu" description="dash() zgłasza rejestracje, logowania, nieudane logowania i inne zdarzenia kont oraz pozwala panelowi wyświetlać, blokować i usuwać twoich użytkowników." />
 
-  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="sentinel() pyta usługę przed rejestracją lub logowaniem i odrzuca te, które blokuje." />
+  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="sentinel() pyta usługę przed rejestracją lub logowaniem i odrzuca te, które usługa blokuje." />
 
   <Card href="/docs/infrastructure/services/email" title="E-mail" description="sendEmail i infraEmail() wysyłają szablony usługi z kodami, linkami i zaproszeniami." />
 
@@ -34,15 +34,15 @@ export const auth = entroAuth({
 
 ## Czego pierwsza wersja nie robi \[#what-the-first-version-does-not-do]
 
-* Panel może wyświetlać, blokować, odblokowywać i usuwać twoich użytkowników oraz kończyć ich sesje, przez podpisany endpoint, który dodaje `dash()`. Nie może zmienić imienia ani adresu użytkownika, zmieniać ról ani ustawiać haseł: to zostaje w twojej aplikacji.
+* Przez podpisany endpoint, który dodaje `dash()`, panel może wyświetlać, blokować, odblokowywać i usuwać twoich użytkowników oraz kończyć ich sesje. Nie może edytować imienia, nazwiska ani adresu użytkownika, zmieniać ról ani ustawiać haseł: to pozostaje w twojej aplikacji.
 * Nie ma wtyczek klienta: cały pakiet działa na twoim serwerze.
 * SMS-y są wysyłane tylko tam, gdzie usługa ma skonfigurowanego dostawcę SMS; gdzie indziej `sendSMS` kończy się błędem `sms_not_configured`.
-* E-maile i SMS-y korzystają z szablonów samej usługi. Własna treść nigdy nie jest wysyłana.
+* E-maile i SMS-y korzystają z szablonów samej usługi. Twoja własna treść nigdy nie jest wysyłana.
 
 ## Dalsze kroki \[#next-steps]
 
 <Cards>
   <Card href="/docs/infrastructure/getting-started" title="Pierwsze kroki" description="Zainstaluj pakiet, ustaw klucz i dodaj wtyczki." />
 
-  <Card href="/docs/infrastructure/plugins/audit-logs" title="Logi audytu" description="Zdarzenia, które wysyła dash(), i jak je odczytać." />
+  <Card href="/docs/infrastructure/plugins/audit-logs" title="Logi audytu" description="Jakie zdarzenia wysyła dash() i jak je odczytać." />
 </Cards>

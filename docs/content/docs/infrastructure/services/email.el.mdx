@@ -19,9 +19,9 @@ description: Στείλτε τα email επαλήθευσης, σύνδεσης,
 | `verification-link`, `reset-password`, `magic-link`        | `url` (https, ή http στο localhost) |
 | `invitation`                                               | `url`, `inviter`, `organization`    |
 
-## Σύνδεση με το Entro Auth \[#wiring-entro-auth]
+## Ενσωμάτωση στο Entro Auth \[#wiring-entro-auth]
 
-Το `infraEmail()` επιστρέφει τα callbacks που περιμένουν οι βασικές επιλογές και τα plugins, οπότε το καθένα συνδέεται σε μία γραμμή:
+Το `infraEmail()` επιστρέφει τα callbacks που περιμένουν οι επιλογές του πυρήνα και τα plugins, οπότε το καθένα είναι μία γραμμή:
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -51,7 +51,7 @@ export const auth = entroAuth({
 ```
 
 * Το `sendVerificationOTP` στέλνει `sign-in-code` για σύνδεση, `reset-password-code` για επαναφορά κωδικού πρόσβασης και `verification-code` για επαλήθευση διεύθυνσης. Η υπηρεσία δεν έχει πρότυπο για την επιβεβαίωση μιας διεύθυνσης που άλλαξε, οπότε κι αυτός ο κωδικός στέλνεται ως `verification-code`.
-* Το plugin organization δεν δίνει σύνδεσμο μαζί με μια πρόσκληση, οπότε το `invitation` δέχεται μια συνάρτηση που φτιάχνει τη σελίδα της εφαρμογής σας όπου γίνεται αποδεκτή. Το email αναφέρει αυτόν που προσκαλεί (το όνομά του, αλλιώς τη διεύθυνσή του) και τον οργανισμό.
+* Το plugin organization δεν δίνει σύνδεσμο μαζί με μια πρόσκληση, οπότε το `invitation` δέχεται μια συνάρτηση που σχηματίζει τη διεύθυνση της σελίδας της εφαρμογής σας όπου η πρόσκληση γίνεται αποδεκτή. Το email αναφέρει το άτομο που προσκαλεί (το όνομά του, αλλιώς τη διεύθυνσή του) και τον οργανισμό.
 * Το `infraEmail()` δέχεται τις [κοινές επιλογές](/docs/infrastructure/getting-started#shared-options).
 
 ## Απευθείας αποστολή \[#sending-directly]
@@ -70,7 +70,7 @@ await sendEmail({
 
 ## Σφάλματα \[#errors]
 
-Το `sendEmail` και τα callbacks απορρίπτονται με σφάλμα που αναγνωρίζει το `isInfraError`. Περιέχει το `status`, το `code` και το μήνυμα της υπηρεσίας: `invalid_request` (λάθος διεύθυνση, `url` που δεν είναι https), `unauthorized`, ή `rate_limited` (πάνω από το ημερήσιο όριο ή το όριο ανά λεπτό). Χωρίς κλειδί ο κωδικός είναι `missing_api_key`· όταν δεν ήρθε απάντηση είναι `timeout` ή `network_error`.
+Το `sendEmail` και τα callbacks αποτυγχάνουν με σφάλμα που αναγνωρίζει το `isInfraError`. Το σφάλμα περιέχει το `status`, το `code` και το μήνυμα της υπηρεσίας: `invalid_request` (μη έγκυρη διεύθυνση, `url` που δεν είναι https), `unauthorized`, ή `rate_limited` (πάνω από το ημερήσιο όριο ή το όριο ανά λεπτό). Χωρίς κλειδί ο κωδικός είναι `missing_api_key`· όταν δεν ήρθε απάντηση είναι `timeout` ή `network_error`.
 
 ```ts
 import { isInfraError, sendEmail } from "@entro-auth/infra";

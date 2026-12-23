@@ -8,7 +8,7 @@ description: Wtyczka dash() zgłasza do Entro Auth Infrastructure to, co dzieje 
   Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-`dash()` zgłasza to, co dzieje się w twojej instancji, jako zdarzenia. Panel pokazuje je jako logi audytu połączonej aplikacji, [`getAuditLogs`](/docs/infrastructure/plugins/audit-logs#reading-events) odczytuje je z twojego serwera, a [Sentinel](/docs/infrastructure/plugins/sentinel) korzysta z nich w kontrolach credential stuffing i niemożliwej podróży.
+`dash()` zgłasza to, co dzieje się w twojej instancji, jako zdarzenia. Panel pokazuje je jako logi audytu połączonej aplikacji (connected app), [`getAuditLogs`](/docs/infrastructure/plugins/audit-logs#reading-events) odczytuje je z poziomu twojego serwera, a [Sentinel](/docs/infrastructure/plugins/sentinel) korzysta z nich w kontrolach dotyczących ataków credential stuffing i niemożliwej podróży (impossible travel).
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -19,50 +19,52 @@ export const auth = entroAuth({
 });
 ```
 
-Nie wymaga migracji. Dodaje jeden endpoint, `POST /dash/command`, przez który panel zarządza twoimi użytkownikami (zobacz [Zarządzanie użytkownikami z panelu](#managing-users-from-the-dashboard)).
+Wtyczka nie wymaga migracji. Dodaje jeden endpoint, `POST /dash/command`, przez który panel zarządza twoimi użytkownikami (zobacz [Zarządzanie użytkownikami z panelu](#managing-users-from-the-dashboard)).
 
 ## Jak wysyłane są zdarzenia \[#how-events-are-sent]
 
-* Zdarzenia z jednego żądania są wysyłane razem, w jednym wywołaniu `POST /infra/v1/events`, po odpowiedzi na to żądanie. Zdarzenia zapisane poza żądaniem (na przykład użytkownik usunięty ze skryptu) są wysyłane od razu.
+* Zdarzenia z jednego żądania są wysyłane razem, w jednym wywołaniu `POST /infra/v1/events`, po odpowiedzi na to żądanie. Zdarzenia zapisane poza żądaniem (na przykład usunięcie użytkownika przez skrypt) są wysyłane od razu.
 * Wysyłka odbywa się przez `advanced.backgroundTasks.handler`, jeśli go ustawisz (zobacz [Hosting serverless](/docs/infrastructure/getting-started#serverless-hosts)).
-* Usługa, która jest wolna, nie działa albo odrzuca klucz, nigdy nie opóźnia żądania ani nie powoduje jego błędu. Błąd jest zapisywany przez logger instancji, a te zdarzenia są porzucane; każde wywołanie jest próbowane raz.
+* Usługa, która działa wolno, nie działa wcale albo odrzuca klucz, nigdy nie opóźnia żądania ani nie sprawia, że kończy się ono błędem. Niepowodzenie jest zapisywane przez logger instancji, a te zdarzenia są porzucane; dla każdego wywołania podejmowana jest tylko jedna próba.
 * Każde zdarzenie ma losowe `id`, więc usługa ignoruje zdarzenie, które już ma.
-* Każde wywołanie zawiera też adres twojego auth handlera (base URL i base path, na przykład `https://app.example.com/api/auth`), na który usługa wysyła polecenia. Przy dynamicznym `baseURL` jest to adres, do którego rozwiązało się żądanie. Adres jest pomijany, gdy nie jest https (http jest przyjmowane tylko na `localhost`) albo nie da się go ustalić.
-* Bez klucza `dash()` zapisuje jedno ostrzeżenie przy starcie instancji i nic nie robi.
+* Każde wywołanie zawiera też adres twojego auth handlera (base URL i base path, na przykład `https://app.example.com/api/auth`), na który usługa wysyła polecenia. Przy dynamicznym `baseURL` jest to adres ustalony dla danego żądania. Adres jest pomijany, gdy nie jest adresem https (http jest akceptowane tylko dla `localhost`) albo gdy nie da się go ustalić.
+* Bez klucza `dash()` zapisuje w logach jedno ostrzeżenie przy starcie instancji i poza tym nic nie robi.
 
 [Strona logów audytu](/docs/infrastructure/plugins/audit-logs) wymienia zdarzenia i to, co każde z nich zawiera.
 
 ## Co jest wysyłane \[#what-is-sent]
 
-Każde zdarzenie zawiera to, co wiadomo o użytkowniku (`id`, `email`, `name`), id sesji, adres klienta ustalony przez twoją instancję (więc obowiązuje `advanced.ipAddress`), user agent oraz kraj, gdy podaje go nagłówek platformy hostingowej (`cf-ipcountry`, `x-vercel-ip-country`, `cloudfront-viewer-country`, `x-country-code`).
+Każde zdarzenie zawiera to, co wiadomo o użytkowniku (`id`, `email`, `name`), ID sesji, adres klienta ustalony przez twoją instancję (więc obowiązuje `advanced.ipAddress`), user agent oraz kraj, gdy podaje go nagłówek platformy hostingowej (`cf-ipcountry`, `x-vercel-ip-country`, `cloudfront-viewer-country`, `x-country-code`).
 
 Hasła, hashe haseł, tokeny sesji, tokeny weryfikacyjne i kody nigdy nie są wysyłane.
 
 ## Zarządzanie użytkownikami z panelu \[#managing-users-from-the-dashboard]
 
-Panel wyświetla użytkowników twojej aplikacji, a dla jednego użytkownika pokazuje jego sesje, blokuje go albo zdejmuje blokadę, kończy jego sesje lub go usuwa. Robi to, wywołując twoją aplikację: `POST <your auth handler>/dash/command`, na przykład `https://app.example.com/api/auth/dash/command`. Usługa poznaje adres ze zdarzeń wysyłanych przez `dash()`, więc panel może zarządzać użytkownikami, gdy twoja aplikacja wyśle pierwsze zdarzenia z adresu, do którego usługa może dotrzeć.
+Panel wyświetla listę użytkowników twojej aplikacji, a w przypadku pojedynczego użytkownika pokazuje jego sesje, blokuje go lub zdejmuje blokadę, kończy jego sesje albo go usuwa. Robi to, wywołując twoją aplikację: `POST <your auth handler>/dash/command`, na przykład `https://app.example.com/api/auth/dash/command`. Usługa poznaje adres ze zdarzeń wysyłanych przez `dash()`, więc panel może zarządzać użytkownikami od chwili, gdy twoja aplikacja wyśle pierwsze zdarzenia z adresu osiągalnego dla usługi.
 
-| Polecenie              | Co robi twoja aplikacja                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `users.list`           | Wyświetla użytkowników od najnowszych, opcjonalnie tylko tych, których adres zawiera szukaną frazę |
-| `user.get`             | Zwraca jednego użytkownika i jego sesje (nigdy token sesji)                                        |
-| `user.ban`             | Blokuje użytkownika i kończy jego sesje                                                            |
-| `user.unban`           | Zdejmuje blokadę                                                                                   |
-| `user.revoke_sessions` | Kończy wszystkie sesje użytkownika                                                                 |
-| `user.delete`          | Usuwa użytkownika                                                                                  |
+| Polecenie              | Co robi twoja aplikacja                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `users.list`           | Zwraca listę użytkowników, od najnowszych, opcjonalnie tylko tych, których adres zawiera szukaną frazę |
+| `user.get`             | Zwraca jednego użytkownika i jego sesje (nigdy nie zwraca tokenu sesji)                                |
+| `user.ban`             | Blokuje użytkownika i kończy jego sesje                                                                |
+| `user.unban`           | Zdejmuje blokadę                                                                                       |
+| `user.revoke_sessions` | Kończy wszystkie sesje użytkownika                                                                     |
+| `user.delete`          | Usuwa użytkownika                                                                                      |
 
-Blokowanie wymaga [wtyczki admin](/docs/plugins/admin), której pole `banned` ustawia blokada; bez niej panel może zrobić wszystko inne. To, co zrobiło polecenie, jest zapisywane jak każda inna zmiana (`user.updated` dla blokady, `session.revoked`, `user.deleted`), z `metadata.actor` ustawionym na `dashboard`.
+Blokowanie wymaga [wtyczki admin](/docs/plugins/admin), której pole `banned` jest ustawiane przy blokowaniu; bez niej panel może robić wszystko poza tym. To, co zrobiło polecenie, jest zapisywane jak każda inna zmiana (`user.updated` przy blokadzie, `session.revoked`, `user.deleted`), z wartością `dashboard` w `metadata.actor`.
 
 ### Jak uwierzytelniane jest polecenie \[#how-a-command-is-authenticated]
 
-Endpoint nie wymaga sesji ani pliku cookie: podpis usługi jest jedynym, co uwierzytelnia polecenie, a żądanie bez ważnego podpisu niczego nie zmienia i dostaje odpowiedź `401`. Twoja aplikacja wykonuje polecenie tylko wtedy, gdy spełnione są wszystkie warunki:
+Endpoint nie wymaga sesji ani pliku cookie: polecenie uwierzytelnia wyłącznie podpis usługi, a żądanie bez prawidłowego podpisu niczego nie zmienia i dostaje odpowiedź `401`. Twoja aplikacja wykonuje polecenie tylko wtedy, gdy spełnione są wszystkie poniższe warunki:
 
-* nagłówek `entro-auth-signature` zawiera podpis Ed25519 nad znacznikiem czasu i dokładną treścią żądania, złożony jednym z kluczy usługi. Klucze są publiczne, odczytywane z `GET /infra/v1/command-keys` i przechowywane przez godzinę;
-* znacznik czasu różni się od zegara twojego serwera o najwyżej 300 sekund;
+* nagłówek `entro-auth-signature` zawiera podpis Ed25519 obejmujący znacznik czasu i dokładną treść żądania, złożony jednym z kluczy usługi. Klucze są publiczne; aplikacja odczytuje je z `GET /infra/v1/command-keys` i przechowuje przez godzinę;
+* znacznik czasu różni się od wskazania zegara twojego serwera o najwyżej 300 sekund;
 * `audience` polecenia to adres twojego własnego auth handlera;
-* `app` polecenia to id twojej aplikacji w usłudze. Aplikacja odczytuje je raz swoim kluczem (`GET /infra/v1/app`), więc polecenie przygotowane dla aplikacji z innej przestrzeni roboczej (workspace) jest odrzucane, nawet gdy jest podpisane i wysłane na twój adres. Gdy aplikacja nie może odczytać swojego id, nie wykonuje żadnego polecenia i odpowiada `503`.
+* `app` polecenia to ID twojej aplikacji w usłudze. Aplikacja odczytuje je raz swoim kluczem (`GET /infra/v1/app`), więc polecenie przygotowane dla aplikacji z innej przestrzeni roboczej (workspace) jest odrzucane, nawet gdy jest podpisane i wysłane na twój adres. Gdy aplikacja nie może odczytać swojego ID, nie wykonuje żadnego polecenia i odpowiada `503`.
 
-Podpis obejmuje surową treść żądania, więc auth handler musi otrzymać ją nienaruszoną: parser treści uruchamiany przed nim (na przykład w aplikacji Express lub Fastify) może zepsuć polecenia: gdy przekazuje auth handlerowi treść zserializowaną ponownie, zmieniają się bajty objęte podpisem.
+Każde polecenie jest przyjmowane tylko raz. Twoja aplikacja zapisuje ID każdego przyjętego polecenia w swojej tabeli `verification` i przechowuje je do czasu, gdy znacznik czasu polecenia straci ważność, a na drugie żądanie z tym samym ID odpowiada `409`, nie wykonując polecenia. Kopii podpisanego żądania nie da się więc wysłać ponownie, nawet po to, by odczytać listę użytkowników. Zapis musi znajdować się w bazie danych: z [pamięcią pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage) i bez `verification.storeInDatabase` twoja aplikacja nie wykonuje żadnego polecenia i odpowiada `503`.
+
+Podpis obejmuje surową treść żądania, więc auth handler musi otrzymać ją nienaruszoną. Parser treści (body parser) uruchamiany przed nim (na przykład w aplikacji Express lub Fastify) może uniemożliwić wykonywanie poleceń: jeśli przekaże auth handlerowi treść zserializowaną ponownie, zmienią się bajty objęte podpisem.
 
 ### Wyłączanie \[#turning-it-off]
 
@@ -70,9 +72,9 @@ Podpis obejmuje surową treść żądania, więc auth handler musi otrzymać ją
 dash({ commands: false });
 ```
 
-Endpoint odpowiada wtedy `404`, tak jak wtedy, gdy `dash()` nie ma klucza. Zdarzenia są nadal wysyłane.
+Endpoint odpowiada wówczas `404`, tak samo jak wtedy, gdy `dash()` nie ma klucza. Zdarzenia nadal są wysyłane.
 
-Panel nie może zmienić imienia ani adresu użytkownika, zmieniać ról, ustawiać haseł ani logować się jako użytkownik: zrób to w swojej aplikacji, na przykład za pomocą [wtyczki admin](/docs/plugins/admin).
+Panel nie może edytować imienia, nazwiska ani adresu użytkownika, zmieniać ról, ustawiać haseł ani logować się jako użytkownik: rób to w swojej aplikacji, na przykład za pomocą [wtyczki admin](/docs/plugins/admin).
 
 ## Opcje \[#options]
 

@@ -14,15 +14,15 @@ description: Τα συμβάντα που καταγράφει το plugin dash(
 
 | Τύπος                           | Πότε                                                                                                                      | Χρήστης                                                                                               | `metadata`                                                                                                                    |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `user.signed_up`                | Δημιουργείται ένας χρήστης                                                                                                | Ο νέος χρήστης                                                                                        | `method` όταν είναι γνωστή                                                                                                    |
+| `user.signed_up`                | Δημιουργείται ένας χρήστης                                                                                                | Ο νέος χρήστης                                                                                        | `method` όταν είναι γνωστό                                                                                                    |
 | `user.signed_in`                | Μια σύνδεση καταλήγει σε συνεδρία                                                                                         | Ο χρήστης                                                                                             | `method`                                                                                                                      |
-| `user.sign_in_failed`           | Ένα endpoint σύνδεσης απορρίπτει την απόπειρα (status 400 ή μεγαλύτερο)                                                   | `{ id, email }` του λογαριασμού με τη διεύθυνση της απόπειρας· παραλείπεται όταν κανένας δεν την έχει | `method`, `code` (ο κωδικός σφάλματος) και `email` (η διεύθυνση της απόπειρας, με πεζά) όταν κανένας λογαριασμός δεν την έχει |
+| `user.sign_in_failed`           | Ένα endpoint σύνδεσης απορρίπτει την απόπειρα (status 400 και άνω)                                                        | `{ id, email }` του λογαριασμού με τη διεύθυνση της απόπειρας· παραλείπεται όταν κανένας δεν την έχει | `method`, `code` (ο κωδικός σφάλματος) και `email` (η διεύθυνση της απόπειρας, με πεζά) όταν κανένας λογαριασμός δεν την έχει |
 | `user.signed_out`               | `/sign-out`                                                                                                               | Ο χρήστης που αποσυνδέθηκε                                                                            |                                                                                                                               |
 | `user.updated`                  | Αλλάζουν πεδία ενός χρήστη                                                                                                | Ο χρήστης                                                                                             | `fields`: τα ονόματα των πεδίων που άλλαξαν, χωρισμένα με κόμμα                                                               |
 | `user.deleted`                  | Διαγράφεται ένας χρήστης                                                                                                  | Ο χρήστης που διαγράφηκε                                                                              |                                                                                                                               |
 | `user.email_verified`           | Επαληθεύεται μια διεύθυνση                                                                                                | Ο χρήστης                                                                                             |                                                                                                                               |
-| `user.password_reset_requested` | Ζητείται επαναφορά κωδικού πρόσβασης                                                                                      | Παραλείπεται                                                                                          | `email`, με πεζά, όταν το αίτημα είχε                                                                                         |
-| `user.password_changed`         | `/change-password`, `/reset-password`, επαναφορά με κωδικό email ή SMS, `/admin/set-user-password`                        | Ο χρήστης, όταν είναι γνωστός                                                                         | `method`: `change`, `reset`, `email-code`, `sms-code` ή `admin`                                                               |
+| `user.password_reset_requested` | Ζητείται επαναφορά κωδικού πρόσβασης                                                                                      | Παραλείπεται                                                                                          | `email`, με πεζά, όταν το αίτημα περιείχε διεύθυνση                                                                           |
+| `user.password_changed`         | `/change-password`, `/reset-password`, επαναφορά με κωδικό μέσω email ή SMS, `/admin/set-user-password`                   | Ο χρήστης, όταν είναι γνωστός                                                                         | `method`: `change`, `reset`, `email-code`, `sms-code` ή `admin`                                                               |
 | `session.revoked`               | `/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/multi-session/revoke`, `/admin/revoke-user-session(s)` | Ο κάτοχος της συνεδρίας, όταν είναι γνωστός                                                           | `scope`: `one`, `all` ή `others`                                                                                              |
 | `organization.created`          | `/organization/create`                                                                                                    | Ο δημιουργός                                                                                          | `slug`                                                                                                                        |
 | `organization.member_added`     | `/organization/accept-invitation`                                                                                         | Το νέο μέλος                                                                                          | `role`                                                                                                                        |
@@ -34,9 +34,9 @@ description: Τα συμβάντα που καταγράφει το plugin dash(
 
 Το `method` δείχνει πώς έγινε μια σύνδεση ή εγγραφή: `password` (email, όνομα χρήστη ή αριθμός τηλεφώνου με κωδικό πρόσβασης), `email-code`, `sms-code`, `email-link` (μια επαλήθευση email που συνδέει τον χρήστη), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>`, ή `admin` για χρήστη που δημιούργησε ένας διαχειριστής.
 
-Μια αποτυχημένη σύνδεση καταγράφεται για τα endpoints `/sign-in/*`, τη σύνδεση με passkey και την επαλήθευση δύο παραγόντων. Μια σύνδεση μέσω παρόχου ή magic link που αποτυγχάνει ανακατευθύνει στη σελίδα σφάλματός σας και δεν καταγράφεται ως αποτυχημένη. Ένα αίτημα που απορρίπτει το [Sentinel](/docs/infrastructure/plugins/sentinel) καταγράφεται από την υπηρεσία ως `sentinel.blocked`, με το id της απάντησης του Sentinel (`requestId`), `success: false` και τη διεύθυνση, το user agent και τη χώρα του αιτήματος.
+Μια αποτυχημένη σύνδεση καταγράφεται για τα endpoints `/sign-in/*`, τη σύνδεση με κλειδί πρόσβασης (passkey) και την επαλήθευση δύο παραγόντων. Μια σύνδεση μέσω παρόχου ή magic link που αποτυγχάνει ανακατευθύνει στη σελίδα σφάλματός σας και δεν καταγράφεται ως αποτυχημένη. Ένα αίτημα που απορρίπτει το [Sentinel](/docs/infrastructure/plugins/sentinel) καταγράφεται από την υπηρεσία ως `sentinel.blocked`, με το id της απάντησης του Sentinel (`requestId`), `success: false` και τη διεύθυνση, το user agent και τη χώρα του αιτήματος.
 
-Μια αλλαγή από το dashboard (δείτε [Διαχείριση χρηστών από το dashboard](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) καταγράφεται όπως κάθε άλλη, με `metadata.actor` ίσο με `dashboard`: `user.updated` για αποκλεισμό ή άρση αποκλεισμού, `session.revoked`, `user.deleted`.
+Μια αλλαγή που γίνεται από το dashboard (δείτε [Διαχείριση χρηστών από το dashboard](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) καταγράφεται όπως κάθε άλλη, με `metadata.actor` ίσο με `dashboard`: `user.updated` για αποκλεισμό ή άρση αποκλεισμού, `session.revoked`, `user.deleted`.
 
 ### Πεδία ενός συμβάντος \[#fields-of-an-event]
 
@@ -45,18 +45,18 @@ description: Τα συμβάντα που καταγράφει το plugin dash(
 | `id`             | Τυχαίο. Ένα συμβάν που στάλθηκε δύο φορές αποθηκεύεται μία.                  |
 | `type`           | Ένας από τους παραπάνω τύπους.                                               |
 | `occurredAt`     | ISO 8601.                                                                    |
-| `user`           | `{ id, email, name }`, όσο είναι γνωστά. Η διεύθυνση γράφεται με πεζά.       |
-| `sessionId`      | Η συνεδρία στην οποία αφορά το συμβάν, όταν είναι γνωστή.                    |
+| `user`           | `{ id, email, name }`, όσα είναι γνωστά. Η διεύθυνση γράφεται με πεζά.       |
+| `sessionId`      | Η συνεδρία την οποία αφορά το συμβάν, όταν είναι γνωστή.                     |
 | `organizationId` | Για συμβάντα οργανισμών.                                                     |
 | `ip`             | Η διεύθυνση του client όπως την προσδιορίζει το instance σας.                |
 | `userAgent`      | Το user agent του αιτήματος.                                                 |
 | `country`        | ISO 3166-1 alpha-2, από κεφαλίδα της πλατφόρμας φιλοξενίας.                  |
 | `success`        | `false` για αποτυχημένη σύνδεση ή αποκλεισμό από το Sentinel, αλλιώς `true`. |
-| `metadata`       | Ένα επίπεδο αντικείμενο με strings, αριθμούς, booleans και nulls.            |
+| `metadata`       | Ένα επίπεδο (flat) αντικείμενο με strings, αριθμούς, booleans και nulls.     |
 
 ## Ανάγνωση συμβάντων \[#reading-events]
 
-Το `getAuditLogs` διαβάζει τα συμβάντα της συνδεδεμένης εφαρμογής, πρώτα τα νεότερα. Εκτελείται στον διακομιστή σας, αφού στέλνει το κλειδί.
+Το `getAuditLogs` διαβάζει τα συμβάντα της συνδεδεμένης εφαρμογής, πρώτα τα νεότερα. Εκτελείται στον διακομιστή σας, επειδή στέλνει το κλειδί.
 
 ```ts
 import { getAuditLogs } from "@entro-auth/infra";
@@ -85,6 +85,6 @@ if (page.nextCursor) {
 | `limit`      | `number`         | 1 έως 200. Προεπιλογή: 50.                   |
 | `cursor`     | `string`         | Το `nextCursor` της προηγούμενης σελίδας.    |
 
-Το δεύτερο όρισμα δέχεται τις [κοινές επιλογές](/docs/infrastructure/getting-started#shared-options). Επιστρέφει `{ data, nextCursor }`: κάθε συμβάν έχει τα παραπάνω πεδία, με `null` για όσα δεν καταγράφηκαν, και το `receivedAt`, όταν το αποθήκευσε η υπηρεσία. Το `nextCursor` είναι `null` στην τελευταία σελίδα.
+Το δεύτερο όρισμα δέχεται τις [κοινές επιλογές](/docs/infrastructure/getting-started#shared-options). Η συνάρτηση επιστρέφει `{ data, nextCursor }`: κάθε συμβάν έχει τα παραπάνω πεδία, με `null` για όσα δεν καταγράφηκαν, και το `receivedAt`, δηλαδή τη στιγμή που το αποθήκευσε η υπηρεσία. Το `nextCursor` είναι `null` στην τελευταία σελίδα.
 
-Απορρίπτεται με σφάλμα που αναγνωρίζει το `isInfraError`, με το `status`, το `code` και το μήνυμα της υπηρεσίας: `unauthorized` για λάθος κλειδί, `invalid_request` για λάθος φίλτρο, `rate_limited` πάνω από 600 αιτήματα το λεπτό.
+Αποτυγχάνει με σφάλμα που αναγνωρίζει το `isInfraError` και που περιέχει το `status`, το `code` και το μήνυμα της υπηρεσίας: `unauthorized` για λάθος κλειδί, `invalid_request` για μη έγκυρο φίλτρο, `rate_limited` πάνω από 600 αιτήματα το λεπτό.

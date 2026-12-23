@@ -2,14 +2,14 @@
 icon: infrastructurePluginsSentinel
 sidebarTitle: "Sentinel"
 title: Sentinel
-description: Wtyczka sentinel() pyta Entro Auth Infrastructure, czy rejestracja lub logowanie ma być kontynuowane, i odrzuca te, które blokuje.
+description: Wtyczka sentinel() pyta Entro Auth Infrastructure, czy kontynuować rejestrację lub logowanie, i odrzuca te, które usługa blokuje.
 ---
 
 <Callout type="warn">
   Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-`sentinel()` pyta usługę (`POST /infra/v1/sentinel/check`), czy rejestracja lub logowanie ma być kontynuowane, zanim zostanie utworzony jakikolwiek użytkownik lub sesja. Gdy odpowiedź to `block`, żądanie jest odrzucane z kodem `SENTINEL_BLOCKED`: `403 FORBIDDEN` dla wywołania API, przekierowanie na twoją stronę błędu dla callbacku dostawcy.
+`sentinel()` pyta usługę (`POST /infra/v1/sentinel/check`), czy kontynuować rejestrację lub logowanie, zanim powstanie jakikolwiek użytkownik lub jakakolwiek sesja. Gdy odpowiedź to `block`, żądanie jest odrzucane z kodem `SENTINEL_BLOCKED`: wywołanie API dostaje `403 FORBIDDEN`, a callback dostawcy przekierowuje na twoją stronę błędu.
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -22,50 +22,65 @@ export const auth = entroAuth({
 
 ## Kontrole \[#checks]
 
-Każdą kontrolę ustawiasz w panelu na off, log lub block, osobno dla każdej połączonej aplikacji. Odpowiedź to `block`, gdy zadziałała kontrola ustawiona na block.
+Każdą kontrolę ustawiasz w panelu na off, log lub block, osobno dla każdej połączonej aplikacji (connected app). Odpowiedź to `block`, gdy zadziałała kontrola ustawiona na block.
 
-| Kontrola              | Działa, gdy                                                                                                    | Wymaga                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `disposable_email`    | Domena adresu jest znaną domeną jednorazowych adresów e-mail. Tylko rejestracja.                               | Adresu                                                   |
-| `credential_stuffing` | Z adresu klienta nie udało się zalogować do pięciu lub więcej różnych kont w ciągu ostatnich dziesięciu minut. | Zdarzeń `user.sign_in_failed` z `dash()`                 |
-| `impossible_travel`   | Ostatnie udane logowanie na konto nastąpiło z innego kraju mniej niż dwie godziny temu. Tylko logowanie.       | Zdarzeń `user.signed_in` z `dash()` z krajem oraz adresu |
-| `bot`                 | Nie ma user agenta albo jest to user agent narzędzia do automatyzacji.                                         |                                                          |
+| Kontrola              | Zadziała, gdy                                                                                                         | Wymaga                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `disposable_email`    | Domena adresu jest znaną domeną jednorazowych adresów e-mail. Tylko przy rejestracji.                                 | Adresu                                                                 |
+| `credential_stuffing` | W ciągu ostatnich dziesięciu minut z adresu klienta miały miejsce nieudane logowania na pięć lub więcej różnych kont. | Zdarzeń `user.sign_in_failed` z `dash()`                               |
+| `impossible_travel`   | Ostatnie udane logowanie na konto nastąpiło z innego kraju mniej niż dwie godziny temu. Tylko przy logowaniu.         | Zdarzeń `user.signed_in` z `dash()` zawierających kraj, a także adresu |
+| `bot`                 | Nie ma user agenta albo należy on do narzędzia do automatyzacji.                                                      |                                                                        |
 
 Kontrola, której brakuje potrzebnych danych, jest pomijana.
 
-Kontrolę, która zadziałała, usługa sama zapisuje w logu audytu połączonej aplikacji: `sentinel.blocked`, gdy odpowiedzią było `block`, `sentinel.flagged`, gdy kontrola zadziałała bez blokowania. Twoja aplikacja nic dla nich nie wysyła. Zobacz [Logi audytu](/docs/infrastructure/plugins/audit-logs#events).
+Kontrolę, która zadziałała, usługa sama zapisuje w logu audytu połączonej aplikacji: `sentinel.blocked`, gdy odpowiedzią było `block`, `sentinel.flagged`, gdy kontrola zadziałała bez blokowania. Twoja aplikacja nic w związku z nimi nie wysyła. Zobacz [Logi audytu](/docs/infrastructure/plugins/audit-logs#events).
 
 ## Sprawdzane endpointy \[#checked-endpoints]
 
-| Endpoint                                               | Pytanie jako                                                                     | Czy wysyłany jest adres |
+| Endpoint                                               | Sprawdzane jako                                                                  | Czy wysyłany jest adres |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------- | ----------------------- |
 | `/sign-up/email`                                       | `sign-up`                                                                        | Tak                     |
 | `/sign-in/email`                                       | `sign-in`                                                                        | Tak                     |
 | `/email-otp/send-verification-otp` z `type: "sign-in"` | `sign-up`, gdy żaden użytkownik nie ma tego adresu, w przeciwnym razie `sign-in` | Tak                     |
 | `/sign-in/magic-link`                                  | `sign-up`, gdy żaden użytkownik nie ma tego adresu, w przeciwnym razie `sign-in` | Tak                     |
 
-Kod z e-maila lub magic link jest sprawdzany w chwili, gdy ktoś o niego prosi, więc zablokowane żądanie nie dostaje e-maila; krok, który używa kodu lub linku, nie jest sprawdzany ponownie. Każde żądanie wysyła też adres klienta, user agent i nagłówek kraju, jeśli są dostępne.
+Kod wysyłany e-mailem lub magic link jest sprawdzany w chwili, gdy ktoś o niego prosi, więc przy zablokowanym żądaniu e-mail nie jest wysyłany; krok, w którym używa się kodu lub linku, nie jest sprawdzany ponownie. Z każdym żądaniem wysyłane są też adres klienta, user agent i nagłówek kraju, jeśli są dostępne.
 
 ### Logowanie przez dostawców \[#provider-sign-ins]
 
-Logowanie przez dostawcę społecznościowego lub generic OAuth (`/callback/:id`) oraz logowanie tokenem ID dostawcy (`/sign-in/social` z `idToken`) zaczynają się bez adresu: dostawca podaje go dopiero po odpowiedzi. Są sprawdzane w tym momencie, raz na logowanie, z adresem od dostawcy:
+Logowanie przez dostawcę zaczyna się bez adresu: dostawca podaje go dopiero w swojej odpowiedzi. Takie logowania są sprawdzane w tym momencie, raz na logowanie, z adresem od dostawcy:
+
+| Logowanie                                                | Endpoint                                      | Po zablokowaniu        |
+| -------------------------------------------------------- | --------------------------------------------- | ---------------------- |
+| Dostawcy społecznościowi i generic OAuth                 | `/callback/:id`                               | Przekierowanie z kodem |
+| ID token dostawcy                                        | `/sign-in/social` z `idToken`                 | `403` z kodem          |
+| [Google One Tap](/docs/plugins/one-tap)                  | `/one-tap/callback`                           | `403` z kodem          |
+| [Single sign-on](/docs/plugins/sso) przez OpenID Connect | `/sso/callback` i `/sso/callback/:providerId` | Przekierowanie z kodem |
+| [Single sign-on](/docs/plugins/sso) przez SAML           | `/sso/saml2/sp/acs/:providerId`               | Przekierowanie z kodem |
+| Portfel ([Sign In With Ethereum](/docs/plugins/siwe))    | `/siwe/verify`                                | `403` z kodem          |
+
+Kontrola odbywa się:
 
 * przed utworzeniem użytkownika, jako `sign-up`, gdy żadne konto nie ma jeszcze tego adresu;
 * przed utworzeniem sesji, jako `sign-in`, dla istniejącego użytkownika.
 
-Zablokowany callback przekierowuje na twoją stronę błędu (`errorCallbackURL`, w przeciwnym razie `onAPIError.errorURL`, w przeciwnym razie `/error`) z `error=SENTINEL_BLOCKED` i nie ustawia pliku cookie sesji. Zablokowane logowanie tokenem ID odpowiada `403` z kodem `SENTINEL_BLOCKED`. `failOpen` działa i tutaj: kontrola, której nie da się wykonać, pozwala kontynuować logowanie albo kończy je z `SENTINEL_UNAVAILABLE`.
+Zablokowany callback przekierowuje z `error=SENTINEL_BLOCKED` i nie ustawia pliku cookie sesji: callback dostawcy społecznościowego lub generic OAuth na twoją stronę błędu (`errorCallbackURL`, w razie jego braku `onAPIError.errorURL`, a jeśli i tego brak, `/error`), a callback single sign-on na `errorCallbackURL` danego logowania, a w razie jego braku na jego `callbackURL`. Pozostałe trzy odpowiadają `403` z kodem `SENTINEL_BLOCKED`. `failOpen` obowiązuje także tutaj: gdy kontroli nie da się wykonać, logowanie jest kontynuowane albo kończy się kodem `SENTINEL_UNAVAILABLE`.
 
-Nie są sprawdzane: logowanie nazwą użytkownika lub numerem telefonu, klucze dostępu (passkeys), logowanie anonimowe, Google One Tap, callbacki OAuth proxy, SSO i SIWE.
+Portfel (wallet) nie ma adresu e-mail, a adres zapisany przy jego koncie jest fikcyjny. Logowanie portfelem jest więc sprawdzane z adresem podanym w żądaniu albo bez adresu: w tym drugim przypadku stosowane są tylko kontrole, które nie wymagają adresu, na przykład kontrola wykrywająca automatyzację.
+
+Zablokowana rejestracja nie tworzy użytkownika. Zablokowane logowanie istniejącego użytkownika nie tworzy sesji; to, co logowanie zdążyło powiązać z tym użytkownikiem przed utworzeniem sesji (na przykład portfel w nowym łańcuchu), pozostaje.
+
+Nie są sprawdzane: logowanie nazwą użytkownika lub numerem telefonu, klucze dostępu (passkeys), logowanie anonimowe i callbacki OAuth proxy.
 
 ## Opcje \[#options]
 
 Oprócz [wspólnych opcji](/docs/infrastructure/getting-started#shared-options):
 
-| Opcja        | Typ                                          | Opis                                                                                                                                                                                                                                            |
-| ------------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `failOpen`   | `boolean`                                    | Gdy kontroli nie da się wykonać (brak klucza, przekroczony czas, błąd), `true` przepuszcza żądanie i zapisuje ostrzeżenie dla każdego z nich; `false` odrzuca je z `503 SERVICE_UNAVAILABLE` i kodem `SENTINEL_UNAVAILABLE`. Domyślnie: `true`. |
-| `actions`    | `Array<"sign-up" \| "sign-in">`              | Co sprawdzać. Domyślnie: oba. Żądanie dla pominiętej akcji nie jest wysyłane do usługi.                                                                                                                                                         |
-| `onDecision` | `(decision, check) => void \| Promise<void>` | Wywoływane z każdą odpowiedzią, przed zastosowaniem blokady. Błąd, który rzuci, kończy żądanie błędem.                                                                                                                                          |
+| Opcja        | Typ                                          | Opis                                                                                                                                                                                                                                                                       |
+| ------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `failOpen`   | `boolean`                                    | Gdy kontroli nie da się wykonać (brak klucza, przekroczenie limitu czasu, błąd), `true` przepuszcza żądanie i za każdym razem zapisuje ostrzeżenie w logach; `false` odrzuca je z odpowiedzią `503 SERVICE_UNAVAILABLE` i kodem `SENTINEL_UNAVAILABLE`. Domyślnie: `true`. |
+| `actions`    | `Array<"sign-up" \| "sign-in">`              | Co sprawdzać. Domyślnie: obie akcje. Żądanie dla pominiętej akcji nie jest wysyłane do usługi.                                                                                                                                                                             |
+| `onDecision` | `(decision, check) => void \| Promise<void>` | Funkcja wywoływana z każdą odpowiedzią, przed zastosowaniem blokady. Jeśli rzuci błąd, żądanie się nie powiedzie.                                                                                                                                                          |
 
 ```ts
 sentinel({
@@ -79,13 +94,13 @@ sentinel({
 });
 ```
 
-`decision` to `{ decision: "allow" | "block", reasons, requestId }`, gdzie `reasons` wymienia kontrole, które zadziałały, blokujące lub nie. `check` to to, co zostało wysłane: `action`, `path` oraz `email`, `ip`, `userAgent` i `country`, gdy są znane.
+`decision` to `{ decision: "allow" | "block", reasons, requestId }`, gdzie `reasons` wymienia kontrole, które zadziałały, niezależnie od tego, czy blokują. `check` zawiera to, co zostało wysłane: `action`, `path` oraz `email`, `ip`, `userAgent` i `country`, gdy są znane.
 
-Bez klucza `sentinel()` zapisuje komunikat raz przy starcie instancji, a potem postępuje zgodnie z `failOpen`: żądania przechodzą bez sprawdzenia albo każde sprawdzane żądanie jest odrzucane.
+Bez klucza `sentinel()` zapisuje w logach jeden komunikat przy starcie instancji, a potem postępuje zgodnie z `failOpen`: żądania przechodzą bez sprawdzenia albo każde sprawdzane żądanie jest odrzucane.
 
 ## Obsługa odrzucenia \[#handling-a-refusal]
 
-Oba odrzucenia używają kodów błędów wtyczki, które wymienia `SENTINEL_ERROR_CODES`. Ich komunikaty są neutralne i nie mówią, która kontrola zadziałała.
+Oba rodzaje odrzucenia używają kodów błędów wtyczki, wymienionych w `SENTINEL_ERROR_CODES`. Ich komunikaty są neutralne i nie mówią, która kontrola zadziałała.
 
 ```ts
 const { error } = await authClient.signUp.email({ email, password, name });

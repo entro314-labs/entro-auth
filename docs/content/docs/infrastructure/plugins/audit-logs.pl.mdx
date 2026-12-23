@@ -14,7 +14,7 @@ Gdy masz [`dash()`](/docs/infrastructure/plugins/dashboard) wśród wtyczek, pon
 
 | Typ                             | Kiedy                                                                                                                     | Użytkownik                                                                           | `metadata`                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `user.signed_up`                | Tworzony jest użytkownik                                                                                                  | Nowy użytkownik                                                                      | `method`, gdy jest znana                                                                                     |
+| `user.signed_up`                | Użytkownik zostaje utworzony                                                                                              | Nowy użytkownik                                                                      | `method`, gdy jest znana                                                                                     |
 | `user.signed_in`                | Logowanie kończy się sesją                                                                                                | Użytkownik                                                                           | `method`                                                                                                     |
 | `user.sign_in_failed`           | Endpoint logowania odrzuca próbę (status 400 lub wyższy)                                                                  | `{ id, email }` konta z adresem użytym w próbie; pomijany, gdy żadne konto go nie ma | `method`, `code` (kod błędu) oraz `email` (adres użyty w próbie, małymi literami), gdy żadne konto go nie ma |
 | `user.signed_out`               | `/sign-out`                                                                                                               | Użytkownik, który się wylogował                                                      |                                                                                                              |
@@ -30,33 +30,33 @@ Gdy masz [`dash()`](/docs/infrastructure/plugins/dashboard) wśród wtyczek, pon
 | `sentinel.blocked`              | Sentinel odrzucił rejestrację lub logowanie (zapisuje usługa)                                                             | Pomijany                                                                             | `action`, `email`, `reasons` (rozdzielone przecinkami)                                                       |
 | `sentinel.flagged`              | Kontrola Sentinel zadziałała bez blokowania (zapisuje usługa)                                                             | Pomijany                                                                             | `action`, `email`, `reasons` (rozdzielone przecinkami)                                                       |
 
-Zdarzenia organizacji wymagają [wtyczki organization](/docs/plugins/organization). Członek dodany serwerowym wywołaniem `addMember` nie jest zapisywany: to wywołanie nie ma ścieżki endpointu, którą wtyczka mogłaby rozpoznać.
+Zdarzenia organizacji wymagają [wtyczki organization](/docs/plugins/organization). Dodanie członka serwerowym wywołaniem `addMember` nie jest zapisywane: to wywołanie nie ma ścieżki endpointu, którą wtyczka mogłaby rozpoznać.
 
-`method` mówi, jak odbyło się logowanie lub rejestracja: `password` (e-mail, nazwa użytkownika lub numer telefonu z hasłem), `email-code`, `sms-code`, `email-link` (weryfikacja adresu e-mail, która loguje), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>` lub `admin` dla użytkownika utworzonego przez administratora.
+`method` określa sposób logowania lub rejestracji: `password` (e-mail, nazwa użytkownika lub numer telefonu z hasłem), `email-code`, `sms-code`, `email-link` (weryfikacja adresu e-mail, która loguje), `magic-link`, `passkey`, `two-factor`, `anonymous`, `siwe`, `social:<provider>`, `sso:<provider>` lub `admin` dla użytkownika utworzonego przez administratora.
 
-Nieudane logowanie jest zapisywane dla endpointów `/sign-in/*`, logowania kluczem dostępu (passkey) i weryfikacji dwuskładnikowej. Logowanie przez dostawcę lub magic link, które się nie powiedzie, przekierowuje na twoją stronę błędu i nie jest zapisywane jako nieudane. Żądanie odrzucone przez [Sentinel](/docs/infrastructure/plugins/sentinel) usługa zapisuje jako `sentinel.blocked`, z id odpowiedzi Sentinel (`requestId`), `success: false` oraz adresem, user agentem i krajem żądania.
+Nieudane logowanie jest zapisywane dla endpointów `/sign-in/*`, logowania kluczem dostępu (passkey) i weryfikacji dwuskładnikowej. Logowanie przez dostawcę społecznościowego lub magic link, które się nie powiedzie, przekierowuje na twoją stronę błędu i nie jest zapisywane jako nieudane. Żądanie odrzucone przez [Sentinel](/docs/infrastructure/plugins/sentinel) usługa zapisuje jako `sentinel.blocked`, z ID odpowiedzi Sentinel (`requestId`), `success: false` oraz adresem, user agentem i krajem żądania.
 
-Zmiana wykonana z panelu (zobacz [Zarządzanie użytkownikami z panelu](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) jest zapisywana jak każda inna, z `metadata.actor` ustawionym na `dashboard`: `user.updated` dla zablokowania lub odblokowania, `session.revoked`, `user.deleted`.
+Zmiana wykonana z panelu (zobacz [Zarządzanie użytkownikami z panelu](/docs/infrastructure/plugins/dashboard#managing-users-from-the-dashboard)) jest zapisywana jak każda inna, z wartością `dashboard` w `metadata.actor`: `user.updated` przy zablokowaniu lub odblokowaniu, `session.revoked`, `user.deleted`.
 
 ### Pola zdarzenia \[#fields-of-an-event]
 
-| Pole             | Opis                                                                              |
-| ---------------- | --------------------------------------------------------------------------------- |
-| `id`             | Losowe. Zdarzenie wysłane dwa razy jest zapisywane raz.                           |
-| `type`           | Jeden z powyższych typów.                                                         |
-| `occurredAt`     | ISO 8601.                                                                         |
-| `user`           | `{ id, email, name }`, o ile są znane. Adres jest zapisany małymi literami.       |
-| `sessionId`      | Sesja, której dotyczy zdarzenie, gdy jest znana.                                  |
-| `organizationId` | Dla zdarzeń organizacji.                                                          |
-| `ip`             | Adres klienta ustalony przez twoją instancję.                                     |
-| `userAgent`      | User agent żądania.                                                               |
-| `country`        | ISO 3166-1 alpha-2, z nagłówka platformy hostingowej.                             |
-| `success`        | `false` dla nieudanego logowania lub blokady Sentinel, w przeciwnym razie `true`. |
-| `metadata`       | Płaski obiekt z ciągami znaków, liczbami, wartościami logicznymi i nullami.       |
+| Pole             | Opis                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `id`             | Losowe. Zdarzenie wysłane dwa razy jest zapisywane raz.                            |
+| `type`           | Jeden z powyższych typów.                                                          |
+| `occurredAt`     | ISO 8601.                                                                          |
+| `user`           | `{ id, email, name }`, o ile są znane. Adres jest zapisany małymi literami.        |
+| `sessionId`      | Sesja, której dotyczy zdarzenie, gdy jest znana.                                   |
+| `organizationId` | Dla zdarzeń organizacji.                                                           |
+| `ip`             | Adres klienta ustalony przez twoją instancję.                                      |
+| `userAgent`      | User agent żądania.                                                                |
+| `country`        | ISO 3166-1 alpha-2, z nagłówka platformy hostingowej.                              |
+| `success`        | `false` dla nieudanego logowania lub blokady Sentinel, w przeciwnym razie `true`.  |
+| `metadata`       | Płaski obiekt zawierający ciągi znaków, liczby, wartości logiczne i wartości null. |
 
 ## Odczytywanie zdarzeń \[#reading-events]
 
-`getAuditLogs` odczytuje zdarzenia połączonej aplikacji, od najnowszych. Działa na twoim serwerze, bo wysyła klucz.
+`getAuditLogs` odczytuje zdarzenia połączonej aplikacji (connected app), od najnowszych. Działa na twoim serwerze, bo wysyła klucz.
 
 ```ts
 import { getAuditLogs } from "@entro-auth/infra";
@@ -85,6 +85,6 @@ if (page.nextCursor) {
 | `limit`      | `number`         | Od 1 do 200. Domyślnie: 50.                   |
 | `cursor`     | `string`         | `nextCursor` poprzedniej strony.              |
 
-Drugi argument przyjmuje [wspólne opcje](/docs/infrastructure/getting-started#shared-options). Zwraca `{ data, nextCursor }`: każde zdarzenie ma powyższe pola, z `null` dla tych, które nie zostały zapisane, oraz `receivedAt`, czyli moment zapisania przez usługę. `nextCursor` ma wartość `null` na ostatniej stronie.
+Drugi argument przyjmuje [wspólne opcje](/docs/infrastructure/getting-started#shared-options). Funkcja zwraca `{ data, nextCursor }`: każde zdarzenie ma powyższe pola, z `null` dla tych, które nie zostały zapisane, oraz `receivedAt`, czyli moment zapisania przez usługę. `nextCursor` ma wartość `null` na ostatniej stronie.
 
-Kończy się błędem rozpoznawanym przez `isInfraError`, z `status`, `code` i komunikatem usługi: `unauthorized` dla złego klucza, `invalid_request` dla złego filtra, `rate_limited` po przekroczeniu 600 żądań na minutę.
+W razie niepowodzenia funkcja kończy się błędem rozpoznawanym przez `isInfraError`, który zawiera `status`, `code` i komunikat zwrócone przez usługę: `unauthorized` przy nieprawidłowym kluczu, `invalid_request` przy nieprawidłowym filtrze, `rate_limited` po przekroczeniu 600 żądań na minutę.

@@ -2,14 +2,14 @@
 icon: infrastructureServicesEmail
 sidebarTitle: "E-mail"
 title: Usługa e-mail
-description: Wysyłaj e-maile Entro Auth z weryfikacją, logowaniem, resetowaniem hasła, magic linkiem i zaproszeniem przez Entro Auth Infrastructure.
+description: Wysyłaj przez Entro Auth Infrastructure e-maile Entro Auth do weryfikacji adresu, logowania i resetowania hasła oraz e-maile z magic linkiem i zaproszeniem.
 ---
 
 <Callout type="warn">
   Entro Auth Infrastructure jest w wersji zapoznawczej, dostępnej tylko na zaproszenie. Klucz dla swojej aplikacji utworzysz w panelu pod adresem [dash.entroauth.com](https://dash.entroauth.com), w sekcji **Connected apps**.
 </Callout>
 
-Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą twojej połączonej aplikacji jako nazwą nadawcy. Ty wybierasz szablon i uzupełniasz jego zmienne; własna treść nigdy nie jest wysyłana. Aplikacja może wysłać 200 e-maili dziennie; powyżej tej liczby wysyłka jest odrzucana z kodem `rate_limited` do następnego dnia, chyba że przestrzeń robocza wybrała dalszą wysyłkę jako płatny dodatek (w sekcji **Messages** aplikacji w panelu).
+Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą twojej połączonej aplikacji (connected app) jako nazwą nadawcy. Wybierasz szablon i uzupełniasz jego zmienne; twoja własna treść nigdy nie jest wysyłana. Aplikacja może wysłać 200 e-maili dziennie; po przekroczeniu tego limitu wysyłka jest do następnego dnia odrzucana z kodem `rate_limited`, chyba że przestrzeń robocza (workspace) wybrała dalsze wysyłanie jako płatny dodatek (w panelu, w sekcji **Messages** tej aplikacji).
 
 ## Szablony \[#templates]
 
@@ -21,7 +21,7 @@ Usługa wysyła własne szablony z adresu `no-reply@entroauth.com`, z nazwą two
 
 ## Podłączanie do Entro Auth \[#wiring-entro-auth]
 
-`infraEmail()` zwraca callbacki, których oczekują podstawowe opcje i wtyczki, więc każdy podłączasz jedną linią:
+`infraEmail()` zwraca callbacki, których oczekują opcje rdzenia i wtyczki, więc każdy podłączysz jednym wierszem kodu:
 
 ```ts title="auth.ts"
 import { entroAuth } from "entro-auth";
@@ -51,7 +51,7 @@ export const auth = entroAuth({
 ```
 
 * `sendVerificationOTP` wysyła `sign-in-code` przy logowaniu, `reset-password-code` przy resetowaniu hasła i `verification-code` przy weryfikacji adresu. Usługa nie ma szablonu do potwierdzania zmienionego adresu, więc ten kod też jest wysyłany jako `verification-code`.
-* Wtyczka organization nie przekazuje linku z zaproszeniem, więc `invitation` przyjmuje funkcję, która buduje stronę twojej aplikacji, na której zaproszenie jest akceptowane. E-mail podaje zapraszającego (jego imię, a jeśli go brak, adres) i organizację.
+* Wtyczka organization nie podaje linku razem z zaproszeniem, więc `invitation` przyjmuje funkcję, która buduje adres strony twojej aplikacji, na której przyjmuje się zaproszenie. E-mail wskazuje osobę zapraszającą (imię i nazwisko, a jeśli ich brak, adres) oraz organizację.
 * `infraEmail()` przyjmuje [wspólne opcje](/docs/infrastructure/getting-started#shared-options).
 
 ## Wysyłanie bezpośrednio \[#sending-directly]
@@ -66,11 +66,11 @@ await sendEmail({
 });
 ```
 
-Szablon określa zmienne, więc brakująca lub błędna zmienna jest błędem typów. Drugi argument przyjmuje wspólne opcje.
+Szablon określa zmienne, więc brakująca lub błędna zmienna to błąd typów. Drugi argument przyjmuje wspólne opcje.
 
 ## Błędy \[#errors]
 
-`sendEmail` i callbacki kończą się błędem rozpoznawanym przez `isInfraError`. Zawiera on `status`, `code` i komunikat usługi: `invalid_request` (zły adres, `url`, który nie jest https), `unauthorized` lub `rate_limited` (przekroczony limit dzienny lub minutowy). Bez klucza kodem jest `missing_api_key`; gdy nie przyszła odpowiedź, `timeout` lub `network_error`.
+W razie niepowodzenia `sendEmail` i callbacki kończą się błędem rozpoznawanym przez `isInfraError`. Zawiera on `status`, `code` i komunikat zwrócone przez usługę: `invalid_request` (nieprawidłowy adres albo `url` inny niż https), `unauthorized` lub `rate_limited` (przekroczony limit dzienny lub minutowy). Bez klucza kodem jest `missing_api_key`, a gdy nie nadeszła żadna odpowiedź, `timeout` lub `network_error`.
 
 ```ts
 import { isInfraError, sendEmail } from "@entro-auth/infra";
