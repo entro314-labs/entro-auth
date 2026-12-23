@@ -90,7 +90,7 @@ function createAttributeListQueryParameterSchema(
 }
 
 /** RFC 7644 SearchRequest schema URI. */
-export const SCIM_SEARCH_REQUEST_SCHEMA =
+const SCIM_SEARCH_REQUEST_SCHEMA =
 	"urn:ietf:params:scim:api:messages:2.0:SearchRequest";
 
 /** HTTP query shape shared by resource-returning SCIM endpoints. */
@@ -790,7 +790,7 @@ export function parseSCIMCollectionQuery(
 }
 
 /** Copy SearchRequest query fields into the shared collection-query input. */
-export function toSCIMCollectionQueryInput(
+function toSCIMCollectionQueryInput(
 	request: SCIMCollectionQueryInput | SCIMSearchRequest,
 ): SCIMCollectionQueryInput {
 	return {
