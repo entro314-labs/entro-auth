@@ -1109,3 +1109,161 @@ describe("the member limit after the row is written", () => {
 		).toBeGreaterThanOrEqual(1);
 	});
 });
+
+/**
+ * An application reads `session.activeOrganizationId` to decide whose data a
+ * request may see. It has to stop naming an organization the person is no
+ * longer in, on every session they hold, not only on the one that made the
+ * change.
+ */
+describe.each(["database", "secondaryStorage"] as const)(
+	"the active organization of someone no longer in it (%s sessions)",
+	(mode) => {
+		async function setUp() {
+			const store = new Map<string, string>();
+			const instance = await getTestInstance(
+				{
+					...(mode === "secondaryStorage"
+						? {
+								secondaryStorage: {
+									get: async (key: string) => store.get(key) ?? null,
+									getAndDelete: async (key: string) => {
+										const value = store.get(key) ?? null;
+										store.delete(key);
+										return value;
+									},
+									increment: async (key: string) => {
+										const next = Number(store.get(key) ?? "0") + 1;
+										store.set(key, String(next));
+										return next;
+									},
+									set: async (key: string, value: string) => {
+										store.set(key, value);
+									},
+									delete: async (key: string) => {
+										store.delete(key);
+									},
+								},
+							}
+						: {}),
+					plugins: [organization({ teams: { enabled: true } })],
+				},
+				{
+					clientOptions: {
+						plugins: [organizationClient({ teams: { enabled: true } })],
+					},
+				},
+			);
+			const { auth, client, signInWithTestUser, cookieSetter } = instance;
+			const { headers: ownerHeaders } = await signInWithTestUser();
+			const org = await auth.api.createOrganization({
+				body: { name: `Org ${mode}`, slug: `org-${mode}` },
+				headers: ownerHeaders,
+			});
+			const team = await auth.api.createTeam({
+				body: { name: "Alpha", organizationId: org!.id },
+				headers: ownerHeaders,
+			});
+			const email = `member-${mode}@test.com`;
+			const first = new Headers();
+			const signUp = await client.signUp.email(
+				{ email, password: "password123", name: "Member" },
+				{ onSuccess: cookieSetter(first) },
+			);
+			const second = new Headers();
+			await client.signIn.email(
+				{ email, password: "password123" },
+				{ onSuccess: cookieSetter(second) },
+			);
+			const member = await auth.api.addMember({
+				body: {
+					organizationId: org!.id,
+					userId: signUp.data!.user.id,
+					role: "member",
+					teamId: team!.id,
+				},
+			});
+			for (const headers of [first, second]) {
+				await auth.api.setActiveOrganization({
+					body: { organizationId: org!.id },
+					headers,
+				});
+				await auth.api.setActiveTeam({ body: { teamId: team!.id }, headers });
+			}
+			const active = async (headers: Headers) => {
+				const session = await auth.api.getSession({
+					headers,
+					query: { disableCookieCache: true },
+				});
+				return {
+					organization: session?.session.activeOrganizationId,
+					team: session?.session.activeTeamId,
+				};
+			};
+			expect(await active(second)).toEqual({
+				organization: org!.id,
+				team: team!.id,
+			});
+			return {
+				auth,
+				org: org!,
+				member: member!,
+				ownerHeaders,
+				first,
+				second,
+				active,
+			};
+		}
+
+		it("is cleared on every session of a member an administrator removes", async () => {
+			const { auth, org, member, ownerHeaders, first, second, active } =
+				await setUp();
+
+			await auth.api.removeMember({
+				body: { organizationId: org.id, memberIdOrEmail: member.id },
+				headers: ownerHeaders,
+			});
+
+			for (const headers of [first, second]) {
+				expect(await active(headers)).toEqual({
+					organization: null,
+					team: null,
+				});
+			}
+			// The administrator stays where they were.
+			expect((await active(ownerHeaders)).organization).toBe(org.id);
+		});
+
+		it("is cleared on every session of a member who leaves", async () => {
+			const { auth, org, first, second, active } = await setUp();
+
+			await auth.api.leaveOrganization({
+				body: { organizationId: org.id },
+				headers: first,
+			});
+
+			for (const headers of [first, second]) {
+				expect(await active(headers)).toEqual({
+					organization: null,
+					team: null,
+				});
+			}
+		});
+
+		it("is cleared on every member's sessions when the organization is deleted", async () => {
+			const { auth, org, ownerHeaders, first, second, active } = await setUp();
+
+			await auth.api.deleteOrganization({
+				body: { organizationId: org.id },
+				headers: ownerHeaders,
+			});
+
+			for (const headers of [first, second, ownerHeaders]) {
+				expect(await active(headers)).toEqual({
+					organization: null,
+					team: null,
+				});
+			}
+		});
+	},
+);

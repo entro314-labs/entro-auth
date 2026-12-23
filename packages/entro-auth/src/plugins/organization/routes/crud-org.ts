@@ -638,13 +638,20 @@ export const deleteOrganization = <O extends OrganizationOptions>(
 					ctx,
 				);
 			}
+			const memberUserIds =
+				await adapter.findMemberUserIdsForSessionCleanup(organizationId);
 			await adapter.deleteOrganization(organizationId);
-			if (organizationId === session.session.activeOrganizationId) {
-				/**
-				 * If the organization is deleted, we set the active organization to null
-				 */
-				await adapter.setActiveOrganization(session.session.token, null, ctx);
-			}
+			// No session may go on naming an organization that is gone: the
+			// caller's, and every other member's.
+			await adapter.clearActiveOrganization(
+				{
+					userIds: [session.user.id, ...memberUserIds],
+					organizationId,
+					everyone: true,
+				},
+				ctx,
+				session,
+			);
 			if (options?.organizationHooks?.afterDeleteOrganization) {
 				await options.organizationHooks.afterDeleteOrganization(
 					{

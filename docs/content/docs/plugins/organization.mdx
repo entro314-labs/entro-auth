@@ -611,6 +611,8 @@ Or alternatively, you can call `organization.list` if you don't want to use a ho
 
 Active organization is the workspace the user is currently working on. By default when the user is signed in the active organization is set to `null`. You can set the active organization to the user session.
 
+When someone is removed from an organization, leaves it, or the organization is deleted, the active organization (and active team) is cleared on every stored session that named it. A session held in a cookie cache on another device follows when `cookieCache.maxAge` runs out, so code that must act on a removal at once checks membership or reads the session with `disableCookieCache`.
+
 <Callout type="info">
   You don't always need to persist the active organization in the session.
   You can manage the active organization in the client side only. For example,

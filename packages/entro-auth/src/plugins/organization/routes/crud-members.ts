@@ -538,13 +538,11 @@ export const removeMember = <O extends OrganizationOptions>(options: O) =>
 				organizationId: organizationId,
 				userId: toBeRemovedMember.userId,
 			});
-			if (
-				session.user.id === toBeRemovedMember.userId &&
-				session.session.activeOrganizationId ===
-					toBeRemovedMember.organizationId
-			) {
-				await adapter.setActiveOrganization(session.session.token, null, ctx);
-			}
+			await adapter.clearActiveOrganization(
+				{ userIds: [toBeRemovedMember.userId], organizationId },
+				ctx,
+				session,
+			);
 
 			// Run afterRemoveMember hook
 			if (options?.organizationHooks?.afterRemoveMember) {
@@ -982,9 +980,14 @@ export const leaveOrganization = <O extends OrganizationOptions>(options: O) =>
 				organizationId: ctx.body.organizationId,
 				userId: session.user.id,
 			});
-			if (session.session.activeOrganizationId === ctx.body.organizationId) {
-				await adapter.setActiveOrganization(session.session.token, null, ctx);
-			}
+			await adapter.clearActiveOrganization(
+				{
+					userIds: [session.user.id],
+					organizationId: ctx.body.organizationId,
+				},
+				ctx,
+				session,
+			);
 			return ctx.json(member);
 		},
 	);

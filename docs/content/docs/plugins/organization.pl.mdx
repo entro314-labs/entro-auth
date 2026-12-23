@@ -611,6 +611,8 @@ Jeśli nie chcesz używać hooka, możesz zamiast tego wywołać `organization.l
 
 Aktywna organizacja to przestrzeń robocza, w której użytkownik aktualnie pracuje. Domyślnie po zalogowaniu użytkownika aktywna organizacja ma wartość `null`. Aktywną organizację możesz ustawić w sesji użytkownika.
 
+Gdy ktoś zostaje usunięty z organizacji, opuszcza ją albo organizacja zostaje usunięta, aktywna organizacja (i aktywny zespół) jest czyszczona w każdej zapisanej sesji, która ją wskazywała. Sesja trzymana w cookie cache na innym urządzeniu nadąża, gdy upłynie `cookieCache.maxAge`, więc kod, który musi zareagować na usunięcie od razu, sprawdza członkostwo albo odczytuje sesję z `disableCookieCache`.
+
 <Callout type="info">
   Nie zawsze chcesz przechowywać aktywną organizację w sesji.
   Aktywną organizacją możesz zarządzać wyłącznie po stronie klienta. Na przykład

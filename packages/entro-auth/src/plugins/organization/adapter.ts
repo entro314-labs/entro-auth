@@ -13,6 +13,7 @@ import { base64Url } from "@entro-auth/core/utils/base64";
 import { filterOutputFields } from "@entro-auth/core/utils/db";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { parseJSON } from "../../client/parser";
+import { setCookieCache } from "../../cookies";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";
 import { getDate } from "../../utils/date";
@@ -694,6 +695,116 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 				},
 			);
 			return session as Session;
+		},
+		/**
+		 * Takes an organization (and its team) off every stored session that has
+		 * it active: those of the given users, or, for an organization that is
+		 * gone, those of everyone.
+		 *
+		 * An application reads `session.activeOrganizationId` to decide whose
+		 * data a request may see, so it must not go on naming an organization
+		 * the person has left on their other devices.
+		 *
+		 * The caller's own session is among them when it qualifies; its cookie
+		 * cache is rewritten, without extending the session cookie. Cached
+		 * sessions on other devices follow when `cookieCache.maxAge` runs out.
+		 *
+		 * @param everyone - Sessions are found by the organization they name and
+		 * not by user. Only where the database holds the sessions; with
+		 * sessions in secondary storage alone, `userIds` has to list the members.
+		 */
+		/**
+		 * The users whose sessions `clearActiveOrganization` cannot find by the
+		 * organization they name: every member where secondary storage alone
+		 * holds the sessions, nobody where the database does. Read before an
+		 * organization is deleted, while its members can still be listed.
+		 */
+		findMemberUserIdsForSessionCleanup: async (organizationId: string) => {
+			if (
+				!context.options.secondaryStorage ||
+				context.options.session?.storeSessionInDatabase === true
+			) {
+				return [];
+			}
+			const members = await findAllPages<Member>(
+				await getCurrentAdapter(baseAdapter),
+				{
+					model: "member",
+					where: [{ field: "organizationId", value: organizationId }],
+				},
+				{
+					defaultPageSize:
+						context.options.advanced?.database?.defaultFindManyLimit,
+				},
+			);
+			return members.map((member) => member.userId);
+		},
+		clearActiveOrganization: async (
+			{
+				userIds,
+				organizationId,
+				everyone = false,
+			}: {
+				userIds: readonly string[];
+				organizationId: string;
+				everyone?: boolean | undefined;
+			},
+			ctx: GenericEndpointContext,
+			current: { session: Session; user: User },
+		) => {
+			const patch = {
+				activeOrganizationId: null,
+				...(options?.teams?.enabled ? { activeTeamId: null } : {}),
+			};
+			const sessionsInDatabase =
+				!context.options.secondaryStorage ||
+				context.options.session?.storeSessionInDatabase === true;
+			let sessions: Session[];
+			if (everyone && sessionsInDatabase) {
+				sessions = await findAllPages<Session>(
+					await getCurrentAdapter(baseAdapter),
+					{
+						model: "session",
+						where: [{ field: "activeOrganizationId", value: organizationId }],
+					},
+					{
+						defaultPageSize:
+							context.options.advanced?.database?.defaultFindManyLimit,
+					},
+				);
+			} else {
+				sessions = [];
+				for (const userId of new Set(userIds)) {
+					sessions.push(
+						...(await context.internalAdapter.listSessions(userId)),
+					);
+				}
+			}
+			// One at a time: with secondary storage each update rewrites the
+			// user's list of sessions, and two at once would lose one.
+			for (const stored of sessions) {
+				if (
+					(stored as Session & { activeOrganizationId?: string | null })
+						.activeOrganizationId !== organizationId
+				) {
+					continue;
+				}
+				const updated = await context.internalAdapter.updateSession(
+					stored.token,
+					patch,
+				);
+				if (updated && stored.token === current.session.token) {
+					const dontRememberMe = await ctx.getSignedCookie(
+						ctx.context.authCookies.dontRememberToken.name,
+						ctx.context.secret,
+					);
+					await setCookieCache(
+						ctx,
+						{ session: updated, user: current.user },
+						Boolean(dontRememberMe),
+					);
+				}
+			}
 		},
 		findOrganizationById: async (
 			organizationId: string,
