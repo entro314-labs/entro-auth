@@ -2,6 +2,7 @@
 // made, and the retry tried to create it again: a 409, and the group job failed for good. The retry
 // now finds its own new group and carries on, and the link moves only once the old one is gone.
 import { expect, it } from "vitest";
+import type { FetchLike } from "../../src/http";
 import { outbox } from "../../src/outbox";
 import type { Adapter } from "../../src/outbox";
 import { createHost } from "../support/host";
@@ -46,7 +47,7 @@ it("a rename whose old group's delete failed once completes on the retry, with o
 		.prepare('UPDATE "organization" SET "name" = ? WHERE "id" = ?')
 		.run("Acme Corp", org!.id);
 	let failed = false;
-	const f: typeof fetch = async (i, init) => {
+	const f: FetchLike = async (i, init) => {
 		if (!failed && init?.method === "DELETE") {
 			failed = true;
 			return new Response(JSON.stringify({ detail: "unavailable" }), {

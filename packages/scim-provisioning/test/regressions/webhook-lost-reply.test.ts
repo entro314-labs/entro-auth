@@ -2,6 +2,7 @@
 // settle it: a user banned afterwards was never deactivated at the receiver. A webhook's id is our
 // externalId, known before sending, so the link holds it from the start.
 import { expect, it } from "vitest";
+import type { FetchLike } from "../../src/http";
 import { outbox } from "../../src/outbox";
 import type { Adapter } from "../../src/outbox";
 import { createHost } from "../support/host";
@@ -13,7 +14,7 @@ it("a user banned after a lost webhook reply is still deactivated at the receive
 	const h = await createHost({ targets: [{ id: "other" }] });
 	const wh = mockWebhook();
 	let lose = true;
-	const f: typeof fetch = async (i, init) => {
+	const f: FetchLike = async (i, init) => {
 		const r = await wh.fetch(i, init);
 		if (lose) {
 			lose = false;
@@ -51,7 +52,7 @@ it("a group whose create reply was lost is still deleted at the receiver when it
 	const h = await createHost({ targets: [{ id: "other" }] });
 	const wh = mockWebhook();
 	let lose = true;
-	const f: typeof fetch = async (i, init) => {
+	const f: FetchLike = async (i, init) => {
 		const r = await wh.fetch(i, init);
 		if (lose && String(init?.body ?? "").includes('"group.upsert"')) {
 			lose = false;
@@ -95,7 +96,7 @@ it("a group whose create reply was lost is still deleted at the receiver when it
 it("a receiver's Retry-After is honoured", async () => {
 	const h = await createHost({ targets: [{ id: "other" }] });
 	const wh = mockWebhook();
-	const f: typeof fetch = async () =>
+	const f: FetchLike = async () =>
 		new Response("busy", { status: 429, headers: { "retry-after": "120" } });
 	const box = outbox(
 		{

@@ -1,3 +1,5 @@
+import type { FetchLike } from "../../src/http";
+
 // An in-memory SCIM 2.0 service provider, as a fetch function, that behaves like the strict ones:
 // bearer token checked, userName unique case-insensitively (409 uniqueness), given and family
 // names required (as AWS IAM Identity Center requires), PUT/PATCH/DELETE, and injectable faults.
@@ -117,7 +119,7 @@ export function mockScim(
 		...u,
 	});
 
-	const handler: typeof fetch = async (input, init) => {
+	const handler: FetchLike = async (input, init) => {
 		const url = new URL(
 			typeof input === "string"
 				? input

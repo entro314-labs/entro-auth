@@ -164,6 +164,7 @@ describe("one entity ID in two tenants, stored (D-052)", () => {
 	describe("without the old constraint", () => {
 		beforeAll(async () => {
 			if (!isWorkerd) return; // Entro Auth's migrator makes the tenants schema without it
+			// @ts-expect-error The module exists only inside the Workers test pool.
 			const { env } = await import("cloudflare:test");
 			const db = env.DB;
 			await db.batch(REBUILD.map((sql) => db.prepare(sql)));

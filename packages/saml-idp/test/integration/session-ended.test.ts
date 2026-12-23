@@ -363,6 +363,16 @@ describe("session.ended (D-043)", () => {
 			get: async (k: string) => store.get(k) ?? null,
 			set: async (k: string, v: string) => void store.set(k, v),
 			delete: async (k: string) => void store.delete(k),
+			getAndDelete: async (k: string) => {
+				const value = store.get(k) ?? null;
+				store.delete(k);
+				return value;
+			},
+			increment: async (k: string) => {
+				const next = Number(store.get(k) ?? "0") + 1;
+				store.set(k, String(next));
+				return next;
+			},
 		};
 		const run = async (geolocationTracking: boolean) => {
 			const logs: string[] = [];

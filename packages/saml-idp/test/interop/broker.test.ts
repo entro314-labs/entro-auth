@@ -201,7 +201,7 @@ describe("identity broker: @entro-auth/sso upstream + this plugin downstream, on
 		const form = await readAutoPost(await brokerBrowser.fetch(resume));
 		const { extract } = await (await appSp(broker)).verify(form.samlResponse);
 		expect(extract.nameID).toBe(user.email);
-		expect(extract.response.inResponseTo).toBe(requestId);
+		expect(extract.response?.inResponseTo).toBe(requestId);
 	});
 
 	it("or: the broker trusts every upstream address (accountPolicy), and the upstream user reaches the downstream app", async () => {
@@ -215,6 +215,6 @@ describe("identity broker: @entro-auth/sso upstream + this plugin downstream, on
 		const { extract } = await (await appSp(broker)).verify(form.samlResponse);
 		expect(extract.nameID).toBe(user.email);
 		expect(extract.audience).toBe(APP_ISSUER);
-		expect(extract.response.inResponseTo).toBe(requestId);
+		expect(extract.response?.inResponseTo).toBe(requestId);
 	});
 });

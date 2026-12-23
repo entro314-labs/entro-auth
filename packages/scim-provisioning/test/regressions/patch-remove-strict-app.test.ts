@@ -1,5 +1,6 @@
 // An app that refuses to remove an attribute it doesn't have (400 noTarget) still gets the change: sent again without the removes, then each remove on its own.
 import { expect, it } from "vitest";
+import type { FetchLike } from "../../src/http";
 import { outbox } from "../../src/outbox";
 import type { Adapter } from "../../src/outbox";
 import { createHost } from "../support/host";
@@ -19,7 +20,7 @@ it("a user with only a department: a rename still goes at a strict app", async (
 		(u) => u.userName === ed.email,
 	) as any;
 	// The same app, but strict about removing what isn't there.
-	const strict: typeof fetch = async (input, init) => {
+	const strict: FetchLike = async (input, init) => {
 		if (init?.method === "PATCH" && typeof init.body === "string") {
 			const ops = (JSON.parse(init.body).Operations ?? []) as {
 				op: string;
@@ -83,7 +84,7 @@ it("the same at a strict app for the plain paths `attributes` removes (title, ph
 		(u) => u.userName === ed.email,
 	) as any;
 	// Strict: a remove of an attribute the user doesn't have is a 400 noTarget.
-	const strict: typeof fetch = async (input, init) => {
+	const strict: FetchLike = async (input, init) => {
 		if (init?.method === "PATCH" && typeof init.body === "string") {
 			const ops = (JSON.parse(init.body).Operations ?? []) as {
 				op: string;

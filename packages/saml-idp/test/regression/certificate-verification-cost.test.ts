@@ -148,8 +148,10 @@ describe.skipIf(isWorkerd)(
 
 			// And through the refresh path an SP ends up with at most that many certificates to try.
 			const realFetch = globalThis.fetch;
+			// Only the call's result matters here; the stand-in has none of the
+			// runtime's own additions to `fetch`.
 			globalThis.fetch = (async () =>
-				new Response(xml, { status: 200 })) as typeof fetch;
+				new Response(xml, { status: 200 })) as unknown as typeof fetch;
 			try {
 				const cache = new SpMetadataCache(libxml2Validator());
 				const sp = {

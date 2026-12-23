@@ -19,7 +19,7 @@ const ROTATED = "rotated-secret-that-is-at-least-32-characters-long";
 const SP = {
 	id: "test-sp",
 	entityId: SP_ENTITY_ID,
-	acsUrls: [SP_ACS],
+	acsUrls: [SP_ACS] as [string],
 	nameIdFormat: NAMEID_FORMAT.persistent,
 };
 

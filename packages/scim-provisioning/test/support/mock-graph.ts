@@ -1,3 +1,5 @@
+import type { FetchLike } from "../../src/http";
+
 // An in-memory Microsoft Graph (users) and Entra token endpoint, as a fetch function, behaving like
 // the real one where it matters (as probed live in a test tenant): client credentials for the
 // tenant's own token endpoint, users found by id or `$filter` on userPrincipalName or
@@ -249,7 +251,7 @@ export function mockGraph(
 		return null;
 	}
 
-	const handler: typeof fetch = async (input, init) => {
+	const handler: FetchLike = async (input, init) => {
 		const u = new URL(
 			typeof input === "string"
 				? input

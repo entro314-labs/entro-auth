@@ -2,13 +2,14 @@
 // rotated (the token cache didn't know the secret).
 import { afterEach, expect, it } from "vitest";
 import { forgetTokens } from "../../src/credentials";
+import type { FetchLike } from "../../src/http";
 import { scimClient } from "../../src/scim-client";
 
 afterEach(() => forgetTokens());
 
 it("a rotated client secret gets a new token, not the cached one", async () => {
 	const tokenRequests: string[] = [];
-	const fetch: typeof globalThis.fetch = async (input, init) => {
+	const fetch: FetchLike = async (input, init) => {
 		if (String(input) === "https://login.example/token") {
 			tokenRequests.push(
 				new URLSearchParams(String(init?.body)).get("client_secret") ?? "",

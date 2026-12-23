@@ -1,3 +1,5 @@
+import type { FetchLike } from "../../src/http";
+
 // An in-memory Google Workspace Directory API (users) and token endpoint, as a fetch function,
 // behaving like the real one where it matters: the service account's JWT is verified (signature,
 // iss, sub, scope, aud), users are found by id, primary email or alias, primary emails and aliases
@@ -289,7 +291,7 @@ export async function mockGoogle(
 		return apiError(405, "method not allowed");
 	}
 
-	const handler: typeof fetch = async (input, init) => {
+	const handler: FetchLike = async (input, init) => {
 		const u = new URL(
 			typeof input === "string"
 				? input

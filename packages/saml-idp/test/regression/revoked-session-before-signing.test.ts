@@ -21,6 +21,16 @@ function kv() {
 		get: async (k: string) => m.get(k) ?? null,
 		set: async (k: string, v: string) => void m.set(k, v),
 		delete: async (k: string) => void m.delete(k),
+		getAndDelete: async (k: string) => {
+			const value = m.get(k) ?? null;
+			m.delete(k);
+			return value;
+		},
+		increment: async (k: string) => {
+			const next = Number(m.get(k) ?? "0") + 1;
+			m.set(k, String(next));
+			return next;
+		},
 	};
 }
 
@@ -65,6 +75,16 @@ describe("R4-2: revoked between reading the session and signing", () => {
 			},
 			set: async (k: string, v: string) => void m.set(k, v),
 			delete: async (k: string) => void m.delete(k),
+			getAndDelete: async (k: string) => {
+				const value = m.get(k) ?? null;
+				m.delete(k);
+				return value;
+			},
+			increment: async (k: string) => {
+				const next = Number(m.get(k) ?? "0") + 1;
+				m.set(k, String(next));
+				return next;
+			},
 		};
 		const { auth } = await createHost({
 			saml: { serviceProviders: [SP] },

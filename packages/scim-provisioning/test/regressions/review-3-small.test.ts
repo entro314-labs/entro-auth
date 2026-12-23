@@ -5,6 +5,7 @@
 // F10: a webhook event id could be reused for different content.
 import { describe, expect, it, vi } from "vitest";
 import { scimProvisioning } from "../../src";
+import type { FetchLike } from "../../src/http";
 import { createHost } from "../support/host";
 
 describe("F5: onFailure", () => {
@@ -88,7 +89,7 @@ it("F6: a group delivery holds its job for about a minute, not ten (its hold is 
 describe("F7: webhook URLs", () => {
 	it("may have a query string, which reaches the receiver; SCIM URLs still may not", async () => {
 		const urls: string[] = [];
-		const fetch: typeof globalThis.fetch = async (input) => {
+		const fetch: FetchLike = async (input) => {
 			urls.push(String(input));
 			return new Response(null, { status: 204 });
 		};

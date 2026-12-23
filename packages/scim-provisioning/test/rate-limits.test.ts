@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { scimProvisioning } from "../src";
 import { googleWorkspaceClient } from "../src/google";
+import type { FetchLike } from "../src/http";
 import { outbox } from "../src/outbox";
 import type { Adapter } from "../src/outbox";
 import { githubEnterprise } from "../src/profiles";
@@ -133,7 +134,7 @@ describe("an app's rate limit", () => {
 
 	it("Google's 403 rateLimitExceeded is a rate limit, not the credentials", async () => {
 		const google = await mockGoogle();
-		const f: typeof fetch = async (i, init) =>
+		const f: FetchLike = async (i, init) =>
 			String(i).startsWith(google.url)
 				? new Response(
 						JSON.stringify({
@@ -181,7 +182,7 @@ describe("maxRequestsPerMinute", () => {
 		const ada = await h.user();
 		const app = mockScim();
 		const times: number[] = [];
-		const f: typeof fetch = (i, init) => {
+		const f: FetchLike = (i, init) => {
 			times.push(Date.now());
 			return app.fetch(i, init);
 		};

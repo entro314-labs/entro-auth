@@ -1,3 +1,4 @@
+import type { FetchLike } from "../../src/http";
 // A webhook receiver, as a fetch function: it checks every request's signature with the package's
 // own verifyWebhookSignature, records the events, and keeps the state they describe. `fail` makes
 // the next requests answer with a status instead.
@@ -27,7 +28,7 @@ export function mockWebhook(
 	const faults: number[] = [];
 	const url = "https://hooks.example.com/scim";
 
-	const fetch: typeof globalThis.fetch = async (input, init) => {
+	const fetch: FetchLike = async (input, init) => {
 		if (String(input) !== url) return new Response("not here", { status: 404 });
 		attempts.push(
 			(JSON.parse(String(init?.body ?? "{}")) as { id?: string }).id ?? "",

@@ -1,6 +1,7 @@
 // Review 6 helpers: a host with tenants on (organization plugin, registry, SLO), organizations made
 // through the adapter, tenants made through the tenant API by an admin. Both runtimes (on workerd
 // the organization and tenant tables come from D1 migration 0007). The findings are fixed in D-053.
+import type { EntroAuthPlugin } from "entro-auth";
 import { organization } from "entro-auth/plugins";
 import { expect } from "vitest";
 import type { ServiceProviderConfig } from "../../src/types";
@@ -39,13 +40,13 @@ export async function world(
 		saml?: TestSamlOptions;
 		auth?: Record<string, unknown>;
 		database?: HostDatabase;
-		orgPlugin?: unknown;
+		orgPlugin?: EntroAuthPlugin;
 		sps?: (orgs: { a: string; b: string }) => ServiceProviderConfig[];
 	} = {},
 ) {
 	const t = `${Date.now().toString(36)}${n++}`;
 	const database = o.database ?? (await createHostDatabase());
-	const plugins = [o.orgPlugin ?? organization()];
+	const plugins: EntroAuthPlugin[] = [o.orgPlugin ?? organization()];
 	const saml = (sps: ServiceProviderConfig[]): TestSamlOptions => ({
 		registry: { enabled: true, canManage, cacheSeconds: 0 },
 		tenants: { enabled: true, cacheSeconds: 0 },

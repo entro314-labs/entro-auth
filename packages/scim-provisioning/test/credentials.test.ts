@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { scimProvisioning } from "../src";
 import { forgetTokens } from "../src/credentials";
+import type { FetchLike } from "../src/http";
 import { isScimError, scimClient } from "../src/scim-client";
 import type { ScimError } from "../src/scim-client";
 import { createHost } from "./support/host";
@@ -25,7 +26,7 @@ function app(
 		body: URLSearchParams;
 	}[] = [];
 	let issued = 0;
-	const fetch: typeof globalThis.fetch = async (input, init) => {
+	const fetch: FetchLike = async (input, init) => {
 		const url = String(input);
 		const headers = (init?.headers ?? {}) as Record<string, string>;
 		if (url === "https://login.example/token") {
@@ -223,7 +224,7 @@ it("provisions through an OAuth target end to end", async () => {
 	const h = await createHost();
 	forgetTokens();
 	// The mock app accepts its own token; the token endpoint hands it out.
-	const fetch: typeof globalThis.fetch = async (input, init) =>
+	const fetch: FetchLike = async (input, init) =>
 		String(input) === "https://login.example/token"
 			? new Response(
 					JSON.stringify({

@@ -310,7 +310,7 @@ describe("#10 schema renames stay with their own plugin instance", () => {
 			(plain.schema.samlIdpSeenRequest as { modelName?: string }).modelName,
 		).toBeUndefined();
 		expect(
-			(plain.schema.samlIdpSeenRequest.fields.spId as { fieldName?: string })
+			(plain.schema.samlIdpSeenRequest?.fields.spId as { fieldName?: string })
 				.fieldName,
 		).toBeUndefined();
 		expect(renamed.schema).not.toBe(plain.schema);

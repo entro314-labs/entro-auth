@@ -1,6 +1,7 @@
 // A single 3xx or 408 from a SCIM or Google target failed the job for good: a ban answered by a
 // maintenance redirect left the user active at the app until a reconcile. Both are now retried.
 import { describe, expect, it } from "vitest";
+import type { FetchLike } from "../../src/http";
 import { outbox } from "../../src/outbox";
 import type { Adapter } from "../../src/outbox";
 import { createHost } from "../support/host";
@@ -25,7 +26,7 @@ describe("transient answers don't fail a deprovisioning", () => {
 		});
 		const u = await h.user();
 		let once = true;
-		const fetch: typeof globalThis.fetch = async (i, init) => {
+		const fetch: FetchLike = async (i, init) => {
 			if (once && init?.method === "PATCH") {
 				once = false;
 				return new Response(null, {

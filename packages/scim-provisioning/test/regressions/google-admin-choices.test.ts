@@ -2,6 +2,7 @@
 // adopting a suspended account made by hand unsuspended it. orgUnitPath is now for new users only,
 // and a suspended account is left for an admin to decide.
 import { expect, it } from "vitest";
+import type { FetchLike } from "../../src/http";
 import { outbox } from "../../src/outbox";
 import type { Adapter } from "../../src/outbox";
 import { createHost } from "../support/host";
@@ -73,7 +74,7 @@ it("Google's 409 for an account it can't show yet is retried, not refused", asyn
 	});
 	const u = await h.user("Ada Lovelace");
 	let lagging = true;
-	const f: typeof fetch = async (i, init) => {
+	const f: FetchLike = async (i, init) => {
 		const url = String(i instanceof Request ? i.url : i);
 		if (
 			lagging &&
