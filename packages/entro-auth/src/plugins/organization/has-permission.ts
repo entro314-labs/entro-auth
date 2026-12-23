@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import * as z from "zod";
 import { APIError } from "../../api";
 import { defaultRoles } from "./access";
@@ -72,17 +73,26 @@ export const hasPermission = async (
 	}
 
 	// Load roles from database
-	const roles = await ctx.context.adapter.findMany<
+	// Every role of the organization, a page at a time: a role past the limit
+	// of a plain `findMany` would grant nothing.
+	const roles = await findAllPages<
 		Omit<OrganizationRole, "permission"> & { permission: string }
-	>({
-		model: "organizationRole",
-		where: [
-			{
-				field: "organizationId",
-				value: input.organizationId,
-			},
-		],
-	});
+	>(
+		ctx.context.adapter,
+		{
+			model: "organizationRole",
+			where: [
+				{
+					field: "organizationId",
+					value: input.organizationId,
+				},
+			],
+		},
+		{
+			defaultPageSize:
+				ctx.context.options.advanced?.database?.defaultFindManyLimit,
+		},
+	);
 
 	for (const { role, permission: permissionsString } of roles) {
 		const permissions: unknown = JSON.parse(permissionsString);

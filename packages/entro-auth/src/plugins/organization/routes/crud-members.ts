@@ -1,6 +1,7 @@
-import type { LiteralString } from "@entro-auth/core";
+import type { GenericEndpointContext, LiteralString } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { whereOperators } from "@entro-auth/core/db/adapter";
+import { findAllPages } from "@entro-auth/core/db/internal";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getSessionFromCtx, sessionMiddleware } from "../../../api";
@@ -18,6 +19,36 @@ import type {
 	Member,
 } from "../schema";
 import type { OrganizationOptions } from "../types";
+
+/**
+ * The members of an organization who hold the creator role, read a page at a
+ * time: `findMany` alone stops at its limit, and an owner whose row lies past
+ * it would not be counted. A role column can hold several roles, so the
+ * database narrows by substring and each row is read role by role here.
+ */
+async function findOwners(
+	ctx: GenericEndpointContext,
+	organizationId: string,
+	creatorRole: string,
+): Promise<Member[]> {
+	const candidates = await findAllPages<Member>(
+		ctx.context.adapter,
+		{
+			model: "member",
+			where: [
+				{ field: "organizationId", value: organizationId },
+				{ field: "role", value: creatorRole, operator: "contains" },
+			],
+		},
+		{
+			defaultPageSize:
+				ctx.context.options.advanced?.database?.defaultFindManyLimit,
+		},
+	);
+	return candidates.filter((member) =>
+		parseRoleList(member.role).includes(creatorRole),
+	);
+}
 
 const baseMemberSchema = z.object({
 	userId: z.coerce.string().meta({
@@ -652,18 +683,7 @@ export const updateMemberRole = <O extends OrganizationOptions>(option: O) =>
 			}
 
 			if (updaterIsCreator && memberIsUpdatingThemselves) {
-				const members = await ctx.context.adapter.findMany<Member>({
-					model: "member",
-					where: [
-						{
-							field: "organizationId",
-							value: organizationId,
-						},
-					],
-				});
-				const owners = members.filter((member: Member) =>
-					parseRoleList(member.role).includes(creatorRole),
-				);
+				const owners = await findOwners(ctx, organizationId, creatorRole);
 				if (owners.length <= 1 && !isSettingCreatorRole) {
 					throw APIError.from(
 						"BAD_REQUEST",
@@ -907,17 +927,10 @@ export const leaveOrganization = <O extends OrganizationOptions>(options: O) =>
 			const creatorRole = ctx.context.orgOptions?.creatorRole || "owner";
 			const isOwnerLeaving = parseRoleList(member.role).includes(creatorRole);
 			if (isOwnerLeaving) {
-				const members = await ctx.context.adapter.findMany<Member>({
-					model: "member",
-					where: [
-						{
-							field: "organizationId",
-							value: ctx.body.organizationId,
-						},
-					],
-				});
-				const owners = members.filter((member) =>
-					parseRoleList(member.role).includes(creatorRole),
+				const owners = await findOwners(
+					ctx,
+					ctx.body.organizationId,
+					creatorRole,
 				);
 				if (owners.length <= 1) {
 					throw APIError.from(
