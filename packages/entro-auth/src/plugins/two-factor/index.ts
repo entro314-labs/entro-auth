@@ -239,6 +239,8 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	} satisfies BackupCodeOptions;
 	const totp = totp2fa({
 		...options?.totpOptions,
+		// The same issuer enrollment puts in the authenticator address.
+		issuer: options?.issuer,
 		allowPasswordless:
 			options?.totpOptions?.allowPasswordless ?? allowPasswordless,
 	});
