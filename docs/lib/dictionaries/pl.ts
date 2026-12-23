@@ -42,9 +42,10 @@ const plans: readonly Plan[] = [
 	{
 		id: "business",
 		name: "Business",
-		price: "W planach",
+		price: "Jeszcze nie w sprzedaży",
 		priceUnit: null,
-		tagline: "Dla produktu sprzedawanego firmom. Jeszcze niedostępny.",
+		tagline:
+			"Dla produktu sprzedawanego firmom. W wersji zapoznawczej: włączany dla przestrzeni roboczej na prośbę.",
 		features: [
 			"Single sign-on dla każdej organizacji klienta",
 			"Synchronizacja katalogu przez SCIM",
@@ -108,23 +109,23 @@ const compareSections: readonly CompareSection[] = [
 		],
 	},
 	{
-		title: "Business, w planach",
+		title: "Business, w wersji zapoznawczej",
 		rows: [
 			{
 				label: "Single sign-on dla organizacji klienta",
-				values: [false, false, "W planach"],
+				values: [false, false, "W wersji zapoznawczej"],
 			},
 			{
 				label: "Synchronizacja katalogu przez SCIM",
-				values: [false, false, "W planach"],
+				values: [false, false, "W wersji zapoznawczej"],
 			},
 			{
 				label: "Dostawca tożsamości SAML i provisioning",
-				values: [false, false, "W planach"],
+				values: [false, false, "W wersji zapoznawczej"],
 			},
 			{
 				label: "Eksport logu audytu, miejsca i role",
-				values: [false, false, "W planach"],
+				values: [false, false, "W wersji zapoznawczej"],
 			},
 		],
 	},
@@ -493,7 +494,7 @@ export const pl: Dictionary = {
 		status: "Wersja zapoznawcza, na zaproszenie",
 		contactSales: "Kontakt ze sprzedażą",
 		requestAccess: "Poproś o dostęp",
-		planned: "W planach",
+		businessStatus: "W wersji zapoznawczej, tylko na zaproszenie",
 		plansNote:
 			"Hostowana aplikacja to strona logowania, jej użytkownicy i wystawca OpenID Connect, które prowadzimy za ciebie. Połączona aplikacja to twoja własna instancja Entro Auth, która raportuje do panelu. Rozliczenia jeszcze nie ruszyły: każdy workspace jest na razie w planie Free, a jego limity nie są egzekwowane. Aby wypróbować wersję zapoznawczą, poproś o zaproszenie.",
 		compareTitle: "Porównaj plany",
@@ -520,16 +521,16 @@ export const pl: Dictionary = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth dla większych organizacji: planowany plan Business albo własne warunki. Napisz do nas o swoich wymaganiach.",
+				"Entro Auth dla większych organizacji: plan Business, w wersji zapoznawczej, albo własne warunki. Napisz do nas o swoich wymaganiach.",
 		},
 		eyebrow: "Enterprise",
 		title: "Entro Auth dla twojej organizacji.",
-		lead: "Framework open source działa na twoich serwerach, z wbudowanym SSO, organizacjami i kontrolą dostępu opartą na rolach. Płatne wsparcie i plan Business nie są jeszcze dostępne; napisz, czego potrzebujesz.",
+		lead: "Framework open source działa na twoich serwerach, z wbudowanym SSO, organizacjami i kontrolą dostępu opartą na rolach. Płatne wsparcie nie jest jeszcze dostępne, a plan Business jest w wersji zapoznawczej, tylko na zaproszenie; napisz, czego potrzebujesz.",
 		viewPricing: "Zobacz cennik",
 		planTitle: "Plan Business",
-		planned: "W planach",
+		planStatus: "W wersji zapoznawczej",
 		planLead:
-			"Business, plan powyżej Pro, jest w planach i nie jest jeszcze sprzedawany. Napisz, których z tych rzeczy potrzebujesz.",
+			"Business, plan powyżej Pro, jest w wersji zapoznawczej i nie jest jeszcze sprzedawany: włączamy go dla przestrzeni roboczej na prośbę. Napisz, których z tych rzeczy potrzebujesz.",
 		contactTitle: "Skontaktuj się z nami",
 		contactLead:
 			"Napisz, co budujesz, a ktoś z naszego zespołu odpowie ci e-mailem.",
@@ -758,7 +759,7 @@ export const pl: Dictionary = {
 				enterprise: {
 					title: "Business",
 					details: [
-						"W planach: single sign-on dla każdej organizacji klienta, SCIM i eksport logu audytu",
+						"W wersji zapoznawczej: single sign-on dla każdej organizacji klienta, SCIM i eksport logu audytu",
 					],
 				},
 			},

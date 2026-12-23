@@ -58,7 +58,7 @@ export default async function EnterprisePage({
 							<div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
 								<h2 className="voice text-[17px] text-ink">{t.planTitle}</h2>
 								<Badge tone="warning" variant="soft" size="sm">
-									{t.planned}
+									{t.planStatus}
 								</Badge>
 							</div>
 							<p className="max-w-[56ch] text-sm leading-body text-ink-2">

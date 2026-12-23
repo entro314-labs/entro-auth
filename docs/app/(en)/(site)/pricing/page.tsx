@@ -84,7 +84,7 @@ function PlanCard({ plan, t }: { plan: Plan; t: Dictionary["pricing"] }) {
 			</ul>
 			<div className="mt-6 flex min-h-control-md items-center">
 				<StatusPill tone={plan.id === "business" ? "neutral" : "orange"}>
-					{plan.id === "business" ? t.planned : t.status}
+					{plan.id === "business" ? t.businessStatus : t.status}
 				</StatusPill>
 			</div>
 		</article>

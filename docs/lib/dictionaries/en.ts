@@ -12,7 +12,8 @@ import type { PluralForms } from "./format";
 
 /**
  * The plans of the hosted service, as they were settled on 2026-12-21. The service's own plan table holds the
- * same numbers: change both together, and every language with them. Business is named and not for sale yet.
+ * same numbers: change both together, and every language with them. Business is in preview, switched on
+ * for a workspace on request, and not for sale yet.
  */
 const plans: readonly Plan[] = [
 	{
@@ -47,9 +48,10 @@ const plans: readonly Plan[] = [
 	{
 		id: "business",
 		name: "Business",
-		price: "Planned",
+		price: "Not for sale yet",
 		priceUnit: null,
-		tagline: "For a product sold to companies. Not for sale yet.",
+		tagline:
+			"For a product sold to companies. In preview: switched on for a workspace on request.",
 		features: [
 			"Single sign-on for each customer organization",
 			"SCIM directory sync",
@@ -103,20 +105,20 @@ const compareSections: readonly CompareSection[] = [
 		],
 	},
 	{
-		title: "Business, planned",
+		title: "Business, in preview",
 		rows: [
 			{
 				label: "Single sign-on per customer organization",
-				values: [false, false, "Planned"],
+				values: [false, false, "In preview"],
 			},
-			{ label: "SCIM directory sync", values: [false, false, "Planned"] },
+			{ label: "SCIM directory sync", values: [false, false, "In preview"] },
 			{
 				label: "SAML identity provider and provisioning",
-				values: [false, false, "Planned"],
+				values: [false, false, "In preview"],
 			},
 			{
 				label: "Audit log export, seats and roles",
-				values: [false, false, "Planned"],
+				values: [false, false, "In preview"],
 			},
 		],
 	},
@@ -475,7 +477,7 @@ export const en = {
 		status: "Invite-only preview",
 		contactSales: "Contact sales",
 		requestAccess: "Request access",
-		planned: "Planned",
+		businessStatus: "In preview, by invitation",
 		plansNote:
 			"A hosted application is a sign-in page, its users and an OpenID Connect issuer that we run for you. A connected app is your own Entro Auth instance, reporting to the dashboard. Billing is not open yet: every workspace is on Free for now and its limits are not enforced. To try the preview, ask for an invitation.",
 		compareTitle: "Compare plans",
@@ -502,16 +504,16 @@ export const en = {
 		meta: {
 			title: "Enterprise",
 			description:
-				"Entro Auth for larger organizations: the planned Business plan, or terms of your own. Write to us about your requirements.",
+				"Entro Auth for larger organizations: the Business plan, in preview, or terms of your own. Write to us about your requirements.",
 		},
 		eyebrow: "Enterprise",
 		title: "Entro Auth for your organization.",
-		lead: "The open-source framework runs on your own servers, with SSO, organizations and role-based access built in. Paid support and the Business plan are not available yet; tell us what you need.",
+		lead: "The open-source framework runs on your own servers, with SSO, organizations and role-based access built in. Paid support is not available yet, and the Business plan is in preview, by invitation; tell us what you need.",
 		viewPricing: "View pricing",
 		planTitle: "The Business plan",
-		planned: "Planned",
+		planStatus: "In preview",
 		planLead:
-			"Business, the plan above Pro, is planned and not for sale yet. Tell us which of these you need.",
+			"Business, the plan above Pro, is in preview and not for sale yet: it is switched on for a workspace on request. Tell us which of these you need.",
 		contactTitle: "Get in touch",
 		contactLead:
 			"Tell us what you are building, and someone from our team will reply by email.",
@@ -739,7 +741,7 @@ export const en = {
 				enterprise: {
 					title: "Business",
 					details: [
-						"Planned: single sign-on for each customer organization, SCIM and audit log export",
+						"In preview: single sign-on for each customer organization, SCIM and audit log export",
 					],
 				},
 			},
