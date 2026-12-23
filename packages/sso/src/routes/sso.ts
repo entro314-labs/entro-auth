@@ -1680,7 +1680,13 @@ async function handleOIDCCallback(
 			if (e instanceof DiscoveryError) {
 				return redirectOIDCError("invalid_provider", e.message);
 			}
-			throw e;
+			// A request that fails outright (a timeout, a closed connection) ends
+			// on the error page too, as a failed token request does.
+			ctx.context.logger.error("Error fetching user info", e);
+			return redirectOIDCError(
+				"invalid_provider",
+				getOIDCErrorDescription(e, "userinfo_response_error"),
+			);
 		});
 		if (userInfoResponse.error) {
 			return redirectOIDCError(

@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import { APIError } from "@entro-auth/core/error";
 import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
 import { entroFetch } from "@entro-auth/fetch";
@@ -383,6 +384,52 @@ describe("SSO", async () => {
 			);
 		} finally {
 			server.service.removeListener("beforeResponse", tokenErrorHandler);
+		}
+	});
+
+	it("should redirect with an error when the UserInfo request fails", async () => {
+		const { headers } = await signInWithTestUser();
+		await auth.api.registerSSOProvider({
+			body: {
+				issuer: server.issuer.url!,
+				domain: "userinfo-error.com",
+				providerId: "userinfo-error-provider",
+				oidcConfig: {
+					clientId: "test",
+					clientSecret: "test",
+					authorizationEndpoint: `${server.issuer.url}/authorize`,
+					tokenEndpoint: `${server.issuer.url}/token`,
+					jwksEndpoint: `${server.issuer.url}/jwks`,
+					userInfoEndpoint: `${server.issuer.url}/userinfo`,
+					discoveryEndpoint: `${server.issuer.url}/.well-known/openid-configuration`,
+				},
+			},
+			headers,
+		});
+
+		// The connection is closed before the provider answers, so the request
+		// fails outright rather than returning an error response.
+		const dropConnection = (_: unknown, req: IncomingMessage) => {
+			req.socket.destroy();
+		};
+		server.service.once("beforeUserinfo", dropConnection);
+
+		try {
+			const signInHeaders = new Headers();
+			const res = await authClient.signIn.sso({
+				providerId: "userinfo-error-provider",
+				callbackURL: "/dashboard",
+				fetchOptions: {
+					throw: true,
+					onSuccess: cookieSetter(signInHeaders),
+				},
+			});
+			const { callbackURL } = await simulateOAuthFlow(res.url, signInHeaders);
+			const redirectURL = new URL(callbackURL, "http://localhost:3000");
+			expect(redirectURL.searchParams.get("error")).toBe("invalid_provider");
+			expect(redirectURL.searchParams.get("error_description")).toBeTruthy();
+		} finally {
+			server.service.removeListener("beforeUserinfo", dropConnection);
 		}
 	});
 
