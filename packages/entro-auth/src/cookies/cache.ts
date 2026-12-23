@@ -15,7 +15,9 @@ const cookieCachePayloadSchema: z.ZodType<CookieCachePayload> = z.looseObject({
 const compactCookieCacheSchema = z.object({
 	session: z.record(z.string(), z.unknown()),
 	expiresAt: z.number(),
-	signature: z.string(),
+	// Always written as base64url without padding. Other characters would make
+	// the HMAC check throw where it should say "not valid".
+	signature: z.string().regex(/^[A-Za-z0-9_-]+$/),
 });
 
 export function parseCookieCachePayload(

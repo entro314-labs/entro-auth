@@ -435,7 +435,13 @@ export async function setCookieCache(
 }
 
 async function verifyCompactCookieCache(value: string, secret: string) {
-	const text = binary.decode(base64Url.decode(value));
+	// A value that does not decode is no cache at all, like one that is absent.
+	let text: string;
+	try {
+		text = binary.decode(base64Url.decode(value));
+	} catch {
+		return null;
+	}
 	const parsed = parseCompactCookieCache(safeJSONParse(text));
 	if (!parsed) {
 		return null;
