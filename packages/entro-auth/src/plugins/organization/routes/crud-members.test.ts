@@ -1267,3 +1267,86 @@ describe.each(["database", "secondaryStorage"] as const)(
 		});
 	},
 );
+
+describe("the remove-member hooks when a member leaves", () => {
+	async function setUp(refuse: boolean) {
+		const calls: string[] = [];
+		const { auth, client, signInWithTestUser, cookieSetter } =
+			await getTestInstance(
+				{
+					plugins: [
+						organization({
+							organizationHooks: {
+								beforeRemoveMember: async ({ member, user, organization }) => {
+									calls.push(
+										`before:${user.email}:${member.role}:${organization.slug}`,
+									);
+									if (refuse) {
+										throw new Error("This member has to stay");
+									}
+								},
+								afterRemoveMember: async ({ user }) => {
+									calls.push(`after:${user.email}`);
+								},
+							},
+						}),
+					],
+				},
+				{ clientOptions: { plugins: [organizationClient()] } },
+			);
+		const { headers: ownerHeaders } = await signInWithTestUser();
+		const org = await auth.api.createOrganization({
+			body: { name: "Leaving Org", slug: "leaving-org" },
+			headers: ownerHeaders,
+		});
+		const memberHeaders = new Headers();
+		const signUp = await client.signUp.email(
+			{ email: "leaver@test.com", password: "password123", name: "Leaver" },
+			{ onSuccess: cookieSetter(memberHeaders) },
+		);
+		await auth.api.addMember({
+			body: {
+				organizationId: org!.id,
+				userId: signUp.data!.user.id,
+				role: "member",
+			},
+		});
+		const members = async () => {
+			const context = await auth.$context;
+			return context.adapter.count({
+				model: "member",
+				where: [{ field: "organizationId", value: org!.id }],
+			});
+		};
+		return { auth, org: org!, memberHeaders, calls, members };
+	}
+
+	it("runs both hooks, as a removal by an administrator does", async () => {
+		const { auth, org, memberHeaders, calls, members } = await setUp(false);
+
+		await auth.api.leaveOrganization({
+			body: { organizationId: org.id },
+			headers: memberHeaders,
+		});
+
+		expect(calls).toEqual([
+			"before:leaver@test.com:member:leaving-org",
+			"after:leaver@test.com",
+		]);
+		expect(await members()).toBe(1);
+	});
+
+	it("keeps the membership when beforeRemoveMember refuses", async () => {
+		const { auth, org, memberHeaders, calls, members } = await setUp(true);
+
+		await expect(
+			auth.api.leaveOrganization({
+				body: { organizationId: org.id },
+				headers: memberHeaders,
+			}),
+		).rejects.toThrow("This member has to stay");
+
+		expect(calls).toEqual(["before:leaver@test.com:member:leaving-org"]);
+		expect(await members()).toBe(2);
+	});
+});

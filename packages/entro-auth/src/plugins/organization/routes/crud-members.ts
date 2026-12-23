@@ -975,6 +975,37 @@ export const leaveOrganization = <O extends OrganizationOptions>(options: O) =>
 					);
 				}
 			}
+			// Leaving removes a membership, so the remove-member hooks run, with
+			// what a removal by an administrator hands them: the organization,
+			// the user as stored (the session's user lacks fields marked
+			// `returned: false`), and the member without the `user` the lookup
+			// attached to it.
+			const hooks = options?.organizationHooks;
+			let removal:
+				| Parameters<
+						NonNullable<NonNullable<typeof hooks>["beforeRemoveMember"]>
+				  >[0]
+				| null = null;
+			if (hooks?.beforeRemoveMember || hooks?.afterRemoveMember) {
+				const organization = await adapter.findOrganizationById(
+					ctx.body.organizationId,
+				);
+				if (!organization) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						ORGANIZATION_ERROR_CODES.ORGANIZATION_NOT_FOUND,
+					);
+				}
+				const user = await ctx.context.internalAdapter.findUserById(
+					session.user.id,
+				);
+				if (!user) {
+					throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.USER_NOT_FOUND);
+				}
+				const { user: _memberUser, ...memberForHooks } = member;
+				removal = { member: memberForHooks, user, organization };
+			}
+			if (removal) await hooks?.beforeRemoveMember?.(removal);
 			await adapter.deleteMember({
 				memberId: member.id,
 				organizationId: ctx.body.organizationId,
@@ -988,6 +1019,7 @@ export const leaveOrganization = <O extends OrganizationOptions>(options: O) =>
 				ctx,
 				session,
 			);
+			if (removal) await hooks?.afterRemoveMember?.(removal);
 			return ctx.json(member);
 		},
 	);
