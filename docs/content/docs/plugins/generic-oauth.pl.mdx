@@ -287,7 +287,7 @@ interface GenericOAuthConfig {
 
 **providerId**: Unikalny ciąg identyfikujący konfigurację dostawcy OAuth.
 
-**accountSubject**: (Opcjonalne) Ustala niezmienny identyfikator użytkownika nadany przez dostawcę. Dostawcy korzystający z OpenID Connect discovery domyślnie używają zweryfikowanego pola `sub`. Zwykli dostawcy OAuth używają `id`. Entro Auth nie przełącza się między tymi polami w czasie działania. Ustaw tę funkcję, gdy dostawca używa innego pola, na przykład `account_id`. Funkcja otrzymuje tokeny OAuth i surowy profil od dostawcy i może zwrócić ciąg znaków lub liczbę.
+**accountSubject**: (Opcjonalne) Ustala niezmienny identyfikator użytkownika nadany przez dostawcę. Dostawcy korzystający z OpenID Connect discovery domyślnie używają zweryfikowanego pola `sub`. Zwykli dostawcy OAuth używają `id`. Entro Auth nie przełącza się między tymi polami w czasie działania. Ustaw tę funkcję, gdy dostawca używa innego pola, na przykład `account_id`. Funkcja otrzymuje tokeny OAuth i surowy profil od dostawcy i może zwrócić ciąg znaków lub bezpieczną liczbę całkowitą (`Number.isSafeInteger`). Liczba spoza tego zakresu straciła już cyfry przy parsowaniu JSON-a od dostawcy, więc dwa konta mogłyby dostać jedno id: takie logowanie jest odrzucane z `OAUTH_ACCOUNT_SUBJECT_INVALID`. Dla dostawcy z tak dużymi identyfikatorami zwróć identyfikator jako ciąg znaków.
 
 `mapProfileToUser` nie może ustawić identyfikatora konta (account subject). Dzięki temu lokalne mapowanie profilu pozostaje oddzielone od rozpoznawania konta.
 

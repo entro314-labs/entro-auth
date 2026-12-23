@@ -722,6 +722,8 @@ describe("oauth2", async () => {
 			expect(refreshCount).toBe(0);
 
 			// Past the synthesized expiry: the refresh that never used to fire now does.
+			// A provider keeps the subject across a refresh; the stand-in has to be told.
+			issueIdTokenFor("exp-fallback");
 			vi.useFakeTimers({ toFake: ["Date"] });
 			try {
 				vi.setSystemTime(new Date(Date.now() + 2 * 60 * 60 * 1000));
@@ -1072,18 +1074,21 @@ describe("oauth2", async () => {
 
 				const ctxHeadersWithOrg = new Headers(ctxAccount.headers);
 				ctxHeadersWithOrg.set("x-active-org", "org-from-header");
+				issueIdTokenFor("refresh-params-ctx");
 				const ctxRefresh = await client.getAccessToken(
 					{ accountId: ctxAccount.accountId },
 					{ headers: ctxHeadersWithOrg },
 				);
 				expect(ctxRefresh.data?.accessToken).toBeTruthy();
 
+				issueIdTokenFor("refresh-params-static");
 				const staticRefresh = await client.getAccessToken(
 					{ accountId: staticAccount.accountId },
 					{ headers: staticAccount.headers },
 				);
 				expect(staticRefresh.data?.accessToken).toBeTruthy();
 
+				issueIdTokenFor("refresh-params-dynamic");
 				const firstDynamic = await client.getAccessToken(
 					{ accountId: dynamicAccount.accountId },
 					{ headers: dynamicAccount.headers },
@@ -1092,18 +1097,21 @@ describe("oauth2", async () => {
 
 				dynamicScope = "urn:zitadel:iam:org:id:org-B";
 				vi.setSystemTime(new Date(Date.now() + 4 * 60 * 60 * 1000));
+				issueIdTokenFor("refresh-params-dynamic");
 				const secondDynamic = await client.getAccessToken(
 					{ accountId: dynamicAccount.accountId },
 					{ headers: dynamicAccount.headers },
 				);
 				expect(secondDynamic.data?.accessToken).toBeTruthy();
 
+				issueIdTokenFor("refresh-params-noop");
 				const noopRefresh = await client.getAccessToken(
 					{ accountId: noopAccount.accountId },
 					{ headers: noopAccount.headers },
 				);
 				expect(noopRefresh.data?.accessToken).toBeTruthy();
 
+				issueIdTokenFor("refresh-params-protected");
 				const protectedRefresh = await client.getAccessToken(
 					{ accountId: protectedAccount.accountId },
 					{ headers: protectedAccount.headers },
@@ -1618,6 +1626,7 @@ describe("oauth2", async () => {
 			});
 			const accountId = accounts.data?.[0]?.id;
 			expect(accountId).toBeDefined();
+			issueIdTokenFor("refresh-headers");
 			const refreshed = await client.refreshToken({
 				accountId: accountId!,
 				fetchOptions: { headers: postCallbackHeaders },
@@ -2249,6 +2258,7 @@ describe("oauth2", async () => {
 				accessTokenExpiresAt: new Date(Date.now() - 60_000),
 				refreshToken: "stored-refresh-token",
 			});
+			issueIdTokenFor("id-token-subject");
 			const info = await auth.api.accountInfo({
 				query: {
 					accountId: account!.id,

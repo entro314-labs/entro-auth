@@ -1956,6 +1956,116 @@ describe("account", async () => {
 		expect(account?.idToken).toBe(newIdToken);
 	});
 
+	/**
+	 * @see https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse
+	 */
+	it("refuses refreshed tokens whose ID token names another subject, and keeps the stored ones", async () => {
+		const { auth, client, cookieSetter } = await getTestInstance({
+			socialProviders: {
+				google: { clientId: "test", clientSecret: "test", enabled: true },
+			},
+			account: { storeAccountCookie: false, encryptOAuthTokens: false },
+		});
+		const ctx = await auth.$context;
+		const headers = new Headers();
+		email = "refresh-other-subject@test.com";
+		const now = Math.floor(Date.now() / 1000);
+		const idTokenFor = (sub: string, jti: string) =>
+			signJWT(
+				{
+					email,
+					email_verified: true,
+					name: "First Last",
+					picture: "https://lh3.googleusercontent.com/a-/AOh14GjQ4Z7Vw",
+					exp: now + 3600,
+					sub,
+					iat: now,
+					aud: "test",
+					azp: "test",
+					nbf: now,
+					iss: "test",
+					locale: "en",
+					jti,
+					given_name: "First",
+					family_name: "Last",
+				} satisfies GoogleProfile,
+				DEFAULT_SECRET,
+			);
+		const storedIdToken = await idTokenFor("the-account-owner", "stored");
+		const foreignIdToken = await idTokenFor("someone-else", "foreign");
+		let refreshTokenCalls = 0;
+		server.use(
+			http.post("https://oauth2.googleapis.com/token", async ({ request }) => {
+				const grantType = new URLSearchParams(await request.text()).get(
+					"grant_type",
+				);
+				if (grantType === "refresh_token") {
+					refreshTokenCalls += 1;
+					return HttpResponse.json({
+						access_token: "someone-elses-access-token",
+						refresh_token: "someone-elses-refresh-token",
+						expires_in: 3600,
+						id_token: foreignIdToken,
+					});
+				}
+				return HttpResponse.json({
+					access_token: "initial-access-token",
+					refresh_token: "initial-refresh-token",
+					expires_in: 1,
+					id_token: storedIdToken,
+				});
+			}),
+		);
+		const signInRes = await client.signIn.social({
+			provider: "google",
+			callbackURL: "/callback",
+			fetchOptions: { onSuccess: cookieSetter(headers) },
+		});
+		const state =
+			signInRes.data && "url" in signInRes.data && signInRes.data.url
+				? new URL(signInRes.data.url).searchParams.get("state") || ""
+				: "";
+		await client.$fetch("/callback/google", {
+			query: { state, code: "test" },
+			headers,
+			method: "GET",
+			onError(context) {
+				expect(context.response.status).toBe(302);
+				cookieSetter(headers)({ response: context.response });
+			},
+		});
+		const linkedAccounts = await client.listAccounts({
+			fetchOptions: { headers },
+		});
+		const googleAccount = linkedAccounts.data?.find(
+			(account) => account.providerId === "google",
+		);
+		assert(googleAccount, "google account should be listed");
+
+		// The stored access token has run out, so this refreshes.
+		const automatic = await client.getAccessToken(
+			{ accountId: googleAccount.id },
+			{ headers },
+		);
+		expect(automatic.error?.code).toBe("FAILED_TO_GET_ACCESS_TOKEN");
+		const explicit = await client.refreshToken(
+			{ accountId: googleAccount.id },
+			{ headers },
+		);
+		expect(explicit.error?.code).toBe("FAILED_TO_REFRESH_ACCESS_TOKEN");
+		expect(refreshTokenCalls).toBe(2);
+
+		const account = await ctx.adapter.findOne<Account>({
+			model: "account",
+			where: [{ field: "providerId", value: "google" }],
+		});
+		expect(account).toMatchObject({
+			idToken: storedIdToken,
+			accessToken: "initial-access-token",
+			refreshToken: "initial-refresh-token",
+		});
+	});
+
 	it("should persist refreshed idToken in account cookie during getAccessToken auto-refresh in stateless mode", async () => {
 		const { auth, client, cookieSetter } = await getTestInstance({
 			database: undefined,

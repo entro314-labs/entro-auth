@@ -287,7 +287,7 @@ interface GenericOAuthConfig {
 
 **providerId**: A unique string to identify the OAuth provider configuration.
 
-**accountSubject**: (Optional) Resolves the immutable user identifier assigned by the provider. OpenID Connect discovery providers use the verified `sub` field by default. Plain OAuth providers use `id`. Entro Auth does not switch between those fields at runtime. Set this resolver when a provider uses another field, such as `account_id`. The resolver receives the OAuth tokens and raw provider profile, and can return a string or number.
+**accountSubject**: (Optional) Resolves the immutable user identifier assigned by the provider. OpenID Connect discovery providers use the verified `sub` field by default. Plain OAuth providers use `id`. Entro Auth does not switch between those fields at runtime. Set this resolver when a provider uses another field, such as `account_id`. The resolver receives the OAuth tokens and raw provider profile, and can return a string or a safe integer (`Number.isSafeInteger`). A number past that range has already lost digits when the provider's JSON was parsed, so two accounts could share one id: such a sign-in is refused with `OAUTH_ACCOUNT_SUBJECT_INVALID`. Return the identifier as a string for a provider with identifiers that large.
 
 `mapProfileToUser` cannot set the account subject. This keeps local profile mapping separate from account recognition.
 

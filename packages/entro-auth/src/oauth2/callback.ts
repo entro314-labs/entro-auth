@@ -1,7 +1,11 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import type { OAuth2Tokens, OAuthProvider } from "@entro-auth/core/oauth2";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
-import { resolveOAuthAccountKey, toOAuthProfileRecord } from "./account-key";
+import {
+	isLoggedAccountSubjectError,
+	resolveOAuthAccountKey,
+	toOAuthProfileRecord,
+} from "./account-key";
 import { OAUTH_CALLBACK_ERROR_CODES } from "./errors";
 import { getOAuthCallbackPath } from "./utils";
 
@@ -100,10 +104,12 @@ export async function exchangeOAuthCallback(
 		tokens,
 		result.data,
 	).catch((error) => {
-		ctx.context.logger.error("Unable to derive provider account identity", {
-			providerId: provider.id,
-			error,
-		});
+		if (!isLoggedAccountSubjectError(error)) {
+			ctx.context.logger.error("Unable to derive provider account identity", {
+				providerId: provider.id,
+				error,
+			});
+		}
 		return null;
 	});
 	if (!accountKey) {

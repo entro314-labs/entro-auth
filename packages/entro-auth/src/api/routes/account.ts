@@ -27,6 +27,7 @@ import { parseAccountOutput } from "../../db/schema";
 import { resolveOAuthAccountFields } from "../../oauth2/account-fields";
 import { resolveOAuthAccountKeyForAPI } from "../../oauth2/account-key";
 import { missingEmailLogMessage } from "../../oauth2/errors";
+import { hasMismatchedRefreshedIdTokenSubject } from "../../oauth2/id-token-subject";
 import { applyUpdateUserInfoOnLink } from "../../oauth2/link-account";
 import { generateIdTokenNonce, generateState } from "../../oauth2/state";
 import {
@@ -722,6 +723,33 @@ async function resolveUserAccount(
 }
 
 /**
+ * Refuses refreshed tokens whose ID token names someone other than the stored
+ * one does. A provider that answers a refresh with another person's tokens,
+ * through a fault of its own or a mix-up of refresh tokens, would otherwise
+ * have that person's tokens stored on this account and handed to its owner.
+ */
+async function assertRefreshedIdTokenSubject(
+	ctx: GenericEndpointContext,
+	account: Account,
+	refreshedIdToken: string | undefined,
+) {
+	if (!refreshedIdToken || !account.idToken) {
+		return;
+	}
+	const storedIdToken = await decryptOAuthToken(account.idToken, ctx.context);
+	if (hasMismatchedRefreshedIdTokenSubject(storedIdToken, refreshedIdToken)) {
+		ctx.context.logger.error(
+			"Refusing refreshed OAuth tokens because the returned ID token identity claims (sub, iss, oid, tid) do not match the stored ID token",
+			{
+				providerId: account.providerId,
+				accountId: account.id,
+			},
+		);
+		throw new Error("Refreshed ID token identity mismatch");
+	}
+}
+
+/**
  * Fetches a currently-valid access token for a user's provider account,
  * refreshing and persisting it when it is within five seconds of expiry.
  * Shared by the `/get-access-token` endpoint and `/account-info` so both
@@ -786,6 +814,7 @@ async function getValidAccessToken(
 				ctx.context,
 			);
 			newTokens = await provider.refreshAccessToken(refreshToken, ctx);
+			await assertRefreshedIdTokenSubject(ctx, account, newTokens?.idToken);
 			const updatedData = {
 				accessToken: await setTokenUtil(newTokens?.accessToken, ctx.context),
 				accessTokenExpiresAt: newTokens?.accessTokenExpiresAt,
@@ -989,6 +1018,7 @@ export const refreshToken = createAuthEndpoint(
 				decryptedRefreshToken,
 				ctx,
 			);
+			await assertRefreshedIdTokenSubject(ctx, account, tokens.idToken);
 
 			const resolvedRefreshToken = tokens.refreshToken
 				? await setTokenUtil(tokens.refreshToken, ctx.context)

@@ -1,10 +1,22 @@
 import type { AccountKey } from "@entro-auth/core/db";
+import { logger } from "@entro-auth/core/env";
 import {
 	APIError,
 	BASE_ERROR_CODES,
 	EntroAuthError,
 } from "@entro-auth/core/error";
 import type { OAuth2Tokens, OAuthProvider } from "@entro-auth/core/oauth2";
+
+const UNSAFE_NUMERIC_SUBJECT_REASON =
+	"OAuth provider returned an invalid numeric account subject. Numeric subjects must be safe integers (not NaN, Infinity, fractional, or outside JavaScript's safe integer range). Configure `accountSubject` to return the identifier as a string.";
+
+/** Whether the failure was already logged with what the operator has to do. */
+export function isLoggedAccountSubjectError(error: unknown): boolean {
+	return (
+		error instanceof EntroAuthError &&
+		error.cause === UNSAFE_NUMERIC_SUBJECT_REASON
+	);
+}
 
 /**
  * Exposes a provider-declared profile as the raw claim record used by
@@ -25,19 +37,35 @@ export async function resolveOAuthAccountKey<Profile extends object>(
 ): Promise<AccountKey> {
 	const accountKeyContext = { tokens, profile };
 	const accountSubject = provider.accountSubject;
-	const resolvedSubject = await accountSubject(accountKeyContext);
-	const accountId = String(resolvedSubject);
+	// The resolver is application code, or reads a provider's JSON: its type
+	// is not to be trusted.
+	const resolvedSubject: unknown = await accountSubject(accountKeyContext);
+	if (typeof resolvedSubject === "number") {
+		// A number past 2^53 has already lost digits when JSON was parsed: two
+		// accounts at the provider would get one id here, and the second to
+		// sign in would be let into the first one's account.
+		if (!Number.isSafeInteger(resolvedSubject)) {
+			logger.error(UNSAFE_NUMERIC_SUBJECT_REASON, { providerId: provider.id });
+			throw new EntroAuthError("OAUTH_ACCOUNT_SUBJECT_INVALID", {
+				cause: UNSAFE_NUMERIC_SUBJECT_REASON,
+			});
+		}
+		return { providerId: provider.id, accountId: String(resolvedSubject) };
+	}
+	if (typeof resolvedSubject !== "string") {
+		throw new EntroAuthError("OAUTH_ACCOUNT_SUBJECT_INVALID", {
+			cause: `OAuth provider "${provider.id}" returned an unsupported account subject type (${typeof resolvedSubject}); return a non-empty string or a safe integer.`,
+		});
+	}
 	if (
-		(typeof resolvedSubject === "number" &&
-			!Number.isFinite(resolvedSubject)) ||
-		accountId.trim().length === 0 ||
-		accountId === "undefined" ||
-		accountId === "null"
+		resolvedSubject.trim().length === 0 ||
+		resolvedSubject === "undefined" ||
+		resolvedSubject === "null"
 	) {
 		throw new EntroAuthError("OAUTH_ACCOUNT_SUBJECT_INVALID");
 	}
 
-	return { providerId: provider.id, accountId };
+	return { providerId: provider.id, accountId: resolvedSubject };
 }
 
 /**
@@ -54,7 +82,13 @@ export async function resolveOAuthAccountKeyForAPI<Profile extends object>(
 ): Promise<AccountKey> {
 	try {
 		return await resolveOAuthAccountKey(provider, tokens, profile);
-	} catch {
+	} catch (error) {
+		if (!isLoggedAccountSubjectError(error)) {
+			logger.error("Unable to derive provider account identity", {
+				providerId: provider.id,
+				error,
+			});
+		}
 		throw APIError.from(
 			"UNAUTHORIZED",
 			BASE_ERROR_CODES.FAILED_TO_GET_USER_INFO,
