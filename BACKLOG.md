@@ -96,6 +96,29 @@ Open:
 - The docs pages exist in English only.
 - Outbound provisioning (this server creating accounts at other applications) is a separate piece: see `.nope/specs/identity-provider-expansion.md`.
 
+## Upstream survey (2026-12-23, after 2.3.0)
+
+Upstream's `main` (through `850032813`), its `next` (through `4d7a4b897`), its open pull requests and the forks pushed since 2026-11-24 were read against this tree. Upstream's revert of 2026-12-14 (#13387) reached `next` too, and no redo exists for most of it, so those fixes are read from their original commits. Each fix below was reproduced here by a failing test before it was changed, unless it says otherwise.
+
+Taken, first batch (security):
+
+- #13530 (open PR): a relative callback such as `/..//other.example/` passed `isSafeRelativeURL`, and `appendQueryParams` returned `//other.example/?error=…`. Fixed in both and in the SAML redirect builder (`buildSAMLRedirectUrl`), which had the same fault and which upstream's PR does not touch.
+- #13162, in part: an `http(s)` wildcard pattern in `trustedOrigins` is matched by scheme and authority, and its path is left out (`https://example.com/**` trusted `https://example.com.other.test`). Not taken from it: the rewrite of the wildcard matcher to linear time, and the separate matching of a port for IPv4 range patterns (`192.168.*.*` would stop matching `192.168.1.10:3000`, a change for Expo setups; the owner's call).
+- The IPv4 range rule for `baseURL.allowedHosts` (`matchesHostPattern`): part of #13162 upstream, done here by moving the existing rule to `utils/ipv4-pattern.ts`.
+- #13351 (open PR): `http://other.example\@localhost/cb` was read as an exact loopback redirect address at registration. Authorization already decides loopback from the parsed host.
+- #13294: the SSO domain lookup prefers a verified provider.
+- `a22e416ec` with the rest of #13182, and #13502: an API key's session is marked as outside the session store (`api/state/session-source.ts`) and gets no cookie; its lifetime is read as seconds. This did not need session provenance (#13199), as the entry below says it did.
+
+Taken, second batch (small fixes, all on upstream `main`): #12637 (TOTP issuer in `get-totp-uri`), #13497 (`adapter.delete` with an empty `where`, with the shared suite test), #13044 (`await` on the state write; the same in `sso/src/saml-state.ts`, which upstream has not fixed), #13170 (client listeners), #12931 (zero TTL in secondary storage), #12079 (failed UserInfo request), #13485 (memory adapter `AND`/`OR`), #12311 (last login method for username and phone number), #12804 (missing client IP warning), #11614 (OpenAPI `required` on `/delete-anonymous-user`), #12935 Kysely half (LIKE wildcards; the Drizzle adapter already escaped them; the MSSQL `[` escape is ported and not run, there is no SQL Server here), #13466 (`scim()` under `exactOptionalPropertyTypes`, checked with a strict compile of an application, not by a test in the repository), #13478 (column type of a field with a list of allowed values, on MySQL).
+
+Found on the way and left:
+
+- **`exactOptionalPropertyTypes`.** A strict compile of an application listing every plugin (`scripts/check-consumer-types.mjs` with `exactOptionalPropertyTypes: true` added) still refuses `agentAuth()` (the `matcher` parameter of `hooks.before`), `accountEvents()` (optional entries of `databaseHooks` returned by `init`), `samlIdp()` (optional endpoints) and `scimProvisioning()` (an optional table, the same shape as the `scim()` fix). Once the four pass, add that compile to the script so it stays so.
+- Not taken from `main`: #13576 (an explicit unit for `getDate`, a refactor of an exported helper), #13555 (endpoint conflicts reported for routes the router does not serve: log noise), #12939 (`@types/react` as an optional peer), #13484 (Catalan, which needs the full pack here, not upstream's 45 lines), the unused `uniqueIndex` import the Drizzle generator can leave (#12994's remainder).
+- The larger items (session provenance #13199, secrets rotation #13215 to #13217, lists that stop at 100 rows #13288/#13176/#13275/#13273, hook vetoes #13289, `NULL` counters #13163, account key lookups #13285, base URL from the request #13200, SCIM bodies read before the bearer check #13306/#13321, OIDC client secrets at rest #13229, the SAML algorithm policy on HTTP-POST #13262) and the open pull requests worth porting are listed with their evidence in `.nope/UPSTREAM-SURVEY-2026-12-23.md` (local, not tracked).
+
+Corrections to the entries below: #13223 (enum fields in OpenAPI) is in this tree; the API-key half of #13182 is done (above).
+
 ## Security fixes from upstream (taken 2026-12-15)
 
 Upstream's `main` reverted 160 PRs merged after v1.7.30 on 2026-12-14 (#13387: too broad for a patch release, most marked "Redo"), so these were taken from the reverted commits and from open PR branches, each ported by hand:
