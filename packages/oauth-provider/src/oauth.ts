@@ -999,7 +999,27 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							getServerContextSignedQueryIssuedAt(
 								serverContext?.[signedQueryIssuedAtMsKey] ?? held?.issuedAtMs,
 							);
-						let authorizationQuery = removePromptFromQuery(query, "login");
+						// The session cookie is also set when an existing session is
+						// refreshed (`updateAge`) or given a new token. Only a sign-in
+						// since the request answers prompt=login: it makes a session
+						// with another token that is not older than the request. The
+						// times are compared in seconds, because some databases drop
+						// the milliseconds of `createdAt`.
+						const requestToken = ctx
+							.getCookie(ctx.context.authCookies.sessionToken.name)
+							?.split(".")[0];
+						const signedInSinceRequest =
+							sessionToken !== requestToken &&
+							isSessionFreshForSignedQuery(
+								session.session.createdAt,
+								signedQueryIssuedAt &&
+									new Date(
+										Math.floor(signedQueryIssuedAt.getTime() / 1000) * 1000,
+									),
+							);
+						let authorizationQuery = signedInSinceRequest
+							? removePromptFromQuery(query, "login")
+							: query;
 						if (
 							isSessionFreshForSignedQuery(
 								session.session.createdAt,
