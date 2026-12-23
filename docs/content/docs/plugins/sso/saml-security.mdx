@@ -88,14 +88,14 @@ If the bearer deadline is missing, invalid, or expired, sign-in fails with `saml
 
 Algorithm validation flags weak algorithms, such as RSA-SHA1, and can reject them. It also rejects unknown signature and digest algorithms. Registration and provider updates check the config's `signatureAlgorithm` and `digestAlgorithm`, and a rejected value fails the request with a 400 error.
 
-Configure each IdP to sign with RSA-SHA256 or stronger and, when it encrypts assertions, to use RSA-OAEP and AES-GCM. The ACS checks the encryption algorithms of every encrypted assertion in the response as received, before decrypting it.
+Configure each IdP to sign with RSA-SHA256 or stronger and, when it encrypts assertions, to use RSA-OAEP and AES-GCM. The ACS checks the encryption algorithms of every encrypted assertion in the response as received, before decrypting it. It checks the signature and digest algorithms of the XML signatures on the response and on its assertion, after decryption when the assertion is encrypted, and `SigAlg` when the binding carries one.
 
-| Kind            | Accepted                                     | Deprecated |
-| --------------- | -------------------------------------------- | ---------- |
-| Signature       | RSA and ECDSA with SHA-256, SHA-384, SHA-512 | RSA-SHA1   |
-| Digest          | SHA-256, SHA-384, SHA-512                    | SHA-1      |
-| Key encryption  | RSA-OAEP                                     | RSA 1.5    |
-| Data encryption | AES-CBC, AES-GCM                             | 3DES       |
+| Kind            | Accepted                                                                  | Deprecated |
+| --------------- | ------------------------------------------------------------------------- | ---------- |
+| Signature       | RSA and ECDSA with SHA-256, SHA-384, or SHA-512, and RSA-PSS with SHA-256 | RSA-SHA1   |
+| Digest          | SHA-256, SHA-384, SHA-512                                                 | SHA-1      |
+| Key encryption  | RSA-OAEP                                                                  | RSA 1.5    |
+| Data encryption | AES-CBC, AES-GCM                                                          | 3DES       |
 
 To control what happens when a deprecated algorithm appears, set `algorithms.onDeprecated`:
 

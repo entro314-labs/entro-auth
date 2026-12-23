@@ -60,7 +60,12 @@ import {
 import { computeSSOProviderReference } from "./provider-reference";
 import { findSAMLProvider } from "./routes/helpers";
 import { getSafeRedirectUrl } from "./routes/saml-pipeline";
-import { DataEncryptionAlgorithm, readSAMLEmail } from "./saml";
+import {
+	DataEncryptionAlgorithm,
+	DigestAlgorithm,
+	readSAMLEmail,
+	SignatureAlgorithm,
+} from "./saml";
 import { saml } from "./samlify";
 import type {
 	SSOOptions,
@@ -7920,7 +7925,11 @@ describe("SAML user resolution HTTP", () => {
 		return xml.replace(/<ds:Signature\b[\s\S]*?<\/ds:Signature>/, "");
 	}
 
-	function signSAMLContent(xml: string, assertion: boolean): string {
+	function signSAMLContent(
+		xml: string,
+		assertion: boolean,
+		signatureAlgorithm: string = SignatureAlgorithm.RSA_SHA256,
+	): string {
 		const signed = saml.SamlLib.constructSAMLSignature({
 			rawSamlMessage: xml,
 			referenceTagXPath: assertion
@@ -7928,7 +7937,7 @@ describe("SAML user resolution HTTP", () => {
 				: undefined,
 			privateKey: idPk,
 			privateKeyPass: "jXmKf9By6ruLnUdRo90G",
-			signatureAlgorithm: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
+			signatureAlgorithm,
 			signingCert: saml.Utility.normalizeCerString(
 				extractSigningCertificateFromMetadata(idpMetadata),
 			),
@@ -8418,6 +8427,160 @@ describe("SAML user resolution HTTP", () => {
 		);
 		expect(await instance.db.count({ model: "account", where: [] })).toBe(1);
 		expect(await instance.db.count({ model: "session", where: [] })).toBe(1);
+	});
+
+	/**
+	 * A POST response carries its algorithms inside the XML signature, not in a
+	 * `SigAlg` parameter, so the policy has to read them from the signature.
+	 *
+	 * @see https://www.w3.org/TR/xmldsig-core1/ (§4.1, §6.2, §6.4)
+	 * @see https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf (§5.4)
+	 */
+	describe("signature and digest algorithm policy on a POST response", () => {
+		async function submitSigned(
+			algorithms: NonNullable<SSOOptions["saml"]>["algorithms"],
+			signature: {
+				on: "response" | "assertion" | "encrypted assertion";
+				algorithm: string;
+			},
+		) {
+			const instance = await createSAMLUserResolutionInstance(
+				{ saml: { algorithms } },
+				{},
+				signature.on === "response"
+					? persistedSAMLConfiguration()
+					: strictAssertionSigningConfiguration(
+							signature.on === "encrypted assertion",
+						),
+			);
+			const signIn = await initiateSAMLSignIn(instance.baseURL);
+			const signed = signSAMLContent(
+				removeResponseSignature(
+					Buffer.from(
+						signIn.identityProviderResponse.samlResponse,
+						"base64",
+					).toString("utf8"),
+				),
+				signature.on !== "response",
+				signature.algorithm,
+			);
+			const callback = await submitSAMLResponse(
+				instance.baseURL,
+				withSAMLResponse(
+					signIn,
+					signature.on === "encrypted assertion"
+						? await encryptSAMLContent(
+								Buffer.from(signed, "base64").toString("utf8"),
+							)
+						: signed,
+				),
+			);
+			expect(callback.status).toBe(302);
+			const location = new URL(
+				callback.headers.get("location") ?? "",
+				instance.baseURL,
+			);
+			return {
+				instance,
+				signedIn: location.href === `${instance.baseURL}/employee`,
+				error: location.searchParams.get("error"),
+				errorDescription: location.searchParams.get("error_description"),
+			};
+		}
+
+		it("accepts a response signed with RSA-SHA1 by default, with a warning", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			try {
+				const result = await submitSigned(undefined, {
+					on: "response",
+					algorithm: SignatureAlgorithm.RSA_SHA1,
+				});
+				expect(result.error).toBeNull();
+				expect(result.signedIn).toBe(true);
+				expect(warn).toHaveBeenCalledWith(
+					expect.stringContaining(SignatureAlgorithm.RSA_SHA1),
+				);
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it.each(["response", "assertion", "encrypted assertion"] as const)(
+			"refuses RSA-SHA1 on a signed %s when deprecated algorithms are rejected",
+			async (on) => {
+				const result = await submitSigned(
+					{ onDeprecated: "reject" },
+					{ on, algorithm: SignatureAlgorithm.RSA_SHA1 },
+				);
+				expect(result.error).toBe("saml_deprecated_algorithm");
+				expect(result.errorDescription).toContain(SignatureAlgorithm.RSA_SHA1);
+				await expectNoAuthenticationWrites(result.instance);
+			},
+		);
+
+		it("refuses a signature algorithm that is not in the allow-list", async () => {
+			const result = await submitSigned(
+				{ allowedSignatureAlgorithms: [SignatureAlgorithm.RSA_SHA256] },
+				{ on: "response", algorithm: SignatureAlgorithm.RSA_SHA1 },
+			);
+			expect(result.error).toBe("saml_algorithm_not_allowed");
+			expect(result.errorDescription).toBe(
+				`SAML signature algorithm not in allow-list: ${SignatureAlgorithm.RSA_SHA1}`,
+			);
+			await expectNoAuthenticationWrites(result.instance);
+		});
+
+		it.each(["response", "encrypted assertion"] as const)(
+			"refuses a digest algorithm that is not in the allow-list on a signed %s",
+			async (on) => {
+				const result = await submitSigned(
+					{
+						allowedSignatureAlgorithms: [SignatureAlgorithm.RSA_SHA1],
+						allowedDigestAlgorithms: [DigestAlgorithm.SHA256],
+					},
+					{ on, algorithm: SignatureAlgorithm.RSA_SHA1 },
+				);
+				expect(result.error).toBe("saml_algorithm_not_allowed");
+				expect(result.errorDescription).toBe(
+					`SAML digest algorithm not in allow-list: ${DigestAlgorithm.SHA1}`,
+				);
+				await expectNoAuthenticationWrites(result.instance);
+			},
+		);
+
+		it.each(["response", "encrypted assertion"] as const)(
+			"accepts RSA-SHA256 on a signed %s under strict allow-lists",
+			async (on) => {
+				const result = await submitSigned(
+					{
+						onDeprecated: "reject",
+						allowedSignatureAlgorithms: [SignatureAlgorithm.RSA_SHA256],
+						allowedDigestAlgorithms: [DigestAlgorithm.SHA256],
+					},
+					{ on, algorithm: SignatureAlgorithm.RSA_SHA256 },
+				);
+				expect(result.error).toBeNull();
+				expect(result.signedIn).toBe(true);
+			},
+		);
+
+		it("accepts a short name in the signature allow-list", async () => {
+			const result = await submitSigned(
+				{ allowedSignatureAlgorithms: ["rsa-sha256"] },
+				{ on: "response", algorithm: SignatureAlgorithm.RSA_SHA256 },
+			);
+			expect(result.error).toBeNull();
+			expect(result.signedIn).toBe(true);
+		});
+
+		it("accepts RSA-PSS with SHA-256 when deprecated algorithms are rejected", async () => {
+			const result = await submitSigned(
+				{ onDeprecated: "reject" },
+				{ on: "response", algorithm: SignatureAlgorithm.RSA_SHA256_MGF1 },
+			);
+			expect(result.error).toBeNull();
+			expect(result.signedIn).toBe(true);
+		});
 	});
 
 	describe("encryption algorithm policy before decryption", () => {

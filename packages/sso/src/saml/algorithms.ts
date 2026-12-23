@@ -11,6 +11,7 @@ export const SignatureAlgorithm = {
 	RSA_SHA256: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
 	RSA_SHA384: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384",
 	RSA_SHA512: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512",
+	RSA_SHA256_MGF1: "http://www.w3.org/2007/05/xmldsig-more#sha256-rsa-MGF1",
 	ECDSA_SHA256: "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256",
 	ECDSA_SHA384: "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384",
 	ECDSA_SHA512: "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512",
@@ -57,6 +58,7 @@ const SECURE_SIGNATURE_ALGORITHMS: readonly string[] = [
 	SignatureAlgorithm.RSA_SHA256,
 	SignatureAlgorithm.RSA_SHA384,
 	SignatureAlgorithm.RSA_SHA512,
+	SignatureAlgorithm.RSA_SHA256_MGF1,
 	SignatureAlgorithm.ECDSA_SHA256,
 	SignatureAlgorithm.ECDSA_SHA384,
 	SignatureAlgorithm.ECDSA_SHA512,
@@ -77,6 +79,8 @@ const SHORT_FORM_SIGNATURE_TO_URI: Record<string, string> = {
 	"rsa-sha256": SignatureAlgorithm.RSA_SHA256,
 	"rsa-sha384": SignatureAlgorithm.RSA_SHA384,
 	"rsa-sha512": SignatureAlgorithm.RSA_SHA512,
+	"sha256-rsa-mgf1": SignatureAlgorithm.RSA_SHA256_MGF1,
+	"rsa-sha256-mgf1": SignatureAlgorithm.RSA_SHA256_MGF1,
 	"ecdsa-sha256": SignatureAlgorithm.ECDSA_SHA256,
 	"ecdsa-sha384": SignatureAlgorithm.ECDSA_SHA384,
 	"ecdsa-sha512": SignatureAlgorithm.ECDSA_SHA512,
@@ -213,7 +217,13 @@ export function validateSAMLSignatureAlgorithm(
 	const { onDeprecated = "warn", allowedSignatureAlgorithms } = options;
 
 	if (allowedSignatureAlgorithms) {
-		if (!allowedSignatureAlgorithms.includes(algorithm)) {
+		// The allow-list may hold short names, as the configuration check
+		// accepts them; a response always carries the URI.
+		if (
+			!allowedSignatureAlgorithms
+				.map(normalizeSignatureAlgorithm)
+				.includes(algorithm)
+		) {
 			throw new APIError("BAD_REQUEST", {
 				message: `SAML signature algorithm not in allow-list: ${algorithm}`,
 				code: "SAML_ALGORITHM_NOT_ALLOWED",
@@ -236,6 +246,129 @@ export function validateSAMLSignatureAlgorithm(
 			message: `SAML signature algorithm not recognized: ${algorithm}`,
 			code: "SAML_UNKNOWN_ALGORITHM",
 		});
+	}
+}
+
+function validateSAMLDigestAlgorithm(
+	algorithm: string,
+	options: AlgorithmValidationOptions = {},
+): void {
+	const { onDeprecated = "warn", allowedDigestAlgorithms } = options;
+
+	if (allowedDigestAlgorithms) {
+		if (
+			!allowedDigestAlgorithms.map(normalizeDigestAlgorithm).includes(algorithm)
+		) {
+			throw new APIError("BAD_REQUEST", {
+				message: `SAML digest algorithm not in allow-list: ${algorithm}`,
+				code: "SAML_ALGORITHM_NOT_ALLOWED",
+			});
+		}
+		return;
+	}
+
+	if (DEPRECATED_DIGEST_ALGORITHMS.includes(algorithm)) {
+		handleDeprecatedAlgorithm(
+			`SAML response uses deprecated digest algorithm: ${algorithm}. Please configure your IdP to use SHA-256 or stronger.`,
+			onDeprecated,
+			"SAML_DEPRECATED_ALGORITHM",
+		);
+		return;
+	}
+
+	if (!SECURE_DIGEST_ALGORITHMS.includes(algorithm)) {
+		throw new APIError("BAD_REQUEST", {
+			message: `SAML digest algorithm not recognized: ${algorithm}`,
+			code: "SAML_UNKNOWN_ALGORITHM",
+		});
+	}
+}
+
+function directChildElements(
+	parent: XMLElement,
+	localName: string,
+): XMLElement[] {
+	return Array.from(parent.childNodes).filter(
+		(node): node is XMLElement =>
+			node.nodeType === 1 && node.localName === localName,
+	);
+}
+
+/**
+ * Reads the signature (`SignedInfo/SignatureMethod/@Algorithm`) and digest
+ * (`SignedInfo/Reference/DigestMethod/@Algorithm`) algorithms of the
+ * `Signature` elements that are direct children of the SAML `Response` and of
+ * its direct-child `Assertion` (XML-DSig §4.1, SAML Core §5.4). Those are the
+ * signatures a response is verified by; one deeper in the document is not.
+ */
+function extractXmlSignatureAlgorithms(samlContent: string): {
+	signatureAlgorithms: string[];
+	digestAlgorithms: string[];
+} {
+	const signatureAlgorithms: string[] = [];
+	const digestAlgorithms: string[] = [];
+
+	const response = new DOMParser({
+		onError: (level, message) => {
+			if (level !== "warning") {
+				throw new Error(message);
+			}
+		},
+	}).parseFromString(samlContent, "text/xml").documentElement;
+	if (!response || response.localName !== "Response") {
+		return { signatureAlgorithms, digestAlgorithms };
+	}
+
+	const signatures = directChildElements(response, "Signature");
+	for (const assertion of directChildElements(response, "Assertion")) {
+		signatures.push(...directChildElements(assertion, "Signature"));
+	}
+
+	for (const signature of signatures) {
+		for (const signedInfo of directChildElements(signature, "SignedInfo")) {
+			for (const method of directChildElements(signedInfo, "SignatureMethod")) {
+				const algorithm = method.getAttribute("Algorithm")?.trim();
+				if (algorithm) signatureAlgorithms.push(algorithm);
+			}
+			for (const reference of directChildElements(signedInfo, "Reference")) {
+				for (const method of directChildElements(reference, "DigestMethod")) {
+					const algorithm = method.getAttribute("Algorithm")?.trim();
+					if (algorithm) digestAlgorithms.push(algorithm);
+				}
+			}
+		}
+	}
+
+	return { signatureAlgorithms, digestAlgorithms };
+}
+
+/**
+ * Holds the XML signatures of a SAML `Response` and its `Assertion` to the
+ * algorithm policy. An HTTP-POST response has no `SigAlg` parameter: its
+ * algorithms are only inside the signatures, so `validateSAMLSignatureAlgorithm`
+ * on `sigAlg` alone lets every one of them through.
+ *
+ * @param samlContent - The response with its assertion decrypted.
+ */
+export function validateSAMLXmlSignatureAlgorithms(
+	samlContent: string,
+	options?: AlgorithmValidationOptions,
+): void {
+	let algorithms: ReturnType<typeof extractXmlSignatureAlgorithms>;
+	try {
+		algorithms = extractXmlSignatureAlgorithms(samlContent);
+	} catch {
+		throw new APIError("BAD_REQUEST", {
+			message: "Failed to parse SAML response XML",
+			code: "SAML_INVALID_XML",
+		});
+	}
+
+	for (const algorithm of algorithms.signatureAlgorithms) {
+		validateSAMLSignatureAlgorithm(algorithm, options);
+	}
+	for (const algorithm of algorithms.digestAlgorithms) {
+		validateSAMLDigestAlgorithm(algorithm, options);
 	}
 }
 
@@ -292,6 +425,7 @@ export function validateSAMLAlgorithms(
 	validateSAMLSignatureAlgorithm(response.sigAlg, options);
 	try {
 		validateSAMLEncryptionAlgorithms(response.samlContent, options);
+		validateSAMLXmlSignatureAlgorithms(response.samlContent, options);
 	} catch (error) {
 		// Content samlify has already parsed; leave malformed XML to it.
 		if (!isAPIError(error) || error.body?.code !== "SAML_INVALID_XML") {

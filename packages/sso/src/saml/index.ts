@@ -8,6 +8,7 @@ export {
 	validateConfigAlgorithms,
 	validateSAMLEncryptionAlgorithms,
 	validateSAMLSignatureAlgorithm,
+	validateSAMLXmlSignatureAlgorithms,
 } from "./algorithms";
 export {
 	decodeSAMLResponse,

@@ -28,6 +28,7 @@ import {
 	validateSAMLEncryptionAlgorithms,
 	validateSAMLResponseBinding,
 	validateSAMLSignatureAlgorithm,
+	validateSAMLXmlSignatureAlgorithms,
 	validateSingleAssertion,
 	verifySAMLAssertionSignature,
 } from "../saml";
@@ -412,6 +413,28 @@ export async function processSAMLResponse(
 		parsedResponse.sigAlg,
 		options?.saml?.algorithms,
 	);
+	// A POST response has no `sigAlg`: its signature and digest algorithms are
+	// inside the XML signatures. samlify leaves a signed-then-encrypted
+	// assertion encrypted in the content it returns, so it is decrypted once
+	// here, for this check and for the binding checks below.
+	let samlBindingContent: string;
+	try {
+		samlBindingContent = await getSAMLResponseBindingContent(sp, samlContent);
+	} catch {
+		ctx.context.logger.error("SAML response binding validation failed", {
+			providerId,
+		});
+		throw ctx.redirect(
+			buildSAMLRedirectUrl(samlErrorRedirectUrl, {
+				error: "invalid_saml_response",
+				error_description: "SAML response binding could not be validated",
+			}),
+		);
+	}
+	validateSAMLXmlSignatureAlgorithms(
+		samlBindingContent,
+		options?.saml?.algorithms,
+	);
 
 	// 11. Timestamp validation
 	const { clockSkew = constants.DEFAULT_CLOCK_SKEW_MS, requireTimestamps } =
@@ -437,10 +460,6 @@ export async function processSAMLResponse(
 		deriveSAMLServiceProviderPolicy(parsedSamlConfig);
 	let boundAssertion: ReturnType<typeof validateSAMLResponseBinding>;
 	try {
-		const samlBindingContent = await getSAMLResponseBindingContent(
-			sp,
-			samlContent,
-		);
 		if (serviceProviderPolicy.wantAssertionsSigned) {
 			verifySAMLAssertionSignature(samlBindingContent, {
 				metadata: idp.entityMeta,

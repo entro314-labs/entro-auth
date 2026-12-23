@@ -88,14 +88,14 @@ Jeśli brakuje terminu bearer, jest on nieprawidłowy lub minął, logowanie ko�
 
 Walidacja algorytmów wykrywa słabe algorytmy, takie jak RSA-SHA1, i może je odrzucać. Odrzuca też nieznane algorytmy podpisu i skrótu (digest). Rejestracja i aktualizacje dostawcy sprawdzają `signatureAlgorithm` i `digestAlgorithm` w konfiguracji, a odrzucona wartość kończy żądanie błędem 400.
 
-Skonfiguruj każdego IdP tak, aby podpisywał algorytmem RSA-SHA256 lub silniejszym, a jeśli szyfruje asercje, aby używał RSA-OAEP i AES-GCM. ACS sprawdza algorytmy szyfrowania każdej zaszyfrowanej asercji w odpowiedzi w postaci, w jakiej dotarła, zanim ją odszyfruje.
+Skonfiguruj każdego IdP tak, aby podpisywał algorytmem RSA-SHA256 lub silniejszym, a jeśli szyfruje asercje, aby używał RSA-OAEP i AES-GCM. ACS sprawdza algorytmy szyfrowania każdej zaszyfrowanej asercji w odpowiedzi w postaci, w jakiej dotarła, zanim ją odszyfruje. Sprawdza algorytmy podpisu i skrótu w podpisach XML odpowiedzi i jej asercji, po odszyfrowaniu, gdy asercja jest zaszyfrowana, oraz `SigAlg`, gdy binding go przenosi.
 
-| Rodzaj             | Akceptowane                             | Przestarzałe |
-| ------------------ | --------------------------------------- | ------------ |
-| Podpis             | RSA i ECDSA z SHA-256, SHA-384, SHA-512 | RSA-SHA1     |
-| Skrót (digest)     | SHA-256, SHA-384, SHA-512               | SHA-1        |
-| Szyfrowanie klucza | RSA-OAEP                                | RSA 1.5      |
-| Szyfrowanie danych | AES-CBC, AES-GCM                        | 3DES         |
+| Rodzaj             | Akceptowane                                                    | Przestarzałe |
+| ------------------ | -------------------------------------------------------------- | ------------ |
+| Podpis             | RSA i ECDSA z SHA-256, SHA-384, SHA-512 oraz RSA-PSS z SHA-256 | RSA-SHA1     |
+| Skrót (digest)     | SHA-256, SHA-384, SHA-512                                      | SHA-1        |
+| Szyfrowanie klucza | RSA-OAEP                                                       | RSA 1.5      |
+| Szyfrowanie danych | AES-CBC, AES-GCM                                               | 3DES         |
 
 Aby określić, co się dzieje, gdy pojawi się przestarzały algorytm, ustaw `algorithms.onDeprecated`:
 
