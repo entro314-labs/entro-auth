@@ -4,7 +4,7 @@ import { EntroAuthError } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { getIP } from "@entro-auth/core/utils/ip";
-import { APIError } from "entro-auth/api";
+import { APIError, markSessionOutsideStore } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
 import { mergeSchema, parseUserOutput } from "entro-auth/db";
 import { API_KEY_ERROR_CODES } from "./error-codes";
@@ -250,12 +250,14 @@ export function apiKey(
 									apiKey.expiresAt ||
 									getDate(
 										ctx.context.options.session?.expiresIn || 60 * 60 * 24 * 7, // 7 days
-										"ms",
+										"sec",
 									),
 							},
 						};
 
 						ctx.context.session = session;
+						// The key is this session's token: it must never reach a cookie.
+						await markSessionOutsideStore(key);
 
 						if (ctx.path === "/get-session") {
 							return session;

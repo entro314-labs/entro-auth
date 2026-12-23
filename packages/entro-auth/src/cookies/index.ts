@@ -15,6 +15,7 @@ import { filterOutputFields } from "@entro-auth/core/utils/db";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import type { JSONWebKeySet, JWTPayload } from "jose";
+import { isSessionOutsideStore } from "../api/state/session-source";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import {
 	signJWT as signSecretJWT,
@@ -305,6 +306,11 @@ export async function setCookieCache(
 	if (isActorSession(session.session)) {
 		return;
 	}
+	// Neither does a session a plugin made without a row in the session store:
+	// an API key's session has the key itself as its token.
+	if (await isSessionOutsideStore(session.session.token)) {
+		return;
+	}
 
 	const filteredSession = filterOutputFields(
 		session.session,
@@ -532,6 +538,11 @@ export async function setSessionCookie(
 	// The session of a call made through `auth.api.$asUser` lives for that
 	// call only, and no person signed in to it: it never goes into a cookie.
 	if (isActorSession(session.session)) {
+		return;
+	}
+	// Neither does a session a plugin made without a row in the session store:
+	// an API key's session has the key itself as its token.
+	if (await isSessionOutsideStore(session.session.token)) {
 		return;
 	}
 	const dontRememberMeCookie = await ctx.getSignedCookie(
