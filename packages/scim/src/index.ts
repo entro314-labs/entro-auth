@@ -1,4 +1,5 @@
 import { statusCodes } from "@entro-auth/call";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 import { EntroAuthError } from "@entro-auth/core/error";
 import type { EntroAuthPlugin, Status } from "entro-auth";
 import { createAuthMiddleware, isAPIError } from "entro-auth/api";
@@ -487,7 +488,11 @@ function createSCIMPlugin(options: SCIMOptions) {
 			],
 		},
 		schema: {
-			...(options.managedConnections ? managedSCIMSchema : {}),
+			// Typed as a schema, not as "this table or nothing": an optional table
+			// is not a plugin schema under `exactOptionalPropertyTypes`.
+			...((options.managedConnections
+				? managedSCIMSchema
+				: {}) as EntroAuthPluginDBSchema),
 			scimConnectionBinding: {
 				fields: {
 					connectionId: {

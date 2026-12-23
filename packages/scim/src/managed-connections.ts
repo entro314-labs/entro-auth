@@ -1,4 +1,5 @@
 import { getCurrentAdapter } from "@entro-auth/core/context";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type { DBAdapter, DBTransactionAdapter } from "entro-auth";
@@ -1297,4 +1298,4 @@ export const managedSCIMSchema = {
 			createdAt: { type: "date", required: true },
 		},
 	},
-} as const;
+} satisfies EntroAuthPluginDBSchema;
