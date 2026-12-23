@@ -2190,6 +2190,47 @@ export const getNormalTestSuiteTests = (
 					updatedAt: result!.updatedAt,
 				});
 			},
+		// A nullable counter that was never written is NULL. Incrementing it
+		// starts from 0, while a guard on the counter still does not match the
+		// NULL, even one that 0 would match.
+		"incrementOne - starts a NULL counter from 0": async () => {
+			await modifyEntroAuthOptions(
+				{
+					user: {
+						additionalFields: {
+							nullableCounter: { type: "number", required: false },
+						},
+					},
+				},
+				true,
+			);
+			type CounterUser = User & { nullableCounter?: number | null };
+			const [user] = await insertRandom("user");
+
+			const guarded = await adapter.incrementOne<CounterUser>({
+				model: "user",
+				where: [
+					{ field: "id", value: user.id },
+					{ field: "nullableCounter", value: 0, operator: "eq" },
+				],
+				increment: { nullableCounter: -1 },
+			});
+			expect(guarded).toBeNull();
+
+			const first = await adapter.incrementOne<CounterUser>({
+				model: "user",
+				where: [{ field: "id", value: user.id }],
+				increment: { nullableCounter: 2 },
+			});
+			expect(first?.nullableCounter).toBe(2);
+
+			const second = await adapter.incrementOne<CounterUser>({
+				model: "user",
+				where: [{ field: "id", value: user.id }],
+				increment: { nullableCounter: 1 },
+			});
+			expect(second?.nullableCounter).toBe(3);
+		},
 		// A guarded single-row transition: set a field only while a non-unique
 		// guard field still holds. This is the portable, race-safe replacement
 		// for a multi-clause `update` whose return was read as a winner/loser

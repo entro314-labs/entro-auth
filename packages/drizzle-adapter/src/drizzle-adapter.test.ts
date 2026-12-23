@@ -615,7 +615,7 @@ describe("drizzle-adapter", () => {
 			});
 		}
 
-		it("compiles each increment to a `column + delta` expression", async () => {
+		it("compiles each increment to a `COALESCE(column, 0) + delta` expression", async () => {
 			const { db, calls } = createIncrementDb([{ id: "user-1", attempts: 4 }]);
 			const adapter = createAdapter(db);
 
@@ -632,11 +632,12 @@ describe("drizzle-adapter", () => {
 			const expr = calls.set?.attempts;
 			expect(is(expr, SQL)).toBe(true);
 			const chunks = (expr as SQL).queryChunks;
-			// The compiled expression embeds the target column, a " + " separator,
-			// and a parameterized delta operand, proving the update is
-			// `attempts + 3` without relying on raw primitive SQL chunks.
+			// The compiled expression embeds the target column inside COALESCE,
+			// so a counter that is NULL counts from 0, and a parameterized delta
+			// operand: `COALESCE(attempts, 0) + 3`, without raw primitive chunks.
 			expect(chunks).toContainEqual(userTable.attempts);
-			expect(chunks).toContainEqual({ value: " + " });
+			expect(chunks).toContainEqual({ value: "COALESCE(" });
+			expect(chunks).toContainEqual({ value: ", 0) + " });
 			expect(
 				chunks.some((chunk) => is(chunk, Param) && chunk.value === 3),
 			).toBe(true);

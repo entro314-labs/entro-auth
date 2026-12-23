@@ -1116,14 +1116,16 @@ export const kyselyAdapter = (
 						return query;
 					};
 					// Each increment field becomes a self-referential assignment
-					// (`field = field + delta`) so the database, not the
-					// application, performs the arithmetic atomically. Absolute
-					// `set` assignments are applied in the same statement.
+					// (`field = COALESCE(field, 0) + delta`) so the database, not
+					// the application, performs the arithmetic atomically. A
+					// counter that was never written is NULL, and `NULL + delta`
+					// stays NULL, so it counts from 0. Absolute `set` assignments
+					// are applied in the same statement.
 					const assignments: Record<string, any> = {
 						...encodeJSONArrays(modelKey, set ?? {}),
 					};
 					for (const [field, delta] of Object.entries(increment)) {
-						assignments[field] = sql`${sql.ref(field)} + ${delta}`;
+						assignments[field] = sql`COALESCE(${sql.ref(field)}, 0) + ${delta}`;
 					}
 					const idField = getFieldName({ model: modelKey, field: "id" });
 

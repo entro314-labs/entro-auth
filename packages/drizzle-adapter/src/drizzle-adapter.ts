@@ -1147,7 +1147,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 								`The field "${field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 							);
 						}
-						assignments[columnName] = sql`${column} + ${sql.param(delta)}`;
+						// A counter that was never written is NULL, and `NULL + delta`
+						// stays NULL, so it counts from 0.
+						assignments[columnName] =
+							sql`COALESCE(${column}, 0) + ${sql.param(delta)}`;
 					}
 					if (set) {
 						for (const [field, value] of Object.entries(set)) {
