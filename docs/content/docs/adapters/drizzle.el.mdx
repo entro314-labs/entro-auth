@@ -159,6 +159,29 @@ adapter κάνει joins με τη δική του καταχώριση για �
 Μια προεπιλογή που δίνεται ως συνάρτηση είναι υποχρεωτική στην εισαγωγή σύμφωνα με τους
 τύπους, ακόμη κι όταν είναι `() => new Date()`.
 
+### Χωρίς δική σας βάση Drizzle \[#without-your-own-drizzle-database]
+
+Αν το Drizzle το χρησιμοποιεί μόνο η σύνδεση χρηστών, αφήστε τον adapter να δημιουργήσει
+τη βάση Drizzle. Χτίζει το σχήμα και σας δίνει τα relations, κι εσείς καλείτε με αυτά τον
+driver σας, στον δικό σας client:
+
+```ts title="auth.ts"
+import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+
+const sql = postgres(process.env.DATABASE_URL!);
+
+export const auth = entroAuth({
+  database: buildDrizzleAdapter( // [!code highlight]
+    (relations) => drizzle({ client: sql, relations }), // [!code highlight]
+    { provider: "pg", schemaName: "auth" }, // [!code highlight]
+  ), // [!code highlight]
+});
+```
+
+Δέχεται τις επιλογές του adapter, εκτός από το `schema`.
+
 ## Joins \[#joins]
 
 Τα joins της βάσης δεδομένων είναι χρήσιμα όταν το Entro Auth χρειάζεται να φέρει σχετικά δεδομένα από πολλούς πίνακες σε ένα μόνο ερώτημα (query).

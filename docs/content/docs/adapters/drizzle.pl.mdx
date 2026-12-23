@@ -159,6 +159,29 @@ nazwy ich tabel lub kolumn, typy nadal pokazują nazwy domyślne.
 Wartość domyślna podana jako funkcja jest w typach wymagana przy wstawianiu, nawet gdy jest
 to `() => new Date()`.
 
+### Bez własnej bazy Drizzle \[#without-your-own-drizzle-database]
+
+Jeśli z Drizzle korzysta tylko logowanie, pozwól adapterowi utworzyć bazę Drizzle. Buduje
+on schemat i przekazuje ci relacje, a ty wywołujesz z nimi swój sterownik, na własnym
+kliencie:
+
+```ts title="auth.ts"
+import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+
+const sql = postgres(process.env.DATABASE_URL!);
+
+export const auth = entroAuth({
+  database: buildDrizzleAdapter( // [!code highlight]
+    (relations) => drizzle({ client: sql, relations }), // [!code highlight]
+    { provider: "pg", schemaName: "auth" }, // [!code highlight]
+  ), // [!code highlight]
+});
+```
+
+Przyjmuje opcje adaptera, poza `schema`.
+
 ## Złączenia (joins) \[#joins]
 
 Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
