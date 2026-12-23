@@ -2,17 +2,44 @@ import { sql } from "kysely";
 import type { KyselyDatabaseType } from "./types";
 
 /**
- * Case-insensitive ILIKE/LIKE for pattern matching.
- * Uses ILIKE on PostgreSQL, LOWER()+LIKE on MySQL/SQLite/MSSQL.
+ * LIKE with a backslash ESCAPE clause, so a pattern built with
+ * {@link escapeLikePattern} finds `%` and `_` as characters. Without regard to
+ * case it uses ILIKE on PostgreSQL and LOWER()+LIKE on MySQL, SQLite and MSSQL.
+ *
+ * SQLite has no default escape character, so the clause is always there. MySQL
+ * under the `NO_BACKSLASH_ESCAPES` mode is not supported: it reads the bound
+ * backslash as two characters.
+ *
+ * @see https://www.sqlite.org/lang_expr.html
  */
-export function insensitiveIlike(
+export function escapedLike(
 	columnRef: string,
 	pattern: string,
-	dbType?: KyselyDatabaseType,
+	dbType: KyselyDatabaseType | undefined,
+	mode: "sensitive" | "insensitive",
 ) {
+	const column = sql.ref(columnRef);
+	const escape = "\\";
+	if (mode === "sensitive") {
+		return sql<boolean>`${column} LIKE ${pattern} ESCAPE ${escape}`;
+	}
 	return dbType === "postgres"
-		? sql`${sql.ref(columnRef)} ILIKE ${pattern}`
-		: sql`LOWER(${sql.ref(columnRef)}) LIKE LOWER(${pattern})`;
+		? sql<boolean>`${column} ILIKE ${pattern} ESCAPE ${escape}`
+		: sql<boolean>`LOWER(${column}) LIKE LOWER(${pattern}) ESCAPE ${escape}`;
+}
+
+/**
+ * Escapes the LIKE wildcards in `value`, so that under {@link escapedLike} it
+ * stands for its own characters. MSSQL also reads `[` as the start of a
+ * character class.
+ */
+export function escapeLikePattern(value: unknown, dbType?: KyselyDatabaseType) {
+	// The backslash first, so the escapes added after it are not escaped again.
+	const escaped = String(value)
+		.replace(/\\/g, "\\\\")
+		.replace(/%/g, "\\%")
+		.replace(/_/g, "\\_");
+	return dbType === "mssql" ? escaped.replace(/\[/g, "\\[") : escaped;
 }
 
 /**
