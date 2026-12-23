@@ -151,6 +151,8 @@ const replayStore = createDpopReplayStore(await auth.$context);
 // verifyAccessTokenRequest(input, { jwksUrl, verifyOptions, dpop: { replayStore } })
 ```
 
+To accept only DPoP-bound access tokens, set `dpop.required: true`: an unbound bearer token is then refused. A token the signature check found bound stays bound when the introspection answer leaves `cnf` out, and is refused when that answer names another key.
+
 ## Require DPoP nonces
 
 Your API can require a server-provided nonce in each DPoP proof, as the provider's endpoints can with [`dpop.nonce`](/docs/plugins/oauth-provider/tokens#server-provided-nonces). The nonce stops a client from using proofs it signed ahead of time ([RFC 9449 §9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).

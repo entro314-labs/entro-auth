@@ -67,6 +67,15 @@ export interface RequireMcpAuthOptions {
 		signingAlgorithms?: readonly string[];
 		replayStore?: DpopReplayStore;
 		/**
+		 * Require DPoP-bound access tokens and reject unbound bearer tokens.
+		 * Defaults to `true` when the matching entry in static
+		 * `oauthProvider({ resources })` or `mcp({ resources })` config sets
+		 * `dpopBoundAccessTokensRequired: true` (matching RFC 9728 metadata), and
+		 * `false` otherwise. Pass `required: true` explicitly if the flag is
+		 * enabled only on the persisted `oauthResource` database row.
+		 */
+		required?: boolean | undefined;
+		/**
 		 * Require server-provided nonces in DPoP proofs (RFC 9449 §9). A proof
 		 * without a current nonce gets a `401` `use_dpop_nonce` challenge with a
 		 * fresh `DPoP-Nonce`, and successful DPoP responses carry the next one.
@@ -97,6 +106,35 @@ function getProviderNonceExpiresIn(
 		(plugin) => plugin.id === "oauth-provider",
 	) as { options?: { dpop?: { nonce?: { expiresIn?: number } } } } | undefined;
 	return provider?.options?.dpop?.nonce?.expiresIn;
+}
+
+function isConfiguredResourceDpopRequired(
+	plugin: unknown,
+	resource: string,
+): boolean {
+	const provider = plugin as
+		| {
+				options?: {
+					resources?: Array<
+						| string
+						| {
+								identifier: string;
+								dpopBoundAccessTokensRequired?: boolean;
+						  }
+					>;
+				};
+		  }
+		| null
+		| undefined;
+	const configuredResource = provider?.options?.resources?.find((entry) =>
+		typeof entry === "string"
+			? entry === resource
+			: entry.identifier === resource,
+	);
+	return (
+		typeof configuredResource === "object" &&
+		configuredResource.dpopBoundAccessTokensRequired === true
+	);
 }
 
 /**
@@ -199,6 +237,12 @@ export const requireMcpAuth = <
 		// `jwks.remoteUrl`.
 		const jwksUrl =
 			opts?.jwksUrl ?? jwtPlugin?.options?.jwks?.remoteUrl ?? `${baseURL}/jwks`;
+		const oauthProviderPlugin =
+			authContext.getPlugin("oauth-provider") ??
+			auth.options.plugins?.find((plugin) => plugin.id === "oauth-provider");
+		const dpopRequired =
+			opts?.dpop?.required ??
+			isConfiguredResourceDpopRequired(oauthProviderPlugin, resource);
 		return createProtectedRequestHandler(
 			{
 				...localJwks,
@@ -220,6 +264,7 @@ export const requireMcpAuth = <
 					// rejected across instances, not just within one process.
 					replayStore:
 						opts?.dpop?.replayStore ?? createDpopReplayStore(authContext),
+					required: dpopRequired,
 					nonce:
 						nonce && nonceSecret
 							? {

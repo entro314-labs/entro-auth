@@ -151,6 +151,8 @@ const replayStore = createDpopReplayStore(await auth.$context);
 // verifyAccessTokenRequest(input, { jwksUrl, verifyOptions, dpop: { replayStore } })
 ```
 
+Για να γίνονται δεκτά μόνο access tokens δεσμευμένα με DPoP, ορίστε `dpop.required: true`: ένα μη δεσμευμένο bearer token απορρίπτεται. Ένα token που ο έλεγχος υπογραφής βρήκε δεσμευμένο παραμένει δεσμευμένο όταν η απάντηση του introspection παραλείπει το `cnf`, και απορρίπτεται όταν αυτή η απάντηση ονομάζει άλλο κλειδί.
+
 ## Απαίτηση DPoP nonces \[#require-dpop-nonces]
 
 Το API σας μπορεί να απαιτεί ένα nonce από τον διακομιστή σε κάθε DPoP proof, όπως μπορούν τα endpoints του παρόχου με το [`dpop.nonce`](/docs/plugins/oauth-provider/tokens#server-provided-nonces). Το nonce εμποδίζει έναν client να χρησιμοποιεί proofs που υπέγραψε εκ των προτέρων ([RFC 9449 §9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).

@@ -151,6 +151,8 @@ const replayStore = createDpopReplayStore(await auth.$context);
 // verifyAccessTokenRequest(input, { jwksUrl, verifyOptions, dpop: { replayStore } })
 ```
 
+Aby akceptować wyłącznie tokeny dostępu powiązane przez DPoP, ustaw `dpop.required: true`: niepowiązany token bearer zostaje wtedy odrzucony. Token, który weryfikacja podpisu uznała za powiązany, pozostaje powiązany, gdy odpowiedź introspekcji pomija `cnf`, i zostaje odrzucony, gdy ta odpowiedź wskazuje inny klucz.
+
 ## Wymaganie nonce DPoP \[#require-dpop-nonces]
 
 Twoje API może wymagać nonce dostarczonego przez serwer w każdym dowodzie DPoP, tak jak endpointy dostawcy z [`dpop.nonce`](/docs/plugins/oauth-provider/tokens#server-provided-nonces). Nonce nie pozwala klientowi używać dowodów podpisanych z wyprzedzeniem ([RFC 9449 §9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).

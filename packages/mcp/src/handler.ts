@@ -64,6 +64,12 @@ export interface McpProtectedRequestHandlerOptions {
 		 */
 		replayStore?: DpopReplayStore;
 		/**
+		 * Require DPoP-bound access tokens and reject unbound bearer tokens.
+		 *
+		 * @default false
+		 */
+		required?: boolean | undefined;
+		/**
 		 * Require server-provided nonces in DPoP proofs (RFC 9449 §9). A proof
 		 * without a current nonce gets a `401` `use_dpop_nonce` challenge with a
 		 * fresh `DPoP-Nonce`, and successful DPoP responses carry the next one.

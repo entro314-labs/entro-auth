@@ -441,6 +441,12 @@ export interface VerifyAccessTokenRequestOptions extends VerifyAccessTokenOption
 		replayStore?: DpopReplayStore;
 		signingAlgorithms?: readonly string[];
 		/**
+		 * Require DPoP-bound access tokens: an unbound bearer token is refused.
+		 *
+		 * @default false
+		 */
+		required?: boolean | undefined;
+		/**
 		 * Require server-provided nonces in DPoP proofs (RFC 9449 §9).
 		 *
 		 * A DPoP request whose proof has no nonce, or an expired one, or one
@@ -718,10 +724,53 @@ function verifyIntrospectionResponse(
 	}
 }
 
+/**
+ * Joins a remote introspection answer with the payload the signature check
+ * already accepted, keeping the token's sender constraint (`cnf.jkt`).
+ *
+ * An introspection endpoint may leave `cnf` out. Taking its answer as it is
+ * would turn a DPoP-bound token into a bearer token: whoever holds it could
+ * use it without the key. The locally verified thumbprint therefore stays,
+ * and an answer that names another one is refused.
+ */
+function mergeIntrospectionPayload(
+	localPayload: JWTPayload | undefined,
+	remotePayload: JWTPayload,
+): JWTPayload {
+	if (!localPayload) return remotePayload;
+	const localJkt = getDpopJktFromPayload(localPayload);
+	if (localJkt === undefined) return remotePayload;
+
+	const remoteCnf: unknown = remotePayload.cnf;
+	if (remoteCnf === undefined) {
+		return { ...remotePayload, cnf: localPayload.cnf };
+	}
+	if (
+		remoteCnf === null ||
+		typeof remoteCnf !== "object" ||
+		Array.isArray(remoteCnf) ||
+		("jkt" in remoteCnf && getDpopJktFromPayload(remotePayload) !== localJkt)
+	) {
+		throw invalidTokenError(
+			"conflicting DPoP confirmation in introspection response",
+		);
+	}
+	const localCnf: unknown = localPayload.cnf;
+	return {
+		...remotePayload,
+		cnf: {
+			...(typeof localCnf === "object" ? localCnf : undefined),
+			...remoteCnf,
+			jkt: localJkt,
+		},
+	};
+}
+
 async function verifyAccessTokenPayload(
 	token: string,
 	opts: VerifyAccessTokenOptions,
 ) {
+	let localPayload: JWTPayload | undefined;
 	let payload: JWTPayload | undefined;
 	// Locally verify
 	const jwksFetch = opts.jwksFetch ?? opts.jwksUrl;
@@ -733,11 +782,12 @@ async function verifyAccessTokenPayload(
 		);
 	} else if (jwksFetch && !opts?.remoteVerify?.force) {
 		try {
-			payload = await verifyJwsAccessToken(token, {
+			localPayload = await verifyJwsAccessToken(token, {
 				jwksFetch,
 				jwksCacheKey: opts.jwksCacheKey,
 				verifyOptions: opts.verifyOptions,
 			});
+			payload = localPayload;
 		} catch (error) {
 			if (error instanceof Error) {
 				if (error.name === "TypeError" || error.name === "JWSInvalid") {
@@ -786,10 +836,13 @@ async function verifyAccessTokenPayload(
 			throw new APIError("INTERNAL_SERVER_ERROR", {
 				message: "introspection failed",
 			});
-		payload = verifyIntrospectionResponse(
-			introspect,
-			opts.verifyOptions,
-			opts.remoteVerify.allowMissingAudience === true,
+		payload = mergeIntrospectionPayload(
+			localPayload,
+			verifyIntrospectionResponse(
+				introspect,
+				opts.verifyOptions,
+				opts.remoteVerify.allowMissingAudience === true,
+			),
 		);
 	}
 
@@ -991,6 +1044,7 @@ export async function verifyAccessTokenRequest(
 			replayStore: opts.dpop?.replayStore ?? defaultDpopReplayStore,
 			proofMaxAgeSeconds: opts.dpop?.proofMaxAgeSeconds,
 			signingAlgorithms: opts.dpop?.signingAlgorithms,
+			required: opts.dpop?.required,
 			nonce,
 		});
 	} catch (error) {

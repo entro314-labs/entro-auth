@@ -733,6 +733,13 @@ export interface EnforceDpopBindingParams {
 	replayStore?: DpopReplayStore;
 	proofMaxAgeSeconds?: number;
 	signingAlgorithms?: readonly string[];
+	/**
+	 * When `true`, refuse an access token that is not DPoP-bound: only a bound
+	 * token with a valid proof passes.
+	 *
+	 * @default false
+	 */
+	required?: boolean | undefined;
 	/** Require a server-provided nonce on the proof (RFC 9449 §9). */
 	nonce?: DpopNonceOptions;
 }
@@ -758,6 +765,7 @@ export async function enforceDpopBinding({
 	replayStore,
 	proofMaxAgeSeconds,
 	signingAlgorithms,
+	required = false,
 	nonce,
 }: EnforceDpopBindingParams): Promise<void> {
 	const dpopJkt = getDpopJktFromPayload(payload);
@@ -767,6 +775,12 @@ export async function enforceDpopBinding({
 			throw createDpopBindingError(
 				"invalid_token",
 				"DPoP authorization requires a DPoP-bound access token",
+			);
+		}
+		if (required) {
+			throw createDpopBindingError(
+				"invalid_token",
+				"DPoP-bound access token is required",
 			);
 		}
 		return;
