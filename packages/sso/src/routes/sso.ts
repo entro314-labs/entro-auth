@@ -1064,6 +1064,10 @@ export const signInSSO = (options?: SSOOptions) => {
 						return res.id;
 					});
 			}
+			/** Whether sign-in may go through this provider: with domain verification on, only a verified one. */
+			const isUsable = (candidate: SSOProvider<SSOOptions>) =>
+				!options?.domainVerification?.enabled ||
+				Boolean("domainVerified" in candidate && candidate.domainVerified);
 			let provider: SSOProvider<SSOOptions> | null = null;
 			if (options?.defaultSSO?.length) {
 				// Find matching default SSO provider by providerId
@@ -1134,23 +1138,29 @@ export const signInSSO = (options?: SSOOptions) => {
 				} else if (domain) {
 					// For domain lookup, support comma-separated domains
 					// First try exact match (fast path)
-					provider = parseProvider(
-						await ctx.context.adapter.findOne<SSOProvider<SSOOptions>>({
-							model: "ssoProvider",
-							where: [{ field: "domain", value: domain }],
-						}),
-					);
-					// If not found, search all providers for comma-separated domain match
-					if (!provider) {
+					const exactMatch = await ctx.context.adapter.findOne<
+						SSOProvider<SSOOptions>
+					>({
+						model: "ssoProvider",
+						where: [{ field: "domain", value: domain }],
+					});
+					if (exactMatch && isUsable(exactMatch)) {
+						provider = parseProvider(exactMatch);
+					} else {
+						// Search all providers for a comma-separated domain match. An
+						// unverified provider only says why sign-in is refused, so it
+						// must not stand in front of a verified one.
 						const allProviders = await ctx.context.adapter.findMany<
 							SSOProvider<SSOOptions>
 						>({
 							model: "ssoProvider",
 						});
-						const matchingProvider = allProviders.find((p) =>
+						const matches = allProviders.filter((p) =>
 							domainMatches(domain, p.domain),
 						);
-						provider = parseProvider(matchingProvider ?? null);
+						provider = parseProvider(
+							matches.find(isUsable) ?? exactMatch ?? matches[0] ?? null,
+						);
 					}
 				}
 			}
@@ -1177,10 +1187,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				}
 			}
 
-			if (
-				options?.domainVerification?.enabled &&
-				!("domainVerified" in provider && provider.domainVerified)
-			) {
+			if (!isUsable(provider)) {
 				throw new APIError("UNAUTHORIZED", {
 					code: "SSO_DOMAIN_NOT_VERIFIED",
 					message: "Provider domain has not been verified",

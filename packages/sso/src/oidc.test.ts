@@ -3196,3 +3196,103 @@ describe("SSO OIDC: a first sign-in to an account with two-factor on", async () 
 		]);
 	});
 });
+
+/**
+ * With domain verification on, anyone allowed to register a provider can
+ * register one for a domain they do not own. It stays unverified, and it must
+ * not stand in the way of the provider whose owner proved the domain.
+ *
+ * @see https://cwe.mitre.org/data/definitions/696.html
+ */
+describe("SSO domain lookup with domain verification", () => {
+	const oidcConfig = (id: string) =>
+		JSON.stringify({
+			clientId: `client-${id}`,
+			clientSecret: `secret-${id}`,
+			authorizationEndpoint: `https://idp.example.com/${id}/authorize`,
+			tokenEndpoint: `https://idp.example.com/${id}/token`,
+			jwksEndpoint: `https://idp.example.com/${id}/jwks`,
+			discoveryEndpoint: `https://idp.example.com/${id}/.well-known/openid-configuration`,
+			skipDiscovery: true,
+		});
+
+	async function withProviders(
+		providers: { id: string; domain: string; verified: boolean }[],
+	) {
+		const { auth, client, signInWithTestUser } = await getTestInstance(
+			{
+				trustedOrigins: ["https://idp.example.com"],
+				plugins: [sso({ domainVerification: { enabled: true } })],
+			},
+			{ clientOptions: { plugins: [ssoClient()] } },
+		);
+		const { user } = await signInWithTestUser();
+		const context = await auth.$context;
+		for (const provider of providers) {
+			await context.adapter.create({
+				model: "ssoProvider",
+				data: {
+					providerId: provider.id,
+					issuer: `https://idp.example.com/${provider.id}`,
+					domain: provider.domain,
+					domainVerified: provider.verified,
+					userId: user.id,
+					oidcConfig: oidcConfig(provider.id),
+				},
+			});
+		}
+		return client;
+	}
+
+	it("uses the verified provider when an unverified one has the same domain", async () => {
+		const client = await withProviders([
+			{ id: "unverified-exact", domain: "acme.example.com", verified: false },
+			{ id: "verified-exact", domain: "acme.example.com", verified: true },
+		]);
+
+		const res = await client.signIn.sso({
+			email: "alice@acme.example.com",
+			callbackURL: "/dashboard",
+			fetchOptions: { throw: true },
+		});
+
+		expect(res.url).toContain(
+			"https://idp.example.com/verified-exact/authorize",
+		);
+	});
+
+	it("uses a verified provider listing the domain among several when an unverified one has it alone", async () => {
+		const client = await withProviders([
+			{ id: "unverified-single", domain: "acme.example.com", verified: false },
+			{
+				id: "verified-list",
+				domain: "acme.example.com,acme.example.org",
+				verified: true,
+			},
+		]);
+
+		const res = await client.signIn.sso({
+			email: "alice@acme.example.com",
+			callbackURL: "/dashboard",
+			fetchOptions: { throw: true },
+		});
+
+		expect(res.url).toContain(
+			"https://idp.example.com/verified-list/authorize",
+		);
+	});
+
+	it("still says the domain is not verified when no provider for it is", async () => {
+		const client = await withProviders([
+			{ id: "unverified-only", domain: "acme.example.com", verified: false },
+		]);
+
+		const res = await client.signIn.sso({
+			email: "alice@acme.example.com",
+			callbackURL: "/dashboard",
+		});
+
+		expect(res.error?.status).toBe(401);
+		expect(res.error?.code).toBe("SSO_DOMAIN_NOT_VERIFIED");
+	});
+});
