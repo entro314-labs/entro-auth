@@ -5,6 +5,7 @@ import {
 	getCurrentAdapter,
 	hasRequestState,
 } from "@entro-auth/core/context";
+import { chunkArray, findAllPages } from "@entro-auth/core/db/internal";
 import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
@@ -170,15 +171,23 @@ async function prepareSessionLogoutPlan(
 			{ field: "revoked", value: null },
 		];
 
+		// Every token of the session, a page at a time: `findMany` alone stops
+		// at its limit, and the tokens after it would outlive the session.
+		const pageSize = {
+			defaultPageSize:
+				ctx.context.options.advanced?.database?.defaultFindManyLimit,
+		};
 		const [accessTokens, refreshTokens] = await Promise.all([
-			adapter.findMany<TokenRow>({
-				model: "oauthAccessToken",
-				where,
-			}),
-			adapter.findMany<TokenRow>({
-				model: "oauthRefreshToken",
-				where,
-			}),
+			findAllPages<TokenRow>(
+				adapter,
+				{ model: "oauthAccessToken", where },
+				pageSize,
+			),
+			findAllPages<TokenRow>(
+				adapter,
+				{ model: "oauthRefreshToken", where },
+				pageSize,
+			),
 		]);
 
 		const affectedClientIds = new Set<string>();
@@ -186,16 +195,18 @@ async function prepareSessionLogoutPlan(
 		for (const t of refreshTokens) affectedClientIds.add(t.clientId);
 		if (affectedClientIds.size === 0) return null;
 
-		const clients = await adapter.findMany<SchemaClient<Scope[]>>({
-			model: "oauthClient",
-			where: [
-				{
-					field: "clientId",
-					operator: "in",
-					value: Array.from(affectedClientIds),
-				},
-			],
-		});
+		// In chunks: a database takes only so many values in one `in` list.
+		const clients = (
+			await Promise.all(
+				chunkArray(Array.from(affectedClientIds)).map((clientIds) =>
+					adapter.findMany<SchemaClient<Scope[]>>({
+						model: "oauthClient",
+						where: [{ field: "clientId", operator: "in", value: clientIds }],
+						limit: clientIds.length,
+					}),
+				),
+			)
+		).flat();
 
 		// Access tokens are always revoked (OP hardening). Refresh tokens follow
 		// §2.7: revoke unless `offline_access` was granted. The non-offline_access
@@ -287,21 +298,18 @@ async function applySessionLogoutPlan(
 ): Promise<void> {
 	const revokedAt = new Date();
 	const adapter = await getCurrentAdapter(ctx.context.adapter);
+	// In chunks: a database takes only so many values in one `in` list.
+	const revoke = (model: string, ids: string[]) =>
+		chunkArray(ids).map((chunk) =>
+			adapter.updateMany({
+				model,
+				where: [{ field: "id", operator: "in", value: chunk }],
+				update: { revoked: revokedAt },
+			}),
+		);
 	const revocations = await Promise.allSettled([
-		plan.accessTokenIds.length > 0
-			? adapter.updateMany({
-					model: "oauthAccessToken",
-					where: [{ field: "id", operator: "in", value: plan.accessTokenIds }],
-					update: { revoked: revokedAt },
-				})
-			: Promise.resolve(),
-		plan.refreshTokenIds.length > 0
-			? adapter.updateMany({
-					model: "oauthRefreshToken",
-					where: [{ field: "id", operator: "in", value: plan.refreshTokenIds }],
-					update: { revoked: revokedAt },
-				})
-			: Promise.resolve(),
+		...revoke("oauthAccessToken", plan.accessTokenIds),
+		...revoke("oauthRefreshToken", plan.refreshTokenIds),
 	]);
 	// The refresh grant and introspection check the session at use, but
 	// operators still need a signal when this revocation fails.

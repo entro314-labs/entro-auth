@@ -716,6 +716,58 @@ describe("oauth back-channel logout", async () => {
 		for (const t of accessAfter) expect(t.revoked).toBeInstanceOf(Date);
 	});
 
+	it("revokes every token of the session when it holds more than a query returns by default", async () => {
+		const oauthClient = await registerClient();
+		const ctx = await auth.$context;
+		const session = await auth.api.getSession({ headers });
+		expect(session).not.toBeNull();
+		// More rows than `findMany` returns without a limit (100).
+		const tokens = 130;
+		for (let i = 0; i < tokens; i++) {
+			await ctx.adapter.create({
+				model: "oauthAccessToken",
+				data: {
+					token: `many-access-${i}`,
+					clientId: oauthClient.client_id,
+					sessionId: session!.session.id,
+					userId: session!.user.id,
+					scopes: ["openid"],
+					expiresAt: new Date(Date.now() + 60_000),
+					createdAt: new Date(),
+					revoked: null,
+				},
+			});
+			await ctx.adapter.create({
+				model: "oauthRefreshToken",
+				data: {
+					token: `many-refresh-${i}`,
+					clientId: oauthClient.client_id,
+					sessionId: session!.session.id,
+					userId: session!.user.id,
+					scopes: ["openid"],
+					expiresAt: new Date(Date.now() + 60_000),
+					createdAt: new Date(),
+					revoked: null,
+				},
+			});
+		}
+
+		await client.signOut({ fetchOptions: { headers } });
+		await waitForDispatches();
+
+		for (const model of ["oauthAccessToken", "oauthRefreshToken"]) {
+			const live = await ctx.adapter.findMany<{ id: string }>({
+				model,
+				where: [
+					{ field: "sessionId", value: session!.session.id },
+					{ field: "revoked", value: null },
+				],
+				limit: 500,
+			});
+			expect(live, model).toHaveLength(0);
+		}
+	});
+
 	it("excludes already-revoked tokens from the session-end revocation set", async () => {
 		const oauthClient = await registerClient();
 		await issueTokens({
