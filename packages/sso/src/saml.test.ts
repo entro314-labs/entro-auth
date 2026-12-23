@@ -890,7 +890,7 @@ describe("SAML SSO with defaultSSO array", async () => {
 });
 
 /**
- * @see https://github.com/entro-auth/entro-auth/issues/13154
+ * @see https://github.com/better-auth/better-auth/issues/13154
  */
 describe("SAML AuthnRequest options", async () => {
 	const data = {

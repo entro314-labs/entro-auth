@@ -3166,7 +3166,7 @@ describe("get-session cache headers", async () => {
 });
 
 /**
- * @see https://github.com/entro-auth/entro-auth/issues/10405
+ * @see https://github.com/better-auth/better-auth/issues/10405
  */
 describe("absolute session lifetime", () => {
 	const startedAt = new Date("2026-01-01T00:00:00Z").getTime();

@@ -51,7 +51,7 @@ async function idp(saml: Record<string, unknown> = {}) {
 }
 
 describe("interop: @entro-auth/sso as the SP", () => {
-	it("a user signs in to a Entro Auth SP through our IdP", async () => {
+	it("a user signs in to an Entro Auth SP through our IdP", async () => {
 		const { auth: idpAuth, metadata } = await idp();
 
 		const spAuth = entroAuth({

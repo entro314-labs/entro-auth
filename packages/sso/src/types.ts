@@ -537,7 +537,7 @@ export interface SSOOptions {
 		| ((input: SSOProfileMappingInput) => Awaitable<SSOMappedUser>)
 		| undefined;
 	/**
-	 * Resolve a verified provider identity to a Entro Auth user.
+	 * Resolve a verified provider identity to an Entro Auth user.
 	 *
 	 * For OIDC, `accountKey` is derived from the validated ID Token. For SAML,
 	 * it contains the verified IdP entity ID and signed NameID. Profile fields,

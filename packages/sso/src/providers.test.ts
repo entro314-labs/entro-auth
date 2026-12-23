@@ -786,7 +786,7 @@ describe("SSO provider read endpoints", () => {
 		});
 
 		/**
-		 * @see https://github.com/entro-auth/entro-auth/issues/12167
+		 * @see https://github.com/better-auth/better-auth/issues/12167
 		 */
 		it("lists the caller's providers after 100 providers of other users", async () => {
 			const {
@@ -822,7 +822,7 @@ describe("SSO provider read endpoints", () => {
 		});
 
 		/**
-		 * @see https://github.com/entro-auth/entro-auth/issues/12167
+		 * @see https://github.com/better-auth/better-auth/issues/12167
 		 */
 		it("lists every accessible provider when each read passes 100 rows", async () => {
 			const { auth, data, getAuthHeaders, createOrganization } =

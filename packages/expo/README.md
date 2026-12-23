@@ -39,7 +39,7 @@ bun add expo-secure-store
 
 ### Configure the Entro Auth Backend
 
-Ensure you have a Entro Auth backend set up.
+Ensure you have an Entro Auth backend set up.
 You can follow the main [Installation Guide][].
 
 Then, add the Expo plugin to your Entro Auth server configuration (e.g., in

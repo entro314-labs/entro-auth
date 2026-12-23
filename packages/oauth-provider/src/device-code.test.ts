@@ -1199,7 +1199,7 @@ describe("oauth-provider device-code grant", async () => {
 		expect(res.data?.scope).toBe("openid profile email");
 
 		// A resource was requested, so the access token is a signed JWT bound to it
-		// (RFC 9068): a real OAuth token, not a Entro Auth session token.
+		// (RFC 9068): a real OAuth token, not an Entro Auth session token.
 		const accessToken = decodeJwt(res.data!.access_token as string);
 		expect(accessToken.sub).toBe(user.id);
 		expect(accessToken.client_id).toBe(clientId);

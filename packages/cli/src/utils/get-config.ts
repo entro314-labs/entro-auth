@@ -513,7 +513,7 @@ export async function getAuth(input: ConfigInput) {
 	const auth = await getLoadedConfig(input);
 	if (!auth) return null;
 	if (!auth.$context) {
-		throw new Error("The auth config must export a Entro Auth instance.");
+		throw new Error("The auth config must export an Entro Auth instance.");
 	}
 	return { options: auth.options, $context: auth.$context };
 }

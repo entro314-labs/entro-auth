@@ -138,7 +138,7 @@ async function signInThroughProvider(
 }
 
 /**
- * @see https://github.com/entro-auth/entro-auth/issues/4291
+ * @see https://github.com/better-auth/better-auth/issues/4291
  */
 describe("storeClientSecret", () => {
 	it("stores an encrypted secret and sends the original one to the token endpoint", async () => {
@@ -180,7 +180,7 @@ describe("storeClientSecret", () => {
 		const db = createDatabase();
 		const plain = await createInstance(db, {});
 		const { headers } = await plain.signInWithTestUser();
-		// A plaintext secret that looks like a Entro Auth ciphertext is still plaintext.
+		// A plaintext secret that looks like an Entro Auth ciphertext is still plaintext.
 		const legacySecret = "$ba$1$legacy-plaintext-secret";
 		await plain.auth.api.registerSSOProvider({
 			body: {

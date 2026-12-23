@@ -4207,7 +4207,7 @@ describe("provider getAccountFields", async () => {
 });
 
 /**
- * @see https://github.com/entro-auth/entro-auth/issues/11561
+ * @see https://github.com/better-auth/better-auth/issues/11561
  */
 describe("concurrent provider token refresh", async () => {
 	const authOptions = {
@@ -4243,14 +4243,22 @@ describe("concurrent provider token refresh", async () => {
 
 	async function setup(
 		subject: string,
-		overrides: { database?: DatabaseSync; storeAccountCookie?: boolean } = {},
+		overrides: {
+			database?: DatabaseSync;
+			storeAccountCookie?: boolean;
+			/** Tokens are encrypted at rest by default; most tests here read them. */
+			encryptOAuthTokens?: boolean;
+		} = {},
 	) {
-		const { storeAccountCookie = false, ...databaseOverride } = overrides;
+		const {
+			storeAccountCookie = false,
+			encryptOAuthTokens = false,
+			...databaseOverride
+		} = overrides;
 		const { auth, client, cookieSetter } = await getTestInstance({
 			...authOptions,
 			...databaseOverride,
-			// Stored in plain text, so the tests can read the stored tokens.
-			account: { storeAccountCookie, encryptOAuthTokens: false },
+			account: { storeAccountCookie, encryptOAuthTokens },
 		});
 		const idToken = await signGoogleIdToken(subject);
 		let liveRefreshToken = "refresh-0";
@@ -4340,6 +4348,32 @@ describe("concurrent provider token refresh", async () => {
 		results.map((result) =>
 			result.status === "fulfilled" ? result.value.accessToken : undefined,
 		);
+
+	it("spends the refresh token once with tokens encrypted at rest, the default", async () => {
+		const { auth, headers, accountId, presented, readStoredRefreshToken } =
+			await setup("concurrent-encrypted", { encryptOAuthTokens: true });
+
+		const results = await Promise.allSettled(
+			Array.from({ length: 3 }, () =>
+				auth.api.getAccessToken({ headers, body: { accountId } }),
+			),
+		);
+
+		// What each caller is handed is in plain text, whatever is stored.
+		expect(accessTokensOf(results)).toEqual([
+			"access-1",
+			"access-1",
+			"access-1",
+		]);
+		expect(presented).toEqual(["refresh-0"]);
+		const stored = await readStoredRefreshToken();
+		expect(stored).toBeTruthy();
+		expect(stored).not.toBe("refresh-1");
+		// The next refresh sends the rotated token, read back from its stored form.
+		const again = await auth.api.refreshToken({ headers, body: { accountId } });
+		expect(again.refreshToken).toBe("refresh-2");
+		expect(presented).toEqual(["refresh-0", "refresh-1"]);
+	});
 
 	it("concurrent getAccessToken calls on an expired token all get a token and spend the refresh token once", async () => {
 		const {

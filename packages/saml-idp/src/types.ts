@@ -10,12 +10,12 @@ export type {
 export type SignatureAlgorithm = "rsa-sha256" | "rsa-sha512" | "rsa-sha1";
 export type DigestAlgorithm = "sha256" | "sha512" | "sha1";
 
-/** A Entro Auth user, including any additional fields configured on the user table. */
+/** An Entro Auth user, including any additional fields configured on the user table. */
 export type SamlIdpUser = User & Record<string, unknown>;
 
 export type SamlAttributeValue = string | string[];
 
-/** A user's membership in a Entro Auth organization (organization plugin; D-031). */
+/** A user's membership in an Entro Auth organization (organization plugin; D-031). */
 export interface OrganizationMembership {
 	id: string;
 	slug: string;
