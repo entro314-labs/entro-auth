@@ -25,6 +25,7 @@ import {
 	vi,
 } from "vitest";
 import * as z from "zod";
+import { createEmailVerificationToken } from "..";
 import { entroAuth } from "../../auth/minimal";
 import { parseSetCookieHeader } from "../../cookies";
 import {
@@ -3298,11 +3299,13 @@ describe("account resolution in stateless mode", async () => {
 		logger?: EntroAuthOptions["logger"],
 		advanced?: EntroAuthOptions["advanced"],
 		databaseHooks?: EntroAuthOptions["databaseHooks"],
+		provider?: { requireEmailVerification?: boolean },
 	) =>
 		entroAuth({
 			logger,
 			advanced,
 			databaseHooks,
+			emailVerification: { autoSignInAfterVerification: true },
 			secret: STATELESS_SECRET,
 			baseURL: "http://localhost:3000",
 			trustedOrigins: ["http://localhost:3000"],
@@ -3319,6 +3322,7 @@ describe("account resolution in stateless mode", async () => {
 				genericOAuth({
 					config: [
 						{
+							...provider,
 							providerId: "idp",
 							clientId: "client-id",
 							clientSecret: "client-secret",
@@ -3328,7 +3332,7 @@ describe("account resolution in stateless mode", async () => {
 								id: "shared-idp-user",
 								email: "user@stateless.test",
 								name: "Stateless User",
-								emailVerified: true,
+								emailVerified: !provider?.requireEmailVerification,
 								accessTokenSeen: tokens.accessToken,
 							}),
 						},
@@ -3358,9 +3362,10 @@ describe("account resolution in stateless mode", async () => {
 			host: "localhost:3000",
 		});
 
-	const signIn = async (
+	/** Goes to the provider and comes back; answers the callback's response. */
+	const throughProvider = async (
 		auth: ReturnType<typeof makeStatelessAuth>,
-		jar: Jar = new Map(),
+		jar: Jar,
 	) => {
 		let res = await auth.handler(
 			new Request("http://localhost:3000/api/auth/sign-in/social", {
@@ -3389,6 +3394,14 @@ describe("account resolution in stateless mode", async () => {
 			),
 		);
 		collectCookies(res, jar);
+		return res;
+	};
+
+	const signIn = async (
+		auth: ReturnType<typeof makeStatelessAuth>,
+		jar: Jar = new Map(),
+	) => {
+		const res = await throughProvider(auth, jar);
 		const { name: accountCookie } = (await auth.$context).authCookies
 			.accountData;
 		const accountMaxAges = [
@@ -3594,6 +3607,51 @@ describe("account resolution in stateless mode", async () => {
 			expect(result.accessToken).toBe("idp-access-token");
 		},
 	);
+
+	it("keeps the account of a sign-in that waits for the address to be verified", async () => {
+		const auth = makeStatelessAuth(undefined, undefined, undefined, {
+			requireEmailVerification: true,
+		});
+		// The callback ends without a session, and the link starts one.
+		const jar: Jar = new Map();
+		const held = await throughProvider(auth, jar);
+		expect(held.headers.get("location")).toContain("error=email_not_verified");
+		const verified = await auth.handler(
+			new Request(
+				`http://localhost:3000/api/auth/verify-email?token=${await createEmailVerificationToken(
+					STATELESS_SECRET,
+					"user@stateless.test",
+				)}`,
+				{ headers: requestHeaders(jar) },
+			),
+		);
+		collectCookies(verified, jar);
+
+		const result = await auth.api.getAccessToken({
+			body: { useAccountCookie: true },
+			headers: requestHeaders(jar),
+		});
+		expect(result.accessToken).toBe("idp-access-token");
+	});
+
+	it("ends the account cookie with a session that a hook shortened", async () => {
+		const { jar, accountMaxAges } = await signIn(
+			makeStatelessAuth(undefined, undefined, {
+				session: {
+					create: {
+						before: async (session) => ({
+							data: { ...session, expiresAt: new Date(Date.now() + 20_000) },
+						}),
+					},
+				},
+			}),
+		);
+		expect(jar.size).toBeGreaterThan(0);
+		expect(accountMaxAges.length).toBeGreaterThan(0);
+		for (const maxAge of accountMaxAges) {
+			expect(maxAge).toBeLessThanOrEqual(20);
+		}
+	});
 });
 
 /**

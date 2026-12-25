@@ -424,9 +424,7 @@ export async function handleOAuthUserInfo(
 					});
 				}
 				if (c.context.options.account?.storeAccountCookie) {
-					if (opts.deferNonDatabaseWrites)
-						pendingAccountCookie = createdAccount;
-					else await setAccountCookie(c, createdAccount);
+					pendingAccountCookie = createdAccount;
 				}
 			} catch (e) {
 				if (isAPIError(e)) {
@@ -498,8 +496,7 @@ export async function handleOAuthUserInfo(
 					...linkedAccount,
 					...freshAccount,
 				};
-				if (opts.deferNonDatabaseWrites) pendingAccountCookie = accountCookie;
-				else await setAccountCookie(c, accountCookie);
+				pendingAccountCookie = accountCookie;
 			}
 
 			if (Object.keys(freshAccount).length > 0) {
@@ -668,8 +665,7 @@ export async function handleOAuthUserInfo(
 			}
 			user = createdUser;
 			if (c.context.options.account?.storeAccountCookie) {
-				if (opts.deferNonDatabaseWrites) pendingAccountCookie = createdAccount;
-				else await setAccountCookie(c, createdAccount);
+				pendingAccountCookie = createdAccount;
 			}
 		} catch (e) {
 			if (isAPIError(e)) {
@@ -708,6 +704,11 @@ export async function handleOAuthUserInfo(
 		if (!isRegister && c.context.options.emailVerification?.sendOnSignIn) {
 			await dispatchVerificationEmail(c, user, callbackURL);
 		}
+		// The link in the email may start the session this account belongs to.
+		// Without a database the provider's tokens are kept nowhere else.
+		if (pendingAccountCookie && !opts.deferNonDatabaseWrites) {
+			await setAccountCookie(c, pendingAccountCookie);
+		}
 		return {
 			error: OAUTH_CALLBACK_ERROR_CODES.EMAIL_NOT_VERIFIED,
 			data: null,
@@ -740,6 +741,11 @@ export async function handleOAuthUserInfo(
 			code: "session_hook_user_conflict",
 			message: "Session hook changed the selected user",
 		});
+	}
+	// Only now, so that it ends with the session, whatever a hook made of that.
+	if (pendingAccountCookie && !opts.deferNonDatabaseWrites) {
+		await setAccountCookie(c, pendingAccountCookie, session.expiresAt);
+		pendingAccountCookie = null;
 	}
 
 	return {

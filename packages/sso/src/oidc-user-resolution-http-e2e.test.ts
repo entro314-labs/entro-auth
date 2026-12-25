@@ -7,6 +7,7 @@ import type {
 	EntroAuthOptions,
 	User,
 } from "entro-auth";
+import { parseSetCookieHeader } from "entro-auth/cookies";
 import { getHttpTestInstance } from "entro-auth/test";
 import { Kysely } from "kysely";
 import { OAuth2Server } from "oauth2-mock-server";
@@ -239,6 +240,8 @@ describe("SSO OIDC user resolution HTTP", () => {
 			onTestFinished,
 			{
 				account: { storeAccountCookie: true, encryptOAuthTokens: false },
+				// Longer than the shortened session, so the session is what counts.
+				session: { cookieCache: { maxAge: 3600 } },
 				user: {
 					validateUserInfo({ source }: { source: { action: string } }) {
 						validationActions.push(source.action);
@@ -250,6 +253,13 @@ describe("SSO OIDC user resolution HTTP", () => {
 							after() {
 								throw new Error("committed account after-hook failure");
 							},
+						},
+					},
+					session: {
+						create: {
+							before: async () => ({
+								data: { expiresAt: new Date(Date.now() + 600_000) },
+							}),
 						},
 					},
 				},
@@ -279,6 +289,11 @@ describe("SSO OIDC user resolution HTTP", () => {
 		expect(first.callback.headers.getSetCookie().join(";")).toContain(
 			"session_token=",
 		);
+		const accountCookie = parseSetCookieHeader(
+			first.callback.headers.get("set-cookie") ?? "",
+		).get("entro-auth.account_data");
+		// It ends with the session, which a hook made shorter.
+		expect(Number(accountCookie?.["max-age"])).toBeLessThanOrEqual(600);
 		email = "changed-by-provider@example.com";
 		await completeSignIn(instance.baseURL);
 

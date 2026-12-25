@@ -8927,7 +8927,19 @@ describe("SAML user resolution HTTP", () => {
 					};
 				},
 			},
-			{ account: { storeAccountCookie: true } },
+			{
+				account: { storeAccountCookie: true },
+				session: { cookieCache: { maxAge: 3600 } },
+				databaseHooks: {
+					session: {
+						create: {
+							before: async () => ({
+								data: { expiresAt: new Date(Date.now() + 600_000) },
+							}),
+						},
+					},
+				},
+			},
 		);
 		const context = await instance.auth.$context;
 		const selectedUser = await context.adapter.create<User>({
@@ -8961,6 +8973,11 @@ describe("SAML user resolution HTTP", () => {
 		expect(signIn.callback.headers.getSetCookie().join(";")).toContain(
 			"session_token=",
 		);
+		const accountCookie = parseSetCookieHeader(
+			signIn.callback.headers.get("set-cookie") ?? "",
+		).get("entro-auth.account_data");
+		// It ends with the session, which a hook made shorter.
+		expect(Number(accountCookie?.["max-age"])).toBeLessThanOrEqual(600);
 		expect(inputs).toHaveLength(1);
 		expect(inputs[0]).toMatchObject({
 			protocol: "saml",

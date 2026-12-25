@@ -2040,7 +2040,7 @@ async function handleOIDCCallback(
 	});
 
 	if ("accountCookie" in linked && linked.accountCookie) {
-		await setAccountCookie(ctx, linked.accountCookie);
+		await setAccountCookie(ctx, linked.accountCookie, session.expiresAt);
 	}
 	await setSessionCookie(ctx, {
 		session,

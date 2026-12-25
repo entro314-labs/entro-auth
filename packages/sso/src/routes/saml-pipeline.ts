@@ -883,7 +883,7 @@ export async function processSAMLResponse(
 
 	// 19. Set session cookie
 	if ("accountCookie" in result && result.accountCookie) {
-		await setAccountCookie(ctx, result.accountCookie);
+		await setAccountCookie(ctx, result.accountCookie, session.expiresAt);
 	}
 	await setSessionCookie(ctx, { session, user });
 
