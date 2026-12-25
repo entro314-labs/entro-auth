@@ -8,6 +8,12 @@
 
 export { getAcrValuesSupported, LEVEL_0_ACR } from "./authentication-context";
 export {
+	exceedsAuthorizationDetailsLength,
+	getRegisteredDetailsTypes,
+	parseAuthorizationDetails,
+	validateAuthorizationDetails,
+} from "./authorization-details";
+export {
 	type PublicClientJwksValidationResult,
 	validatePublicClientJwks,
 } from "./client-jwks";

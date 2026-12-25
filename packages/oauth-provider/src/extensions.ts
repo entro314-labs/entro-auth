@@ -3,6 +3,10 @@ import { logger } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
 import {
+	DETAILS_TYPES_FIELD,
+	validateRegisteredDetailsTypes,
+} from "./authorization-details";
+import {
 	isReservedOAuthClientMetadataField,
 	stripReservedOAuthClientMetadataExtensions,
 } from "./client-metadata";
@@ -698,24 +702,42 @@ export function collectExtensionUserInfoClaims(
 	);
 }
 
-/** Whether any extension declares client metadata fields or a validator. */
+/** Whether any extension declares client metadata, or details types. */
 export function hasExtensionClientMetadata(
 	opts: OAuthOptions<Scope[]>,
 ): boolean {
 	return getOAuthProviderExtensions(opts).some(
-		(extension) => extension.clientMetadata,
+		(extension) =>
+			extension.clientMetadata || extension.authorizationDetailsTypes,
 	);
+}
+
+/**
+ * Every authorization details type an extension declares, or `undefined` when
+ * none declares any, not even an empty list.
+ */
+function getDeclaredDetailsTypes(
+	opts: OAuthOptions<Scope[]>,
+): string[] | undefined {
+	const declared = getOAuthProviderExtensions(opts).flatMap((extension) =>
+		extension.authorizationDetailsTypes
+			? [extension.authorizationDetailsTypes]
+			: [],
+	);
+	return declared.length ? declared.flat() : undefined;
 }
 
 /** Registration fields that extensions define, stored in the client's `metadata`. */
 export function getExtensionClientMetadataFields(
 	opts: OAuthOptions<Scope[]>,
 ): Set<string> {
-	return new Set(
+	const fields = new Set(
 		getOAuthProviderExtensions(opts).flatMap(
 			(extension) => extension.clientMetadata?.fields ?? [],
 		),
 	);
+	if (getDeclaredDetailsTypes(opts)) fields.add(DETAILS_TYPES_FIELD);
+	return fields;
 }
 
 /**
@@ -739,6 +761,10 @@ export async function validateExtensionClientMetadata(
 		) as Omit<OAuthClientRegistrationMetadata, "metadata">,
 		metadata: stripReservedOAuthClientMetadataExtensions(metadata) ?? {},
 	};
+	const detailsTypes = getDeclaredDetailsTypes(opts);
+	if (detailsTypes) {
+		validateRegisteredDetailsTypes(input.metadata, detailsTypes);
+	}
 	for (const extension of getOAuthProviderExtensions(opts)) {
 		await extension.clientMetadata?.validate?.(input);
 	}

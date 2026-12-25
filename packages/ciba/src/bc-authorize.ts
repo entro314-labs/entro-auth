@@ -10,7 +10,10 @@ import {
 import {
 	BASIC_CHALLENGE,
 	createOAuthEndpoint,
+	exceedsAuthorizationDetailsLength,
 	getAuthEndpointUrl,
+	getRegisteredDetailsTypes,
+	parseAuthorizationDetails,
 	parseClientMetadata,
 	parseScopes,
 	resolveResourcePolicy,
@@ -22,10 +25,9 @@ import * as z from "zod";
 import { parseActor } from "./actor";
 import { toPendingRequest } from "./approval";
 import {
-	getRegisteredDetailsTypes,
-	parseAuthorizationDetails,
+	invalidAuthorizationDetails,
 	storeAuthorizationDetails,
-	validateAuthorizationDetails,
+	validateCibaDetails,
 } from "./authorization-details";
 import {
 	APPROVAL_PARAMETER,
@@ -126,7 +128,7 @@ export function createBcAuthorize(options: ResolvedCibaOptions) {
 				// signed consent URL, so its URL-encoded form stays under URL limits.
 				authorization_details: z
 					.string()
-					.refine((value) => encodeURIComponent(value).length <= 4096)
+					.refine((value) => !exceedsAuthorizationDetailsLength(value))
 					.optional(),
 				// CIBA §7.1: an RFC 6750 bearer credential of at most 1024 characters.
 				client_notification_token: z
@@ -252,8 +254,11 @@ export function createBcAuthorize(options: ResolvedCibaOptions) {
 
 			let authorizationDetails: OAuthAuthorizationDetail[] | undefined;
 			if (ctx.body.authorization_details !== undefined) {
-				authorizationDetails = await validateAuthorizationDetails(
-					parseAuthorizationDetails(ctx.body.authorization_details),
+				authorizationDetails = await validateCibaDetails(
+					parseAuthorizationDetails(
+						ctx.body.authorization_details,
+						invalidAuthorizationDetails,
+					),
 					{
 						options,
 						client,

@@ -1291,6 +1291,14 @@ export interface OAuthProviderExtension {
 		validate?: (input: OAuthClientMetadataExtensionInput) => Awaitable<void>;
 	};
 	/**
+	 * The RFC 9396 authorization details types the extension's grants issue.
+	 * Clients can then register `authorization_details_types` (§10), which
+	 * must list types that some extension declares here. The extension holds a
+	 * client to the types it registered, and publishes its own types as
+	 * `authorization_details_types_supported` in `metadata`.
+	 */
+	authorizationDetailsTypes?: readonly string[];
+	/**
 	 * Requests other than an authorization request that users approve through
 	 * the `/oauth2/authorize` sign-in, account selection, post-login, and
 	 * consent pages, keyed by the query parameter that identifies one, such as

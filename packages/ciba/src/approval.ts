@@ -16,7 +16,7 @@ import * as z from "zod";
 import {
 	readAuthorizationDetails,
 	storeAuthorizationDetails,
-	validateAuthorizationDetails,
+	validateCibaDetails,
 } from "./authorization-details";
 import { APPROVAL_PARAMETER } from "./constants";
 import type { IsConfiguredOrigin } from "./delivery";
@@ -253,7 +253,7 @@ export const createCompleteCibaRequest = (
 					request.clientId,
 				);
 				if (!client) return unknownRequest();
-				const granted = await validateAuthorizationDetails(
+				const granted = await validateCibaDetails(
 					ctx.body.authorizationDetails,
 					{
 						options,
