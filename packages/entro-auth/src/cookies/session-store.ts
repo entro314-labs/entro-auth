@@ -320,7 +320,7 @@ export const getSessionQuerySchema = z.optional(
 			.boolean()
 			.meta({
 				description:
-					"Disable session refresh. Useful for checking session status, without updating the session",
+					"Disable session refresh, and leave every cookie as it is. Useful for checking session status, without updating the session",
 			})
 			.optional(),
 	}),

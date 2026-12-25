@@ -556,6 +556,57 @@ describe.each(["compact", "jwt", "jwe"] as const)(
 );
 
 describe("a caller that asks for no refresh", () => {
+	const DAYS = 7 * DAY;
+	const noRefresh = (instance: Deployment, headers: Headers) =>
+		send(instance, "/get-session?disableRefresh=true", { headers });
+
+	it.each(["compact", "jwt", "jwe"] as const)(
+		"leaves a stateless session as it is, however close its end (%s)",
+		async (strategy) => {
+			const instance = await getTestInstance({
+				database: undefined,
+				session: {
+					cookieCache: {
+						enabled: true,
+						strategy,
+						maxAge: DAYS,
+						refreshCache: { updateAge: DAYS - 60 },
+					},
+				},
+			});
+			const headers = await signIn(instance);
+			vi.useFakeTimers({ now: Date.now() + DAY * 1000 });
+
+			const response = await noRefresh(instance, headers);
+			expect((await response.json())?.user.email).toBe(PERSON.email);
+			expect(response.headers.getSetCookie()).toEqual([]);
+			// A read that may set cookies refreshes them.
+			const refreshed = await getSession(instance, headers);
+			expect(cookiesSetBy(refreshed).has("entro-auth.session_token")).toBe(
+				true,
+			);
+		},
+	);
+
+	it("clears nothing either, whatever is wrong with the cookies", async () => {
+		const instance = await getTestInstance({
+			session: { cookieCache: { enabled: true } },
+		});
+		const headers = await signIn(instance);
+		const cookie = headers.get("cookie") ?? "";
+		const unreadable = new Headers({
+			cookie: cookie.replace(/session_data=[^;]+/, "session_data=nonsense"),
+		});
+		const read = await noRefresh(instance, unreadable);
+		expect((await read.json())?.user.email).toBe(PERSON.email);
+		expect(read.headers.getSetCookie()).toEqual([]);
+
+		await send(instance, "/sign-out", { headers, body: {} });
+		const ended = await noRefresh(instance, unreadable);
+		expect(await ended.json()).toBeNull();
+		expect(ended.headers.getSetCookie()).toEqual([]);
+	});
+
 	it("is given the session and no cookie", async () => {
 		for (const cookieCache of [undefined, { enabled: true }]) {
 			for (const rememberMe of [true, false]) {

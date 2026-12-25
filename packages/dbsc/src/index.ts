@@ -414,7 +414,8 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 				);
 				if (stored?.session.dbscPublicKey == null) return !!stored;
 				// Drop the stale copy, every chunk of it, so the next lookup reads
-				// the bound session.
+				// the bound session. A read that asked for no refresh leaves it.
+				if (ctx.query?.disableRefresh) return false;
 				const cacheStore = createSessionStore(
 					ctx.context.authCookies.sessionData.name,
 					ctx.context.authCookies.sessionData.attributes,

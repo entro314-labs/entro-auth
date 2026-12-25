@@ -512,6 +512,8 @@ export const auth = entroAuth({
 });
 ```
 
+Odczyt z `disableRefresh` nigdy nie ustawia pliku cookie, niezależnie od `refreshCache`: ani nie odświeża plików cookie, ani nie usuwa tych, które straciły ważność. Bez bazy danych sesja trwa tylko dzięki odświeżaniu jej plików cookie, więc klient, który przekazuje tę opcję przy każdym odczycie, zostaje wylogowany, gdy one wygasną. Niech co jakiś czas odczyta sesję bez tej opcji, w miejscu, które może ustawiać pliki cookie.
+
 ### Claimy w cookie cache \[#claims-in-the-cookie-cache]
 
 Cookie cache przenosi sesję i użytkownika. `claims` dodaje to, co z nich wyprowadzasz, na przykład rolę danej osoby w jej aktywnej organizacji, dzięki czemu kod uruchamiany przed twoimi trasami może podejmować decyzje bez bazy danych:

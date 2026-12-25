@@ -134,6 +134,9 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 			try {
 				const cookieCacheEnabled =
 					ctx.context.options.session?.cookieCache?.enabled === true;
+				// A caller that asked for no refresh is after the session only: the
+				// response leaves every cookie as it is.
+				const keepsCookies = !!ctx.query?.disableRefresh;
 				const sessionToken = await readSignedCookie(
 					ctx,
 					ctx.context.authCookies.sessionToken.name,
@@ -148,7 +151,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					ctx,
 					ctx.context.authCookies.sessionData.name,
 				);
-				if (sessionDataCookie && !cookieCacheEnabled) {
+				if (sessionDataCookie && !cookieCacheEnabled && !keepsCookies) {
 					const sessionStore = createSessionStore(
 						ctx.context.authCookies.sessionData.name,
 						ctx.context.authCookies.sessionData.attributes,
@@ -166,7 +169,12 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					shouldUseCookieCache && sessionDataCookie
 						? await decodeCookieCache(ctx, sessionDataCookie)
 						: null;
-				if (shouldUseCookieCache && sessionDataCookie && !decodedCache) {
+				if (
+					shouldUseCookieCache &&
+					sessionDataCookie &&
+					!decodedCache &&
+					!keepsCookies
+				) {
 					expireCookie(ctx, ctx.context.authCookies.sessionData);
 				}
 				// An earlier secret is kept so that people stay signed in, but it may
@@ -186,8 +194,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					ctx,
 					ctx.context.authCookies.dontRememberToken.name,
 				);
-				// Before each answer that gives the session. A caller that asked for no
-				// refresh is after the session only, and its response gets no cookie.
+				// Before each answer that gives the session.
 				const renewSignedCookies = async ({
 					userId,
 					expiresAt,
@@ -245,7 +252,9 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					}
 
 					if (shouldExpireCookieCache) {
-						expireCookie(ctx, ctx.context.authCookies.sessionData);
+						if (!keepsCookies) {
+							expireCookie(ctx, ctx.context.authCookies.sessionData);
+						}
 					} else {
 						// Rehydrate date fields from JSON strings
 						const hydrated = {
@@ -296,7 +305,13 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 						const shouldSkipSessionRefresh =
 							await getShouldSkipSessionRefresh();
 
-						if (timeUntilExpiry < updateAge && !shouldSkipSessionRefresh) {
+						const isDue =
+							timeUntilExpiry < updateAge && !shouldSkipSessionRefresh;
+						if (isDue && ctx.query?.disableRefresh) {
+							ctx.context.logger.debug(
+								"The session cookies are due for a refresh and were left as they are: the session was read with disableRefresh.",
+							);
+						} else if (isDue) {
 							const refreshedSession = {
 								session: {
 									...session.session,
@@ -382,7 +397,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 				const session =
 					await ctx.context.internalAdapter.findSession(sessionCookieToken);
 				if (!session || session.session.expiresAt < new Date()) {
-					deleteSessionCookie(ctx);
+					if (!ctx.query?.disableRefresh) deleteSessionCookie(ctx);
 					if (session) {
 						/**
 						 * if session expired clean up the session

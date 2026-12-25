@@ -1002,6 +1002,29 @@ describe("dbsc error codes", () => {
 	});
 });
 
+describe("dbsc and a read that asks for no refresh", () => {
+	it("leaves a cached copy from before the session was bound", async () => {
+		const { signIn, register, send, getSession } = await setup({
+			session: { cookieCache: { enabled: true } },
+		});
+		const browser = await createBrowser();
+		const challenge = readRegistrationChallenge(await signIn(browser));
+		const stale = browser.jar.get("entro-auth.session_data") ?? "";
+		expect(stale).not.toBe("");
+		await register(browser, challenge!);
+		browser.jar.set("entro-auth.session_data", stale);
+
+		const read = await send(browser, "/get-session?disableRefresh=true");
+		expect(await read.json()).toBeNull();
+		expect(read.headers.getSetCookie()).toEqual([]);
+
+		// One that may set cookies drops the copy, so the next finds the session.
+		const dropped = await send(browser, "/get-session");
+		expect(dropped.headers.get("set-cookie")).toContain("session_data=;");
+		expect(await getSession(browser)).not.toBeNull();
+	});
+});
+
 /**
  * @see https://github.com/better-auth/better-auth/issues/12636
  */

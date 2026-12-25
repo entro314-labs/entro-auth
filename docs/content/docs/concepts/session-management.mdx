@@ -512,6 +512,8 @@ export const auth = entroAuth({
 });
 ```
 
+A read with `disableRefresh` never sets a cookie, whatever `refreshCache` says: it neither refreshes the cookies nor clears ones that are no longer valid. Without a database, a session is kept only by refreshing its cookies, so a client that passes the flag on every read is signed out when they expire. Let it read the session without the flag now and then, somewhere that can set cookies.
+
 ### Claims in the cookie cache
 
 The cookie cache carries the session and the user. `claims` adds what you derive from them, such as the person's role in their active organization, so code that runs before your routes can decide without a database:
