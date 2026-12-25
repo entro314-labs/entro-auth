@@ -427,6 +427,22 @@ export interface SCIMPatchOptions {
 	maxPathLength?: number;
 }
 
+/** Limits on the SCIM Groups a connection provisions. */
+export interface SCIMGroupOptions {
+	/**
+	 * Maximum number of direct members one Group may hold. A request that lists
+	 * more members, or would leave the Group with more, is refused.
+	 *
+	 * One PATCH names at most `patch.maxTargets` members, so a value above that
+	 * needs `patch.maxTargets` raised too, unless the directory spreads its
+	 * additions over several requests. Do not set it below the size of a Group
+	 * you already store: that Group can then no longer be read.
+	 * Must be a positive safe integer. Defaults to `1_000`. Measured up to
+	 * `10_000`; a higher value is accepted with a warning at startup.
+	 */
+	maxMembers?: number;
+}
+
 /** Configuration for the SCIM plugin. */
 export interface SCIMOptions {
 	/**
@@ -445,6 +461,8 @@ export interface SCIMOptions {
 	projection?: SCIMProjection;
 	/** Narrow ingress compatibility for documented provider request shapes. */
 	compatibility?: SCIMCompatibilityOptions;
+	/** Optional limits on the size of SCIM Groups. */
+	groups?: SCIMGroupOptions;
 	/** Optional aggregate limits applied to SCIM PATCH requests. */
 	patch?: SCIMPatchOptions;
 }

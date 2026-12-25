@@ -17,6 +17,7 @@ This reference describes the SCIM operations and configuration supported by `@en
 | `identity`           | `SCIMIdentity`                     | Optional. Links existing users and applies global lifecycle state.                                                                                  |
 | `projection`         | `SCIMProjection`                   | Optional. Maps Groups to roles and applies application access state.                                                                                |
 | `compatibility`      | `SCIMCompatibilityOptions`         | Optional. Enables narrow, provider-specific HTTP ingress shapes.                                                                                    |
+| `groups`             | `SCIMGroupOptions`                 | Optional. Sets how many members a Group may hold.                                                                                                   |
 | `patch`              | `SCIMPatchOptions`                 | Optional. Configures aggregate PATCH limits for body size, operation count, target count, and path length.                                          |
 
 ### Connection options
@@ -310,7 +311,38 @@ PATCH accepts standard Enterprise paths such as `urn:ietf:params:scim:schemas:ex
 
 `displayName` is required and unique case-insensitively within the connection. `externalId` is optional and unique exactly as supplied.
 
-Each `members[].value` must contain a SCIM User ID from the same connection. Members may be direct Users only. When `type` is present, it must equal `User` case-insensitively. Duplicate references are collapsed, and a Group may contain up to 1,000 unique members.
+Each `members[].value` must contain a SCIM User ID from the same connection. Members may be direct Users only. When `type` is present, it must equal `User` case-insensitively. Duplicate references are collapsed, and a Group may contain up to 1,000 unique members unless you raise [`groups.maxMembers`](#group-size).
+
+### Group size
+
+A Group holds up to 1,000 members. Set `groups.maxMembers` when your directory has larger Groups.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  groups: {
+    maxMembers: 5_000,
+  },
+  patch: {
+    maxTargets: 5_000,
+  },
+});
+```
+
+| Option              | Default | Description                                                                                                                                                                                          |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `groups.maxMembers` | `1_000` | Maximum number of direct members in one Group. A request that lists more members, duplicates included, or would leave the Group with more returns `400 Bad Request` with `scimType: "invalidValue"`. |
+
+The value must be a positive safe integer. When this limit refuses a request, the server log names the option to raise.
+
+Two PATCH options also bound a large Group:
+
+* One PATCH can add at most `patch.maxTargets` members, 4,000 by default. When you raise `groups.maxMembers` past that value, raise `patch.maxTargets` too, unless your directory spreads the members over several requests.
+* A request body can be at most `patch.maxDocumentBytes`, 1 MiB by default. That holds roughly 5,000 members when each entry carries `value`, `$ref`, `display`, and `type`.
+
+Group sizes are measured up to 10,000 members. A higher `groups.maxMembers` is accepted with a warning at startup. Adding or removing members, renaming a Group, and deleting it update every affected member in one transaction, with about three database statements for each added member. A response returns every member of the Group, and a list page returns the members of up to 100 Groups. Have the directory send `excludedAttributes=members` or a smaller `count` when it does not need them.
+
+Do not set `groups.maxMembers` below the size of a Group you already store. Requests that return its members answer `500 Internal Server Error` until you raise the value again.
 
 ## Discovery
 
@@ -414,7 +446,7 @@ scim({
 | `patch.maxTargets`       | `4_000`     | Maximum aggregate targeted attributes, values, or member entries across all operations. Exceeding this limit returns `400` with `scimType: "tooMany"`.                              |
 | `patch.maxPathLength`    | `1_024`     | Maximum UTF-16 code unit length of an operation `path` or pathless attribute key. Exceeding this limit returns `400` with `scimType: "invalidPath"`.                                |
 
-Every configured value must be a positive safe integer. Raising PATCH limits does not raise per-resource limits such as the 1,000-member Group cap or the 20-email User cap. When a directory exceeds a ceiling, split the update into smaller PATCH requests or raise the relevant `patch` option for trusted provisioning traffic.
+Every configured value must be a positive safe integer. Raising PATCH limits does not raise per-resource limits such as `groups.maxMembers` or the 20-email User cap. When a directory exceeds a ceiling, split the update into smaller PATCH requests or raise the relevant `patch` option for trusted provisioning traffic.
 
 ### User PATCH paths
 

@@ -9,9 +9,6 @@ const SCIM_GROUP_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:Group";
 const SCIM_MICROSOFT_ENTRA_LEGACY_GROUP_SCHEMA =
 	"http://schemas.microsoft.com/2006/11/ResourceManagement/ADSCIM/2.0/Group";
 
-/** Maximum number of direct User members in one canonical SCIM Group. */
-export const SCIM_MAX_GROUP_MEMBERS = 1_000;
-
 const groupMemberSchema = z.object({
 	value: z.string().min(1),
 	type: z
@@ -20,14 +17,17 @@ const groupMemberSchema = z.object({
 		.optional(),
 });
 
-export const APIGroupSchema = z.object({
-	schemas: z
-		.array(z.literal(SCIM_GROUP_SCHEMA))
-		.length(1, "schemas must contain only the core SCIM Group schema"),
-	externalId: z.string().min(1).optional(),
-	displayName: z.string().trim().min(1),
-	members: z.array(groupMemberSchema).max(SCIM_MAX_GROUP_MEMBERS).optional(),
-});
+/** The Group accepted by POST and PUT, holding at most `maxMembers` members. */
+export function createAPIGroupSchema(maxMembers: number) {
+	return z.object({
+		schemas: z
+			.array(z.literal(SCIM_GROUP_SCHEMA))
+			.length(1, "schemas must contain only the core SCIM Group schema"),
+		externalId: z.string().min(1).optional(),
+		displayName: z.string().trim().min(1),
+		members: z.array(groupMemberSchema).max(maxMembers).optional(),
+	});
+}
 
 export type MicrosoftEntraGroupSchemaNormalization =
 	| { ok: true; body: unknown }
@@ -75,41 +75,43 @@ export function normalizeMicrosoftEntraGroupSchema(
 	};
 }
 
-export const OpenAPIGroupResourceSchema = {
-	type: "object",
-	properties: {
-		id: { type: "string" },
-		externalId: { type: "string" },
-		displayName: { type: "string" },
-		members: {
-			type: "array",
-			maxItems: SCIM_MAX_GROUP_MEMBERS,
-			items: {
-				type: "object",
-				properties: {
-					value: { type: "string" },
-					$ref: { type: "string" },
-					display: { type: "string" },
-					type: { type: "string", enum: ["User"] },
+export function createOpenAPIGroupResourceSchema(maxMembers: number) {
+	return {
+		type: "object",
+		properties: {
+			id: { type: "string" },
+			externalId: { type: "string" },
+			displayName: { type: "string" },
+			members: {
+				type: "array",
+				maxItems: maxMembers,
+				items: {
+					type: "object",
+					properties: {
+						value: { type: "string" },
+						$ref: { type: "string" },
+						display: { type: "string" },
+						type: { type: "string", enum: ["User"] },
+					},
 				},
 			},
-		},
-		meta: {
-			type: "object",
-			properties: {
-				resourceType: { type: "string" },
-				created: { type: "string", format: "date-time" },
-				lastModified: { type: "string", format: "date-time" },
-				location: { type: "string" },
+			meta: {
+				type: "object",
+				properties: {
+					resourceType: { type: "string" },
+					created: { type: "string", format: "date-time" },
+					lastModified: { type: "string", format: "date-time" },
+					location: { type: "string" },
+				},
+			},
+			schemas: {
+				type: "array",
+				items: { type: "string" },
 			},
 		},
-		schemas: {
-			type: "array",
-			items: { type: "string" },
-		},
-	},
-	required: ["schemas", "id"] as string[],
-} as const;
+		required: ["schemas", "id"] as string[],
+	} as const;
+}
 
 export const SCIMGroupResourceSchema = {
 	id: "urn:ietf:params:scim:schemas:core:2.0:Group",

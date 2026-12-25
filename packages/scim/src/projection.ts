@@ -108,6 +108,27 @@ async function findSCIMGroups(
 	return groups;
 }
 
+/**
+ * Loads the SCIM Users of one batch that belong to the domain. The domain is
+ * checked in code: asked for in the query, a database without statistics may
+ * read every User of the domain for each batch, so that a large Group costs
+ * the square of its size.
+ */
+async function findSCIMUsersInDomain(
+	database: DBTransactionAdapter,
+	provisioningDomainId: string,
+	batch: { field: "id" | "userId"; values: readonly string[] },
+): Promise<SCIMUser[]> {
+	const scimUsers = await database.findMany<SCIMUser>({
+		model: "scimUser",
+		where: [{ field: batch.field, value: [...batch.values], operator: "in" }],
+		limit: SCIM_UNBOUNDED_ROW_LIMIT,
+	});
+	return scimUsers.filter(
+		(scimUser) => scimUser.provisioningDomainId === provisioningDomainId,
+	);
+}
+
 async function acquireProjectionSubjectLocks(
 	database: DBTransactionAdapter,
 	provisioningDomainId: string,
@@ -124,18 +145,15 @@ async function acquireProjectionSubjectLocks(
 			offset,
 			offset + SCIM_PROJECTION_BATCH_SIZE,
 		);
-		const scimUsers = await database.findMany<Pick<SCIMUser, "userId">>({
-			model: "scimUser",
-			where: [
-				{ field: "id", value: batchSCIMUserIds, operator: "in" },
-				{ field: "provisioningDomainId", value: provisioningDomainId },
-				...(connectionId
-					? [{ field: "connectionId", value: connectionId }]
-					: []),
-			],
-			limit: batchSCIMUserIds.length,
-		});
-		for (const scimUser of scimUsers) affectedUserIds.add(scimUser.userId);
+		const scimUsers = await findSCIMUsersInDomain(
+			database,
+			provisioningDomainId,
+			{ field: "id", values: batchSCIMUserIds },
+		);
+		for (const scimUser of scimUsers) {
+			if (connectionId && scimUser.connectionId !== connectionId) continue;
+			affectedUserIds.add(scimUser.userId);
+		}
 	}
 	const userIds = [...affectedUserIds].sort();
 	if (userIds.length === 0) return;
@@ -449,17 +467,11 @@ async function reconcileSCIMUserBatch(
 	},
 ): Promise<void> {
 	if (input.scimUserIds.length === 0) return;
-	const requestedSCIMUsers = await input.database.findMany<SCIMUser>({
-		model: "scimUser",
-		where: [
-			{ field: "id", value: [...input.scimUserIds], operator: "in" },
-			{
-				field: "provisioningDomainId",
-				value: input.provisioningDomainId,
-			},
-		],
-		limit: input.scimUserIds.length,
-	});
+	const requestedSCIMUsers = await findSCIMUsersInDomain(
+		input.database,
+		input.provisioningDomainId,
+		{ field: "id", values: input.scimUserIds },
+	);
 	const requestedSCIMUserById = new Map(
 		requestedSCIMUsers.map((scimUser) => [scimUser.id, scimUser]),
 	);
@@ -473,17 +485,11 @@ async function reconcileSCIMUserBatch(
 	}
 	if (userIds.length === 0) return;
 
-	const provisioningDomainSCIMUsers = await input.database.findMany<SCIMUser>({
-		model: "scimUser",
-		where: [
-			{ field: "userId", value: userIds, operator: "in" },
-			{
-				field: "provisioningDomainId",
-				value: input.provisioningDomainId,
-			},
-		],
-		limit: SCIM_UNBOUNDED_ROW_LIMIT,
-	});
+	const provisioningDomainSCIMUsers = await findSCIMUsersInDomain(
+		input.database,
+		input.provisioningDomainId,
+		{ field: "userId", values: userIds },
+	);
 	const connectionIds = [
 		...new Set(
 			provisioningDomainSCIMUsers.map((scimUser) => scimUser.connectionId),
@@ -507,17 +513,16 @@ async function reconcileSCIMUserBatch(
 		...new Set(memberships.map((membership) => membership.groupId)),
 	];
 	const groups = await findSCIMGroups(input.database, groupIds);
-	const existingGrants = await input.database.findMany<SCIMProjectionGrant>({
-		model: "scimProjectionGrant",
-		where: [
-			{
-				field: "provisioningDomainId",
-				value: input.provisioningDomainId,
-			},
-			{ field: "userId", value: userIds, operator: "in" },
-		],
-		limit: SCIM_UNBOUNDED_ROW_LIMIT,
-	});
+	// Scoped to the domain in code, as in findSCIMUsersInDomain.
+	const existingGrants = (
+		await input.database.findMany<SCIMProjectionGrant>({
+			model: "scimProjectionGrant",
+			where: [{ field: "userId", value: userIds, operator: "in" }],
+			limit: SCIM_UNBOUNDED_ROW_LIMIT,
+		})
+	).filter(
+		(grant) => grant.provisioningDomainId === input.provisioningDomainId,
+	);
 
 	const scimUsersByUserId = new Map<string, SCIMUser[]>();
 	for (const scimUser of provisioningDomainSCIMUsers) {

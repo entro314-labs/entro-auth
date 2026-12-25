@@ -24,7 +24,7 @@ Grupa wymaga `displayName` i może zawierać `externalId`. Członkowie wskazują
 }
 ```
 
-Grupy obsługują jako członków tylko bezpośrednich użytkowników. Grupy zagnieżdżone i członkowie z innego połączenia są odrzucani. Grupa może zawierać do 1000 unikalnych członków, a zmiany członkostwa są atomowe.
+Grupy obsługują jako członków tylko bezpośrednich użytkowników. Grupy zagnieżdżone i członkowie z innego połączenia są odrzucani. Grupa może zawierać do 1000 unikalnych członków, a zmiany członkostwa są atomowe. Podnieś [`groups.maxMembers`](/docs/plugins/scim/reference#group-size), gdy twój katalog ma większe grupy.
 
 Obsługiwane operacje i ścieżki PATCH znajdziesz w [dokumentacji referencyjnej endpointów grup](/docs/plugins/scim/reference#groups).
 

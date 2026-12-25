@@ -24,7 +24,7 @@ description: Κάντε provisioning σε Groups του SCIM και αντιστ
 }
 ```
 
-Τα Groups υποστηρίζουν μόνο Users ως άμεσα μέλη. Τα ένθετα Groups και τα μέλη από άλλο connection απορρίπτονται. Ένα Group μπορεί να περιέχει έως 1.000 μοναδικά μέλη, και οι αλλαγές στα μέλη είναι ατομικές (atomic).
+Τα Groups υποστηρίζουν μόνο Users ως άμεσα μέλη. Τα ένθετα Groups και τα μέλη από άλλο connection απορρίπτονται. Ένα Group μπορεί να περιέχει έως 1.000 μοναδικά μέλη, και οι αλλαγές στα μέλη είναι ατομικές (atomic). Αυξήστε το [`groups.maxMembers`](/docs/plugins/scim/reference#group-size) όταν ο κατάλογός σας έχει μεγαλύτερα Groups.
 
 Δείτε την [αναφορά των endpoints για Groups](/docs/plugins/scim/reference#groups) για τις υποστηριζόμενες λειτουργίες και τις διαδρομές PATCH.
 

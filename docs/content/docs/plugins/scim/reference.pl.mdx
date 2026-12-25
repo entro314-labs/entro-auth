@@ -17,6 +17,7 @@ Ta dokumentacja opisuje operacje SCIM i konfigurację obsługiwane przez `@entro
 | `identity`           | `SCIMIdentity`                     | Opcjonalne. Łączy istniejących użytkowników i stosuje globalny stan cyklu życia.                                                                                                |
 | `projection`         | `SCIMProjection`                   | Opcjonalne. Mapuje grupy na role i stosuje stan dostępu w aplikacji.                                                                                                            |
 | `compatibility`      | `SCIMCompatibilityOptions`         | Opcjonalne. Włącza wąskie, właściwe dla danego dostawcy formaty przychodzących żądań HTTP.                                                                                      |
+| `groups`             | `SCIMGroupOptions`                 | Opcjonalne. Określa, ilu członków może mieć grupa.                                                                                                                              |
 | `patch`              | `SCIMPatchOptions`                 | Opcjonalne. Konfiguruje łączne limity PATCH dla rozmiaru treści żądania, liczby operacji, liczby celów i długości ścieżki.                                                      |
 
 ### Opcje połączenia \[#connection-options]
@@ -310,7 +311,38 @@ PATCH akceptuje standardowe ścieżki Enterprise, np. `urn:ietf:params:scim:sche
 
 `displayName` jest wymagane i unikalne w obrębie połączenia bez rozróżniania wielkości liter. `externalId` jest opcjonalne i unikalne dokładnie w podanej postaci.
 
-Każde `members[].value` musi zawierać identyfikator użytkownika SCIM z tego samego połączenia. Członkami mogą być tylko bezpośredni użytkownicy. Gdy `type` jest obecne, musi być równe `User` bez rozróżniania wielkości liter. Zduplikowane odwołania są scalane, a grupa może zawierać do 1000 unikalnych członków.
+Każde `members[].value` musi zawierać identyfikator użytkownika SCIM z tego samego połączenia. Członkami mogą być tylko bezpośredni użytkownicy. Gdy `type` jest obecne, musi być równe `User` bez rozróżniania wielkości liter. Zduplikowane odwołania są scalane, a grupa może zawierać do 1000 unikalnych członków, chyba że podniesiesz [`groups.maxMembers`](#group-size).
+
+### Rozmiar grupy \[#group-size]
+
+Grupa mieści do 1000 członków. Ustaw `groups.maxMembers`, gdy twój katalog ma większe grupy.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  groups: {
+    maxMembers: 5_000,
+  },
+  patch: {
+    maxTargets: 5_000,
+  },
+});
+```
+
+| Opcja               | Domyślnie | Opis                                                                                                                                                                                                                 |
+| ------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `groups.maxMembers` | `1_000`   | Maksymalna liczba bezpośrednich członków jednej grupy. Żądanie, które wymienia więcej członków (razem z duplikatami) albo po którym grupa miałaby ich więcej, zwraca `400 Bad Request` z `scimType: "invalidValue"`. |
+
+Wartość musi być dodatnią bezpieczną liczbą całkowitą (safe integer). Gdy ten limit odrzuca żądanie, log serwera podaje opcję, którą trzeba podnieść.
+
+Dużą grupę ograniczają też dwie opcje PATCH:
+
+* Jedno żądanie PATCH może dodać najwyżej `patch.maxTargets` członków, domyślnie 4000. Gdy podnosisz `groups.maxMembers` powyżej tej wartości, podnieś też `patch.maxTargets`, chyba że twój katalog rozkłada członków na kilka żądań.
+* Treść żądania może mieć najwyżej `patch.maxDocumentBytes`, domyślnie 1 MiB. Mieści się w niej około 5000 członków, gdy każdy wpis zawiera `value`, `$ref`, `display` i `type`.
+
+Rozmiary grup są zmierzone do 10 000 członków. Wyższa wartość `groups.maxMembers` jest przyjmowana z ostrzeżeniem przy starcie. Dodawanie i usuwanie członków, zmiana nazwy grupy oraz jej usunięcie aktualizują każdego członka, którego dotyczą, w jednej transakcji, z około trzema poleceniami bazy danych na każdego dodanego członka. Odpowiedź zwraca wszystkich członków grupy, a strona listy zwraca członków nawet 100 grup. Skonfiguruj katalog tak, aby wysyłał `excludedAttributes=members` albo mniejsze `count`, gdy ich nie potrzebuje.
+
+Nie ustawiaj `groups.maxMembers` poniżej rozmiaru grupy, którą już przechowujesz. Żądania, które zwracają jej członków, odpowiadają `500 Internal Server Error`, dopóki ponownie nie podniesiesz wartości.
 
 ## Discovery \[#discovery]
 
@@ -414,7 +446,7 @@ scim({
 | `patch.maxTargets`       | `4_000`     | Maksymalna łączna liczba atrybutów, wartości lub wpisów członków, których dotyczą wszystkie operacje. Przekroczenie limitu zwraca `400` z `scimType: "tooMany"`.                                             |
 | `patch.maxPathLength`    | `1_024`     | Maksymalna długość `path` operacji lub klucza atrybutu bez ścieżki, w jednostkach kodowych UTF-16. Przekroczenie limitu zwraca `400` z `scimType: "invalidPath"`.                                            |
 
-Każda skonfigurowana wartość musi być dodatnią bezpieczną liczbą całkowitą (safe integer). Podniesienie limitów PATCH nie podnosi limitów na zasób, takich jak limit 1000 członków grupy czy 20 adresów e-mail użytkownika. Gdy katalog przekracza limit, podziel aktualizację na mniejsze żądania PATCH albo podnieś odpowiednią opcję `patch` dla zaufanego ruchu aprowizacji.
+Każda skonfigurowana wartość musi być dodatnią bezpieczną liczbą całkowitą (safe integer). Podniesienie limitów PATCH nie podnosi limitów na zasób, takich jak `groups.maxMembers` czy limit 20 adresów e-mail użytkownika. Gdy katalog przekracza limit, podziel aktualizację na mniejsze żądania PATCH albo podnieś odpowiednią opcję `patch` dla zaufanego ruchu aprowizacji.
 
 ### Ścieżki PATCH użytkownika \[#user-patch-paths]
 

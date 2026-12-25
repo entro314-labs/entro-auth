@@ -2,8 +2,14 @@ import type { User } from "entro-auth";
 import { entroAuth } from "entro-auth";
 import { memoryAdapter } from "entro-auth/adapters/memory";
 import { describe, expect, it } from "vitest";
+import type { SCIMProjectedUserState } from ".";
 import { scim } from ".";
-import type { SCIMConnectionBinding, SCIMGroup, SCIMUser } from "./persistence";
+import type {
+	SCIMConnectionBinding,
+	SCIMGroup,
+	SCIMProjectionGrant,
+	SCIMUser,
+} from "./persistence";
 
 const USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User";
 const GROUP_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:Group";
@@ -159,4 +165,94 @@ describe("SCIM provisioning domain immutability", () => {
 			expect(data.scimGroup).toHaveLength(originalResource === "Group" ? 1 : 0);
 		},
 	);
+});
+
+describe("SCIM provisioning domain isolation", () => {
+	it("reconciles a User of two domains with the sources and grants of the changed one only", async () => {
+		const data = {
+			user: [] as User[],
+			session: [] as { id: string }[],
+			verification: [] as { id: string }[],
+			account: [] as { id: string }[],
+			scimConnectionBinding: [] as SCIMConnectionBinding[],
+			scimIdentityTombstone: [] as { id: string }[],
+			scimSubject: [] as { id: string; userId: string }[],
+			scimUser: [] as SCIMUser[],
+			scimGroup: [] as SCIMGroup[],
+			scimGroupMember: [] as { id: string }[],
+			scimProjectionGrant: [] as SCIMProjectionGrant[],
+		};
+		const reconciled: SCIMProjectedUserState[] = [];
+		const connections = ["acme", "globex"].map((id) => ({
+			id,
+			provisioningDomainId: `workspace-${id}`,
+			credentials: [
+				{ type: "bearer" as const, id: `${id}-token`, token: `${id}-token` },
+			],
+		}));
+		const auth = entroAuth({
+			baseURL: "http://localhost:3000",
+			database: memoryAdapter(data),
+			plugins: [
+				scim({
+					connections,
+					identity: {
+						resolveUser: () => {
+							const [existing] = data.user;
+							return existing
+								? { action: "link", userId: existing.id, profile: "preserve" }
+								: { action: "create" };
+						},
+					},
+					projection: {
+						roles: {
+							map: ({ connectionId }) => [`${connectionId}-admin`],
+							exists: () => true,
+						},
+						reconcileUser: (state) => {
+							reconciled.push(state);
+						},
+					},
+				}),
+			],
+		});
+		const groupIds: string[] = [];
+		for (const { id } of connections) {
+			const headers = { authorization: `Bearer ${id}-token` };
+			const user = await auth.api.createSCIMUser({
+				body: { schemas: [USER_SCHEMA], userName: "ada@example.com" },
+				headers,
+			});
+			const group = await auth.api.createSCIMGroup({
+				body: {
+					schemas: [GROUP_SCHEMA],
+					displayName: "Admins",
+					members: [{ value: user.id }],
+				},
+				headers,
+			});
+			groupIds.push(group.id);
+		}
+		expect(data.user).toHaveLength(1);
+		reconciled.length = 0;
+
+		await auth.api.deleteSCIMGroup({
+			params: { groupId: groupIds[0] ?? "" },
+			headers: { authorization: "Bearer acme-token" },
+		});
+
+		expect(reconciled).toEqual([
+			expect.objectContaining({
+				provisioningDomainId: "workspace-acme",
+				sources: [expect.objectContaining({ connectionId: "acme" })],
+				grants: [],
+			}),
+		]);
+		expect(data.scimProjectionGrant).toEqual([
+			expect.objectContaining({
+				provisioningDomainId: "workspace-globex",
+				role: "globex-admin",
+			}),
+		]);
+	});
 });

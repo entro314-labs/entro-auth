@@ -1,5 +1,5 @@
 import { EntroAuthError } from "@entro-auth/core/error";
-import type { SCIMPatchOptions } from "./configuration";
+import type { SCIMGroupOptions, SCIMPatchOptions } from "./configuration";
 import { createSCIMError } from "./scim-error";
 
 export interface ResolvedSCIMPatchOptions {
@@ -16,6 +16,26 @@ export const DEFAULT_SCIM_PATCH_OPTIONS: ResolvedSCIMPatchOptions = {
 	maxPathLength: 1_024,
 };
 
+export interface ResolvedSCIMGroupOptions {
+	readonly maxMembers: number;
+}
+
+const DEFAULT_SCIM_GROUP_OPTIONS: ResolvedSCIMGroupOptions = {
+	maxMembers: 1_000,
+};
+
+/**
+ * The largest Group the member reads and writes were measured with. A write
+ * runs about three statements per added member in one transaction, and a list
+ * page returns every member of up to 100 Groups.
+ */
+export const SCIM_MEASURED_GROUP_MEMBERS = 10_000;
+
+/** A `scim()` option that sets a limit a request can be refused by. */
+export type SCIMLimitOption =
+	| `patch.${keyof ResolvedSCIMPatchOptions}`
+	| `groups.${keyof ResolvedSCIMGroupOptions}`;
+
 /** Maximum JSON nesting depth accepted inside SCIM request and PATCH values. */
 export const SCIM_MAX_VALUE_DEPTH = 32;
 
@@ -29,13 +49,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function resolvePositiveSafeInteger(
 	value: unknown,
 	defaultValue: number,
-	optionName: keyof SCIMPatchOptions,
+	optionName: SCIMLimitOption,
 ): number {
 	if (value === undefined) return defaultValue;
 	if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
-		throw new EntroAuthError(
-			`SCIM patch.${optionName} must be a positive integer.`,
-		);
+		throw new EntroAuthError(`SCIM ${optionName} must be a positive integer.`);
 	}
 	return value;
 }
@@ -51,30 +69,47 @@ export function resolveSCIMPatchOptions(
 		maxDocumentBytes: resolvePositiveSafeInteger(
 			options.maxDocumentBytes,
 			DEFAULT_SCIM_PATCH_OPTIONS.maxDocumentBytes,
-			"maxDocumentBytes",
+			"patch.maxDocumentBytes",
 		),
 		maxOperations: resolvePositiveSafeInteger(
 			options.maxOperations,
 			DEFAULT_SCIM_PATCH_OPTIONS.maxOperations,
-			"maxOperations",
+			"patch.maxOperations",
 		),
 		maxTargets: resolvePositiveSafeInteger(
 			options.maxTargets,
 			DEFAULT_SCIM_PATCH_OPTIONS.maxTargets,
-			"maxTargets",
+			"patch.maxTargets",
 		),
 		maxPathLength: resolvePositiveSafeInteger(
 			options.maxPathLength,
 			DEFAULT_SCIM_PATCH_OPTIONS.maxPathLength,
-			"maxPathLength",
+			"patch.maxPathLength",
 		),
 	};
 }
 
-const limitOfError = new WeakMap<object, keyof ResolvedSCIMPatchOptions>();
+export function resolveSCIMGroupOptions(
+	options?: SCIMGroupOptions,
+): ResolvedSCIMGroupOptions {
+	if (options === undefined) return DEFAULT_SCIM_GROUP_OPTIONS;
+	if (!isRecord(options)) {
+		throw new EntroAuthError("SCIM groups options must be an object.");
+	}
+	return {
+		maxMembers: resolvePositiveSafeInteger(
+			options.maxMembers,
+			DEFAULT_SCIM_GROUP_OPTIONS.maxMembers,
+			"groups.maxMembers",
+		),
+	};
+}
 
-function limitError(
-	option: keyof ResolvedSCIMPatchOptions,
+const limitOfError = new WeakMap<object, SCIMLimitOption>();
+
+/** A SCIM error that remembers which option's limit refused the request. */
+export function createSCIMLimitError(
+	option: SCIMLimitOption,
 	...args: Parameters<typeof createSCIMError>
 ) {
 	const error = createSCIMError(...args);
@@ -83,20 +118,18 @@ function limitError(
 }
 
 /**
- * The `patch` option whose limit refused a request, when `error` is such a
+ * The `scim()` option whose limit refused a request, when `error` is such a
  * refusal. The directory that sent the request only sees the SCIM error, so
  * the plugin logs the option for whoever runs the server.
  */
-export function scimPatchLimitOf(
-	error: unknown,
-): keyof ResolvedSCIMPatchOptions | undefined {
+export function scimLimitOf(error: unknown): SCIMLimitOption | undefined {
 	return typeof error === "object" && error !== null
 		? limitOfError.get(error)
 		: undefined;
 }
 
 function payloadTooLargeError(maxBytes: number) {
-	return limitError("maxDocumentBytes", "PAYLOAD_TOO_LARGE", {
+	return createSCIMLimitError("patch.maxDocumentBytes", "PAYLOAD_TOO_LARGE", {
 		detail: `SCIM request body exceeds the maximum size of ${maxBytes} bytes`,
 	});
 }
@@ -330,7 +363,7 @@ export function createSCIMPatchBudget(
 		limits,
 		checkOperationsCount(count: number): void {
 			if (count > limits.maxOperations) {
-				throw limitError("maxOperations", "BAD_REQUEST", {
+				throw createSCIMLimitError("patch.maxOperations", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${limits.maxOperations} operations`,
 					scimType: "tooMany",
 				});
@@ -338,7 +371,7 @@ export function createSCIMPatchBudget(
 		},
 		checkPathLength(path: string): void {
 			if (path.length > limits.maxPathLength) {
-				throw limitError("maxPathLength", "BAD_REQUEST", {
+				throw createSCIMLimitError("patch.maxPathLength", "BAD_REQUEST", {
 					detail: `SCIM PATCH path exceeds the maximum length of ${limits.maxPathLength} characters`,
 					scimType: "invalidPath",
 				});
@@ -347,7 +380,7 @@ export function createSCIMPatchBudget(
 		chargeTargets(count: number): void {
 			targetCount += count;
 			if (targetCount > limits.maxTargets) {
-				throw limitError("maxTargets", "BAD_REQUEST", {
+				throw createSCIMLimitError("patch.maxTargets", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${limits.maxTargets} targets`,
 					scimType: "tooMany",
 				});
@@ -355,7 +388,7 @@ export function createSCIMPatchBudget(
 		},
 		inspectValue(value: unknown, maxDepth = SCIM_MAX_VALUE_DEPTH): void {
 			const throwTooManyValueEntries = (): never => {
-				throw limitError("maxTargets", "BAD_REQUEST", {
+				throw createSCIMLimitError("patch.maxTargets", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${maxVisitedNodes} value entries`,
 					scimType: "tooMany",
 				});

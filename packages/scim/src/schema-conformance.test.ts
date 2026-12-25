@@ -4,8 +4,8 @@ import { openAPI } from "entro-auth/plugins";
 import { describe, expect, it } from "vitest";
 import { scim } from ".";
 import {
-	APIGroupSchema,
-	OpenAPIGroupResourceSchema,
+	createAPIGroupSchema,
+	createOpenAPIGroupResourceSchema,
 	SCIMGroupResourceSchema,
 } from "./group-schemas";
 import { SCIM_RESOURCE_SCHEMA_REGISTRY } from "./resource-schema-registry";
@@ -88,8 +88,8 @@ describe("SCIM core schema conformance", () => {
 			schemaId: "urn:ietf:params:scim:schemas:core:2.0:Group",
 			filterAttributes: ["id", "displayName", "externalId"],
 		});
-		expect(SCIM_RESOURCE_SCHEMA_REGISTRY.Group.inputSchema).toBe(
-			APIGroupSchema,
+		expect(SCIM_RESOURCE_SCHEMA_REGISTRY.Group.createInputSchema).toBe(
+			createAPIGroupSchema,
 		);
 		expect(SCIM_RESOURCE_SCHEMA_REGISTRY.Group.discoverySchema).toBe(
 			SCIMGroupResourceSchema,
@@ -698,14 +698,15 @@ describe("SCIM core schema conformance", () => {
 			returned: "default",
 		});
 
+		const groupSchema = createAPIGroupSchema(1_000);
 		expect(
-			APIGroupSchema.safeParse({
+			groupSchema.safeParse({
 				displayName: "Engineering",
 				members: [{}],
 			}).success,
 		).toBe(false);
 		expect(
-			APIGroupSchema.parse({
+			groupSchema.parse({
 				schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"],
 				displayName: "Engineering",
 				members: [
@@ -750,12 +751,11 @@ describe("SCIM core schema conformance", () => {
 			"required",
 		);
 
-		expect(OpenAPIGroupResourceSchema.required).toEqual(["schemas", "id"]);
-		expect(
-			OpenAPIGroupResourceSchema.properties.members.items,
-		).not.toHaveProperty("required");
-		expect(OpenAPIGroupResourceSchema.properties.meta).not.toHaveProperty(
+		const groupResourceSchema = createOpenAPIGroupResourceSchema(1_000);
+		expect(groupResourceSchema.required).toEqual(["schemas", "id"]);
+		expect(groupResourceSchema.properties.members.items).not.toHaveProperty(
 			"required",
 		);
+		expect(groupResourceSchema.properties.meta).not.toHaveProperty("required");
 	});
 });

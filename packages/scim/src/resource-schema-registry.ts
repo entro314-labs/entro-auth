@@ -1,6 +1,6 @@
 import {
-	APIGroupSchema,
-	OpenAPIGroupResourceSchema,
+	createAPIGroupSchema,
+	createOpenAPIGroupResourceSchema,
 	SCIMGroupResourceSchema,
 	SCIMGroupResourceType,
 } from "./group-schemas";
@@ -57,8 +57,8 @@ export const SCIM_RESOURCE_SCHEMA_REGISTRY = {
 				discoverySchema: SCIMGroupResourceSchema,
 			},
 		],
-		inputSchema: APIGroupSchema,
-		openAPISchema: OpenAPIGroupResourceSchema,
+		createInputSchema: createAPIGroupSchema,
+		createOpenAPISchema: createOpenAPIGroupResourceSchema,
 		discoverySchema: SCIMGroupResourceSchema,
 		resourceType: SCIMGroupResourceType,
 		filterAttributes: ["id", "displayName", "externalId"] as const,

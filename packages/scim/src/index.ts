@@ -49,9 +49,11 @@ import { stripSCIMResourceNullAttributes } from "./null-attributes";
 import {
 	assertBoundedPatchJsonBytes,
 	readBoundedSCIMRequestBody,
+	resolveSCIMGroupOptions,
 	resolveSCIMPatchOptions,
+	SCIM_MEASURED_GROUP_MEMBERS,
 	SCIM_MIN_RESOURCE_DOCUMENT_BYTES,
-	scimPatchLimitOf,
+	scimLimitOf,
 } from "./patch-limits";
 import {
 	createReconcileSCIMProjectionEndpoint,
@@ -162,19 +164,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Says in the server's log which `patch` option refused a request. The
+ * Says in the server's log which option's limit refused a request. The
  * directory that sent it reads the SCIM error; whoever runs the server would
  * otherwise only see that provisioning stopped.
  */
-function warnOfPatchLimit(
+function warnOfLimit(
 	logger: { warn: (message: string) => void },
 	error: unknown,
 ): void {
-	const option = scimPatchLimitOf(error);
+	const option = scimLimitOf(error);
 	if (option === undefined) return;
 	const detail = error instanceof Error ? error.message : "over a limit";
+	const tooLarge =
+		option === "groups.maxMembers"
+			? "has Groups this large"
+			: "sends requests this large";
 	logger.warn(
-		`[scim] A request was refused: ${detail}. If your directory sends requests this large, raise \`patch.${option}\` in scim().`,
+		`[scim] A request was refused: ${detail}. If your directory ${tooLarge}, raise \`${option}\` in scim().`,
 	);
 }
 
@@ -360,6 +366,7 @@ function validateConnections(options: SCIMOptions): void {
  */
 function createSCIMPlugin(options: SCIMOptions) {
 	const patchLimits = resolveSCIMPatchOptions(options.patch);
+	const { maxMembers } = resolveSCIMGroupOptions(options.groups);
 	const authenticator = createSCIMConnectionAuthenticator(options);
 	const connectionMiddleware = authenticator.middleware;
 	const identity = createSCIMIdentityCoordinator(options);
@@ -377,6 +384,11 @@ function createSCIMPlugin(options: SCIMOptions) {
 		version: PACKAGE_VERSION,
 		$ERROR_CODES: SCIM_ERROR_CODES,
 		init(ctx) {
+			if (maxMembers > SCIM_MEASURED_GROUP_MEMBERS) {
+				ctx.logger.warn(
+					`[scim] \`groups.maxMembers\` is ${maxMembers}. Groups above ${SCIM_MEASURED_GROUP_MEMBERS} members are not measured: a write changes every member in one transaction and a list returns every member of each Group, so large ones can time out or run out of memory.`,
+				);
+			}
 			if (supportsNativeSCIMTransactions(ctx.adapter)) return;
 			ctx.logger.error(
 				`${SCIM_NATIVE_TRANSACTION_MESSAGE} SCIM routes and SCIM connection changes will return 501.`,
@@ -415,17 +427,26 @@ function createSCIMPlugin(options: SCIMOptions) {
 				options,
 				projection,
 			),
-			createSCIMGroup: createSCIMGroup(connectionMiddleware, projection),
+			createSCIMGroup: createSCIMGroup(
+				connectionMiddleware,
+				projection,
+				maxMembers,
+			),
 			deleteSCIMGroup: deleteSCIMGroup(connectionMiddleware, projection),
-			getSCIMGroup: getSCIMGroup(connectionMiddleware),
-			listSCIMGroups: listSCIMGroups(connectionMiddleware),
-			searchSCIMGroups: searchSCIMGroups(connectionMiddleware),
+			getSCIMGroup: getSCIMGroup(connectionMiddleware, maxMembers),
+			listSCIMGroups: listSCIMGroups(connectionMiddleware, maxMembers),
+			searchSCIMGroups: searchSCIMGroups(connectionMiddleware, maxMembers),
 			patchSCIMGroup: patchSCIMGroup(
 				connectionMiddleware,
 				projection,
+				maxMembers,
 				patchLimits,
 			),
-			replaceSCIMGroup: replaceSCIMGroup(connectionMiddleware, projection),
+			replaceSCIMGroup: replaceSCIMGroup(
+				connectionMiddleware,
+				projection,
+				maxMembers,
+			),
 			createSCIMUser: createSCIMUser(
 				connectionMiddleware,
 				identity,
@@ -622,7 +643,7 @@ function createSCIMPlugin(options: SCIMOptions) {
 							}
 							return;
 						} catch (error) {
-							warnOfPatchLimit(ctx.context.logger, error);
+							warnOfLimit(ctx.context.logger, error);
 							throw error;
 						}
 					}),
@@ -634,7 +655,7 @@ function createSCIMPlugin(options: SCIMOptions) {
 					handler: createAuthMiddleware(async (ctx) => {
 						ctx.setHeader(SCIM_RESPONSE_MARKER, "1");
 						const returned: unknown = ctx.context.returned;
-						warnOfPatchLimit(ctx.context.logger, returned);
+						warnOfLimit(ctx.context.logger, returned);
 						if (!isAPIErrorLike(returned) || isSCIMErrorBody(returned.body)) {
 							return;
 						}
@@ -1080,6 +1101,7 @@ export type SCIMEndpoints = SCIMPlugin["endpoints"];
 export function scim(options: SCIMOptions): SCIMPlugin {
 	validateConnections(options);
 	resolveSCIMPatchOptions(options.patch);
+	resolveSCIMGroupOptions(options.groups);
 	return createSCIMPlugin(options);
 }
 
@@ -1106,6 +1128,7 @@ export type {
 	SCIMEmail,
 	SCIMEnterpriseUser,
 	SCIMGroupAuthorizationSource,
+	SCIMGroupOptions,
 	SCIMIdentity,
 	SCIMIdentityResolution,
 	SCIMIdentityResolutionContext,
