@@ -657,7 +657,7 @@ export function googleWorkspaceClient(
 		} catch (e) {
 			if (!(isScimError(e) && e.status === 409)) throw e;
 			// Held by another of ours: this one goes to its spare address. Anything else (our own
-			// create whose reply was lost, someone else's group) is left to the caller, as before.
+			// create whose reply was lost, someone else's group) is left to the caller.
 			const spare = await spareEmail(externalId);
 			const held = spare ? await groupAt(await groupEmail(externalId)) : null;
 			if (!spare || !held?.externalId || held.externalId === externalId)

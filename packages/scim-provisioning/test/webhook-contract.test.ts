@@ -1,4 +1,4 @@
-// The 1.0 contract: webhook events carry schemaVersion; receivers can rotate the secret by
+// What receivers rely on: webhook events carry schemaVersion; receivers can rotate the secret by
 // accepting several; signature failures are a typed error with a reason; ScimGroup and
 // SCIM_GROUP_SCHEMA are exported like their user counterparts.
 import { describe, expect, it } from "vitest";

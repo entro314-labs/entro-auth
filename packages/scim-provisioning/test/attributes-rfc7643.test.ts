@@ -13,7 +13,7 @@ const FIELDS = {
 	tz: { type: "string" },
 } as const;
 
-/** The four by name: `true` reads only the attributes it read in 1.5. */
+/** The four by name: `true` doesn't read them. */
 const FOUR = {
 	preferredLanguage: "preferredLanguage",
 	locale: "locale",

@@ -217,7 +217,7 @@ const keyOf = (targetId: string, userId: string) => `${targetId}:${userId}`;
 /** An organization's group at a target. User ids never contain ":group:". */
 const groupKeyOf = (targetId: string, organizationId: string) =>
 	`${targetId}:group:${organizationId}`;
-/** "group" is an organization's group (its key and kind kept from 0.1.0); "team" and "role" are the others. */
+/** "group" is an organization's group; "team" and "role" are the others. */
 export type Kind = "user" | "group" | "team" | "role";
 export type GroupRef = { kind: Exclude<Kind, "user">; id: string };
 /**
@@ -297,18 +297,13 @@ const RATE_LIMITED_LOUD_MS = 24 * 3_600_000;
 /**
  * A role group's id is "<organization id>:<role>", and roles are named by people: "Admin" and
  * "admin" can both exist. Keys must stay distinct under a case-insensitive collation (MySQL's), so
- * a role with anything beyond [a-z0-9_-] is written as "~" and its UTF-8 in hex. Plain roles keep
- * the form 0.3 wrote, so their links and jobs are found as before.
+ * a role with anything beyond [a-z0-9_-] is written as "~" and its UTF-8 in hex.
  */
 const SAFE_ROLE = /^[a-z0-9_-]*$/;
 const hexOf = (text: string) =>
 	[...new TextEncoder().encode(text)]
 		.map((b) => b.toString(16).padStart(2, "0"))
 		.join("");
-const textOfHex = (hex: string) =>
-	new TextDecoder().decode(
-		Uint8Array.from(hex.match(/../g) ?? [], (h) => Number.parseInt(h, 16)),
-	);
 const roleKeyPart = (id: string) => {
 	const at = id.indexOf(":");
 	const role = id.slice(at + 1);
@@ -320,18 +315,15 @@ const keyFor = (kind: JobKind, targetId: string, id: string) =>
 		: kind === "group"
 			? groupKeyOf(targetId, id)
 			: `${targetId}:${kind}:${kind === "role" ? roleKeyPart(id) : id}`;
-/** The key 0.3 wrote for a role group, unencoded: found and moved to the new key once. */
-const legacyRoleKey = (targetId: string, id: string) =>
-	`${targetId}:role:${id}`;
 
 export interface GroupLink {
 	id: string;
 	key: string;
 	targetId: string;
 	organizationId: string;
-	/** Which group: "group", "team" or "role", and its id. Null in links written before 1.0. */
-	kind?: string | null;
-	subjectId?: string | null;
+	/** Which group: its organization's, a team's or a role's, and that one's id. */
+	kind: GroupRef["kind"];
+	subjectId: string;
 	/** The app's id for the group; empty while its create is pending. */
 	remoteId: string;
 	displayName: string;
@@ -2313,7 +2305,7 @@ export function outbox(
 	/** Does this target have groups of any kind? */
 	const hasGroups = (target: Target) =>
 		!!(target.groups || target.teamGroups || target.roleGroups);
-	/** The externalId a group carries at the app: the organization's id (as in 0.1.0), or the team's or role's. */
+	/** The externalId a group carries at the app: the organization's id, or the team's or role's. */
 	const externalIdOf = (ref: GroupRef) =>
 		ref.kind === "group" ? ref.id : `${ref.kind}:${ref.id}`;
 	/** Roles on a member row: Entro Auth keeps several as "admin,member". */
@@ -2493,7 +2485,6 @@ export function outbox(
 		fields: { remoteId: string; displayName: string; adopted?: boolean },
 	) {
 		const key = keyFor(ref.kind, target.id, ref.id);
-		// kind and subjectId are written on every save, so links from before 1.0 gain them too.
 		const update = {
 			...fields,
 			kind: ref.kind,
@@ -2524,23 +2515,7 @@ export function outbox(
 		const client = clientFor(paced(target), change);
 		const key = keyFor(ref.kind, target.id, ref.id);
 		const externalId = externalIdOf(ref);
-		let link = await findGroupLink(key);
-		// A role group linked by 0.3 under its unencoded key: moved to the new key, so it's still ours.
-		if (
-			!link &&
-			ref.kind === "role" &&
-			key !== legacyRoleKey(target.id, ref.id)
-		) {
-			const legacy = await findGroupLink(legacyRoleKey(target.id, ref.id));
-			if (legacy) {
-				await adapter.updateMany({
-					model: GROUP_LINK_MODEL,
-					where: [{ field: "id", value: legacy.id }],
-					update: { key, kind: ref.kind, subjectId: ref.id },
-				});
-				link = { ...legacy, key };
-			}
-		}
+		const link = await findGroupLink(key);
 		// Decommissioning, and another target at the same app still uses this group (one organization's
 		// two targets there): it's left as it is, and only this target's link goes.
 		if (
@@ -2833,7 +2808,7 @@ export function outbox(
 		// Look before creating: a group of this name that isn't ours is refused here, before any
 		// pending link exists, so a pending link always means "our own create may have made it". With
 		// one pending (a reply lost, or a 202 not yet done), ours by externalId is taken up here
-		// rather than created again; any other is left to the create's 409, as before.
+		// rather than created again; any other is left to the create's 409.
 		const existing = await client.findGroupByName(displayName, externalId);
 		if (existing && (!pendingBefore || existing.externalId === externalId)) {
 			if (existing.externalId !== externalId || (await otherOwner(existing.id)))
@@ -2990,33 +2965,10 @@ export function outbox(
 		return uniqueRefs(refs);
 	}
 
-	/**
-	 * A link's group: from its kind and subjectId, or, for a link written before 1.0, from its key
-	 * ("<target>:group|team|role:<id>").
-	 */
-	const refOfLink = (l: GroupLink): GroupRef => {
-		if (
-			(l.kind === "group" || l.kind === "team" || l.kind === "role") &&
-			l.subjectId
-		)
-			return { kind: l.kind, id: l.subjectId };
-		const rest = l.key.slice(l.targetId.length + 1);
-		const at = rest.indexOf(":");
-		const kind = rest.slice(0, at);
-		if (kind === "role") {
-			const id = rest.slice(at + 1);
-			const sep = id.indexOf(":");
-			return {
-				kind,
-				id: id.slice(sep + 1).startsWith("~")
-					? `${id.slice(0, sep)}:${textOfHex(id.slice(sep + 2))}`
-					: id,
-			};
-		}
-		return kind === "team"
-			? { kind, id: rest.slice(at + 1) }
-			: { kind: "group", id: l.organizationId };
-	};
+	const refOfLink = (l: GroupLink): GroupRef => ({
+		kind: l.kind,
+		id: l.subjectId,
+	});
 	const uniqueRefs = (refs: GroupRef[]) => [
 		...new Map(refs.map((r) => [`${r.kind}:${r.id}`, r])).values(),
 	];

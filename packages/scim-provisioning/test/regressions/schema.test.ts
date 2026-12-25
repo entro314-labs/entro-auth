@@ -1,12 +1,10 @@
 // Entro Auth checks the plugin's schema at runtime: a changed table breaks every request until the
 // host migrates. So the schema is pinned here, and any change to it is deliberate and announced.
-// 0.1.0 to 0.3.x: unchanged. 1.0: group links gain `kind` and `subjectId`, and links `adopted`
-// (all optional, so rows written before stay valid). Since: group links gain `adopted` too
-// (optional), for a group taken over with `adopt: true`.
+// These are the tables 2.2.0, the package's first release, made.
 import { expect, it } from "vitest";
 import { scimProvisioning } from "../../src";
 
-const v1 = {
+const tables = {
 	scimProvisioningJob: [
 		"key",
 		"targetId",
@@ -46,7 +44,7 @@ const v1 = {
 	],
 };
 
-it("the schema is 1.0's", () => {
+it("the tables are the released ones", () => {
 	const schema = scimProvisioning({ targets: [] }).schema as Record<
 		string,
 		{ fields: Record<string, { required?: boolean }> }
@@ -58,8 +56,8 @@ it("the schema is 1.0's", () => {
 				Object.keys(s.fields),
 			]),
 		),
-	).toEqual(v1);
-	// The new columns are optional: rows from before 1.0 have neither.
+	).toEqual(tables);
+	// Optional since 2.2.0: making one required would be a migration for every host.
 	expect(schema.scimProvisioningGroupLink?.fields.kind?.required).toBe(false);
 	expect(schema.scimProvisioningGroupLink?.fields.subjectId?.required).toBe(
 		false,
@@ -67,7 +65,7 @@ it("the schema is 1.0's", () => {
 	expect(schema.scimProvisioningGroupLink?.fields.adopted?.required).toBe(
 		false,
 	);
-	// 1.4: jobs are indexed by target (an index only: Entro Auth doesn't check it, so no migration is forced).
+	// Jobs are indexed by target.
 	expect(schema.scimProvisioningJob?.fields.targetId).toMatchObject({
 		index: true,
 	});

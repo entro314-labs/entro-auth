@@ -1,4 +1,4 @@
-// Found in the second independent review, before 1.0:
+// Found in the second independent review:
 // - scimProvisioningQueue didn't take a user out of a group they'd left outside the endpoints;
 // - there was no way to list which jobs failed, only counts;
 // - endpoint bodies dropped unknown keys (a `targetID` typo reconciled every target) and took any
@@ -151,7 +151,7 @@ describe("status", () => {
 	});
 });
 
-describe("upgrading from 0.3", () => {
+describe("a reconcile without a limit", () => {
 	it("a reconcile from the start that doesn't finish says so in the log", async () => {
 		const h = await createHost();
 		const warn = vi.spyOn(h.ctx.logger, "warn");
@@ -166,7 +166,7 @@ describe("upgrading from 0.3", () => {
 				Date.now(),
 				Date.now(),
 			);
-		// As a 0.3 caller does it: no limit, no cursor, next ignored.
+		// No limit, no cursor, next ignored.
 		await h.auth.api.scimProvisioningReconcile({ body: {} });
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("after: next"));
 		// A caller that pages (a limit) isn't warned.

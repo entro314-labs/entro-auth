@@ -1,10 +1,9 @@
 // Group links say which group they are (`kind`: group, team or role; `subjectId`: the
-// organization's, team's or role's id) in their own columns; links written before 1.0 have
-// neither, and are still read from their key.
+// organization's, team's or role's id) in their own columns.
 import { expect, it } from "vitest";
 import { createHost } from "../support/host";
 
-it("new group links carry kind and subjectId; old ones without them still update their group", async () => {
+it("group links carry kind and subjectId", async () => {
 	const h = await createHost({
 		targets: [{ id: "app", groups: true, teamGroups: true }],
 	});
@@ -68,22 +67,4 @@ it("new group links carry kind and subjectId; old ones without them still update
 		organizationId: org!.id,
 	});
 	expect(shape.every((l) => l.kind && l.subjectId)).toBe(true);
-
-	// As written before 1.0: no kind, no subjectId. A rename still finds and updates the team's group.
-	await h.ctx.adapter.updateMany({
-		model: "scimProvisioningGroupLink",
-		where: [],
-		update: { kind: null, subjectId: null },
-	});
-	await h.auth.api.updateTeam({
-		body: { teamId: team.id, data: { name: "Blue" } },
-		headers,
-	});
-	await h.settle();
-	expect([...h.app.groups.values()].map((g) => g.displayName)).toContain(
-		"Acme / Blue",
-	);
-	expect([...h.app.groups.values()].map((g) => g.displayName)).not.toContain(
-		"Acme / Red",
-	);
 });

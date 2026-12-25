@@ -1,4 +1,4 @@
-// Found in the third review, before 1.0:
+// Found in the third review:
 // - F1: after a create whose reply was lost, at an app that drops externalId, a retry that found
 //   the account but couldn't take it over (a custom userName, an unverified email) dropped the
 //   pending link: our own account stayed active at the app, and a later ban "succeeded" without a

@@ -838,7 +838,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 			[JOB_MODEL]: {
 				fields: {
 					key: { type: "string", required: true, unique: true },
-					/** Indexed (1.4): a target's runs, its status counts and removing a target scanned every job. */
+					/** Indexed: a target's runs, its status counts and removing a target would scan every job. */
 					targetId: { type: "string", required: true, index: true },
 					userId: { type: "string", required: true, index: true },
 					version: { type: "number", required: true },
@@ -873,9 +873,9 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 					targetId: { type: "string", required: true, index: true },
 					/** The organization the group belongs to (its own group's, or its team's or role's). */
 					organizationId: { type: "string", required: true, index: true },
-					/** "group" (an organization), "team" or "role"; empty in links written before 1.0. */
+					/** "group" (an organization), "team" or "role". */
 					kind: { type: "string", required: false },
-					/** The organization's, team's or role's id; empty in links written before 1.0. */
+					/** The organization's, team's or role's id. */
 					subjectId: { type: "string", required: false },
 					remoteId: { type: "string", required: true, index: true },
 					displayName: { type: "string", required: true },
@@ -1423,7 +1423,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 								: resumeAt === undefined
 									? all.length
 									: all.indexOf(resumeAt) + (resumeAt === cursor ? 1 : 0);
-						// Without a registry, every target unless `limit` asks for pages, as before 1.1.
+						// Without a registry, every target unless `limit` asks for pages.
 						const limit =
 							ctx.body?.limit ?? (options.registry ? 25 : all.length);
 						ids = all.slice(from, from + limit);
@@ -1899,7 +1899,7 @@ export function scimProvisioning(options: ScimProvisioningOptions) {
 						else return ctx.json({ queued: 0, next: null as string | null });
 					}
 					const page = () => Math.min(500, budget);
-					// A caller from 0.3 (no limit, no cursor) expected everything in one call: say it isn't.
+					// A caller that gives no limit and no cursor may expect everything in one call: say it isn't.
 					const stopped = (next: string) => {
 						if (ctx.body?.limit === undefined && ctx.body?.after === undefined)
 							ctx.context.logger.warn(

@@ -180,8 +180,8 @@ export const ATTRIBUTE_NAMES = [
 	"honorificSuffix",
 ] as const;
 /**
- * What `true` reads: the attributes it read when it came (1.4). The four added since are named
- * (`{ timezone: "timezone" }`), so upgrading never starts sending, or clearing, what a host didn't ask for.
+ * What `true` reads. The others are named (`{ timezone: "timezone" }`), so `true` never sends, or
+ * clears, one a host didn't ask for.
  */
 const TRUE_ATTRIBUTES = [
 	"title",

@@ -58,7 +58,7 @@ Open:
 - A group's members are read in one answer (SCIM `attributes=members`): a group whose member list passes 16 MiB fails its delivery (retried) instead of being read.
 - Its job table, leases and retries duplicate what the framework's `outbox` plugin does. Decide whether to move delivery onto it.
 - Stored targets: host names are resolved and refused when private (through `process.getBuiltinModule("node:dns")`), but a name that resolves differently a moment later (DNS rebinding) is not ruled out, and where the runtime cannot resolve names (Workers) only the URL is checked. `registry.fetch` with an egress proxy is the answer for both.
-- Comments and code still speak of the source's own versions (links "written before 1.0", "a caller from 0.3") and keep their compatibility paths, though no such data exists here.
+- Done 2026-12-25: comments no longer speak of the source's own versions, and the two paths that read data only those versions wrote are gone: a role group's link under an unencoded key, and a group link without `kind` and `subjectId`. 2.2.0, the first release here, and every release since write the encoded key and both columns. A database filled by the source package before its 1.0 cannot be carried over.
 
 ## SAML identity provider package (taken 2026-12-21)
 
