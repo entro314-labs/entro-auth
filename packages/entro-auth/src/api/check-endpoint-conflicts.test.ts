@@ -409,6 +409,77 @@ describe("checkEndpointConflicts", () => {
 		);
 	});
 
+	describe("routes the router does not serve", () => {
+		const get = (path: `/${string}`) =>
+			endpoint(path, { method: "GET" }, vi.fn());
+
+		it("should not report an endpoint that a later plugin replaces under the same key", () => {
+			const plugins: EntroAuthPlugin[] = [
+				{ id: "first", endpoints: { getKeys: get("/keys") } },
+				{ id: "second", endpoints: { getKeys: get("/keys") } },
+			];
+
+			checkEndpointConflicts({ plugins }, mockLogger);
+
+			expect(mockLogger.error).not.toHaveBeenCalled();
+		});
+
+		it("should still report the replacing endpoint against another key", () => {
+			const plugins: EntroAuthPlugin[] = [
+				{ id: "first", endpoints: { getKeys: get("/keys") } },
+				{ id: "second", endpoints: { getKeys: get("/keys") } },
+				{ id: "third", endpoints: { listKeys: get("/keys") } },
+			];
+
+			checkEndpointConflicts({ plugins }, mockLogger);
+
+			expect(mockLogger.error).toHaveBeenCalledExactlyOnceWith(
+				expect.stringContaining(
+					'"/keys" [GET] used by plugins: second, third\n',
+				),
+			);
+		});
+
+		it("should not report a server-only endpoint that has a path", () => {
+			const serverOnly = createAuthEndpoint(
+				"/keys",
+				{ method: "GET", metadata: { SERVER_ONLY: true } },
+				vi.fn(),
+			);
+			const plugins: EntroAuthPlugin[] = [
+				{ id: "first", endpoints: { getKeys: get("/keys") } },
+				{ id: "second", endpoints: { readKeys: serverOnly } },
+			];
+
+			checkEndpointConflicts({ plugins }, mockLogger);
+
+			expect(mockLogger.error).not.toHaveBeenCalled();
+		});
+	});
+
+	it("should name only the plugins whose methods conflict", () => {
+		const plugins: EntroAuthPlugin[] = [
+			{
+				id: "first",
+				endpoints: { read: endpoint("/keys", { method: "GET" }, vi.fn()) },
+			},
+			{
+				id: "second",
+				endpoints: { list: endpoint("/keys", { method: "GET" }, vi.fn()) },
+			},
+			{
+				id: "writer",
+				endpoints: { write: endpoint("/keys", { method: "POST" }, vi.fn()) },
+			},
+		];
+
+		checkEndpointConflicts({ plugins }, mockLogger);
+
+		expect(mockLogger.error).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining('"/keys" [GET] used by plugins: first, second\n'),
+		);
+	});
+
 	it("should handle plugins with no endpoints", () => {
 		const plugin1: EntroAuthPlugin = {
 			id: "plugin1",

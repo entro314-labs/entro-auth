@@ -73,39 +73,40 @@ export function checkEndpointConflicts(
 		{ pluginId: string; endpointKey: string; methods: string[] }[]
 	>();
 
-	options.plugins?.forEach((plugin) => {
-		if (plugin.endpoints) {
-			for (const [key, endpoint] of Object.entries(plugin.endpoints)) {
-				if (
-					endpoint &&
-					"path" in endpoint &&
-					typeof endpoint.path === "string"
-				) {
-					const path = endpoint.path;
-					let methods: string[] = [];
-					if (endpoint.options && "method" in endpoint.options) {
-						if (Array.isArray(endpoint.options.method)) {
-							methods = endpoint.options.method;
-						} else if (typeof endpoint.options.method === "string") {
-							methods = [endpoint.options.method];
-						}
-					}
-					if (methods.length === 0) {
-						methods = ["*"];
-					}
+	// Plugin endpoints are merged by key, so a later plugin's endpoint replaces
+	// an earlier one and only the last is mounted.
+	const endpoints = new Map<string, { pluginId: string; endpoint: Endpoint }>();
+	for (const plugin of options.plugins ?? []) {
+		for (const [key, endpoint] of Object.entries(plugin.endpoints ?? {})) {
+			endpoints.set(key, { pluginId: plugin.id, endpoint });
+		}
+	}
 
-					if (!endpointRegistry.has(path)) {
-						endpointRegistry.set(path, []);
-					}
-					endpointRegistry.get(path)!.push({
-						pluginId: plugin.id,
-						endpointKey: key,
-						methods,
-					});
-				}
+	for (const [key, { pluginId, endpoint }] of endpoints) {
+		// The router mounts neither an endpoint without a path nor a server-only one.
+		if (!endpoint?.path || endpoint.options?.metadata?.SERVER_ONLY) continue;
+		const path = endpoint.path;
+		let methods: string[] = [];
+		if (endpoint.options && "method" in endpoint.options) {
+			if (Array.isArray(endpoint.options.method)) {
+				methods = endpoint.options.method;
+			} else if (typeof endpoint.options.method === "string") {
+				methods = [endpoint.options.method];
 			}
 		}
-	});
+		if (methods.length === 0) {
+			methods = ["*"];
+		}
+
+		if (!endpointRegistry.has(path)) {
+			endpointRegistry.set(path, []);
+		}
+		endpointRegistry.get(path)!.push({
+			pluginId,
+			endpointKey: key,
+			methods,
+		});
+	}
 
 	const conflicts: {
 		path: string;
@@ -137,7 +138,7 @@ export function checkEndpointConflicts(
 			}
 
 			if (hasConflict) {
-				const uniquePlugins = [...new Set(entries.map((e) => e.pluginId))];
+				const conflictingPlugins = new Set<string>();
 				const conflictingMethods: string[] = [];
 
 				for (const [method, plugins] of methodMap.entries()) {
@@ -147,12 +148,15 @@ export function checkEndpointConflicts(
 						(method !== "*" && methodMap.has("*"))
 					) {
 						conflictingMethods.push(method);
+						for (const pluginId of plugins) {
+							conflictingPlugins.add(pluginId);
+						}
 					}
 				}
 
 				conflicts.push({
 					path,
-					plugins: uniquePlugins,
+					plugins: [...conflictingPlugins],
 					conflictingMethods,
 				});
 			}
