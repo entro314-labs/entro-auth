@@ -12,6 +12,7 @@
 		"packages/entro-auth/src/client/test-plugin.ts",
 		"packages/oauth-provider/src/test-utils/dpop.ts",
 		"packages/entro-auth/src/test-utils/legacy-adapter.ts",
+		"packages/entro-auth/src/test-utils/secret-rotation.ts",
 		"packages/agent-auth/src/__tests__/helpers.ts",
 		"packages/iris/src/cookie-jar.ts",
 		"packages/infra/src/fake-service.ts",
