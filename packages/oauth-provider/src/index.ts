@@ -16,6 +16,10 @@ export {
 	type OAuthIdJagIssuanceOptions,
 	type OAuthIdJagIssuanceRequest,
 } from "./id-jag";
+export type {
+	OAuthIdJagAuthorizationDetailsType,
+	OAuthIdJagAuthorizationDetailsTypes,
+} from "./id-jag-details";
 export {
 	type OAuthIdentityAssertionGrantOptions,
 	type OAuthTrustedIdJagIssuer,

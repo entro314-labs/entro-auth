@@ -13,8 +13,15 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import { parseAuthorizationDetails } from "./authorization-details";
 import type { OAuthClientCertificateThumbprint } from "./client-certificate";
 import { resolveClientCertificate } from "./client-certificate";
+import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
+import {
+	findUncoveredLocation,
+	grantIdJagDetails,
+	INVALID_DETAILS,
+} from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import {
 	invalidateRefreshFamily,
@@ -24,6 +31,7 @@ import {
 import { findRefreshToken } from "./token-lookup";
 import type {
 	Confirmation,
+	OAuthAuthorizationDetail,
 	OAuthExtensionGrantHandlerInput,
 	OAuthTokenResponse,
 	SchemaClient,
@@ -161,6 +169,22 @@ export interface OAuthIdJagAudience {
 	 * @default false
 	 */
 	bindClientCertificate?: boolean;
+	/**
+	 * The RFC 9396 authorization details types a client may request for this
+	 * authorization server, keyed by `type`. They mean what that server
+	 * defines. A request with any other type, or with a detail its type's
+	 * `validate` refuses, fails with `invalid_authorization_details`; details
+	 * are never dropped or passed on unchecked.
+	 *
+	 * Each of a detail's `locations` must be one of `resources` or a URL under
+	 * one, and when the request names a `resource`, one of those or under it.
+	 *
+	 * @default undefined, `authorization_details` is refused
+	 */
+	authorizationDetailsTypes?: OAuthIdJagAuthorizationDetailsTypes<{
+		client: SchemaClient<Scope[]>;
+		user: User;
+	}>;
 }
 
 /** An ID-JAG request that passed every built-in check. */
@@ -195,6 +219,11 @@ export interface OAuthIdJagIssuanceRequest {
 	 * defines, so this server does not check them against its own scopes.
 	 */
 	scopes: string[];
+	/**
+	 * The RFC 9396 authorization details the ID-JAG carries, as the audience's
+	 * `authorizationDetailsTypes` granted them. Absent without any.
+	 */
+	authorizationDetails?: OAuthAuthorizationDetail[];
 	/**
 	 * What the ID-JAG will be bound to as `cnf`: the DPoP key the client proved
 	 * on this request (`jkt`), or for an audience with `bindClientCertificate`,
@@ -595,6 +624,42 @@ async function resolveAudienceSubject(
 }
 
 /**
+ * Grants the `authorization_details` of a request (draft §4.3.3, RFC 9396 §5):
+ * every detail passes its type's check and names only locations under the
+ * audience's resources and the requested ones, or the request is refused.
+ */
+async function grantRequestedDetails(
+	ctx: GenericEndpointContext,
+	requested: unknown,
+	target: OAuthIdJagAudience,
+	request: { client: SchemaClient<Scope[]>; user: User; resources: string[] },
+): Promise<OAuthAuthorizationDetail[]> {
+	const refuse = (description: string): never =>
+		tokenError("BAD_REQUEST", "invalid_authorization_details", description);
+	const invalid = () => refuse(INVALID_DETAILS);
+	if (typeof requested !== "string") return invalid();
+	const { client, user, resources } = request;
+	const details = await grantIdJagDetails(
+		parseAuthorizationDetails(requested, invalid),
+		{
+			types: target.authorizationDetailsTypes,
+			input: { client, user },
+			ctx,
+			invalid,
+		},
+	);
+	const uncovered =
+		findUncoveredLocation(details, target.resources ?? []) ??
+		(resources.length ? findUncoveredLocation(details, resources) : undefined);
+	if (uncovered !== undefined) {
+		refuse(
+			`authorization_details location ${uncovered} is not under a resource of the audience${resources.length ? " that the request names" : ""}`,
+		);
+	}
+	return details;
+}
+
+/**
  * Issues an ID-JAG for a token-exchange request with `requested_token_type`
  * `urn:ietf:params:oauth:token-type:id-jag` (draft §4.3). The client trades
  * an ID token this server issued to it for a short-lived grant it presents at
@@ -628,7 +693,10 @@ export async function issueIdJag(
 	if (body.actor_token !== undefined || body.actor_token_type !== undefined) {
 		deny("actor_token is not supported for an ID-JAG");
 	}
-	if (body.authorization_details !== undefined) {
+	if (
+		body.authorization_details !== undefined &&
+		!options.audiences.some((audience) => audience.authorizationDetailsTypes)
+	) {
 		deny("authorization_details is not supported for an ID-JAG");
 	}
 	const audiences = parameterValues(body.audience);
@@ -719,6 +787,14 @@ export async function issueIdJag(
 	const scopes = [
 		...new Set(parseScopes(typeof body.scope === "string" ? body.scope : "")),
 	];
+	const authorizationDetails =
+		body.authorization_details === undefined
+			? undefined
+			: await grantRequestedDetails(ctx, body.authorization_details, target, {
+					client,
+					user,
+					resources,
+				});
 	const sub = await resolveAudienceSubject(input, target, user.id);
 	const request: OAuthIdJagIssuanceRequest = {
 		client,
@@ -730,6 +806,7 @@ export async function issueIdJag(
 		clientId,
 		resources,
 		scopes,
+		...(authorizationDetails ? { authorizationDetails } : {}),
 		...(binding ? { confirmation: binding } : {}),
 	};
 	if (
@@ -764,6 +841,9 @@ export async function issueIdJag(
 				? { resource: resources.length === 1 ? resources[0] : resources }
 				: {}),
 			...(scopes.length ? { scope: scopes.join(" ") } : {}),
+			...(authorizationDetails
+				? { authorization_details: authorizationDetails }
+				: {}),
 			...(resolved.authTime !== undefined
 				? { auth_time: resolved.authTime }
 				: {}),
@@ -784,6 +864,9 @@ export async function issueIdJag(
 		expires_in: exp - iat,
 		expires_at: exp,
 		scope: scopes.join(" "),
+		...(authorizationDetails
+			? { authorization_details: authorizationDetails }
+			: {}),
 		refresh_token: undefined,
 		id_token: undefined,
 	};

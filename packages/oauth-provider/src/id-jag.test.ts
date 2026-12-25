@@ -17,6 +17,7 @@ import {
 	SignJWT,
 } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as z from "zod";
 import { extendOAuthProvider } from "./extensions";
 import type {
 	OAuthIdJagAudience,
@@ -43,7 +44,7 @@ import {
 	oauthTokenExchange,
 	TOKEN_EXCHANGE_GRANT_TYPE,
 } from "./token-exchange";
-import type { OAuthOptions, Scope } from "./types";
+import type { OAuthAuthorizationDetail, OAuthOptions, Scope } from "./types";
 
 // Plain HTTP: the test instance reads its session cookie by its unprefixed name.
 const idpIssuer = "http://idp.example.com";
@@ -67,6 +68,33 @@ type TokenResponse = {
 	scope: string;
 };
 type OAuthError = { error?: string; error_description?: string } | null;
+
+// The draft's own example of a location, a path under an API (§4.3.4.2).
+const channels = `${mcp}/channels`;
+const chatRead = z.strictObject({
+	type: z.literal("chat_read"),
+	actions: z.array(z.enum(["read", "write"])).optional(),
+	locations: z.array(z.string()).optional(),
+});
+const chatDetail = {
+	type: "chat_read",
+	actions: ["read"],
+	locations: [channels],
+};
+/** Declares the type `chat_read` for either side. */
+const chatTypes = {
+	authorizationDetailsTypes: {
+		chat_read: {
+			validate: (detail: OAuthAuthorizationDetail) =>
+				chatRead.safeParse(detail).data,
+		},
+	},
+};
+const invalidDetails = {
+	error: "invalid_authorization_details",
+	error_description:
+		"authorization_details is malformed, has an unsupported type, or is invalid for its type",
+};
 
 /** SHA-256 thumbprints two client certificates would have. */
 const certificate = "A4DtL2JmUMhAsvJj5tKyn64SqzmuXbMrJa0n761y5v0";
@@ -815,6 +843,248 @@ describe("ID-JAG", () => {
 				error: "invalid_request",
 				error_description: "subject_token is invalid",
 			});
+		});
+	});
+
+	/**
+	 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3.3
+	 * @see https://www.rfc-editor.org/rfc/rfc9396.html#section-5
+	 */
+	describe("issuing with authorization_details", () => {
+		const request = (details: unknown, extra: Record<string, string> = {}) => ({
+			authorization_details: JSON.stringify(details),
+			...extra,
+		});
+		const detailsOf = (idJag: string) => decodeJwt(idJag).authorization_details;
+
+		it("puts the granted details in the ID-JAG, the response and the policy request", async () => {
+			const allowIssuance = vi.fn((_: OAuthIdJagIssuanceRequest) => true);
+			const { requestIdJag } = await boot({
+				idpAudience: chatTypes,
+				idJag: { allowIssuance },
+			});
+			const { data, error } = await requestIdJag(request([chatDetail]));
+			expect(error).toBeNull();
+			expect(data).toMatchObject({
+				scope: "read",
+				authorization_details: [chatDetail],
+			});
+			expect(decodeJwt(data!.access_token)).toMatchObject({
+				resource: mcp,
+				scope: "read",
+				authorization_details: [chatDetail],
+			});
+			expect(allowIssuance.mock.calls[0]?.[0].authorizationDetails).toEqual([
+				chatDetail,
+			]);
+		});
+
+		it("adds none to a request without them", async () => {
+			const { requestIdJag } = await boot({ idpAudience: chatTypes });
+			const { data } = await requestIdJag();
+			expect(data).not.toHaveProperty("authorization_details");
+			expect(detailsOf(data!.access_token)).toBeUndefined();
+		});
+
+		it.each([
+			[
+				"an undeclared type beside a declared one",
+				[chatDetail, { type: "chat_admin" }],
+			],
+			["a type named like an object member", [{ type: "constructor" }]],
+			["a field the type does not know", [{ ...chatDetail, admin: true }]],
+			[
+				"a value the type does not allow",
+				[{ ...chatDetail, actions: ["delete"] }],
+			],
+			[
+				"a common field of the wrong type",
+				[{ ...chatDetail, actions: "read" }],
+			],
+			["a detail without a type", [{ actions: ["read"] }]],
+			["a detail that is no object", ["chat_read"]],
+			["an object instead of an array", chatDetail],
+			["an empty array", []],
+			["an empty list of locations", [{ ...chatDetail, locations: [] }]],
+			[
+				"more than 64 details",
+				Array.from({ length: 65 }, () => ({ type: "chat_read" })),
+			],
+			[
+				"more than 4096 characters once URL-encoded",
+				[{ ...chatDetail, locations: [`${channels}/${"a".repeat(4096)}`] }],
+			],
+		])("refuses %s", async (_, details) => {
+			const { requestIdJag } = await boot({ idpAudience: chatTypes });
+			const { data, error } = await requestIdJag(request(details));
+			expect(data).toBeNull();
+			expect(error).toMatchObject(invalidDetails);
+		});
+
+		it("accepts 64 details", async () => {
+			const { requestIdJag } = await boot({ idpAudience: chatTypes });
+			const details = Array.from({ length: 64 }, () => ({ type: "chat_read" }));
+			const { data } = await requestIdJag(request(details));
+			expect(detailsOf(data!.access_token)).toEqual(details);
+		});
+
+		it("refuses a value that is not one JSON string", async () => {
+			const { requestIdJag, idp, agent, idToken } = await boot({
+				idpAudience: chatTypes,
+			});
+			expect(
+				(await requestIdJag({ authorization_details: "[{" })).error,
+			).toMatchObject(invalidDetails);
+			const text = JSON.stringify([chatDetail]);
+			expect(
+				(await requestIdJag({ authorization_details: [text, text] })).error,
+			).toMatchObject({ error: "invalid_request" });
+			// A server call can pass any value in the body.
+			await expect(
+				idp.auth.api.oauth2Token({
+					body: {
+						grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+						requested_token_type: ID_JAG_TOKEN_TYPE,
+						client_id: agent.client_id,
+						client_secret: agent.client_secret!,
+						subject_token: (await idToken()).id_token!,
+						subject_token_type: ID_TOKEN_TYPE,
+						audience: rasIssuer,
+						authorization_details: [chatDetail],
+					},
+				}),
+			).rejects.toMatchObject({ body: invalidDetails });
+		});
+
+		it("declares types for one audience only", async () => {
+			const { requestIdJag } = await boot({ idpAudience: chatTypes });
+			const { error } = await requestIdJag({
+				...request([{ type: "chat_read" }]),
+				audience: otherIssuer,
+				resource: [],
+			});
+			expect(error).toMatchObject(invalidDetails);
+		});
+
+		it.each([
+			[
+				"outside every resource of the audience",
+				["https://api.elsewhere.example.com"],
+				undefined,
+			],
+			[
+				"that only starts like a resource",
+				[`${mcp}.evil.test/channels`],
+				undefined,
+			],
+			[
+				"with one of several outside",
+				[channels, "https://api.elsewhere.example.com"],
+				undefined,
+			],
+			[
+				"outside the resource the request names",
+				[channels],
+				"https://files.example.com",
+			],
+		])("refuses a location %s", async (_, locations, resource) => {
+			const { requestIdJag } = await boot({
+				idpAudience: {
+					...chatTypes,
+					resources: [mcp, "https://files.example.com"],
+				},
+			});
+			const { error } = await requestIdJag(
+				request([{ ...chatDetail, locations }], resource ? { resource } : {}),
+			);
+			expect(error).toMatchObject({
+				error: "invalid_authorization_details",
+				error_description: expect.stringContaining(
+					"is not under a resource of the audience",
+				),
+			});
+		});
+
+		it("refuses locations for an audience without registered resources", async () => {
+			const { requestIdJag } = await boot({
+				idpAudience: { ...chatTypes, resources: undefined },
+			});
+			expect((await requestIdJag(request([chatDetail]))).error).toMatchObject({
+				error: "invalid_authorization_details",
+			});
+			const { data } = await requestIdJag(request([{ type: "chat_read" }]));
+			expect(detailsOf(data!.access_token)).toEqual([{ type: "chat_read" }]);
+		});
+
+		it("grants what validate returns, never what the client sent", async () => {
+			const validate = vi.fn((detail: OAuthAuthorizationDetail) => {
+				// What a validator does to its argument changes nothing.
+				detail.actions = ["write"];
+				detail.type = "chat_admin";
+				return { ...chatDetail, checked: true };
+			});
+			const { requestIdJag, idpUser, agent } = await boot({
+				idpAudience: { authorizationDetailsTypes: { chat_read: { validate } } },
+			});
+			const { data } = await requestIdJag(
+				request([{ ...chatDetail, actions: ["read", "read"] }]),
+			);
+			const granted = [{ ...chatDetail, checked: true }];
+			expect(data).toMatchObject({ authorization_details: granted });
+			expect(detailsOf(data!.access_token)).toEqual(granted);
+			expect(validate).toHaveBeenCalledWith(
+				expect.anything(),
+				{
+					client: expect.objectContaining({ clientId: agent.client_id }),
+					user: expect.objectContaining({ id: idpUser.id }),
+				},
+				expect.anything(),
+			);
+		});
+
+		it.each([
+			["leaves a requested field out", () => ({ type: "chat_read" })],
+			["returns another type", () => ({ ...chatDetail, type: "chat_admin" })],
+			["returns nothing", () => undefined],
+			["returns false", () => false as const],
+		])("refuses the request when validate %s", async (_, validate) => {
+			const { requestIdJag } = await boot({
+				idpAudience: { authorizationDetailsTypes: { chat_read: { validate } } },
+			});
+			expect((await requestIdJag(request([chatDetail]))).error).toMatchObject(
+				invalidDetails,
+			);
+		});
+
+		it("checks the locations validate returns", async () => {
+			const { requestIdJag } = await boot({
+				idpAudience: {
+					authorizationDetailsTypes: {
+						chat_read: {
+							validate: () => ({
+								...chatDetail,
+								locations: ["https://api.elsewhere.example.com"],
+							}),
+						},
+					},
+				},
+			});
+			expect((await requestIdJag(request([chatDetail]))).error).toMatchObject({
+				error: "invalid_authorization_details",
+			});
+		});
+
+		it("leaves the decision to allowIssuance", async () => {
+			const { requestIdJag } = await boot({
+				idpAudience: chatTypes,
+				idJag: {
+					allowIssuance: ({ authorizationDetails }) => !authorizationDetails,
+				},
+			});
+			expect((await requestIdJag(request([chatDetail]))).error).toMatchObject({
+				error: "access_denied",
+			});
+			expect((await requestIdJag()).error).toBeNull();
 		});
 	});
 

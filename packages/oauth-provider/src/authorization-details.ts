@@ -4,16 +4,15 @@ import type { Awaitable } from "./types/helpers";
 import { tokenError } from "./utils";
 
 // RFC 9396 §2 and §2.2: a `type` and, when present, well-typed common fields.
-const detailsSchema = z.array(
-	z.looseObject({
-		type: z.string(),
-		locations: z.array(z.string()).optional(),
-		actions: z.array(z.string()).optional(),
-		datatypes: z.array(z.string()).optional(),
-		identifier: z.string().optional(),
-		privileges: z.array(z.string()).optional(),
-	}),
-);
+const detailSchema = z.looseObject({
+	type: z.string(),
+	locations: z.array(z.string()).optional(),
+	actions: z.array(z.string()).optional(),
+	datatypes: z.array(z.string()).optional(),
+	identifier: z.string().optional(),
+	privileges: z.array(z.string()).optional(),
+});
+const detailsSchema = z.array(detailSchema);
 
 /** RFC 9396 §10 client metadata: the types a client will request. */
 export const DETAILS_TYPES_FIELD = "authorization_details_types";
@@ -26,6 +25,13 @@ const MAX_AUTHORIZATION_DETAILS_LENGTH = 4096;
 /** Whether details, as JSON text, are longer than this provider accepts. */
 export function exceedsAuthorizationDetailsLength(value: string): boolean {
 	return encodeURIComponent(value).length > MAX_AUTHORIZATION_DETAILS_LENGTH;
+}
+
+/** One authorization detail, or `undefined` when it is malformed. */
+export function readAuthorizationDetail(
+	value: unknown,
+): OAuthAuthorizationDetail | undefined {
+	return detailSchema.safeParse(value).data;
 }
 
 /** The types a client registered, or `undefined` when it may request any. */
