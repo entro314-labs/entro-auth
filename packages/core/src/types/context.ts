@@ -476,11 +476,26 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 						 */
 						reissued?: string | undefined;
 						/**
-						 * Set when a bearer token stands for the session and no
-						 * cookie does. The token signed with the current secret is
-						 * put in `renewed`.
+						 * The bearer token the request came with, unless the cookie
+						 * of the same session came with it.
 						 */
-						bearer?: { renewed?: string | undefined } | undefined;
+						bearer?:
+							| {
+									/** The session token in it, without the signature. */
+									sessionToken: string;
+									/**
+									 * The id of its session, once that was found and
+									 * accepted. Until then the header proves nothing, and
+									 * the cookies are what the request came with.
+									 */
+									sessionId?: string | undefined;
+									/**
+									 * The signed token the response hands on in place of
+									 * a session cookie.
+									 */
+									handedOn?: string | undefined;
+							  }
+							| undefined;
 						/** Whether an account cookie was refused, and that was logged. */
 						accountCookieRefused?: boolean | undefined;
 				  }

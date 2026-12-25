@@ -371,6 +371,8 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 						if (!cookieString) return;
 						const newSession = ctx.context.newSession;
 						if (!newSession) return;
+						// A bearer client keeps its sessions itself.
+						if (ctx.context.sessionCookieRecord?.bearer?.handedOn) return;
 
 						const sessionCookieConfig = ctx.context.authCookies.sessionToken;
 						const sessionToken = newSession.session.token;
@@ -420,6 +422,8 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 				{
 					matcher: (context) => context.path === "/sign-out",
 					handler: createAuthMiddleware(async (ctx) => {
+						// Signed out was the bearer token's session, not the browser's.
+						if (ctx.context.sessionCookieRecord?.bearer?.sessionId) return;
 						const cookieHeader = ctx.headers?.get("cookie");
 						if (!cookieHeader) return;
 						const cookies = Object.fromEntries(parseCookies(cookieHeader));

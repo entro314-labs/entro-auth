@@ -352,6 +352,42 @@ export async function getSignedCookie(
 	return cookie && cookie.value;
 }
 
+/**
+ * Whether this is the session of the bearer token the request came with. Such
+ * a client keeps the token, and session cookies it may have sent are another
+ * session's, so this one is not written to a cookie.
+ */
+function isBearerSession(
+	ctx: GenericEndpointContext,
+	session: { id: string },
+): boolean {
+	const bearer = ctx.context.sessionCookieRecord?.bearer;
+	return !!bearer?.sessionId && bearer.sessionId === session.id;
+}
+
+/**
+ * Has the bearer plugin hand on the session's token, signed with the current
+ * secret, when it is the {@link isBearerSession bearer token's session}. A
+ * session that a sign-in made, or that the endpoint switched to, is not.
+ *
+ * @returns Whether it does, in which case no session cookie is to be set.
+ *
+ * @internal
+ */
+export async function handSessionToBearer(
+	ctx: GenericEndpointContext,
+	session: { id: string; token: string },
+): Promise<boolean> {
+	const bearer = ctx.context.sessionCookieRecord?.bearer;
+	if (!bearer || !isBearerSession(ctx, session)) return false;
+	const { token } = session;
+	bearer.handedOn = `${token}.${await makeSignature(token, ctx.context.secret)}`;
+	ctx.context.logger.debug(
+		"No session cookie was set: the request came with the session's bearer token, which the set-auth-token header hands on.",
+	);
+	return true;
+}
+
 export async function setCookieCache(
 	ctx: GenericEndpointContext,
 	session: {
@@ -371,6 +407,10 @@ export async function setCookieCache(
 	// Neither does a session a plugin made without a row in the session store:
 	// an API key's session has the key itself as its token.
 	if (await isSessionOutsideStore(session.session.token)) {
+		return;
+	}
+	if (isBearerSession(ctx, session.session)) {
+		await keepAccountCookie(ctx, session);
 		return;
 	}
 
@@ -412,8 +452,21 @@ export async function setCookieCache(
 		ctx.context.authCookies.sessionData.attributes.maxAge;
 	await writeCookieCache(ctx, sessionData, configuredMaxAge, dontRememberMe);
 
-	// Keep the account cookie in sync, unless this response already set a
-	// fresh one that the stale request copy would downgrade or expire.
+	await keepAccountCookie(ctx, session);
+}
+
+/**
+ * Keeps the account cookie in sync with the session, unless this response
+ * already set a fresh one that the stale request copy would downgrade or
+ * expire.
+ */
+async function keepAccountCookie(
+	ctx: GenericEndpointContext,
+	session: {
+		session: Session & Record<string, unknown>;
+		user: User;
+	},
+) {
 	if (
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
@@ -543,6 +596,7 @@ export async function renewSignedSessionCookies(
 		sessionToken: Verified<{ value: string }>;
 		dontRememberMe: Verified<{ value: string }> | false | null;
 		cookieCache: DecodedCookieCache | null;
+		sessionId: string;
 		userId: string;
 		/** When the session ends. */
 		expiresAt: Date | string | number;
@@ -551,11 +605,11 @@ export async function renewSignedSessionCookies(
 	const { sessionToken, dontRememberMe, cookieCache } = cookies;
 	const { authCookies } = ctx.context;
 	const record = ctx.context.sessionCookieRecord;
-	if (record?.bearer) {
-		// The client holds a token, not a cookie: the bearer plugin hands it on.
+	if (isBearerSession(ctx, { id: cookies.sessionId })) {
 		if (!sessionToken.current) {
-			const { value } = sessionToken;
-			record.bearer.renewed = `${value}.${await makeSignature(value, ctx.context.secret)}`;
+			const session = { id: cookies.sessionId, token: sessionToken.value };
+			await handSessionToBearer(ctx, session);
+			if (record) record.reissued = sessionToken.value;
 		}
 		return;
 	}
@@ -798,6 +852,13 @@ export async function setSessionCookie(
 	if (await isSessionOutsideStore(session.session.token)) {
 		return;
 	}
+	const record = ctx.context.sessionCookieRecord;
+	if (record) record.reissued = undefined;
+	if (await handSessionToBearer(ctx, session.session)) {
+		await setCookieCache(ctx, session, false);
+		ctx.context.setNewSession(session);
+		return;
+	}
 	const dontRememberMeCookie = await getSignedCookie(
 		ctx,
 		ctx.context.authCookies.dontRememberToken.name,
@@ -833,8 +894,6 @@ export async function setSessionCookie(
 		// keep this persistent session from being refreshed.
 		expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
 	}
-	const record = ctx.context.sessionCookieRecord;
-	if (record) record.reissued = undefined;
 	await setCookieCache(ctx, session, dontRememberMe);
 	ctx.context.setNewSession(session);
 }
@@ -976,7 +1035,7 @@ export async function readAccountCookieOf(
 	if (record) record.accountCookieRefused = true;
 	// Beside a bearer token, the cookies are another session's.
 	if (
-		!record?.bearer &&
+		!record?.bearer?.sessionId &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
 	) {
 		expireAccountCookie(ctx);
@@ -1000,6 +1059,23 @@ export function deleteSessionCookie(
 	ctx: GenericEndpointContext,
 	skipDontRememberMe?: boolean | undefined,
 ) {
+	const { sessionToken, sessionData, dontRememberToken, accountData } =
+		ctx.context.authCookies;
+	const bearer = ctx.context.sessionCookieRecord?.bearer;
+	if (bearer?.sessionId) {
+		// The session cookies the request may have are another session's. Only
+		// what this response was about to set is taken back.
+		bearer.handedOn = undefined;
+		for (const cookie of [
+			sessionToken,
+			sessionData,
+			dontRememberToken,
+			accountData,
+		]) {
+			removeSetCookieEntries(ctx, cookie.name);
+		}
+		return;
+	}
 	expireCookie(ctx, ctx.context.authCookies.sessionToken);
 	expireCookie(ctx, ctx.context.authCookies.sessionData);
 

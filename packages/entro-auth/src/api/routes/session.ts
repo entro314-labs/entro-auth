@@ -14,6 +14,7 @@ import {
 	expireCookie,
 	getChunkedCookie,
 	getSessionCookieMaxAge,
+	handSessionToBearer,
 	limitEarlierCookieCache,
 	readSignedCookie,
 	renewSignedSessionCookies,
@@ -134,14 +135,20 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 			try {
 				const cookieCacheEnabled =
 					ctx.context.options.session?.cookieCache?.enabled === true;
-				// A caller that asked for no refresh is after the session only: the
-				// response leaves every cookie as it is.
-				const keepsCookies = !!ctx.query?.disableRefresh;
 				const sessionToken = await readSignedCookie(
 					ctx,
 					ctx.context.authCookies.sessionToken.name,
 				);
 				const sessionCookieToken = sessionToken && sessionToken.value;
+				// Only where the token read is the bearer's own: in a before hook it
+				// is still the cookie's.
+				const { bearer: sent } = ctx.context.sessionCookieRecord ?? {};
+				const bearer =
+					sent?.sessionToken === sessionCookieToken ? sent : undefined;
+				// Beside a bearer token's session the cookies are another one's, and
+				// a caller that asked for no refresh is after the session only: the
+				// response leaves every cookie as it is.
+				const keepsCookies = !!bearer?.sessionId || !!ctx.query?.disableRefresh;
 
 				if (!sessionCookieToken && cookieCacheEnabled) {
 					return null;
@@ -196,14 +203,16 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 				);
 				// Before each answer that gives the session.
 				const renewSignedCookies = async ({
+					id: sessionId,
 					userId,
 					expiresAt,
-				}: Pick<Session, "userId" | "expiresAt">) => {
+				}: Pick<Session, "id" | "userId" | "expiresAt">) => {
 					if (ctx.query?.disableRefresh) return;
 					await renewSignedSessionCookies(ctx, {
 						sessionToken,
 						dontRememberMe,
 						cookieCache: sessionDataPayload,
+						sessionId,
 						userId,
 						expiresAt,
 					});
@@ -274,6 +283,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							ctx.context.session = null;
 							return ctx.json(null);
 						}
+						if (bearer) bearer.sessionId = session.session.id;
 						// Check if the cookie cache needs to be refreshed based on refreshCache
 						const cookieRefreshCache =
 							ctx.context.sessionConfig.cookieRefreshCache;
@@ -324,20 +334,21 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							await setCookieCache(ctx, refreshedSession, !!dontRememberMe);
 
 							// Also refresh the session_token cookie expiry
-							const sessionTokenOptions =
-								ctx.context.authCookies.sessionToken.attributes;
-							const sessionTokenMaxAge = dontRememberMe
-								? undefined
-								: getSessionCookieMaxAge(ctx, session.session.createdAt);
-							await ctx.setSignedCookie(
-								ctx.context.authCookies.sessionToken.name,
-								session.session.token,
-								ctx.context.secret,
-								{
-									...sessionTokenOptions,
-									maxAge: sessionTokenMaxAge,
-								},
-							);
+							const { token, createdAt } = session.session;
+							if (!(await handSessionToBearer(ctx, session.session))) {
+								const { sessionToken: cookie } = ctx.context.authCookies;
+								await ctx.setSignedCookie(
+									cookie.name,
+									token,
+									ctx.context.secret,
+									{
+										...cookie.attributes,
+										maxAge: dontRememberMe
+											? undefined
+											: getSessionCookieMaxAge(ctx, createdAt),
+									},
+								);
+							}
 							markReissued();
 
 							// Parse session and user to ensure additionalFields are included
@@ -414,6 +425,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 				if (!(await isSessionAccepted(ctx, session))) {
 					return ctx.json(null);
 				}
+				if (bearer) bearer.sessionId = session.session.id;
 				ctx.context.session = session;
 				/**
 				 * We don't need to update the session if the user doesn't want to be remembered

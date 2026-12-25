@@ -1,8 +1,9 @@
 import { serializeSignedCookie } from "@entro-auth/call";
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
+import { isSessionAccepted } from "../../api";
 import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
@@ -35,6 +36,16 @@ function tryDecode(str: string): string {
 	} catch {
 		return str;
 	}
+}
+
+/** The session of a token, if there is one that has not ended and is accepted. */
+async function findLiveSession(ctx: GenericEndpointContext, token: string) {
+	const found = await ctx.context.internalAdapter.findSession(token);
+	return found &&
+		found.session.expiresAt > new Date() &&
+		(await isSessionAccepted(ctx, found))
+		? found.session
+		: null;
 }
 
 /**
@@ -103,7 +114,25 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						).get(c.context.authCookies.sessionToken.name);
 						const record = c.context.sessionCookieRecord;
 						if (record && cookie?.split(".")[0] !== value) {
-							record.bearer = {};
+							record.bearer = { sessionToken: value };
+							// Another session's cookie came along. It gives way to a token
+							// that stands for a session, and to nothing less.
+							if (cookie) {
+								const session = await findLiveSession(c, value).catch((e) => {
+									// Not known, so it is not answered as the cookie's: the
+									// endpoint looks the token up, and fails as it would.
+									c.context.logger.error(
+										"Failed to look up the session of a bearer token",
+										e,
+									);
+									return undefined;
+								});
+								if (session === null) {
+									record.bearer = undefined;
+									return;
+								}
+								record.bearer.sessionId = session?.id;
+							}
 						}
 						const headers = new Headers(
 							Object.fromEntries(existingHeaders?.entries()),
@@ -135,7 +164,7 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						}
 						const token = sessionCookie
 							? sessionCookie.value
-							: ctx.context.sessionCookieRecord?.bearer?.renewed;
+							: ctx.context.sessionCookieRecord?.bearer?.handedOn;
 						if (!token) {
 							return;
 						}

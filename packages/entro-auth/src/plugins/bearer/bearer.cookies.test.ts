@@ -1,0 +1,402 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createEmailVerificationToken } from "../../api";
+import { parseSetCookieHeader } from "../../cookies";
+import { signJWT, symmetricEncodeJWT } from "../../crypto";
+import { send, withCookies } from "../../test-utils/secret-rotation";
+import { getTestInstance } from "../../test-utils/test-instance";
+import { admin } from "../admin";
+import { anonymous } from "../anonymous";
+import { multiSession } from "../multi-session";
+import { organization } from "../organization";
+import { twoFactor } from "../two-factor";
+
+/**
+ * A client that sends a bearer token keeps the token, not cookies: its session
+ * is handed back in `set-auth-token` only.
+ */
+const PERSON = { email: "test@test.com", password: "test123456" };
+
+type Options = NonNullable<Parameters<typeof getTestInstance>[0]>;
+
+async function setup(options: Options = {}, rememberMe = true) {
+	const instance = await getTestInstance({
+		...options,
+		plugins: [organization(), twoFactor(), multiSession(), anonymous()],
+	});
+	const signedIn = await send(instance, "/sign-in/email", {
+		body: { ...PERSON, rememberMe },
+	});
+	// Signing in hands out both, for whichever the client keeps.
+	const token = signedIn.headers.get("set-auth-token") ?? "";
+	expect(token).not.toBe("");
+	expect(signedIn.headers.get("set-cookie")).toContain("session_token=");
+	const headers = new Headers({ authorization: `Bearer ${token}` });
+	return { instance, signedIn, token, headers };
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe("a session read with a bearer token", () => {
+	it.each([
+		{ name: "without a cookie cache", session: undefined },
+		{ name: "with one", session: { cookieCache: { enabled: true } } },
+	])("is refreshed without a cookie ($name)", async ({ session }) => {
+		// Not to be remembered: due for a refresh at the first read.
+		const { instance, headers, token } = await setup({ session }, false);
+
+		const response = await send(instance, "/get-session", { headers });
+
+		expect((await response.json())?.user.email).toBe(PERSON.email);
+		expect(response.headers.getSetCookie()).toEqual([]);
+		expect(response.headers.get("set-auth-token")).toBe(token);
+	});
+
+	it("is written back without a cookie by the endpoints that change it", async () => {
+		const { instance, headers } = await setup({
+			session: { cookieCache: { enabled: true } },
+		});
+		const created = await send(instance, "/organization/create", {
+			headers,
+			body: { name: "Acme", slug: "acme" },
+		});
+		expect(created.headers.getSetCookie()).toEqual([]);
+		const { id } = await created.json();
+		for (const { path, body } of [
+			{ path: "/update-user", body: { name: "renamed" } },
+			{ path: "/organization/set-active", body: { organizationId: id } },
+		]) {
+			const response = await send(instance, path, { headers, body });
+			expect(`${path} ${response.status}`).toBe(`${path} 200`);
+			expect(response.headers.getSetCookie()).toEqual([]);
+			expect(response.headers.get("set-auth-token")).toBeTruthy();
+		}
+	});
+
+	it("is handed on in the header alone when it gets a new token", async () => {
+		const { instance, headers, token } = await setup();
+
+		const renewed = await send(instance, "/renew-session", {
+			headers,
+			body: { password: PERSON.password },
+		});
+
+		expect(renewed.status).toBe(200);
+		expect(renewed.headers.getSetCookie()).toEqual([]);
+		const next = renewed.headers.get("set-auth-token") ?? "";
+		expect(next).toBeTruthy();
+		expect(next).not.toBe(token);
+		const read = await send(instance, "/get-session", {
+			headers: new Headers({ authorization: `Bearer ${next}` }),
+		});
+		expect((await read.json())?.user.email).toBe(PERSON.email);
+	});
+
+	it("leaves the cookies of another session alone", async () => {
+		const { instance, headers } = await setup(
+			{ session: { cookieCache: { enabled: true } } },
+			false,
+		);
+		const other = withCookies(
+			await send(instance, "/sign-in/email", { body: PERSON }),
+		);
+		const both = new Headers(other);
+		both.set("authorization", headers.get("authorization") ?? "");
+
+		for (const { path, body } of [
+			{ path: "/get-session", body: undefined },
+			{ path: "/update-user", body: { name: "renamed" } },
+			{ path: "/sign-out", body: {} },
+		]) {
+			const response = await send(instance, path, { headers: both, body });
+			expect({ path, cookies: response.headers.getSetCookie() }).toEqual({
+				path,
+				cookies: [],
+			});
+		}
+		// It ended the bearer's session, and that one only.
+		const bearer = await send(instance, "/get-session", { headers });
+		expect(await bearer.json()).toBeNull();
+		const read = await send(instance, "/get-session", { headers: other });
+		expect((await read.json())?.user.email).toBe(PERSON.email);
+	});
+
+	it("keeps its cookie refreshed when the request carries that too", async () => {
+		const { instance, signedIn, headers } = await setup();
+		const both = withCookies(signedIn);
+		both.set("authorization", headers.get("authorization") ?? "");
+
+		vi.useFakeTimers({
+			now: Date.now() + 2 * 24 * 60 * 60 * 1000,
+			toFake: ["Date"],
+		});
+		const response = await send(instance, "/get-session", { headers: both });
+
+		expect(response.headers.get("set-cookie")).toContain("session_token=");
+		expect(response.headers.get("set-auth-token")).toBeTruthy();
+	});
+
+	it("still becomes the account an anonymous visitor signs in to", async () => {
+		const linked: string[] = [];
+		const secret = "a-secret-that-is-at-least-32-characters-long";
+		const instance = await getTestInstance({
+			secret,
+			emailVerification: { autoSignInAfterVerification: true },
+			plugins: [
+				anonymous({
+					async onLinkAccount({ newUser }) {
+						linked.push(newUser.user.email);
+					},
+				}),
+			],
+		});
+		const visitor = await send(instance, "/sign-in/anonymous", { body: {} });
+		const headers = new Headers({
+			authorization: `Bearer ${visitor.headers.get("set-auth-token")}`,
+		});
+		const token = await createEmailVerificationToken(secret, PERSON.email);
+
+		// Reads the visitor's session first, then signs the person in.
+		const verified = await send(instance, `/verify-email?token=${token}`, {
+			headers,
+		});
+
+		expect(verified.status).toBe(200);
+		// A sign-in, so the new session comes in both.
+		expect(verified.headers.get("set-cookie")).toContain("session_token=");
+		expect(linked).toEqual([PERSON.email]);
+		const next = verified.headers.get("set-auth-token");
+		const read = await send(instance, "/get-session", {
+			headers: new Headers({ authorization: `Bearer ${next}` }),
+		});
+		expect((await read.json())?.user.email).toBe(PERSON.email);
+	});
+});
+
+/**
+ * The header can hold anything that looks like a token: that of a session that
+ * has ended, or another API's key, which the plugin signs itself. Unless its
+ * session is found and accepted, the cookies are what the request came with.
+ */
+describe("a bearer header without a live session, beside a session cookie", () => {
+	async function dead(kind: string) {
+		const { instance, headers } = await setup();
+		const cookies = withCookies(
+			await send(instance, "/sign-in/email", { body: PERSON }),
+		);
+		const { internalAdapter } = await instance.auth.$context;
+		const { session } = await (
+			await send(instance, "/get-session", { headers: cookies })
+		).json();
+		const both = new Headers(cookies);
+		if (kind === "an ended session") {
+			await send(instance, "/sign-out", { headers, body: {} });
+			both.set("authorization", headers.get("authorization") ?? "");
+		} else {
+			both.set("authorization", "Bearer somebody-elses-api-key");
+		}
+		const isStored = async () =>
+			!!(await internalAdapter.findSession(session.token));
+		return { instance, both, session, isStored };
+	}
+	const kinds = ["an ended session", "another API's key"];
+
+	it.each(kinds)("signs out the cookie's session (%s)", async (kind) => {
+		const { instance, both, isStored } = await dead(kind);
+		expect(await isStored()).toBe(true);
+
+		const out = await send(instance, "/sign-out", { headers: both, body: {} });
+
+		expect(await out.json()).toMatchObject({ success: true });
+		expect(await isStored()).toBe(false);
+		const cleared = parseSetCookieHeader(out.headers.get("set-cookie") ?? "");
+		expect(cleared.get("entro-auth.session_token")).toMatchObject({
+			value: "",
+			"max-age": 0,
+		});
+		// The device's other sessions go with it, as they do without the header.
+		expect(
+			[...cleared.keys()].filter((name) => name.includes("_multi-")),
+		).toHaveLength(1);
+	});
+
+	it.each(kinds)("reads the cookie's session (%s)", async (kind) => {
+		const { instance, both, session } = await dead(kind);
+		const read = await send(instance, "/get-session", { headers: both });
+		expect((await read.json())?.session.id).toBe(session.id);
+	});
+
+	it.each([...kinds, "a live session"])(
+		"lets a cookie client sign in with an ID token (%s)",
+		async (kind) => {
+			const instance = await getTestInstance({
+				socialProviders: {
+					google: {
+						clientId: "test",
+						clientSecret: "test",
+						verifyIdToken: async () => true,
+					},
+				},
+				// Behind the bearer plugin: it reads the session of the cookie.
+				plugins: [anonymous()],
+			});
+			const first = await send(instance, "/sign-in/email", { body: PERSON });
+			const authorization =
+				kind === "another API's key"
+					? "Bearer somebody-elses-api-key"
+					: `Bearer ${first.headers.get("set-auth-token")}`;
+			if (kind === "an ended session") {
+				await send(instance, "/sign-out", {
+					headers: new Headers({ authorization }),
+					body: {},
+				});
+			}
+			const headers = withCookies(
+				await send(instance, "/sign-in/anonymous", { body: {} }),
+			);
+			headers.set("authorization", authorization);
+
+			const signedIn = await send(instance, "/sign-in/social", {
+				headers,
+				body: {
+					provider: "google",
+					idToken: {
+						token: await signJWT(
+							{
+								sub: "google-user",
+								email: "google-user@test.com",
+								email_verified: true,
+								name: "Google User",
+							},
+							"any-key-since-the-token-is-not-verified-here",
+						),
+					},
+				},
+			});
+
+			expect(signedIn.status).toBe(200);
+			const cookies = new Headers(headers);
+			cookies.delete("authorization");
+			const read = await send(instance, "/get-session", {
+				headers: withCookies(signedIn, cookies),
+			});
+			expect((await read.json())?.user.email).toBe("google-user@test.com");
+			expect(signedIn.headers.get("set-auth-token")).toBeTruthy();
+		},
+	);
+
+	it("clears the cookies of a sign-out that cannot look the token up", async () => {
+		const { instance, headers, signedIn } = await setup();
+		const both = withCookies(
+			await send(instance, "/sign-up/email", {
+				body: { email: "other@test.com", password: "password1234", name: "O" },
+			}),
+		);
+		both.set("authorization", headers.get("authorization") ?? "");
+		expect(signedIn.status).toBe(200);
+		const { internalAdapter } = await instance.auth.$context;
+		vi.spyOn(internalAdapter, "findSession").mockRejectedValue(
+			new Error("the database is down"),
+		);
+
+		const out = await send(instance, "/sign-out", { headers: both, body: {} });
+		expect(out.status).toBe(200);
+		expect(out.headers.get("set-cookie")).toContain(
+			"session_token=; Max-Age=0",
+		);
+		// Nor is the token's client answered with the cookie's session.
+		const read = await send(instance, "/get-session", { headers: both });
+		expect(read.status).toBe(500);
+	});
+
+	it("still clears the cookies of a sign-out that has no session left", async () => {
+		const { instance } = await setup();
+		const out = await send(instance, "/sign-out", {
+			headers: new Headers({
+				authorization: "Bearer somebody-elses-api-key",
+				cookie: "entro-auth.session_data=left-over",
+			}),
+			body: {},
+		});
+		expect(out.headers.get("set-cookie")).toContain("session_data=; Max-Age=0");
+	});
+});
+
+describe("a session another one is changed for, beside a bearer token", () => {
+	it("comes in both, the cookie and the header", async () => {
+		const { instance, headers, signedIn } = await setup();
+		const other = await send(instance, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+		});
+		const { token } = await other.clone().json();
+		const both = withCookies(other, withCookies(signedIn));
+		both.set("authorization", headers.get("authorization") ?? "");
+
+		const switched = await send(instance, "/multi-session/set-active", {
+			headers: both,
+			body: { sessionToken: token },
+		});
+		expect((await switched.json()).user.email).toBe("other@test.com");
+		expect(switched.headers.get("set-cookie")).toContain("session_token=");
+		expect(switched.headers.get("set-auth-token")).toContain(token);
+	});
+
+	it("comes in both when an administrator impersonates somebody", async () => {
+		const instance = await getTestInstance({ plugins: [admin()] });
+		await instance.db.update({
+			model: "user",
+			where: [{ field: "email", value: PERSON.email }],
+			update: { role: "admin" },
+		});
+		const target = await instance.auth.api.signUpEmail({
+			body: { email: "target@test.com", password: "password1234", name: "T" },
+		});
+		const signedIn = await send(instance, "/sign-in/email", { body: PERSON });
+		const headers = new Headers({
+			authorization: `Bearer ${signedIn.headers.get("set-auth-token")}`,
+		});
+
+		const started = await send(instance, "/admin/impersonate-user", {
+			headers,
+			body: { userId: target.user.id },
+		});
+
+		expect(started.headers.get("set-cookie")).toContain("session_token=");
+		const read = await send(instance, "/get-session", {
+			headers: new Headers({
+				authorization: `Bearer ${started.headers.get("set-auth-token")}`,
+			}),
+		});
+		expect((await read.json())?.user.email).toBe("target@test.com");
+	});
+});
+
+describe("the account cookie of a client that sends a bearer token", () => {
+	it("is kept up with the session", async () => {
+		const secret = "a-secret-that-is-at-least-32-characters-long";
+		const { instance, headers } = await setup({
+			secret,
+			session: { cookieCache: { enabled: true } },
+			account: { storeAccountCookie: true },
+		});
+		const { user } = await (
+			await send(instance, "/get-session", { headers })
+		).json();
+		const account = await symmetricEncodeJWT(
+			{ id: "account", providerId: "google", accountId: "g", userId: user.id },
+			secret,
+			"entro-auth-account",
+		);
+		headers.set("cookie", `entro-auth.account_data=${account}`);
+
+		const response = await send(instance, "/get-session", { headers });
+
+		const cookies = parseSetCookieHeader(
+			response.headers.get("set-cookie") ?? "",
+		);
+		expect([...cookies.keys()]).toEqual(["entro-auth.account_data"]);
+		expect(cookies.get("entro-auth.account_data")?.value).toBeTruthy();
+	});
+});

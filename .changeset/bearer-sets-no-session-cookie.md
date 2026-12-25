@@ -1,0 +1,16 @@
+---
+"entro-auth": minor
+"@entro-auth/core": minor
+"@entro-auth/oauth-provider": minor
+---
+
+BREAKING: A request that brings its session as a bearer token no longer gets that session in a cookie. When the session is refreshed, changed (`updateUser`, switching the active organization) or given a new token, the response carries it in the `set-auth-token` header only. Before, such a request was handed a cookie as well, and a session signed in without "remember me" got one that lasts 7 days at its first read.
+
+- Whatever starts or switches to another session sets both the cookie and the header, as before: a sign-in, impersonating a user, `multiSession.setActive`.
+- A request that also carries the cookie of the same session has it refreshed, as before.
+- The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
+- A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
+
+The account cookie (`account.storeAccountCookie`) is still kept up for such a request, since it holds the provider's tokens and not the session.
+
+**What to do:** in a client that sends a bearer token, store the value of `set-auth-token` from every response that has it, not only from the sign-in. If a browser client sent a bearer token once and counted on the cookie from then on, let it sign in with cookies, or send the token with each request.

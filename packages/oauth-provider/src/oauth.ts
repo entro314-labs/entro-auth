@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import { defineRequestState } from "@entro-auth/core/context";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
@@ -146,6 +146,21 @@ const signedQueryIssuedAtMsKey = "signedQueryIssuedAtMs";
  */
 const HELD_QUERY_COOKIE = "oauth_held_query";
 const HELD_QUERY_TTL = 10 * 60;
+
+/**
+ * The signed session token a response gives the client: in the session cookie,
+ * or in a header when the request came with a bearer token.
+ */
+const sessionTokenOf = ({
+	responseHeaders,
+	authCookies,
+	sessionCookieRecord,
+}: Pick<AuthContext, "authCookies" | "sessionCookieRecord"> & {
+	responseHeaders?: Headers | undefined;
+}) =>
+	parseSetCookieHeader(responseHeaders?.get("set-cookie") || "").get(
+		authCookies.sessionToken.name,
+	)?.value || sessionCookieRecord?.bearer?.handedOn;
 
 /** The request a held-back provider sign-in left behind, if this browser has one. */
 async function readHeldQuery(
@@ -918,9 +933,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 					// By the cookie's value: a held-back sign-in clears the session
 					// cookie, which sets it too, to nothing.
 					matcher(ctx) {
-						return !parseSetCookieHeader(
-							ctx.context.responseHeaders?.get("set-cookie") || "",
-						).get(ctx.context.authCookies.sessionToken.name)?.value;
+						return !sessionTokenOf(ctx.context);
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						const serverContext = (await getOAuthState())?.serverContext;
@@ -943,17 +956,13 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				{
 					// Should only capture when session cookie is set (ie after login)
 					matcher(ctx) {
-						return parseSetCookieHeader(
-							ctx.context.responseHeaders?.get("set-cookie") || "",
-						).has(ctx.context.authCookies.sessionToken.name);
+						return !!sessionTokenOf(ctx.context);
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						// Check if session cookie is being set and obtain its session (needed in context)
 						const setCookie =
 							ctx.context.responseHeaders?.get("set-cookie") || "";
-						const sessionToken = parseSetCookieHeader(setCookie)
-							.get(ctx.context.authCookies.sessionToken.name)
-							?.value.split(".")[0];
+						const sessionToken = sessionTokenOf(ctx.context)?.split(".")[0];
 						if (!sessionToken) return;
 						// Refreshed or signed again on the way: nobody signed in, so the
 						// endpoint's own answer stands, a consent decision for one.

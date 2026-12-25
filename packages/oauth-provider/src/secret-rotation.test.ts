@@ -1,6 +1,10 @@
 import type { EntroAuthOptions } from "entro-auth";
 import { createAuthMiddleware } from "entro-auth/api";
-import { applySetCookies, parseSetCookieHeader } from "entro-auth/cookies";
+import {
+	applySetCookies,
+	parseCookies,
+	parseSetCookieHeader,
+} from "entro-auth/cookies";
 import {
 	generateRandomString,
 	makeSignature,
@@ -407,6 +411,75 @@ describe("a request from the login page that only has the session's cookie set a
 			}
 		},
 	);
+});
+
+describe("a request from the login page with a bearer token", () => {
+	it("goes on to the client when it changes the session, not when it reads it", async () => {
+		const { before, authorize, session } = await setup({ skipConsent: true });
+		const created = await send(before, "/organization/create", {
+			body: { name: "Acme", slug: "acme" },
+			cookies: session,
+		});
+		const { id: organizationId } = await created.json();
+		const token = parseCookies(session.get("cookie") ?? "").get(
+			"entro-auth.session_token",
+		);
+		const cookies = new Headers({ authorization: `Bearer ${token}` });
+
+		const changed = await send(before, "/organization/set-active", {
+			body: { organizationId, oauth_query: (await authorize()).oauth_query },
+			cookies,
+		});
+		expect(changed.headers.get("set-cookie") ?? "").not.toContain(
+			"session_token=",
+		);
+		const back = new URL((await changed.json()).url, baseURL);
+		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+
+		vi.useFakeTimers({
+			now: Date.now() + 2 * 24 * 60 * 60 * 1000,
+			toFake: ["Date"],
+		});
+		const linked = await send(before, "/link-social", {
+			body: {
+				provider: "google",
+				callbackURL: "/linked",
+				oauth_query: (await authorize()).oauth_query,
+			},
+			cookies,
+		});
+		expect(linked.headers.get("set-auth-token")).toBeTruthy();
+		expect(new URL((await linked.json()).url).hostname).toBe(
+			"accounts.google.com",
+		);
+	});
+});
+
+describe("a consent page that is declined with a bearer token", () => {
+	it.each([
+		{ why: "signed before a rotation", age: 0 },
+		{ why: "of a session due to be refreshed", age: 24 * 60 * 60 * 1000 },
+	])("tells the client, whatever happens to a token $why", async ({ age }) => {
+		const { before, rotated, authorize, session } = await setup();
+		const start = Date.now();
+		vi.useFakeTimers({ now: start + age - 60_000, toFake: ["Date"] });
+		const { page, oauth_query } = await authorize(session);
+		expect(page).toBe("/consent");
+		vi.setSystemTime(start + age + 60_000);
+		const token = parseCookies(session.get("cookie") ?? "").get(
+			"entro-auth.session_token",
+		);
+
+		const declined = await send(age ? before : rotated, "/oauth2/consent", {
+			body: { accept: false, oauth_query },
+			cookies: new Headers({ authorization: `Bearer ${token}` }),
+		});
+
+		expect(declined.headers.get("set-auth-token")).toBeTruthy();
+		const back = new URL((await declined.json()).url, baseURL);
+		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+		expect(back.searchParams.get("error")).toBe("access_denied");
+	});
 });
 
 describe("a call to the API made while a request is answered", () => {

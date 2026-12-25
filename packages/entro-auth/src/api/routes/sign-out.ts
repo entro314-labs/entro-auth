@@ -128,6 +128,12 @@ export const signOut = createAuthEndpoint(
 					ctx.context.logger.error("Failed to validate session", e);
 					return false;
 				})));
+		// Read here, and not through `getSession`: whether a bearer token stands
+		// for this session, and the browser's cookies for another one.
+		const bearer = ctx.context.sessionCookieRecord?.bearer;
+		if (bearer && !keepSession && bearer.sessionToken === sessionCookieToken) {
+			bearer.sessionId = currentSession?.session.id;
+		}
 		if (keepSession) {
 			currentSession = null;
 		} else if (sessionCookieToken) {
