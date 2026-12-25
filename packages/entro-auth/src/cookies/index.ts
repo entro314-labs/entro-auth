@@ -410,7 +410,11 @@ export async function setCookieCache(
 		return;
 	}
 	if (isBearerSession(ctx, session.session)) {
-		await keepAccountCookie(ctx, session);
+		// An account cookie beside another session's cookie is the browser's,
+		// and ends with that session.
+		if (!ctx.context.sessionCookieRecord?.bearer?.besideCookie) {
+			await keepAccountCookie(ctx, session);
+		}
 		return;
 	}
 
@@ -957,6 +961,52 @@ function removeSetCookieEntries(
 	}
 }
 
+/** Removes a cookie, and each part of one that was split, from a `Cookie` header. */
+function removeRequestCookie(headers: Headers, name: string) {
+	const kept = Array.from(
+		parseCookies(headers.get("cookie") || ""),
+		([key, value]) => [key, `${key}=${encodeURIComponent(value)}`] as const,
+	).filter(([key]) => key !== name && !key.startsWith(`${name}.`));
+	headers.set("cookie", kept.map(([, pair]) => pair).join("; "));
+}
+
+/**
+ * Lets the session of a bearer token take the place of the one the request's
+ * cookies name, for the hooks that are still to run and the endpoint. Takes
+ * that session's cookies out of `headers`, and undoes what a hook that ran
+ * earlier and read it left behind: the session on the context, and the cookies
+ * of a refresh, whose token would be handed to the bearer client.
+ *
+ * @internal
+ */
+export function leaveCookieSession(
+	ctx: GenericEndpointContext,
+	headers: Headers,
+	token: string,
+) {
+	const { context } = ctx;
+	const { sessionToken, sessionData, dontRememberToken, accountData } =
+		context.authCookies;
+	for (const cookie of [sessionToken, sessionData, dontRememberToken]) {
+		removeRequestCookie(headers, cookie.name);
+	}
+	// Another session was put there on purpose, such as an API key's.
+	if (context.session?.session.token === token) context.session = null;
+	if (context.newSession && context.newSession.session.token !== token) return;
+	context.setNewSession(null);
+	if (context.sessionCookieRecord) {
+		context.sessionCookieRecord.reissued = undefined;
+	}
+	for (const cookie of [
+		sessionToken,
+		sessionData,
+		dontRememberToken,
+		accountData,
+	]) {
+		removeSetCookieEntries(ctx, cookie.name);
+	}
+}
+
 /**
  * Whether the response already has a pending `Set-Cookie` for `cookieName`
  * or a chunked variant.
@@ -1007,7 +1057,8 @@ export function expireCookie(
 /**
  * The account cookie of this user. One that names somebody else is refused and
  * cleared: it holds a provider's tokens, and came from another sign-in than
- * the session did.
+ * the session did. For a bearer token's session it is refused only: the cookie
+ * may be right for the browser's own.
  *
  * With a database that is what switching accounts leaves behind. Without one
  * the tokens are kept nowhere else, so the refusal is logged.
@@ -1024,18 +1075,22 @@ export async function readAccountCookieOf(
 		return cookie;
 	}
 	const record = ctx.context.sessionCookieRecord;
+	// Beside a bearer token, the cookies are another session's.
+	const ofBearer = !!record?.bearer?.sessionId;
 	if (
 		!hasServerAccountStore(ctx.context.options) &&
 		!record?.accountCookieRefused
 	) {
+		const { providerId } = cookie.account;
 		ctx.context.logger.warn(
-			`The account cookie of provider "${cookie.account.providerId}" was refused and cleared: it names another user than the session. The person has to sign in with the provider again for its tokens.`,
+			ofBearer
+				? `The account cookie of provider "${providerId}" was ignored: it names another user than the session of the request's bearer token.`
+				: `The account cookie of provider "${providerId}" was refused and cleared: it names another user than the session. The person has to sign in with the provider again for its tokens.`,
 		);
 	}
 	if (record) record.accountCookieRefused = true;
-	// Beside a bearer token, the cookies are another session's.
 	if (
-		!record?.bearer?.sessionId &&
+		!ofBearer &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
 	) {
 		expireAccountCookie(ctx);

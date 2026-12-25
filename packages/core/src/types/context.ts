@@ -489,6 +489,13 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 									 * the cookies are what the request came with.
 									 */
 									sessionId?: string | undefined;
+									/** Whose session it is, set with `sessionId`. */
+									userId?: string | undefined;
+									/**
+									 * Whether the cookie of another session came with the
+									 * token. The browser's cookies are that session's.
+									 */
+									besideCookie?: boolean | undefined;
 									/**
 									 * The signed token the response hands on in place of
 									 * a session cookie.

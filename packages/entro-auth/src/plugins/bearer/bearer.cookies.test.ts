@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEmailVerificationToken } from "../../api";
+import {
+	createAuthMiddleware,
+	createEmailVerificationToken,
+	getSessionFromCtx,
+} from "../../api";
+import { entroAuth } from "../../auth/full";
 import { parseSetCookieHeader } from "../../cookies";
 import { signJWT, symmetricEncodeJWT } from "../../crypto";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
+import type { EntroAuthPlugin } from "../../types";
+import { accountEvents } from "../account-events";
 import { admin } from "../admin";
 import { anonymous } from "../anonymous";
 import { multiSession } from "../multi-session";
 import { organization } from "../organization";
 import { twoFactor } from "../two-factor";
+import { bearer } from ".";
 
 /**
  * A client that sends a bearer token keeps the token, not cookies: its session
@@ -37,6 +45,7 @@ async function setup(options: Options = {}, rememberMe = true) {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe("a session read with a bearer token", () => {
@@ -399,4 +408,216 @@ describe("the account cookie of a client that sends a bearer token", () => {
 		expect([...cookies.keys()]).toEqual(["entro-auth.account_data"]);
 		expect(cookies.get("entro-auth.account_data")?.value).toBeTruthy();
 	});
+});
+
+/**
+ * A hook that reads the session is kept from deciding whose request it is:
+ * the token's session, whatever the browser's cookies say.
+ */
+describe("a live bearer token beside the cookie of another session", () => {
+	const OTHER = {
+		email: "other@test.com",
+		password: "password1234",
+		name: "Other",
+	};
+	const readsSession = (seen: (string | undefined)[]) =>
+		({
+			id: "reads-session",
+			hooks: {
+				before: [
+					{
+						matcher: () => true,
+						handler: createAuthMiddleware(async (ctx) => {
+							if (!ctx.headers?.has("authorization")) return;
+							seen.push((await getSessionFromCtx(ctx))?.user.email);
+						}),
+					},
+				],
+			},
+		}) satisfies EntroAuthPlugin;
+
+	async function mixed(
+		order: "before" | "after",
+		options: Options = {},
+		rememberMe = true,
+	) {
+		const seen: (string | undefined)[] = [];
+		const base = await getTestInstance(options);
+		const reads = readsSession(seen);
+		const instance = {
+			auth: entroAuth({
+				...base.auth.options,
+				plugins:
+					order === "before"
+						? [reads, bearer(), ...(options.plugins ?? [])]
+						: [bearer(), reads, ...(options.plugins ?? [])],
+			}),
+		};
+		const sent = await send(instance, "/sign-in/email", {
+			body: { ...PERSON, rememberMe },
+		});
+		const cookies = withCookies(
+			await send(instance, "/sign-up/email", { body: OTHER }),
+		);
+		const headers = new Headers(cookies);
+		const authorization = `Bearer ${sent.headers.get("set-auth-token")}`;
+		headers.set("authorization", authorization);
+		const nameOf = async (email: string) =>
+			(
+				await base.db.findOne<{ name: string }>({
+					model: "user",
+					where: [{ field: "email", value: email }],
+				})
+			)?.name;
+		return { instance, base, headers, cookies, sent, seen, nameOf };
+	}
+
+	it.each(["before", "after"] as const)(
+		"acts for the token's user, also when a hook read the session first (listed %s bearer)",
+		async (order) => {
+			const { instance, headers, seen, nameOf } = await mixed(order);
+
+			const updated = await send(instance, "/update-user", {
+				headers,
+				body: { name: "changed" },
+			});
+
+			expect(updated.status).toBe(200);
+			expect(await nameOf(PERSON.email)).toBe("changed");
+			expect(await nameOf(OTHER.email)).toBe(OTHER.name);
+			expect(updated.headers.getSetCookie()).toEqual([]);
+			// A hook that runs behind the bearer plugin sees the same session.
+			if (order === "after") expect(seen).toEqual([PERSON.email]);
+		},
+	);
+
+	it("does so for a direct call as well, and leaves its headers alone", async () => {
+		const { instance, headers, nameOf } = await mixed("after");
+		const cookie = headers.get("cookie");
+		await instance.auth.api.updateUser({ headers, body: { name: "changed" } });
+		expect(await nameOf(PERSON.email)).toBe("changed");
+		expect(await nameOf(OTHER.email)).toBe(OTHER.name);
+		expect(headers.get("cookie")).toBe(cookie);
+	});
+
+	it("does not hand on the cookie's session when a hook refreshed it", async () => {
+		const { instance, base, headers, cookies, sent } = await mixed("before");
+		const { internalAdapter } = await instance.auth.$context;
+		const other = await base.db.findOne<{ id: string }>({
+			model: "user",
+			where: [{ field: "email", value: OTHER.email }],
+		});
+		const [session] = await internalAdapter.listSessions(other?.id ?? "");
+		// Due for a refresh: past the update age, not yet at its end.
+		await internalAdapter.updateSession(session?.token ?? "", {
+			expiresAt: new Date(Date.now() + 60_000),
+		});
+
+		const updated = await send(instance, "/update-user", {
+			headers,
+			body: { name: "changed" },
+		});
+
+		expect(updated.status).toBe(200);
+		expect(updated.headers.getSetCookie()).toEqual([]);
+		const handedOn = updated.headers.get("set-auth-token");
+		expect([null, sent.headers.get("set-auth-token")]).toContain(handedOn);
+		// The refresh did happen, and the cookie still stands for its session.
+		const [after] = await internalAdapter.listSessions(other?.id ?? "");
+		expect(after?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 120_000);
+		const read = await send(instance, "/get-session", { headers: cookies });
+		expect((await read.json())?.user.email).toBe(OTHER.email);
+	});
+
+	it("names the token's user as the one who acted in account events", async () => {
+		const receiver = "https://api.receiver.test/account-events";
+		const events: { data: { metadata?: { actorId?: string } } }[] = [];
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal(
+			"fetch",
+			async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = input instanceof Request ? input.url : String(input);
+				if (url !== receiver) return realFetch(input, init);
+				events.push(JSON.parse(String(init?.body)));
+				return new Response(null);
+			},
+		);
+		const { instance, headers, sent } = await mixed("before", {
+			plugins: [
+				accountEvents({
+					url: receiver,
+					secret: `whsec_${btoa("account-events-signing-key")}`,
+					events: ["user.signed_up"],
+				}),
+			],
+		});
+		events.length = 0;
+		await send(instance, "/sign-up/email", {
+			headers,
+			body: { ...OTHER, email: "third@test.com" },
+		});
+		expect(events.map(({ data }) => data.metadata?.actorId)).toEqual([
+			(await sent.json()).user.id,
+		]);
+	});
+
+	it.each(["the same user", "another user"])(
+		"leaves the browser's account cookie alone, of %s",
+		async (whose) => {
+			const secret = "a-secret-that-is-at-least-32-characters-long";
+			const logged: string[] = [];
+			const instance = await getTestInstance({
+				secret,
+				database: undefined,
+				session: { cookieCache: { enabled: true, refreshCache: false } },
+				account: { storeAccountCookie: true },
+				logger: {
+					log(level, message) {
+						if (level === "warn") logged.push(message);
+					},
+				},
+			});
+			const sent = await send(instance, "/sign-in/email", { body: PERSON });
+			const signedIn =
+				whose === "the same user"
+					? await send(instance, "/sign-in/email", { body: PERSON })
+					: await send(instance, "/sign-up/email", { body: OTHER });
+			const headers = withCookies(signedIn);
+			const { user } = await signedIn.json();
+			const account = await symmetricEncodeJWT(
+				{ id: "a", providerId: "google", accountId: "g", userId: user.id },
+				secret,
+				"entro-auth-account",
+			);
+			headers.set(
+				"cookie",
+				`${headers.get("cookie")}; entro-auth.account_data=${account}`,
+			);
+			headers.set(
+				"authorization",
+				`Bearer ${sent.headers.get("set-auth-token")}`,
+			);
+
+			const read = await send(instance, "/get-session", { headers });
+			expect((await read.json())?.user.email).toBe(PERSON.email);
+			expect(read.headers.getSetCookie()).toEqual([]);
+			expect(logged.filter((m) => m.includes("account cookie"))).toEqual([]);
+
+			// Asked for its tokens, the other user's cookie is not used.
+			const tokens = await send(instance, "/get-access-token", {
+				headers,
+				body: { useAccountCookie: true },
+			});
+			expect(tokens.headers.getSetCookie()).toEqual([]);
+			if (whose === "another user") {
+				expect((await tokens.json()).code).toBe("ACCOUNT_NOT_FOUND");
+				const [message, ...more] = logged.filter((m) =>
+					m.includes("account cookie"),
+				);
+				expect(message).toContain("ignored");
+				expect(message).not.toContain("cleared");
+				expect(more).toEqual([]);
+			}
+		},
+	);
 });

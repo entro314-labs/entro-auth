@@ -133,6 +133,7 @@ export const signOut = createAuthEndpoint(
 		const bearer = ctx.context.sessionCookieRecord?.bearer;
 		if (bearer && !keepSession && bearer.sessionToken === sessionCookieToken) {
 			bearer.sessionId = currentSession?.session.id;
+			bearer.userId = currentSession?.user.id;
 		}
 		if (keepSession) {
 			currentSession = null;

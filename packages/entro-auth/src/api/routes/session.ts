@@ -283,7 +283,10 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							ctx.context.session = null;
 							return ctx.json(null);
 						}
-						if (bearer) bearer.sessionId = session.session.id;
+						if (bearer) {
+							bearer.sessionId = session.session.id;
+							bearer.userId = session.user.id;
+						}
 						// Check if the cookie cache needs to be refreshed based on refreshCache
 						const cookieRefreshCache =
 							ctx.context.sessionConfig.cookieRefreshCache;
@@ -425,7 +428,10 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 				if (!(await isSessionAccepted(ctx, session))) {
 					return ctx.json(null);
 				}
-				if (bearer) bearer.sessionId = session.session.id;
+				if (bearer) {
+					bearer.sessionId = session.session.id;
+					bearer.userId = session.user.id;
+				}
 				ctx.context.session = session;
 				/**
 				 * We don't need to update the session if the user doesn't want to be remembered

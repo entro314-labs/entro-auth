@@ -4,7 +4,11 @@ import { createAuthMiddleware } from "@entro-auth/core/api";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { isSessionAccepted } from "../../api";
-import { parseCookies, parseSetCookieHeader } from "../../cookies";
+import {
+	leaveCookieSession,
+	parseCookies,
+	parseSetCookieHeader,
+} from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
 
@@ -44,7 +48,7 @@ async function findLiveSession(ctx: GenericEndpointContext, token: string) {
 	return found &&
 		found.session.expiresAt > new Date() &&
 		(await isSessionAccepted(ctx, found))
-		? found.session
+		? found
 		: null;
 }
 
@@ -112,13 +116,17 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						const cookie = parseCookies(
 							existingHeaders.get("cookie") ?? "",
 						).get(c.context.authCookies.sessionToken.name);
+						const headers = new Headers(
+							Object.fromEntries(existingHeaders?.entries()),
+						);
+						const cookieToken = cookie?.split(".")[0];
 						const record = c.context.sessionCookieRecord;
-						if (record && cookie?.split(".")[0] !== value) {
+						if (record && cookieToken !== value) {
 							record.bearer = { sessionToken: value };
 							// Another session's cookie came along. It gives way to a token
 							// that stands for a session, and to nothing less.
-							if (cookie) {
-								const session = await findLiveSession(c, value).catch((e) => {
+							if (cookieToken) {
+								const found = await findLiveSession(c, value).catch((e) => {
 									// Not known, so it is not answered as the cookie's: the
 									// endpoint looks the token up, and fails as it would.
 									c.context.logger.error(
@@ -127,21 +135,28 @@ export const bearer = (options?: BearerOptions | undefined) => {
 									);
 									return undefined;
 								});
-								if (session === null) {
+								if (found === null) {
 									record.bearer = undefined;
 									return;
 								}
-								record.bearer.sessionId = session?.id;
+								record.bearer = {
+									sessionToken: value,
+									sessionId: found?.session.id,
+									userId: found?.user.id,
+									besideCookie: true,
+								};
+								leaveCookieSession(c, headers, cookieToken);
 							}
 						}
-						const headers = new Headers(
-							Object.fromEntries(existingHeaders?.entries()),
-						);
 						setRequestCookie(
 							headers,
 							c.context.authCookies.sessionToken.name,
 							decodedToken,
 						);
+						// What is returned reaches the endpoint only, once every before
+						// hook has run. The hooks still to run read these headers, which
+						// are this call's own copy.
+						c.headers?.set("cookie", headers.get("cookie") ?? "");
 						return {
 							context: {
 								headers,
