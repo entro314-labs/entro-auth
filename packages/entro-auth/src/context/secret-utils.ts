@@ -108,6 +108,39 @@ export function validateSecretsArray(
 	}
 }
 
+/**
+ * Warns about each secret beside the current one that is short enough to be
+ * guessed. It is not refused, since what it made still has to be read, but it
+ * verifies cookies as well, so whoever guesses it can make them.
+ *
+ * @param legacy - The secret set beside `secrets`, and where it is set.
+ */
+export function warnAboutShortEarlierSecrets(
+	secrets: Array<{ version: number; value: string }>,
+	legacy: { value: string; source: string },
+	logger: ReturnType<typeof createLogger>,
+): void {
+	const [current, ...earlier] = secrets.map(({ version, value }) => ({
+		value,
+		source: `version ${version} in \`secrets\``,
+	}));
+	const known = new Set([current?.value, ...earlier.map((s) => s.value)]);
+	if (
+		legacy.value &&
+		legacy.value !== DEFAULT_SECRET &&
+		!known.has(legacy.value)
+	) {
+		earlier.push(legacy);
+	}
+	for (const { value, source } of earlier) {
+		if (value.length < 32) {
+			logger.warn(
+				`[entro-auth] Warning: an earlier secret (${source}) is shorter than 32 characters. It also verifies cookies while it is configured, so someone who guesses it can forge them. Remove it, or replace it, as soon as the values made with it are no longer needed.`,
+			);
+		}
+	}
+}
+
 export function buildSecretConfig(
 	secrets: Array<{ version: number; value: string }>,
 	legacySecret: string,

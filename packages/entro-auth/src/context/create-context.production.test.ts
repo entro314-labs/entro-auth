@@ -1,5 +1,5 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
 	vi.stubEnv("NODE_ENV", "production");
@@ -88,7 +88,7 @@ it("refuses a short current key in production", async () => {
 	).rejects.toThrow("at least 32 characters");
 });
 
-it("accepts a short older key, which only decrypts earlier data", async () => {
+it("accepts a short older key, which still has values to read and verify", async () => {
 	const ctx = await init({
 		secrets: [
 			{ version: 2, value: secret },
@@ -96,4 +96,60 @@ it("accepts a short older key, which only decrypts earlier data", async () => {
 		],
 	});
 	expect(ctx.secret).toBe(secret);
+});
+
+describe("an earlier secret that is too short to vouch for cookies", () => {
+	const current = { version: 2, value: secret };
+	const older = "short-older-key";
+
+	async function warnings(overrides: Partial<EntroAuthOptions>) {
+		const logged: string[] = [];
+		await init({
+			secret: undefined,
+			...overrides,
+			logger: {
+				log(level, message) {
+					if (level === "warn") logged.push(message);
+				},
+			},
+		});
+		expect(logged.join()).not.toContain(older);
+		return logged.filter((message) => message.includes("verifies cookies"));
+	}
+
+	afterEach(() => {
+		vi.stubEnv("ENTRO_AUTH_SECRET", undefined);
+		vi.stubEnv("AUTH_SECRET", undefined);
+	});
+
+	it("is named in a warning when it is in `secrets`", async () => {
+		const secrets = [current, { version: 1, value: older }];
+		expect(await warnings({ secrets })).toEqual([
+			expect.stringContaining("version 1 in `secrets`"),
+		]);
+	});
+
+	it("is named in a warning when it is set beside `secrets`", async () => {
+		const secrets = [current];
+		expect(await warnings({ secrets, secret: older })).toEqual([
+			expect.stringContaining("the `secret` option"),
+		]);
+		for (const name of ["AUTH_SECRET", "ENTRO_AUTH_SECRET"]) {
+			vi.stubEnv(name, older);
+			expect(await warnings({ secrets })).toEqual([
+				expect.stringContaining(`\`${name}\``),
+			]);
+		}
+	});
+
+	it("is named once when it is set in both places", async () => {
+		const secrets = [current, { version: 1, value: older }];
+		expect(await warnings({ secrets, secret: older })).toHaveLength(1);
+	});
+
+	it("is not warned about when every secret is long enough", async () => {
+		const secrets = [current, { version: 1, value: `${secret}-older` }];
+		expect(await warnings({ secrets, secret: `${secret}-legacy` })).toEqual([]);
+		expect(await warnings({ secret })).toEqual([]);
+	});
 });

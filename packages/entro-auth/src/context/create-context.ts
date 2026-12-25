@@ -39,6 +39,7 @@ import {
 	buildSecretConfig,
 	parseSecretsEnv,
 	validateSecretsArray,
+	warnAboutShortEarlierSecrets,
 } from "./secret-utils";
 import { hasServerSessionStore } from "./store-capabilities";
 
@@ -192,6 +193,18 @@ Most of the features of Entro Auth will not work correctly.`,
 			validateSecret(options.secret, logger);
 		}
 		validateSecretsArray(secretsArray, logger);
+		warnAboutShortEarlierSecrets(
+			secretsArray,
+			{
+				value: legacySecret,
+				source: options.secret
+					? "the `secret` option"
+					: env.ENTRO_AUTH_SECRET
+						? "`ENTRO_AUTH_SECRET`"
+						: "`AUTH_SECRET`",
+			},
+			logger,
+		);
 		secret = secretsArray[0]!.value;
 		secretConfig = buildSecretConfig(secretsArray, legacySecret);
 	} else {
