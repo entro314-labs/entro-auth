@@ -150,10 +150,38 @@ const keygen = new Command("keygen")
 		),
 	);
 
+const spFromMetadata = new Command("sp-from-metadata")
+	.description(
+		"print an entry of the plugin's serviceProviders, as JSON, from a service provider's metadata",
+	)
+	.argument(
+		"[input]",
+		"the metadata's https URL, a file that holds it, or - for standard input",
+	)
+	.requiredOption("--id <id>", "a short name for the service provider")
+	.option(
+		"--entity-id <entity-id>",
+		"which service provider to take, when the metadata describes several",
+	)
+	.option(...allowPrivate)
+	.addHelpText(
+		"after",
+		`
+The entry alone goes to standard output, and what to review in it to standard
+error.
+${EXIT_CODES}`,
+	)
+	.action((input: string | undefined, options: object) =>
+		print(false, async () =>
+			(await import("./sp-from-metadata")).spFromMetadata(input, options),
+		),
+	);
+
 export const samlIdp = new Command("saml-idp")
 	.description(
 		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
 	)
 	.addCommand(decode)
 	.addCommand(inspect)
-	.addCommand(keygen);
+	.addCommand(keygen)
+	.addCommand(spFromMetadata);
