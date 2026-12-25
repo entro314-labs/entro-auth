@@ -1,0 +1,1 @@
+BREAKING CHANGE: an organization permission check is refused over 64 distinct roles for a member, 64 resources or 256 distinct actions (TOO_MANY_MEMBER_ROLES, PERMISSION_CHECK_LIMIT_EXCEEDED). Remove roles from such a member, or split the check.
