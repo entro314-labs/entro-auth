@@ -235,15 +235,16 @@ await auth.api.adminCreateOAuthClient({
 
 Δώστε στον IdP το ID αυτού του client, ώστε τα ID-JAGs του να το αναφέρουν ως `client_id`.
 
-| Επιλογή                       | Συμπεριφορά                                                                                                                                                                                                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trustedIssuers[].issuer`     | Το αναγνωριστικό issuer του IdP. Το `iss` ενός ID-JAG πρέπει να είναι ακριβώς ίδιο                                                                                                                                                            |
-| `trustedIssuers[].jwksUri`    | Το URL του JWK Set του IdP. Χωρίς αυτό, διαβάζεται από τα μεταδεδομένα διακομιστή εξουσιοδότησης του IdP (RFC 8414) ή, διαφορετικά, από το έγγραφο OpenID Connect discovery του, του οποίου το `issuer` πρέπει να είναι ίδιο με το ρυθμισμένο |
-| `trustedIssuers[].providerId` | Το `providerId` των λογαριασμών που συνδέουν τους χρήστες σας με αυτόν τον IdP, όπως το ID του παρόχου [SSO](/docs/plugins/sso) ή [Generic OAuth](/docs/plugins/generic-oauth) μέσω του οποίου συνδέονται                                     |
-| `trustedIssuers[].tenant`     | Για issuer IdP που εξυπηρετεί πολλά tenants: το tenant που εμπιστεύεστε. Τα ID-JAGs πρέπει να το φέρουν ως `tenant`                                                                                                                           |
-| `trustedIssuers[].algorithms` | Οι αλγόριθμοι JWS που γίνονται δεκτοί. Προεπιλογή: οι οικογένειες RS, PS και ES, το `EdDSA`, το `Ed25519` και το ML-DSA (όπου το runtime μπορεί να το επαληθεύσει)                                                                            |
-| `trustedIssuers[].trustEmail` | Προεπιλογή: `false`. Δείτε [Αντιστοίχιση χρηστών](#match-users)                                                                                                                                                                               |
-| `maxLifetime`                 | Η μέγιστη αποδεκτή διαφορά `exp` μείον `iat`, σε δευτερόλεπτα. Προεπιλογή: `300`                                                                                                                                                              |
+| Επιλογή                          | Συμπεριφορά                                                                                                                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trustedIssuers[].issuer`        | Το αναγνωριστικό issuer του IdP. Το `iss` ενός ID-JAG πρέπει να είναι ακριβώς ίδιο                                                                                                                                                                       |
+| `trustedIssuers[].jwksUri`       | Το URL του JWK Set του IdP. Χωρίς αυτό, διαβάζεται από τα μεταδεδομένα διακομιστή εξουσιοδότησης του IdP (RFC 8414) ή, διαφορετικά, από το έγγραφο OpenID Connect discovery του, του οποίου το `issuer` πρέπει να είναι ίδιο με το ρυθμισμένο            |
+| `trustedIssuers[].providerId`    | Το `providerId` των λογαριασμών που συνδέουν τους χρήστες σας με αυτόν τον IdP, όπως το ID του παρόχου [SSO](/docs/plugins/sso) ή [Generic OAuth](/docs/plugins/generic-oauth) μέσω του οποίου συνδέονται                                                |
+| `trustedIssuers[].tenant`        | Για issuer IdP που εξυπηρετεί πολλά tenants: το tenant που εμπιστεύεστε. Τα ID-JAGs πρέπει να το φέρουν ως `tenant`                                                                                                                                      |
+| `trustedIssuers[].algorithms`    | Οι αλγόριθμοι JWS που γίνονται δεκτοί. Προεπιλογή: οι οικογένειες RS, PS και ES, το `EdDSA`, το `Ed25519` και το ML-DSA (όπου το runtime μπορεί να το επαληθεύσει)                                                                                       |
+| `trustedIssuers[].trustEmail`    | Προεπιλογή: `false`. Δείτε [Αντιστοίχιση χρηστών](#match-users)                                                                                                                                                                                          |
+| `maxLifetime`                    | Η μέγιστη αποδεκτή διαφορά `exp` μείον `iat`, σε δευτερόλεπτα. Προεπιλογή: `300`                                                                                                                                                                         |
+| `getClientCertificateThumbprint` | Βρίσκει το πιστοποιητικό που παρουσίασε ένας client μέσω mutual TLS. Χωρίς αυτήν, κανένα πιστοποιητικό και κανένα header δεν θεωρείται αξιόπιστο. Δείτε [Αποδοχή ID-JAGs δεμένων με πιστοποιητικό client](#accept-id-jags-bound-to-a-client-certificate) |
 
 Ο client παρουσιάζει το ID-JAG ως `assertion`, μαζί με τα δικά του διαπιστευτήρια:
 
@@ -265,7 +266,7 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 * Το `client_id` είναι ο client που πιστοποιήθηκε.
 * Κάθε πόρος στο `resource` είναι πόρος αυτού του διακομιστή. Ένα `resource` στο αίτημα μπορεί να τους περιορίσει.
 * Κάθε ID-JAG γίνεται δεκτό μία φορά: το `jti` του καταγράφεται ανά issuer μέχρι να λήξει το ID-JAG, στον ίδιο πίνακα με τα IDs των assertions `private_key_jwt`. Μια απόρριψη από το `beforeTokenIssuance` δεν το καταναλώνει.
-* Ένα ID-JAG με `cnf` παρουσιάζεται με απόδειξη του κλειδιού που ονομάζει. Δείτε [Αποδοχή ID-JAGs δεμένων με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key).
+* Ένα ID-JAG με `cnf` παρουσιάζεται με απόδειξη αυτού που ονομάζει. Δείτε [Αποδοχή ID-JAGs δεμένων με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key) και [με πιστοποιητικό client](#accept-id-jags-bound-to-a-client-certificate).
 * Το ID-JAG δεν φέρει `act` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
 
 Το access token λαμβάνει τα scopes του ID-JAG, περιορισμένα από ένα `scope` στο αίτημα, τα καταχωρισμένα scopes του client, τα `scopes` του παρόχου και τα επιτρεπόμενα scopes κάθε πόρου. Τα `openid` και `offline_access` δεν παραχωρούνται ποτέ. Το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) εκτελείται όπως σε κάθε εκχώρηση, για οποιαδήποτε δική σας πολιτική.
@@ -292,8 +293,37 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 
 * Δεν έχει απόδειξη DPoP ή έχει απόδειξη άλλου κλειδιού, με οποιαδήποτε από τις δύο εκχωρήσεις (`invalid_grant`). Ο διακομιστής καταγράφει τον λόγο. Το ID-JAG δεν αναλώνεται, οπότε ο client μπορεί να το παρουσιάσει ξανά με τη σωστή απόδειξη.
 * Η απόδειξη δεν είναι έγκυρη ή έχει ήδη χρησιμοποιηθεί (`invalid_dpop_proof`).
-* Ένα ID-JAG χωρίς `cnf` έρχεται με την εκχώρηση `jwt-dpop` (`invalid_grant`).
-* Το `cnf` ονομάζει οτιδήποτε άλλο εκτός από ένα κλειδί DPoP, όπως ένα πιστοποιητικό mTLS (`invalid_grant`).
+* Ένα ID-JAG που δεν είναι δεμένο με κλειδί DPoP έρχεται με την εκχώρηση `jwt-dpop` (`invalid_grant`).
+* Το `cnf` ονομάζει οτιδήποτε άλλο εκτός από ακριβώς ένα κλειδί DPoP ή ένα πιστοποιητικό client (`invalid_grant`).
+
+### Αποδοχή ID-JAGs δεμένων με πιστοποιητικό client \[#accept-id-jags-bound-to-a-client-certificate]
+
+Ένας IdP μπορεί, αντί για κλειδί, να δέσει ένα ID-JAG με το πιστοποιητικό που χρησιμοποιεί ο client για mutual TLS ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)). Το claim `cnf` περιέχει τότε το αποτύπωμα SHA-256 του πιστοποιητικού ως `x5t#S256`. Αυτός ο διακομιστής δεν τερματίζει το TLS, οπότε το `getClientCertificateThumbprint` του λέει ποιο πιστοποιητικό παρουσίασε ο client. Αυτό το παράδειγμα διαβάζει ένα πιστοποιητικό που προωθεί ένας proxy ως PEM με κωδικοποίηση URL:
+
+```ts title="auth.ts"
+import { createHash, X509Certificate } from "node:crypto";
+
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  getClientCertificateThumbprint: (ctx) => { // [!code highlight]
+    const pem = ctx.headers?.get("x-client-cert"); // [!code highlight]
+    if (!pem) return undefined; // [!code highlight]
+    const { raw } = new X509Certificate(decodeURIComponent(pem)); // [!code highlight]
+    return createHash("sha256").update(raw).digest("base64url"); // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+<Callout type="warn">
+  Διαβάστε ένα header μόνο όταν το ορίζει ο proxy σας από τη σύνδεση TLS και το αφαιρεί από κάθε αίτημα που λαμβάνει. Διαφορετικά, οποιοσδήποτε μπορεί να στείλει το header και να ισχυριστεί ότι έχει ένα πιστοποιητικό.
+</Callout>
+
+* Ο client παρουσιάζει το ID-JAG με την εκχώρηση JWT bearer και τα δικά του διαπιστευτήρια, μέσω σύνδεσης με αυτό το πιστοποιητικό.
+* Χωρίς το πιστοποιητικό, ή με άλλο, το αίτημα αποτυγχάνει με `invalid_grant` και ο διακομιστής καταγράφει τον λόγο. Το ID-JAG δεν αναλώνεται.
+* Το access token φέρει το ίδιο `cnf` και το `token_type` παραμένει `Bearer`. Το API σας πρέπει να το συγκρίνει με το πιστοποιητικό της δικής του σύνδεσης, επειδή το `verifyAccessTokenRequest` και ο resource client δεν το κάνουν.
+* Ένας client ή ένας πόρος που απαιτεί tokens δεμένα με DPoP δεν δέχεται πιστοποιητικό στη θέση τους (`invalid_dpop_proof`).
+* Η συνάρτηση επιστρέφει το αποτύπωμα σε base64url, 43 χαρακτήρες χωρίς padding. Κάθε άλλη κωδικοποίηση, όπως hex, αποτυγχάνει με `server_error` και καταγράφεται.
+* Ένας client του οποίου η [στρατηγική `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) επιστρέφει το πιστοποιητικό ως `confirmation` δεν χρειάζεται συνάρτηση.
 
 ### Αντιστοίχιση χρηστών \[#match-users]
 

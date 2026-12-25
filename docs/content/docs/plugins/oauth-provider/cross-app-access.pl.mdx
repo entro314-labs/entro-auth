@@ -235,15 +235,16 @@ await auth.api.adminCreateOAuthClient({
 
 Przekaż IdP ID tego klienta, aby jego ID-JAG wskazywały go jako `client_id`.
 
-| Opcja                         | Działanie                                                                                                                                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trustedIssuers[].issuer`     | Identyfikator wystawcy IdP. `iss` w ID-JAG musi być mu dokładnie równe                                                                                                                                                    |
-| `trustedIssuers[].jwksUri`    | Adres URL zbioru JWK (JWK Set) IdP. Bez tego jest odczytywany z metadanych serwera autoryzacji IdP (RFC 8414), a w razie ich braku z dokumentu discovery OpenID Connect, którego `issuer` musi być równy skonfigurowanemu |
-| `trustedIssuers[].providerId` | `providerId` kont, które łączą twoich użytkowników z tym IdP, na przykład ID dostawcy [SSO](/docs/plugins/sso) lub [Generic OAuth](/docs/plugins/generic-oauth), przez którego się logują                                 |
-| `trustedIssuers[].tenant`     | Dla wystawcy IdP, który obsługuje kilka dzierżaw (tenants): dzierżawa, której ufasz. ID-JAG muszą ją nieść jako `tenant`                                                                                                  |
-| `trustedIssuers[].algorithms` | Akceptowane algorytmy JWS. Domyślnie: rodziny RS, PS i ES, `EdDSA`, `Ed25519` i ML-DSA (tam, gdzie środowisko uruchomieniowe je weryfikuje)                                                                               |
-| `trustedIssuers[].trustEmail` | Domyślnie `false`. Zobacz [Dopasowywanie użytkowników](#match-users)                                                                                                                                                      |
-| `maxLifetime`                 | Najdłuższa akceptowana różnica `exp` minus `iat`, w sekundach. Domyślnie `300`                                                                                                                                            |
+| Opcja                            | Działanie                                                                                                                                                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trustedIssuers[].issuer`        | Identyfikator wystawcy IdP. `iss` w ID-JAG musi być mu dokładnie równe                                                                                                                                                                         |
+| `trustedIssuers[].jwksUri`       | Adres URL zbioru JWK (JWK Set) IdP. Bez tego jest odczytywany z metadanych serwera autoryzacji IdP (RFC 8414), a w razie ich braku z dokumentu discovery OpenID Connect, którego `issuer` musi być równy skonfigurowanemu                      |
+| `trustedIssuers[].providerId`    | `providerId` kont, które łączą twoich użytkowników z tym IdP, na przykład ID dostawcy [SSO](/docs/plugins/sso) lub [Generic OAuth](/docs/plugins/generic-oauth), przez którego się logują                                                      |
+| `trustedIssuers[].tenant`        | Dla wystawcy IdP, który obsługuje kilka dzierżaw (tenants): dzierżawa, której ufasz. ID-JAG muszą ją nieść jako `tenant`                                                                                                                       |
+| `trustedIssuers[].algorithms`    | Akceptowane algorytmy JWS. Domyślnie: rodziny RS, PS i ES, `EdDSA`, `Ed25519` i ML-DSA (tam, gdzie środowisko uruchomieniowe je weryfikuje)                                                                                                    |
+| `trustedIssuers[].trustEmail`    | Domyślnie `false`. Zobacz [Dopasowywanie użytkowników](#match-users)                                                                                                                                                                           |
+| `maxLifetime`                    | Najdłuższa akceptowana różnica `exp` minus `iat`, w sekundach. Domyślnie `300`                                                                                                                                                                 |
+| `getClientCertificateThumbprint` | Znajduje certyfikat, który klient przedstawił przez mutual TLS. Bez tej funkcji żaden certyfikat ani nagłówek nie jest zaufany. Zobacz [Przyjmowanie ID-JAG powiązanych z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate) |
 
 Klient przedstawia ID-JAG jako `assertion`, razem z własnymi danymi uwierzytelniającymi:
 
@@ -265,7 +266,7 @@ Odpowiedź to zwykła odpowiedź z tokenem, bez refresh tokenu i ID tokenu. Gdy 
 * `client_id` to uwierzytelniony klient.
 * Każdy zasób w `resource` jest zasobem tego serwera. `resource` w żądaniu może je zawęzić.
 * Każdy ID-JAG jest akceptowany tylko raz: jego `jti` jest zapisywane dla każdego wystawcy do wygaśnięcia ID-JAG, w tej samej tabeli co identyfikatory asercji `private_key_jwt`. Odmowa przez `beforeTokenIssuance` go nie zużywa.
-* ID-JAG z `cnf` jest przedstawiany z dowodem klucza, który wskazuje. Zobacz [Przyjmowanie ID-JAG powiązanych z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key).
+* ID-JAG z `cnf` jest przedstawiany z dowodem tego, co wskazuje. Zobacz [Przyjmowanie ID-JAG powiązanych z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key) i [z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate).
 * ID-JAG nie niesie `act` ani `authorization_details`, których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
 
 Token dostępu dostaje zakresy z ID-JAG, zawężone przez `scope` w żądaniu, zarejestrowane zakresy klienta, `scopes` dostawcy i dozwolone zakresy każdego zasobu. `openid` i `offline_access` nigdy nie są przyznawane. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) działa jak przy każdym grancie, na potrzeby twoich własnych zasad.
@@ -292,8 +293,37 @@ Grant JWT bearer również przyjmuje powiązany ID-JAG, z tym samym dowodem i ty
 
 * Nie ma dowodu DPoP albo ma dowód innego klucza, przy dowolnym z obu grantów (`invalid_grant`). Serwer zapisuje przyczynę w logu. ID-JAG nie zostaje zużyty, więc klient może przedstawić go ponownie z właściwym dowodem.
 * Dowód jest nieprawidłowy albo został już użyty (`invalid_dpop_proof`).
-* ID-JAG bez `cnf` przychodzi z grantem `jwt-dpop` (`invalid_grant`).
-* `cnf` wskazuje cokolwiek innego niż jeden klucz DPoP, na przykład certyfikat mTLS (`invalid_grant`).
+* ID-JAG niepowiązany z kluczem DPoP przychodzi z grantem `jwt-dpop` (`invalid_grant`).
+* `cnf` wskazuje cokolwiek innego niż dokładnie jeden klucz DPoP lub jeden certyfikat klienta (`invalid_grant`).
+
+### Przyjmowanie ID-JAG powiązanych z certyfikatem klienta \[#accept-id-jags-bound-to-a-client-certificate]
+
+IdP może zamiast tego powiązać ID-JAG z certyfikatem, którego klient używa do mutual TLS ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)). Claim `cnf` zawiera wtedy odcisk SHA-256 certyfikatu jako `x5t#S256`. Ten serwer nie kończy połączenia TLS, więc `getClientCertificateThumbprint` mówi mu, jaki certyfikat przedstawił klient. Ten przykład odczytuje certyfikat, który proxy przekazuje jako PEM w kodowaniu URL:
+
+```ts title="auth.ts"
+import { createHash, X509Certificate } from "node:crypto";
+
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  getClientCertificateThumbprint: (ctx) => { // [!code highlight]
+    const pem = ctx.headers?.get("x-client-cert"); // [!code highlight]
+    if (!pem) return undefined; // [!code highlight]
+    const { raw } = new X509Certificate(decodeURIComponent(pem)); // [!code highlight]
+    return createHash("sha256").update(raw).digest("base64url"); // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+<Callout type="warn">
+  Odczytuj nagłówek tylko wtedy, gdy twoje proxy ustawia go na podstawie połączenia TLS i usuwa go z każdego otrzymanego żądania. W przeciwnym razie każdy może wysłać ten nagłówek i podać się za posiadacza certyfikatu.
+</Callout>
+
+* Klient przedstawia ID-JAG z grantem JWT bearer i własnymi danymi uwierzytelniającymi, przez połączenie z tym certyfikatem.
+* Bez certyfikatu albo z innym certyfikatem żądanie kończy się błędem `invalid_grant`, a serwer zapisuje przyczynę w logu. ID-JAG nie zostaje zużyty.
+* Token dostępu niesie ten sam `cnf`, a `token_type` pozostaje `Bearer`. Twoje API musi porównać go z certyfikatem własnego połączenia, ponieważ `verifyAccessTokenRequest` i klient zasobów (resource client) tego nie robią.
+* Klient lub zasób, który wymaga tokenów powiązanych z DPoP, nie przyjmuje certyfikatu w ich miejsce (`invalid_dpop_proof`).
+* Funkcja zwraca odcisk w base64url, 43 znaki bez dopełnienia. Każde inne kodowanie, na przykład szesnastkowe, kończy się błędem `server_error` i wpisem w logu.
+* Klient, którego [strategia `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) zwraca certyfikat jako `confirmation`, nie potrzebuje funkcji.
 
 ### Dopasowywanie użytkowników \[#match-users]
 

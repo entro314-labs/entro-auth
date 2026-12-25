@@ -1,4 +1,8 @@
-import type { AuthContext } from "@entro-auth/core";
+import type {
+	AuthContext,
+	EntroAuthPlugin,
+	GenericEndpointContext,
+} from "@entro-auth/core";
 import { generateRandomString } from "entro-auth/crypto";
 import { createAuthorizationURL } from "entro-auth/oauth2";
 import type { JwtOptions } from "entro-auth/plugins";
@@ -13,6 +17,7 @@ import {
 	SignJWT,
 } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { extendOAuthProvider } from "./extensions";
 import type {
 	OAuthIdJagAudience,
 	OAuthIdJagIssuanceOptions,
@@ -26,7 +31,10 @@ import {
 	JWT_BEARER_GRANT_TYPE,
 	JWT_DPOP_GRANT_TYPE,
 } from "./id-jag";
-import type { OAuthTrustedIdJagIssuer } from "./id-jag-grant";
+import type {
+	OAuthIdentityAssertionGrantOptions,
+	OAuthTrustedIdJagIssuer,
+} from "./id-jag-grant";
 import { oauthIdentityAssertionGrant } from "./id-jag-grant";
 import { oauthProvider } from "./oauth";
 import { createDpopKey, createDpopProof } from "./test-utils/dpop";
@@ -59,6 +67,44 @@ type TokenResponse = {
 	scope: string;
 };
 type OAuthError = { error?: string; error_description?: string } | null;
+
+/** SHA-256 thumbprints two client certificates would have. */
+const certificate = "A4DtL2JmUMhAsvJj5tKyn64SqzmuXbMrJa0n761y5v0";
+const otherCertificate = "bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2";
+
+/** Reads the certificate thumbprint a TLS-terminating proxy would set. */
+const fromProxy = {
+	getClientCertificateThumbprint: (ctx: GenericEndpointContext) =>
+		ctx.headers?.get("x-client-cert-s256"),
+};
+const overTls = (thumbprint: string) => ({ "x-client-cert-s256": thumbprint });
+
+const assertionMethod = "test_certificate_jwt";
+const assertionType = "urn:entro-auth:test:client-assertion-type:certificate";
+/** The parameters a client of {@link certificateStrategy} authenticates with. */
+const certificateAssertion = {
+	client_assertion_type: assertionType,
+	client_assertion: "signed",
+};
+
+/** Client authentication that proves a certificate along with the client. */
+const certificateStrategy = (thumbprint: string) =>
+	({
+		id: "test-certificate-strategy",
+		init(ctx) {
+			extendOAuthProvider(ctx, {
+				clientAuthentication: {
+					[assertionMethod]: {
+						assertionTypes: [assertionType],
+						authenticate: async ({ clientId }) => ({
+							clientId: clientId!,
+							confirmation: { "x5t#S256": thumbprint },
+						}),
+					},
+				},
+			});
+		},
+	}) satisfies EntroAuthPlugin;
 
 /** Posts a form to an instance's endpoint through its own handler. */
 function formPoster(client: {
@@ -127,6 +173,8 @@ async function boot({
 	pairwise = false,
 	rasGrantTypes = [JWT_BEARER_GRANT_TYPE],
 	rasProvider = {},
+	rasGrant = {},
+	rasPlugins = [],
 }: {
 	idJag?: Partial<OAuthIdJagIssuanceOptions>;
 	trusted?: Partial<OAuthTrustedIdJagIssuer>;
@@ -141,6 +189,9 @@ async function boot({
 	rasGrantTypes?: string[];
 	/** Extra OAuth provider options at the RAS. */
 	rasProvider?: Partial<OAuthOptions<Scope[]>>;
+	/** Extra ID-JAG grant options at the RAS. */
+	rasGrant?: Partial<OAuthIdentityAssertionGrantOptions>;
+	rasPlugins?: EntroAuthPlugin[];
 } = {}) {
 	const clientIds: Record<string, string> = {};
 	const idpOptions = {
@@ -188,7 +239,9 @@ async function boot({
 				trustedIssuers: [
 					{ issuer: idpIssuer, jwksUri, providerId, ...trusted },
 				],
+				...rasGrant,
 			}),
+			...rasPlugins,
 		],
 	});
 	const fetchSpy = routeFetch({
@@ -226,7 +279,7 @@ async function boot({
 			},
 		});
 	const rasHeaders = (await ras.signInWithTestUser()).headers;
-	const createRasClient = () =>
+	const createRasClient = (extra: Record<string, unknown> = {}) =>
 		ras.auth.api.adminCreateOAuthClient({
 			headers: rasHeaders,
 			body: {
@@ -234,6 +287,7 @@ async function boot({
 				grant_types: rasGrantTypes,
 				scope: "read write",
 				resources: [mcp],
+				...extra,
 			},
 		});
 	const rasAgent = await createRasClient();
@@ -1089,7 +1143,8 @@ describe("ID-JAG", () => {
 			);
 
 			it.each([
-				["a certificate thumbprint", { "x5t#S256": "thumbprint" }],
+				["an empty certificate thumbprint", { "x5t#S256": "" }],
+				["another confirmation method", { "x5t#S512": "thumbprint" }],
 				[
 					"two confirmation methods",
 					{ jkt: "thumbprint", "x5t#S256": "thumbprint" },
@@ -1118,6 +1173,197 @@ describe("ID-JAG", () => {
 					);
 				},
 			);
+
+			/**
+			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.2.2
+			 * @see https://datatracker.ietf.org/doc/html/rfc8705#section-3.1
+			 */
+			describe("bound to a client certificate", () => {
+				async function bootCertificate(
+					options: Parameters<typeof bootCrafted>[0] = { rasGrant: fromProxy },
+				) {
+					const booted = await bootCrafted(options);
+					const idJag = await booted.crafted.sign({
+						...booted.claims,
+						cnf: { "x5t#S256": certificate },
+					});
+					const present = (
+						headers: Record<string, string> = {},
+						extra: Record<string, string> = {},
+					) => booted.redeem(idJag, booted.rasAgent, extra, headers);
+					return { ...booted, idJag, present };
+				}
+
+				it("issues an access token bound to the same certificate", async () => {
+					const { present, rasUser } = await bootCertificate();
+					const { data, error } = await present(overTls(certificate));
+					expect(error).toBeNull();
+					// RFC 8705 §3: a certificate-bound token keeps the Bearer type.
+					expect(data).toMatchObject({ token_type: "Bearer", scope: "read" });
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						sub: rasUser.id,
+						aud: mcp,
+						cnf: { "x5t#S256": certificate },
+					});
+					expect((await present(overTls(certificate))).error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG has already been used",
+					});
+				});
+
+				it("refuses it without the certificate or with another, logs why, and does not spend it", async () => {
+					const { present, rasAgent, rasContext } = await bootCertificate();
+					const warn = vi.spyOn(rasContext.logger, "warn");
+					expect((await present()).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires the client certificate it is bound to",
+					});
+					expect(warn).toHaveBeenLastCalledWith(
+						expect.stringMatching(
+							`${rasAgent.client_id}.*no client certificate is known for the request`,
+						),
+					);
+					expect(
+						(await present(overTls(otherCertificate))).error,
+					).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG is bound to another client certificate",
+					});
+					expect(warn).toHaveBeenLastCalledWith(
+						expect.stringMatching(
+							`${rasAgent.client_id}.*the request has another certificate`,
+						),
+					);
+					expect((await present(overTls(certificate))).error).toBeNull();
+				});
+
+				it("trusts no header unless the application reads one", async () => {
+					const { present } = await bootCertificate({});
+					expect((await present(overTls(certificate))).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires the client certificate it is bound to",
+					});
+				});
+
+				it("does not take a DPoP proof in place of the certificate", async () => {
+					const { present } = await bootCertificate();
+					const DPoP = await createDpopProof(await createDpopKey(), {
+						url: rasTokenUrl,
+					});
+					expect((await present({ DPoP })).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires the client certificate it is bound to",
+					});
+				});
+
+				it("does not take the certificate in place of a DPoP proof", async () => {
+					const { crafted, claims, rasAgent, redeem } = await bootCertificate();
+					const { error } = await redeem(
+						await crafted.sign({
+							...claims,
+							cnf: { jkt: (await createDpopKey()).jkt },
+						}),
+						rasAgent,
+						{},
+						overTls(certificate),
+					);
+					expect(error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires a DPoP proof of the key it is bound to",
+					});
+				});
+
+				it("refuses it with the grant for DPoP-bound ones", async () => {
+					const { present } = await bootCertificate({
+						rasGrantTypes: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+						rasGrant: fromProxy,
+					});
+					const { error } = await present(overTls(certificate), {
+						grant_type: JWT_DPOP_GRANT_TYPE,
+					});
+					expect(error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG is not bound to a DPoP key",
+					});
+				});
+
+				it("takes the certificate the client's authentication proved", async () => {
+					const { crafted, claims, createRasClient, redeem } =
+						await bootCrafted({
+							rasPlugins: [certificateStrategy(certificate)],
+						});
+					const client = await createRasClient({
+						token_endpoint_auth_method: assertionMethod,
+					});
+					const redeemWith = async (thumbprint: string) =>
+						redeem(
+							await crafted.sign({
+								...claims,
+								jti: generateRandomString(16),
+								client_id: client.client_id,
+								cnf: { "x5t#S256": thumbprint },
+							}),
+							{ client_id: client.client_id, client_secret: "" },
+							certificateAssertion,
+						);
+					const { data, error } = await redeemWith(certificate);
+					expect(error).toBeNull();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						cnf: { "x5t#S256": certificate },
+					});
+					expect((await redeemWith(otherCertificate)).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG is bound to another client certificate",
+					});
+				});
+
+				it("answers server_error for a thumbprint in another encoding", async () => {
+					const { present, rasContext } = await bootCertificate();
+					const logged = vi.spyOn(rasContext.logger, "error");
+					expect((await present(overTls("ab".repeat(32)))).error).toMatchObject(
+						{ error: "server_error" },
+					);
+					expect(logged).toHaveBeenCalledWith(
+						expect.stringContaining("getClientCertificateThumbprint"),
+					);
+				});
+
+				it("cannot stand in for the DPoP binding a client requires", async () => {
+					const { crafted, claims, createRasClient, redeem } =
+						await bootCertificate();
+					const client = await createRasClient({
+						dpop_bound_access_tokens: true,
+					});
+					const { error } = await redeem(
+						await crafted.sign({
+							...claims,
+							client_id: client.client_id,
+							cnf: { "x5t#S256": certificate },
+						}),
+						client,
+						{},
+						overTls(certificate),
+					);
+					expect(error).toMatchObject({ error: "invalid_dpop_proof" });
+				});
+
+				it("leaves the access token of an unbound ID-JAG unbound", async () => {
+					const { crafted, claims, rasAgent, redeem } = await bootCertificate();
+					const { data } = await redeem(
+						await crafted.sign(claims),
+						rasAgent,
+						{},
+						overTls(certificate),
+					);
+					expect(decodeJwt(data!.access_token)).not.toHaveProperty("cnf");
+				});
+			});
 
 			/**
 			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.1.2

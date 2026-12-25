@@ -1,3 +1,4 @@
+export type { OAuthClientCertificateThumbprint } from "./client-certificate";
 export {
 	DEVICE_CODE_GRANT_TYPE,
 	type OAuthDeviceAuthorizationOptions,

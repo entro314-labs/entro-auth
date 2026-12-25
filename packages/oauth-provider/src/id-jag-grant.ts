@@ -1,7 +1,7 @@
 import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
-import { getConfirmationJkt, getJwks } from "entro-auth/oauth2";
+import { getJwks } from "entro-auth/oauth2";
 import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import {
@@ -11,6 +11,8 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import type { OAuthClientCertificateThumbprint } from "./client-certificate";
+import { resolveClientCertificate } from "./client-certificate";
 import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";
 import {
@@ -21,7 +23,9 @@ import {
 } from "./id-jag";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import { getResource, resolveResourcePolicy } from "./resources";
+import { sameConfirmation } from "./token";
 import type {
+	Confirmation,
 	OAuthExtensionGrantHandlerInput,
 	OAuthProviderExtension,
 	OAuthTokenResponse,
@@ -90,6 +94,15 @@ export interface OAuthIdentityAssertionGrantOptions {
 	 * @default 300
 	 */
 	maxLifetime?: number;
+	/**
+	 * Finds the certificate a client presented over mutual TLS, so an ID-JAG
+	 * bound to it (`cnf` with `x5t#S256`, RFC 8705) can be redeemed. It is not
+	 * called for a client whose `clientAuthentication` strategy proved a
+	 * certificate itself. Without either, such an ID-JAG is refused.
+	 *
+	 * @default undefined, no certificate and no header is trusted
+	 */
+	getClientCertificateThumbprint?: OAuthClientCertificateThumbprint;
 }
 
 const DEFAULT_ALGORITHMS = [
@@ -395,45 +408,73 @@ async function verifyIdJag(
 }
 
 /**
- * The thumbprint of the DPoP key an ID-JAG is bound to (draft §9.11), or
- * `undefined` for one without `cnf`. A `cnf` naming anything but exactly one
- * key thumbprint cannot be verified here, so the ID-JAG is refused.
+ * What an ID-JAG is bound to (draft §9.11): a DPoP key or a client
+ * certificate, or `undefined` for one without `cnf`. A `cnf` naming anything
+ * but exactly one of them cannot be verified here, so the ID-JAG is refused.
  */
-function boundKeyThumbprint(cnf: unknown): string | undefined {
+function readBinding(cnf: unknown): Confirmation | undefined {
 	if (cnf === undefined) return undefined;
-	const jkt = isConfirmation(cnf) ? getConfirmationJkt(cnf) : undefined;
-	if (!jkt) invalidGrant("the ID-JAG cnf claim is not supported");
-	return jkt;
+	if (!isConfirmation(cnf)) {
+		invalidGrant("the ID-JAG cnf claim is not supported");
+	}
+	return cnf;
 }
 
 /**
- * Requires the request's DPoP proof to use the key the ID-JAG is bound to. A
- * missing proof and another key are `invalid_grant` (draft §9.11.1.2) and are
- * logged, and an invalid proof is `invalid_dpop_proof` (RFC 9449 §5).
+ * Requires the request to prove what the ID-JAG is bound to: its DPoP key with
+ * a proof, or its certificate. Without it, or with another one, the answer is
+ * `invalid_grant` (draft §9.11.1.2, §9.11.2.2) and the reason is logged. An
+ * invalid proof is `invalid_dpop_proof` (RFC 9449 §5).
  */
-async function proveBoundKey(
+async function proveBinding(
 	{ ctx, provider }: OAuthExtensionGrantHandlerInput,
-	jkt: string,
-	issuer: string,
-	clientId: string,
+	options: OAuthIdentityAssertionGrantOptions,
+	binding: Confirmation,
+	request: {
+		issuer: string;
+		clientId: string;
+		/** What client authentication proved. */
+		confirmation: Confirmation | undefined;
+	},
 ) {
 	const refuse = (reason: string, description: string): never => {
 		ctx.context.logger.warn(
-			`oauthIdentityAssertionGrant: refused an ID-JAG from ${issuer} for client ${clientId}: it is bound to a DPoP key, and ${reason}`,
+			`oauthIdentityAssertionGrant: refused an ID-JAG from ${request.issuer} for client ${request.clientId}: ${reason}`,
 		);
 		invalidGrant(description);
 	};
-	if (!getDpopProofJwt(ctx)) {
+	if ("jkt" in binding) {
+		if (!getDpopProofJwt(ctx)) {
+			refuse(
+				"it is bound to a DPoP key, and the request has no DPoP proof",
+				"the ID-JAG requires a DPoP proof of the key it is bound to",
+			);
+		}
+		const proof = await provider.verifyDpopProof({ required: true });
+		if (proof.jkt !== binding.jkt) {
+			refuse(
+				"it is bound to a DPoP key, and the request proves another key",
+				"the ID-JAG is bound to another DPoP key",
+			);
+		}
+		return;
+	}
+	const certificate = await resolveClientCertificate(
+		ctx,
+		"oauthIdentityAssertionGrant: getClientCertificateThumbprint",
+		request.confirmation,
+		options.getClientCertificateThumbprint,
+	);
+	if (!certificate) {
 		refuse(
-			"the request has no DPoP proof",
-			"the ID-JAG requires a DPoP proof of the key it is bound to",
+			"it is bound to a client certificate, and no client certificate is known for the request",
+			"the ID-JAG requires the client certificate it is bound to",
 		);
 	}
-	const proof = await provider.verifyDpopProof({ required: true });
-	if (proof.jkt !== jkt) {
+	if (!sameConfirmation(certificate, binding)) {
 		refuse(
-			"the request proves another key",
-			"the ID-JAG is bound to another DPoP key",
+			"it is bound to a client certificate, and the request has another certificate",
+			"the ID-JAG is bound to another client certificate",
 		);
 	}
 }
@@ -467,19 +508,24 @@ async function redeemIdJag(
 		invalidGrant("the ID-JAG was issued for another client");
 	}
 
-	// A bound ID-JAG needs a proof of its key with either grant. The drafts give
-	// it a grant type of its own (§4.4) and have a server refuse it with the JWT
-	// bearer grant, proof or not (draft-parecki-oauth-jwt-dpop-grant §5.2). This
-	// server departs from that on purpose, so that clients of other
+	// A DPoP-bound ID-JAG needs a proof of its key with either grant. The drafts
+	// give it a grant type of its own (§4.4) and have a server refuse it with the
+	// JWT bearer grant, proof or not (draft-parecki-oauth-jwt-dpop-grant §5.2).
+	// This server departs from that on purpose, so that clients of other
 	// implementations, which send it with the bearer grant and a proof, keep
 	// working. What that rule prevents, a bound ID-JAG redeemed without its key,
-	// stays refused. The key is proven before the user is resolved, which can
-	// link an account.
-	const jkt = boundKeyThumbprint(claims.cnf);
-	if (jkt) {
-		await proveBoundKey(input, jkt, trusted.issuer, client.clientId);
-	} else if (grantType === JWT_DPOP_GRANT_TYPE) {
+	// stays refused. The binding is proven before the user is resolved, which
+	// can link an account.
+	const bound = readBinding(claims.cnf);
+	if (grantType === JWT_DPOP_GRANT_TYPE && !(bound && "jkt" in bound)) {
 		invalidGrant("the ID-JAG is not bound to a DPoP key");
+	}
+	if (bound) {
+		await proveBinding(input, options, bound, {
+			issuer: trusted.issuer,
+			clientId: client.clientId,
+			confirmation,
+		});
 	}
 
 	// Each resource the identity provider granted must be one this server
@@ -532,8 +578,8 @@ async function redeemIdJag(
 		client,
 		scopes: effectiveScopes,
 		resources,
-		// The proven key, so the access token is bound to it too.
-		confirmation: jkt ? { jkt } : confirmation,
+		// The proven key or certificate, so the access token is bound to it too.
+		confirmation: bound ?? confirmation,
 	});
 	return provider.issueTokens({
 		client,
@@ -575,6 +621,11 @@ async function redeemIdJag(
  * is `urn:ietf:params:oauth:grant-type:jwt-dpop`; the JWT bearer grant takes
  * it too, which the draft does not allow, for clients that send it that way.
  * A client can use only the grants it is registered for.
+ *
+ * An ID-JAG whose `cnf` binds it to a client certificate is accepted with the
+ * JWT bearer grant over a mutual-TLS connection with that certificate, which
+ * `getClientCertificateThumbprint` or the client's authentication strategy
+ * supplies. The access token is bound to the same certificate.
  *
  * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
  *

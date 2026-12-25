@@ -235,15 +235,16 @@ await auth.api.adminCreateOAuthClient({
 
 Give the IdP this client's ID, so its ID-JAGs name it as `client_id`.
 
-| Option                        | Behavior                                                                                                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trustedIssuers[].issuer`     | The IdP's issuer identifier. An ID-JAG's `iss` must equal it exactly                                                                                                                               |
-| `trustedIssuers[].jwksUri`    | The IdP's JWK Set URL. Without it, it is read from the IdP's authorization server metadata (RFC 8414), or else its OpenID Connect discovery document, whose `issuer` must equal the configured one |
-| `trustedIssuers[].providerId` | The `providerId` of the accounts that link your users to this IdP, such as the ID of the [SSO](/docs/plugins/sso) or [Generic OAuth](/docs/plugins/generic-oauth) provider they sign in with       |
-| `trustedIssuers[].tenant`     | For an IdP issuer that serves several tenants: the tenant you trust. ID-JAGs must carry it as `tenant`                                                                                             |
-| `trustedIssuers[].algorithms` | JWS algorithms accepted. Default: the RS, PS, and ES families, `EdDSA`, `Ed25519`, and ML-DSA (where the runtime verifies it)                                                                      |
-| `trustedIssuers[].trustEmail` | Default `false`. See [Match users](#match-users)                                                                                                                                                   |
-| `maxLifetime`                 | Longest `exp` minus `iat` accepted, in seconds. Default `300`                                                                                                                                      |
+| Option                           | Behavior                                                                                                                                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trustedIssuers[].issuer`        | The IdP's issuer identifier. An ID-JAG's `iss` must equal it exactly                                                                                                                                             |
+| `trustedIssuers[].jwksUri`       | The IdP's JWK Set URL. Without it, it is read from the IdP's authorization server metadata (RFC 8414), or else its OpenID Connect discovery document, whose `issuer` must equal the configured one               |
+| `trustedIssuers[].providerId`    | The `providerId` of the accounts that link your users to this IdP, such as the ID of the [SSO](/docs/plugins/sso) or [Generic OAuth](/docs/plugins/generic-oauth) provider they sign in with                     |
+| `trustedIssuers[].tenant`        | For an IdP issuer that serves several tenants: the tenant you trust. ID-JAGs must carry it as `tenant`                                                                                                           |
+| `trustedIssuers[].algorithms`    | JWS algorithms accepted. Default: the RS, PS, and ES families, `EdDSA`, `Ed25519`, and ML-DSA (where the runtime verifies it)                                                                                    |
+| `trustedIssuers[].trustEmail`    | Default `false`. See [Match users](#match-users)                                                                                                                                                                 |
+| `maxLifetime`                    | Longest `exp` minus `iat` accepted, in seconds. Default `300`                                                                                                                                                    |
+| `getClientCertificateThumbprint` | Finds the certificate a client presented over mutual TLS. Without it, no certificate and no header is trusted. See [Accept ID-JAGs bound to a client certificate](#accept-id-jags-bound-to-a-client-certificate) |
 
 The client presents the ID-JAG as `assertion`, with its own credentials:
 
@@ -265,7 +266,7 @@ The response is an ordinary token response, without a refresh token or ID token.
 * `client_id` is the authenticated client.
 * Each resource in `resource` is a resource of this server. A `resource` in the request may narrow them.
 * Each ID-JAG is accepted once: its `jti` is recorded per issuer until the ID-JAG expires, in the same table as `private_key_jwt` assertion IDs. A refusal by `beforeTokenIssuance` does not use it up.
-* An ID-JAG with `cnf` is presented with a proof of the key it names. See [Accept ID-JAGs bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key).
+* An ID-JAG with `cnf` is presented with a proof of what it names. See [Accept ID-JAGs bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key) and [to a client certificate](#accept-id-jags-bound-to-a-client-certificate).
 * The ID-JAG does not carry `act` or `authorization_details`, which this server does not support. It refuses such an ID-JAG rather than ignore claims the IdP meant to restrict it.
 
 The access token gets the ID-JAG's scopes, narrowed by a `scope` in the request, the client's registered scopes, the provider's `scopes`, and each resource's allowed scopes. `openid` and `offline_access` are never granted. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) runs as for every grant, for any policy of your own.
@@ -292,8 +293,37 @@ The request is refused when:
 
 * It has no DPoP proof, or a proof of another key, with either grant (`invalid_grant`). The server logs why. The ID-JAG is not used up, so the client can present it again with the right proof.
 * The proof is invalid or was used before (`invalid_dpop_proof`).
-* An ID-JAG without `cnf` comes with the `jwt-dpop` grant (`invalid_grant`).
-* `cnf` names anything other than one DPoP key, such as an mTLS certificate (`invalid_grant`).
+* An ID-JAG not bound to a DPoP key comes with the `jwt-dpop` grant (`invalid_grant`).
+* `cnf` names anything other than exactly one DPoP key or one client certificate (`invalid_grant`).
+
+### Accept ID-JAGs bound to a client certificate
+
+An IdP can bind an ID-JAG to the certificate the client uses for mutual TLS ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)) instead. Its `cnf` claim then holds the certificate's SHA-256 thumbprint as `x5t#S256`. This server does not terminate TLS, so `getClientCertificateThumbprint` tells it which certificate the client presented. This example reads one that a proxy forwards as URL-encoded PEM:
+
+```ts title="auth.ts"
+import { createHash, X509Certificate } from "node:crypto";
+
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  getClientCertificateThumbprint: (ctx) => { // [!code highlight]
+    const pem = ctx.headers?.get("x-client-cert"); // [!code highlight]
+    if (!pem) return undefined; // [!code highlight]
+    const { raw } = new X509Certificate(decodeURIComponent(pem)); // [!code highlight]
+    return createHash("sha256").update(raw).digest("base64url"); // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+<Callout type="warn">
+  Read a header only when your proxy sets it from the TLS connection and removes it from every request it receives. Otherwise anyone can send the header and claim a certificate.
+</Callout>
+
+* The client presents the ID-JAG with the JWT bearer grant and its own credentials, over a connection with that certificate.
+* Without the certificate, or with another one, the request fails with `invalid_grant` and the server logs why. The ID-JAG is not used up.
+* The access token carries the same `cnf`, and `token_type` stays `Bearer`. Your API must compare it with the certificate of its own connection, because `verifyAccessTokenRequest` and the resource client do not.
+* A client or a resource that requires DPoP-bound tokens refuses a certificate in their place (`invalid_dpop_proof`).
+* The function returns the thumbprint in base64url, 43 characters without padding. Any other encoding, such as hex, fails with `server_error` and is logged.
+* A client whose [`clientAuthentication` strategy](/docs/plugins/oauth-provider/reference#provider-extensions) returns the certificate as `confirmation` needs no function.
 
 ### Match users
 
