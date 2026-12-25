@@ -121,6 +121,7 @@ function createAuth(
 		connections?: SCIMOptions["connections"];
 		authentication?: SCIMOptions["authentication"];
 		patch?: SCIMPatchOptions;
+		logger?: EntroAuthOptions["logger"];
 	} = {},
 ) {
 	const data = overrides.data ?? createEmptyData();
@@ -138,6 +139,7 @@ function createAuth(
 		auth: entroAuth({
 			baseURL: BASE_URL,
 			database: overrides.database ?? memoryAdapter(data),
+			...(overrides.logger ? { logger: overrides.logger } : {}),
 			plugins: [
 				scim({
 					connections: overrides.connections ?? [
@@ -499,11 +501,17 @@ describe("SCIM PATCH bounds, early authentication, and linear processing", () =>
 	});
 
 	it("enforces configurable maxOperations, maxTargets, maxPathLength, and nesting depth with RFC 7644 errors", async () => {
+		const logged: string[] = [];
 		const { auth } = createAuth({
 			patch: {
 				maxOperations: 3,
 				maxTargets: 5,
 				maxPathLength: 40,
+			},
+			logger: {
+				log: (level, message) => {
+					if (level === "warn") logged.push(message);
+				},
 			},
 		});
 		const headers = {
@@ -538,6 +546,13 @@ describe("SCIM PATCH bounds, early authentication, and linear processing", () =>
 			}),
 		);
 		await expectSCIMError(tooManyOps, 400, "tooMany");
+		// The directory reads the SCIM error; the server's log names the
+		// option to raise.
+		expect(logged).toEqual([
+			expect.stringMatching(
+				/maximum of 3 operations.*raise `patch\.maxOperations` in scim\(\)/,
+			),
+		]);
 
 		// Aggregate targets across operations > maxTargets -> 400 tooMany.
 		const tooManyGroupTargets = await auth.handler(

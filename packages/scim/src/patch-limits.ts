@@ -71,8 +71,32 @@ export function resolveSCIMPatchOptions(
 	};
 }
 
+const limitOfError = new WeakMap<object, keyof ResolvedSCIMPatchOptions>();
+
+function limitError(
+	option: keyof ResolvedSCIMPatchOptions,
+	...args: Parameters<typeof createSCIMError>
+) {
+	const error = createSCIMError(...args);
+	limitOfError.set(error, option);
+	return error;
+}
+
+/**
+ * The `patch` option whose limit refused a request, when `error` is such a
+ * refusal. The directory that sent the request only sees the SCIM error, so
+ * the plugin logs the option for whoever runs the server.
+ */
+export function scimPatchLimitOf(
+	error: unknown,
+): keyof ResolvedSCIMPatchOptions | undefined {
+	return typeof error === "object" && error !== null
+		? limitOfError.get(error)
+		: undefined;
+}
+
 function payloadTooLargeError(maxBytes: number) {
-	return createSCIMError("PAYLOAD_TOO_LARGE", {
+	return limitError("maxDocumentBytes", "PAYLOAD_TOO_LARGE", {
 		detail: `SCIM request body exceeds the maximum size of ${maxBytes} bytes`,
 	});
 }
@@ -306,7 +330,7 @@ export function createSCIMPatchBudget(
 		limits,
 		checkOperationsCount(count: number): void {
 			if (count > limits.maxOperations) {
-				throw createSCIMError("BAD_REQUEST", {
+				throw limitError("maxOperations", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${limits.maxOperations} operations`,
 					scimType: "tooMany",
 				});
@@ -314,7 +338,7 @@ export function createSCIMPatchBudget(
 		},
 		checkPathLength(path: string): void {
 			if (path.length > limits.maxPathLength) {
-				throw createSCIMError("BAD_REQUEST", {
+				throw limitError("maxPathLength", "BAD_REQUEST", {
 					detail: `SCIM PATCH path exceeds the maximum length of ${limits.maxPathLength} characters`,
 					scimType: "invalidPath",
 				});
@@ -323,7 +347,7 @@ export function createSCIMPatchBudget(
 		chargeTargets(count: number): void {
 			targetCount += count;
 			if (targetCount > limits.maxTargets) {
-				throw createSCIMError("BAD_REQUEST", {
+				throw limitError("maxTargets", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${limits.maxTargets} targets`,
 					scimType: "tooMany",
 				});
@@ -331,7 +355,7 @@ export function createSCIMPatchBudget(
 		},
 		inspectValue(value: unknown, maxDepth = SCIM_MAX_VALUE_DEPTH): void {
 			const throwTooManyValueEntries = (): never => {
-				throw createSCIMError("BAD_REQUEST", {
+				throw limitError("maxTargets", "BAD_REQUEST", {
 					detail: `SCIM PATCH exceeds the maximum of ${maxVisitedNodes} value entries`,
 					scimType: "tooMany",
 				});
