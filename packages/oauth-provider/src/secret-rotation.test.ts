@@ -6,7 +6,7 @@ import {
 	signJWT,
 } from "entro-auth/crypto";
 import { generateCodeChallenge } from "entro-auth/oauth2";
-import { twoFactor } from "entro-auth/plugins";
+import { anonymous, organization, twoFactor } from "entro-auth/plugins";
 import { jwt } from "entro-auth/plugins/jwt";
 import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -77,11 +77,14 @@ async function setup({ skipConsent = false } = {}) {
 	const sent = { otp: "" };
 	const options = () => ({
 		baseURL,
+		session: { freshAge: 0 },
 		socialProviders: {
 			google: { clientId: "test", clientSecret: "test" },
 		},
 		plugins: [
 			jwt(),
+			anonymous(),
+			organization(),
 			twoFactor({
 				otpOptions: {
 					async sendOTP({ otp }) {
@@ -139,6 +142,27 @@ async function setup({ skipConsent = false } = {}) {
 		authorize,
 		sent,
 	};
+}
+
+/** Stands in for Google's token endpoint, which signs this person in. */
+function stubGoogle(person: { sub: string; email: string }) {
+	const realFetch = globalThis.fetch;
+	vi.stubGlobal(
+		"fetch",
+		async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url !== "https://oauth2.googleapis.com/token") {
+				return realFetch(input, init);
+			}
+			return Response.json({
+				access_token: "test",
+				id_token: await signJWT(
+					{ ...person, email_verified: true, name: "Ada" },
+					secretA.value,
+				),
+			});
+		},
+	);
 }
 
 afterEach(() => {
@@ -208,28 +232,7 @@ describe("an authorization request signed before a secret rotation", () => {
 		const { before, rotated, dropped, authorize, session, sent } = await setup({
 			skipConsent: true,
 		});
-		const realFetch = globalThis.fetch;
-		vi.stubGlobal(
-			"fetch",
-			async (input: RequestInfo | URL, init?: RequestInit) => {
-				const url = input instanceof Request ? input.url : String(input);
-				if (url !== "https://oauth2.googleapis.com/token") {
-					return realFetch(input, init);
-				}
-				return Response.json({
-					access_token: "test",
-					id_token: await signJWT(
-						{
-							sub: "g-1",
-							email: PERSON.email,
-							email_verified: true,
-							name: "Ada",
-						},
-						secretA.value,
-					),
-				});
-			},
-		);
+		stubGoogle({ sub: "g-1", email: PERSON.email });
 		const { adapter, internalAdapter } = await before.auth.$context;
 		const owner = await internalAdapter.findUserByEmail(PERSON.email);
 		await adapter.create({
@@ -278,6 +281,124 @@ describe("an authorization request signed before a secret rotation", () => {
 		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
 		expect(back.searchParams.get("state")).toBe("waiting");
 	});
+});
+
+describe("a request from the login page that only has the session's cookie set again", () => {
+	const day = 24 * 60 * 60 * 1000;
+
+	it("still leaves for the provider when the visitor is anonymous", async () => {
+		const { before, rotated, authorize } = await setup({ skipConsent: true });
+		const { oauth_query } = await authorize();
+		const cookies = withCookies(
+			await send(before, "/sign-in/anonymous", { body: {} }),
+		);
+
+		const started = await send(rotated, "/sign-in/social", {
+			body: { provider: "google", callbackURL: "/signed-in", oauth_query },
+			cookies,
+		});
+
+		const { url } = await started.json();
+		expect(new URL(url).hostname).toBe("accounts.google.com");
+		expect(started.headers.get("set-cookie") ?? "").not.toContain(
+			"session_token=",
+		);
+	});
+
+	it.each([
+		{ why: "signed again after a rotation", age: 0 },
+		{ why: "refreshed", age: 2 * day },
+	])("gets the endpoint's own answer when it is $why", async ({ age }) => {
+		const { before, rotated, authorize, session } = await setup({
+			skipConsent: true,
+		});
+		vi.useFakeTimers({ now: Date.now() + age, toFake: ["Date"] });
+		const { oauth_query } = await authorize();
+
+		const linked = await send(age ? before : rotated, "/link-social", {
+			body: { provider: "google", callbackURL: "/linked", oauth_query },
+			cookies: session,
+		});
+
+		expect(linked.headers.get("set-cookie")).toContain("session_token=");
+		const { url } = await linked.json();
+		expect(new URL(url).hostname).toBe("accounts.google.com");
+	});
+
+	it.each(["before", "rotated"] as const)(
+		"goes on to the client when an anonymous visitor comes back from the provider (%s)",
+		async (when) => {
+			const deployments = await setup({ skipConsent: true });
+			const { before, authorize } = deployments;
+			const instance = deployments[when];
+			stubGoogle({ sub: "g-new", email: "new-person@test.com" });
+			const visitor = withCookies(
+				await send(before, "/sign-in/anonymous", { body: {} }),
+			);
+			const { oauth_query } = await authorize();
+			const started = await send(instance, "/sign-in/social", {
+				body: { provider: "google", callbackURL: "/signed-in", oauth_query },
+				cookies: visitor,
+			});
+			const { url } = await started.clone().json();
+			const state = new URL(url).searchParams.get("state");
+
+			const back = locationOf(
+				await send(instance, `/callback/google?state=${state}&code=test`, {
+					cookies: withCookies(started, visitor),
+				}),
+			);
+			expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+			expect(back.searchParams.get("code")).toBeTruthy();
+		},
+	);
+
+	it.each(["before", "rotated"] as const)(
+		"goes on to the client once somebody signs in, or changes the session (%s)",
+		async (when) => {
+			const deployments = await setup({ skipConsent: true });
+			const { before, authorize, session } = deployments;
+			const instance = deployments[when];
+			const anonymousVisitor = withCookies(
+				await send(before, "/sign-in/anonymous", { body: {} }),
+			);
+			const organizationId = (
+				await (
+					await send(before, "/organization/create", {
+						body: { name: "Acme", slug: "acme" },
+						cookies: session,
+					})
+				).json()
+			).id;
+			const steps = [
+				{ path: "/sign-in/email", body: PERSON, cookies: undefined },
+				{ path: "/sign-in/email", body: PERSON, cookies: session },
+				{ path: "/sign-in/email", body: PERSON, cookies: anonymousVisitor },
+				{
+					path: "/sign-up/email",
+					body: { ...PERSON, email: "new@test.com", name: "New" },
+					cookies: undefined,
+				},
+				{
+					path: "/organization/set-active",
+					body: { organizationId },
+					cookies: session,
+				},
+			];
+			for (const { path, body, cookies } of steps) {
+				const { oauth_query } = await authorize();
+				const answered = await send(instance, path, {
+					body: { ...body, oauth_query },
+					cookies,
+				});
+				const back = new URL((await answered.json()).url, baseURL);
+				expect(`${path} ${back.origin}${back.pathname}`).toBe(
+					`${path} ${redirectUri}`,
+				);
+				expect(back.searchParams.get("code")).toBeTruthy();
+			}
+		},
+	);
 });
 
 describe("a consent page that is declined while the session is due to be refreshed", () => {

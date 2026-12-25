@@ -10,6 +10,7 @@ import {
 	createAuthMiddleware,
 	dispatchAuthEndpoint,
 	getOAuthState,
+	isSessionCookieReissued,
 	sessionMiddleware,
 } from "entro-auth/api";
 import {
@@ -943,15 +944,6 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				{
 					// Should only capture when session cookie is set (ie after login)
 					matcher(ctx) {
-						// These go on with the request themselves, by what the person
-						// decided. They set the cookie only to refresh the session or
-						// to sign it again after a secret rotation.
-						if (
-							ctx.path === "/oauth2/consent" ||
-							ctx.path === "/oauth2/continue"
-						) {
-							return false;
-						}
 						return parseSetCookieHeader(
 							ctx.context.responseHeaders?.get("set-cookie") || "",
 						).has(ctx.context.authCookies.sessionToken.name);
@@ -964,6 +956,9 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							.get(ctx.context.authCookies.sessionToken.name)
 							?.value.split(".")[0];
 						if (!sessionToken) return;
+						// Refreshed or signed again on the way: nobody signed in, so the
+						// endpoint's own answer stands, a consent decision for one.
+						if (await isSessionCookieReissued(sessionToken)) return;
 						// Continue with authorization request by using the initial prompt
 						// but clearing the login prompt cookie if forced login prompt
 						const oauthRequest = await oAuthState.get();
