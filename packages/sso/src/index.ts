@@ -1,3 +1,4 @@
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type { AuthContext, EntroAuthPlugin } from "entro-auth";
 import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 import { XMLValidator } from "fast-xml-parser";
@@ -262,6 +263,40 @@ function assertNoAdditionalFieldCollisions(options?: SSOOptions) {
 }
 
 /**
+ * Deletes a signed-out session's records. Only its own: other browsers signed
+ * in with the same NameID keep theirs for the IdP's logout requests. A failed
+ * cleanup does not hold up the sign-out.
+ */
+async function deleteSAMLRecords(ctx: AuthContext, sessionId: string) {
+	const lookupKey = `${SAML_SESSION_BY_ID_PREFIX}${sessionId}`;
+	const lookup = await ctx.internalAdapter
+		.findVerificationValue(lookupKey)
+		.catch((error: unknown) => {
+			ctx.logger.warn(
+				"Failed to look up the SAML session record at sign-out",
+				error,
+			);
+			return null;
+		});
+	if (!lookup?.value) return;
+	await deleteOwnSAMLSessionRecord(ctx, lookup.value, sessionId).catch(
+		(error: unknown) =>
+			ctx.logger.warn(
+				"Failed to delete the SAML session record at sign-out",
+				error,
+			),
+	);
+	await ctx.internalAdapter
+		.deleteVerificationByIdentifier(lookupKey)
+		.catch((error: unknown) =>
+			ctx.logger.warn(
+				"Failed to delete the SAML session lookup at sign-out",
+				error,
+			),
+		);
+}
+
+/**
  * SLO records are written with the session's expiry at sign-in. Move it when a
  * refresh extends the session, so expired-row cleanup doesn't drop them early.
  */
@@ -412,42 +447,33 @@ export function sso<O extends SSOOptions>(
 						if (!options?.saml?.enableSingleLogout) {
 							return;
 						}
-						const session = await getSessionFromCtx(ctx);
-						if (!session?.session?.id) {
-							return;
-						}
-						const sessionLookupKey = `${SAML_SESSION_BY_ID_PREFIX}${session.session.id}`;
-						const sessionLookup =
-							await ctx.context.internalAdapter.findVerificationValue(
-								sessionLookupKey,
-							);
-						if (sessionLookup?.value) {
-							// Only this session's record: other browsers signed in with the
-							// same NameID keep theirs for the IdP's logout requests. A
-							// failed cleanup does not hold up the sign-out.
-							await deleteOwnSAMLSessionRecord(
-								ctx.context,
-								sessionLookup.value,
-								session.session.id,
-							).catch((error: unknown) =>
-								ctx.context.logger.warn(
-									"Failed to delete the SAML session record at sign-out",
-									error,
-								),
-							);
-							await ctx.context.internalAdapter
-								.deleteVerificationByIdentifier(sessionLookupKey)
-								.catch((error: unknown) =>
-									ctx.context.logger.warn(
-										"Failed to delete the SAML session lookup at sign-out",
-										error,
-									),
-								);
-						}
+						// Read while it still exists: it stays on the context for the
+						// after hook.
+						await getSessionFromCtx(ctx);
 					}),
 				},
 			],
 			after: [
+				{
+					matcher(context) {
+						return context.path === "/sign-out";
+					},
+					handler: createAuthMiddleware(async (ctx) => {
+						if (
+							!options?.saml?.enableSingleLogout ||
+							isAPIError(ctx.context.returned)
+						) {
+							return;
+						}
+						// A bearer token may have come beside the cookie of another
+						// session. Only the token's was signed out, and that is known
+						// for sure here, wherever the bearer plugin is listed.
+						const sessionId =
+							ctx.context.sessionCookieRecord?.bearer?.sessionId ??
+							ctx.context.session?.session.id;
+						if (sessionId) await deleteSAMLRecords(ctx.context, sessionId);
+					}),
+				},
 				{
 					matcher(context) {
 						return context.path?.startsWith("/callback/") ?? false;
