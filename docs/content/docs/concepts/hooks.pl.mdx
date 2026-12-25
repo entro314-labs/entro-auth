@@ -174,12 +174,13 @@ const hook = createAuthMiddleware(async (ctx) => {
 #### Pliki cookie \[#cookies]
 
 * Ustawianie plików cookie: `ctx.setCookie` lub `ctx.setSignedCookie`.
-* Odczyt plików cookie: `ctx.getCookie` lub `ctx.getSignedCookie`.
+* Odczyt plików cookie: `ctx.getCookie`, a dla podpisanego pliku `getSignedCookie` z `entro-auth/cookies`. Akceptuje podpis dowolnego skonfigurowanego sekretu, więc plik cookie działa także po [wymianie sekretu](/docs/reference/security#rotating-a-secret).
 
 Przykład:
 
 ```ts
 import { createAuthMiddleware } from "entro-auth/api";
+import { getSignedCookie } from "entro-auth/cookies";
 
 const hook = createAuthMiddleware(async (ctx) => {
     ctx.setCookie("my-cookie", "value");
@@ -188,7 +189,7 @@ const hook = createAuthMiddleware(async (ctx) => {
     });
 
     const cookie = ctx.getCookie("my-cookie");
-    const signedCookie = await ctx.getSignedCookie("my-signed-cookie", ctx.context.secret);
+    const signedCookie = await getSignedCookie(ctx, "my-signed-cookie");
 });
 ```
 

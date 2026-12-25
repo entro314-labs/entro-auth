@@ -12,7 +12,7 @@ Cookies are used to store data such as session tokens, session data, OAuth state
   * `jwt`: HS256 by default, or asymmetric signing when `sessionCookieCache` is enabled on the JWT plugin
   * `jwe`: encrypted with your Entro Auth secret
 
-If you use [versioned secrets](/docs/reference/options#secrets) for rotation, secret-backed cookie data (including signed cookies and encrypted JWE session caches) will automatically use the current key and remain compatible with previous keys where supported.
+If you use [versioned secrets](/docs/reference/options#secrets) for rotation, secret-backed cookie data (including signed cookies and encrypted JWE session caches) will automatically use the current key and remain compatible with previous keys for as long as they stay configured.
 
 ### Cookie Prefix
 

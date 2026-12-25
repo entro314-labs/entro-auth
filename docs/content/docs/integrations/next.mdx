@@ -329,7 +329,7 @@ export const config = {
   ```
 </Callout>
 
-Alternatively, you can use the `getCookieCache` helper to get the session object from the cookie cache.
+Alternatively, you can use the `getCookieCache` helper to get the session object from the cookie cache. It checks the cache with the secrets `entroAuth()` finds in the environment (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); if you set them in the options instead, pass the same `secrets` or `secret` to it.
 
 ```ts title="middleware.ts"
 import { getCookieCache } from "entro-auth/cookies";

@@ -329,7 +329,7 @@ export const config = {
   ```
 </Callout>
 
-Εναλλακτικά, μπορείτε να χρησιμοποιήσετε τη βοηθητική συνάρτηση `getCookieCache` για να λάβετε το αντικείμενο της συνεδρίας από το cookie cache.
+Εναλλακτικά, μπορείτε να χρησιμοποιήσετε τη βοηθητική συνάρτηση `getCookieCache` για να λάβετε το αντικείμενο της συνεδρίας από το cookie cache. Ελέγχει το cache με τα μυστικά που βρίσκει το `entroAuth()` στο περιβάλλον (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`)· αν τα ορίζετε στις επιλογές, περάστε του τα ίδια `secrets` ή `secret`.
 
 ```ts title="middleware.ts"
 import { getCookieCache } from "entro-auth/cookies";

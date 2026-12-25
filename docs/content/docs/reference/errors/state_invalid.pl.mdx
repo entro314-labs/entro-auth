@@ -14,7 +14,7 @@ kodami (na przykład `state_mismatch`), zależnie od tego, co zawiodło.
 
 ## Najczęstsze przyczyny \[#common-causes]
 
-* **Rotacja sekretu w trakcie przepływu.** `ENTRO_AUTH_SECRET` został zmieniony między rozpoczęciem przepływu OAuth a callbackiem,
+* **Rotacja sekretu w trakcie przepływu.** `ENTRO_AUTH_SECRET` został podmieniony między rozpoczęciem przepływu OAuth a callbackiem,
   więc klucz deszyfrujący nie pasuje już do tego, którym zaszyfrowano plik cookie.
 * **Wartość cookie uszkodzona w drodze.** Proxy, CDN lub middleware zmodyfikowało albo obcięło wartość cookie podczas
   przekierowania.
@@ -25,8 +25,8 @@ kodami (na przykład `state_mismatch`), zależnie od tego, co zawiodło.
 
 ### Unikaj rotacji sekretów w trakcie aktywnych przepływów \[#avoid-rotating-secrets-during-active-flows]
 
-Wdrażaj zmiany sekretów w okresach małego ruchu. Jeśli musisz zmienić sekrety, rozważ, czy przez okres przejściowy
-nie używać jednocześnie starego i nowego sekretu, aby rozpoczęte przepływy mogły się zakończyć.
+Nie podmieniaj sekretu bezpośrednio. Dodaj nowy do [`secrets`](/docs/reference/options#secrets) i pozostaw stary w
+konfiguracji, aby rozpoczęte przepływy mogły się zakończyć. Zobacz [wymianę sekretu](/docs/reference/security#rotating-a-secret).
 
 ### Sprawdź proxy i middleware \[#check-proxies-and-middleware]
 

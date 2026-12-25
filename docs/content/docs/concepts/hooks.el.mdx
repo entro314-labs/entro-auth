@@ -174,12 +174,13 @@ const hook = createAuthMiddleware(async (ctx) => {
 #### Cookies \[#cookies]
 
 * Ορισμός cookies: `ctx.setCookie` ή `ctx.setSignedCookie`.
-* Ανάγνωση cookies: `ctx.getCookie` ή `ctx.getSignedCookie`.
+* Ανάγνωση cookies: `ctx.getCookie`, ή `getSignedCookie` από το `entro-auth/cookies` για ένα υπογεγραμμένο. Δέχεται την υπογραφή οποιουδήποτε μυστικού των ρυθμίσεων, οπότε το cookie συνεχίζει να λειτουργεί αφού [αλλάξετε ένα μυστικό](/docs/reference/security#rotating-a-secret).
 
 Παράδειγμα:
 
 ```ts
 import { createAuthMiddleware } from "entro-auth/api";
+import { getSignedCookie } from "entro-auth/cookies";
 
 const hook = createAuthMiddleware(async (ctx) => {
     ctx.setCookie("my-cookie", "value");
@@ -188,7 +189,7 @@ const hook = createAuthMiddleware(async (ctx) => {
     });
 
     const cookie = ctx.getCookie("my-cookie");
-    const signedCookie = await ctx.getSignedCookie("my-signed-cookie", ctx.context.secret);
+    const signedCookie = await getSignedCookie(ctx, "my-signed-cookie");
 });
 ```
 

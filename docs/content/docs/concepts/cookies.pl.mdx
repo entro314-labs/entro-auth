@@ -12,7 +12,7 @@ Pliki cookie służą do przechowywania danych, takich jak tokeny sesji, dane se
   * `jwt`: domyślnie HS256 albo podpis asymetryczny, gdy we wtyczce JWT włączone jest `sessionCookieCache`
   * `jwe`: szyfrowany sekretem Entro Auth
 
-Jeśli do rotacji używasz [wersjonowanych sekretów](/docs/reference/options#secrets), dane plików cookie oparte na sekrecie (w tym podpisane pliki cookie i szyfrowane pamięci podręczne sesji JWE) automatycznie korzystają z bieżącego klucza i, tam gdzie to możliwe, pozostają zgodne z poprzednimi kluczami.
+Jeśli do rotacji używasz [wersjonowanych sekretów](/docs/reference/options#secrets), dane plików cookie oparte na sekrecie (w tym podpisane pliki cookie i szyfrowane pamięci podręczne sesji JWE) automatycznie korzystają z bieżącego klucza i pozostają zgodne z poprzednimi kluczami, dopóki te są skonfigurowane.
 
 ### Prefiks plików cookie \[#cookie-prefix]
 

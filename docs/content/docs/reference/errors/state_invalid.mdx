@@ -14,7 +14,7 @@ codes (for example `state_mismatch`), depending on what failed.
 
 ## Common Causes
 
-* **Secret rotation mid-flow.** The `ENTRO_AUTH_SECRET` was changed between the start and the callback of the OAuth
+* **Secret rotation mid-flow.** The `ENTRO_AUTH_SECRET` was replaced between the start and the callback of the OAuth
   flow, so the decryption key no longer matches the one that encrypted the cookie.
 * **Cookie value corrupted in transit.** A proxy, CDN, or middleware modified or truncated the cookie value during
   the redirect.
@@ -25,8 +25,8 @@ codes (for example `state_mismatch`), depending on what failed.
 
 ### Avoid rotating secrets during active flows
 
-Deploy secret changes during low-traffic windows. If you need to rotate secrets, consider running both the old and new
-secrets simultaneously during a transition period so in-progress flows can complete.
+Do not replace the secret in place. Add the new one to [`secrets`](/docs/reference/options#secrets) and keep the old one
+configured, so in-progress flows can complete. See [rotating a secret](/docs/reference/security#rotating-a-secret).
 
 ### Check proxies and middleware
 

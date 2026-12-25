@@ -118,13 +118,13 @@ The encrypted state cookie exists but cannot be decrypted or the decrypted JSON 
 
 ### Common causes
 
-* `ENTRO_AUTH_SECRET` was rotated between the start and callback of the flow, so the decryption key
+* `ENTRO_AUTH_SECRET` was replaced between the start and callback of the flow, so the decryption key
   no longer matches.
 * The cookie value was corrupted in transit (proxy rewriting, URL encoding issues).
 
 ### How to fix
 
-* Avoid rotating secrets during active user flows. Deploy secret changes during low-traffic windows.
+* Do not replace the secret in place. Add the new one to `secrets` and keep the old one configured, as in [rotating a secret](/docs/reference/security#rotating-a-secret).
 * Check that proxies and middleware do not modify cookie values.
 
 ***

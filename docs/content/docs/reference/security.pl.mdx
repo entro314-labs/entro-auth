@@ -16,6 +16,28 @@ Entro Auth obsługuje niedestrukcyjną rotację `ENTRO_AUTH_SECRET` w ramach teg
 
 W ramach tego samego przeznaczenia szyfrowania starsze dane zaszyfrowane przed rotacją (format bare-hex) nadal można odszyfrować, używając pierwotnego `ENTRO_AUTH_SECRET` jako klucza zapasowego. Zwykła rotacja kluczy nie wymaga migracji bazy danych ani przestoju. Dane są leniwie szyfrowane ponownie bieżącym kluczem przy ich następnym zapisie.
 
+Nadal działają też wartości, które Entro Auth podpisuje. Nowe wartości są podpisywane bieżącym sekretem, a akceptowana jest każda wartość podpisana dowolnym skonfigurowanym sekretem: pliki cookie sesji i [cookie cache](/docs/concepts/session-management#cookie-cache), trwające logowania przez dostawców, linki do weryfikacji adresu e-mail i resetowania hasła, tokeny bearer, wyzwania 2FA i zaufane urządzenia, wyzwania kluczy dostępu oraz pozostałe pliki cookie i podpisane zapytania wtyczek. Wartość podpisana usuniętym sekretem jest odrzucana.
+
+Pliki cookie sesji są podpisywane ponownie bieżącym sekretem, gdy endpoint następnym razem odczyta sesję, i nie działają dłużej, niż działałyby bez tego. Pozostałe podpisane wartości nie są podpisywane ponownie: każda potrzebuje sekretu, którym ją podpisano, dopóki nie wygaśnie lub nie zostanie zastąpiona. Zaufane urządzenie jest oznaczane na nowo przy każdym logowaniu z niego.
+
+### Wymiana sekretu \[#rotating-a-secret]
+
+1. Jeśli nie używasz jeszcze `secrets`, ustaw tę opcję, podając obecny sekret jako jedyny wpis, `[{ version: 1, value: "<current secret>" }]`, i pozostaw `ENTRO_AUTH_SECRET` (lub `secret`) bez zmian: nadal odczytuje to, co zaszyfrowano przed wprowadzeniem wersji. Wdróż zmianę na wszystkich serwerach jednocześnie, ponieważ serwer bez `secrets` nie odszyfruje formatu z wersjami.
+2. Dodaj nowy sekret jako drugi wpis, z nową wersją, i wdróż zmianę. Od tej chwili akceptuje go każdy serwer, ale żaden jeszcze nim nie podpisuje. Jeśli masz tylko jeden serwer, możesz pominąć ten krok.
+3. Przenieś nowy sekret na pierwszą pozycję i wdróż zmianę. Nowe wartości są nim szyfrowane i podpisywane, a nikt nie zostaje wylogowany.
+4. Zachowaj stary sekret tak długo, jak mają działać podpisane nim wartości: co najmniej `session.expiresIn` (domyślnie 7 dni) dla sesji i `trustDeviceMaxAge` (domyślnie 30 dni) dla zaufanych urządzeń.
+5. Usuń stary sekret z `secrets`. Jeśli jest też ustawiony jako `secret`, `ENTRO_AUTH_SECRET` lub `AUTH_SECRET`, usuń go również stamtąd: do tego czasu liczy się jako skonfigurowany. Od tej chwili to, co podpisał, jest odrzucane, a tego, co zaszyfrował, nie można już odczytać.
+
+Zanim usuniesz sekret, sprawdź, co jeszcze od niego zależy:
+
+* **Zapisane dane, które zaszyfrował.** Dane są szyfrowane ponownie dopiero przy następnym zapisie, a niektóre są zapisywane rzadko lub nigdy: sekrety aplikacji uwierzytelniających i kody zapasowe, klucze prywatne [wtyczki JWT](/docs/plugins/jwt), zapisane tokeny dostawców, zaszyfrowane client secrets OAuth i SSO oraz zapisane klucze podpisujące SAML. Zachowaj stary sekret, dopóki te dane nie zostaną zastąpione.
+* **Sesje powiązane z urządzeniem.** Sesja, którą [wtyczka Device Bound Sessions](/docs/plugins/dbsc) powiązała przy użyciu starego sekretu, kończy się po jego usunięciu, nawet jeśli była niedawno używana.
+* **Trwałe (persistent) SAML NameIDs.** Są wyprowadzane z najstarszego sekretu i zmieniają się po jego usunięciu, chyba że ustawisz [`identifierSecret`](/docs/plugins/saml-idp/users-and-access#the-identifier-secret).
+
+<Callout type="warn">
+  Każdy, kto zna skonfigurowany sekret, także stary, może podpisywać pliki cookie, które Entro Auth zaakceptuje. Jeśli sekret mógł wyciec, nie czekaj: usuń go z każdego miejsca, w którym jest ustawiony, gdy tylko nowy zacznie działać. Osoby, których pliki cookie nim podpisano, zalogują się wtedy ponownie, a zaszyfrowanych nim danych nie będzie już można odczytać.
+</Callout>
+
 Przejście ze współdzielonych kluczy szyfrowania na klucze przypisane do przeznaczenia zmienia format oczekujących plików cookie stanu OAuth i SAML oraz payloadów OAuth Proxy. Zachowanie pierwotnego sekretu nie chroni tych oczekujących przepływów. Zaktualizuj jednocześnie wszystkie serwery, których to dotyczy, i rozpocznij od nowa przepływy logowania i łączenia kont, które zaczęły się przed przełączeniem. Zobacz [wskazówki dotyczące aktualizacji plików cookie stanu](/docs/reference/options#storestatestrategy) i [instrukcje aktualizacji OAuth Proxy](/docs/plugins/oauth-proxy#upgrading-existing-deployments).
 
 Szczegóły konfiguracji znajdziesz w opisie [opcji `secrets`](/docs/reference/options#secrets).

@@ -329,7 +329,7 @@ export const config = {
   ```
 </Callout>
 
-Możesz też użyć funkcji pomocniczej `getCookieCache`, aby pobrać obiekt sesji z pamięci podręcznej w pliku cookie.
+Możesz też użyć funkcji pomocniczej `getCookieCache`, aby pobrać obiekt sesji z pamięci podręcznej w pliku cookie. Sprawdza ona tę pamięć sekretami, które `entroAuth()` znajduje w środowisku (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); jeśli ustawiasz je w opcjach, przekaż jej te same `secrets` lub `secret`.
 
 ```ts title="middleware.ts"
 import { getCookieCache } from "entro-auth/cookies";

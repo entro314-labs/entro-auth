@@ -16,6 +16,28 @@ Entro Auth supports non-destructive rotation of `ENTRO_AUTH_SECRET` within the s
 
 Within the same encryption purpose, legacy data encrypted before rotation (bare-hex format) remains decryptable using the original `ENTRO_AUTH_SECRET` as a fallback. Ordinary key rotation requires no database migration or downtime. Data is lazily re-encrypted with the current key when it is next written.
 
+Values that Entro Auth signs keep working as well. New values are signed with the current secret, and a value signed with any configured secret is accepted: session cookies and the [cookie cache](/docs/concepts/session-management#cookie-cache), provider sign-ins that are under way, email verification and password reset links, bearer tokens, two-factor challenges and trusted devices, passkey challenges, and the other cookies and signed queries of the plugins. A value signed with a secret you have removed is refused.
+
+The cookies of a session are signed again with the current secret the next time an endpoint reads the session, and last no longer than they would have. Other signed values are not: each needs the secret that signed it until it expires or is replaced. A trusted device is marked again at every sign-in on it.
+
+### Rotating a secret
+
+1. If you do not use `secrets` yet, set it with the secret you have as its only entry, `[{ version: 1, value: "<current secret>" }]`, and keep `ENTRO_AUTH_SECRET` (or `secret`) as it is: it still reads what was encrypted before you had versions. Deploy to every server at the same time, because a server without `secrets` cannot decrypt the versioned format.
+2. Add the new secret as the second entry, with a new version, and deploy. Every server accepts it from now on, and none signs with it yet. With a single server, you can skip this step.
+3. Move the new secret to the first entry and deploy. New values are encrypted and signed with it, and nobody is signed out.
+4. Keep the old secret for as long as the values it signed should live: at least `session.expiresIn` (7 days by default) for sessions, and `trustDeviceMaxAge` (30 days by default) for trusted devices.
+5. Remove the old secret from `secrets`. If it is also set as `secret`, `ENTRO_AUTH_SECRET` or `AUTH_SECRET`, remove it there too: until then it counts as configured. What it signed is refused from then on, and what it encrypted can no longer be read.
+
+Before you remove a secret, consider what else depends on it:
+
+* **Stored data encrypted with it.** Data is encrypted again only when it is next written, which for some data is rarely or never: authenticator app secrets and backup codes, the private keys of the [JWT plugin](/docs/plugins/jwt), stored provider tokens, encrypted OAuth and SSO client secrets, and stored SAML signing keys. Keep the old secret until that data has been replaced.
+* **Device-bound sessions.** A session that the [Device Bound Sessions plugin](/docs/plugins/dbsc) bound under the old secret ends when you remove it, however recently it was used.
+* **Persistent SAML NameIDs.** They are derived from the oldest secret and change when you remove it, unless you set [`identifierSecret`](/docs/plugins/saml-idp/users-and-access#the-identifier-secret).
+
+<Callout type="warn">
+  Whoever knows a configured secret can sign cookies that Entro Auth accepts, an old one included. If a secret may have leaked, do not wait: remove it everywhere it is set as soon as the new one is in place. People whose cookies it signed then sign in again, and data it encrypted can no longer be read.
+</Callout>
+
 Upgrading from shared encryption keys to purpose-specific keys changes the format used for pending OAuth and SAML state cookies and OAuth Proxy payloads. Keeping the original secret does not preserve these pending flows. Upgrade participating servers together and restart sign-in and account-linking flows that began before the cutover. See the [state-cookie upgrade guidance](/docs/reference/options#storestatestrategy) and [OAuth Proxy upgrade instructions](/docs/plugins/oauth-proxy#upgrading-existing-deployments).
 
 See the [`secrets` option](/docs/reference/options#secrets) for configuration details.

@@ -118,13 +118,13 @@ Zaszyfrowany plik cookie ze stanem istnieje, ale nie da się go odszyfrować alb
 
 ### Najczęstsze przyczyny \[#common-causes-3]
 
-* `ENTRO_AUTH_SECRET` został zmieniony (rotacja) między rozpoczęciem przepływu a callbackiem, więc klucz deszyfrujący
+* `ENTRO_AUTH_SECRET` został podmieniony między rozpoczęciem przepływu a callbackiem, więc klucz deszyfrujący
   już nie pasuje.
 * Wartość pliku cookie została uszkodzona w drodze (przepisywanie przez proxy, problemy z kodowaniem URL).
 
 ### Jak naprawić \[#how-to-fix-3]
 
-* Unikaj rotacji sekretów w trakcie aktywnych przepływów użytkowników. Wdrażaj zmiany sekretów w okresach małego ruchu.
+* Nie podmieniaj sekretu bezpośrednio. Dodaj nowy do `secrets` i pozostaw stary w konfiguracji, jak opisuje [wymiana sekretu](/docs/reference/security#rotating-a-secret).
 * Upewnij się, że proxy i middleware nie modyfikują wartości plików cookie.
 
 ***

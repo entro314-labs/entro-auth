@@ -190,7 +190,7 @@ Domyślnie Entro Auth szuka następujących zmiennych środowiskowych:
 
 Jeśli żadna z nich nie jest ustawiona, Entro Auth używa wbudowanego sekretu domyślnego. Ten domyślny sekret jest akceptowany tylko poza środowiskiem produkcyjnym: gdy `NODE_ENV` ma wartość `production`, Entro Auth odmawia uruchomienia z nim i rzuca błąd z prośbą o ustawienie `ENTRO_AUTH_SECRET` lub przekazanie `secret`.
 
-W środowisku produkcyjnym odrzucany jest też sekret krótszy niż 32 znaki, a także bieżący klucz `secrets` krótszy niż 32 znaki; poza produkcją zapisywane jest tylko ostrzeżenie. Starsze klucze `secrets` nie są odrzucane, ponieważ służą tylko do odczytu tego, co zapisały.
+W środowisku produkcyjnym odrzucany jest też sekret krótszy niż 32 znaki, a także bieżący klucz `secrets` krótszy niż 32 znaki; poza produkcją zapisywane jest tylko ostrzeżenie. Starsze klucze `secrets` nie są odrzucane, ponieważ służą tylko do odczytu i weryfikacji tego, co utworzyły.
 
 Dobry sekret możesz wygenerować tym poleceniem:
 
@@ -212,8 +212,8 @@ export const auth = entroAuth({
 })
 ```
 
-* Pierwszy wpis to **bieżący** klucz, używany do całego nowego szyfrowania.
-* Pozostałe wpisy służą **tylko do odszyfrowywania** (poprzednie rotacje).
+* Pierwszy wpis to **bieżący** klucz: szyfruje i podpisuje każdą nową wartość.
+* Pozostałe wpisy (poprzednie rotacje) tylko **odszyfrowują i weryfikują** wartości utworzone za ich pomocą, w tym pliki cookie sesji. Dodanie nowego pierwszego wpisu nikogo więc nie wylogowuje.
 * Wersje są liczbami całkowitymi. Luki są dozwolone (np. `1, 3` po unieważnieniu wersji 2).
 
 Możesz to też ustawić przez zmienną środowiskową `ENTRO_AUTH_SECRETS`:
@@ -222,7 +222,7 @@ Możesz to też ustawić przez zmienną środowiskową `ENTRO_AUTH_SECRETS`:
 ENTRO_AUTH_SECRETS=2:new-secret-base64,1:old-secret-base64
 ```
 
-Gdy ustawione jest `secrets`, `secret` (w liczbie pojedynczej) służy tylko jako zapasowy klucz do odszyfrowywania starszych danych, które powstały przed wprowadzeniem formatu koperty, w ramach tego samego przeznaczenia szyfrowania. Podczas migracji obie opcje mogą współistnieć. Pozostawienie go nie chroni oczekujących plików cookie stanu OAuth lub SAML ani payloadów OAuth Proxy przy przejściu ze współdzielonych kluczy na klucze przypisane do przeznaczenia. Wymagania dotyczące przełączenia opisuje [dokumentacja bezpieczeństwa](/docs/reference/security#secret-rotation).
+Gdy ustawione jest `secrets`, `secret` (w liczbie pojedynczej) służy tylko jako zapasowy klucz: odszyfrowuje starsze dane, które powstały przed wprowadzeniem formatu koperty, w ramach tego samego przeznaczenia szyfrowania, i weryfikuje wartości podpisane przed ustawieniem `secrets`. Podczas migracji obie opcje mogą współistnieć. Pozostawienie go nie chroni oczekujących plików cookie stanu OAuth lub SAML ani payloadów OAuth Proxy przy przejściu ze współdzielonych kluczy na klucze przypisane do przeznaczenia. Wymagania dotyczące przełączenia opisuje [dokumentacja bezpieczeństwa](/docs/reference/security#secret-rotation), a kolejność kroków – [wymiana sekretu](/docs/reference/security#rotating-a-secret).
 
 ## `database` \[#database]
 

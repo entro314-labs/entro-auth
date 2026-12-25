@@ -127,4 +127,4 @@ The SAML bindings specification limits `RelayState` to 80 bytes, but real servic
 * For a service provider without certificates, a LogoutRequest is authenticated only by its `SessionIndex`, and anyone can make the IdP produce a signed `Success` LogoutResponse for it. Give service providers that use Single Logout a certificate.
 * `metadata.url` can point at any `https` host, including internal ones your server can reach. Only registry managers can set it, and tenants' administrators only with `delegation.allowMetadataUrl`.
 * IdP-initiated sign-in always uses the service provider's first ACS URL, and its assertions cannot be checked for replay with `InResponseTo`. See [IdP-initiated sign-in](/docs/plugins/saml-idp/flows#idp-initiated-sign-in).
-* Persistent NameIDs are keyed with Entro Auth's secret. Rotating the secret changes every persistent NameID.
+* Persistent NameIDs are keyed with the oldest of Entro Auth's secrets, or with [`identifierSecret`](/docs/plugins/saml-idp/users-and-access#the-identifier-secret) when it is set. Adding a new secret changes none of them; without `identifierSecret`, removing the oldest one changes them all.
