@@ -1,5 +1,5 @@
-import { logSafe } from "@entro-auth/saml-idp/tools";
 import chalk from "chalk";
+import { logSafe } from "./tools";
 
 type Status = "pass" | "warn" | "fail" | "info";
 

@@ -1,12 +1,5 @@
 import { deflateRawSync } from "node:zlib";
 import { base64 } from "@entro-auth/core/utils/base64";
-import {
-	escapeXml,
-	MAX_METADATA_BYTES,
-	newSamlId,
-	readLimited,
-	verifyEnvelopedSignature,
-} from "@entro-auth/saml-idp/tools";
 import * as z from "zod";
 import { decodeBase64, decodeUtf8, inputError, reasonOf } from "./input";
 import { createReport } from "./report";
@@ -20,6 +13,13 @@ import {
 	readIdpMetadata,
 	shortUrn,
 } from "./saml";
+import {
+	escapeXml,
+	MAX_METADATA_BYTES,
+	newSamlId,
+	readLimited,
+	verifyEnvelopedSignature,
+} from "./tools";
 
 const optionsSchema = z.object({
 	sp: z.string(),

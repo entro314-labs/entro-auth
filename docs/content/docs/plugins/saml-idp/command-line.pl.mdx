@@ -5,7 +5,17 @@ title: Wiersz poleceń SAML IdP
 description: Dekoduj komunikaty SAML, sprawdzaj i testuj dostawcę tożsamości SAML, twórz jego klucz podpisujący i dodawaj dostawców usług z terminala.
 ---
 
-Polecenia `saml-idp` z [CLI](/docs/concepts/cli) pomagają skonfigurować dostawcę tożsamości zbudowanego na tej wtyczce i ustalić, dlaczego logowanie się nie udaje. Nie potrzebują projektu ani pliku konfiguracyjnego: uruchamiaj je gdziekolwiek.
+Polecenia `saml-idp` z [CLI](/docs/concepts/cli) pomagają skonfigurować dostawcę tożsamości zbudowanego na tej wtyczce i ustalić, dlaczego logowanie się nie udaje. Wykonują kod wtyczki, więc potrzebują pakietu `@entro-auth/saml-idp`, którego CLI nie instaluje. Uruchamiaj je w projekcie, który ma tę wtyczkę, albo dodaj ją tam:
+
+```package-install
+@entro-auth/saml-idp
+```
+
+Gdziekolwiek indziej niech `npx` pobierze oba pakiety. Projekt nie jest wtedy potrzebny:
+
+```bash
+npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp --help
+```
 
 | Polecenie                                     | Co robi                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------ |

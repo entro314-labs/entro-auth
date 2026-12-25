@@ -1,13 +1,13 @@
 import { X509Certificate } from "node:crypto";
+import type { XmlDocument } from "@entro-auth/saml-idp/tools";
+import { inputError, readFileInput, reasonOf } from "./input";
+import type { Report } from "./report";
 import {
 	isElement,
 	MAX_METADATA_BYTES,
 	parseXmlStrict,
 	precheckXml,
-} from "@entro-auth/saml-idp/tools";
-import type { XmlDocument } from "@entro-auth/saml-idp/tools";
-import { inputError, readFileInput, reasonOf } from "./input";
-import type { Report } from "./report";
+} from "./tools";
 
 export type XmlElement = XmlDocument["documentElement"];
 

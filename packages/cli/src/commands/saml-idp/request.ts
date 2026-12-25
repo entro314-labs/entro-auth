@@ -6,8 +6,8 @@ import {
 	classifyHost,
 	isPublicRoutableHost,
 } from "@entro-auth/core/utils/host";
-import { fetchMetadata } from "@entro-auth/saml-idp/tools";
 import { inputError, isInputError, reasonOf } from "./input";
+import { fetchMetadata } from "./tools";
 
 const refusal = (host: string, address?: string) =>
 	inputError(

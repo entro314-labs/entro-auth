@@ -1,8 +1,3 @@
-import {
-	defaultSchemaValidator,
-	MAX_METADATA_BYTES,
-	verifyEnvelopedSignature,
-} from "@entro-auth/saml-idp/tools";
 import * as z from "zod";
 import { createReport } from "./report";
 import { checkUrl, getMetadata } from "./request";
@@ -14,6 +9,11 @@ import {
 	reportCertificate,
 	shortUrn,
 } from "./saml";
+import {
+	defaultSchemaValidator,
+	MAX_METADATA_BYTES,
+	verifyEnvelopedSignature,
+} from "./tools";
 
 const optionsSchema = z.object({
 	cert: z.array(z.string()).default([]),

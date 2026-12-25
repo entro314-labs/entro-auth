@@ -5,7 +5,17 @@ title: SAML IdP command line
 description: Decode SAML messages, inspect and test a SAML identity provider, create its signing key, and add service providers from the terminal.
 ---
 
-The `saml-idp` commands of the [CLI](/docs/concepts/cli) help you set up an identity provider built with this plugin, and find out why a sign-in fails. They need no project and no configuration file: run them anywhere.
+The `saml-idp` commands of the [CLI](/docs/concepts/cli) help you set up an identity provider built with this plugin, and find out why a sign-in fails. They run the code of the plugin, so they need the `@entro-auth/saml-idp` package, which the CLI does not install. Run them in the project that has the plugin, or add it there:
+
+```package-install
+@entro-auth/saml-idp
+```
+
+Anywhere else, have `npx` fetch both packages. No project is needed then:
+
+```bash
+npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp --help
+```
 
 | Command                                       | What it does                                                          |
 | --------------------------------------------- | --------------------------------------------------------------------- |

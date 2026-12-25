@@ -16,18 +16,26 @@ interface Result {
  * the command could not do its work.
  */
 async function print(json: boolean, run: () => Promise<Result>): Promise<void> {
-	// Loaded with the commands: the other commands of the CLI start without the SAML code.
-	const { hasFailed, renderJson, renderText } = await import("./report");
+	const refuse = (message: string) => {
+		console.error(chalk.red(`Error: ${message}`));
+		process.exitCode = 2;
+	};
+	// Loaded when a command runs: the rest of the CLI, and the help, work without the SAML package.
 	const { isInputError } = await import("./input");
+	let tools: typeof import("./tools");
+	try {
+		tools = await import("./tools");
+	} catch (e) {
+		if (!isInputError(e)) throw e;
+		return refuse(e.message);
+	}
+	const { hasFailed, renderJson, renderText } = await import("./report");
 	let result: Result;
 	try {
 		result = await run();
 	} catch (e) {
 		if (!isInputError(e)) throw e;
-		const { logSafe } = await import("@entro-auth/saml-idp/tools");
-		console.error(chalk.red(`Error: ${logSafe(e.message, 1000)}`));
-		process.exitCode = 2;
-		return;
+		return refuse(tools.logSafe(e.message, 1000));
 	}
 	const { report, appendix, output } = result;
 	const rendered = json ? renderJson(report) : renderText(report);

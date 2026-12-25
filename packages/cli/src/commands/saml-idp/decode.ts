@@ -1,12 +1,4 @@
 import { inflateRawSync } from "node:zlib";
-import {
-	decodeAuthnRequest,
-	defaultSchemaValidator,
-	parseAuthnRequest,
-	parseRedirectQuery,
-	verifyEnvelopedSignature,
-	verifyMessageSignature,
-} from "@entro-auth/saml-idp/tools";
 import type {
 	EnvelopedSignatureResult,
 	RawAuthnRequest,
@@ -37,6 +29,14 @@ import {
 	text,
 } from "./saml";
 import type { XmlElement } from "./saml";
+import {
+	decodeAuthnRequest,
+	defaultSchemaValidator,
+	parseAuthnRequest,
+	parseRedirectQuery,
+	verifyEnvelopedSignature,
+	verifyMessageSignature,
+} from "./tools";
 
 /** The most the schema validator takes for a message, so the most this can say much about. */
 const MAX_MESSAGE_BYTES = 128 * 1024;

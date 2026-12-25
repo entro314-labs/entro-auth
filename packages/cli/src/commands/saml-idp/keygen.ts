@@ -2,11 +2,11 @@ import { generateKeyPair, X509Certificate } from "node:crypto";
 import { rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { selfSignedCertificate } from "@entro-auth/saml-idp/tools";
 import * as z from "zod";
 import { inputError, reasonOf } from "./input";
 import { createReport } from "./report";
 import { reportCertificate } from "./saml";
+import { selfSignedCertificate } from "./tools";
 
 const optionsSchema = z.object({
 	certOut: z.string(),

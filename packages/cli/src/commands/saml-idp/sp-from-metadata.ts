@@ -1,11 +1,8 @@
-import {
-	isSpMetadataError,
-	serviceProviderFromMetadata,
-} from "@entro-auth/saml-idp";
 import * as z from "zod";
 import { inputError, readInput } from "./input";
 import { createReport, printJson } from "./report";
 import { checkUrl, getMetadata } from "./request";
+import { isSpMetadataError, serviceProviderFromMetadata } from "./tools";
 
 const optionsSchema = z.object({
 	id: z.string(),

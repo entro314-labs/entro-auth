@@ -23,6 +23,10 @@ export {
 } from "./saml/request";
 export type { RawAuthnRequest } from "./saml/request";
 export { escapeXml, newSamlId } from "./saml/response";
+export {
+	isSpMetadataError,
+	serviceProviderFromMetadata,
+} from "./saml/sp-metadata";
 export { defaultSchemaValidator, precheckXml } from "./saml/validator";
 export { isElement, isXmlParseError, parseXmlStrict } from "./saml/xml";
 export type { XmlDocument } from "./saml/xml";

@@ -60,7 +60,6 @@
     "@clack/prompts": "^1.9.0",
     "@entro-auth/core": "workspace:*",
     "@entro-auth/drizzle-adapter": "workspace:*",
-    "@entro-auth/saml-idp": "workspace:*",
     "c12": "^4.0.0-rc.4",
     "chalk": "^6.0.1",
     "commander": "^15.1.0",
@@ -77,6 +76,7 @@
   },
   "devDependencies": {
     "@entro-auth/passkey": "workspace:*",
+    "@entro-auth/saml-idp": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "@types/prompts": "^2.4.9",
     "@types/semver": "^7.8.0",
@@ -86,6 +86,14 @@
     "tsx": "^4.23.16",
     "type-fest": "^6.0.3",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@entro-auth/saml-idp": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@entro-auth/saml-idp": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.7.0"

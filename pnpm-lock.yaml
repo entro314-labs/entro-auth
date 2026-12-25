@@ -960,9 +960,6 @@ importers:
       '@entro-auth/drizzle-adapter':
         specifier: workspace:*
         version: link:../drizzle-adapter
-      '@entro-auth/saml-idp':
-        specifier: workspace:*
-        version: link:../saml-idp
       c12:
         specifier: ^4.0.0-rc.4
         version: 4.0.0-rc.4(dotenv@18.0.10)(jiti@2.7.0)
@@ -1006,6 +1003,9 @@ importers:
       '@entro-auth/passkey':
         specifier: workspace:*
         version: link:../passkey
+      '@entro-auth/saml-idp':
+        specifier: workspace:*
+        version: link:../saml-idp
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
