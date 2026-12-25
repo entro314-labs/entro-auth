@@ -90,8 +90,9 @@ Za Cloudflare zrobi to za ciebie wtyczka `cloudflare` z pakietu `@entro-auth/clo
 
 #### Serwery proxy dopisują do `X-Forwarded-For` \[#proxies-add-to-x-forwarded-for]
 
-Podaj dokładne adresy swoich serwerów proxy. Entro Auth pomija te adresy w nagłówku
-i używa adresu klienta. Nie używaj szerokiego zakresu, który obejmuje też klientów.
+Podaj dokładne adresy swoich serwerów proxy. Entro Auth pomija te adresy w
+nagłówku i używa adresu klienta. Nie używaj szerokiego zakresu, który obejmuje też
+klientów.
 
 ```ts title="auth.ts"
 export const auth = entroAuth({

@@ -350,7 +350,8 @@ Gdy użytkownik poda kod OTP, użyj metody `changeEmail()`, aby zmienić jego ad
 
 #### Potwierdzanie z obecnego adresu e-mail \[#confirming-with-current-email]
 
-Dla większego bezpieczeństwa możesz wymagać, by użytkownicy potwierdzili zmianę kodem OTP wysłanym na ich **obecny** adres e-mail, zanim kod OTP zostanie wysłany na nowy adres. Aby to włączyć, ustaw `changeEmail.verifyCurrentEmail` na `true` w opcjach wtyczki.
+Dla większego bezpieczeństwa możesz wymagać, by użytkownicy potwierdzili zmianę kodem OTP wysłanym na ich **obecny** adres e-mail,
+zanim kod OTP zostanie wysłany na nowy adres. Aby to włączyć, ustaw `changeEmail.verifyCurrentEmail` na `true` w opcjach wtyczki.
 
 Bez tego jedynym dowodem, że o zmianę prosi właściciel, jest sesja, więc `requestEmailChange` wymaga [świeżej sesji](/docs/concepts/session-management#session-freshness): sesja, w której zalogowano się dawniej niż `session.freshAge`, jest odrzucana z `SESSION_NOT_FRESH` (403). Z kodem z obecnego adresu o zmianę może poprosić każda aktywna sesja.
 

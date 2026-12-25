@@ -193,8 +193,9 @@ Ustaw `hd: "*"`, aby dopuścić dowolną domenę hostowaną w Google Workspace. 
 <Callout type="warn">
   Własny callback `getUserInfo` zastępuje wbudowane w dostawcę Google sprawdzanie `hd`
   na ścieżce callbacku. Zweryfikuj claim na podstawie zaufanej odpowiedzi dostawcy i zwróć `null`,
-  gdy go brakuje lub nie pasuje. Bezpośrednie logowanie ID tokenem korzysta ze ścieżki
-  weryfikacji ID tokenu dostawcy, a Google One Tap egzekwuje skonfigurowane `hd` osobno.
+  gdy go brakuje lub nie pasuje. Bezpośrednie logowanie ID tokenem korzysta ze
+  ścieżki weryfikacji ID tokenu dostawcy, a Google One Tap egzekwuje
+  skonfigurowane `hd` osobno.
 </Callout>
 
 ### Zawsze pytaj o wybór konta \[#always-ask-to-select-an-account]

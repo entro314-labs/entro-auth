@@ -20,7 +20,7 @@ Entro Auth zawiera narzędzie CLI do zarządzania migracjami bazy danych i gener
 
 ### Uruchamianie migracji \[#running-migrations]
 
-CLI sprawdza twoją bazę danych i proponuje dodanie brakujących tabel albo uzupełnienie istniejących o nowe kolumny. Działa to tylko z wbudowanym adapterem Kysely. W przypadku innych adapterów możesz użyć polecenia `generate`, aby utworzyć schemat, a migrację przeprowadzić za pomocą swojego ORM-a.
+CLI sprawdza twoją bazę danych i proponuje dodanie brakujących tabel albo uzupełnienie istniejących o nowe kolumny. Działa to z wbudowanym adapterem Kysely i z [adapterem Drizzle w PostgreSQL](/docs/adapters/drizzle#migrations-on-postgresql). W przypadku innych adapterów możesz użyć polecenia `generate`, aby utworzyć schemat, a migrację przeprowadzić za pomocą swojego ORM-a.
 
 ```package-install
 npx @entro-auth/cli@latest migrate
@@ -60,7 +60,7 @@ await runMigrations();
 ```
 
 <Callout type="warn">
-  `getMigrations` działa tylko z wbudowanym adapterem Kysely (SQLite/D1, PostgreSQL, MySQL, MSSQL). **Nie** działa z adapterem Drizzle ani z innymi adapterami ORM. W ich przypadku wygeneruj schemat za pomocą CLI i zastosuj go narzędziem do migracji swojego ORM-a.
+  `getMigrations` działa tylko z wbudowanym adapterem Kysely (SQLite/D1, PostgreSQL, MySQL, MSSQL). Z adapterem Drizzle w PostgreSQL wywołaj zamiast tego `(await auth.$context).runMigrations()`. W przypadku innych adapterów ORM wygeneruj schemat za pomocą CLI i zastosuj go narzędziem do migracji swojego ORM-a.
 </Callout>
 
 <Accordions>
@@ -244,8 +244,8 @@ Aby przechowywać dane pomocnicze w Redisie, zaimplementuj `SecondaryStorage` na
     ```
 
     Ustaw `UPSTASH_REDIS_REST_URL` i `UPSTASH_REDIS_REST_TOKEN` w swoim środowisku.
-    Dodatkowe opcje konfiguracji znajdziesz w
-    [przewodniku po Upstash Redis TypeScript SDK](https://upstash.com/docs/redis/sdks/ts/getstarted).
+    Zobacz [przewodnik po Upstash Redis TypeScript SDK](https://upstash.com/docs/redis/sdks/ts/getstarted),
+    aby poznać dodatkowe opcje konfiguracji.
 
     ```typescript title="auth.ts"
     import { Redis } from "@upstash/redis";
@@ -648,9 +648,10 @@ res.user.lang; // > "fr"
 ```
 
 <Callout>
-  Więcej informacji o tym, jak wnioskować dodatkowe pola po stronie klienta,
-  znajdziesz w dokumentacji
-  [TypeScript](/docs/concepts/typescript#inferring-additional-fields-on-client).
+  Zobacz dokumentację
+  [TypeScript](/docs/concepts/typescript#inferring-additional-fields-on-client),
+  aby dowiedzieć się więcej o tym, jak wnioskować dodatkowe pola
+  po stronie klienta.
 </Callout>
 
 W przypadku `user.additionalFields` opcje `input` i `returned` są od siebie niezależne:
@@ -896,6 +897,45 @@ Hook after uruchamia się, gdy zapis już nastąpił, więc praca, która się w
 
 * **Cel**: ten hook jest wywoływany po utworzeniu lub aktualizacji danej encji.
 * **Działanie**: możesz wykonać dodatkowe akcje lub modyfikacje po pomyślnym utworzeniu lub zaktualizowaniu encji. Gdy operacja jest częścią transakcji, hook uruchamia się po jej zatwierdzeniu i jest pomijany, jeśli zostanie ona wycofana. Jeśli transakcje nie są włączone dla twojego adaptera bazy danych, hook uruchamia się również wtedy, gdy późniejszy krok tego samego żądania się nie powiedzie, bo zmiana w bazie danych została już zastosowana.
+
+Hook after aktualizacji dostaje trzeci argument, `{ data, where }`: `data` to dane przekazane adapterowi do aktualizacji, po zmianach wprowadzonych przez wszystkie hooki before (także te z innych wtyczek), a `where` to warunki użyte przy zapisie (łącznie z warunkiem zabezpieczającym, jeśli zapis go miał). Pole, którego nie ma w schemacie, jest w `data`, ale nie zostaje zapisane: tam, gdzie to ważne, porównaj je ze zwróconym wierszem. To zmiana, a nie wiersz sprzed zmiany: zapis `banned: false` dla użytkownika, który nie był zablokowany, nadal zawiera `banned: false`. Zawiera wartości w takiej postaci, w jakiej są zapisywane, w tym hash hasła lub token, więc nie zapisuj jej w logach ani nie przesyłaj dalej w tej postaci. Każdy hook dostaje własną głęboką kopię obu obiektów. Po aktualizacji kilku wierszy naraz (`updateMany`, jak robi to `updatePassword`) pierwszym argumentem jest liczba zmienionych wierszy, a `where` mówi, których.
+
+```typescript title="auth.ts"
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      update: {
+        after: async (user, ctx, { data }) => {
+          if ("email" in data) {
+            await notifyAddressChanged(user.id, user.email);
+          }
+        },
+      },
+    },
+  },
+});
+```
+
+Hooki after uruchamiają się jeden po drugim, najpierw te z wtyczek w ich kolejności, potem twoje, a pierwszy, który rzuci błąd, zatrzymuje następne: poza transakcją dla tego samego zapisu, w transakcji dla każdego zapisu, który czeka jeszcze na zgłoszenie po zatwierdzeniu. Błąd trafia do kodu wywołującego. Jeśli hook after musi się uruchomić dla każdego zatwierdzonego zapisu niezależnie od tego, co zrobi inny hook, na przykład dla logu audytu, ustaw obok niego `independentAfter`. Jego własny błąd trafia wtedy do `onError` (lub do logów), a nigdy do kodu wywołującego; nadal uruchamia się tylko dla zatwierdzonego zapisu, nigdy dla wycofanej transakcji.
+
+```typescript title="auth.ts"
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      update: {
+        after: async (user, ctx, { data }) => {
+          await recordChange(user.id, Object.keys(data));
+        },
+        independentAfter: {
+          onError: (error) => reportToMonitoring(error),
+        },
+      },
+    },
+  },
+});
+```
+
+`independentAfter: true` robi to samo, a błąd hooka zapisuje w logach. Hooki bez tej opcji działają jak dotychczas.
 
 **Przykład użycia**
 

@@ -98,16 +98,13 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
   <Step>
     ### Udostępnij dokument discovery \[#expose-the-discovery-document]
 
-    Wtyczka udostępnia `auth.api.getAgentConfiguration()`, ale sam dokument musisz wystawić z katalogu głównego aplikacji pod `/.well-known/agent-configuration`.
+    Agenci i katalog agentów odczytują dokument spod ścieżki głównej twojego originu, `/.well-known/agent-configuration`. Podłącz tam `agentConfigurationHandler(auth)`: odpowiada tym, co `auth.api.getAgentConfiguration()` zwraca dla danego żądania.
 
     ```ts title="app/.well-known/agent-configuration/route.ts"
+    import { agentConfigurationHandler } from "@entro-auth/agent-auth";
     import { auth } from "@/lib/auth";
-    import { NextResponse } from "next/server";
 
-    export async function GET() {
-      const configuration = await auth.api.getAgentConfiguration();
-      return NextResponse.json(configuration);
-    }
+    export const GET = agentConfigurationHandler(auth);
     ```
   </Step>
 
@@ -149,6 +146,56 @@ Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie 
   </Step>
 </Steps>
 
+## Aktualizacja do 2.3.0 \[#upgrading-to-230]
+
+<Callout type="warn">
+  Klienty starsze niż 2.3.0 w ogóle nie mogą korzystać z serwera w wersji 2.3.0. `@entro-auth/agent` i `@entro-auth/agent-cli` w wersji 2.2.0 i wcześniejszych wysyłają tokeny JWT hosta i agenta, które nie wskazują żądania, a serwer odrzuca każdy z nich z `401 request_binding_mismatch` i komunikatem, że trzeba przeprowadzić aktualizację. Nie ma opcji, która pozwala je przyjmować.
+</Callout>
+
+Co zrobić:
+
+1. **Przeprowadź migrację bazy danych, w każdym wdrożeniu.** Hosty dostają nową kolumnę `audience`, którą wtyczka zapisuje dla każdego tworzonego hosta; bez niej serwer odmawia startu z powodu niezgodności schematu.
+
+   <Tabs items={["migrate", "generate"]}>
+     <Tab value="migrate">
+       ```package-install
+       npx @entro-auth/cli@latest migrate
+       ```
+     </Tab>
+
+     <Tab value="generate">
+       ```package-install
+       npx @entro-auth/cli@latest generate
+       ```
+     </Tab>
+   </Tabs>
+
+2. **Skonfiguruj base URL** (`baseURL`, `ENTRO_AUTH_URL` lub `baseURL.allowedHosts`). Bez niego wtyczka odmawia startu, chyba że `NODE_ENV` ma wartość `development`, `dev` lub `test`; nieustawione `NODE_ENV` nie oznacza środowiska deweloperskiego. W środowisku deweloperskim i testowym wtyczka sprawdza tokeny JWT względem originu każdego żądania, obsługuje tylko hosty loopback (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`) i zapisuje ostrzeżenie w logu.
+
+3. **Zaktualizuj klienty:** `@entro-auth/agent` i `@entro-auth/agent-cli` do wersji 2.3.0 lub nowszej wszędzie, gdzie działają, w tym samym czasie co serwer.
+
+4. **W Node podłącz parsery treści (body parsers) po auth handlerze.** Wtyczka sprawdza skrót (digest) dokładnych bajtów treści, które wysłał klient. Jeśli `express.json()` (lub inny parser) zadziała wcześniej, adapter odtwarza treść ze sparsowanej wartości, a gdy te bajty różnią się od podpisanych przez klienta, żądanie jest odrzucane z `401 request_binding_mismatch` i komunikatem „The JWT's ath does not match the request body.”
+
+5. **Przy `baseURL.allowedHosts` zapisz base URL istniejących hostów.** Host utworzony przed tym wydaniem nie ma zapisanego base URL i zostaje powiązany z base URL swojego pierwszego zweryfikowanego żądania. Aby wybrać go samodzielnie, ustaw go przed wdrożeniem, na przykład `UPDATE "agentHost" SET "audience" = 'https://example.com/api/auth' WHERE "audience" IS NULL;` (twój base URL razem ze ścieżką, bez ukośnika na końcu; dostosuj nazwy tabeli i kolumn, jeśli zostały zmienione).
+
+6. **Znajdź agentów, których „odłączył” starszy klient.** `disconnectAgent` w `@entro-auth/agent` 2.2.0 i wcześniejszych usuwa agenta lokalnie nawet wtedy, gdy serwer odrzuci unieważnienie, a serwer 2.3.0 odrzuca każde żądanie od tych klientów, więc tacy agenci są nadal aktywni. Znajdź aktywnych agentów, których nie używano od wdrożenia, na przykład `SELECT "id", "name", "hostId", "lastUsedAt" FROM "agent" WHERE "status" = 'active' AND ("lastUsedAt" IS NULL OR "lastUsedAt" < '<deploy time>');`, i unieważnij tych, których nikt nie używa, przez `POST /agent/revoke` (`{ "agent_id": "…" }`) z sesji ich właściciela.
+
+7. **Przejrzyj to, co przyjęły wcześniejsze wersje:** hosty, które zarejestrowały się same (bez `userId`), adresy URL JWKS takich hostów i adresy URL JWKS agentów w innym originie niż adres ich hosta, granty nadane przez `/agent/grant-capability` oraz hosty i agentów przejętych przez zatwierdzenie. Wiersze zapisane wcześniej zachowują to, co otrzymały; nowe zasady dotyczą tego, co zostanie przesłane od teraz.
+
+Ochrona przed powtórzeniem na trasach, które tworzą lub zmieniają hosty i agentów, jest teraz wspólna dla wszystkich instancji bez żadnej konfiguracji (zobacz [Ochrona przed powtórzeniem](#replay-protection)).
+
+Co zmieniło się w domyślnym zachowaniu:
+
+* Każdy token JWT hosta i agenta musi zawierać `htu`, `htm`, `ath` i `htq` na każdej trasie ([Z czym powiązany jest token JWT](#what-a-jwt-is-bound-to)), a jego `aud` musi być base URL; sam origin, endpoint wykonania i `location` uprawnienia nie są już akceptowane na trasach tego serwera.
+* `/capability/list` i `/capability/describe` odpowiadają na token JWT, który nie przechodzi weryfikacji, statusem `401` i wyzwaniem `AgentAuth`, a wcześniej dawały odpowiedź anonimową; bez tokenu JWT nadal odpowiadają anonimowo. Starsze SDK, które pobiera listę uprawnień dla hosta (bez agenta), ponawia żądanie bez swojego tokenu JWT, więc dostaje listę anonimową; dla agenta dostaje `401`.
+* `auth.api.getAgentSession({ headers })` bez żądania jest odrzucane; na własnych trasach użyj `verifyAgentRequest(request, auth)` ([Sesja agenta poza `onExecute`](#agent-session-outside-onexecute)).
+* `/agent/introspect` traktuje token bez `aud` albo bez kompletu `htu`, `htm`, `ath` i `htq` jako nieaktywny oraz zwraca zweryfikowane claimy wiążące tokenu.
+* `/agent/register` odrzuca `host_jwks_url`, a `agent_jwks_url` akceptuje tylko w originie adresu URL JWKS samego hosta. Liczba zestawów kluczy, których wcześniej nie pobrano, jest ograniczona dla każdego żądającego i dla każdego originu ([Adresy URL JWKS](#jwks-urls)).
+* Przy dynamicznym `baseURL.allowedHosts` host i jego agenci są używani tylko pod base URL, pod którym utworzono hosta.
+* Odmowy zatwierdzenia (`fresh_session_required`, `webauthn_not_enrolled`, `webauthn_required`) są wysyłane ze statusem HTTP `403`, a nie `200`.
+* `disconnectAgent` w `@entro-auth/agent` zachowuje agenta i rzuca błąd, gdy serwer go nie unieważni; `disconnectAgent(id, { localOnly: true })` (CLI: `disconnect --local-only`) usuwa tylko lokalny rekord.
+* `trustProxy` nie ma żadnego efektu, a jeśli jest ustawione, w logu pojawia się ostrzeżenie.
+
 ## Jak to działa \[#how-it-works]
 
 Przepływ Agent Auth wygląda zwykle tak:
@@ -157,7 +204,7 @@ Przepływ Agent Auth wygląda zwykle tak:
 2. Agent pobiera listę uprawnień i decyduje, czego potrzebuje
 3. Agent rejestruje się na twoim serwerze i prosi o granty uprawnień
 4. Twój użytkownik zatwierdza żądanie przez autoryzację urządzenia lub CIBA
-5. Agent podpisuje krótkotrwałe tokeny JWT (z `aud` zgodnym z wywoływanym adresem URL) i wywołuje każde przyznane uprawnienie pod **`default_location`** albo pod własnym **`location`** tego uprawnienia, jeśli je ustawisz
+5. Agent podpisuje krótkotrwały token JWT dla każdego żądania (powiązany z tym żądaniem, z base URL tego serwera jako `aud` albo z `location` uprawnienia, gdy wywołuje właśnie ten adres) i wywołuje każde przyznane uprawnienie pod **`default_location`** albo pod własnym **`location`** tego uprawnienia, jeśli je ustawisz
 
 ## Wykrywanie \[#discovery]
 
@@ -167,23 +214,230 @@ Pola ważne przy wykonywaniu:
 
 * **`issuer`**: base URL dostawcy (`baseURL` Entro Auth).
 * **`endpoints`**: bezwzględne adresy URL każdej trasy (na przykład `execute` wskazuje na `POST /capability/execute` pod tym base URL).
-* **`default_location`**: pełny adres URL domyślnego endpointu wykonania. Zawsze jest równy `endpoints.execute`. Agenci używają go jako **`aud`** tokenu JWT, gdy uprawnienie nie definiuje własnego adresu URL, oraz jako adresu URL żądania dla takich uprawnień.
+* **`default_location`**: pełny adres URL domyślnego endpointu wykonania. Zawsze jest równy `endpoints.execute`. Agenci używają go jako adresu URL żądania (i `htu`) dla uprawnień bez własnego adresu URL; **`aud`** ich tokenu JWT to `issuer`.
 
-Udostępnij go z katalogu głównego aplikacji:
+Udostępnij go z katalogu głównego aplikacji za pomocą `agentConfigurationHandler(auth, opts?)`, handlera `(request: Request) => Promise<Response>` dla każdego frameworka, który posługuje się `Request` i `Response`. Odpowiada na `GET` oraz na `HEAD` z tymi samymi nagłówkami i bez treści; każda inna metoda dostaje `405` z `Allow: GET, HEAD`:
 
 ```ts title="app/.well-known/agent-configuration/route.ts"
+import { agentConfigurationHandler } from "@entro-auth/agent-auth";
 import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
 
-export async function GET() {
-  const configuration = await auth.api.getAgentConfiguration();
-  return NextResponse.json(configuration);
-}
+export const GET = agentConfigurationHandler(auth);
 ```
+
+Odpowiada dokładnie tym, co `auth.api.getAgentConfiguration()` zwraca dla otrzymanego żądania (więc przy `baseURL.allowedHosts` wystawca (issuer) zależy od hosta żądania), jako `application/json` z `Cache-Control: public, max-age=3600`. Opcje: `headers` (dodawane do każdej odpowiedzi) i `listInDirectory` (`false` dodaje `X-Robots-Tag: entro-auth-directory: noindex` po ewentualnym `X-Robots-Tag` przekazanym w `headers`; zobacz niżej).
 
 <Callout>
   Trasa discovery powinna znajdować się pod `/.well-known/agent-configuration`, nawet jeśli base path Entro Auth to `/api/auth`.
 </Callout>
+
+## Obecność w katalogu \[#being-listed-in-the-directory]
+
+<Callout type="warn">
+  Katalog agentów pod adresem `https://directory.entroauth.com` jeszcze nie działa. Do tego czasu pod tą nazwą hosta odpowiada inna usługa: SDK traktuje każdą jej odpowiedź jako „katalog niedostępny”, a wykrywanie po adresie URL działa jak zawsze.
+</Callout>
+
+Katalog agentów pozwala agentowi znaleźć twojego dostawcę po tym, co robi („zarezerwuj lot”), albo po jego hoście („example.com”), zamiast otrzymywać twój adres URL. Jest opcjonalny po obu stronach: aplikacja działa bez wpisu w katalogu, a agent zawsze może wykryć dostawcę na podstawie jego adresu URL.
+
+### Jak trafić do katalogu \[#becoming-listed]
+
+Katalog odczytuje jedną rzecz: `https://<your origin>/.well-known/agent-configuration`, serwowane przez `agentConfigurationHandler`, jak pokazano w sekcji [Wykrywanie](#discovery). Ścieżka pod base path twojego auth się nie liczy, bo na współdzielonym hoście może należeć do kogoś innego niż właściciel originu.
+
+Sprawdź swój origin tak, jak odczytuje go katalog, a potem go zgłoś, z maszyny z CLI agenta:
+
+```bash
+npx @entro-auth/agent-cli directory check https://your-app.example
+npx @entro-auth/agent-cli directory check https://your-app.example --submit
+```
+
+`check` pobiera dokument (bez przekierowań, JSON, najwyżej 256 KiB) i wypisuje, co katalog by odrzucił: rezygnację przez `X-Robots-Tag`, `issuer` w innym originie, brak nazwy, algorytmów lub trybów, endpointy lub `jwks_uri` poza twoim hostem i podobne problemy. To tylko część kontroli katalogu: katalog stosuje też Public Suffix List, swoje reguły dotyczące nazw i zestawu JWK pod `jwks_uri` oraz swoje limity żądań. `--submit` prosi katalog o dodanie originu (`POST /api/providers` z `{ "url": "<origin>" }`), dopiero gdy przejdą lokalne kontrole i dopiero gdy host odpowiada na `GET /api/providers` w formacie katalogu (dopóki katalog nie zostanie wdrożony, jego nazwa hosta odpowiada czymś innym i nic nie jest wysyłane), i wypisuje odpowiedź katalogu; bez tej flagi nic nie jest zgłaszane. O wpisie informuje tylko wtedy, gdy katalog odpowie wpisem dla twojego hosta.
+
+Katalog dodaje cię, gdy:
+
+* `issuer` dokumentu jest w zgłoszonym originie (domyślny wystawca wtyczki, czyli twój `baseURL` z `/api/auth`, spełnia ten warunek)
+* każdy endpoint oraz `jwks_uri`, jeśli je ustawisz, to adres URL https na tym hoście lub w jednej z jego subdomen
+* zestaw JWK pod `jwks_uri`, jeśli istnieje, zawiera tylko klucze publiczne
+* `provider_name` jest nazwą: litery, cyfry, spacje i `& - ' ’ + ! , ( ) /`, z kropką tylko na końcu słowa (jest usuwana, więc „Acme Inc.” trafia do katalogu jako „Acme Inc”); żadne słowo nie miesza pism, z wyjątkiem łacińskiego z Han, kaną lub hangulem; a słowa nie wyglądają jak adres („stripe com”)
+* dokument wymienia co najmniej jeden algorytm i jeden tryb
+
+Katalog nie podąża za przekierowaniami, odczytuje najwyżej 256 KiB i odrzuca adresy IP, nazwy wewnętrzne oraz sufiksy publiczne, takie jak `github.io`.
+
+**Rezygnacja z wpisu.** Przekaż `listInDirectory: false` do `agentConfigurationHandler`: wysyła wtedy `X-Robots-Tag: entro-auth-directory: noindex`, co katalog odczytuje jako twoją prośbę o pominięcie. Nowe zgłoszenie jest odrzucane, a istniejący wpis znika przy najbliższym sprawdzeniu albo od razu, gdy origin zostanie zgłoszony. `X-Robots-Tag: noindex` (lub `none`) bez wskazania robota na tym dokumencie też oznacza rezygnację. Agenci nadal mogą korzystać z dokumentu; pomija cię tylko katalog. Nie ma żądania usunięcia.
+
+**Co oznacza „verified”.** Przy ostatnim sprawdzeniu ten, kto odpowiada na żądania https dla twojego originu, zaserwował poprawnie zbudowany dokument wskazujący ten origin jako wystawcę. Nie oznacza to, że ktoś sprawdził, kto prowadzi ten origin, że twoja nazwa lub opis są prawdziwe ani że twoja usługa działa. Nazwy są deklarowane samodzielnie, więc katalog i SDK zawsze pokazują host obok nazwy.
+
+Wpisy są ponownie sprawdzane co kilka godzin; wpis, który nie przejdzie kontroli, znika z wyszukiwania, dopóki znów jej nie przejdzie (stan `stale`), a taki, który nie przechodzi jej przez siedem dni, jest usuwany. Wpis zachowuje `issuer`, z którym został zweryfikowany: dokument wskazujący innego wystawcę usuwa wpis z wyszukiwania, a przez 90 dni po usunięciu host można dodać ponownie tylko z wystawcą, którego miał wcześniej. Gdy zmieniają się klucze wpisu (`keys_changed_at`) lub dane połączenia (`document_changed_at`), katalog zapisuje, kiedy to nastąpiło.
+
+### Jak agent znajduje dostawcę \[#how-an-agent-finds-a-provider]
+
+`@entro-auth/agent` domyślnie odczytuje `https://directory.entroauth.com` (`directoryUrl`; `directoryUrl: null` to wyłącza), i to tylko na żądanie:
+
+* `searchProviders(intent)` zwraca kandydatów, nigdy połączenie: każdego z dokładnym `host`, samodzielnie zadeklarowanymi `name` i `description`, `state`, `keysChangedAt`, `documentChangedAt` i `warnings`. Nic nie trafia do pamięci podręcznej i z nikim nie jest nawiązywane połączenie.
+* `getDirectoryListing(host)` zwraca wpis dla dokładnie tego hosta, w dowolnym stanie. `www.example.com` i `example.com` to różne wpisy.
+* `discoverFromDirectory(host)` korzysta z wpisu, a `discoverProvider(url)` lub adres URL przekazany jako dostawca wykrywa origin bezpośrednio.
+
+Wpis jest tylko wskazówką. SDK bierze z niego host i nic więcej: aby go użyć, pobiera z tego originu jego własne `/.well-known/agent-configuration`, sprawdza je tak jak przy bezpośrednim wykrywaniu (wystawca i endpointy w originie, z którego pobrano dokument), odrzuca wpis, który nie jest `verified` (`directory_listing_not_verified`), oraz wpis, którego wystawca różni się od tego w dokumencie originu (`directory_listing_mismatch`), i korzysta z dokumentu originu. Żądania trafiają wyłącznie do originu, nigdy pod adresy wskazane w kopii katalogu.
+
+Zmiana kluczy lub danych połączenia wpisu w ciągu ostatnich 7 dni jest ostrzeżeniem we wpisie (`warnings`, z `keys_changed` lub `document_changed` i czasem): rotacja wygląda tak samo jak sytuacja, w której ktoś obcy zdobył kontrolę nad originem, więc zanim zaufasz dostawcy, który się zmienił, poproś użytkownika o potwierdzenie. SDK zgłasza ostrzeżenie i nie odmawia; odrzuca tylko wpisy, które nie są `verified`.
+
+Narzędzia MCP `search_providers` i `get_directory_listing` oraz polecenia CLI `directory search <intent>` i `directory show <host>` pokazują wpisy w ten sam sposób: najpierw sam `host`, potem stan, czasy zmian i ostrzeżenia, a własne słowa dostawcy tylko w `self_declared: { name, description }`, bez znaków sterujących i znaków kierunku tekstu oraz z ograniczoną długością. Model dostaje polecenie, aby potwierdzić host z użytkownikiem, zanim wywoła `discover_provider` z adresem URL kandydata.
+
+**Hosty to originy, nie nazwy.** Dostawca podany jako adres URL albo jako cokolwiek, co da się odczytać jako publiczny host (`github.com`), jest zawsze wykrywany z tego originu (`https://github.com`), nigdy nie jest dopasowywany do nazwy zapisanego dostawcy. Samodzielnie zadeklarowana nazwa, która wygląda jak host lub adres URL, nigdy nie wybiera dostawcy; inne nazwy są porównywane po normalizacji Unicode i ujednoliceniu wielkości liter i wybierają zapisanego dostawcę tylko wtedy, gdy dokładnie jeden ma taką nazwę (w przeciwnym razie `provider_ambiguous`).
+
+**Co akceptuje wykrywanie.** Wykrywanie pobiera dane przez https (http tylko dla `localhost`, `*.localhost`, `127.0.0.1` i `[::1]`). Każde żądanie, które SDK wysyła do dostawcy (wykrywanie, listy i opisy uprawnień, rejestracja, status, wykonanie, rotacja, przepływy zatwierdzania), podąża za przekierowaniem tylko w obrębie originu dostawcy, tylko dla `GET` i `HEAD` i najwyżej trzy razy; przekierowanie do innego originu lub na http albo przekierowanie żądania z treścią kończy się błędem `provider_redirect`, który wskazuje endpoint i origin celu, i nic nie jest tam wysyłane. Żądania do katalogu w ogóle nie podążają za przekierowaniami. Wystawca, endpointy i `jwks_uri` z dokumentu muszą być w tym originie. `location` uprawnienia, pod które SDK wysyła token JWT agenta i argumenty uprawnienia, musi używać https i nie może zawierać danych uwierzytelniających. Może to być inna usługa, bo wskazuje ją dokument dostawcy lub jego lista uprawnień, a wysyłany tam token JWT jest z nią powiązany (jego `aud` i `htu` to ten adres, a `ath` i `htq` to dane żądanie), więc żaden inny serwer go nie przyjmie; adres ze zwykłym http jest odrzucany.
+
+**Narzędzia tylko do odczytu niczego nie zapisują.** `search`, `list_capabilities` i `describe_capability` nie zapisują dostawcy wykrytego na potrzeby wywołania ani nie przechowują list uprawnień w pamięci podręcznej; `discover_provider`, które zapisuje dostawcę, i `agent_status`, które odświeża zapisane granty, nie są oznaczone jako tylko do odczytu. Adnotacje MCP każdego narzędzia mówią, czy jest ono tylko do odczytu, destrukcyjne (wykonanie uprawnienia, odłączenie, rotacja kluczy), idempotentne i czy sięga do innych usług.
+
+Katalog, który jest nieosiągalny, odpowiada dłużej niż 5 sekund, przekierowuje albo odpowiada czymkolwiek innym niż swoim udokumentowanym JSON-em (lub więcej niż 2 MiB), jest traktowany jako niedostępny: `searchProviders` i `getDirectoryListing` rzucają `directory_unavailable` i nic więcej się nie zmienia. Wykrywanie po adresie URL nigdy nie kontaktuje się z katalogiem. Z `allowDirectDiscovery: false` wykrywane są tylko originy, które katalog podaje jako zweryfikowane, nadal z samego originu.
+
+## Algorytmy kluczy \[#key-algorithms]
+
+Hosty i agenci podpisują swoje tokeny JWT własnymi parami kluczy. Domyślnie wtyczka akceptuje tylko klucze Ed25519, a dokument discovery podaje `"algorithms": ["Ed25519"]`. Serwer zawsze bierze algorytm z zarejestrowanego klucza, nigdy z nagłówka JWT.
+
+Wdrożenie akceptuje dokładnie te algorytmy, które są w `allowedKeyAlgorithms`, i te same podaje discovery. Dotyczy to każdego klucza: kluczy w treści żądań, kluczy przenoszonych w tokenach JWT hosta, kluczy zapisanych oraz kluczy odczytanych z adresu URL JWKS hosta lub agenta. Jeśli twoje hosty lub agenci używają kluczy P-256 lub RSA, podanych bezpośrednio lub przez JWKS, wymień je:
+
+```ts title="auth.ts"
+agentAuth({
+  allowedKeyAlgorithms: ["Ed25519", "P-256", "RSA"], // curve names, "RSA", or ML-DSA parameter sets
+});
+```
+
+Klucz z algorytmem spoza listy jest odrzucany z `unsupported_algorithm`: `400`, gdy jest przesyłany, i `401`, gdy weryfikowany jest nim token JWT. Introspekcja zgłasza taki token jako nieaktywny.
+
+### Tożsamość hosta \[#host-identity]
+
+Host jest identyfikowany przez swój klucz: odcisk JWK (thumbprint, [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), który serwer oblicza z klucza, którym zweryfikowano token JWT hosta. `kid`, które klient umieszcza w kluczu, nie służy do wyszukiwania hosta. Gdy host rejestruje się sam (`allowDynamicHostRegistration`), `iss` jego tokenu JWT musi być tym odciskiem i to właśnie wysyła `@entro-auth/agent`. Znany host może też użyć jako `iss` swojego ID nadanego przez serwer.
+
+Przejęcie (claim) autonomicznego agenta (`/agent/claim`) musi pochodzić od hosta tego agenta. Żądanie CIBA (`/agent/ciba/authorize`) może wskazywać tylko agenta hosta, który je podpisuje.
+
+Host, który rejestruje się sam, musi przenosić swój klucz w tokenie JWT (`host_public_key`) i nie może wskazać adresu URL JWKS: `/agent/register` odrzuca `host_jwks_url` z `400`. Adres URL JWKS hosta ustawia jego właściciel (zobacz [Adresy URL JWKS](#jwks-urls)).
+
+Po rotacji klucza stary klucz nie uwierzytelnia już hosta, ani po id, ani po odcisku, a podpisane nim tokeny JWT są odrzucane. Serwer nie pamięta jednak wycofanych kluczy: stary klucz nadal może zarejestrować nowego, własnego hosta, gdy włączona jest dynamiczna rejestracja hostów, bez właściciela, agentów i grantów.
+
+### Z czym powiązany jest token JWT \[#what-a-jwt-is-bound-to]
+
+Każdy token JWT agenta, token JWT hosta i dowód klucza hosta (host key proof) wskazuje ten serwer w `aud`: jego base URL w postaci ustalonej przez framework (opcja `baseURL` lub `ENTRO_AUTH_URL` albo host dozwolony przez `baseURL.allowedHosts`). Sam origin nie jest akceptowany. Przy statycznym `baseURL` nagłówki żądania `Host` i `X-Forwarded-*` nie mają znaczenia. Przy `baseURL.allowedHosts` `Host` żądania (lub `X-Forwarded-Host` z `advanced.trustedProxyHeaders`) wybiera jeden z dozwolonych hostów i tylko taki. Bez skonfigurowanego base URL wtyczka odmawia startu, chyba że `NODE_ENV` ma wartość `development`, `dev` lub `test`. Wtedy używa originu każdego żądania, wskazanego przez jego nagłówek `Host`, obsługuje tylko hosty loopback (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`, wszystko inne dostaje `400`) i zapisuje ostrzeżenie w logu.
+
+Każdy token JWT hosta i agenta wskazuje też żądanie, z którym jest wysyłany, na każdej trasie, i nie ma opcji, która to wyłącza:
+
+* `htu`: base URL ze ścieżką endpointu, bez zapytania
+* `htm`: metoda HTTP
+* `ath`: skrót SHA-256 w base64url z dokładnych bajtów treści (z zera bajtów, gdy nie ma treści)
+* `htq`: skrót SHA-256 w base64url z dokładnego ciągu zapytania, bez początkowego `?` (z pustego ciągu, gdy go nie ma)
+
+Serwer ponownie oblicza skróty z otrzymanego surowego żądania i odrzuca niezgodność z `401 request_binding_mismatch`, zanim `jti` tokenu JWT zostanie zużyte. Tokenu JWT podejrzanego w drodze do jednego endpointu nie da się więc wysłać do innego ani z inną treścią lub zapytaniem. Klient musi zserializować treść raz i wysłać właśnie te bajty; `@entro-auth/agent` 2.3.0 tak robi. Token JWT bez `htu`, na przykład z `@entro-auth/agent` 2.2.0 lub wcześniejszego, dostaje `401` z komunikatem, że trzeba zaktualizować `@entro-auth/agent` i `@entro-auth/agent-cli`.
+
+| Żądanie                                            | Co musi zawierać token JWT lub dowód                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Dowolny token JWT hosta lub agenta, każda trasa    | `aud` (base URL), `iat`, `exp` (wiek najwyżej `jwtMaxAge`), `jti`, `htu`, `htm`, `ath`, `htq`                                          |
+| `/capability/execute`, `/capability/batch-execute` | jak wyżej, z `aud` równym base URL i `htu` równym endpointowi wykonania; `location` uprawnienia nie jest akceptowane jako `aud`        |
+| `/host/rotate-key`                                 | token JWT hosta podpisany obecnym kluczem oraz dowód nowego klucza (w treści, więc objęty `ath`), którego `nonce` to `jti` tego tokenu |
+| `/agent/rotate-key`                                | token JWT hosta; nowy klucz jest w treści, objęty `ath`                                                                                |
+| `/host/create`, `/host/update`, `/host/enroll`     | dowód klucza hosta (niżej): `aud`, `htu`, `htm`, `iat`, `exp`, `jti` i `nonce`                                                         |
+| Trasa aplikacji sprawdzana `verifyAgentRequest`    | token JWT agenta, którego `htu` to origin base URL ze ścieżką trasy, a `aud` to base URL lub ten adres URL                             |
+
+Dowód klucza hosta jest przesyłany w treści żądania, więc nie zawiera `ath`; swój endpoint wskazuje przez `htu` i `htm`, a żądanie przez `nonce`.
+
+#### Dynamiczne `baseURL.allowedHosts` \[#dynamic-baseurlallowedhosts]
+
+Przy dynamicznym base URL framework ustala base URL każdego żądania na podstawie dozwolonych hostów. `aud` tokenu JWT musi być base URL żądania, z którym jest wysyłany, a host jest używany, razem ze swoimi agentami, tylko pod base URL, pod którym został utworzony (zapisanym w kolumnie `audience` hosta). Host utworzony, zanim ta kolumna istniała, zostaje powiązany z base URL pierwszego żądania, na którym jego własny token JWT (lub token jednego z jego agentów) przejdzie weryfikację; zapis następuje tylko wtedy, gdy kolumna jest pusta, więc dwa pierwsze żądania pod różnymi nazwami nie mogą oba przejść. Aby wybrać base URL samodzielnie, ustaw tę kolumnę przed wdrożeniem (zobacz [Aktualizacja do 2.3.0](#upgrading-to-230)). `/host/create` z kluczem hosta, którego użytkownik już posiada, ponownie aktywuje tego hosta pod base URL tego żądania. `/agent/introspect` zgłasza agenta hosta utworzonego pod innym base URL jako nieaktywnego.
+
+Zezwalaj tylko na hosty, które kontrolujesz. Symbol wieloznaczny, taki jak `"*.vercel.app"`, pozwala każdemu, kto ma wdrożenie w tej domenie, wysyłać żądania, dla których ustalany jest jego własny base URL:
+
+```ts title="auth.ts"
+entroAuth({
+  // Unsafe: any *.vercel.app deployment is an allowed host.
+  baseURL: { allowedHosts: ["myapp.com", "*.vercel.app"] },
+  // Safe: only your own names.
+  // baseURL: { allowedHosts: ["myapp.com", "preview-*.myapp.com"] },
+});
+```
+
+Dla żądań wysłanych do twojego serwera z taką nazwą ustalany jest base URL tej nazwy. Klient skierowany na tę nazwę rozmawia z tym, kto ją kontroluje, a ta osoba może przekazywać jego żądania do twojego serwera, gdzie rejestrowane przez niego hosty są tworzone pod tą nazwą. Powiązanie z odbiorcą (audience) nie pozwala użyć pod nią hosta utworzonego pod jedną z twoich nazw, ale nie sprawia, że ta nazwa należy do ciebie: wymieniaj tylko hosty, które kontrolujesz.
+
+### Ochrona przed powtórzeniem \[#replay-protection]
+
+Każde `jti` jest przyjmowane raz. `jti` tokenu JWT hosta jest zapisywane pod odciskiem JWK (thumbprint) klucza, którym zweryfikowano token, więc jeden token JWT jest zapisywany raz, niezależnie od tego, czy wskazuje swojego hosta przez id, czy przez odcisk, i czy host istniał, gdy token wysłano po raz pierwszy. Sprawdzenie i zapis to jeden krok.
+
+| Trasy                                                                                                                                                                                                                                                                                      | Gdzie zapisywane jest `jti`                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/agent/register`, `/agent/claim`, `/agent/rotate-key`, `/host/rotate-key`, `/agent/revoke`, `/host/revoke`, `/agent/device/code`, `/agent/ciba/authorize`, `/agent/request-capability` oraz każdy dowód klucza hosta (`/host/create`, `/host/update`, `/host/enroll`, `/host/rotate-key`) | Wspólnie dla wszystkich instancji, bez konfiguracji: w `secondaryStorage`, gdy są tam przechowywane wartości weryfikacji (licznik atomowy), w przeciwnym razie w tabeli weryfikacji bazy danych (insert, w którym dzięki kluczowi głównemu wygrywa pierwszy zapis), do wygaśnięcia tokenu JWT. Wiersze mają identyfikatory zaczynające się od `agent-auth:jti:`, są zapisywane bez `databaseHooks`, a wygasłe usuwa czyszczenie weryfikacji Entro Auth |
+| `/capability/execute`, `/capability/batch-execute`                                                                                                                                                                                                                                         | W `secondaryStorage`, gdy wdrożenie je ma (licznik atomowy), wspólnie dla wszystkich instancji; bez niego tak jak w następnym wierszu, aby wykonanie uprawnienia nie dodawało zapisu do bazy danych                                                                                                                                                                                                                                                    |
+| Każda inna trasa (status, sesja, listy, ponowna aktywacja, introspekcja)                                                                                                                                                                                                                   | Domyślnie w pamięci procesu (`jtiCacheStorage: "memory"`), więc w funkcjach serverless, w Workers lub przy kilku instancjach token JWT mógłby zostać przyjęty raz w każdej instancji; z `jtiCacheStorage: "secondary-storage"` w `secondaryStorage`, wspólnie                                                                                                                                                                                          |
+
+Na trasach, dla których zapis jest osobny w każdej instancji, token JWT nadal jest powiązany ze swoim żądaniem, treścią i zapytaniem, więc przyjęcie go raz w każdej instancji powtarza tylko to samo żądanie. Skonfiguruj `secondaryStorage`, jeśli uprawnienie nie może wykonać się dwa razy, gdy ten sam token JWT dotrze do dwóch instancji. `jwksCacheStorage: "secondary-storage"` współdzieli pobrane zestawy kluczy i limity pobierania.
+
+### Rejestracja klucza hosta: dowód posiadania \[#registering-a-host-key-proof-of-possession]
+
+Klucz jest zapisywany dla hosta tylko wtedy, gdy wywołujący udowodni, że go posiada. Bez tego dowodu każdy, kto poznał klucz publiczny hosta, mógłby zarejestrować go jako pierwszy, a potem stać się właścicielem tego hosta, gdy ten zarejestruje się sam. `/host/create`, `/host/update` (nowy klucz), `/host/enroll` i `/host/rotate-key` (nowy klucz) przyjmują `proof`: token JWT podpisany tym kluczem, który zawiera:
+
+* `typ: "host-key-proof+jwt"` w nagłówku (żaden inny endpoint nie przyjmuje takiego dowodu, a token JWT hosta nie jest przyjmowany w jego miejsce)
+* `host_public_key`: klucz
+* `iss`: odcisk JWK (thumbprint) klucza, `aud`: base URL tego serwera (jak wyżej)
+* `htu` i `htm`: endpoint, do którego jest wysyłany, więc dowód dla `/host/enroll` nie działa na `/host/create`
+* `iat` i `exp` oddalone od siebie najwyżej o 60 sekund oraz `jti` (każdy dowód jest przyjmowany raz)
+* `nonce`: to, z czym wiąże go żądanie, czyli id zalogowanego użytkownika na `/host/create` i `/host/update`, token rejestracji (enrollment token) na `/host/enroll` oraz `jti` tokenu JWT hosta, który autoryzuje `/host/rotate-key`
+
+`@entro-auth/agent` wysyła dowód razem z `enrollHost` i `rotateHostKey`, a `signHostKeyProof` podpisuje pojedynczy dowód. Najlepiej pozwól urządzeniu zarejestrować się samodzielnie i zatwierdź jego żądanie kodem, który pokazuje (autoryzacja urządzenia): niczego się wtedy nie wkleja. Jeśli hosta urządzenia rejestruje zamiast tego twój panel, pokaż id zalogowanego użytkownika, uruchom CLI na urządzeniu i wklej to, co wypisze, do formularza, który wywołuje `/host/create` z `{ proof }`:
+
+```bash
+npx @entro-auth/agent-cli host-key-proof --provider https://example.com --user-id <user id>
+```
+
+Zanim CLI wypisze dowód, informuje, dla którego serwera i którego użytkownika jest on przeznaczony. Każdy, komu zostanie wklejony, może go użyć na tym serwerze dla tego użytkownika w ciągu 60 sekund, więc wklejaj go tylko do panelu tego dostawcy, po zalogowaniu na własne konto.
+
+Klucz, który posiada już inny host, jest odrzucany z `409 host_already_linked` na każdym z tych endpointów. Klucz wysłany bez dowodu dostaje `400 host_key_proof_required`. Ustawienie adresu URL JWKS na `/host/create` lub `/host/update` wymaga dowodu podpisanego kluczem, który ten adres udostępnia.
+
+Kolumna `kid` tabeli hostów przechowuje odcisk klucza i jest unikalna w bazach danych utworzonych w tej wersji, więc dwa hosty nie mogą mieć tego samego klucza. `migrate` nie dodaje tego ograniczenia do istniejącej tabeli. W istniejącym wdrożeniu wtyczka odrzuca nowy duplikat, ale wiersze zapisane przez wcześniejsze wersje zachowują `kid` wysłane przez klienta. Aby dodać ograniczenie samodzielnie, znajdź duplikaty za pomocą `SELECT kid, COUNT(*) FROM "agentHost" WHERE kid IS NOT NULL GROUP BY kid HAVING COUNT(*) > 1`, uporządkuj je, a następnie utwórz unikalny indeks na `kid` (w SQL Server indeks filtrowany `WHERE kid IS NOT NULL`).
+
+### Kontrole klucza \[#key-checks]
+
+Wtyczka importuje każdy klucz, gdy tylko go otrzyma, więc klucz, którym nie dałoby się niczego zweryfikować, nigdy nie jest zapisywany. Zamiast zgadywać algorytm klucza, odrzuca go, gdy:
+
+* jego algorytmu nie ma w `allowedKeyAlgorithms` (`unsupported_algorithm`)
+* zawiera prywatny lub symetryczny materiał klucza, taki jak `d` lub `priv`, niezależnie od typu (`invalid_public_key`)
+* nie da się go zaimportować, na przykład ma obcięte `x` lub `pub` albo punkt EC, który nie leży na swojej krzywej, albo jest kluczem RSA poniżej 2048 bitów (`invalid_public_key`)
+* jego `alg` nie zgadza się z `kty` i `crv`, na przykład klucz `OKP` z `alg: "ML-DSA-65"` albo klucz `AKP` bez `alg` (`invalid_public_key`)
+* jego typ klucza jest nieznany (`invalid_public_key`)
+
+Klucz zapisany już przez wcześniejszą wersję, który nie przechodzi tych kontroli, albo zapisana wartość, która w ogóle nie jest JWK, jest odrzucany przy użyciu: token JWT dostaje `401 invalid_public_key`, a introspekcja zgłasza go jako nieaktywny.
+
+### Adresy URL JWKS \[#jwks-urls]
+
+Host lub agent może publikować swoje klucze pod adresem URL JWKS zamiast zapisywać jeden klucz. Adres URL JWKS hosta ustawia tylko jego właściciel, na `/host/create` lub `/host/update`, z dowodem podpisanym kluczem, który ten adres udostępnia; host, który rejestruje się sam, nie może go wskazać. Adres URL JWKS agenta (`agent_jwks_url` na `/agent/register`) jest akceptowany tylko w originie (schemat, host i port) adresu URL JWKS jego hosta, więc host bez takiego adresu nie może wskazywać adresów URL JWKS dla swoich agentów. Serwer pobiera JWKS tylko dla hosta lub agenta zarejestrowanego z tym adresem, nigdy dla tokenu JWT, którego nie zweryfikował. Adres URL JWKS musi używać HTTPS na publicznym hoście: adresy loopback, prywatne, link-local, współdzielone, zarezerwowane i adresy metadanych chmury (także IPv6 z odwzorowanym IPv4) oraz nazwy `.local` są odrzucane z `400` przy przesyłaniu adresu. Każde przekierowanie jest sprawdzane tak samo. Jeden 5-sekundowy termin obejmuje całą wymianę razem z treścią, która jest odczytywana w miarę napływania, do 1 MiB. Klucze są przechowywane w pamięci podręcznej przez pięć minut. ID klucza, którego brakuje w zapamiętanym zestawie, wywołuje nowe pobranie najwyżej raz na minutę dla każdego adresu URL. Zestawy kluczy, których wcześniej nie pobrano, obciążają limit tego, kto o nie prosi, czyli zalogowanego użytkownika, który ustawia adres, albo hosta, do którego te zestawy należą: najwyżej cztery na minutę z jednego originu dla każdego z nich, niezależnie od ścieżek, i najwyżej 60 na minutę z jednego originu niezależnie od tego, kto prosi. Bezużyteczne adresy URL jednego użytkownika we współdzielonym originie zużywają tylko limit tego użytkownika, a zestaw kluczy, który już pobrano, jest nadal odświeżany w ramach limitu dla adresu URL. Kontrola hosta dotyczy nazwy w zapisanej postaci: publiczna nazwa, która rozwiązuje się na adres prywatny, nie jest wykrywana, bo Workers i inne środowiska uruchomieniowe nie dają wtyczce możliwości zapytań DNS.
+
+### ML-DSA (postkwantowe) \[#ml-dsa-post-quantum]
+
+Aby akceptować klucze ML-DSA (FIPS 204, typ klucza JWK `AKP` zdefiniowany w [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964)), dodaj akceptowane zestawy parametrów do `allowedKeyAlgorithms`. Pozostaw na liście `"Ed25519"`, aby istniejące hosty i agenci nadal działali:
+
+```ts title="auth.ts"
+agentAuth({
+  allowedKeyAlgorithms: ["Ed25519", "ML-DSA-65"], // also "ML-DSA-44", "ML-DSA-87"
+});
+```
+
+ML-DSA działa na Web Crypto API środowiska uruchomieniowego: Node.js 24.7.0 lub nowszy, Deno 2.8.2 lub nowsze albo Cloudflare Workers z flagą zgodności `webcrypto_modern_algorithms`. Przy starcie wtyczka sprawdza, czy środowisko je obsługuje, generując klucz, importując jego klucz publiczny z JWK i weryfikując nim podpis. Jeśli nie, wpisy ML-DSA są usuwane z listy, więc discovery ich nie ogłasza, klucze, które ich używają, są odrzucane, a w logu pojawia się ostrzeżenie.
+
+Powyższe kontrole klucza dotyczą też kluczy ML-DSA, a ID hosta to odcisk JWK (thumbprint) jego klucza ML-DSA.
+
+Po stronie agenta `@entro-auth/agent` generuje klucze Ed25519, chyba że poprosisz o inny algorytm:
+
+```ts title="agent.ts"
+import { createAgentAuthClient, generateKeypair } from "@entro-auth/agent";
+
+const client = createAgentAuthClient({ keyAlgorithm: "ML-DSA-65" });
+
+// or one key pair at a time
+const keypair = await generateKeypair({ algorithm: "ML-DSA-65" });
+```
+
+`keyAlgorithm` dotyczy kluczy, które klient generuje od tej chwili: klucza hosta, gdy w jego magazynie jeszcze żadnego nie ma, oraz każdego klucza agenta przy połączeniu i rotacji. Klucze już zapisane pozostają bez zmian. Jeśli środowisko uruchomieniowe nie potrafi generować kluczy ML-DSA, klient rzuca `AgentAuthSDKError` z kodem `unsupported_algorithm`. CLI przyjmuje ten sam wybór jako flagę:
+
+```bash
+npx @entro-auth/agent-cli --key-algorithm ML-DSA-65 connect --provider https://example.com
+```
+
+Token JWT agenta z ML-DSA-65 ma około 4,5 kB, a z Ed25519 kilkaset bajtów, więc sprawdź limity nagłówków żądania w każdym proxy przed twoim serwerem.
 
 ## Adapter OpenAPI \[#openapi-adapter]
 
@@ -330,29 +584,35 @@ Opcjonalne **`location`**: agenci wywołują ten adres URL z tokenem JWT agenta 
 
 ### Sesja agenta poza `onExecute` \[#agent-session-outside-onexecute]
 
-Przy własnych trasach **`location`** (lub dowolnym handlerze innym niż execute) agent nadal wysyła nagłówek **`Authorization: Bearer`** z tokenem JWT agenta. Niezależnie od frameworka weź przychodzące **`Headers`** (np. **`request.headers`** lub odpowiednik w twoim środowisku uruchomieniowym) i przekaż je dalej. Ścieżka weryfikacji jest taka sama: podpis, **`aud`**, ochrona przed powtórzeniem (**`jti`**), wygaśnięcie i (jeśli występują) claimy wiążące token z żądaniem.
+Przy własnych trasach **`location`** w tej aplikacji (lub w dowolnym handlerze innym niż execute) agent wysyła nagłówek **`Authorization: Bearer`** z tokenem JWT agenta powiązanym z tym żądaniem. Przekaż **`Request`** otrzymany przez twoją trasę do **`verifyAgentRequest(request, auth)`**, zanim odczytasz jego treść: funkcja sprawdza podpis, `aud`, wygaśnięcie, powtórzenie (`jti`) i powiązanie z żądaniem oraz zwraca **`AgentSession`** albo **`null`**. Treść jest odczytywana z kopii, więc twój handler nadal może ją odczytać.
 
-**`auth.api.getAgentSession({ headers })`** wykonuje ten przepływ w obrębie procesu i zwraca **`AgentSession`** albo **`null`**. **`verifyAgentRequest(request, auth)`** robi to samo, przekazując nagłówki **`Request`** do **`GET /agent/session`** przez **`auth.handler`**. Wybierz to, co lepiej pasuje do twojego kodu: nie ma tu podziału na Hono i Next, jest tylko „nagłówki na wejściu, sesja na wyjściu”.
+Powiązanie jest sprawdzane względem przekazanego żądania: `htu` musi być **originem** skonfigurowanego base URL ze ścieżką żądania (dla `https://example.com/api/auth` i trasy `/api/issues` jest to `https://example.com/api/issues`), `htm` jego metodą, a `ath` i `htq` skrótami jego treści i zapytania. Origin pochodzi ze skonfigurowanego base URL (przy `baseURL.allowedHosts` jest to dozwolony host wskazany w żądaniu), a nie z wartości, którą żądanie może dowolnie ustawić. Za proxy, które przepisuje ścieżki, liczy się ścieżka, którą otrzymuje twoja aplikacja. `aud` tokenu JWT to base URL albo ten sam adres URL co `htu`, i to właśnie wysyła `@entro-auth/agent` dla `location` uprawnienia.
 
 ```ts title="api/issues/route.ts"
 import { auth } from "@/lib/auth";
+import { verifyAgentRequest } from "@entro-auth/agent-auth";
 
 export async function POST(request: Request) {
-  const agentSession = await auth.api.getAgentSession({
-    headers: request.headers,
-  });
+  const agentSession = await verifyAgentRequest(request, auth);
   if (!agentSession) {
     return new Response("Unauthorized", { status: 401 });
   }
+  const body = await request.json(); // still readable
   // Check grants, enforce constraints, run your handler…
 }
 ```
 
-```ts
-// Equivalent when you already have `Request` + `auth` and prefer a helper:
-import { verifyAgentRequest } from "@entro-auth/agent-auth";
-const agentSession = await verifyAgentRequest(request, auth);
-```
+`auth.api.getAgentSession({ headers })` to endpoint `GET /agent/session`: wywołany z samymi nagłówkami nie ma żądania, względem którego mógłby sprawdzić powiązanie, i odrzuca każdy token JWT. Na własnych trasach używaj `verifyAgentRequest`.
+
+**`location` obsługiwane przez inną usługę.** `verifyAgentRequest` potrzebuje instancji auth, więc usługa w innym originie sprawdza token przez **`POST /agent/introspect`** (`{ "token": "<agent JWT>" }`). Token jest aktywny tylko wtedy, gdy zawiera `aud`, `htu`, `htm`, `ath` i `htq`; odpowiedź o aktywnym tokenie zawiera agenta, jego granty i te zweryfikowane claimy razem z `jti` i `exp`. Porównaj je z żądaniem, które otrzymała sama usługa, nigdy z wartościami, które wywołujący przesyła obok. Usługa musi sprawdzić, że:
+
+* `active` ma wartość `true`;
+* `aud` i `htu` to jej własny adres URL dla tej trasy (`location` uprawnienia), bez zapytania;
+* `htm` to metoda żądania;
+* `ath` to skrót SHA-256 w base64url z dokładnych bajtów treści, które otrzymała, a `htq` z dokładnego ciągu zapytania, bez `?`;
+* uprawnienie, które obsługuje, jest wśród zwróconych grantów.
+
+Introspekcja zużywa `jti` tokenu, więc ten sam token jest aktywny tylko raz; token bez `aud` jest nieaktywny.
 
 **Sprawdzanie grantów i danych wejściowych**
 
@@ -380,16 +640,11 @@ Typy są eksportowane z **`@entro-auth/agent-auth`** (na przykład **`AgentSessi
 
 ### Odbiorca (audience) JWT (`aud`) \[#jwt-audience-aud]
 
-**`aud`** tokenu JWT musi odpowiadać temu, czego serwer oczekuje dla wywoływanego adresu URL:
+Na trasach tego serwera, w tym `/capability/execute` i `/capability/batch-execute`, **`aud`** tokenu JWT agenta musi być base URL (`issuer` z discovery), a jego `htu` wywoływanym endpointem. Adres URL endpointu wykonania i `location` uprawnienia nie są tam akceptowane jako `aud`, więc tokenu wydanego dla innej usługi nie da się tu użyć.
 
-* **Bez `location` dla uprawnienia**: użyj **`default_location`** / **`endpoints.execute`** albo wartości issuera lub base URL, które wtyczka już akceptuje.
-* **Z `location`**: **`aud`** powinien być tym samym bezwzględnym adresem URL. `GET /capability/list` zawiera `location`, jeśli je ustawiono. Nieprawidłowe wartości `location` w konfiguracji powodują błąd przy uruchamianiu.
+Dla uprawnienia z **`location`** agent wywołuje ten adres URL, ustawiając na niego **`aud`** i `htu`: w tej aplikacji akceptuje go `verifyAgentRequest`; w innej usłudze sprawdza go ta usługa, jak opisano wyżej.
 
-**Jedno uprawnienie w tokenie JWT**: jeśli `capabilities` zawiera dokładnie jeden identyfikator, **`aud`** może być równy `location` tego uprawnienia, o ile je ustawiono.
-
-**Kilka uprawnień w tokenie JWT**: wartości **`location`** poszczególnych uprawnień nie są akceptowane jako **`aud`**. Użyj zamiast tego issuera, base path albo domyślnego endpointu wykonania.
-
-Za odwrotnym proxy ustaw **`trustProxy`**, jeśli **`Host`** / **`X-Forwarded-Proto`** mają być zgodne z walidacją **`aud`**.
+**`aud`** jest porównywane z base URL ustalonym przez Entro Auth: skonfigurowanym albo, przy `baseURL.allowedHosts`, z dozwolonym hostem wskazanym w żądaniu. Żądanie nigdy nie może sprawić, że serwer zaakceptuje host spoza tej listy. Za odwrotnym proxy ustaw `baseURL` (lub `baseURL.allowedHosts`) na publiczny adres URL.
 
 ### Filtrowanie widocznych uprawnień \[#filter-visible-capabilities]
 
@@ -421,6 +676,17 @@ agentAuth({
 });
 ```
 
+## Własność \[#ownership]
+
+Każdy endpoint, który działa na hoście lub agencie wskazanym przez id, stosuje jeden model własności (jest zapisany w `authorization.ts`):
+
+* Host należy do swojego `userId`. Host, który nie ma jeszcze użytkownika (zarejestrował się sam), jest **bez właściciela**.
+* Agent należy do swojego `userId`, a gdy to pole jest puste, do użytkownika swojego hosta. Agent, którego host jest bez właściciela, też jest bez właściciela.
+
+Zalogowany użytkownik zarządza tylko hostami i agentami, których jest właścicielem: może odczytywać, aktualizować (nowy klucz lub adres URL JWKS z dowodem) i unieważniać hosta oraz odczytywać, aktualizować i unieważniać agenta i nadawać mu uprawnienia. Na wszystko inne, także na hosta lub agenta bez właściciela oraz takiego, który należy do członka tej samej organizacji, odpowiedzią jest `404`, tak samo jak dla nieistniejącego. Hosty nie są przypisane do organizacji, więc role w organizacji nie dają praw do hosta innego członka. Host podpisujący własny token JWT działa tylko na sobie i swoich agentach i nadal może unieważnić sam siebie.
+
+Host lub agent bez właściciela zyskuje go tylko przez zatwierdzenie, które dowodzi, że żądanie dotarło do użytkownika: `user_code`, który pokazuje host (autoryzacja urządzenia), albo żądanie CIBA skierowane do tego użytkownika. `/host/create` i `/host/enroll` nigdy nie przypisują hosta, który już istnieje.
+
 ## Przepływy zatwierdzania \[#approval-flows]
 
 Wtyczka obsługuje dwie metody zatwierdzania:
@@ -446,6 +712,23 @@ agentAuth({
 <Callout type="warn">
   Wtyczka nie renderuje za ciebie interfejsu zatwierdzania urządzenia. Twoja aplikacja musi udostępnić stronę wskazaną w `deviceAuthorizationPage`.
 </Callout>
+
+`/agent/approve-capability` zatwierdza, odrzuca albo (w przypadku autonomicznego agenta, który nie ma jeszcze właściciela) przejmuje. Każde wywołanie wymaga jednego z poniższych:
+
+* `approval_id` oczekującego, niewygasłego żądania: żądanie urządzenia wymaga też swojego `user_code`, a żądanie CIBA musi być skierowane do zalogowanego użytkownika.
+* `agent_id`: `user_code` oczekującego żądania urządzenia tego agenta (zawsze wymagany do zatwierdzenia, gdy takie żądanie istnieje), oczekujące żądanie CIBA dla niego skierowane do użytkownika albo to, że użytkownik jest właścicielem agenta. Bycie właścicielem agenta nigdy nie uzasadnia przejęcia: przejęcie wymaga żądania, które utworzył `/agent/claim`.
+
+Odrzucenie nigdy nie czyni użytkownika właścicielem agenta. Przejęcie przechodzi kontrolę świeżości sesji i potwierdzenie obecności, zanim zacznie obowiązywać. Przejęcie musi pochodzić od hosta tego agenta, więc `claimAgent` z innego hosta dostaje `403`.
+
+`/agent/grant-capability` jest tylko dla właściciela agenta i przechodzi tę samą kontrolę świeżości sesji i potwierdzenie obecności co zatwierdzenie.
+
+### Potwierdzenie obecności \[#proof-of-presence]
+
+Z `proofOfPresence: { enabled: true }` i zainstalowaną [wtyczką passkey](/docs/plugins/passkey) zatwierdzenie uprawnienia z `approvalStrength: "webauthn"` (albo pierwszego agenta nowego hosta) wymaga asercji klucza dostępu. Pierwsze wywołanie `/agent/approve-capability` odpowiada `403 webauthn_required` z `webauthn_options`; aplikacja przeprowadza ceremonię i wywołuje endpoint ponownie z `webauthn_response`. Użytkownik bez klucza dostępu dostaje `403 webauthn_not_enrolled`, a sesja starsza niż okno świeżości sesji `403 fresh_session_required`. `proofOfPresence.rpId` i `origin` domyślnie przyjmują host i origin skonfigurowanego base URL; bez jednego skonfigurowanego base URL (gdy go nie ma albo używasz `baseURL.allowedHosts`) ustaw oba, bo inaczej wtyczka odmówi startu.
+
+Wyzwanie jest przechowywane jako wartość weryfikacji (identyfikator `agent-auth:webauthn:<userId>:<agentId>`) przez dwie minuty i można na nie odpowiedzieć raz. Odpowiedź może przyjąć każda instancja, która współdzieli bazę danych (lub pamięć pomocniczą przechowującą wartości weryfikacji), więc oba żądania mogą trafić do różnych izolatów Workers, funkcji serverless lub procesów. Hook `databaseHooks.verification.create.before`, który odrzuca te wiersze, powoduje błąd żądania zatwierdzenia.
+
+Wyzwanie jest powiązane z użytkownikiem, agentem i zatwierdzeniem, dla którego je wydano: z rodzajem zatwierdzenia (zatwierdzenie, przejęcie lub nadanie), aktywacją agenta, tym, które oczekujące granty zatwierdza, a które odrzuca, oraz z `ttl`. Wywołanie z odpowiedzią musi być tym samym żądaniem, więc twoja strona zatwierdzania musi wysyłać te same `capabilities` i `ttl` w wywołaniu, które zwraca wyzwanie, i w wywołaniu, które na nie odpowiada. Odpowiedź, która się różni albo zatwierdziłaby grant dodany przez agenta po wydaniu wyzwania, jest odrzucana z komunikatem wskazującym różnicę, a wyzwanie zostaje zużyte; poproś o nowe.
 
 ## Zdarzenia i audyt \[#events-and-auditing]
 
@@ -539,10 +822,22 @@ export const agentAuthOptionsType = {
     type: "function",
     required: false,
   },
-  trustProxy: {
+  allowedKeyAlgorithms: {
     description:
-      "Ufa nagłówkowi `X-Forwarded-Proto` podczas sprawdzania `aud` tokenu JWT względem hosta żądania (używaj za odwrotnym proxy). Domyślnie `false`.",
-    type: "boolean",
+      'Algorytmy kluczy akceptowane dla kluczy hostów i agentów i podawane w discovery: nazwy krzywych (`"Ed25519"`, `"P-256"`), `"RSA"` lub zestawy parametrów ML-DSA (`"ML-DSA-44"`, `"ML-DSA-65"`, `"ML-DSA-87"`), które są akceptowane tylko tam, gdzie środowisko uruchomieniowe weryfikuje ML-DSA. Domyślnie `["Ed25519"]`.',
+    type: "string[]",
+    required: false,
+  },
+  jtiCacheStorage: {
+    description:
+      'Gdzie zapisywane jest `jti` każdego tokenu JWT na ścieżce żądania (status, sesja, listy, ponowna aktywacja, introspekcja): `"memory"` (osobno w każdym procesie, domyślnie) lub `"secondary-storage"` (wspólnie dla wszystkich instancji; wymaga `secondaryStorage` Entro Auth). Trasy, które tworzą lub zmieniają hosty i agentów albo przedstawiają żądanie użytkownikowi, zawsze zapisują je w magazynie wspólnym dla wszystkich instancji, a wykonywanie uprawnień używa `secondaryStorage`, gdy tylko jest dostępne. Używaj `"secondary-storage"` w środowisku serverless, w Workers lub przy kilku instancjach.',
+    type: '"memory" | "secondary-storage"',
+    required: false,
+  },
+  jwksCacheStorage: {
+    description:
+      'Gdzie przechowywane są pobrane zestawy kluczy JWKS i limity pobierania (raz na minutę dla adresu URL; nowe zestawy kluczy: cztery na minutę dla żądającego i 60 na minutę dla originu): `"memory"` (domyślnie) lub `"secondary-storage"`.',
+    type: '"memory" | "secondary-storage"',
     required: false,
   },
 }

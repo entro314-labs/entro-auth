@@ -104,6 +104,82 @@ export const auth = entroAuth({
   </Tab>
 </Tabs>
 
+## Κείμενο Unicode \[#unicode-text]
+
+Το migration δημιουργεί τις στήλες συμβολοσειρών ως `nvarchar`, που αποθηκεύει οποιοδήποτε κείμενο Unicode, όποιο κι αν είναι το collation της βάσης δεδομένων:
+
+* `nvarchar(255)` για συμβολοσειρές που είναι μοναδικές, χρησιμοποιούνται σε ταξινόμηση ή έχουν ευρετήριο, όπως τα `user.email`, `user.name` και `organization.slug`. Με 2 bytes ανά χαρακτήρα, χωρούν στα όρια του SQL Server για τα κλειδιά ευρετηρίων.
+* `nvarchar(max)` για το υπόλοιπο κείμενο, JSON, arrays και πεδία enum, όπως τα `user.image` και `organization.metadata`.
+* `varchar(36)` για τα ID και για τις στήλες που αναφέρονται σε αυτά. Τα ID που δημιουργούνται είναι ASCII.
+
+Μια στήλη που αναφέρεται σε πεδίο διαφορετικό από το `id` παίρνει τον ίδιο τύπο και το ίδιο μήκος με τη στήλη στην οποία αναφέρεται, επειδή ο SQL Server απορρίπτει ένα ξένο κλειδί μεταξύ στηλών με διαφορετικό τύπο ή μήκος.
+
+### Βάσεις δεδομένων που δημιουργήθηκαν από παλαιότερες εκδόσεις \[#databases-created-by-earlier-versions]
+
+Οι παλαιότερες εκδόσεις δημιουργούσαν αυτές τις στήλες ως `varchar(255)` και `varchar(8000)`, και τα πεδία enum ως `text`. Με το προεπιλεγμένο collation (`SQL_Latin1_General_CP1_CI_AS`), μια στήλη `varchar` κρατά μόνο τους χαρακτήρες Windows-1252: τα ελληνικά, τα κυριλλικά, οι χαρακτήρες CJK και τα emoji αποθηκεύονται ως `?`, και γράμματα όπως το `ż` χάνουν το διακριτικό τους σημάδι. Το αρχικό κείμενο αυτών των γραμμών δεν μπορεί να ανακτηθεί.
+
+Το `migrate` δεν αλλάζει τις υπάρχουσες στήλες: αφήνει τις στήλες `varchar` στη θέση τους και προσθέτει τις νέες στήλες και τους νέους πίνακες ως `nvarchar`. Για να αποθηκεύσετε Unicode σε μια υπάρχουσα στήλη, μετατρέψτε την εσείς, σε παράθυρο συντήρησης, αφού πάρετε αντίγραφο ασφαλείας. Το `ALTER COLUMN` ξαναγράφει τον πίνακα και αποτυγχάνει όσο ένα ευρετήριο, ένας περιορισμός μοναδικότητας ή ένα ξένο κλειδί χρησιμοποιεί τη στήλη. Βρείτε τα πρώτα:
+
+```sql title="dependents.sql"
+SELECT OBJECT_NAME(ic.object_id) AS table_name, i.name AS index_name, i.is_unique_constraint
+FROM sys.index_columns AS ic
+INNER JOIN sys.indexes AS i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+WHERE ic.object_id = OBJECT_ID(N'dbo.[user]') AND COL_NAME(ic.object_id, ic.column_id) = N'email';
+
+SELECT name, OBJECT_NAME(parent_object_id) AS referencing_table
+FROM sys.foreign_keys
+WHERE referenced_object_id = OBJECT_ID(N'dbo.[organization]');
+```
+
+Στη συνέχεια, αφαιρέστε (drop) ό,τι εξαρτάται από τη στήλη, μετατρέψτε την κρατώντας ίδιο το αν δέχεται null, και δημιουργήστε ξανά ό,τι αφαιρέσατε:
+
+```sql title="convert.sql"
+-- A column with no index: restate NOT NULL, or the column becomes nullable.
+ALTER TABLE [user] ALTER COLUMN [name] nvarchar(255) NOT NULL;
+
+-- A column with a unique constraint: SQL Server generated its name
+-- (UQ__user__...); use the name the first query returned.
+ALTER TABLE [user] DROP CONSTRAINT [uq_name];
+ALTER TABLE [user] ALTER COLUMN [email] nvarchar(255) NOT NULL;
+ALTER TABLE [user] ADD CONSTRAINT [uq_name] UNIQUE ([email]);
+
+-- A column with an index.
+DROP INDEX [verification_identifier_idx] ON [verification];
+ALTER TABLE [verification] ALTER COLUMN [identifier] nvarchar(255) NOT NULL;
+CREATE INDEX [verification_identifier_idx] ON [verification] ([identifier]);
+
+-- Long text, and an enum field stored as text.
+ALTER TABLE [organization] ALTER COLUMN [metadata] nvarchar(max) NULL;
+
+-- A column that a foreign key references, such as organization.slug referenced
+-- by a plugin table: drop the foreign keys the second query returned and the
+-- unique constraint, convert both sides to the same type and length, then add
+-- them back with the same ON DELETE action.
+ALTER TABLE [referencing_table] DROP CONSTRAINT [fk_name];
+ALTER TABLE [organization] DROP CONSTRAINT [uq_name];
+ALTER TABLE [organization] ALTER COLUMN [slug] nvarchar(255) NOT NULL;
+ALTER TABLE [referencing_table] ALTER COLUMN [orgSlug] nvarchar(255) NOT NULL;
+ALTER TABLE [organization] ADD CONSTRAINT [uq_name] UNIQUE ([slug]);
+ALTER TABLE [referencing_table] ADD CONSTRAINT [fk_name]
+  FOREIGN KEY ([orgSlug]) REFERENCES [organization] ([slug]) ON DELETE CASCADE;
+```
+
+Αφήστε τις στήλες ID `varchar(36)` ως έχουν. Η μετατροπή μιας στήλης `varchar(8000)` με ευρετήριο σε `nvarchar(255)` αποτυγχάνει αν κάποια γραμμή έχει μεγαλύτερη τιμή· ελέγξτε το πρώτα με `SELECT MAX(LEN([identifier])) FROM [verification]`.
+
+Ένα collation UTF-8, όπως το `Latin1_General_100_CI_AS_SC_UTF8` (SQL Server 2019 και νεότερες εκδόσεις), επιτρέπει επίσης στο `varchar` να αποθηκεύει Unicode, αλλά μόνο για στήλες που δημιουργήθηκαν ή τροποποιήθηκαν με αυτό: η αλλαγή του collation της βάσης δεδομένων αφήνει τις υπάρχουσες στήλες στο παλιό τους collation, οπότε χρειάζεται την ίδια εργασία με `ALTER COLUMN`. Με UTF-8, το `varchar(255)` χωρά 255 bytes, οπότε 128 ελληνικά γράμματα ή 64 emoji δεν χωρούν πλέον.
+
+## Διαγραφή σχετικών γραμμών \[#deleting-related-rows]
+
+Οι πίνακες των plugins δηλώνουν τι συμβαίνει στις γραμμές τους όταν διαγράφεται μια γραμμή στην οποία αναφέρονται, συνήθως `ON DELETE CASCADE` ή `ON DELETE SET NULL`. Οι PostgreSQL, MySQL και SQLite επιβάλλουν κάθε δηλωμένο κανόνα. Ο SQL Server απορρίπτει ένα ξένο κλειδί του οποίου ο κανόνας θα επέτρεπε σε μία διαγραφή να φτάσει σε έναν πίνακα από δύο διαδρομές ή να επιστρέψει στον πίνακα από τον οποίο ξεκίνησε (σφάλμα 1785, «may cause cycles or multiple cascade paths»). Οι πίνακες του παρόχου OAuth, του CIBA, του agent auth και του SCIM έχουν τέτοιες διαδρομές: ένα access token αναφέρεται στον client του, στο refresh token του, στη συνεδρία του και στον χρήστη του, και όλα αυτά οδηγούν πίσω στο `user`.
+
+Γι' αυτό, στον SQL Server το `migrate` κρατά τον δηλωμένο κανόνα στην πρώτη διαδρομή προς κάθε πίνακα και δημιουργεί τα υπόλοιπα ξένα κλειδιά με `ON DELETE NO ACTION`. Διατρέχει τα ξένα κλειδιά με τη σειρά που τα δημιουργεί, ξεκινώντας από όσα έχει ήδη η βάση δεδομένων, οπότε η προσθήκη ενός plugin σε υπάρχουσα βάση κρίνεται με βάση τα κλειδιά που πραγματικά υπάρχουν εκεί. Τα κλειδιά εξακολουθούν να εγγυώνται ότι καμία γραμμή δεν αναφέρεται σε γραμμή που λείπει.
+
+Τα υπόλοιπα τα κάνει ο adapter Kysely. Στον SQL Server, πριν διαγράψει γραμμές, διαγράφει ή καθαρίζει κάθε γραμμή που καλύπτει ένας κανόνας `cascade` ή `set null`, πρώτα τις θυγατρικές, σε μία συναλλαγή. Έτσι, η διαγραφή ενός χρήστη, ενός client OAuth, ενός agent host ή μιας συνεδρίας αφήνει πίσω τις ίδιες γραμμές όπως στην PostgreSQL: τα tokens, οι συναινέσεις και οι agents του χρήστη διαγράφονται, ενώ τα tokens που εκδόθηκαν σε μια συνεδρία που διαγράφηκε παραμένουν, με κενή την αναφορά στη συνεδρία τους. Αυτό καλύπτει τις διαγραφές που γίνονται μέσω του Entro Auth. Μια γραμμή που διαγράφετε με δικό σας SQL διαγράφει και τις σχετικές της μόνο όπου η βάση δεδομένων έχει ακόμη τον κανόνα, οπότε χρησιμοποιήστε το API ή διαγράψτε πρώτα τις σχετικές γραμμές.
+
+Παραμένουν δύο περιορισμοί. Ένα κλειδί `cascade` από έναν πίνακα προς τον εαυτό του, όπως ένας δείκτης προς τη γονική γραμμή, είναι κύκλος: ο SQL Server το κρατά ως `NO ACTION`, ο adapter δεν το ακολουθεί, και η διαγραφή μιας γραμμής που έχει ακόμη θυγατρικές αποτυγχάνει με σφάλμα ξένου κλειδιού, αντί να διαγράψει όλο το υποδέντρο όπως κάνει η PostgreSQL (ένας γονικός δείκτης `set null` καθαρίζεται). Επίσης, ο adapter γνωρίζει μόνο τους πίνακες των plugins που υπάρχουν στη ρύθμισή σας: αν αφαιρέσετε ένα plugin και κρατήσετε τους πίνακές του, τα κλειδιά `NO ACTION` τους κάνουν τη διαγραφή ενός χρήστη ή μιας συνεδρίας να αποτυγχάνει όσο κάποιες γραμμές αναφέρονται στον χρήστη ή στη συνεδρία, οπότε διαγράψτε αυτούς τους πίνακες ή τα ξένα κλειδιά τους.
+
+Το `migrate` δεν αλλάζει ξένα κλειδιά που υπάρχουν ήδη.
+
 ## Joins \[#joins]
 
 Τα joins της βάσης δεδομένων είναι χρήσιμα όταν το Entro Auth χρειάζεται να φέρει σχετικά δεδομένα από πολλούς πίνακες σε ένα μόνο ερώτημα (query).

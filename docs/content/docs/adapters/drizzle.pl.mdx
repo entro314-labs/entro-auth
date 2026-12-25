@@ -84,10 +84,45 @@ Aby wygenerować i zastosować migrację, uruchom następujące polecenia:
 
 Zastosuj migrację, zanim wdrożysz kod, który jej potrzebuje. [Sprawdzenie schematu](/docs/concepts/database#schema-validation) przy pierwszym użyciu porównuje bazę danych z twoim schematem Drizzle, a każde żądanie kończy się błędem, dopóki brakuje tabeli lub kolumny.
 
+### Migracje w PostgreSQL \[#migrations-on-postgresql]
+
+W PostgreSQL polecenie CLI `migrate` i `runMigrations()` działają też z adapterem
+Drizzle. Wymagają pakietu `drizzle-kit` (1.0.0-rc.6 lub nowszego) zainstalowanego obok
+`drizzle-orm`, porównują bazę danych z twoimi tabelami auth i tworzą to, czego
+brakuje:
+
+```package-install
+npx @entro-auth/cli@latest migrate
+```
+
+```ts
+await (await auth.$context).runMigrations();
+```
+
+Obowiązują je te same zasady co wbudowane migracje:
+
+* Wykonywane są tylko dodania: schematów, tabel, kolumn, indeksów i ograniczeń. Zmiana
+  czegoś, co już istnieje, na przykład typu kolumny, jest odrzucana z podaniem
+  instrukcji, którą wykonałby drizzle-kit, i nic się nie wykonuje.
+* Wymagana kolumna bez wartości domyślnej nie jest dodawana do tabeli, która ma wiersze.
+* To, czego tabele auth już nie mają, na przykład kolumna usuniętej przez ciebie
+  wtyczki, zostaje w bazie danych razem z danymi. Zostają też wartość domyślna istniejącej
+  kolumny, jej ustawienie NULL / NOT NULL i typ tego samego rodzaju (`timestamptz` tam, gdzie
+  schemat podaje `timestamp`). CLI wypisuje je jako pominięte.
+* Row-level security i polityki ustawione na tabelach auth przez ciebie lub twojego
+  dostawcę hostingu pozostają bez zmian.
+* Tabele, które nie należą do Entro Auth, pozostają nietknięte. Gdy przekażesz `schema`,
+  używane są jego tabele, więc dodane do nich przez ciebie kolumny też zostaną utworzone.
+* Instrukcje wykonują się w jednej transakcji.
+
+W MySQL i SQLite drizzle-kit może zastosować schemat tylko z własnego wiersza
+poleceń, więc użyj `generate` i drizzle-kit, jak opisano wyżej.
+
 ## Budowanie schematu w czasie działania \[#building-the-schema-at-run-time]
 
 Zamiast korzystać z wygenerowanego pliku, adapter może zbudować te same tabele i relacje
-podczas uruchamiania aplikacji, z tej samej konfiguracji:
+podczas uruchamiania aplikacji, z tej samej konfiguracji. Użyj tego, aby
+tabele zawsze odpowiadały włączonym wtyczkom.
 
 ```ts title="auth.ts"
 import { entroAuth, type EntroAuthOptions } from "entro-auth";
@@ -111,8 +146,13 @@ export const auth = entroAuth({
 });
 ```
 
-Przekaż do `buildDrizzleSchema` te same wartości `provider`, `usePlural`, `camelCase` i
-`schemaName` co do adaptera. Tabele muszą już istnieć w bazie danych.
+`buildDrizzleSchema` przyjmuje opcje adaptera `provider`, `usePlural`, `camelCase` i
+`schemaName`, więc przekaż te same wartości co do adaptera. Zwraca `tables`
+(z nazwami modeli jako kluczami, tak jak eksportuje je wygenerowany plik), `relations` (czyli
+`authRelations` z tego pliku) oraz, gdy ustawiono `schemaName`, `pgSchema`.
+
+Tabele nadal muszą istnieć w bazie danych: utwórz je za pomocą `migrate` w
+PostgreSQL albo z wygenerowanego pliku i drizzle-kit, jak opisano wyżej.
 
 ### Używanie tabel we własnym schemacie \[#using-the-tables-in-your-own-schema]
 
@@ -152,9 +192,9 @@ Relacje samych tabel auth też mają typy. Gdy tabela ma dwa klucze obce do tej 
 relacji drugiego z nich nie ma w typach: jej nazwa zależy od kolejności pól, której typy nie
 znają.
 
-Typy wynikają z typu `options`, więc zapisz je z `satisfies EntroAuthOptions`, a nie jako
-`const options: EntroAuthOptions`. Tam, gdzie ten typ mówi za mało, tabela jest zwykłym
-`Table` z Drizzle:
+Typy wynikają z typu `options`, więc zapisz je z
+`satisfies EntroAuthOptions`, a nie jako `const options: EntroAuthOptions`. Tam, gdzie
+ten typ mówi za mało, tabela jest zwykłym `Table` z Drizzle:
 
 * Nazwa w `fields`, którą TypeScript rozszerzył do `string`: zapisz `"email_address" as const`.
 * Tabela, której kolumny zmienia opcja `schema` samej wtyczki, albo wtyczka o typie
@@ -168,9 +208,10 @@ to `() => new Date()`.
 
 ### Bez własnej bazy Drizzle \[#without-your-own-drizzle-database]
 
-Jeśli z Drizzle korzysta tylko logowanie, pozwól adapterowi utworzyć bazę Drizzle. Buduje
-on schemat i przekazuje ci relacje, a ty wywołujesz z nimi swój sterownik, na własnym
-kliencie:
+Jeśli z Drizzle korzysta tylko logowanie albo wolisz nie podłączać jego relacji do
+własnej bazy Drizzle, pozwól adapterowi utworzyć bazę Drizzle. Buduje
+on schemat i przekazuje ci relacje, a ty wywołujesz z nimi swój sterownik, na
+własnym kliencie:
 
 ```ts title="auth.ts"
 import { buildDrizzleAdapter } from "@entro-auth/drizzle-adapter/build-schema";
@@ -187,7 +228,17 @@ export const auth = entroAuth({
 });
 ```
 
-Przyjmuje opcje adaptera, poza `schema`.
+Przyjmuje opcje adaptera, poza `schema`. Możesz współdzielić klienta z resztą
+aplikacji: sterownik postgres-js w Drizzle ustawia tylko to, jak klient
+wysyła daty.
+
+<Callout type="info">
+  Przechodzisz z bezpośredniego połączenia z bazą danych (Kysely)? Tabele utworzone przez
+  wbudowane migracje mają nazwy kolumn w camelCase i przechowują pola `string[]` oraz
+  `number[]` jako `jsonb`, więc przekaż `camelCase: true` i
+  `arrays: "json"` (oraz ten sam `schemaName`). `migrate` działa wtedy także na tych
+  tabelach: ich kolumny `timestamptz` i wartości domyślne zostawia bez zmian.
+</Callout>
 
 ## Złączenia (joins) \[#joins]
 
@@ -364,8 +415,9 @@ Ustawienia obowiązują tylko w swojej transakcji (`set_config(..., true)`), wi�
 Adapter nie tworzy polityk, a `migrate` działa bez tych ustawień: uruchamiaj je jako właściciel tabel.
 
 <Callout type="warn">
-  Superużytkownik, rola z `BYPASSRLS` i właściciel tabeli omijają jej polityki.
-  Połącz się inną rolą albo użyj `force row level security` dla właściciela.
+  Superużytkownik, rola z `BYPASSRLS` i właściciel tabeli omijają jej
+  polityki. Połącz się inną rolą albo użyj `force row level security` dla
+  właściciela.
 </Callout>
 
 ## Własna przestrzeń nazw schematu \[#custom-schema-namespace]

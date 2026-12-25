@@ -135,9 +135,28 @@ const { data } = await authClient.opsisid.verifications();
 
 Wiersz jest zapisywany, gdy użytkownik wraca, albo, jeśli zamknął stronę przed powrotem, gdy nadejdzie webhook z decyzją (wtyczka odczytuje wtedy sesję z OpsisID twoim kluczem API). `status` ma wartość `decided` z `outcome`, gdy OpsisID zdecydował od razu, oraz `review`, gdy weryfikator musi jeszcze sprawdzić sprawę; decyzję ustawia wtedy webhook. Cele stopniowane zapisują też osiągnięty `level`, jego `levelName` i `validUntil`.
 
-Aby zareagować na decyzję, zasubskrybuj `identity.verification_decided` we [wtyczce zdarzeń konta](/docs/plugins/account-events) albo znajdź ją w [dzienniku audytu](/docs/plugins/audit-log). Zdarzenie jest zgłaszane, gdy decyzja zostaje zapisana, niezależnie od tego, czy przynosi ją wracający użytkownik, czy webhook, i raz dla każdej decyzji, bez względu na liczbę dostarczeń webhooka. Zawiera ID użytkownika, `outcome`, `purpose`, `level`, jeśli istnieje, oraz ID sesji OpsisID jako `verificationId`; nic z dokumentów tej osoby.
+Aby zareagować na decyzję, zasubskrybuj `identity.verification_decided` we [wtyczce zdarzeń konta](/docs/plugins/account-events) albo znajdź ją w [logu audytu](/docs/plugins/audit-log). Zdarzenie jest zgłaszane, gdy decyzja zostaje zapisana, niezależnie od tego, czy przynosi ją wracający użytkownik, czy webhook, i raz dla każdej decyzji, bez względu na liczbę dostarczeń webhooka. Zawiera ID użytkownika, `outcome`, `purpose`, `level`, jeśli istnieje, oraz ID sesji OpsisID jako `verificationId`; nic z dokumentów tej osoby.
 
 Endpoint webhooka sprawdza nagłówek `Opsisid-Signature` względem `webhookSecret` i odrzuca dostarczenia starsze niż pięć minut. Bez `webhookSecret` odrzuca każde dostarczenie.
+
+### Kilka aplikacji w jednej przestrzeni roboczej \[#several-apps-on-one-workspace]
+
+Przestrzeń robocza OpsisID rejestruje kilka redirect URI i jeden adres webhooka. Aplikacje, które współdzielą przestrzeń roboczą, mają więc po jednym wspólnym adresie każdego rodzaju, a coś za tymi adresami musi rozróżniać aplikacje.
+
+```ts
+opsisid({
+    issuer: "https://opsisid.com",
+    clientId: process.env.OPSISID_CLIENT_ID!,
+    clientSecret: process.env.OPSISID_API_KEY!,
+    webhookSecret: process.env.OPSISID_WEBHOOK_SECRET,
+    redirectURI: "https://id.example.com/opsisid/callback", // the one you registered
+    statePrefix: "app_1", // this app
+});
+```
+
+Każda weryfikacja, którą rozpoczyna ta aplikacja, ma wtedy `state` w postaci `app_1.<random>`. Handler pod wspólnym adresem odczytuje część otrzymanego `state` przed pierwszą `.` i przekierowuje przeglądarkę, z niezmienionym zapytaniem, do `/opsisid/callback` właściwej aplikacji. Aplikacja kończy tam weryfikację tak samo, jak bez wspólnego adresu. Prefiks ma od 1 do 64 liter, cyfr, `-` i `_`; nie jest sekretem i nie jest zaufany: aplikacja kończy tylko taką weryfikację, której `state` sama zapisała.
+
+Webhook nie wskazuje aplikacji. Kieruj dostarczenie według jego `external_ref`, czyli ID użytkownika, dla którego rozpoczęto weryfikację, i przekaż żądanie do `/opsisid/webhook` tej aplikacji z treścią i nagłówkiem `Opsisid-Signature` w takiej postaci, w jakiej dotarły. `verifyWebhookSignature` sprawdza dostarczenie, zanim je przekierujesz.
 
 ## Schemat \[#schema]
 
@@ -175,10 +194,16 @@ Tabela: `opsisidVerification`
 
 ### `opsisid` \[#opsisid]
 
-| Opcja                                | Opis                                                                                                                                                                                                                                                                    |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issuer`, `clientId`, `clientSecret` | Jak wyżej.                                                                                                                                                                                                                                                              |
-| `webhookSecret`                      | Sekret podpisywania webhooków przestrzeni roboczej (`whsec_…`).                                                                                                                                                                                                         |
-| `redirectURI`                        | Domyślnie `{baseURL}/opsisid/callback`.                                                                                                                                                                                                                                 |
-| `statePrefix`                        | Nazywa aplikację w `state` każdej rozpoczętej weryfikacji, dla aplikacji współdzielących jeden redirect URI: `state` ma postać `<statePrefix>.<losowe>`, a wspólny adres przekierowuje przeglądarkę do `/opsisid/callback` tej aplikacji. Do 64 liter, cyfr, `-` i `_`. |
-| `schema`                             | Własne nazwy tabeli i pól.                                                                                                                                                                                                                                              |
+| Opcja                                | Opis                                                                                                                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`, `clientId`, `clientSecret` | Jak wyżej.                                                                                                                                                                                                        |
+| `webhookSecret`                      | Sekret podpisywania webhooków przestrzeni roboczej (`whsec_…`).                                                                                                                                                   |
+| `redirectURI`                        | Domyślnie `{baseURL}/opsisid/callback`.                                                                                                                                                                           |
+| `statePrefix`                        | Nazywa tę aplikację w `state` każdej rozpoczętej przez nią weryfikacji, dla aplikacji współdzielących jeden redirect URI. Zobacz [Kilka aplikacji w jednej przestrzeni roboczej](#several-apps-on-one-workspace). |
+| `timeout`                            | Limit czasu w milisekundach dla każdego żądania do OpsisID: discovery, wysłanego z wyprzedzeniem żądania autoryzacji (PAR), wymiany tokenu i odczytu sesji. `0` wyłącza limit. Domyślnie `10000`.                 |
+| `algorithms`                         | Algorytmy, którymi może być podpisany ID token. Domyślnie te, które ogłasza dokument discovery OpsisID, ograniczone do asymetrycznych wymienionych niżej.                                                         |
+| `schema`                             | Własne nazwy tabeli i pól.                                                                                                                                                                                        |
+
+Żądanie do OpsisID, które nie zakończy się w tym czasie, kończy się niepowodzeniem: rozpoczęcie weryfikacji odpowiada `502`, powrót kieruje użytkownika na `errorCallbackURL` (lub `callbackURL`) z `error=invalid_token`, a webhook odpowiada `502`, więc OpsisID dostarcza go ponownie. Discovery, które się nie powiodło lub przekroczyło limit czasu, jest ponawiane przy następnym żądaniu. Zestaw kluczy jest pobierany z własnym, 5-sekundowym limitem czasu biblioteki jose.
+
+Jeśli `algorithms` nie jest ustawione, ID token jest weryfikowany tylko algorytmem, który jednocześnie jest ogłoszony w `id_token_signing_alg_values_supported` OpsisID i jest jednym z: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `Ed25519`, `ML-DSA-44`, `ML-DSA-65` i `ML-DSA-87` (eksportowane jako `OPSISID_ID_TOKEN_ALGORITHMS`; ML-DSA wymaga środowiska uruchomieniowego, którego Web Crypto API je obsługuje). Gdy discovery nie ogłasza żadnego z nich, używany jest `ES256`. `none` i algorytmy `HS*` nigdy nie są akceptowane, a `algorithms` też je odrzuca.

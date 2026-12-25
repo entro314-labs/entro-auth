@@ -1,7 +1,7 @@
 ---
 sidebarTitle: "Iris UI"
 title: Integracja z Iris UI
-description: Uruchom bloki Iris UI do logowania, rejestracji, konta i organizacji na kliencie Entro Auth.
+description: Uruchom bloki Iris UI do logowania, rejestracji, konta, organizacji i administracji na kliencie Entro Auth.
 ---
 
 [Iris UI](https://irisui.dev) to rejestr komponentów: kopiujesz jego bloki do swojej aplikacji. Jego bloki uwierzytelniania przyjmują asynchroniczne handlery i nic nie wiedzą o backendzie. `@entro-auth/iris` to druga połowa: handlery, które wywołują klienta Entro Auth.
@@ -16,13 +16,16 @@ description: Uruchom bloki Iris UI do logowania, rejestracji, konta i organizacj
 | `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Hasło, 2FA, klucze dostępu, sesje, połączone konta, usuwanie konta                                                      |
 | `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Członkowie, role, zaproszenia                                                                                           |
 | `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | Aktywna organizacja i jej przełączanie                                                                                  |
+| `SsoConnections`       | `loadSsoConnections`, `ssoConnectionsHandlers`           | Dostawcy OpenID Connect i SAML organizacji, potwierdzenie ich domen w DNS, usuwanie dostawcy                            |
+| `ScimTokens`           | `loadScimTokens`, `scimTokensHandlers`                   | Synchronizacja katalogów: base URL SCIM, tokeny pokazywane raz, unieważnianie tokenu (po stronie serwera)               |
+| `AuditLog`             | `auditLogHandlers`                                       | Log audytu w zakresie dostępnym dla czytającego: filtrowany, przeszukiwany, przeglądany wstecz, eksportowany            |
 
 ## Instalacja \[#installation]
 
 Dodaj bloki za pomocą CLI shadcn, a handlery z npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json https://irisui.dev/r/sso-connections.json https://irisui.dev/r/scim-tokens.json https://irisui.dev/r/audit-log.json
 ```
 
 ```package-install
@@ -398,9 +401,108 @@ Bez handlerów blok jest zwykłą listą, i to właśnie powinien widzieć czło
 
 `personal` oferuje sesję poza jakąkolwiek organizacją. Gdy serwer odmawia przełączenia, bo osoba nie jest już członkiem, wyprowadza też sesję z jej organizacji, dlatego `onChange` jest wywoływany również po odmowie.
 
+## Połączenia SSO \[#sso-connections]
+
+Z wtyczką [`sso`](/docs/plugins/sso) i `ssoClient` blok zarządza połączeniami organizacji z jej dostawcą tożsamości. Handlery potrzebują `baseURL` twojego serwera auth razem z jego base path: dostawca wymaga adresów samej aplikacji (adresu przekierowania dla OpenID Connect; adresu URL ACS, entity ID i adresu URL metadanych dla SAML), zanim połączenie powstanie, a blok pokazuje je obok formularza.
+
+```tsx title="app/organization/sso/page.tsx"
+"use client";
+
+import type { SsoConnectionsData } from "@entro-auth/iris";
+import { loadSsoConnections, ssoConnectionsHandlers } from "@entro-auth/iris";
+import { useCallback, useEffect, useState } from "react";
+import { SsoConnections } from "@/components/iris/blocks/sso-connections/sso-connections";
+import { authClient } from "@/lib/auth-client";
+
+const options = {
+	organizationId: "org_123", // the organization being managed
+	baseURL: "https://app.example.com/api/auth",
+	domainVerification: true, // as sso({ domainVerification: { enabled: true } })
+};
+
+export default function SsoPage() {
+	const [data, setData] = useState<SsoConnectionsData | null>(null);
+	const reload = useCallback(() => {
+		void loadSsoConnections(authClient, options).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+	return (
+		<SsoConnections
+			connections={[]}
+			loading={!data}
+			{...data}
+			{...ssoConnectionsHandlers(authClient, { ...options, onChange: reload })}
+		/>
+	);
+}
+```
+
+* ID dostawcy nowego połączenia to `sso-` i klucz, który blok tworzy przy otwarciu formularza, na tyle krótki, że mieści się w etykiecie DNS `_{tokenPrefix}-{providerId}`.
+* OpenID Connect odczytuje endpointy wystawcy przez [discovery](/docs/plugins/sso/oidc#oidc-discovery), więc najpierw dodaj origin wystawcy do `trustedOrigins`. SAML przyjmuje XML metadanych dostawcy (jego pierwszy `SingleSignOnService`, a jeśli jest wśród nich HTTP-Redirect, to właśnie ten, staje się `entryPoint`) albo adres URL logowania, entity ID dostawcy i jego certyfikat podpisywania. Entity ID aplikacji to adres URL metadanych.
+* `domainVerification: true` musi być zgodne z serwerem, czego klient nie może sprawdzić. Wtedy każde połączenie pokazuje, czy jego domena jest potwierdzona, dodanie połączenia otwiera rekord TXT do opublikowania (jeden na domenę), a „Check now” wywołuje `verifyDomain`. Przekaż `tokenPrefix` i `redirectURI`, jeśli twój serwer je ustawia.
+* Client secret trafia tylko na serwer. `onAdd` zwraca ID nowego połączenia i jego rekordy DNS, a `loadSsoConnections` odczytuje to, co zwraca `sso.providers`, czyli dane bez żadnego sekretu.
+* Nie ma endpointu do testowania połączenia, więc blok nie pokazuje przycisku Test.
+
+Odmowa dotycząca jednego pola formularza wraca jako `FieldError` dla tego pola ([Błędy](#errors)): niepowodzenie discovery (`discovery_*`, `issuer_mismatch`) pod wystawcą, `OIDC_CLIENT_SECRET_REQUIRED` pod client secret, kod SAML pod metadanymi lub polem, które wskazuje, `INVALID_DOMAIN` pod domeną.
+
+## Synchronizacja katalogów \[#directory-sync]
+
+Blok `ScimTokens` działa z [zarządzanym katalogiem połączeń](/docs/plugins/scim/reference#managed-connection-catalog) z `@entro-auth/scim` (`scim({ managedConnections })`). Jego wywołania są przeznaczone tylko dla serwera, więc `loadScimTokens(auth.api, options)` i `scimTokensHandlers(auth.api, options)` działają na twoim serwerze, za trasą lub Server Action, która sprawdziła, że dana osoba może zarządzać organizacją. Przekaż im organizację jako `provisioningDomainId`, a osobę jako `actorId`:
+
+```ts title="app/organization/directory/actions.ts"
+"use server";
+
+import { loadScimTokens, scimTokensHandlers } from "@entro-auth/iris";
+import { auth } from "@/lib/auth";
+import { requireOrganizationAdmin } from "@/lib/organization"; // your own check
+
+async function options() {
+	const { organizationId, userId } = await requireOrganizationAdmin();
+	return {
+		provisioningDomainId: organizationId,
+		actorId: userId,
+		baseURL: "https://app.example.com/api/auth",
+	};
+}
+
+export async function readTokens() {
+	return loadScimTokens(auth.api, await options());
+}
+
+export async function createToken(input: { expiresInDays: number | null }) {
+	return scimTokensHandlers(auth.api, await options()).onCreate(input);
+}
+
+export async function revokeToken(id: string) {
+	return scimTokensHandlers(auth.api, await options()).onRevoke(id);
+}
+```
+
+* Pierwszy token tworzy połączenie organizacji; każdy następny jest do niego dodawany jako nakładające się poświadczenie, do limitu `maxActiveCredentials`.
+* `onCreate` zwraca token raz i nic go nie przechowuje: katalog połączeń zapisuje jego skrót (digest), a `loadScimTokens` wymienia każdy token według ID poświadczenia, czyli części przed kropką.
+* Katalog połączeń nie przechowuje nazwy tokenu i wymaga daty wygaśnięcia, więc dane mówią `names: false` i `neverExpires: false`, a formularz nie prosi o nazwę ani nie oferuje opcji „never”. Zapisuje, kiedy token był ostatnio używany, i blok to pokazuje.
+* Katalog połączeń nie ma ustawienia domen e-mail, w których katalog może tworzyć osoby, więc blok żadnych nie pokazuje.
+* Błędy rzucone z Server Action docierają w środowisku produkcyjnym do przeglądarki bez komunikatu. Zwróć komunikat (oraz `field` z `FieldError`) ze swojej akcji i rzuć go ponownie w przeglądarce, aby blok mógł go pokazać.
+
+## Log audytu \[#audit-log]
+
+Z wtyczką [`auditLog`](/docs/plugins/audit-log) i `auditLogClient` blok sam odczytuje log, strona po stronie, od najnowszych wpisów:
+
+```tsx
+<AuditLog {...auditLogHandlers(authClient, { organizationId })} />
+```
+
+* Bez opcji odczytuje wpisy zalogowanej osoby albo wszystkie wpisy, gdy jest to administrator [wtyczki admin](/docs/plugins/admin). Z `organizationId` (i `organizationClient`) odczytuje wpisy organizacji, dla jej właścicieli i administratorów.
+* Filtry zdarzeń i dat trafiają na serwer; filtr dat liczy całe dni w `timeZone` bloku (domyślnie UTC). Wyszukiwanie obejmuje wczytane wpisy i blok o tym informuje.
+* To, co serwer pomija dla danego czytającego (adres, user agent, kto inny działał), nie trafia do wpisu, a blok pokazuje to jako brakujące. `"truncated": true` w payloadzie staje się `truncated` wpisu.
+* Wpisy wskazują osoby przez ID. Handlery dodają imiona i nazwiska, które czytający może znać: zalogowanej osoby, a z `organizationId` także członków organizacji oraz jej nazwę. Wyłączysz to przez `names: false`.
+* Wtyczka zapisuje zdarzenia z [katalogu zdarzeń konta](/docs/plugins/account-events#events): logowania, zmiany konta i członkostwo w organizacjach. Dodanie lub usunięcie połączenia SSO ani utworzenie lub unieważnienie tokenu SCIM do nich nie należą.
+
 ## Błędy \[#errors]
 
 Handler rzuca komunikat serwera jako `Error`, a blok pokazuje go obok pola, którego dotyczy. Aby zmienić brzmienie komunikatów lub je przetłumaczyć, użyj [wtyczki i18n](/docs/plugins/i18n) na serwerze, a dla własnych słów bloków ich `labels`.
+
+Gdy formularz ma kilka pól, odmowa dotycząca jednego z nich jest rzucana jako `FieldError`: `Error` o nazwie `FieldError` z polem `field`, które wskazuje, czego dotyczy. Bloki `SsoConnections` i `ScimTokens` pokazują ją pod tym polem. `fieldError(field, message)` tworzy taki błąd dla twojego własnego handlera.
 
 ### Zmiany wymagające niedawnego logowania \[#changes-that-need-a-recent-sign-in]
 

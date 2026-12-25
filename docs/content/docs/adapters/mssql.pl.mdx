@@ -104,6 +104,82 @@ schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
   </Tab>
 </Tabs>
 
+## Tekst Unicode \[#unicode-text]
+
+Migracja tworzy kolumny tekstowe jako `nvarchar`, który przechowuje dowolny tekst Unicode niezależnie od sortowania (collation) bazy danych:
+
+* `nvarchar(255)` dla ciągów znaków, które są unikalne, sortowalne lub indeksowane, takich jak `user.email`, `user.name` i `organization.slug`. Przy 2 bajtach na znak mieszczą się one w limitach klucza indeksu SQL Servera.
+* `nvarchar(max)` dla pozostałego tekstu, JSON-a, tablic i pól enum, takich jak `user.image` i `organization.metadata`.
+* `varchar(36)` dla identyfikatorów i kolumn, które się do nich odwołują. Generowane identyfikatory składają się ze znaków ASCII.
+
+Kolumna, która odwołuje się do pola innego niż `id`, dostaje ten sam typ i długość co kolumna, do której się odwołuje, ponieważ SQL Server odrzuca klucz obcy między kolumnami o różnych typach lub długościach.
+
+### Bazy danych utworzone przez wcześniejsze wersje \[#databases-created-by-earlier-versions]
+
+Wcześniejsze wersje tworzyły te kolumny jako `varchar(255)` i `varchar(8000)`, a pola enum jako `text`. Przy domyślnym sortowaniu (`SQL_Latin1_General_CP1_CI_AS`) kolumna `varchar` zachowuje tylko znaki Windows-1252: greka, cyrylica, znaki CJK i emoji są zapisywane jako `?`, a litery takie jak `ż` tracą znak diakrytyczny. Oryginalnego tekstu tych wierszy nie da się odzyskać.
+
+`migrate` nie zmienia istniejących kolumn: zostawia kolumny `varchar` bez zmian, a nowe kolumny i tabele dodaje jako `nvarchar`. Aby przechowywać Unicode w istniejącej kolumnie, przekonwertuj ją samodzielnie, w oknie serwisowym, po wykonaniu kopii zapasowej. `ALTER COLUMN` przepisuje tabelę i kończy się błędem, dopóki kolumny używa indeks, ograniczenie unikalności lub klucz obcy. Najpierw je znajdź:
+
+```sql title="dependents.sql"
+SELECT OBJECT_NAME(ic.object_id) AS table_name, i.name AS index_name, i.is_unique_constraint
+FROM sys.index_columns AS ic
+INNER JOIN sys.indexes AS i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+WHERE ic.object_id = OBJECT_ID(N'dbo.[user]') AND COL_NAME(ic.object_id, ic.column_id) = N'email';
+
+SELECT name, OBJECT_NAME(parent_object_id) AS referencing_table
+FROM sys.foreign_keys
+WHERE referenced_object_id = OBJECT_ID(N'dbo.[organization]');
+```
+
+Następnie usuń to, co zależy od kolumny, przekonwertuj ją z zachowaniem tego samego ustawienia NULL / NOT NULL i odtwórz to, co usunięto:
+
+```sql title="convert.sql"
+-- A column with no index: restate NOT NULL, or the column becomes nullable.
+ALTER TABLE [user] ALTER COLUMN [name] nvarchar(255) NOT NULL;
+
+-- A column with a unique constraint: SQL Server generated its name
+-- (UQ__user__...); use the name the first query returned.
+ALTER TABLE [user] DROP CONSTRAINT [uq_name];
+ALTER TABLE [user] ALTER COLUMN [email] nvarchar(255) NOT NULL;
+ALTER TABLE [user] ADD CONSTRAINT [uq_name] UNIQUE ([email]);
+
+-- A column with an index.
+DROP INDEX [verification_identifier_idx] ON [verification];
+ALTER TABLE [verification] ALTER COLUMN [identifier] nvarchar(255) NOT NULL;
+CREATE INDEX [verification_identifier_idx] ON [verification] ([identifier]);
+
+-- Long text, and an enum field stored as text.
+ALTER TABLE [organization] ALTER COLUMN [metadata] nvarchar(max) NULL;
+
+-- A column that a foreign key references, such as organization.slug referenced
+-- by a plugin table: drop the foreign keys the second query returned and the
+-- unique constraint, convert both sides to the same type and length, then add
+-- them back with the same ON DELETE action.
+ALTER TABLE [referencing_table] DROP CONSTRAINT [fk_name];
+ALTER TABLE [organization] DROP CONSTRAINT [uq_name];
+ALTER TABLE [organization] ALTER COLUMN [slug] nvarchar(255) NOT NULL;
+ALTER TABLE [referencing_table] ALTER COLUMN [orgSlug] nvarchar(255) NOT NULL;
+ALTER TABLE [organization] ADD CONSTRAINT [uq_name] UNIQUE ([slug]);
+ALTER TABLE [referencing_table] ADD CONSTRAINT [fk_name]
+  FOREIGN KEY ([orgSlug]) REFERENCES [organization] ([slug]) ON DELETE CASCADE;
+```
+
+Kolumny identyfikatorów `varchar(36)` zostaw bez zmian. Konwersja indeksowanej kolumny `varchar(8000)` na `nvarchar(255)` kończy się błędem, jeśli któryś wiersz zawiera dłuższą wartość; najpierw sprawdź to za pomocą `SELECT MAX(LEN([identifier])) FROM [verification]`.
+
+Sortowanie UTF-8, takie jak `Latin1_General_100_CI_AS_SC_UTF8` (SQL Server 2019 i nowsze), również pozwala przechowywać Unicode w `varchar`, ale tylko w kolumnach utworzonych lub zmienionych przy tym sortowaniu: zmiana sortowania bazy danych zostawia istniejące kolumny przy starym, więc wymaga tej samej pracy z `ALTER COLUMN`. Przy UTF-8 `varchar(255)` mieści 255 bajtów, więc 128 greckich liter lub 64 emoji już się nie zmieszczą.
+
+## Usuwanie powiązanych wierszy \[#deleting-related-rows]
+
+Tabele wtyczek deklarują, co dzieje się z ich wierszami, gdy zostanie usunięty wiersz, do którego się odwołują, zwykle `ON DELETE CASCADE` lub `ON DELETE SET NULL`. PostgreSQL, MySQL i SQLite egzekwują każdą zadeklarowaną regułę. SQL Server odrzuca klucz obcy, którego reguła pozwoliłaby jednemu usunięciu dotrzeć do tabeli dwiema ścieżkami albo wrócić do tabeli, od której się zaczęło (błąd 1785, „may cause cycles or multiple cascade paths”). Takie ścieżki mają tabele wtyczek Dostawca OAuth, CIBA, Agent Auth i SCIM: token dostępu odwołuje się do swojego klienta, refresh tokenu, sesji i użytkownika, a wszystkie one prowadzą z powrotem do `user`.
+
+Dlatego w SQL Serverze `migrate` zachowuje zadeklarowaną regułę na pierwszej ścieżce do każdej tabeli, a pozostałe klucze obce tworzy z `ON DELETE NO ACTION`. Przechodzi przez klucze obce w kolejności ich tworzenia, zaczynając od tych, które są już w bazie danych, więc dodanie wtyczki do istniejącej bazy jest oceniane względem kluczy, które naprawdę w niej są. Klucze nadal gwarantują, że żaden wiersz nie odwołuje się do nieistniejącego.
+
+Resztą zajmuje się adapter Kysely. W SQL Serverze przed usunięciem wierszy usuwa lub czyści każdy wiersz objęty regułą `cascade` lub `set null`, zaczynając od wierszy podrzędnych, w jednej transakcji. Usunięcie użytkownika, klienta OAuth, hosta agenta lub sesji zostawia więc te same wiersze co w PostgreSQL: tokeny, zgody i agenci użytkownika znikają, a tokeny wydane w usuniętej sesji zostają, z wyczyszczonym odwołaniem do sesji. Dotyczy to usunięć wykonywanych przez Entro Auth. Usunięcie wiersza własnym zapytaniem SQL działa kaskadowo tylko tam, gdzie baza danych nadal ma tę regułę, więc użyj API albo najpierw usuń powiązane wiersze.
+
+Pozostają dwa ograniczenia. Klucz `cascade` z tabeli do niej samej, na przykład wskaźnik na wiersz nadrzędny, jest cyklem: SQL Server zachowuje go jako `NO ACTION`, adapter za nim nie podąża, a usunięcie wiersza, który nadal ma wiersze podrzędne, kończy się błędem klucza obcego, zamiast usunąć całe poddrzewo, jak robi to PostgreSQL (wskaźnik na wiersz nadrzędny z regułą `set null` jest czyszczony). Ponadto adapter zna tylko tabele wtyczek z twojej konfiguracji: jeśli usuniesz wtyczkę, a zostawisz jej tabele, ich klucze `NO ACTION` sprawią, że usunięcie użytkownika lub sesji nie powiedzie się, dopóki odwołują się do nich jakieś wiersze, więc usuń te tabele lub ich klucze obce.
+
+`migrate` nie zmienia kluczy obcych, które już istnieją.
+
 ## Złączenia (joins) \[#joins]
 
 Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.

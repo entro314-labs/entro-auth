@@ -1,0 +1,175 @@
+---
+icon: pluginsAuditLog
+title: Log audytu
+description: Zapis tego, co dzieje się z kontami, w twojej własnej bazie danych
+---
+
+Wtyczka audit log zapisuje wiersz dla każdej rzeczy, która dzieje się z kontem: rejestracji, zmian, zweryfikowanych adresów, haseł, blokad, uwierzytelniania dwuskładnikowego, sesji i członkostwa w organizacjach. Każdy wiersz mówi, kto to zrobił oraz z jakiego adresu i user agenta. Użytkownicy odczytują własne wiersze, właściciele i administratorzy organizacji wiersze swojej organizacji, a administratorzy wszystko.
+
+Ten log znajduje się w twojej własnej bazie danych; [log audytu Entro Auth Infrastructure](/docs/infrastructure/plugins/audit-logs), hostowanego dodatku, znajduje się w hostowanej usłudze.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth"
+    import { auditLog } from "entro-auth/plugins/audit-log" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            auditLog({ retentionDays: 365 }), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Wtyczka dodaje tabelę `auditLog`.
+
+    ```bash
+    npx @entro-auth/cli@latest migrate
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "entro-auth/client"
+    import { auditLogClient } from "entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [auditLogClient()], // [!code highlight]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Co jest zapisywane \[#what-is-recorded]
+
+Każde zdarzenie z [katalogu zdarzeń konta](/docs/plugins/account-events#events), obserwowane w tych samych miejscach i z tymi samymi lukami (wymienionymi tam w sekcji „Gdzie widać każde zdarzenie”). Obie wtyczki mają wspólną definicję zdarzeń; możesz używać jednej z nich albo obu.
+
+| Kolumna          | Co zawiera                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | ID wiersza                                                                                                                                                                                                   |
+| `type`           | Zdarzenie, na przykład `user.password_changed`                                                                                                                                                               |
+| `occurredAt`     | Kiedy się wydarzyło                                                                                                                                                                                          |
+| `orderKey`       | Kolejność, w jakiej wiersze są wymieniane: czas, licznik wierszy zapisanych przez jeden proces w tej milisekundzie, a potem część losowa                                                                     |
+| `userId`         | Użytkownik, którego dotyczy zdarzenie                                                                                                                                                                        |
+| `organizationId` | Organizacja, dla zdarzeń członkostwa                                                                                                                                                                         |
+| `actorId`        | Kto działał: zalogowany użytkownik (także wtedy, gdy kod serwera przekazuje żądanie zalogowanej osoby) albo sam użytkownik przy własnej rejestracji, logowaniu, użyciu linku z e-maila lub resetowaniu hasła |
+| `impersonatorId` | Administrator podszywający się pod `actorId`, z [wtyczką admin](/docs/plugins/admin)                                                                                                                         |
+| `agentId`        | Agent, jako który uwierzytelniono żądanie, z [wtyczką agent auth](/docs/plugins/agent-auth)                                                                                                                  |
+| `ipAddress`      | Adres ustalony zgodnie z [`advanced.ipAddress`](/docs/reference/options#advanced); pusty przy `disableIpTracking`                                                                                            |
+| `userAgent`      | User agent, bez znaków sterujących i znaków kierunku tekstu, najwyżej 512 znaków                                                                                                                             |
+| `payload`        | `metadata` zdarzenia jako JSON, na przykład `{"fields":"image,name"}`; dla zdarzeń sesji także `sessionId`                                                                                                   |
+
+Migracja tworzy kolumny następujących typów:
+
+| Kolumny                                                                     | PostgreSQL    | MySQL          | MSSQL           | SQLite |
+| --------------------------------------------------------------------------- | ------------- | -------------- | --------------- | ------ |
+| `type`, `orderKey`, `userId`, `organizationId` (z indeksem)                 | `text`        | `varchar(255)` | `varchar(255)`  | `text` |
+| `actorId`, `impersonatorId`, `agentId`, `ipAddress`, `userAgent`, `payload` | `text`        | `text`         | `varchar(8000)` | `text` |
+| `occurredAt` (z indeksem)                                                   | `timestamptz` | `timestamp(3)` | `datetime2(3)`  | `date` |
+
+Zapisywany payload ma mniej niż 4000 znaków: każda wartość tekstu dowolnego jest w nim już przycięta (powód blokady do 512 znaków, rola do 128), a payload, który mimo to byłby dłuższy, zachowuje każdą wartość przyciętą do 256 znaków i dostaje `"truncated": true`. Jeśli to nadal za dużo, zapisywany payload to samo `{"truncated":true}`. W MSSQL te kolumny mają typ `varchar`, a nie `nvarchar`, tak jak w tabelach samego frameworka, więc znaki spoza strony kodowej bazy danych nie są tam zachowywane.
+
+Żaden wiersz nie zawiera hasła ani jego hasha, tokenu, sekretu uwierzytelniania dwuskładnikowego ani kodu zapasowego, ani też wartości zmienionych pól. Adresy e-mail i imiona nie są kopiowane do logu: wiersz wskazuje użytkownika przez id.
+
+## Co jest gwarantowane \[#what-is-guaranteed]
+
+Każde zdarzenie jest zapisywane jednym insertem po zatwierdzeniu zmiany, którą rejestruje. Żądanie czeka na niego najwyżej sekundę, więc zwykle wiersz istnieje, zanim zostanie wysłana odpowiedź. W sprawnej bazie danych insert trwa milisekundy; po sekundzie (zablokowana tabela, zawieszona pula połączeń) żądanie jest kontynuowane, ostrzeżenie wskazuje zdarzenie, a insert działa dalej w tle (przez `advanced.backgroundTasks.handler`, jeśli jest ustawiony, na przykład `waitUntil`); jeśli potem się nie powiedzie, jest to zapisywane w logu, jak opisano niżej. Insert nie czeka na żaden inny wiersz ani od żadnego nie zależy, więc żądania wysłane w tej samej chwili zapisują każde swój własny.
+
+Po zatwierdzeniu zmiany zapis odbywa się w trybie best effort:
+
+* **Insert, który baza danych odrzuci** (baza jest nieosiągalna, dysk jest pełny, tabelę usunięto w trakcie działania aplikacji), jest zapisywany w logu na poziomie error, z typem zdarzenia i błędem bazy danych, na przykład `auditLog: session.created was not recorded` z `relation "auditLog" does not exist` w PostgreSQL, a żądanie, które wywołało zdarzenie, i tak kończy się powodzeniem: to, co zrobiło, już się wydarzyło. Podczas awarii bazy danych każde zdarzenie jest w ten sposób tracone i każde jest odnotowywane w logu.
+* **Brak tabeli przy starcie aplikacji** to niezgodność schematu, którą zgłasza sam framework, odrzucając żądania, zanim ta wtyczka zacznie działać. Uruchom migrację.
+* **After hook innej wtyczki, który rzuca błąd,** nie zatrzymuje logu audytu. Jego hooki bazy danych są [niezależne](/docs/concepts/database#2-after-hook): wykonują się dla każdego zatwierdzonego zapisu, niezależnie od tego, gdzie jest wpisane `auditLog()`, a w transakcji dla każdego zapisu w niej, po czym żądanie kończy się błędem tamtej wtyczki. Wpisy o członkostwie (`organization.member_*`) pochodzą natomiast z after hooków endpointów organizacji, które wykonują się jeden po drugim: after hook endpointu innej wtyczki, który rzuci błąd przed nimi, je zatrzymuje.
+
+Log nie pozwala wykryć manipulacji: każdy, kto może zapisywać w tabeli, może zmieniać lub usuwać wiersze i nic tutaj tego nie pokaże. Aby go chronić, daj użytkownikowi bazy danych, z którego korzysta aplikacja, tylko potrzebne prawa do tabeli `auditLog` (`INSERT`, `SELECT` oraz `DELETE` do usuwania starych wierszy) albo kopiuj wiersze do magazynu, który pozwala tylko dopisywać.
+
+## Odczytywanie logu \[#reading-the-log]
+
+`listAuditLog` zwraca wpisy od najnowszych, strona po stronie.
+
+```ts
+const { data } = await authClient.auditLog.list({
+    query: { type: "user.password_changed", limit: 20 },
+})
+// data.entries, data.nextCursor
+```
+
+| Zapytanie        | Znaczenie                                                                |
+| ---------------- | ------------------------------------------------------------------------ |
+| `type`           | Tylko wpisy tego typu                                                    |
+| `userId`         | Tylko wpisy o tym użytkowniku                                            |
+| `organizationId` | Tylko wpisy o tej organizacji                                            |
+| `from`, `to`     | Tylko wpisy z tego przedziału czasu (ISO 8601, z oboma końcami włącznie) |
+| `limit`          | Od 1 do 200, domyślnie 50                                                |
+| `cursor`         | `nextCursor` poprzedniej strony; `null` oznacza ostatnią stronę          |
+
+Wpisy są wymieniane od najnowszych według `orderKey`. Wpisy, które jeden proces zapisuje w tej samej milisekundzie, zachowują kolejność zapisu (blokada przed `user.updated`, które spowodowała); wpisy z różnych procesów w tej samej milisekundzie nie mają określonej kolejności, ale zawsze jest ona taka sama. Kursor wskazuje ostatni wpis strony (jego miejsce w tej kolejności) i nic więcej: nie mówi nic o wpisach, których czytający nie może zobaczyć. Wpisy zapisane w tej samej milisekundzie pojawiają się każdy dokładnie raz.
+
+O tym, kto co odczytuje, decyduje serwer na podstawie sesji i bazy danych przy każdym wywołaniu, więc administrator organizacji, któremu odebrano rolę, traci dostęp przy następnym wywołaniu. Filtr może ten zakres tylko zawęzić: na filtr, który poza niego wykracza, odpowiedzią jest 403 (`NOT_ALLOWED_TO_READ_AUDIT_LOG`), a nie ciche zastąpienie go innym.
+
+| Wywołujący                                                                                                                          | Odczytuje                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Zalogowany użytkownik                                                                                                               | Własne wpisy (`userId` może być tylko jego własnym id) |
+| Właściciel lub administrator organizacji (rola, która może ją aktualizować), z `organizationId`                                     | Wpisy tej organizacji                                  |
+| Administrator: użytkownik, któremu wtyczka admin pozwala wyświetlać listę użytkowników (domyślnie rola `admin` albo `adminUserIds`) | Każdy wpis                                             |
+| Kod serwera wywołujący `auth.api.listAuditLog` bez `headers`                                                                        | Każdy wpis                                             |
+| Żądanie albo `auth.api.listAuditLog` z przekazanymi `headers`, bez sesji                                                            | Nic: 401                                               |
+
+```ts title="server"
+// Everything, from your own code:
+const page = await auth.api.listAuditLog({ query: { userId, limit: 100 } })
+
+// As the person making the request:
+const own = await auth.api.listAuditLog({ headers: await headers(), query: {} })
+```
+
+### Co widzi każdy czytający \[#what-each-reader-sees]
+
+Każdy wpis ma `actor`, określany względem użytkownika, którego dotyczy: `"self"`, gdy działał on sam, `"other"`, gdy zrobił to ktoś inny (inny użytkownik albo administrator, który się pod niego podszywa), `null`, gdy nikt nie był zalogowany, a żądanie nie było jednym z jego własnych (aprowizacja, kod serwera).
+
+| Pole                                    | Użytkownik odczytujący własne wpisy               | Właściciel lub administrator organizacji                                                             | Administrator, kod serwera |
+| --------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------- |
+| `actorId`                               | Własny; cudzy tylko z `privacy.revealActorToUser` | Widoczne, z wyjątkiem działań wykonanych podczas podszywania się                                     | Widoczne                   |
+| `impersonatorId`                        | Tylko z `privacy.revealActorToUser`               | Nigdy                                                                                                | Widoczne                   |
+| `ipAddress`, `userAgent`, `agentId`     | Tylko tam, gdzie `actor` to `"self"`              | Tylko z `privacy.revealNetworkToOrganization` i nigdy dla działań wykonanych podczas podszywania się | Widoczne                   |
+| `actorId`, `impersonatedBy` w `payload` | Tylko z `privacy.revealActorToUser`               | Widoczne, z wyjątkiem działań wykonanych podczas podszywania się                                     | Widoczne                   |
+
+Gdy więc administrator zmienia rolę użytkownika albo działa, podszywając się pod niego, użytkownik widzi wpis z `actor: "other"`, ale nie widzi, kto to był, ani jego adresu. Konto utworzone przez kod aprowizacji nie pokazuje użytkownikowi adresu przy swoim utworzeniu. Powód blokady we wpisie `user.banned` jest pokazywany zablokowanemu użytkownikowi: jest przeznaczony dla niego.
+
+## Okres przechowywania \[#retention]
+
+Z `retentionDays` `pruneAuditLog` usuwa wiersze starsze niż podana liczba dni i zwraca, ile ich było. Wywołuj go według harmonogramu (zadanie cron, zaplanowany Worker):
+
+```ts
+await auth.api.pruneAuditLog({}) // { deleted: 1842 }
+```
+
+To jedna instrukcja `DELETE`, więc pierwsze czyszczenie dużych zaległości jest jedną długą instrukcją, która trzyma blokady aż do końca: uruchom je, gdy baza danych jest mało obciążona. To jedyne usuwanie, jakie wykonuje wtyczka. Bez `retentionDays` niczego nie usuwa.
+
+## Opcje \[#options]
+
+**`retentionDays`**: ile dni przechowywany jest wiersz, liczba całkowita, co najmniej 1. Domyślnie: do czasu, aż go usuniesz.
+
+**`privacy.revealActorToUser`**: pokazuje użytkownikom id innej osoby, która działała na ich koncie. Domyślnie `false`.
+
+**`privacy.revealNetworkToOrganization`**: pokazuje właścicielom i administratorom organizacji adres i user agenta z wpisów ich organizacji. Domyślnie `false`.
+
+**`schema`**: zmienia nazwę tabeli lub jej kolumn, tak jak w [innych wtyczkach](/docs/concepts/database#plugins-schema).
+
+## Endpointy serwera \[#server-endpoints]
+
+| Endpoint        | Przez HTTP                                               |
+| --------------- | -------------------------------------------------------- |
+| `listAuditLog`  | `GET /audit-log/list`, klient `authClient.auditLog.list` |
+| `pruneAuditLog` | Tylko kod serwera                                        |

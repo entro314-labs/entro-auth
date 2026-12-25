@@ -1,7 +1,7 @@
 ---
 sidebarTitle: "Iris UI"
 title: Ενσωμάτωση Iris UI
-description: Χρησιμοποιήστε τα blocks σύνδεσης, εγγραφής, λογαριασμού και οργανισμού του Iris UI με έναν client του Entro Auth.
+description: Χρησιμοποιήστε τα blocks σύνδεσης, εγγραφής, λογαριασμού, οργανισμού και διαχείρισης του Iris UI με έναν client του Entro Auth.
 ---
 
 Το [Iris UI](https://irisui.dev) είναι ένα registry components: αντιγράφετε τα blocks του στην εφαρμογή σας. Τα blocks ελέγχου ταυτότητας δέχονται ασύγχρονους handlers και δεν γνωρίζουν τίποτα για το backend. Το `@entro-auth/iris` είναι το άλλο μισό: οι handlers που καλούν έναν client του Entro Auth.
@@ -16,13 +16,16 @@ description: Χρησιμοποιήστε τα blocks σύνδεσης, εγγρ
 | `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Κωδικός πρόσβασης, 2FA, κλειδιά πρόσβασης, συνεδρίες, συνδεδεμένοι λογαριασμοί, διαγραφή του λογαριασμού                                     |
 | `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Μέλη, ρόλοι, προσκλήσεις                                                                                                                     |
 | `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | Ο ενεργός οργανισμός και η αλλαγή του                                                                                                        |
+| `SsoConnections`       | `loadSsoConnections`, `ssoConnectionsHandlers`           | Οι πάροχοι OpenID Connect και SAML ενός οργανισμού, η απόδειξη μέσω DNS για τα domains τους, η αφαίρεση ενός παρόχου                         |
+| `ScimTokens`           | `loadScimTokens`, `scimTokensHandlers`                   | Συγχρονισμός καταλόγων: το base URL του SCIM, tokens που εμφανίζονται μία φορά, η ανάκληση ενός token (πλευρά διακομιστή)                    |
+| `AuditLog`             | `auditLogHandlers`                                       | Το audit log όπως επιτρέπεται να το δει ο αναγνώστης του: με φίλτρα, αναζήτηση, σελιδοποίηση προς τα πίσω, εξαγωγή                           |
 
 ## Εγκατάσταση \[#installation]
 
 Προσθέστε τα blocks με το CLI του shadcn και τους handlers από το npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json https://irisui.dev/r/sso-connections.json https://irisui.dev/r/scim-tokens.json https://irisui.dev/r/audit-log.json
 ```
 
 ```package-install
@@ -398,9 +401,108 @@ export default function MembersPage() {
 
 Το `personal` προσφέρει τη συνεδρία εκτός οποιουδήποτε οργανισμού. Όταν ο διακομιστής αρνείται μια αλλαγή, επειδή ο χρήστης δεν είναι πλέον μέλος, βγάζει επίσης τη συνεδρία από τον οργανισμό της, οπότε το `onChange` καλείται και μετά από άρνηση.
 
+## Connections SSO \[#sso-connections]
+
+Με το plugin [`sso`](/docs/plugins/sso) και το `ssoClient`, το block διαχειρίζεται τα connections ενός οργανισμού με τον πάροχο ταυτότητάς του. Οι handlers χρειάζονται το `baseURL` του διακομιστή auth σας μαζί με το base path του: ο πάροχος χρειάζεται τις διευθύνσεις της ίδιας της εφαρμογής (το redirect URL για το OpenID Connect· το ACS URL, το entity ID και το metadata URL για το SAML) πριν υπάρξει το connection, και το block τις δείχνει δίπλα στη φόρμα.
+
+```tsx title="app/organization/sso/page.tsx"
+"use client";
+
+import type { SsoConnectionsData } from "@entro-auth/iris";
+import { loadSsoConnections, ssoConnectionsHandlers } from "@entro-auth/iris";
+import { useCallback, useEffect, useState } from "react";
+import { SsoConnections } from "@/components/iris/blocks/sso-connections/sso-connections";
+import { authClient } from "@/lib/auth-client";
+
+const options = {
+	organizationId: "org_123", // the organization being managed
+	baseURL: "https://app.example.com/api/auth",
+	domainVerification: true, // as sso({ domainVerification: { enabled: true } })
+};
+
+export default function SsoPage() {
+	const [data, setData] = useState<SsoConnectionsData | null>(null);
+	const reload = useCallback(() => {
+		void loadSsoConnections(authClient, options).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+	return (
+		<SsoConnections
+			connections={[]}
+			loading={!data}
+			{...data}
+			{...ssoConnectionsHandlers(authClient, { ...options, onChange: reload })}
+		/>
+	);
+}
+```
+
+* Το ID παρόχου ενός νέου connection είναι το `sso-` και ένα κλειδί που δημιουργεί το block όταν ανοίγει η φόρμα του, αρκετά σύντομο για την ετικέτα DNS `_{tokenPrefix}-{providerId}`.
+* Το OpenID Connect διαβάζει τα endpoints του issuer μέσω [discovery](/docs/plugins/sso/oidc#oidc-discovery), οπότε προσθέστε πρώτα το origin του issuer στο `trustedOrigins`. Το SAML δέχεται το XML μεταδεδομένων του παρόχου (το πρώτο του `SingleSignOnService`, εκείνο με HTTP-Redirect όταν υπάρχει, γίνεται το `entryPoint`) ή το URL σύνδεσης, το entity ID του παρόχου και το πιστοποιητικό υπογραφής του. Το entity ID της εφαρμογής είναι το metadata URL.
+* Το `domainVerification: true` πρέπει να συμφωνεί με τον διακομιστή, κάτι που ο client δεν μπορεί να διαπιστώσει. Τότε κάθε connection δείχνει αν έχει αποδειχθεί το domain του, η προσθήκη ενός connection ανοίγει την εγγραφή TXT που πρέπει να δημοσιευτεί (μία ανά domain), και το «Check now» καλεί το `verifyDomain`. Περάστε τα `tokenPrefix` και `redirectURI` όταν τα ορίζει ο διακομιστής σας.
+* Το client secret πηγαίνει μόνο στον διακομιστή. Το `onAdd` επιστρέφει το ID του νέου connection και τις εγγραφές DNS του, και το `loadSsoConnections` διαβάζει ό,τι επιστρέφει το `sso.providers`, που δεν περιέχει κανένα μυστικό.
+* Δεν υπάρχει endpoint για τη δοκιμή ενός connection, οπότε το block δεν δείχνει κουμπί Test.
+
+Μια άρνηση που αφορά ένα πεδίο της φόρμας επιστρέφει ως `FieldError` για αυτό το πεδίο ([Σφάλματα](#errors)): μια αποτυχία του discovery (`discovery_*`, `issuer_mismatch`) κάτω από τον issuer, το `OIDC_CLIENT_SECRET_REQUIRED` κάτω από το client secret, ένας κωδικός SAML κάτω από τα μεταδεδομένα ή το πεδίο που ονομάζει, το `INVALID_DOMAIN` κάτω από το domain.
+
+## Συγχρονισμός καταλόγων \[#directory-sync]
+
+Το block `ScimTokens` λειτουργεί με τον [κατάλογο διαχειριζόμενων connections](/docs/plugins/scim/reference#managed-connection-catalog) του `@entro-auth/scim` (`scim({ managedConnections })`). Οι κλήσεις του προορίζονται μόνο για τον διακομιστή, οπότε τα `loadScimTokens(auth.api, options)` και `scimTokensHandlers(auth.api, options)` εκτελούνται στον διακομιστή σας, πίσω από μια διαδρομή ή ένα server action που έχει ελέγξει ότι ο χρήστης επιτρέπεται να διαχειρίζεται τον οργανισμό. Περάστε τους τον οργανισμό ως `provisioningDomainId` και τον χρήστη ως `actorId`:
+
+```ts title="app/organization/directory/actions.ts"
+"use server";
+
+import { loadScimTokens, scimTokensHandlers } from "@entro-auth/iris";
+import { auth } from "@/lib/auth";
+import { requireOrganizationAdmin } from "@/lib/organization"; // your own check
+
+async function options() {
+	const { organizationId, userId } = await requireOrganizationAdmin();
+	return {
+		provisioningDomainId: organizationId,
+		actorId: userId,
+		baseURL: "https://app.example.com/api/auth",
+	};
+}
+
+export async function readTokens() {
+	return loadScimTokens(auth.api, await options());
+}
+
+export async function createToken(input: { expiresInDays: number | null }) {
+	return scimTokensHandlers(auth.api, await options()).onCreate(input);
+}
+
+export async function revokeToken(id: string) {
+	return scimTokensHandlers(auth.api, await options()).onRevoke(id);
+}
+```
+
+* Το πρώτο token δημιουργεί το connection του οργανισμού· κάθε επόμενο προστίθεται σε αυτό ως επικαλυπτόμενο διαπιστευτήριο, έως το `maxActiveCredentials`.
+* Το `onCreate` επιστρέφει το token μία φορά και τίποτα δεν το κρατά: ο κατάλογος αποθηκεύει τη σύνοψή (digest) του, και το `loadScimTokens` παραθέτει κάθε token με το ID του διαπιστευτηρίου του, το τμήμα πριν από την τελεία.
+* Ο κατάλογος δεν κρατά όνομα για ένα token και απαιτεί λήξη, οπότε τα δεδομένα αναφέρουν `names: false` και `neverExpires: false`, και η φόρμα δεν ζητά ούτε όνομα ούτε «never». Καταγράφει πότε χρησιμοποιήθηκε τελευταία φορά ένα token, και το block το δείχνει.
+* Ο κατάλογος δεν έχει ρύθμιση για τα email domains στα οποία μπορεί να δημιουργεί χρήστες ένας κατάλογος χρηστών (directory), οπότε το block δεν δείχνει κανένα.
+* Τα σφάλματα που πετά ένα server action φτάνουν στον browser χωρίς το μήνυμά τους στην παραγωγή. Επιστρέψτε το μήνυμα (και το `field` ενός `FieldError`) από το action σας και πετάξτε το ξανά στον browser, ώστε να το δείξει το block.
+
+## Audit log \[#audit-log]
+
+Με το plugin [`auditLog`](/docs/plugins/audit-log) και το `auditLogClient`, το block διαβάζει το ίδιο το log, μία σελίδα τη φορά, με τις νεότερες καταχωρίσεις πρώτες:
+
+```tsx
+<AuditLog {...auditLogHandlers(authClient, { organizationId })} />
+```
+
+* Χωρίς επιλογές διαβάζει τις καταχωρίσεις του συνδεδεμένου χρήστη, ή κάθε καταχώριση για έναν διαχειριστή του [plugin admin](/docs/plugins/admin). Με το `organizationId` (και το `organizationClient`) διαβάζει τις καταχωρίσεις του οργανισμού, για τους κατόχους και τους διαχειριστές του.
+* Τα φίλτρα συμβάντος και ημερομηνίας στέλνονται στον διακομιστή· το φίλτρο ημερομηνίας μετρά ολόκληρες ημέρες στο `timeZone` του block (UTC από προεπιλογή). Η αναζήτηση γίνεται στις καταχωρίσεις που έχουν φορτωθεί, και το block το αναφέρει.
+* Ό,τι παραλείπει ο διακομιστής για έναν αναγνώστη (μια διεύθυνση, ένα user agent, ποιος άλλος ενήργησε) μένει εκτός της καταχώρισης, και το block το δείχνει ως απόν. Το `"truncated": true` σε ένα payload γίνεται το `truncated` της καταχώρισης.
+* Οι καταχωρίσεις αναφέρουν τους χρήστες με το ID τους. Οι handlers προσθέτουν τα ονόματα που επιτρέπεται να γνωρίζει ο αναγνώστης: του συνδεδεμένου χρήστη και, με το `organizationId`, των μελών του οργανισμού και του ίδιου του οργανισμού. Απενεργοποιήστε το με `names: false`.
+* Το plugin καταγράφει τα συμβάντα του [καταλόγου του plugin account events](/docs/plugins/account-events#events): συνδέσεις, αλλαγές λογαριασμού και ιδιότητα μέλους σε οργανισμούς. Η προσθήκη ή η αφαίρεση ενός connection SSO και η δημιουργία ή η ανάκληση ενός token SCIM δεν περιλαμβάνονται σε αυτά.
+
 ## Σφάλματα \[#errors]
 
 Ένας handler πετά το μήνυμα του διακομιστή ως `Error`, και το block το δείχνει δίπλα στο πεδίο στο οποίο αφορά. Για να αναδιατυπώσετε ή να μεταφράσετε τα μηνύματα, χρησιμοποιήστε το [plugin i18n](/docs/plugins/i18n) στον διακομιστή, και τα `labels` των blocks για τα δικά τους κείμενα.
+
+Όπου μια φόρμα έχει πολλά πεδία, μια άρνηση που αφορά ένα από αυτά πετιέται ως `FieldError`: ένα `Error` με όνομα `FieldError` και το `field` που αφορά. Τα blocks `SsoConnections` και `ScimTokens` το δείχνουν κάτω από αυτό το πεδίο. Το `fieldError(field, message)` δημιουργεί ένα, για έναν δικό σας handler.
 
 ### Αλλαγές που απαιτούν πρόσφατη σύνδεση \[#changes-that-need-a-recent-sign-in]
 
