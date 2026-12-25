@@ -1,0 +1,130 @@
+---
+icon: pluginsSAMLIdPSecurity
+sidebarTitle: "Bezpieczeństwo"
+title: Bezpieczeństwo SAML IdP
+description: Zabezpieczenia stosowane przez dostawcę tożsamości SAML, zagrożenia, na które odpowiadają, to, czego wymagają od twojej konfiguracji, oraz ich znane ograniczenia.
+---
+
+Dostawca usług (SP) ufa wszystkiemu, co podpisze IdP, dlatego zabezpieczenia opisane na tej stronie są domyślnie włączone, a większości nie można wyłączyć. Nieliczne wyjątki istnieją dla starszych dostawców usług i są zaznaczone tam, gdzie mają zastosowanie.
+
+## Konfiguracja aplikacji \[#host-configuration]
+
+Wtyczka nie może chronić przed konfiguracją, której nie widzi. W środowisku produkcyjnym:
+
+* **Przypnij base URL**, we wtyczce albo w Entro Auth. Bez tego adres URL SSO w metadanych, oczekiwane `Destination` i linki wznowienia zależą od nagłówka `Host` żądania.
+* **Używaj bazy danych, która egzekwuje ograniczenia unikalności.** Opiera się na nich ochrona przed powtórzeniem (replay). Adapter Entro Auth działający w pamięci ich nie egzekwuje.
+* **Przy `secondaryStorage` ustaw `verification.storeInDatabase: true`**, aby oczekujące logowania i kroki wylogowania były zużywane tylko raz.
+* **Zadbaj o to, aby sesje można było unieważnić.** IdP odczytuje sesję z jej magazynu przed podpisaniem, ale gdy sesje są przechowywane tylko w `secondaryStorage`, unieważnienie dociera do IdP tylko tak szybko, jak do tego magazynu.
+* **Przy zarządzanym kluczu podpisującym lub osobnych kluczach dla dzierżaw (tenants)** ustaw osobny sekret do szyfrowania kluczy i zachowuj jego stare wersje, dopóki szyfrują zapisany klucz. Zobacz [Zarządzany klucz podpisujący](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+* **Weryfikuj adresy e-mail.** Domyślnie IdP odmawia wystawiania asercji (assertion) dla niezweryfikowanych adresów e-mail, więc twoja aplikacja potrzebuje działającego przepływu weryfikacji.
+
+## Zagrożenia i zabezpieczenia \[#threats-and-controls]
+
+| Zagrożenie                                                                        | Zabezpieczenie                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Asercja wysłana do atakującego                                                    | Odpowiedź trafia tylko na adres URL ACS z listy adresów dozwolonych dla dostawcy usług, porównywany dokładnie. Żądany adres URL spoza listy skutkuje stroną błędu i nigdy nie jest na niej pokazywany.                                  |
+| Nieznany lub podrobiony dostawca usług                                            | `Issuer` żądania musi być dokładnie równy skonfigurowanemu `entityId`. Przy dzierżawach tylko w obrębie dzierżawy z adresu URL.                                                                                                         |
+| Powtórzone żądanie (replay)                                                       | Każda para złożona z dostawcy usług i ID żądania jest wstawiana do tabeli z unikalnym kluczem. Drugie wstawienie kończy się niepowodzeniem na każdej instancji serwera.                                                                 |
+| Link wznowienia, który wyciekł lub jest używany równolegle                        | Oczekujące żądania to wartości jednorazowe, wygasają po `pendingRequestTtlSeconds` i są powiązane podpisanym plikiem cookie z przeglądarką, która rozpoczęła logowanie.                                                                 |
+| Ktoś rejestruje się z adresem e-mail innej osoby i uzyskuje asercję z tym adresem | Użytkownicy z niezweryfikowanym adresem e-mail, sesje podszywania się pod użytkownika (impersonation) i użytkownicy anonimowi są domyślnie odrzucani.                                                                                   |
+| Unieważniona sesja lub zablokowany użytkownik                                     | Tuż przed podpisaniem użytkownik jest ponownie odczytywany z bazy danych, a sesja ze swojego magazynu.                                                                                                                                  |
+| Sfałszowane żądanie od dostawcy usług, który musi podpisywać                      | Podpisy są weryfikowane wyłącznie skonfigurowanymi certyfikatami dostawcy usług, według reguł z sekcji [Weryfikacja podpisów XML](#xml-signature-verification).                                                                         |
+| Ataki na parser XML                                                               | Limity rozmiaru, brak DTD, walidacja schematu i ścisłe parsowanie, zanim cokolwiek odczyta komunikat.                                                                                                                                   |
+| Słaba kryptografia                                                                | Domyślnie RSA-SHA256. SHA-1 wymaga jawnego włączenia. Klucze krótsze niż 2048 bitów i klucze, które nie pasują do swojego certyfikatu, to błędy przy starcie.                                                                           |
+| Odczytanie treści asercji w drodze                                                | [Szyfrowanie](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions) ustawiane osobno dla każdego dostawcy usług, z AES-GCM i RSA-OAEP.                                                                                    |
+| Sfałszowane wylogowanie                                                           | Żądania LogoutRequest muszą być podpisane, gdy dostawca usług ma certyfikaty. W przeciwnym razie sesję kończy tylko dokładny `SessionIndex` wystawiony temu dostawcy usług dla tej sesji.                                               |
+| Zmanipulowany adres URL metadanych dostawcy usług                                 | Z metadanych pochodzą tylko certyfikaty. Entity ID musi się zgadzać, a adresy URL ACS nigdy z nich nie pochodzą.                                                                                                                        |
+| Wstrzyknięcie skryptu lub clickjacking na stronach IdP                            | Każda wartość jest escapowana. Strony mają ścisłą Content Security Policy i nie można ich osadzić w ramce.                                                                                                                              |
+| Nieautoryzowane zmiany zapisanych dostawców usług                                 | API rejestru wymaga użytkownika, któremu pozwala na to `canManage` lub wtyczka admin, odczytywanego ponownie z bazy danych przy każdym żądaniu. Sesje podszywania się są odrzucane, a mutacje zachowują sprawdzenia originu Entro Auth. |
+| Zapisany dostawca usług zmieniony bezpośrednio w bazie danych                     | Każdy wiersz jest ponownie walidowany przy wczytywaniu. Nieprawidłowy wiersz nie jest używany i trafia do logu. Dostawców usług zdefiniowanych w kodzie nie można przesłonić.                                                           |
+| Zapisany klucz podpisujący odczytany z kopii zapasowej lub wycieku bazy danych    | Klucze prywatne są zaszyfrowane sekretem, którego baza danych nie zawiera. Jeśli klucza nie da się wczytać, logowania są odrzucane i nic innego nie podpisuje zamiast niego.                                                            |
+
+## Walidacja komunikatów przychodzących \[#inbound-message-validation]
+
+Każdy AuthnRequest, LogoutRequest i LogoutResponse przechodzi te same kroki, zanim cokolwiek go odczyta:
+
+1. **Rozmiar i kodowanie.** Zdekodowany komunikat jest ograniczony do 64 KiB, co jest sprawdzane przed dekodowaniem i w trakcie rozpakowywania komunikatu HTTP-Redirect, więc bomba kompresyjna zostaje wcześnie zatrzymana. Tekst musi być prawidłowym UTF-8.
+2. **Brak DTD.** Deklaracja `<!DOCTYPE>` lub deklaracja encji jest odrzucana, więc rozwijanie encji i encje zewnętrzne nigdy nie docierają do parsera.
+3. **Walidacja schematu** względem schematów OASIS SAML 2.0, za pomocą libxml2 skompilowanego do WebAssembly.
+4. **Ścisłe parsowanie.** Każde ostrzeżenie lub błąd parsera powoduje odrzucenie komunikatu, podobnie jak elementy zagnieżdżone głębiej niż na 100 poziomów. Komunikat może mieć najwyżej 200 elementów i 1000 atrybutów.
+5. **Struktura.** Właściwy element główny, `Version="2.0"`, dokładnie jeden `Issuer`, `ID` o długości najwyżej 1024 znaków, `Destination` równe adresowi URL tego IdP, jeśli występuje, oraz, jeśli występuje, `ProtocolBinding` wskazujące HTTP-POST. HTTP-Redirect jest tam traktowane jako brak preferencji, ponieważ odpowiedź zawsze wraca przez HTTP-POST. `AssertionConsumerServiceIndex` bez adresu URL nie jest obsługiwane.
+
+Wtyczka sama parsuje parametry zapytania HTTP-Redirect: nazwy są dekodowane przed dopasowaniem, a każdy parametr SAML może wystąpić tylko raz. `RelayState` ze znakami sterującymi jest odrzucane.
+
+Niepowodzenie kończy się błędem `INVALID_SAML_REQUEST`. Log na poziomie debug podaje, które sprawdzenie się nie powiodło.
+
+## Znaczniki czasu \[#timestamps]
+
+* `IssueInstant` żądania musi zawierać strefę czasową, nie może wybiegać w przyszłość o więcej niż `clockSkewSeconds` i nie może być starsze niż 5 minut powiększone o tę tolerancję.
+* Asercja wystawiona przez IdP zawiera `NotBefore` i `NotOnOrAfter` i jest ważna przez `assertionLifetimeSeconds` (domyślnie 300). Jej `SubjectConfirmationData` zawiera to samo `NotOnOrAfter`, `Recipient` i `InResponseTo`, a jej `AudienceRestriction` wskazuje dostawcę usług.
+
+## Ochrona przed powtórzeniem (replay) \[#replay-protection]
+
+IdP wstawia do `samlIdpSeenRequest`, którego pole `key` jest unikalne, wiersz z kluczem będącym skrótem (hash) dostawcy usług i ID żądania. Drugie wstawienie kończy się niepowodzeniem na każdej instancji serwera i przy współbieżności, bez polegania na pamięci podręcznej (cache). Żądania LogoutRequest przechodzą przez tę samą tabelę. Wiersze wygasają po upływie okna ważności żądania i są usuwane.
+
+Oczekujące logowania, ponowne wejścia HTTP-POST i kroki wylogowania to wartości weryfikacyjne Entro Auth, zużywane jednorazowo. Użyty lub wygasły link otrzymuje `PENDING_REQUEST_NOT_FOUND` albo `LOGOUT_STATE_NOT_FOUND`.
+
+## Podpisane żądania \[#signed-requests]
+
+* **HTTP-Redirect.** Podpis obejmuje parametry zapytania w postaci, w jakiej dotarły, i jest weryfikowany certyfikatem dostawcy usług, bez XML.
+* **HTTP-POST.** Żądanie zawiera podpis XML typu enveloped, weryfikowany według poniższych reguł.
+* Podpis może pochodzić od dowolnego z certyfikatów dostawcy usług, ponieważ dostawcy usług rotują klucze. Certyfikaty pochodzą ze `spCertificates` i z [adresu URL metadanych](/docs/plugins/saml-idp/service-providers#keep-certificates-current) dostawcy usług. Certyfikat wewnątrz komunikatu nigdy nie jest zaufany.
+* Przy `requestSignatures: "require"` niepodpisane żądanie jest odrzucane. Przy `"verify-if-signed"`, wartości domyślnej, gdy dostawca usług ma certyfikaty, niepodpisane żądanie jest akceptowane, a podpisane musi przejść weryfikację. Żądanie, z którego po drodze usunięto podpis, jest żądaniem niepodpisanym, więc ustaw `"require"` dla dostawcy usług, który zawsze podpisuje. [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) robi to, gdy metadane deklarują `AuthnRequestsSigned="true"`, i tak samo działa dostawca usług z `metadata.url` bez własnego `requestSignatures`, gdy jego metadane zostaną wczytane. Przy `"ignore"` podpisy nie są sprawdzane.
+* Jeśli certyfikaty pochodzą tylko z adresu URL metadanych, którego nie udało się jeszcze wczytać, podpisane żądanie jest odrzucane, a nie akceptowane bez sprawdzenia.
+* Podpisane żądanie musi zawierać `Destination`, więc nie można go powtórzyć wobec innego endpointu.
+
+Niepowodzenie kończy się błędem `UNSIGNED_SAML_REQUEST`.
+
+## Weryfikacja podpisów XML \[#xml-signature-verification]
+
+Podpisy XML mają za sobą historię ataków typu signature wrapping, w których prawidłowy podpis obejmuje jeden element, a aplikacja odczytuje inny. Wtyczka sprawdza te reguły przed jakąkolwiek kryptografią:
+
+1. Dokładnie jeden `ds:Signature`, jako bezpośrednie dziecko elementu, który chroni.
+2. Dokładnie jeden `Reference`, którego URI to `#`, a po nim `ID` tego elementu.
+3. Ta wartość ID występuje w dokumencie na dokładnie jednym elemencie, licząc atrybuty `ID`, `Id` i `id`.
+4. Kanonikalizacja to exclusive C14N lub C14N 1.0, nigdy warianty `WithComments`. Transformacje są ograniczone do enveloped-signature i tych dwóch. Podpis to RSA-SHA256 lub RSA-SHA512, a skrót (digest) SHA-256 lub SHA-512, przy czym SHA-1 jest możliwe tylko po jawnym włączeniu.
+5. Brak komentarzy XML w podpisanym żądaniu, ponieważ kanonikalizacja je usuwa.
+6. Sprawdzane są tylko skonfigurowane certyfikaty. `KeyInfo` w komunikacie jest ignorowane.
+
+## Algorytmy \[#algorithms]
+
+| Czego dotyczy                 | Domyślnie              | Po jawnym włączeniu                                                                                                      |
+| ----------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Podpisy składane przez IdP    | RSA-SHA256 z SHA-256   | RSA-SHA512 z SHA-512 albo SHA-1 z `allowInsecureSha1`                                                                    |
+| Podpisy akceptowane przez IdP | RSA-SHA256, RSA-SHA512 | RSA-SHA1 z `allowInsecureSha1`                                                                                           |
+| Szyfrowanie asercji           | AES-256-GCM, RSA-OAEP  | AES-128-GCM, `rsa-oaep-sha256` albo AES-256-CBC z `allowInsecureCbc`                                                     |
+| Niedostępne                   |                        | Transport klucza RSA PKCS#1 v1.5, kanonikalizacja `WithComments`, klucze RSA krótsze niż 2048 bitów, klucze inne niż RSA |
+
+`allowInsecureSha1` i `allowInsecureCbc` zapisują ostrzeżenie w logach przy starcie.
+
+## Limity rozmiaru \[#size-limits]
+
+| Limit                                    | Wartość                                    | Skutek                                                               |
+| ---------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------- |
+| Zdekodowane żądanie                      | 64 KiB                                     | `INVALID_SAML_REQUEST`                                               |
+| `RelayState`                             | `relayStateMaxBytes`, najwyżej 4096 bajtów | `RELAY_STATE_TOO_LONG`                                               |
+| Metadane dostawcy usług z `metadata.url` | 1 MiB                                      | Odświeżenie kończy się niepowodzeniem i zostaje ostatnia dobra kopia |
+| Zapisana konfiguracja dostawcy usług     | 64 KB JSON-a                               | `INVALID_SERVICE_PROVIDER`                                           |
+| Uczestnicy wylogowania na sesję          | 200                                        | Zgłaszane jako `PartialLogout`                                       |
+
+Specyfikacja wiązań (bindings) SAML ogranicza `RelayState` do 80 bajtów, ale rzeczywiści dostawcy usług wysyłają więcej, więc wartość domyślna to 4096. Aby uzyskać ścisłe zachowanie, ustaw `relayStateMaxBytes: 80`.
+
+## Powiązanie z przeglądarką \[#browser-binding]
+
+* **Linki wznowienia są powiązane z przeglądarką.** Gdy użytkownik jest kierowany do logowania, oczekujące żądanie zostaje powiązane z losową wartością w podpisanym pliku cookie w tej przeglądarce. Link wznowienia otwarty w innej przeglądarce jest odrzucany.
+* **Wiązanie HTTP-POST wymaga jednego dodatkowego kroku.** `POST` dostawcy usług pochodzi z innej witryny (cross-site), więc przeglądarki nie wysyłają z nim plików cookie `SameSite=Lax`. IdP waliduje żądanie, zapisuje je i odpowiada kodem `303`, kierując do jednorazowego żądania `GET` same-site ważnego przez 120 sekund, które niesie pliki cookie. Single Logout robi to samo.
+* **Logowanie i wylogowanie IdP-initiated są chronione przed żądaniami drive-by.** Nawigacja z innej witryny, której nie wywołał użytkownik (`Sec-Fetch-Site: cross-site` bez `Sec-Fetch-User: ?1`), otrzymuje stronę potwierdzenia, a działanie nie jest wykonywane. Przeglądarki, które nie wysyłają żadnego z tych nagłówków, nie są zatrzymywane, więc to zawęża atak, a nie całkowicie go uniemożliwia.
+
+## Strony serwowane przez IdP \[#pages-the-idp-serves]
+
+* **Strona, która wysyła odpowiedź metodą POST** do dostawcy usług, ma Content Security Policy opartą na nonce (`default-src 'none'`), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Cache-Control: no-store` i `Referrer-Policy: no-referrer`. Celowo nie ma dyrektywy `form-action`, ponieważ przeglądarki stosują ją także do przekierowania, które dostawca usług wykonuje po swoim ACS, co zepsułoby logowanie. Akcja formularza to zawsze adres URL ACS z listy dozwolonych.
+* **Strony błędów** mają te same nagłówki oraz `form-action 'none'`. Pokazują stały komunikat i kod, nigdy treść żądania.
+* **Wartości są escapowane.** NameID, atrybuty, `RelayState` i adresy URL są escapowane w XML i HTML. `RelayState` wraca do dostawcy usług dokładnie w takiej postaci, w jakiej przyszło.
+
+## Znane ograniczenia \[#known-limits]
+
+* Single Logout działa przez przeglądarkę (front-channel) i tylko w miarę możliwości (best effort). Dostawca usług, który nigdy nie odsyła przeglądarki z powrotem, przerywa łańcuch, gdy sesja IdP jest już zakończona. Zobacz [Single Logout](/docs/plugins/saml-idp/single-logout#limits).
+* W przypadku dostawcy usług bez certyfikatów LogoutRequest jest uwierzytelniany tylko przez swój `SessionIndex`, a każdy może sprawić, że IdP wygeneruje dla niego podpisany LogoutResponse ze statusem `Success`. Skonfiguruj certyfikat dla dostawców usług, którzy używają Single Logout.
+* `metadata.url` może wskazywać dowolny host `https`, także wewnętrzny, do którego twój serwer ma dostęp. Ustawić je mogą tylko administratorzy hosta, a administratorzy dzierżaw tylko przy `delegation.allowMetadataUrl`.
+* Logowanie IdP-initiated zawsze używa pierwszego adresu URL ACS dostawcy usług, a jego asercji nie można sprawdzić pod kątem powtórzenia za pomocą `InResponseTo`. Zobacz [Logowanie IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in).
+* NameID typu persistent są wyznaczane z użyciem sekretu Entro Auth. Rotacja sekretu zmienia każdy NameID typu persistent.

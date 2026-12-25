@@ -1,0 +1,17 @@
+{
+  "title": "SAML IdP",
+  "icon": "pluginsSAMLIdP",
+  "pagesIndex": "index",
+  "pages": [
+    "service-providers",
+    "users-and-access",
+    "flows",
+    "signing-and-encryption",
+    "single-logout",
+    "multi-tenant",
+    "security",
+    "service-provider-guides",
+    "reference",
+    "..."
+  ]
+}

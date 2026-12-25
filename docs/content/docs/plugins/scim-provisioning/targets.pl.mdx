@@ -1,0 +1,239 @@
+---
+icon: pluginsSCIMProvisioningTargets
+sidebarTitle: "Cele"
+title: Cele
+description: Skonfiguruj aplikacje SCIM 2.0, Google Workspace, Microsoft Entra ID i podpisane webhooki jako cele aprowizacji.
+---
+
+Cel (target) to jedna aplikacja, którą wtyczka aprowizuje. Jego `type` określa, jak wtyczka się z nią komunikuje:
+
+| `type`               | Aplikacja                                       | Użytkownicy | Grupy                   |
+| -------------------- | ----------------------------------------------- | ----------- | ----------------------- |
+| `"scim"` (domyślnie) | Dowolna aplikacja, która przyjmuje SCIM 2.0     | Tak         | Tak                     |
+| `"google-workspace"` | Google Workspace, przez Directory API           | Tak         | Tak, jako Google Groups |
+| `"entra-id"`         | Microsoft Entra ID, przez Microsoft Graph       | Tak         | Nie                     |
+| `"webhook"`          | Twój własny kod, przez podpisane zdarzenia JSON | Tak         | Tak                     |
+
+Wszystkie opcje znajdziesz w [dokumentacji referencyjnej](/docs/plugins/scim-provisioning/reference#target-options). Cele w kodzie wtyczka sprawdza przy uruchamianiu. Zapisane cele organizacji są sprawdzane przy zapisywaniu: zobacz [Cele organizacji](/docs/plugins/scim-provisioning/organizations).
+
+Uwagi o konkretnych produktach na tej stronie (AWS IAM Identity Center, Slack, Atlassian, GitHub, Cloudflare Access, Google i Microsoft: ich ustawienia, limity i ścieżki w konsolach) opracowano na podstawie pracy z tymi usługami, zanim ten kod został wydany jako pakiet `@entro-auth/scim-provisioning`. Nie sprawdzono ich ponownie z tym pakietem, więc najpierw wypróbuj każdy cel z użytkownikiem testowym. Ścieżki w menu należą do tych produktów i mogą się zmienić.
+
+## Cele SCIM 2.0 \[#scim-20-targets]
+
+Cel SCIM wymaga base URL SCIM aplikacji i jej danych uwierzytelniających:
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets: [
+    {
+      id: "crm",
+      url: "https://crm.example.net/scim/v2",
+      token: process.env.CRM_SCIM_TOKEN,
+    },
+  ],
+})
+```
+
+`url` to base URL, bez `/Users`. Musi używać `https` albo `http` dla `localhost`, `127.0.0.1` i `[::1]`, bez danych uwierzytelniających, zapytania i fragmentu. Wtyczka nigdy nie podąża za przekierowaniem: przekierowanie wysłałoby token tam, dokąd prowadzi.
+
+### Dane uwierzytelniające \[#credentials]
+
+Podaj `token`, jeśli używasz tokenu bearer, albo `auth` w każdym innym przypadku:
+
+```ts title="auth.ts"
+// HTTP Basic
+{ id: "app", url, auth: { type: "basic", username, password } }
+
+// An API key in a header of the application's own
+{ id: "app", url, auth: { type: "header", name: "X-Api-Key", value: apiKey } }
+
+// OAuth 2.0 client credentials
+{
+  id: "app",
+  url,
+  auth: {
+    type: "oauth2",
+    tokenUrl: "https://login.example.net/oauth/token",
+    clientId,
+    clientSecret,
+    scope: "scim",
+  },
+}
+```
+
+Przy `oauth2` wtyczka pobiera token dostępu, przechowuje go w pamięci procesu i pobiera nowy na krótko przed jego wygaśnięciem albo jeden raz, gdy aplikacja odrzuci go z kodem 401. `clientAuth: "basic"` wysyła client ID i client secret jako HTTP Basic zamiast w polach formularza, a `params` dodaje pola formularza do żądania tokenu.
+
+### Aktualizacja przez PUT lub PATCH \[#update-with-put-or-patch]
+
+Domyślnie zmiana jest wysyłana jako `PUT`, który zastępuje całego użytkownika w aplikacji, łącznie z atrybutami, które ktoś ustawił tam ręcznie. Przy `update: "patch"` wtyczka wysyła `PATCH`, który zastępuje tylko wysyłane przez nią atrybuty, a te, którymi zarządza i które nie mają wartości, usuwa po ścieżce. Zanim wybierzesz, sprawdź, co przyjmuje aplikacja.
+
+### Czym różni się aplikacja \[#how-the-application-differs]
+
+Niektóre aplikacje odbiegają od standardu SCIM. `compat` mówi wtyczce, w jaki sposób:
+
+* `groupUpdate: "patch"` aktualizuje grupy na podstawie różnicy w składzie członków, dla aplikacji bez `PUT` na grupach.
+* `groupMembers: "users-filter"` odczytuje członków grupy przez `Users?filter=groups.value eq`, dla aplikacji, których grupy ich nie wymieniają.
+* `maxGroupMembersPerRequest` wysyła zmiany członków partiami.
+* `groupRename: "recreate"` zastępuje grupę, której nazwa się zmieniła: wtyczka tworzy grupę z nową nazwą i członkami, a następnie usuwa starą.
+
+### Profile \[#profiles]
+
+Profil przygotowuje cel do pracy z jednym produktem. Przekaż cel przez profil. Opcje ustawione w celu mają pierwszeństwo przed opcjami profilu.
+
+```ts title="auth.ts"
+import { awsIamIdentityCenter, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+scimProvisioning({
+  targets: [
+    awsIamIdentityCenter({ id: "aws", url: awsScimUrl, token: awsScimToken, groups: true }),
+  ],
+})
+```
+
+| Profil                 | Produkt                         | Co ustawia i co warto wiedzieć                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `awsIamIdentityCenter` | AWS IAM Identity Center         | Grupy nie obsługują `PUT` i nie wymieniają swoich członków, więc są aktualizowane na podstawie różnicy odczytanej przez filtr użytkowników, najwyżej 100 członków na żądanie. Użytkownicy muszą mieć imię, nazwisko, nazwę wyświetlaną i jeden główny adres e-mail, które wysyła domyślne mapowanie. Tokeny są ważne przez rok. NameID twojego dostawcy tożsamości musi być równy `userName` w SCIM. |
+| `slack`                | Slack                           | `userName` to część lokalna adresu e-mail zapisana małymi literami, w której znaki inne niż litery, cyfry, `.`, `_` i `-` zastąpiono znakiem `_`, najwyżej 21 znaków (`slackUserName`). Dwaj użytkownicy z tą samą częścią lokalną kolidują ze sobą: nadaj jednemu z nich własny `userName` w `mapUser`. Usunięcie użytkownika Slacka tylko go dezaktywuje.                                          |
+| `atlassian`            | Atlassian                       | Nazw grup nie można zmieniać, więc grupa ze zmienioną nazwą jest tworzona od nowa, a stara usuwana. Członkowie zmieniają się przez `PATCH`. Usunięcie zarządzanego użytkownika tylko go dezaktywuje.                                                                                                                                                                                                 |
+| `githubEnterprise`     | GitHub Enterprise Managed Users | `DELETE` w GitHubie zawiesza konto na stałe, więc profil tylko dezaktywuje i rzuca błąd przy `deprovision: "delete"`. Ustawia `maxRequestsPerMinute: 30`, poniżej limitu GitHuba, czyli 1000 użytkowników na godzinę. Token to klasyczny personal access token użytkownika konfiguracyjnego (setup user) z `scim:enterprise`, a enterprise może aprowizować tylko jeden system.                      |
+| `cloudflareAccess`     | Cloudflare Access               | Nic nie odbiega od standardu. Włącz deaprowizację użytkowników w ustawieniach SCIM dostawcy tożsamości w Cloudflare, w przeciwnym razie dezaktywowani użytkownicy zachowają swoje miejsca (seats).                                                                                                                                                                                                   |
+
+Dla innej aplikacji, która odbiega od standardu w ten sam sposób, ustaw `compat` ręcznie.
+
+### Inna aplikacja Entro Auth \[#another-entro-auth-app]
+
+Aplikacja Entro Auth z [wtyczką SCIM](/docs/plugins/scim) przyjmuje SCIM pod swoim base URL z dopisanym `/scim/v2`. Skieruj na nią cel, używając tokenu z jednego z jej połączeń. Dopóki baza danych tej aplikacji nie obsługuje transakcji, aplikacja odpowiada `501` na każde żądanie SCIM. Wtyczka ponawia takie żądania, tak jak każde `5xx`, z tym powodem w błędzie zadania, więc zmiany z kolejki zostaną dostarczone, gdy właściciel aplikacji to naprawi.
+
+## Google Workspace \[#google-workspace]
+
+Google Workspace nie przyjmuje SCIM, więc jest osobnym typem celu. Wtyczka wywołuje Directory API od Google jako konto usługi z delegowaniem na całą domenę (domain-wide delegation), działając w imieniu administratora Workspace:
+
+```ts title="auth.ts"
+{
+  id: "google",
+  type: "google-workspace",
+  google: {
+    clientEmail, // client_email in the JSON key
+    privateKey, // private_key in the JSON key, PEM
+    adminEmail: "provisioning-admin@example.com",
+    orgUnitPath: "/Provisioned", // optional: where new users go
+  },
+  groups: true, // optional: organizations as Google Groups
+}
+```
+
+**Konfiguracja:**
+
+1. W Google Cloud włącz Admin SDK API w projekcie, utwórz konto usługi i dodaj do niego klucz JSON.
+2. W konsoli administracyjnej Workspace, jako superadministrator, otwórz **Security → Access and data control → API controls → Domain-wide delegation** i dodaj client ID konta usługi z zakresem (scope) `https://www.googleapis.com/auth/admin.directory.user`. Dla celu z grupami dodaj też `https://www.googleapis.com/auth/admin.directory.group`. Taki cel prosi o oba zakresy, więc delegowanie musi zezwalać na oba.
+3. Wybierz dla `adminEmail` administratora z uprawnieniem do zarządzania użytkownikami.
+4. Opcjonalnie utwórz jednostkę organizacyjną dla użytkowników tworzonych przez wtyczkę i ustaw `orgUnitPath`.
+
+**Mapowanie:**
+
+* `userName` staje się `primaryEmail` użytkownika, który musi należeć do jednej z domen Workspace. Imię i nazwisko trafiają do `name`.
+* `externalId` wtyczki jest przechowywane w `externalIds` jako niestandardowy wpis typu `entro-auth`. Inne zewnętrzne identyfikatory ustawione przez administratora pozostają.
+* Google wymaga hasła przy tworzeniu, więc wtyczka ustawia losowe. Użytkownicy logują się przez twojego dostawcę tożsamości.
+* `orgUnitPath` ma zastosowanie tylko przy tworzeniu użytkownika. Użytkownicy przeniesieni przez administratora zostają tam, gdzie są.
+* Odejście zawiesza użytkownika albo usuwa go przy `deprovision: "delete"`. Gdy użytkownik wraca, wtyczka zdejmuje tylko zawieszenie, które sama nałożyła. Zawieszenie nałożone przez administratora lub przez samo Google pozostaje nietknięte.
+* Odpowiedzi Google o przekroczeniu limitu żądań, czyli `403` z `rateLimitExceeded` lub `userRateLimitExceeded`, są obsługiwane tak jak `429`.
+
+**Grupy.** Przy `groups`, `teamGroups` lub `roleGroups` każda grupa jest grupą Google, której adres pochodzi z jej `externalId`, więc zmiana nazwy go nie zmienia. Domyślny adres to `ea-` i `externalId` zapisane małymi literami, w którym każdy ciąg znaków innych niż litery i cyfry zamieniono na jeden `-`, w domenie `google.groupDomain` albo w domenie administratora. Powyżej 60 znaków albo gdy inna grupa wtyczki ma już ten adres, używany jest zamiast tego hash `externalId`. Ustaw `google.groupEmail`, aby samodzielnie wybierać adresy, i dbaj o to, by były stabilne i różne. Wtyczka oznacza swoje grupy w ich opisie. Grupa o tym samym adresie bez tego oznaczenia nigdy nie jest przejmowana. Członkowie są dodawani i usuwani pojedynczo, po jednym na żądanie, a członkowie, którzy nie są użytkownikami, np. zagnieżdżone grupy, pozostają nietknięci.
+
+## Microsoft Entra ID \[#microsoft-entra-id]
+
+Entra ID jest osobnym typem celu, przez Microsoft Graph. Aprowizuje tylko użytkowników: grupy nie są jeszcze obsługiwane.
+
+```ts title="auth.ts"
+{
+  id: "entra",
+  type: "entra-id",
+  entra: {
+    tenantId: "00000000-0000-0000-0000-000000000000",
+    clientId, // the app registration's application (client) ID
+    clientSecret,
+  },
+}
+```
+
+**Konfiguracja:**
+
+1. W centrum administracyjnym Entra zarejestruj aplikację dla jednej dzierżawy (single-tenant), bez redirect URI.
+2. Nadaj jej uprawnienie aplikacji Microsoft Graph `User.ReadWrite.All` i udziel zgody administratora.
+3. Utwórz client secret i zanotuj, kiedy wygasa. Ustaw `credentialsExpireAt` na tę datę, aby wtyczka ostrzegła cię, zanim to nastąpi.
+4. Adresy e-mail użytkowników muszą należeć do domen zweryfikowanych w dzierżawie. Aby użytkownicy logowali się przez twojego dostawcę tożsamości, sfederuj z nim domenę.
+
+**Mapowanie:**
+
+* `userName` staje się `userPrincipalName`, a jego część lokalna `mailNickname`. Imię i nazwisko trafiają do `displayName`, `givenName` i `surname`.
+* `externalId` wtyczki, domyślnie identyfikator użytkownika Entro Auth, staje się `onPremisesImmutableId` użytkownika. Entra porównuje z nim NameID z logowania federacyjnego. Jest ustawiane przy tworzeniu konta albo przy przejęciu go dzięki `adopt`, gdy konto go nie ma, i później się nie zmienia. Konto, które ma już tę wartość, a którego wtyczka nie utworzyła, jest przejmowane tylko przy `adopt: true`. Zobacz [Użycie z wtyczką SAML IdP](/docs/plugins/scim-provisioning/with-saml#microsoft-entra-id).
+* Użytkownik jest tworzony bez hasła. Jeśli Graph go wymaga, jak w domenie, która nie jest sfederowana, wtyczka ustawia losowe.
+* Odejście wyłącza konto i unieważnia jego sesje logowania. Przy `deprovision: "delete"` użytkownik trafia do kosza Entra, a wtyczka zachowuje swój rekord tego konta, więc jeśli użytkownik wróci, gdy konto jest jeszcze w koszu, zostanie ono przywrócone. Konto w koszu, którego wtyczka nie ma w swoich rekordach, nie jest przywracane. Minutę po wyłączeniu lub usunięciu użytkownika wtyczka sprawdza, czy Graph pokazuje zmianę, a jeśli nie, wysyła ją ponownie.
+* Konto jest ponownie włączane tylko wtedy, gdy wyłączyła je wtyczka.
+
+W przypadku chmury krajowej ustaw `url` na jej endpoint Graph, a `entra.tokenUrl` na jej endpoint tokenu. Zakres (scope) tokenu wynika z `url`. Za proxy ustaw `url` na adres proxy, a `entra.scope` na `https://graph.microsoft.com/.default`.
+
+## Podpisane webhooki \[#signed-webhooks]
+
+Cel webhook wysyła każdą zmianę metodą POST pod adres URL jako zdarzenie JSON podpisane HMAC-SHA256. Używaj go dla własnych aplikacji albo dla wszystkiego innego, co może odebrać żądanie HTTPS:
+
+```ts title="auth.ts"
+{
+  id: "billing",
+  type: "webhook",
+  url: "https://billing.example.com/hooks/provisioning",
+  secret, // shared with the receiver, at least 32 characters
+}
+```
+
+URL może zawierać zapytanie. Zdarzenia to `user.upsert`, `user.deactivate`, `user.delete`, `group.upsert` i `group.delete`; zobacz [Zdarzenia webhooków](/docs/plugins/scim-provisioning/reference#webhook-events). Każde zdarzenie zawiera pełny bieżący stan, więc zastosowanie go dwa razy jest nieszkodliwe. `externalId` użytkownika to jego identyfikator u odbiorcy: zachowaj jego stabilność, bo jeśli `mapUser` go zmieni, odbiorca zobaczy nowych użytkowników, a starzy nigdy nie zostaną dezaktywowani.
+
+### Podpis \[#the-signature]
+
+Nagłówek `x-scim-provisioning-signature` ma postać `t=<unix seconds>,v1=<hex>`. `v1` to HMAC-SHA256, z `secret` celu jako kluczem, obliczony ze znacznika czasu, kropki i surowej treści żądania.
+
+Po stronie odbiorcy sprawdź go za pomocą `verifyWebhookSignature`, na surowej treści żądania dokładnie takiej, jaka została odebrana:
+
+```ts title="receiver.ts"
+import {
+  isWebhookSignatureError,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+} from "@entro-auth/scim-provisioning";
+
+export async function POST(request: Request) {
+  const secret = process.env.PROVISIONING_WEBHOOK_SECRET;
+  if (!secret) throw new Error("PROVISIONING_WEBHOOK_SECRET is required");
+
+  const body = await request.text();
+  try {
+    const event = await verifyWebhookSignature({
+      body,
+      signature: request.headers.get(WEBHOOK_SIGNATURE_HEADER),
+      secret,
+    });
+    // Apply event.user or event.group, by event.type.
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    if (isWebhookSignatureError(error)) {
+      return new Response(error.reason, { status: 401 });
+    }
+    throw error;
+  }
+}
+```
+
+Funkcja rzuca `WebhookSignatureError`, którego `reason` to `"malformed"`, `"expired"` lub `"mismatch"`. Podpis starszy lub nowszy o ponad 5 minut jest odrzucany (zmienia to `toleranceSeconds`), więc przechwyconego żądania nie można później użyć ponownie (replay). Odpowiedz 401: wtyczka ponowi żądanie, a jej błąd podpowie, żeby sprawdzić sekret celu.
+
+W ciągu tych 5 minut przechwyconego żądania nadal można użyć ponownie, a każde ponowienie jednej zmiany niesie to samo `id` zdarzenia. Dlatego stosuj zdarzenia idempotentnie: przez pewien czas pamiętaj zastosowane `id` i odrzucaj zdarzenie, którego `occurredAt` jest starsze niż ostatnie zastosowane dla tego użytkownika lub grupy. `occurredAt` to chwila wysłania danej próby.
+
+Aby zrotować sekret, pozwól odbiorcy akceptować oba, `secret: [newSecret, oldSecret]`, przełącz cel na nowy sekret, a potem usuń stary u odbiorcy.
+
+### Co odpowiada odbiorca \[#what-the-receiver-answers]
+
+* `2xx` oznacza powodzenie.
+* `408`, `429`, `5xx`, `401`, `403`, przekroczenia limitu czasu i błędy sieci są ponawiane.
+* `404` lub przekierowanie jest traktowane jako błędny URL i ponawiane, nigdy jako „już usunięte”.
+* Każdy inny kod `4xx` kończy zadanie niepowodzeniem, dopóki podmiot (subject) znów się nie zmieni albo nie zostanie uruchomione uzgadnianie (reconcile).
+
+Od odbiorcy webhooka nie można pobrać listy kont, więc raporty rozbieżności (drift) i trasa sprawdzania w rejestrze nie są dla niego dostępne.

@@ -1,0 +1,485 @@
+---
+icon: pluginsSAMLIdPReference
+sidebarTitle: "Αναφορά"
+title: Αναφορά SAML IdP
+description: Επιλογές του plugin SAML IdP, ενέργειες του client, endpoints, κωδικοί σφάλματος, συμβάντα και σχήμα βάσης δεδομένων.
+---
+
+Αυτή η σελίδα παραθέτει τη διαμόρφωση και το API του `@entro-auth/saml-idp`. Για το τι κάνει κάθε μέρος, ακολουθήστε τους συνδέσμους προς τις σελίδες του οδηγού.
+
+## Επιλογές του plugin \[#plugin-options]
+
+Περάστε αυτές τις επιλογές στο `samlIdp()`. Τα `entityId`, `loginPage`, `signing` και `serviceProviders` είναι υποχρεωτικά.
+
+Το `samlIdp()` επικυρώνει τις επιλογές του όταν το καλείτε. Οι μη έγκυρες επιλογές προκαλούν `SamlIdpConfigError`, του οποίου το μήνυμα αναφέρει κάθε πρόβλημα ως `path: message` και η ιδιότητα `issues` τα περιέχει ως array. Ορισμένα προβλήματα αναφέρονται αντίθετα κατά την εκκίνηση του Entro Auth, όπως μια ρύθμιση με tenants χωρίς το plugin organization. Οι προειδοποιήσεις, όπως για ένα πιστοποιητικό που λήγει μέσα σε 30 ημέρες, καταγράφονται στο log μία φορά κατά την εκκίνηση με το πρόθεμα `[saml-idp]`.
+
+### Ταυτότητα \[#identity]
+
+| Επιλογή            | Τύπος                     | Προεπιλογή                                    | Περιγραφή                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | ------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entityId`         | `string`                  | Υποχρεωτικό                                   | Το entity ID του IdP, 1 έως 1024 χαρακτήρες. Οι πάροχοι υπηρεσιών το δεσμεύουν (pin), οπότε επιλέξτε το μία φορά. Συνήθως `https://auth.example.com/api/auth/saml2/idp`.                                                                                                                                                  |
+| `baseURL`          | `string`                  | Το base URL του Entro Auth                    | Από πού προέρχονται τα URLs του ίδιου του IdP: τα URLs SSO και SLO στα μεταδεδομένα, το `Destination` που πρέπει να έχουν τα αιτήματα και το URL συνέχισης (resume). Ακολουθεί τον κανόνα του `baseURL` του Entro Auth: σε ένα σκέτο origin προστίθεται το base path, και ένα URL με διαδρομή χρησιμοποιείται όπως είναι. |
+| `loginPage`        | `string`                  | Υποχρεωτικό                                   | Πού στέλνονται οι χρήστες χωρίς συνεδρία. Μια διαδρομή που ξεκινά με `/` ή ένα απόλυτο URL `http` ή `https`. Δείτε την ενότητα [Η σελίδα σύνδεσης](/docs/plugins/saml-idp#the-sign-in-page).                                                                                                                              |
+| `identifierSecret` | `string`                  | Το παλαιότερο μυστικό (secret) του Entro Auth | Το μυστικό, τουλάχιστον 32 χαρακτήρων, από το οποίο παράγονται τα μόνιμα (persistent) NameIDs και οι τιμές `SessionIndex`. Δείτε την ενότητα [Το μυστικό αναγνωριστικών](/docs/plugins/saml-idp/users-and-access#the-identifier-secret).                                                                                  |
+| `signing`          | `object`                  | Υποχρεωτικό                                   | Το κλειδί υπογραφής του IdP. Δείτε την ενότητα [Επιλογές υπογραφής](#signing-options).                                                                                                                                                                                                                                    |
+| `serviceProviders` | `ServiceProviderConfig[]` | Υποχρεωτικό                                   | Οι πάροχοι υπηρεσιών που ορίζονται στον κώδικα. Δείτε την ενότητα [Επιλογές παρόχου υπηρεσιών](#service-provider-options). Μια κενή λίστα χωρίς το μητρώο καταγράφει προειδοποίηση, γιατί τότε απορρίπτεται κάθε AuthnRequest.                                                                                            |
+
+Αν έχουν οριστεί και τα δύο και καταλήγουν σε διαφορετικά URLs, καταγράφεται προειδοποίηση και χρησιμοποιείται αυτό του plugin. Αν δεν έχει οριστεί ούτε το `baseURL` ούτε το `baseURL` του Entro Auth, τα URLs του IdP ακολουθούν την κεφαλίδα `Host` του αιτήματος, και καταγράφεται προειδοποίηση κατά την εκκίνηση.
+
+### Assertions και αιτήματα \[#assertions-and-requests]
+
+| Επιλογή                    | Τύπος                                       | Προεπιλογή                                           | Περιγραφή                                                                                                                                                                                                                                                        |
+| -------------------------- | ------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assertionLifetimeSeconds` | `number`                                    | `300`                                                | Πόσο χρόνο ισχύει ένα assertion που εκδόθηκε, από 30 έως 3600. Τιμές πάνω από 300 καταγράφουν προειδοποίηση.                                                                                                                                                     |
+| `clockSkewSeconds`         | `number`                                    | `60`                                                 | Η ανοχή για διαφορές ρολογιού, από 0 έως 300. Εφαρμόζεται στο `NotBefore` ενός assertion και στο `IssueInstant` ενός αιτήματος.                                                                                                                                  |
+| `pendingRequestTtlSeconds` | `number`                                    | `600`                                                | Πόσο χρόνο περιμένει ένα αίτημα όσο ο χρήστης συνδέεται, από 60 έως 3600.                                                                                                                                                                                        |
+| `relayStateMaxBytes`       | `number`                                    | `4096`                                               | Το μεγαλύτερο αποδεκτό `RelayState`, σε bytes, από 80 έως 4096.                                                                                                                                                                                                  |
+| `authnContextClassRef`     | `string`                                    | `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified` | Το `AuthnContextClassRef` που δηλώνεται σε κάθε assertion. Ορίστε το σε αυτό που εγγυάται η σύνδεσή σας. Δεν μπορεί να συνδυαστεί με το `authnContext`.                                                                                                          |
+| `authnContext`             | `{ levels, current }`                       | Κανένα                                               | Έλεγχος ταυτότητας step-up. Δείτε την ενότητα [Ζητούμενο πλαίσιο ελέγχου ταυτότητας](/docs/plugins/saml-idp/flows#requested-authentication-context).                                                                                                             |
+| `sessionNotOnOrAfter`      | `false`, `"idp-session"` ή `{ maxSeconds }` | `false`                                              | Στέλνει το `SessionNotOnOrAfter` για να δηλώσει στους παρόχους υπηρεσιών πότε να τερματίσουν τη δική τους συνεδρία. Το `maxSeconds` είναι από 60 έως 2592000 και δεν ξεπερνά ποτέ τη λήξη της συνεδρίας του IdP. Κάθε πάροχος υπηρεσιών μπορεί να το παρακάμψει. |
+| `signMetadata`             | `boolean`                                   | `false`                                              | Υπογράφει το έγγραφο μεταδεδομένων με το ενεργό κλειδί υπογραφής.                                                                                                                                                                                                |
+| `accountPolicy`            | `object`                                    | Δείτε παρακάτω                                       | Ποιοι χρήστες και ποιες συνεδρίες μπορούν να λαμβάνουν assertions. Δείτε την ενότητα [Πολιτική λογαριασμών](/docs/plugins/saml-idp/users-and-access#account-policy).                                                                                             |
+| `schemaValidator`          | `SchemaValidator`                           | `libxml2Validator()`                                 | Επικυρώνει κάθε εισερχόμενο μήνυμα SAML. Ένα αντικείμενο με μια μέθοδο `validate(xml, kind)`. Δεν χρειάζεται να το αλλάξετε.                                                                                                                                     |
+
+Το `accountPolicy` έχει τρία πεδία:
+
+* `requireEmailVerified`, προεπιλογή `true`: απορρίπτει χρήστες των οποίων το email δεν έχει επαληθευτεί.
+* `allowImpersonatedSessions`, προεπιλογή `false`: επιτρέπει συνεδρίες που δημιουργούνται με ανάληψη ταυτότητας χρήστη από διαχειριστή.
+* `allowAnonymousUsers`, προεπιλογή `false`: επιτρέπει χρήστες του plugin anonymous.
+
+### Επιλογές υπογραφής \[#signing-options]
+
+Το `signing` δέχεται ένα κλειδί που δίνετε εσείς ή `{ managed: true }` για ένα κλειδί που δημιουργεί και αποθηκεύει το plugin. Δείτε την ενότητα [Υπογραφή και κρυπτογράφηση](/docs/plugins/saml-idp/signing-and-encryption).
+
+| Επιλογή                  | Τύπος                         | Προεπιλογή                     | Περιγραφή                                                                                                                                                             |
+| ------------------------ | ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `privateKey`             | `string`                      | Υποχρεωτικό χωρίς το `managed` | Ιδιωτικό κλειδί PEM, PKCS#1 ή PKCS#8, μη κρυπτογραφημένο, RSA με τουλάχιστον 2048 bits.                                                                               |
+| `certificate`            | `string`                      | Υποχρεωτικό χωρίς το `managed` | Πιστοποιητικό X.509 σε PEM που αντιστοιχεί στο `privateKey`.                                                                                                          |
+| `additionalCertificates` | `string[]`                    | `[]`                           | Επιπλέον πιστοποιητικά προς δημοσίευση στα μεταδεδομένα, όπως το επόμενο κλειδί κατά την εναλλαγή. Δεν υπογράφουν ποτέ.                                               |
+| `managed`                | `true`                        | Δεν έχει οριστεί               | Χρησιμοποιεί ένα κλειδί που το plugin δημιουργεί, αποθηκεύει κρυπτογραφημένο και εναλλάσσει μέσω του API.                                                             |
+| `initialKey`             | `{ privateKey, certificate }` | Δεν έχει οριστεί               | Με το `managed`: ένα υπάρχον κλειδί που αποθηκεύεται ως πρώτο κλειδί, αντί να δημιουργηθεί νέο.                                                                       |
+| `keyEncryptionSecret`    | `string`                      | Το μυστικό του Entro Auth      | Με το `managed`: το μυστικό, τουλάχιστον 32 χαρακτήρων, που κρυπτογραφεί το αποθηκευμένο ιδιωτικό κλειδί. Προεπιλογή το `secrets` του Entro Auth, αλλιώς το `secret`. |
+| `minPublishedSeconds`    | `number`                      | `86400`                        | Με το `managed`: πόσο χρόνο πρέπει να είναι δημοσιευμένο ένα επόμενο κλειδί πριν από την ενεργοποίηση, από 0 έως 31536000.                                            |
+| `signatureAlgorithm`     | `string`                      | `"rsa-sha256"`                 | `"rsa-sha256"`, `"rsa-sha512"` ή `"rsa-sha1"`. Το SHA-1 χρειάζεται και το `allowInsecureSha1`.                                                                        |
+| `digestAlgorithm`        | `string`                      | `"sha256"`                     | `"sha256"`, `"sha512"` ή `"sha1"`. Το SHA-1 χρειάζεται και το `allowInsecureSha1`.                                                                                    |
+| `allowInsecureSha1`      | `boolean`                     | `false`                        | Επιτρέπει το SHA-1 για την υπογραφή και για την επαλήθευση των υπογραφών των παρόχων υπηρεσιών. Καταγράφει προειδοποίηση κατά την εκκίνηση.                           |
+| `sign`                   | `string`                      | `"both"`                       | Ποια μέρη μιας απόκρισης υπογράφονται: `"both"`, `"response"` ή `"assertion"`. Κάθε πάροχος υπηρεσιών μπορεί να το παρακάμψει.                                        |
+
+### Δυνατότητες \[#features]
+
+| Επιλογή         | Τύπος                         | Προεπιλογή | Περιγραφή                                                                                                                                                                                                 |
+| --------------- | ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `singleLogout`  | `{ enabled }`                 | Ανενεργό   | Ενεργοποιεί το SAML Single Logout. Δείτε την ενότητα [Single Logout](/docs/plugins/saml-idp/single-logout).                                                                                               |
+| `registry`      | `object`                      | Ανενεργό   | Αποθηκεύει παρόχους υπηρεσιών στη βάση δεδομένων. Δείτε την ενότητα [Επιλογές του μητρώου](#registry-options).                                                                                            |
+| `tenants`       | `object`                      | Ανενεργό   | Ένας πάροχος ταυτότητας ανά οργανισμό. Δείτε την ενότητα [Επιλογές των tenants](#tenant-options).                                                                                                         |
+| `events`        | `object`                      | Κανένα     | Callbacks για όσα έκανε ο IdP. Δείτε την ενότητα [Συμβάντα](#events).                                                                                                                                     |
+| `auditLog`      | `{ enabled, retentionDays? }` | Ανενεργό   | Γράφει τα συμβάντα στον πίνακα `samlIdpAuditEvent`. Το `retentionDays` είναι από 1 έως 3650, με προεπιλογή 90· οι παλαιότερες γραμμές διαγράφονται.                                                       |
+| `tokenExchange` | `{ enabled }`                 | Ανενεργό   | Επιτρέπει στους αποθηκευμένους παρόχους υπηρεσιών να ορίζουν το `tokenExchange`. Δείτε την ενότητα [Ανταλλαγή assertion](#assertion-exchange).                                                            |
+| `schema`        | `object`                      | Κανένα     | Μετονομάζει τα μοντέλα και τα πεδία του plugin, όπως και στα άλλα plugins του Entro Auth. Οι αντιστοιχίσεις πεδίων χρησιμοποιούν τα κλειδιά ιδιοτήτων του σχήματος, όχι τα πραγματικά ονόματα των στηλών. |
+
+### Επιλογές του μητρώου \[#registry-options]
+
+Ορίστε αυτές τις επιλογές κάτω από το `registry`.
+
+| Επιλογή        | Τύπος                            | Προεπιλογή  | Περιγραφή                                                                                                                                                                                        |
+| -------------- | -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`      | `boolean`                        | Υποχρεωτικό | Προσθέτει τον πίνακα `samlIdpServiceProvider` και φορτώνει τους αποθηκευμένους παρόχους υπηρεσιών.                                                                                               |
+| `canManage`    | `({ user, session }) => boolean` | Κανένα      | Ποιος μπορεί να χρησιμοποιεί το API του μητρώου. Μόνο η επιστρεφόμενη τιμή `true` ακριβώς επιτρέπει την πρόσβαση· μια εξαίρεση την απορρίπτει.                                                   |
+| `permissions`  | `boolean`                        | `false`     | Ελέγχει κάθε ενέργεια του μητρώου με τον έλεγχο πρόσβασης του plugin admin, χρησιμοποιώντας το `samlIdpStatements`. Αν υπάρχει και το `canManage`, πρέπει να επιτρέπουν την πρόσβαση και τα δύο. |
+| `cacheSeconds` | `number`                         | `60`        | Πόσο χρόνο κρατά στην cache κάθε instance του διακομιστή έναν αποθηκευμένο πάροχο υπηρεσιών, αλλά και μια αναζήτηση χωρίς αποτέλεσμα, από 0 έως 3600.                                            |
+| `authorize`    | `(ctx) => AuthorizeResult`       | Επιτρέπει   | Το hook `authorize` για τους αποθηκευμένους παρόχους υπηρεσιών, που δεν μπορούν να περιέχουν συναρτήσεις.                                                                                        |
+
+Το API του μητρώου είναι διαθέσιμο μόνο όταν το `enabled` έχει οριστεί μαζί με το `canManage`, το `permissions` ή το `tenants.delegation`. Δείτε την ενότητα [Δικαιώματα του μητρώου](/docs/plugins/saml-idp/service-providers#registry-permissions).
+
+### Επιλογές των tenants \[#tenant-options]
+
+Ορίστε αυτές τις επιλογές κάτω από το `tenants`. Τα tenants χρειάζονται το plugin organization, το `registry.enabled` και ένα σταθερό base URL. Δείτε την ενότητα [Πολλαπλά tenants](/docs/plugins/saml-idp/multi-tenant).
+
+| Επιλογή               | Τύπος                       | Προεπιλογή                     | Περιγραφή                                                                                                                                       |
+| --------------------- | --------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                   | Υποχρεωτικό                    | Ενεργοποιεί τα tenants.                                                                                                                         |
+| `keys`                | `"shared"` ή `"per-tenant"` | `"shared"`                     | Αν τα tenants υπογράφουν με το `signing` ή το καθένα με δικό του κλειδί, αποθηκευμένο στο `samlIdpTenantKey`.                                   |
+| `keyEncryptionSecret` | `string`                    | Το μυστικό του Entro Auth      | Με κλειδιά ανά tenant: το μυστικό, τουλάχιστον 32 χαρακτήρων, που κρυπτογραφεί τα ιδιωτικά κλειδιά των tenants.                                 |
+| `minPublishedSeconds` | `number`                    | `86400`                        | Με κλειδιά ανά tenant: πόσο χρόνο πρέπει να είναι δημοσιευμένο ένα επόμενο κλειδί πριν από την ενεργοποίηση, από 0 έως 31536000.                |
+| `delegation`          | `object`                    | Ανενεργό                       | Μόνο με κλειδιά ανά tenant: επιτρέπει στους διαχειριστές του ίδιου του οργανισμού να διαχειρίζονται τους παρόχους υπηρεσιών του tenant του.     |
+| `cacheSeconds`        | `number`                    | `registry.cacheSeconds` ή `60` | Πόσο χρόνο κρατά στην cache κάθε instance του διακομιστή ένα tenant, μια αναζήτηση χωρίς αποτέλεσμα και τα κλειδιά ενός tenant, από 0 έως 3600. |
+
+Το `delegation` έχει τρία πεδία:
+
+* `roles`, προεπιλογή `["owner", "admin"]`: οι ρόλοι του οργανισμού που μπορούν να διαχειρίζονται τους παρόχους υπηρεσιών του tenant.
+* `userFields`, προεπιλογή `["email", "name", "id"]`: τα μόνα πεδία χρήστη που μπορεί να στείλει ένας πάροχος υπηρεσιών υπό ανάθεση ως attributes ή ως NameID.
+* `allowMetadataUrl`, προεπιλογή `false`: αν οι πάροχοι υπηρεσιών υπό ανάθεση μπορούν να ορίζουν το `metadata.url`, που κάνει τον διακομιστή σας να ανακτά αυτό το URL.
+
+## Επιλογές παρόχου υπηρεσιών \[#service-provider-options]
+
+Κάθε καταχώριση του `serviceProviders`, και κάθε πάροχος υπηρεσιών που αποθηκεύεται μέσω του μητρώου, δέχεται αυτά τα πεδία. Οι αποθηκευμένοι πάροχοι υπηρεσιών είναι απλό JSON: δεν μπορούν να χρησιμοποιήσουν τα πεδία με την ένδειξη «μόνο στον κώδικα», το `attributes` τους πρέπει να είναι αντιστοίχιση (map) και το `nameId` τους πρέπει να είναι `{ field }`.
+
+| Πεδίο                    | Τύπος                                            | Προεπιλογή                                                                                                                                                              | Περιγραφή                                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                         | Υποχρεωτικό                                                                                                                                                             | Το δικό σας όνομα για τον πάροχο υπηρεσιών, 1 έως 64 χαρακτήρες από τους `A-Z`, `a-z`, `0-9`, `_` και `-`. Χρησιμοποιείται στα logs, στα συμβάντα, στο μητρώο και στο `/saml2/idp/init?sp=`. Μοναδικό σε όλα τα tenants.                  |
+| `entityId`               | `string`                                         | Υποχρεωτικό                                                                                                                                                             | Το entity ID του παρόχου υπηρεσιών, που πρέπει να ταιριάζει ακριβώς με το `Issuer` του αιτήματος.                                                                                                                                         |
+| `acsUrls`                | `string[]`                                       | Υποχρεωτικό                                                                                                                                                             | Τα επιτρεπόμενα URLs Assertion Consumer Service. Το καθένα πρέπει να είναι `https`, ή `http` για `localhost`, `127.0.0.1` ή `[::1]`, χωρίς fragment ή διαπιστευτήρια. Τα URLs που ζητούνται πρέπει να ταιριάζουν ακριβώς με ένα από αυτά. |
+| `nameIdFormat`           | `string`                                         | `"emailAddress"`                                                                                                                                                        | `"emailAddress"`, `"persistent"`, `"transient"`, `"unspecified"` ή ένα πλήρες URN μορφής NameID. Δείτε την ενότητα [NameID](/docs/plugins/saml-idp/users-and-access#nameid).                                                              |
+| `nameId`                 | `(user) => string` ή `{ field }`                 | Εξαρτάται από τη μορφή                                                                                                                                                  | Η τιμή του NameID. Η μορφή συνάρτησης είναι μόνο στον κώδικα.                                                                                                                                                                             |
+| `attributes`             | `AttributeMap` ή συνάρτηση                       | Κανένα                                                                                                                                                                  | Τα attributes που στέλνονται. Η μορφή συνάρτησης είναι μόνο στον κώδικα. Δείτε την ενότητα [Attributes](/docs/plugins/saml-idp/users-and-access#attributes).                                                                              |
+| `organization`           | `{ slug?, id?, roles? }`                         | Κανένα                                                                                                                                                                  | Μόνο τα μέλη αυτού του οργανισμού, και με το `roles` μόνο τα μέλη με έναν από αυτούς τους ρόλους, μπορούν να χρησιμοποιούν τον πάροχο υπηρεσιών. Δώστε ακριβώς ένα από τα `slug` και `id`.                                                |
+| `authorize`              | `(ctx) => AuthorizeResult`                       | Επιτρέπει                                                                                                                                                               | Μόνο στον κώδικα. Αποφασίζει ανά χρήστη. Δείτε την ενότητα [Το hook authorize](/docs/plugins/saml-idp/users-and-access#the-authorize-hook).                                                                                               |
+| `requestSignatures`      | `"require"`, `"verify-if-signed"` ή `"ignore"`   | `"verify-if-signed"` με πιστοποιητικά, αλλιώς `"ignore"`. Με το `metadata.url`, `"require"` μόλις τα μεταδεδομένα που ανακτήθηκαν δηλώσουν `AuthnRequestsSigned="true"` | Πώς ελέγχονται οι υπογραφές στα αιτήματα του παρόχου υπηρεσιών. Δείτε την ενότητα [Υπογεγραμμένα αιτήματα](/docs/plugins/saml-idp/security#signed-requests).                                                                              |
+| `spCertificates`         | `string` ή `string[]`                            | Κανένα                                                                                                                                                                  | Τα πιστοποιητικά PEM με τα οποία ο πάροχος υπηρεσιών υπογράφει τα αιτήματα. Γίνεται δεκτή υπογραφή από οποιοδήποτε από αυτά.                                                                                                              |
+| `metadata`               | `{ url, refreshSeconds?, signingCertificates? }` | Κανένα                                                                                                                                                                  | Διατηρεί ενημερωμένα τα πιστοποιητικά του παρόχου υπηρεσιών από το URL μεταδεδομένων του. Δείτε την ενότητα [Διατήρηση ενημερωμένων πιστοποιητικών](/docs/plugins/saml-idp/service-providers#keep-certificates-current).                  |
+| `allowIdpInitiated`      | `boolean`                                        | `false`                                                                                                                                                                 | Επιτρέπει τη σύνδεση IdP-initiated. Δείτε την ενότητα [Σύνδεση IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in).                                                                                                        |
+| `idpInitiatedRelayState` | `string`                                         | Κανένα                                                                                                                                                                  | Το `RelayState` που στέλνεται με τις αποκρίσεις IdP-initiated. Απαιτεί το `allowIdpInitiated`.                                                                                                                                            |
+| `allowedRelayStates`     | `string[]`                                       | `[]`                                                                                                                                                                    | Οι τιμές `RelayState` που μπορεί να επιλέξει ένας σύνδεσμος εκκίνησης, με ακριβή αντιστοίχιση. Απαιτεί το `allowIdpInitiated`.                                                                                                            |
+| `singleLogoutService`    | `{ url, binding?, responseUrl? }`                | Κανένα                                                                                                                                                                  | Πού λαμβάνει ο πάροχος υπηρεσιών τα μηνύματα αποσύνδεσης. Το `binding` είναι `"redirect"` (προεπιλογή) ή `"post"`. Δείτε την ενότητα [Single Logout](/docs/plugins/saml-idp/single-logout).                                               |
+| `sign`                   | `"both"`, `"response"` ή `"assertion"`           | `signing.sign`                                                                                                                                                          | Παρακάμπτει ποια μέρη υπογράφονται για αυτόν τον πάροχο υπηρεσιών.                                                                                                                                                                        |
+| `attributeNameFormat`    | `"basic"`, `"uri"` ή `"unspecified"`             | `"basic"`                                                                                                                                                               | Το `NameFormat` με το οποίο δηλώνονται τα attributes αυτού του παρόχου υπηρεσιών.                                                                                                                                                         |
+| `encryption`             | `object`                                         | Κανένα                                                                                                                                                                  | Κρυπτογραφεί τα assertions προς αυτόν τον πάροχο υπηρεσιών. Δείτε την ενότητα [Κρυπτογραφημένα assertions](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).                                                           |
+| `sessionNotOnOrAfter`    | Ίδιος με την επιλογή του plugin                  | Η επιλογή του plugin                                                                                                                                                    | Παρακάμπτει το `sessionNotOnOrAfter` για αυτόν τον πάροχο υπηρεσιών.                                                                                                                                                                      |
+| `tenant`                 | `string`                                         | Κανένα                                                                                                                                                                  | Το ID οργανισμού του tenant στο οποίο ανήκει αυτός ο πάροχος υπηρεσιών. Απαιτεί το `tenants.enabled`.                                                                                                                                     |
+| `tokenExchange`          | `{ clientId }`                                   | Κανένα                                                                                                                                                                  | Ο OAuth client που μπορεί να ανταλλάσσει τα assertions αυτού του παρόχου υπηρεσιών. Δείτε την ενότητα [Ανταλλαγή assertion](#assertion-exchange).                                                                                         |
+
+Το `metadata.url` πρέπει να είναι `https`. Το `metadata.refreshSeconds` είναι από 300 έως 604800, με προεπιλογή 86400. Το `encryption` δέχεται τα `certificate` (υποχρεωτικό), `dataAlgorithm` (`"aes256-gcm"` από προεπιλογή, `"aes128-gcm"` ή `"aes256-cbc"` με `allowInsecureCbc: true`) και `keyAlgorithm` (`"rsa-oaep"` από προεπιλογή ή `"rsa-oaep-sha256"`).
+
+## Plugin του client \[#client-plugin]
+
+Το `samlIdpClient()` από το `@entro-auth/saml-idp/client` δίνει τύπους στο API του μητρώου με βάση το plugin του διακομιστή και προσθέτει βοηθητικές συναρτήσεις για τις ροές στον browser:
+
+| Ενέργεια                                              | Περιγραφή                                                                              |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `authClient.samlIdp.launch(spId, { relayState? })`    | Μεταβαίνει στη σύνδεση IdP-initiated για έναν πάροχο υπηρεσιών με `allowIdpInitiated`. |
+| `authClient.samlIdp.launchUrl(spId, { relayState? })` | Επιστρέφει αυτό το URL αντί να μεταβεί σε αυτό.                                        |
+| `authClient.samlIdp.signOutEverywhere({ returnTo? })` | Μεταβαίνει στο `/saml2/idp/logout`, που χρειάζεται το `singleLogout.enabled`.          |
+| `authClient.samlIdp.logoutUrl({ returnTo? })`         | Επιστρέφει αυτό το URL αντί να μεταβεί σε αυτό.                                        |
+
+Οι βοηθητικές συναρτήσεις μετάβασης χρειάζονται browser. Εκτός browser, οι βοηθητικές συναρτήσεις URL χρειάζονται ένα `baseURL` στο `createAuthClient`.
+
+Οι διαδρομές του μητρώου είναι διαθέσιμες ως `authClient.samlIdp.serviceProviders.get`, `.create`, `.update` και `.delete`, ως `authClient.samlIdp.tenants()` με `.get`, `.create`, `.update` και `.delete`, και ως `authClient.samlIdp.signingKeys()` με `.rotate`, `.activate` και `.retire`, όταν τις παρέχει ο διακομιστής.
+
+## Endpoints \[#endpoints]
+
+Οι διαδρομές είναι σχετικές με το base path του auth, από προεπιλογή `/api/auth`. Τα endpoints του πρωτοκόλλου SAML είναι πλοηγήσεις του browser και αιτήματα παρόχων υπηρεσιών, οπότε ο client δεν τα καλεί απευθείας.
+
+### Endpoints πρωτοκόλλου \[#protocol-endpoints]
+
+| Μέθοδος      | Διαδρομή                          | Διαθέσιμο όταν                       | Σκοπός                                                                        |
+| ------------ | --------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
+| `GET`        | `/saml2/idp/metadata`             | Πάντα                                | Τα μεταδεδομένα του IdP, ως `application/samlmetadata+xml`.                   |
+| `GET` `POST` | `/saml2/idp/sso`                  | Πάντα                                | Λαμβάνει AuthnRequests μέσω HTTP-Redirect και HTTP-POST. Χωρίς έλεγχο origin. |
+| `GET`        | `/saml2/idp/resume?rid=`          | Πάντα                                | Πού επιστρέφει τον χρήστη η σελίδα σύνδεσης.                                  |
+| `GET`        | `/saml2/idp/init?sp=&RelayState=` | Πάντα                                | Σύνδεση IdP-initiated.                                                        |
+| `GET` `POST` | `/saml2/idp/slo`                  | `singleLogout.enabled`               | Λαμβάνει LogoutRequests και LogoutResponses. Χωρίς έλεγχο origin.             |
+| `GET`        | `/saml2/idp/logout?returnTo=`     | `singleLogout.enabled`               | Ξεκινά αποσύνδεση από την εφαρμογή σας.                                       |
+| `GET`        | `/saml2/idp/metadata/:tenant`     | `tenants.enabled`                    | Τα μεταδεδομένα ενός tenant.                                                  |
+| `GET` `POST` | `/saml2/idp/sso/:tenant`          | `tenants.enabled`                    | Το SSO URL ενός tenant.                                                       |
+| `GET` `POST` | `/saml2/idp/slo/:tenant`          | `tenants.enabled` και `singleLogout` | Το SLO URL ενός tenant.                                                       |
+
+### API του μητρώου \[#registry-api]
+
+Αυτές οι διαδρομές είναι διαθέσιμες όταν είναι διαθέσιμο το API του μητρώου: `registry.enabled` με `canManage`, `permissions` ή `tenants.delegation`. Κάθε διαδρομή χρειάζεται συνεδρία που διαβάζεται από τον χώρο αποθήκευσης συνεδριών, δεν προέρχεται από ανάληψη ταυτότητας χρήστη και ανήκει σε χρήστη που δεν είναι αποκλεισμένος. Οι αλλαγές εξακολουθούν να περνούν από τους ελέγχους origin του Entro Auth.
+
+| Μέθοδος | Διαδρομή                             | Σώμα ή query                                    | Επιστρέφει                      | Διαθέσιμο όταν               |
+| ------- | ------------------------------------ | ----------------------------------------------- | ------------------------------- | ---------------------------- |
+| `GET`   | `/saml-idp/service-providers`        | `?tenantId=`                                    | `{ serviceProviders }`          | Πάντα                        |
+| `GET`   | `/saml-idp/service-providers/get`    | `?id=`                                          | `{ serviceProvider }`           | Πάντα                        |
+| `POST`  | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`                 | `{ serviceProvider }`           | Πάντα                        |
+| `POST`  | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }`            | `{ serviceProvider }`           | Πάντα                        |
+| `POST`  | `/saml-idp/service-providers/delete` | `{ id }`                                        | `{ deleted }`                   | Πάντα                        |
+| `GET`   | `/saml-idp/audit`                    | `?tenantId=&limit=&before=`                     | `{ events }`                    | `auditLog.enabled`           |
+| `GET`   | `/saml-idp/signing-keys`             | Κανένα                                          | `{ keys, warnings }`            | `signing.managed`            |
+| `POST`  | `/saml-idp/signing-keys/rotate`      | `{ privateKey?, certificate? }`                 | `{ keys, warnings }`            | `signing.managed`            |
+| `POST`  | `/saml-idp/signing-keys/activate`    | `{ force? }`                                    | `{ keys, warnings }`            | `signing.managed`            |
+| `POST`  | `/saml-idp/signing-keys/retire`      | `{}`                                            | `{ keys, warnings }`            | `signing.managed`            |
+| `GET`   | `/saml-idp/tenants`                  | Κανένα                                          | `{ tenants }`                   | `tenants.enabled`            |
+| `GET`   | `/saml-idp/tenants/get`              | `?organizationId=`                              | `{ tenant }`                    | `tenants.enabled`            |
+| `POST`  | `/saml-idp/tenants/create`           | `{ organizationId, tenantKey?, enabled? }`      | `{ tenant }`                    | `tenants.enabled`            |
+| `POST`  | `/saml-idp/tenants/update`           | `{ organizationId, enabled }`                   | `{ tenant }`                    | `tenants.enabled`            |
+| `POST`  | `/saml-idp/tenants/delete`           | `{ organizationId }`                            | `{ deleted }`                   | `tenants.enabled`            |
+| `GET`   | `/saml-idp/tenants/keys`             | `?organizationId=`                              | `{ tenant }`, με τα κλειδιά του | `tenants.keys: "per-tenant"` |
+| `POST`  | `/saml-idp/tenants/keys/rotate`      | `{ organizationId, privateKey?, certificate? }` | `{ tenant }`                    | `tenants.keys: "per-tenant"` |
+| `POST`  | `/saml-idp/tenants/keys/activate`    | `{ organizationId, force? }`                    | `{ tenant }`                    | `tenants.keys: "per-tenant"` |
+| `POST`  | `/saml-idp/tenants/keys/retire`      | `{ organizationId }`                            | `{ tenant }`                    | `tenants.keys: "per-tenant"` |
+
+Στον διακομιστή, καλέστε τις μέσω του `auth.api` με τις κεφαλίδες του αιτήματος, για παράδειγμα `auth.api.samlIdpCreateServiceProvider({ body, headers })`. Το `/saml-idp/audit` δέχεται `limit` από 1 έως 500, με προεπιλογή 100, και `before` ως χρόνο ISO 8601 για μετάβαση σε παλαιότερες σελίδες.
+
+### Endpoints μόνο για τον διακομιστή \[#server-only-endpoints]
+
+Αυτά δεν έχουν URL. Καλέστε τα από κώδικα διακομιστή.
+
+| Συνάρτηση                                                       | Διαθέσιμη όταν                                   | Σκοπός                                                                                                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth.api.samlIdpListSessionParticipants({ body: { userId } })` | `singleLogout.enabled` ή `events.onSessionEnded` | Επιστρέφει `{ participants, truncated }`: τους παρόχους υπηρεσιών που έλαβαν assertions στις συνεδρίες του χρήστη, ενεργές ή τερματισμένες.                             |
+| `auth.api.samlIdpBackfillServiceProviderKeys()`                 | `tenants.enabled`                                | Συμπληρώνει τα `tenantId` και `lookupKey` στους αποθηκευμένους παρόχους υπηρεσιών που είχαν αποθηκευτεί πριν από τα tenants. Επιστρέφει `{ updated, skipped, failed }`. |
+
+### Εγγραφές \[#records]
+
+Το API του μητρώου επιστρέφει τους παρόχους υπηρεσιών σε μία μορφή, το `ServiceProviderRecord`:
+
+| Πεδίο                                 | Πάροχοι υπηρεσιών στον κώδικα       | Αποθηκευμένοι πάροχοι υπηρεσιών                         |
+| ------------------------------------- | ----------------------------------- | ------------------------------------------------------- |
+| `id`, `entityId`                      | Έχουν οριστεί                       | Έχουν οριστεί                                           |
+| `source`                              | `"code"`                            | `"database"`                                            |
+| `enabled`                             | `true`                              | Όπως είναι αποθηκευμένο                                 |
+| `valid`                               | `true`, ελέγχεται κατά την εκκίνηση | Αν τον χρησιμοποιεί η σύνδεση                           |
+| `issues`                              | `[]`                                | Γιατί δεν χρησιμοποιείται, αν δεν χρησιμοποιείται       |
+| `warnings`                            | Μόνο προειδοποιήσεις επικάλυψης     | Αποδεκτές ρυθμίσεις που αξίζει να ελέγξετε              |
+| `config`                              | `null`                              | Το αποθηκευμένο JSON                                    |
+| `createdAt`, `updatedAt`, `updatedBy` | `null`                              | Πότε, και από ποιον χρήστη, αποθηκεύτηκε τελευταία φορά |
+| `tenantId`                            | Με tenants: το tenant ή `null`      | Με tenants: το tenant ή `null`                          |
+
+Ένα `TenantRecord` έχει τα `organizationId`, `tenantKey`, `entityId`, `metadataUrl`, `ssoUrl`, `sloUrl` (`null` χωρίς Single Logout), `enabled`, `createdAt`, `updatedAt` και `updatedBy`. Με κλειδιά ανά tenant έχει επίσης τα `signing` (`"own"` ή `"shared"`), `keys` και `warnings` για πιστοποιητικά που λήγουν μέσα σε 30 ημέρες ή έχουν λήξει.
+
+Ένα κλειδί υπογραφής, στο `keys`, έχει τα `kid`, `state` (`"next"`, `"active"`, `"previous"` ή `"retired"`), `certificate`, `notAfter`, `createdAt`, `activatedAt` και, για ένα επόμενο κλειδί, `activatableAt`. Τα ιδιωτικά κλειδιά δεν επιστρέφονται ποτέ.
+
+## Κωδικοί σφάλματος \[#error-codes]
+
+Οι κωδικοί εξάγονται ως `SAML_IDP_ERROR_CODES` και βρίσκονται στο `$ERROR_CODES` του plugin.
+
+Τα σφάλματα κατά τη σύνδεση και την αποσύνδεση εμφανίζονται ως σελίδα σφάλματος HTML με ένα σταθερό μήνυμα και τον κωδικό. Η αιτία καταγράφεται στο log σε επίπεδο debug και δεν εμφανίζεται ποτέ στη σελίδα.
+
+| Κωδικός                     | HTTP | Πότε                                                                                                                                                                                           |
+| --------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_SERVICE_PROVIDER`  | 400  | Το `Issuer` του αιτήματος δεν είναι γνωστός, ενεργοποιημένος και έγκυρος πάροχος υπηρεσιών του IdP του URL· το `/saml2/idp/init` δεν έχει `sp`· ή ένα tenant είναι άγνωστο ή απενεργοποιημένο. |
+| `ACS_URL_NOT_ALLOWED`       | 400  | Το ACS URL που ζητήθηκε δεν είναι ένα από τα `acsUrls` του παρόχου υπηρεσιών.                                                                                                                  |
+| `IDP_INITIATED_NOT_ALLOWED` | 400  | Σύνδεση IdP-initiated για έναν πάροχο υπηρεσιών που είναι άγνωστος ή δεν έχει ορίσει το `allowIdpInitiated`.                                                                                   |
+| `INVALID_SAML_REQUEST`      | 400  | Η επικύρωση του μηνύματος απέτυχε. Δείτε την ενότητα [Επικύρωση εισερχόμενων μηνυμάτων](/docs/plugins/saml-idp/security#inbound-message-validation).                                           |
+| `UNSIGNED_SAML_REQUEST`     | 400  | Μια απαιτούμενη υπογραφή λείπει ή δεν επαληθεύεται.                                                                                                                                            |
+| `DUPLICATE_REQUEST_ID`      | 400  | Το ID του αιτήματος έχει ήδη υποβληθεί σε επεξεργασία για αυτόν τον πάροχο υπηρεσιών.                                                                                                          |
+| `RELAY_STATE_TOO_LONG`      | 400  | Το `RelayState` είναι μεγαλύτερο από το `relayStateMaxBytes`.                                                                                                                                  |
+| `PENDING_REQUEST_NOT_FOUND` | 400  | Ένας σύνδεσμος συνέχισης (resume) ή επανεισόδου POST είναι άγνωστος, έχει λήξει, έχει ήδη χρησιμοποιηθεί ή άνοιξε σε άλλον browser.                                                            |
+| `ACCESS_DENIED`             | 403  | Ο κανόνας οργανισμού ή το `authorize` απέρριψε τον χρήστη.                                                                                                                                     |
+| `ACCOUNT_INACTIVE`          | 403  | Ο χρήστης έχει διαγραφεί ή αποκλειστεί, ή η συνεδρία δεν υπάρχει πλέον ή έχει λήξει.                                                                                                           |
+| `EMAIL_NOT_VERIFIED`        | 403  | Το email του χρήστη δεν έχει επαληθευτεί και το `accountPolicy.requireEmailVerified` είναι ενεργό.                                                                                             |
+| `SESSION_NOT_ALLOWED`       | 403  | Μια συνεδρία με ανάληψη ταυτότητας χρήστη ή ένας ανώνυμος χρήστης, που απορρίφθηκε από την πολιτική λογαριασμών.                                                                               |
+| `REAUTHENTICATION_REQUIRED` | 401  | Ο πάροχος υπηρεσιών έστειλε `ForceAuthn` και η συνεδρία είναι παλαιότερη από το αίτημα.                                                                                                        |
+| `INTERNAL_ERROR`            | 500  | Ο IdP δεν μπόρεσε να ολοκληρώσει το αίτημα, για παράδειγμα επειδή ένα hook προκάλεσε εξαίρεση. Η αιτία βρίσκεται στο log.                                                                      |
+| `LOGOUT_NOT_SUPPORTED`      | 400  | Ένα μήνυμα αποσύνδεσης για πάροχο υπηρεσιών χωρίς `singleLogoutService`.                                                                                                                       |
+| `LOGOUT_STATE_NOT_FOUND`    | 400  | Ένα βήμα αποσύνδεσης που είναι άγνωστο, έχει λήξει ή έχει ήδη ολοκληρωθεί.                                                                                                                     |
+| `INVALID_RETURN_TO`         | 400  | Το `returnTo` δεν είναι διαδρομή στο ίδιο origin ούτε αξιόπιστο origin.                                                                                                                        |
+
+Το API του μητρώου απαντά με σφάλματα JSON στη μορφή `{ code, message }` του Entro Auth:
+
+| Κωδικός                        | HTTP | Πότε                                                                                                                                                   |
+| ------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `REGISTRY_NOT_ALLOWED`         | 403  | Ο χρήστης δεν επιτρέπεται να εκτελέσει την ενέργεια, η συνεδρία είναι με ανάληψη ταυτότητας χρήστη ή ο χρήστης είναι αποκλεισμένος.                    |
+| `INVALID_SERVICE_PROVIDER`     | 400  | Η επικύρωση της διαμόρφωσης απέτυχε. Η απόκριση έχει το `issues`, μια λίστα μηνυμάτων.                                                                 |
+| `SERVICE_PROVIDER_EXISTS`      | 409  | Ένας άλλος αποθηκευμένος πάροχος υπηρεσιών έχει αυτό το `id` ή entity ID.                                                                              |
+| `SERVICE_PROVIDER_NOT_FOUND`   | 404  | Κανένας αποθηκευμένος πάροχος υπηρεσιών δεν έχει αυτό το `id`, ή ανήκει σε tenant που δεν διαχειρίζεται ο καλών.                                       |
+| `SERVICE_PROVIDER_IN_CODE`     | 409  | Ένας πάροχος υπηρεσιών στον κώδικα έχει αυτό το `id` ή entity ID.                                                                                      |
+| `INVALID_TENANT`               | 400  | Δεν υπάρχει οργανισμός με αυτό το ID, ή το `tenantKey` δεν είναι έγκυρο. Η απόκριση έχει το `issues`.                                                  |
+| `TENANT_EXISTS`                | 409  | Ο οργανισμός είναι ήδη tenant, ή το `tenantKey` χρησιμοποιείται ήδη.                                                                                   |
+| `TENANT_NOT_FOUND`             | 404  | Ο οργανισμός δεν είναι tenant.                                                                                                                         |
+| `TENANT_HAS_SERVICE_PROVIDERS` | 409  | Το tenant έχει ακόμη παρόχους υπηρεσιών.                                                                                                               |
+| `TENANT_KEY_RETIRED`           | 409  | Το `tenantKey` ανήκε σε tenant που έχει διαγραφεί.                                                                                                     |
+| `INVALID_TENANT_SIGNING_KEY`   | 400  | Ένα κλειδί tenant που ανέβηκε δεν είναι ζεύγος RSA που ταιριάζει, με τουλάχιστον 2048 bits, ή στάλθηκε μόνο ένα από τα `privateKey` και `certificate`. |
+| `TENANT_SIGNING_KEY_EXISTS`    | 409  | Το tenant έχει ήδη επόμενο κλειδί.                                                                                                                     |
+| `TENANT_SIGNING_KEY_NOT_FOUND` | 409  | Δεν υπάρχει κλειδί στην κατάσταση που χρειάζεται το βήμα. Το `state` της απόκρισης δείχνει ποια.                                                       |
+| `TENANT_SIGNING_KEY_TOO_NEW`   | 409  | Το επόμενο κλειδί δεν είναι δημοσιευμένο για `minPublishedSeconds`. Το `activatableAt` της απόκρισης δείχνει πότε μπορεί να ενεργοποιηθεί.             |
+| `INVALID_SIGNING_KEY`          | 400  | Το ίδιο με το `INVALID_TENANT_SIGNING_KEY`, για το διαχειριζόμενο κλειδί.                                                                              |
+| `SIGNING_KEY_EXISTS`           | 409  | Υπάρχει ήδη επόμενο διαχειριζόμενο κλειδί.                                                                                                             |
+| `SIGNING_KEY_NOT_FOUND`        | 409  | Δεν υπάρχει διαχειριζόμενο κλειδί στην κατάσταση που χρειάζεται το βήμα.                                                                               |
+| `SIGNING_KEY_TOO_NEW`          | 409  | Το επόμενο διαχειριζόμενο κλειδί δεν είναι δημοσιευμένο για `signing.minPublishedSeconds`.                                                             |
+
+### Αποκρίσεις κατάστασης SAML \[#saml-status-responses]
+
+Όταν το αίτημα είναι έγκυρο και ο πάροχος υπηρεσιών και το ACS URL είναι αξιόπιστα, ένα αίτημα που ο IdP δεν μπορεί να ικανοποιήσει απαντάται με μια υπογεγραμμένη απόκριση SAML που φέρει κατάσταση σφάλματος και κανένα assertion:
+
+| Κατάσταση                           | Πότε                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `Responder` / `NoPassive`           | `IsPassive="true"` και ο χρήστης θα έπρεπε να συνδεθεί.                                               |
+| `Responder` / `NoAuthnContext`      | Το `RequestedAuthnContext` δεν μπορεί να ικανοποιηθεί.                                                |
+| `Responder` / `UnknownPrincipal`    | Το `Subject` του αιτήματος δεν είναι ο συνδεδεμένος χρήστης.                                          |
+| `Responder` / `InvalidNameIDPolicy` | Η μορφή του `NameIDPolicy` δεν είναι ούτε το `nameIdFormat` του παρόχου υπηρεσιών ούτε `unspecified`. |
+
+## Συμβάντα \[#events]
+
+Οι handlers κάτω από το `events` εκτελούνται στο παρασκήνιο, οπότε δεν καθυστερούν ποτέ μια απόκριση. Αν ένας handler προκαλέσει εξαίρεση, αυτή καταγράφεται στο log και η ροή δεν επηρεάζεται.
+
+| Handler                    | Τύπος συμβάντος            | Πότε                                                                                                                |
+| -------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `onAssertionIssued`        | `assertion.issued`         | Ένα assertion υπογράφηκε και στάλθηκε στο ACS URL του παρόχου υπηρεσιών.                                            |
+| `onAssertionExchanged`     | `assertion.exchanged`      | Ένα assertion ανταλλάχθηκε μέσω της [ανταλλαγής assertion](#assertion-exchange).                                    |
+| `onDenied`                 | `denied`                   | Ο IdP εμφάνισε σελίδα σφάλματος ή έστειλε απόκριση κατάστασης SAML. Περιλαμβάνει αιτήματα χωρίς συνδεδεμένο χρήστη. |
+| `onLogout`                 | `logout`                   | Το Single Logout τερμάτισε μια συνεδρία του IdP.                                                                    |
+| `onSessionEnded`           | `session.ended`            | Μια συνεδρία με συμμετέχοντες παρόχους υπηρεσιών τερματίστηκε χωρίς Single Logout.                                  |
+| `onTenantChanged`          | `tenant.changed`           | Ένας διαχειριστής άλλαξε ένα tenant ή τα κλειδιά του.                                                               |
+| `onSigningKeyChanged`      | `signing-key.changed`      | Το διαχειριζόμενο κλειδί δημιουργήθηκε, εισήχθη, εναλλάχθηκε, ενεργοποιήθηκε ή αποσύρθηκε.                          |
+| `onServiceProviderChanged` | `service-provider.changed` | Ένας αποθηκευμένος πάροχος υπηρεσιών δημιουργήθηκε, ενημερώθηκε, ενεργοποιήθηκε, απενεργοποιήθηκε ή διαγράφηκε.     |
+
+Κάθε συμβάν έχει τα `type` και `at`, καθώς και τα `ipAddress` και `userAgent` όταν προήλθε από αίτημα. Η IP του client διαβάζεται όπως τη διαβάζει το Entro Auth, μέσω του `advanced.ipAddress`. Τα συμβάντα για τον πάροχο υπηρεσιών ενός tenant φέρουν το `tenantId`.
+
+* Το `assertion.issued` έχει τα `spId`, `entityId`, `userId`, `sessionId`, `assertionId`, `initiatedBy` (`"sp"` ή `"idp"`), `inResponseTo`, `acsUrl`, `nameIdFormat`, `nameId`, `attributes` (μόνο ονόματα), `encrypted` και `authnContextClassRef`.
+* Το `denied` έχει το `code` (έναν κωδικό σφάλματος, ή `"SAML_STATUS"` με `status`), τα `spId` και `userId` όταν είναι γνωστά, και το `detail`, μια αιτία που μπορεί να γραφτεί με ασφάλεια στο log.
+* Το `logout` έχει τα `initiatedBy`, `spId` για αποσύνδεση από πάροχο υπηρεσιών, `userId`, `sessionId` και `notifying`, τους παρόχους υπηρεσιών στους οποίους στάλθηκε LogoutRequest.
+* Το `session.ended` έχει τα `userId`, `sessionId`, `reason` (`"revoked"`, `"signed-out"` ή `"expired"`), `participants` και `truncated`.
+
+Με το `auditLog.enabled`, τα συμβάντα γράφονται και στο `samlIdpAuditEvent`. Δύο είδη δεν γράφονται στον πίνακα: τα συμβάντα `denied` χωρίς συνδεδεμένο χρήστη, γιατί μπορεί να τα προκαλέσει οποιοσδήποτε, και τα συμβάντα `session.ended` που είναι λήξεις ή δεν είχαν συμμετέχοντες.
+
+## Ανταλλαγή assertion \[#assertion-exchange]
+
+Η ανταλλαγή assertion επιτρέπει σε έναν διακομιστή εξουσιοδότησης OAuth που εκτελείται στο ίδιο instance του Entro Auth να ελέγχει ένα assertion που εξέδωσε αυτός ο IdP πριν το ανταλλάξει με tokens (ανταλλαγή token κατά το RFC 8693 με subject token SAML 2.0). Το plugin δεν παρέχει token endpoint. Επαληθεύει μόνο το assertion.
+
+Είναι ενεργή όταν ένας πάροχος υπηρεσιών στον κώδικα ορίζει `tokenExchange: { clientId }` ή όταν έχει οριστεί το `tokenExchange.enabled`, που επιτρέπει και στους αποθηκευμένους παρόχους υπηρεσιών να το ορίζουν. Το `sign` του παρόχου υπηρεσιών πρέπει να είναι `"both"` ή `"assertion"`. Για έναν τέτοιο πάροχο υπηρεσιών, κάθε assertion καταγράφεται όταν εκδίδεται και μπορεί να ανταλλαχθεί μία φορά, πριν λήξει.
+
+```ts title="token-endpoint.ts"
+import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+
+const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
+const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+  clientId,
+});
+```
+
+Το `assertionXml` είναι το αποκρυπτογραφημένο στοιχείο `<saml:Assertion>` μόνο του, το πολύ 64 KiB (`MAX_ASSERTION_BYTES`). Το αποτέλεσμα έχει τα `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` και `notOnOrAfter`. Μια απόρριψη προκαλεί `AssertionExchangeError` με ένα `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` ή `ACCOUNT_INACTIVE`. Το μήνυμα προορίζεται για τα logs σας, όχι για τον client.
+
+Γίνεται δεκτό μόνο το τρέχον κλειδί υπογραφής της ταυτότητας που εξέδωσε το assertion, οπότε ένα assertion που υπογράφηκε λίγο πριν από την ενεργοποίηση ενός κλειδιού δεν μπορεί να ανταλλαχθεί μετά από αυτήν.
+
+## Exports \[#exports]
+
+Από το `@entro-auth/saml-idp`:
+
+* `samlIdp`, το plugin του διακομιστή.
+* `SAML_IDP_ERROR_CODES` και `NAMEID_FORMAT`.
+* `SamlIdpConfigError`.
+* `serviceProviderFromMetadata` και `SpMetadataError`. Δείτε την ενότητα [Από μεταδεδομένα](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `samlIdpStatements`, για τον έλεγχο πρόσβασης του plugin admin.
+* `libxml2Validator`, ο προεπιλεγμένος validator σχήματος.
+* `getSamlIdpExchange`, `AssertionExchangeError` και `MAX_ASSERTION_BYTES`.
+* `persistentNameId(secret, spEntityId, tenantId, userId)`, το μόνιμο NameID που στέλνει ο IdP σε έναν πάροχο υπηρεσιών. Το `secret` είναι το μυστικό αναγνωριστικών, το `tenantId` το ID οργανισμού του tenant του παρόχου υπηρεσιών ή `undefined`, και το `userId` το ID χρήστη του Entro Auth.
+* `identifierSecret(ctx, configured)`, το [μυστικό αναγνωριστικών](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): το `configured`, η επιλογή `identifierSecret` του plugin, όταν έχει οριστεί, αλλιώς το παλαιότερο από τα μυστικά του Entro Auth. Το `ctx` είναι ένα context endpoint ή `{ context }` με το auth context του Entro Auth. Μαζί με το `persistentNameId`, υπολογίζει την τιμή εκτός της ροής σύνδεσης, για παράδειγμα για το [provisioning της](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
+* Τύποι όπως `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult` και οι τύποι συμβάντων.
+
+Από το `@entro-auth/saml-idp/client`: `samlIdpClient` και `SAML_IDP_ERROR_CODES`.
+
+## Σχήμα \[#schema]
+
+Οι πίνακες εξαρτώνται από τις επιλογές που ενεργοποιείτε. Εκτελέστε το `npx @entro-auth/cli@latest migrate`, ή το `npx @entro-auth/cli@latest generate` για το σχήμα του adapter σας, αφού τις αλλάξετε. Το Entro Auth προσθέτει το πρωτεύον πεδίο `id` σε κάθε πίνακα.
+
+Το plugin βασίζεται στη βάση δεδομένων για την επιβολή των μοναδικών πεδίων παρακάτω. Η προστασία από επιθέσεις επανάληψης (replay) και το μητρώο δεν ισχύουν χωρίς αυτά, και ο in-memory adapter του Entro Auth δεν τα επιβάλλει.
+
+| Πίνακας                     | Υπάρχει όταν                                     |
+| --------------------------- | ------------------------------------------------ |
+| `samlIdpSeenRequest`        | Πάντα                                            |
+| `samlIdpServiceProvider`    | `registry.enabled`                               |
+| `samlIdpSessionParticipant` | `singleLogout.enabled` ή `events.onSessionEnded` |
+| `samlIdpAuditEvent`         | `auditLog.enabled`                               |
+| `samlIdpTenant`             | `tenants.enabled`                                |
+| `samlIdpRetiredTenantKey`   | `tenants.enabled`                                |
+| `samlIdpTenantKey`          | `tenants.keys: "per-tenant"` ή `signing.managed` |
+
+### samlIdpSeenRequest \[#samlidpseenrequest]
+
+Τα IDs αιτημάτων που έχουν ήδη υποβληθεί σε επεξεργασία, για την προστασία από επιθέσεις επανάληψης (replay).
+
+| Πεδίο       | Τύπος    | Περιγραφή                                                      |
+| ----------- | -------- | -------------------------------------------------------------- |
+| `key`       | `string` | Μοναδικό. Ένα hash του παρόχου υπηρεσιών και του ID αιτήματος. |
+| `spId`      | `string` | Ο πάροχος υπηρεσιών.                                           |
+| `requestId` | `string` | Το ID αιτήματος.                                               |
+| `expiresAt` | `date`   | Με ευρετήριο. Πότε μπορεί να διαγραφεί η γραμμή.               |
+
+### samlIdpServiceProvider \[#samlidpserviceprovider]
+
+Οι αποθηκευμένοι πάροχοι υπηρεσιών.
+
+| Πεδίο       | Τύπος     | Περιγραφή                                                                                      |
+| ----------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `spId`      | `string`  | Μοναδικό. Το `id` του παρόχου υπηρεσιών.                                                       |
+| `entityId`  | `string`  | Μοναδικό χωρίς tenants. Με tenants, με ευρετήριο και μοναδικό ανά tenant μέσω του `lookupKey`. |
+| `config`    | `string`  | Η διαμόρφωση ως JSON.                                                                          |
+| `enabled`   | `boolean` | Αν μπορεί να τον χρησιμοποιεί η σύνδεση.                                                       |
+| `createdAt` | `date`    | Πότε δημιουργήθηκε.                                                                            |
+| `updatedAt` | `date`    | Πότε αποθηκεύτηκε τελευταία φορά.                                                              |
+| `updatedBy` | `string`  | Προαιρετικό. Ο χρήστης που τον αποθήκευσε τελευταίος.                                          |
+| `tenantId`  | `string`  | Με tenants. Με ευρετήριο. Το ID οργανισμού του tenant ή `""` για τον ριζικό (root) IdP.        |
+| `lookupKey` | `string`  | Με tenants. Μοναδικό. Ένα hash του tenant και του entity ID.                                   |
+
+### samlIdpSessionParticipant \[#samlidpsessionparticipant]
+
+Οι πάροχοι υπηρεσιών που έλαβαν assertion σε κάθε συνεδρία.
+
+| Πεδίο          | Τύπος    | Περιγραφή                                                               |
+| -------------- | -------- | ----------------------------------------------------------------------- |
+| `key`          | `string` | Μοναδικό. Ένα hash της συνεδρίας και του παρόχου υπηρεσιών.             |
+| `sessionKey`   | `string` | Με ευρετήριο. Ένα hash του ID συνεδρίας.                                |
+| `userId`       | `string` | Προαιρετικό, με ευρετήριο. Ο χρήστης.                                   |
+| `endedAt`      | `date`   | Προαιρετικό. Ορίζεται όταν η συνεδρία τερματίστηκε χωρίς Single Logout. |
+| `spId`         | `string` | Ο πάροχος υπηρεσιών.                                                    |
+| `nameId`       | `string` | Το NameID που έλαβε ο πάροχος υπηρεσιών.                                |
+| `nameIdFormat` | `string` | Η μορφή του.                                                            |
+| `sessionIndex` | `string` | Με ευρετήριο. Το `SessionIndex` που έλαβε ο πάροχος υπηρεσιών.          |
+| `expiresAt`    | `date`   | Με ευρετήριο. Ακολουθεί τη λήξη της συνεδρίας.                          |
+
+### samlIdpAuditEvent \[#samlidpauditevent]
+
+| Πεδίο       | Τύπος    | Περιγραφή                                                         |
+| ----------- | -------- | ----------------------------------------------------------------- |
+| `type`      | `string` | Με ευρετήριο. Ο τύπος συμβάντος.                                  |
+| `at`        | `date`   | Με ευρετήριο. Πότε συνέβη.                                        |
+| `spId`      | `string` | Προαιρετικό, με ευρετήριο.                                        |
+| `userId`    | `string` | Προαιρετικό, με ευρετήριο.                                        |
+| `code`      | `string` | Προαιρετικό. Ο κωδικός σφάλματος ενός συμβάντος `denied`.         |
+| `ipAddress` | `string` | Προαιρετικό.                                                      |
+| `userAgent` | `string` | Προαιρετικό.                                                      |
+| `details`   | `string` | Το υπόλοιπο συμβάν, ως JSON.                                      |
+| `expiresAt` | `date`   | Με ευρετήριο. Το `at` συν το `auditLog.retentionDays`.            |
+| `tenantId`  | `string` | Με tenants. Προαιρετικό, με ευρετήριο. `null` για τον ριζικό IdP. |
+
+### samlIdpTenant \[#samlidptenant]
+
+| Πεδίο                   | Τύπος     | Περιγραφή                                                   |
+| ----------------------- | --------- | ----------------------------------------------------------- |
+| `organizationId`        | `string`  | Μοναδικό. Ο οργανισμός.                                     |
+| `tenantKey`             | `string`  | Μοναδικό. Το κλειδί στα URLs του tenant. Δεν αλλάζει ποτέ.  |
+| `organizationCreatedAt` | `date`    | Το `createdAt` του οργανισμού όταν δημιουργήθηκε το tenant. |
+| `enabled`               | `boolean` | Αν το tenant απαντά.                                        |
+| `createdAt`             | `date`    | Πότε δημιουργήθηκε.                                         |
+| `updatedAt`             | `date`    | Πότε άλλαξε τελευταία φορά.                                 |
+| `updatedBy`             | `string`  | Προαιρετικό. Ο χρήστης που το άλλαξε τελευταίος.            |
+
+### samlIdpRetiredTenantKey \[#samlidpretiredtenantkey]
+
+Τα κλειδιά των tenants που έχουν διαγραφεί, τα οποία δεν χρησιμοποιούνται ποτέ ξανά.
+
+| Πεδίο            | Τύπος    | Περιγραφή                               |
+| ---------------- | -------- | --------------------------------------- |
+| `tenantKey`      | `string` | Μοναδικό.                               |
+| `organizationId` | `string` | Ο οργανισμός στον οποίο ανήκε.          |
+| `retiredAt`      | `date`   | Πότε διαγράφηκε το tenant.              |
+| `retiredBy`      | `string` | Προαιρετικό. Ο χρήστης που το διέγραψε. |
+
+### samlIdpTenantKey \[#samlidptenantkey]
+
+Τα κλειδιά υπογραφής των tenants, και το διαχειριζόμενο κλειδί με κάτοχο το `saml-idp:root`.
+
+| Πεδίο                 | Τύπος    | Περιγραφή                                                                                 |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `tenantId`            | `string` | Με ευρετήριο. Το ID οργανισμού του tenant ή `saml-idp:root` για το διαχειριζόμενο κλειδί. |
+| `kid`                 | `string` | Το ID του κλειδιού.                                                                       |
+| `state`               | `string` | `next`, `active`, `previous` ή `retired`.                                                 |
+| `stateKey`            | `string` | Μοναδικό. Επιτρέπει το πολύ ένα επόμενο και ένα ενεργό κλειδί ανά κάτοχο.                 |
+| `encryptedPrivateKey` | `string` | Το κρυπτογραφημένο ιδιωτικό κλειδί. Αδειάζει όταν το κλειδί αποσύρεται.                   |
+| `certificate`         | `string` | Το πιστοποιητικό PEM.                                                                     |
+| `notAfter`            | `date`   | Πότε λήγει το πιστοποιητικό.                                                              |
+| `createdAt`           | `date`   | Πότε δημιουργήθηκε το κλειδί.                                                             |
+| `activatedAt`         | `date`   | Προαιρετικό. Πότε άρχισε να υπογράφει.                                                    |
+| `updatedBy`           | `string` | Προαιρετικό. Ο χρήστης που το άλλαξε τελευταίος.                                          |
+
+### Τιμές επαλήθευσης \[#verification-values]
+
+Οι εκκρεμείς συνδέσεις, οι επανείσοδοι HTTP-POST, τα βήματα αποσύνδεσης και οι εγγραφές ανταλλαγής assertion αποθηκεύονται ως τιμές επαλήθευσης του Entro Auth και καταναλώνονται μία φορά. Με το `secondaryStorage`, ορίστε [`verification.storeInDatabase: true`](/docs/reference/options#verification) ώστε να παραμένουν μίας χρήσης. Όταν φτάνουν αιτήματα SAML, το plugin διαγράφει τις ληγμένες γραμμές των `samlIdpSeenRequest`, `samlIdpSessionParticipant`, `samlIdpAuditEvent` και του πίνακα επαληθεύσεων, το πολύ μία φορά το λεπτό ανά instance του διακομιστή.
+
+## Σχετικά \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp" title="SAML IdP">
+    Εγκαταστήστε το plugin και συνδέστε τον πρώτο σας πάροχο υπηρεσιών.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Πάροχοι υπηρεσιών">
+    Καταχωρίστε παρόχους υπηρεσιών στον κώδικα, από μεταδεδομένα ή κατά την εκτέλεση.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/security" title="Ασφάλεια">
+    Εξετάστε τους ελέγχους και από τι προστατεύουν.
+  </Card>
+</Cards>

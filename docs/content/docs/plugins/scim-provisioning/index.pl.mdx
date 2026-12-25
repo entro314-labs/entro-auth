@@ -1,0 +1,197 @@
+---
+icon: pluginsSCIMProvisioning
+sidebarTitle: "SCIM provisioning"
+title: SCIM provisioning
+description: Twórz, aktualizuj i dezaktywuj konta swoich użytkowników w innych aplikacjach przez SCIM 2.0, Google Workspace, Microsoft Entra ID lub podpisane webhooki.
+---
+
+Wtyczka SCIM provisioning utrzymuje konta twoich użytkowników w zgodzie w aplikacjach, z których korzystają. Gdy użytkownik zostaje utworzony, zmienia się, zostaje zablokowany, opuszcza organizację lub zostaje usunięty w Entro Auth, wtyczka tworzy, aktualizuje lub dezaktywuje jego konto w każdej aplikacji, jeszcze przed pierwszym logowaniem w niej i bez ręcznego przepisywania użytkowników.
+
+To aprowizacja wychodząca (outbound provisioning): źródłem kont jest twój serwer Entro Auth, a każda aplikacja je otrzymuje. Wtyczka wywołuje każdą aplikację docelową, zwaną **celem** (target), na jeden z czterech sposobów:
+
+* **SCIM 2.0**, czyli System for Cross-domain Identity Management ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), otwarty standard aprowizacji kont.
+* **Google Workspace**, przez Directory API od Google.
+* **Microsoft Entra ID**, przez Microsoft Graph.
+* **Podpisane webhooki**, czyli zdarzenia JSON wysyłane metodą POST na twój własny adres URL, dla wszystkiego, co nie obsługuje SCIM.
+
+Opcjonalnie organizacje, zespoły i role z [wtyczki organization](/docs/plugins/organization) stają się grupami w aplikacji.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+Ta wtyczka i [wtyczka SCIM](/docs/plugins/scim) to dwa kierunki SCIM:
+
+| Czego chcesz                                                                                         | Użyj                                     |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Katalog firmy tworzy, aktualizuje i usuwa użytkowników w **twojej aplikacji**                        | [`@entro-auth/scim`](/docs/plugins/scim) |
+| **Twoja aplikacja** tworzy, aktualizuje i dezaktywuje konta swoich użytkowników w innych aplikacjach | `@entro-auth/scim-provisioning`          |
+
+Aprowizacja tworzy konto. Logowanie do niego to osobny krok. Gdy twoja aplikacja jest też dostawcą tożsamości, od którego te aplikacje przyjmują logowania, używaj jej razem z [wtyczką SAML IdP](/docs/plugins/saml-idp) i zobacz [Użycie z wtyczką SAML IdP](/docs/plugins/scim-provisioning/with-saml), aby logowanie trafiało na konto utworzone przez aprowizację.
+
+## Funkcje \[#features]
+
+* [Cele SCIM 2.0, Google Workspace, Microsoft Entra ID i webhook](/docs/plugins/scim-provisioning/targets), z tokenami bearer, Basic, nagłówkiem z kluczem API lub OAuth 2.0 client credentials
+* [Profile](/docs/plugins/scim-provisioning/targets#profiles) dla AWS IAM Identity Center, Slack, Atlassian, GitHub Enterprise Managed Users i Cloudflare Access
+* [Kto jest aprowizowany i co jest wysyłane](/docs/plugins/scim-provisioning/users-and-groups), w tym atrybuty Enterprise User, role i uprawnienia (entitlements)
+* [Deaprowizacja](/docs/plugins/scim-provisioning/users-and-groups#deprovisioning) (deprovisioning) po blokadzie, usunięciu, usunięciu z organizacji lub przy niezweryfikowanym adresie e-mail
+* [Organizacje, zespoły i role jako grupy](/docs/plugins/scim-provisioning/users-and-groups#groups)
+* [Kolejka w twojej bazie danych](/docs/plugins/scim-provisioning/operations), z ponowieniami, limitami żądań, statusem, raportami rozbieżności (drift), historią audytu i wycofywaniem celu z użytku (decommission)
+* [Cele, które każda organizacja podłącza sama](/docs/plugins/scim-provisioning/organizations), z zaszyfrowanymi danymi uwierzytelniającymi
+
+## Wymagania \[#requirements]
+
+* **Zaplanowane wywołanie `scimProvisioningRun`.** Zmiany są dostarczane od razu, ale tylko zaplanowane uruchomienie ponawia to, co się nie powiodło, i dostarcza to, co zostało przerwane. Zobacz [Jak działa dostarczanie](#how-deliveries-run).
+* **Handler zadań w tle na platformach serverless.** Dostarczanie działa po wysłaniu odpowiedzi przez [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) w Entro Auth. Tam, gdzie platforma zatrzymuje pracę po odpowiedzi, ustaw go na `waitUntil` tej platformy. W przeciwnym razie te zmiany czekają na zaplanowane uruchomienie.
+* **[Wtyczka organization](/docs/plugins/organization)** dla `organizationId`, grup i rejestru. Grupy zespołów wymagają włączonych w niej zespołów.
+* **Node.js 24.7 lub nowszy**, zgodnie z polem `engines` pakietu. Wtyczka używa `fetch` i Web Crypto. Jej testy w tym repozytorium działają tylko na Node.js.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro-auth/scim-provisioning
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
+
+    Dodaj jeden cel na każdą aplikację. Ten to aplikacja, która przyjmuje SCIM z tokenem bearer:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { scimProvisioning } from "@entro-auth/scim-provisioning"; // [!code highlight]
+
+    const url = process.env.APP_SCIM_URL;
+    const token = process.env.APP_SCIM_TOKEN;
+
+    if (!url || !token) {
+      throw new Error("APP_SCIM_URL and APP_SCIM_TOKEN are required");
+    }
+
+    export const auth = entroAuth({
+      plugins: [
+        scimProvisioning({ // [!code highlight]
+          targets: [ // [!code highlight]
+            { id: "crm", url, token }, // [!code highlight]
+          ], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * `id` to nazwa celu w kolejce, logach i statusie. Nie zmieniaj jej.
+    * `url` to base URL SCIM aplikacji, bez `/Users`. Musi używać `https`, a `http` tylko dla `localhost`.
+    * `token` to token bearer otrzymany od aplikacji. Inne rodzaje danych uwierzytelniających opisuje sekcja [Cele SCIM 2.0](/docs/plugins/scim-provisioning/targets#scim-20-targets).
+
+    Domyślnie aprowizowany jest każdy użytkownik ze zweryfikowanym adresem e-mail, który nie jest zablokowany, z `userName` i adresem e-mail ustawionymi na jego adres e-mail. Zobacz [Użytkownicy i grupy](/docs/plugins/scim-provisioning/users-and-groups).
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Wtyczka przechowuje w twojej bazie danych swoją kolejkę i rekordy kont, które utworzyła. Uruchom migrację lub wygeneruj schemat i zrób to ponownie, gdy włączysz `registry`, `decommission` lub `audit`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Tabele opisuje sekcja [Schemat](/docs/plugins/scim-provisioning/reference#schema).
+  </Step>
+
+  <Step>
+    ### Zaplanuj uruchomienia \[#schedule-the-run]
+
+    Wywołuj `scimProvisioningRun` z zadania cyklicznego, na przykład co minutę:
+
+    ```ts title="provisioning-cron.ts"
+    import { auth } from "./auth";
+
+    /** Call this from your scheduler. */
+    export async function runProvisioning() {
+      const { done, retry, failed, busy } = await auth.api.scimProvisioningRun({
+        body: {},
+      });
+      console.log({ done, retry, failed, busy });
+    }
+    ```
+
+    `scimProvisioningRun` to endpoint działający tylko na serwerze: nie ma adresu URL. Jeśli twój harmonogram może wywoływać tylko adres URL, napisz własną trasę, która go wywołuje, i zabezpiecz ją.
+  </Step>
+
+  <Step>
+    ### Dodaj raz wszystkich do kolejki \[#queue-everyone-once]
+
+    Nowy cel dowiaduje się o użytkownikach dopiero wtedy, gdy się zmieniają. Aby wysłać wszystkich, którzy istnieją teraz, uruchom raz uzgadnianie (reconcile), strona po stronie:
+
+    ```ts title="reconcile.ts"
+    let next: string | null = null;
+    do {
+      ({ next } = await auth.api.scimProvisioningReconcile({
+        body: { limit: 200, after: next ?? undefined },
+      }));
+    } while (next);
+    ```
+
+    Zaplanowane uruchomienie dostarcza potem to, co uzgadnianie dodało do kolejki. Uruchom uzgadnianie ponownie po zmianie opcji celu.
+  </Step>
+</Steps>
+
+## Jak działa dostarczanie \[#how-deliveries-run]
+
+Wtyczka przechowuje kolejkę w twojej bazie danych: jedno zadanie na cel i użytkownika albo na cel i grupę. Zadanie mówi tylko „doprowadź aplikację do zgodności z tym użytkownikiem”. Nie zawiera danych użytkownika, więc kilka szybkich zmian jednego użytkownika staje się jednym żądaniem z jego najnowszym stanem.
+
+1. **Zmiana trafia do kolejki.** Hooki bazy danych Entro Auth dodają użytkownika do kolejki, gdy zostaje utworzony, zaktualizowany lub usunięty, także przy blokadzie przez wtyczkę admin. Endpointy wtyczki organization, które dodają, usuwają lub zmieniają członków, zespoły i organizacje, dodają do kolejki użytkowników i grupy, które zmieniają. Tak samo działa wywołanie `addMember` po stronie serwera.
+2. **Jest dostarczana w tle.** Zaraz po dodaniu do kolejki wtyczka dostarcza zadanie przez handler zadań w tle Entro Auth. Żądanie, które wprowadziło zmianę, na to nie czeka.
+3. **Zaplanowane uruchomienie dostarcza to, co zostało.** Każde wywołanie `scimProvisioningRun` dostarcza do 50 zadań, których termin nadszedł, domyślnie po 4 naraz: ponowienia, których odstęp (backoff) minął, zadania, których dostarczanie w tle zostało przerwane, oraz zadania czekające na koniec blokady czasowej. Zobacz [Zaplanowane uruchomienie](/docs/plugins/scim-provisioning/operations#the-scheduled-run).
+
+Aprowizacja nigdy nie powoduje niepowodzenia samej zmiany użytkownika. Jeśli zadania nie można dodać do kolejki, błąd trafia do logu, a następne uzgadnianie nadrabia zaległość.
+
+Zmiany, których wtyczka nie widzi, nie trafiają do kolejki. Dotyczy to członkostw zapisywanych przez synchronizację SSO, przez przychodzącą [wtyczkę SCIM](/docs/plugins/scim) lub przez twoje własne zapisy w bazie danych oraz danych, które twoje funkcje `include` lub `entitlements` odczytują z innych miejsc. Dodawaj je do kolejki samodzielnie:
+
+```ts title="membership-sync.ts"
+// A user added to or removed from an organization outside the organization plugin's endpoints.
+await auth.api.scimProvisioningQueue({ body: { userId, organizationId } });
+```
+
+Przy usunięciu przekaż też `organizationId`: użytkownika nie ma już w grupach tej organizacji, więc dodanie do kolejki samego użytkownika ich nie zaktualizuje.
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/scim-provisioning/targets" title="Cele">
+    Skonfiguruj cele SCIM 2.0, Google Workspace, Microsoft Entra ID i webhook.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/users-and-groups" title="Użytkownicy i grupy">
+    Wybierz, kto jest aprowizowany, co jest wysyłane i jakie grupy istnieją.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/with-saml" title="Użycie z wtyczką SAML IdP">
+    Spraw, aby logowanie trafiało na konto utworzone przez aprowizację.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/operations" title="Eksploatacja">
+    Obserwuj kolejkę, obsługuj niepowodzenia i wycofuj cel z użytku.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/organizations" title="Cele organizacji">
+    Pozwól każdej organizacji podłączać własne aplikacje.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/reference" title="Dokumentacja referencyjna">
+    Sprawdź opcje, endpointy, zdarzenia webhooków i schemat.
+  </Card>
+</Cards>

@@ -1,0 +1,15 @@
+{
+  "title": "SCIM provisioning",
+  "icon": "pluginsSCIMProvisioning",
+  "pagesIndex": "index",
+  "pages": [
+    "targets",
+    "users-and-groups",
+    "with-saml",
+    "operations",
+    "organizations",
+    "security",
+    "reference",
+    "..."
+  ]
+}

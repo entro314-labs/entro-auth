@@ -1,0 +1,154 @@
+---
+icon: pluginsSAMLIdPSingleLogout
+sidebarTitle: "Single Logout"
+title: Single Logout
+description: Wylogowuj użytkowników z IdP i z każdego dostawcy usług, do którego przez niego dotarli, i sprawdzaj, którzy dostawcy usług nie zostali powiadomieni.
+---
+
+SAML Single Logout (SLO) wylogowuje użytkownika z IdP i z każdego dostawcy usług (SP), do którego przez niego dotarł, gdy użytkownik wylogowuje się z jednego z nich albo z twojej aplikacji. Wtyczka implementuje wylogowanie front-channel ([Profiles §4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)): każdy komunikat przechodzi przez przeglądarkę użytkownika.
+
+## Włącz Single Logout \[#enable-single-logout]
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  singleLogout: { enabled: true },
+  serviceProviders: [
+    {
+      id: "app",
+      entityId: "https://app.example.net/saml/metadata",
+      acsUrls: ["https://app.example.net/saml/acs"],
+      spCertificates: appCertificate, // strongly recommended, see below
+      singleLogoutService: { url: "https://app.example.net/saml/slo" },
+    },
+  ],
+})
+```
+
+Dodaje to:
+
+* tabelę `samlIdpSessionParticipant`, więc [przeprowadź migrację bazy danych](/docs/plugins/saml-idp#migrate-the-database);
+* `/saml2/idp/slo`, który odbiera LogoutRequest i LogoutResponse od dostawców usług przez oba wiązania (bindings);
+* `/saml2/idp/logout`, który rozpoczyna wylogowanie z twojej aplikacji;
+* adres URL SLO, jako `SingleLogoutService`, w metadanych IdP.
+
+Dostawca usług bierze udział w wylogowaniu, gdy ma `singleLogoutService`. `binding` to `"redirect"` (domyślnie) lub `"post"`, dla komunikatów w obu kierunkach, a `responseUrl` to adres, pod którym odbiera LogoutResponse, jeśli jest inny niż `url`. [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) wypełnia te pola na podstawie metadanych dostawcy usług.
+
+## Jak to działa \[#how-it-works]
+
+Za każdym razem, gdy dostawca usług otrzymuje asercję (assertion), IdP zapisuje go jako uczestnika sesji, razem z NameID i `SessionIndex`, które ten dostawca usług otrzymał. Jeśli uczestnika nie da się zapisać, asercja nie zostaje wystawiona (`INTERNAL_ERROR`), ponieważ późniejsze wylogowanie nie mogłoby dotrzeć do tego dostawcy usług.
+
+### Wylogowanie rozpoczęte przez dostawcę usług \[#a-logout-started-by-a-service-provider]
+
+<Steps>
+  <Step>
+    ### Sprawdzenie LogoutRequest \[#check-the-logoutrequest]
+
+    IdP waliduje żądanie tak jak AuthnRequest: schemat, strukturę, `IssueInstant`, `Destination` i rozmiar `RelayState`. Następnie [uwierzytelnia](#how-logout-requests-are-authenticated) żądanie i sprawdza, czy nie jest powtórzeniem (replay).
+  </Step>
+
+  <Step>
+    ### Znalezienie sesji \[#find-the-session]
+
+    Gdy żądanie przychodzi z plikiem cookie sesji przeglądarki, jego `SessionIndex` musi być tym, który ten dostawca usług otrzymał dla tej sesji. Podpisane żądanie bez `SessionIndex` musi wskazywać NameID, który ten dostawca usług otrzymał.
+
+    W przeciwnym razie IdP wyszukuje sesję, dla której wystawiono `SessionIndex`. Niektórzy dostawcy usług, na przykład Microsoft 365, wysyłają LogoutRequest z ukrytej ramki iframe z innej witryny (cross-site), w której przeglądarka nigdy nie wysyła pliku cookie sesji. Taka sesja może należeć do innej przeglądarki, a własna sesja tej przeglądarki pozostaje nienaruszona.
+
+    Żądanie, które nie pasuje do żadnej aktywnej sesji, niczego nie kończy, a odpowiedzią i tak jest `Success`.
+  </Step>
+
+  <Step>
+    ### Zakończenie sesji IdP \[#end-the-idp-session]
+
+    IdP usuwa sesję Entro Auth i jej listę uczestników oraz czyści plik cookie sesji, gdy sesja należy do tej przeglądarki. Wszystko po tym kroku to już tylko powiadamianie dostawców usług. Jeśli łańcuch się przerwie, użytkownik jest już wylogowany z IdP.
+  </Step>
+
+  <Step>
+    ### Powiadomienie pozostałych uczestników \[#notify-the-other-participants]
+
+    Każdy z pozostałych uczestników otrzymuje LogoutRequest podpisany przez IdP, przez jego wiązanie, po jednym naraz. Jego LogoutResponse wraca do `/saml2/idp/slo` i kontynuuje łańcuch. Każdy krok to jednorazowa wartość wskazywana przez `RelayState`, ważna przez 5 minut.
+  </Step>
+
+  <Step>
+    ### Odpowiedź dla dostawcy usług \[#answer-the-service-provider]
+
+    Dostawca usług, który rozpoczął wylogowanie, otrzymuje podpisany LogoutResponse, pod swoim `responseUrl`, jeśli go ma. Status to `Success`, gdy potwierdzili wszyscy uczestnicy, albo `Success` z `PartialLogout`, gdy któryś był nieosiągalny, odpowiedział błędem, odpowiedział na inne żądanie lub nie przeszedł sprawdzenia podpisu.
+  </Step>
+</Steps>
+
+LogoutRequest wysłany przez HTTP-POST to `POST` z innej witryny (cross-site), bez plików cookie, więc, tak jak przy logowaniu, wraca on przez jednorazowe żądanie `GET` same-site (`/saml2/idp/slo?cid=`), zanim sesja zostanie wyszukana.
+
+### Wylogowanie rozpoczęte przez twoją aplikację \[#a-logout-started-by-your-app]
+
+Dodaj do swojej aplikacji link lub przycisk „wyloguj wszędzie”:
+
+```ts title="sign-out.ts"
+import { authClient } from "@/lib/auth-client";
+
+authClient.samlIdp.signOutEverywhere({ returnTo: "/" });
+// or link to /api/auth/saml2/idp/logout?returnTo=%2F
+```
+
+IdP kończy swoją sesję, powiadamia po kolei każdego uczestnika, a następnie przekierowuje do `returnTo`. `returnTo` musi być ścieżką w tym samym originie albo originem z `trustedOrigins` Entro Auth, w przeciwnym razie użytkownik otrzymuje `INVALID_RETURN_TO`. Gdy nie ma sesji, IdP tylko przekierowuje. Nawigacja z innej witryny lub z sąsiedniej subdomeny, której nie wywołał użytkownik, najpierw pokazuje stronę potwierdzenia, więc inne witryny nie mogą wylogować twoich użytkowników wszędzie.
+
+Własne `/sign-out` Entro Auth kończy tylko sesję IdP. Dostawcy usług nie otrzymują LogoutRequest. Używaj `signOutEverywhere` tam, gdzie wylogowanie ma objąć także dostawców usług.
+
+## Jak uwierzytelniane są żądania wylogowania \[#how-logout-requests-are-authenticated]
+
+Sfałszowany LogoutRequest mógłby kogoś wylogować, więc każdy musi być uwierzytelniony:
+
+* **Dostawcy usług z certyfikatami**, z `spCertificates` lub `metadata.url`, muszą podpisywać swoje komunikaty wylogowania, chyba że ich `requestSignatures` ma wartość `"ignore"`. Podpis jest weryfikowany tak jak podpis AuthnRequest. Jeśli żaden certyfikat nie jest dostępny, na przykład po nieudanym pobraniu metadanych, komunikat jest odrzucany, a nie akceptowany bez podpisu.
+* **Dostawcy usług bez certyfikatów** mogą zakończyć sesję tylko za pomocą jej `SessionIndex`. Ta wartość to skrót (hash) z kluczem obliczony z sesji i dostawcy usług, inny dla każdego dostawcy usług i każdej sesji, znany tylko temu dostawcy usług, do którego został wysłany. Kto go ma, może zakończyć tę jedną sesję i nic więcej.
+
+<Callout type="warn">
+  Daj certyfikat dostawcom usług, którzy używają Single Logout. W przypadku dostawcy usług bez certyfikatu każdy może sprawić, że IdP wygeneruje zaadresowany do niego podpisany LogoutResponse ze statusem `Success`, bez żadnego skutku w IdP. Taki dostawca usług musi porównywać `InResponseTo` z własnym oczekującym wylogowaniem.
+</Callout>
+
+## Błędy \[#errors]
+
+| Błąd                     | Kiedy                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `LOGOUT_NOT_SUPPORTED`   | Komunikat wylogowania od dostawcy usług bez `singleLogoutService`.                                          |
+| `UNSIGNED_SAML_REQUEST`  | LogoutRequest, który musi być podpisany, nie jest podpisany albo jego podpis nie przechodzi weryfikacji.    |
+| `DUPLICATE_REQUEST_ID`   | Powtórzony (replay) LogoutRequest.                                                                          |
+| `LOGOUT_STATE_NOT_FOUND` | Krok wylogowania, który jest nieznany, został już użyty lub wygasł.                                         |
+| `INVALID_RETURN_TO`      | `returnTo` nie jest ścieżką w tym samym originie ani zaufanym originem.                                     |
+| `INTERNAL_ERROR`         | LogoutRequest bez pliku cookie sesji nie mógł zostać dopasowany do swojej sesji z powodu błędu bazy danych. |
+
+## Gdy sesja kończy się bez Single Logout \[#when-a-session-ends-without-single-logout]
+
+Sesje kończą się także bez Single Logout: unieważnia je administrator lub inny przepływ twojej aplikacji, użytkownik wylogowuje się przez `/sign-out` albo sesje wygasają. Żadna przeglądarka nie przenosi wtedy LogoutRequest, a własne sesje dostawców usług trwają, dopóki sami ich nie zakończą.
+
+IdP nigdy nie wystawia nowej asercji dla takiej sesji, ponieważ przed każdą asercją ponownie odczytuje sesję i użytkownika. Aby zadziałać na sesje u dostawców usług, ustaw `events.onSessionEnded`:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  events: {
+    onSessionEnded: async (event) => {
+      // event.reason: "revoked", "signed-out", or "expired"
+      for (const participant of event.participants) {
+        // participant.spId, entityId, nameId, nameIdFormat, sessionIndex:
+        // call the service provider's own API, or record it for an administrator.
+      }
+    },
+  },
+})
+```
+
+* **Kiedy się uruchamia.** Dla każdej usuniętej sesji, która miała uczestników, niezależnie od tego, kto ją usunął, także twój własny kod serwerowy. Nie uruchamia się dla sesji, które kończy Single Logout, ponieważ ci dostawcy usług zostali powiadomieni.
+* **Wymaga sesji w bazie danych.** Entro Auth usuwa sesje, które istnieją tylko w `secondaryStorage`, bez hooków bazy danych, więc zdarzenie nie może się uruchomić. W takim przypadku wtyczka zapisuje ostrzeżenie w logach przy starcie. Ustaw `session.storeSessionInDatabase: true`.
+* **Działa bez Single Logout.** Samo `onSessionEnded` włącza śledzenie uczestników i tabelę `samlIdpSessionParticipant`.
+* **Lista obejmuje najwyżej 200 uczestników.** `truncated` ma wartość `true`, gdy było ich więcej.
+* **Możesz pobrać ich listę później.** Wiersze są zachowywane, oznaczone jako zakończone, dopóki nie wygasną. `auth.api.samlIdpListSessionParticipants({ body: { userId } })` zwraca uczestników danego użytkownika, aktywnych lub zakończonych. Działa tylko po stronie serwera i nie ma adresu URL.
+
+Możesz też z góry poinformować dostawców usług, kiedy mają zakończyć swoją sesję, za pomocą `sessionNotOnOrAfter`: `"idp-session"` oznacza czas wygaśnięcia sesji IdP, a drugą możliwością jest `{ maxSeconds }`. Niektórzy dostawcy usług to respektują, a wielu to ignoruje.
+
+## Ograniczenia \[#limits]
+
+Wylogowanie front-channel działa tylko w miarę możliwości (best effort):
+
+* Dostawca usług, który nie odsyła przeglądarki z powrotem, zatrzymuje w tym miejscu łańcuch. Sesja IdP jest już wtedy zakończona.
+* Jeśli użytkownik zamknie kartę w trakcie łańcucha, pozostali dostawcy usług nie zostaną powiadomieni.
+* Powiadamianych jest najwyżej 200 uczestników na sesję. Powyżej tej liczby odpowiedzią jest `PartialLogout`.
+* Rekordy uczestników wygasają razem z sesją, także wtedy, gdy Entro Auth ją przedłuża, i są usuwane, gdy sesja wygaśnie.

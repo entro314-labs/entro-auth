@@ -1,0 +1,177 @@
+---
+icon: pluginsSCIMGroupsAndRoles
+title: Grupy i własne role
+description: Aprowizuj grupy SCIM i mapuj je na role w aplikacji.
+---
+
+Grupy SCIM przechowują członkostwo zarządzane przez katalog (directory). Nie przyznają uprawnień w aplikacji, dopóki nie skonfigurujesz projekcji (projection).
+
+## Aprowizacja grup i członkostw \[#provision-groups-and-memberships]
+
+Grupa wymaga `displayName` i może zawierać `externalId`. Członkowie wskazują identyfikatory użytkowników SCIM z tego samego połączenia. Nie wskazują identyfikatorów użytkowników Entro Auth.
+
+```json title="Create Group"
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+  "externalId": "directory-group-finance",
+  "displayName": "Finance administrators",
+  "members": [
+    {
+      "value": "<scim-user-id>",
+      "type": "User"
+    }
+  ]
+}
+```
+
+Grupy obsługują jako członków tylko bezpośrednich użytkowników. Grupy zagnieżdżone i członkowie z innego połączenia są odrzucani. Grupa może zawierać do 1000 unikalnych członków, a zmiany członkostwa są atomowe.
+
+Obsługiwane operacje i ścieżki PATCH znajdziesz w [dokumentacji referencyjnej endpointów grup](/docs/plugins/scim/reference#groups).
+
+## Mapowanie grup na własne role \[#map-groups-to-custom-roles]
+
+Skonfiguruj `projection.roles`, aby przełożyć grupę na role w aplikacji. Następnie zaimplementuj `projection.reconcileUser`, aby zastosować pełny stan dostępu zarządzany przez SCIM.
+
+```ts title="auth.ts"
+const rolesByExternalGroupId = new Map([
+  ["directory-group-finance", "billing-manager"],
+]);
+
+const allowedRolesByWorkspace = new Map([
+  ["workspace-acme", new Set(["billing-manager"])],
+]);
+
+scim({
+  connections: [
+    {
+      id: "workforce-acme",
+      provisioningDomainId: "workspace-acme",
+      credentials: [
+        { type: "bearer", id: "workforce-primary", token: workforceToken },
+      ],
+    },
+  ],
+  projection: {
+    roles: {
+      map: ({ source }) => {
+        const role = source.externalId
+          ? rolesByExternalGroupId.get(source.externalId)
+          : undefined;
+        return role ? [role] : [];
+      },
+      exists: ({ provisioningDomainId, role }) => {
+        const allowedRoles = allowedRolesByWorkspace.get(provisioningDomainId);
+        return allowedRoles?.has(role) ?? false;
+      },
+    },
+    async reconcileUser(state, { database }) {
+      await replaceSCIMManagedRoles(database, state);
+    },
+  },
+});
+```
+
+Callbacki mają osobne zadania:
+
+| Callback        | Zadanie                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `roles.map`     | Zwraca identyfikatory ról kandydujących dla jednej grupy źródłowej.                               |
+| `roles.exists`  | Potwierdza, że każda rola kandydująca istnieje w domenie aprowizacji (provisioning).              |
+| `reconcileUser` | Stosuje pełny docelowy stan SCIM dla jednego użytkownika Entro Auth w jednej domenie aprowizacji. |
+
+Wszystkie trzy callbacki otrzymują kontekst bazy danych powiązany z transakcją. Używaj go do odczytów katalogu ról i zapisów dostępu w aplikacji, które muszą zostać zatwierdzone razem ze zmianą SCIM.
+
+W `roles.map` używaj najlepiej niezmiennego `id` SCIM. Używaj `externalId` tylko wtedy, gdy katalog gwarantuje, że pozostaje stabilne. Callback może zwrócić kilka identyfikatorów ról. Puste wartości i role odrzucone przez `roles.exists` niczego nie przyznają.
+
+<Callout type="warn">
+  Nie zamieniaj `displayName` bezpośrednio na rolę w aplikacji. Administrator katalogu może zmienić nazwę grupy. Jeśli twoje mapowanie odczytuje nazwę wyświetlaną, użyj jawnej listy dozwolonych wartości.
+</Callout>
+
+`projection.reconcileUser` otrzymuje następujący stan:
+
+| Pole                   | Znaczenie                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `provisioningDomainId` | Granica aplikacji, która otrzymuje stan dostępu.                                |
+| `userId`               | Identyfikator powiązanego użytkownika Entro Auth.                               |
+| `active`               | `true`, dopóki co najmniej jedno źródło SCIM w tej domenie jest aktywne.        |
+| `sources`              | Każde powiązane źródło w domenie, z jego połączeniem i stanem aktywności.       |
+| `grants`               | Zwalidowane przyznania ról wraz z grupą źródłową, z której wynika każde z nich. |
+
+Funkcja uzgadniająca musi być idempotentna i zapisywać dane przez przekazaną transakcję `database`. Zastępuj tylko dostęp należący do SCIM, aby ręczne przypisania i role z innych systemów pozostały nienaruszone. Rzucenie błędu z callbacku wycofuje żądanie SCIM.
+
+Bez `projection` grupy i członkostwa pozostają dostępne przez SCIM, ale nie przyznają dostępu w aplikacji.
+
+## Uzgadnianie zmian mapowania \[#reconcile-mapping-changes]
+
+Żądania SCIM od razu uzgadniają (reconcile) stan użytkowników, których dotyczą. Jeśli zmienisz mapowania ról lub katalog ról (role catalog) bez żądania wysłanego przez katalog (directory), przetwórz ponownie domenę aprowizacji z zaufanego kodu serwera:
+
+```ts title="reconcile-scim.ts"
+await auth.api.reconcileSCIMProjection({
+  body: { provisioningDomainId: "workspace-acme" },
+});
+```
+
+`reconcileSCIMProjection` nie ma trasy HTTP. Wywołuje `projection.reconcileUser` z pełnym docelowym stanem dla każdego powiązanego użytkownika w domenie.
+
+Pozostaw `projection.reconcileUser` skonfigurowane do zakończenia ponownego przetwarzania. Aby usunąć wszystkie zmapowane role, usuń `projection.roles` albo spraw, aby `map` nie zwracało żadnych ról, uruchom ponowne przetwarzanie, a potem usuń pozostałą konfigurację projekcji.
+
+## Rotacja danych uwierzytelniających \[#rotate-a-credential]
+
+Dodaj nowe dane uwierzytelniające obok starych, aby katalog mógł przełączyć tokeny bez przerywania aprowizacji. Nadaj wycofywanym danym uwierzytelniającym termin wygaśnięcia, wdróż konfigurację, zaktualizuj katalog i usuń starą wartość po zakończeniu okresu przejściowego.
+
+```ts title="auth.ts"
+scim({
+  connections: [
+    {
+      id: "workforce-acme",
+      credentials: [
+        { type: "bearer", id: "current", token: currentToken },
+        {
+          type: "bearer",
+          id: "retiring",
+          token: retiringToken,
+          expiresAt: rotationEndsAt,
+        },
+      ],
+    },
+  ],
+});
+```
+
+Wygasłe dane uwierzytelniające otrzymują `401 Unauthorized`. Tokeny muszą być unikalne we wszystkich skonfigurowanych połączeniach.
+
+## Wycofanie połączenia z użytku \[#decommission-a-connection]
+
+Połączenie, które uwierzytelniło się co najmniej raz, wycofaj z użytku (decommission), zanim usuniesz je z `connections`. Nigdy nieużywane połączenie nie ma zapisanego powiązania i można je usunąć bezpośrednio z konfiguracji.
+
+Wycofanie z użytku jest nieodwracalne. Trwale odrzuca dane uwierzytelniające połączenia i usuwa jego wkład ze stanu cyklu życia i dostępu.
+
+```ts title="decommission-scim.ts"
+const result = await auth.api.decommissionSCIMConnection({
+  body: { connectionId: "workforce-acme" },
+});
+
+if (result.status === "reconciling") {
+  console.info("SCIM decommissioning is still running", {
+    reconciledUsers: result.reconciledUsers,
+    batches: result.batches,
+    retryAfter: result.retryAfter,
+  });
+}
+```
+
+Metoda jest dostępna tylko przez zaufane API serwerowe. Po wycofaniu połączenia z użytku uzgadnia stan użytkowników, których to dotyczy. Jeśli wynik to `reconciling`, wywołaj metodę ponownie w chwili `Date` podanej w `retryAfter` lub później. Powtarzaj to, aż zwróci `complete`, a następnie usuń połączenie z konfiguracji.
+
+Callbacki tożsamości i projekcji muszą być idempotentne, ponieważ nieudana operacja może zostać ponowiona. Wycofanie z użytku zachowuje użytkowników SCIM, grupy i członkostwa połączenia.
+
+## Powiązane \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/scim" title="Konfiguracja SCIM">
+    Zainstaluj wtyczkę, skonfiguruj katalog i aprowizuj użytkowników.
+  </Card>
+
+  <Card href="/docs/plugins/scim/reference" title="Dokumentacja referencyjna SCIM">
+    Zapoznaj się z pełnym zakresem protokołu i konfiguracji.
+  </Card>
+</Cards>

@@ -1,0 +1,136 @@
+---
+icon: pluginsSCIMProvisioningWithSAML
+sidebarTitle: "Z SAML IdP"
+title: Użycie z wtyczką SAML IdP
+description: Spraw, aby konto, które aprowizacja tworzy w aplikacji, było kontem, na które trafia logowanie SAML.
+---
+
+Gdy twoja aplikacja jest też dostawcą tożsamości dla innej aplikacji, obie wtyczki dzielą się pracą:
+
+* Ta wtyczka z wyprzedzeniem tworzy konto użytkownika w aplikacji, utrzymuje je w aktualnym stanie i dezaktywuje.
+* [Wtyczka SAML IdP](/docs/plugins/saml-idp) loguje na nie użytkownika. Jej asercja zawiera NameID, czyli identyfikator, po którym aplikacja znajduje konto.
+
+Logowanie trafia na aprowizowane konto tylko wtedy, gdy NameID jest równy wartości, którą aprowizacja (provisioning) zapisała w atrybucie, z którym aplikacja go porównuje. Żaden z pakietów nie zależy od drugiego, więc o ich zgodność dbasz w swojej konfiguracji.
+
+To, z którym atrybutem aplikacja porównuje NameID, zależy od aplikacji. Uwagi o produktach na tej stronie, dotyczące AWS IAM Identity Center, Google Workspace i Microsoft Entra ID, opracowano w kontakcie z tymi usługami, zanim ten kod trafił do tutejszych pakietów, i nie sprawdzono ich ponownie z tymi pakietami. Najpierw wypróbuj każdą z nich z użytkownikiem testowym.
+
+## Wartości domyślne: adres e-mail po obu stronach \[#the-defaults-email-on-both-sides]
+
+Domyślnie obie wtyczki używają adresu e-mail użytkownika:
+
+| Wtyczka           | Wartość domyślna                                                                 |
+| ----------------- | -------------------------------------------------------------------------------- |
+| SAML IdP          | `nameIdFormat: "emailAddress"`: NameID to adres e-mail użytkownika.              |
+| SCIM provisioning | `defaultScimUser`: `userName` i główny adres e-mail to adres e-mail użytkownika. |
+
+Dlatego aplikacja, która porównuje NameID z `userName` ze SCIM, znajduje konto bez dalszej konfiguracji. Dokładnie tego wymaga AWS IAM Identity Center. Google Workspace porównuje NameID z głównym adresem e-mail użytkownika, który [cel Google Workspace](/docs/plugins/scim-provisioning/targets#google-workspace) (target) ustawia na podstawie `userName`.
+
+Obie wtyczki domyślnie odrzucają też niezweryfikowane adresy e-mail: wtyczka SAML IdP nie umieszcza ich w asercjach, a ta wtyczka ich nie aprowizuje i deaprowizuje utworzone przez siebie konto, gdy adres e-mail przestaje być zweryfikowany.
+
+Gdy adres e-mail użytkownika się zmienia, wtyczka SAML IdP od tej chwili wysyła nowy adres, a ta wtyczka wysyła nowy `userName` przy następnym dostarczeniu tego użytkownika. Dopóki to dostarczenie nie dotrze do aplikacji, logowanie może nie znaleźć konta.
+
+## NameID typu persistent \[#persistent-nameids]
+
+Z `nameIdFormat: "persistent"` wtyczka SAML IdP wysyła nieprzezroczystą, stałą wartość dla każdej pary użytkownika i dostawcy usług: HMAC z ID użytkownika i entity ID dostawcy usług, z [sekretem identyfikatorów](/docs/plugins/saml-idp/users-and-access#the-identifier-secret) jako kluczem. Aby zapisać tę samą wartość w aplikacji, oblicz ją w `mapUser` celu. `@entro-auth/saml-idp` eksportuje dwie funkcje, których do tego używa:
+
+* `persistentNameId(secret, spEntityId, tenantId, userId)` zwraca NameID.
+* `identifierSecret(ctx, configured)` zwraca sekret identyfikatorów: `configured`, gdy jest ustawiony, a w przeciwnym razie najstarszy z sekretów Entro Auth. `ctx` to dowolny obiekt z kontekstem auth jako `context`.
+
+`mapUser` otrzymuje jako drugi argument `{ context }`, czyli kontekst auth Entro Auth, i może być asynchroniczne. Przekaż go bezpośrednio do `identifierSecret`:
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { identifierSecret, persistentNameId, samlIdp } from "@entro-auth/saml-idp";
+import { defaultScimUser, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+const appEntityId = "https://app.example.net/saml/metadata";
+const samlIdentifierSecret = process.env.SAML_IDP_IDENTIFIER_SECRET;
+
+export const auth = entroAuth({
+  plugins: [
+    samlIdp({
+      // entityId, loginPage, and signing as you have them
+      identifierSecret: samlIdentifierSecret,
+      serviceProviders: [
+        {
+          id: "app",
+          entityId: appEntityId,
+          acsUrls: ["https://app.example.net/saml/acs"],
+          nameIdFormat: "persistent",
+        },
+      ],
+    }),
+    scimProvisioning({
+      targets: [
+        {
+          id: "app",
+          url: "https://app.example.net/scim/v2",
+          token: process.env.APP_SCIM_TOKEN,
+          mapUser: (user, ctx) => ({
+            ...defaultScimUser(user),
+            userName: persistentNameId(
+              identifierSecret(ctx, samlIdentifierSecret),
+              appEntityId,
+              undefined,
+              user.id,
+            ),
+          }),
+        },
+      ],
+    }),
+  ],
+});
+```
+
+Każdy argument musi dokładnie odpowiadać konfiguracji SAML, w przeciwnym razie obie wartości będą różne:
+
+* **Sekret.** Przekaż tę samą wartość, którą podajesz w `samlIdp({ identifierSecret })`, albo `undefined` po obu stronach, aby użyć najstarszego z sekretów Entro Auth.
+* **`spEntityId`.** `entityId` dostawcy usług, znak po znaku.
+* **`tenantId`.** `undefined` dla dostawcy usług twojego głównego dostawcy tożsamości. Dla dostawcy usług [dzierżawy](/docs/plugins/saml-idp/multi-tenant) (tenant) ID organizacji tej dzierżawy.
+* **`userId`.** ID użytkownika Entro Auth.
+
+Przykład umieszcza wartość w `userName`, dla aplikacji, która porównuje z nim NameID. Gdy `userName` nie jest adresem e-mail użytkownika, wtyczka nigdy nie przejmuje istniejącego konta w tym celu. Zobacz [Istniejące konta](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts).
+
+Pozostaw `externalId` jako ID użytkownika, chyba że aplikacja porównuje NameID z `externalId`. Po `externalId` wtyczka rozpoznaje własne konta w aplikacji, odbiorca webhooków rozpoznaje po nim użytkownika, a Entra ID zapisuje je jako `onPremisesImmutableId`.
+
+Ustaw `identifierSecret` i go nie zmieniaj. Bez niego usunięcie najstarszego z sekretów Entro Auth zmienia każdy NameID typu persistent, a więc każdą wartość obliczaną przez `mapUser`: konto każdego użytkownika zmienia nazwę przy jego następnym dostarczeniu, a do tego czasu logowania z nowym NameID niczego nie znajdują.
+
+## Microsoft Entra ID \[#microsoft-entra-id]
+
+Microsoft Entra ID porównuje NameID logowania federacyjnego z `onPremisesImmutableId` użytkownika. Obie wtyczki domyślnie są już co do niego zgodne:
+
+* [Cel Entra ID](/docs/plugins/scim-provisioning/targets#microsoft-entra-id) zapisuje swoje `externalId`, domyślnie ID użytkownika Entro Auth, jako `onPremisesImmutableId`, gdy tworzy konto.
+* [Przewodnik po Microsoft 365](/docs/plugins/saml-idp/service-provider-guides#microsoft-365) wtyczki SAML IdP rejestruje Microsoft z `nameIdFormat: "persistent"` i `nameId: { field: "id" }`, więc NameID to to samo ID użytkownika.
+
+```ts title="auth.ts"
+plugins: [
+  samlIdp({
+    // ...
+    serviceProviders: [
+      {
+        id: "microsoft-365",
+        entityId: "urn:federation:MicrosoftOnline",
+        acsUrls: ["https://login.microsoftonline.com/login.srf"],
+        nameIdFormat: "persistent",
+        nameId: { field: "id" },
+        attributes: { IDPEmail: "email" },
+      },
+    ],
+  }),
+  scimProvisioning({
+    targets: [
+      {
+        id: "entra",
+        type: "entra-id",
+        entra: { tenantId, clientId, clientSecret },
+      },
+    ],
+  }),
+],
+```
+
+Zachowaj więc domyślne `externalId` celu. Wtyczka ustawia `onPremisesImmutableId`, gdy tworzy konto, a przy aktualizacji tylko wtedy, gdy konto go nie ma. Nigdy nie zmienia ustawionej wartości, więc późniejsza zmiana `externalId` w `mapUser` nie dociera do kont, które już istnieją.
+
+`IDPEmail` musi być nazwą logowania użytkownika w Microsoft, czyli jego `userPrincipalName`, które cel ustawia na podstawie `userName`: domyślnie jest to adres e-mail.
+
+Microsoft nie tworzy kont na podstawie logowań SAML, a zmiana `onPremisesImmutableId` w domenie federowanej jest ograniczona, dlatego konto z właściwą wartością musi istnieć przed pierwszym logowaniem. Po dodaniu celu uruchom [uzgadnianie](/docs/plugins/scim-provisioning/operations#reconcile) (reconcile), zanim sfederujesz domenę lub skierujesz użytkowników do logowania.

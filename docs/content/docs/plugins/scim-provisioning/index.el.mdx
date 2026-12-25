@@ -1,0 +1,197 @@
+---
+icon: pluginsSCIMProvisioning
+sidebarTitle: "SCIM provisioning"
+title: SCIM provisioning
+description: Δημιουργήστε, ενημερώστε και απενεργοποιήστε τους λογαριασμούς των χρηστών σας σε άλλες εφαρμογές μέσω SCIM 2.0, Google Workspace, Microsoft Entra ID ή υπογεγραμμένων webhooks.
+---
+
+Το plugin SCIM provisioning κρατά τους λογαριασμούς των χρηστών σας συγχρονισμένους στις εφαρμογές που χρησιμοποιούν. Όταν ένας χρήστης δημιουργείται, αλλάζει, αποκλείεται, αποχωρεί από έναν οργανισμό ή διαγράφεται στο Entro Auth, το plugin δημιουργεί, ενημερώνει ή απενεργοποιεί τον λογαριασμό του σε κάθε εφαρμογή, πριν από την πρώτη του σύνδεση εκεί και χωρίς να αντιγράφει κανείς χρήστες με το χέρι.
+
+Πρόκειται για εξερχόμενο provisioning: ο διακομιστής σας με το Entro Auth είναι η πηγή των λογαριασμών και κάθε εφαρμογή τους λαμβάνει. Το plugin καλεί κάθε εφαρμογή, που ονομάζεται **προορισμός** (target), με έναν από τέσσερις τρόπους:
+
+* **SCIM 2.0**, το System for Cross-domain Identity Management ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), ένα ανοιχτό πρότυπο για το provisioning λογαριασμών.
+* **Google Workspace**, μέσω του Directory API της Google.
+* **Microsoft Entra ID**, μέσω του Microsoft Graph.
+* **Υπογεγραμμένα webhooks**, συμβάντα JSON που στέλνονται με POST σε ένα δικό σας URL, για οτιδήποτε δεν υποστηρίζει SCIM.
+
+Προαιρετικά, οι οργανισμοί, οι ομάδες τους (teams) και οι ρόλοι από το [plugin organization](/docs/plugins/organization) γίνονται ομάδες (groups) στην εφαρμογή.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+Αυτό το plugin και το [plugin SCIM](/docs/plugins/scim) είναι οι δύο κατευθύνσεις του SCIM:
+
+| Θέλετε                                                                                                                         | Χρησιμοποιήστε                           |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Ο κατάλογος μιας εταιρείας να δημιουργεί, να ενημερώνει και να αφαιρεί χρήστες στη **δική σας εφαρμογή**                       | [`@entro-auth/scim`](/docs/plugins/scim) |
+| Η **δική σας εφαρμογή** να δημιουργεί, να ενημερώνει και να απενεργοποιεί τους λογαριασμούς των χρηστών της σε άλλες εφαρμογές | `@entro-auth/scim-provisioning`          |
+
+Το provisioning δημιουργεί τον λογαριασμό. Η σύνδεση σε αυτόν είναι ξεχωριστό βήμα. Όταν η εφαρμογή σας είναι και ο πάροχος ταυτότητας από τον οποίο δέχονται συνδέσεις αυτές οι εφαρμογές, χρησιμοποιήστε το μαζί με το [plugin SAML IdP](/docs/plugins/saml-idp) και δείτε την ενότητα [Χρήση με το plugin SAML IdP](/docs/plugins/scim-provisioning/with-saml), ώστε ο λογαριασμός που δημιουργεί το provisioning να είναι εκείνος στον οποίο καταλήγει η σύνδεση.
+
+## Δυνατότητες \[#features]
+
+* [Προορισμοί SCIM 2.0, Google Workspace, Microsoft Entra ID και webhook](/docs/plugins/scim-provisioning/targets), με bearer tokens, Basic, κεφαλίδα με κλειδί API ή client credentials του OAuth 2.0
+* [Προφίλ](/docs/plugins/scim-provisioning/targets#profiles) για AWS IAM Identity Center, Slack, Atlassian, GitHub Enterprise Managed Users και Cloudflare Access
+* [Για ποιους γίνεται provisioning και τι στέλνεται](/docs/plugins/scim-provisioning/users-and-groups), μαζί με attributes του Enterprise User, ρόλους και entitlements
+* [Deprovisioning](/docs/plugins/scim-provisioning/users-and-groups#deprovisioning) σε περίπτωση αποκλεισμού, διαγραφής, αφαίρεσης από έναν οργανισμό ή μη επαληθευμένου email
+* [Οργανισμοί, teams και ρόλοι ως ομάδες](/docs/plugins/scim-provisioning/users-and-groups#groups)
+* [Μια ουρά στη βάση δεδομένων σας](/docs/plugins/scim-provisioning/operations), με επαναλήψεις, όρια αιτημάτων, κατάσταση, αναφορές αποκλίσεων, ιστορικό ελέγχου και παροπλισμό ενός προορισμού
+* [Προορισμοί που συνδέει ο κάθε οργανισμός μόνος του](/docs/plugins/scim-provisioning/organizations), με κρυπτογραφημένα διαπιστευτήρια
+
+## Απαιτήσεις \[#requirements]
+
+* **Μια προγραμματισμένη κλήση του `scimProvisioningRun`.** Οι αλλαγές παραδίδονται αμέσως, αλλά μόνο η προγραμματισμένη εκτέλεση επαναλαμβάνει ό,τι απέτυχε και παραδίδει ό,τι διακόπηκε. Δείτε την ενότητα [Πώς εκτελούνται οι παραδόσεις](#how-deliveries-run).
+* **Έναν handler εργασιών παρασκηνίου σε πλατφόρμες serverless.** Οι παραδόσεις εκτελούνται μετά την απόκριση, μέσω του [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) του Entro Auth. Όπου η πλατφόρμα σταματά την επεξεργασία μετά την απόκριση, ορίστε το στο `waitUntil` της πλατφόρμας. Διαφορετικά, αυτές οι παραδόσεις περιμένουν την προγραμματισμένη εκτέλεση.
+* **Το [plugin organization](/docs/plugins/organization)** για το `organizationId`, τις ομάδες και το μητρώο (registry). Οι ομάδες από teams χρειάζονται ενεργοποιημένα τα teams του.
+* **Node.js 24.7 ή νεότερο**, όπως δηλώνει το πεδίο `engines` του πακέτου. Το plugin χρησιμοποιεί `fetch` και Web Crypto. Οι δοκιμές του σε αυτό το αποθετήριο εκτελούνται μόνο σε Node.js.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro-auth/scim-provisioning
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
+
+    Προσθέστε έναν προορισμό ανά εφαρμογή. Αυτός εδώ είναι μια εφαρμογή που δέχεται SCIM με bearer token:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { scimProvisioning } from "@entro-auth/scim-provisioning"; // [!code highlight]
+
+    const url = process.env.APP_SCIM_URL;
+    const token = process.env.APP_SCIM_TOKEN;
+
+    if (!url || !token) {
+      throw new Error("APP_SCIM_URL and APP_SCIM_TOKEN are required");
+    }
+
+    export const auth = entroAuth({
+      plugins: [
+        scimProvisioning({ // [!code highlight]
+          targets: [ // [!code highlight]
+            { id: "crm", url, token }, // [!code highlight]
+          ], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * Το `id` είναι το όνομα του προορισμού στην ουρά, στα logs και στην κατάσταση. Κρατήστε το σταθερό.
+    * Το `url` είναι το βασικό URL SCIM της εφαρμογής, χωρίς το `/Users`. Πρέπει να είναι `https`, ή `http` μόνο για το `localhost`.
+    * Το `token` είναι το bearer token που σας έδωσε η εφαρμογή. Για άλλα είδη διαπιστευτηρίων, δείτε την ενότητα [Προορισμοί SCIM 2.0](/docs/plugins/scim-provisioning/targets#scim-20-targets).
+
+    Από προεπιλογή, γίνεται provisioning για κάθε χρήστη με επαληθευμένο email που δεν είναι αποκλεισμένος, με το `userName` και το email ορισμένα στο email του. Δείτε την ενότητα [Χρήστες και ομάδες](/docs/plugins/scim-provisioning/users-and-groups).
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Το plugin κρατά στη βάση δεδομένων σας την ουρά του και το αρχείο των λογαριασμών που δημιούργησε. Εκτελέστε το migration ή δημιουργήστε το σχήμα, και εκτελέστε το ξανά όταν ενεργοποιείτε το `registry`, το `decommission` ή το `audit`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Δείτε την ενότητα [Σχήμα](/docs/plugins/scim-provisioning/reference#schema) για τους πίνακες.
+  </Step>
+
+  <Step>
+    ### Προγραμματισμός της εκτέλεσης \[#schedule-the-run]
+
+    Καλέστε το `scimProvisioningRun` από μια προγραμματισμένη εργασία, για παράδειγμα κάθε λεπτό:
+
+    ```ts title="provisioning-cron.ts"
+    import { auth } from "./auth";
+
+    /** Call this from your scheduler. */
+    export async function runProvisioning() {
+      const { done, retry, failed, busy } = await auth.api.scimProvisioningRun({
+        body: {},
+      });
+      console.log({ done, retry, failed, busy });
+    }
+    ```
+
+    Το `scimProvisioningRun` είναι endpoint μόνο για τον διακομιστή: δεν έχει URL. Αν το σύστημα χρονοπρογραμματισμού σας μπορεί να καλέσει μόνο ένα URL, γράψτε μια δική σας διαδρομή που το καλεί και προστατέψτε αυτή τη διαδρομή.
+  </Step>
+
+  <Step>
+    ### Προσθήκη όλων στην ουρά μία φορά \[#queue-everyone-once]
+
+    Ένας νέος προορισμός μαθαίνει για τους χρήστες μόνο όταν αλλάζουν. Για να στείλετε όλους όσοι υπάρχουν τώρα, εκτελέστε μία φορά μια εναρμόνιση (reconcile), μία σελίδα τη φορά:
+
+    ```ts title="reconcile.ts"
+    let next: string | null = null;
+    do {
+      ({ next } = await auth.api.scimProvisioningReconcile({
+        body: { limit: 200, after: next ?? undefined },
+      }));
+    } while (next);
+    ```
+
+    Στη συνέχεια, η προγραμματισμένη εκτέλεση παραδίδει ό,τι πρόσθεσε στην ουρά η εναρμόνιση. Εκτελέστε ξανά μια εναρμόνιση αφού αλλάξετε τις επιλογές ενός προορισμού.
+  </Step>
+</Steps>
+
+## Πώς εκτελούνται οι παραδόσεις \[#how-deliveries-run]
+
+Το plugin κρατά μια ουρά στη βάση δεδομένων σας: μία εργασία ανά προορισμό και χρήστη, ή ανά προορισμό και ομάδα. Μια εργασία λέει μόνο «κάνε την εφαρμογή να συμφωνεί με αυτόν τον χρήστη». Δεν μεταφέρει δεδομένα χρήστη, οπότε πολλές γρήγορες αλλαγές σε έναν χρήστη γίνονται ένα αίτημα με την τελευταία του κατάσταση.
+
+1. **Μια αλλαγή μπαίνει στην ουρά.** Τα hooks βάσης δεδομένων του Entro Auth προσθέτουν έναν χρήστη στην ουρά όταν δημιουργείται, ενημερώνεται ή διαγράφεται, ακόμη και όταν αποκλείεται μέσω του plugin admin. Τα endpoints του plugin organization που προσθέτουν, αφαιρούν ή αλλάζουν μέλη, teams και οργανισμούς προσθέτουν στην ουρά τους χρήστες και τις ομάδες που αλλάζουν, και το ίδιο κάνει μια κλήση του `addMember` από τον διακομιστή.
+2. **Παραδίδεται στο παρασκήνιο.** Μόλις η εργασία μπει στην ουρά, το plugin την παραδίδει μέσω του handler εργασιών παρασκηνίου του Entro Auth. Το αίτημα που έκανε την αλλαγή δεν την περιμένει.
+3. **Η προγραμματισμένη εκτέλεση παραδίδει ό,τι απομένει.** Κάθε κλήση του `scimProvisioningRun` παραδίδει έως 50 εργασίες που έχει έρθει η ώρα τους, 4 τη φορά από προεπιλογή: επαναλήψεις των οποίων η καθυστέρηση (backoff) έχει περάσει, εργασίες των οποίων η παράδοση στο παρασκήνιο διακόπηκε και εργασίες που περιμένουν να λήξει ένας αποκλεισμός ορισμένης διάρκειας. Δείτε την ενότητα [Η προγραμματισμένη εκτέλεση](/docs/plugins/scim-provisioning/operations#the-scheduled-run).
+
+Το provisioning δεν κάνει ποτέ την ίδια την αλλαγή του χρήστη να αποτύχει. Αν μια εργασία δεν μπορεί να μπει στην ουρά, το σφάλμα καταγράφεται στο log και η επόμενη εναρμόνιση καλύπτει ό,τι έλειψε.
+
+Οι αλλαγές που δεν μπορεί να δει το plugin δεν μπαίνουν στην ουρά. Σε αυτές περιλαμβάνονται οι ιδιότητες μέλους σε οργανισμούς που γράφονται από έναν συγχρονισμό SSO, από το εισερχόμενο [plugin SCIM](/docs/plugins/scim) ή από δικές σας εγγραφές στη βάση δεδομένων, καθώς και δεδομένα που οι συναρτήσεις σας `include` ή `entitlements` διαβάζουν από αλλού. Προσθέστε τις στην ουρά εσείς:
+
+```ts title="membership-sync.ts"
+// A user added to or removed from an organization outside the organization plugin's endpoints.
+await auth.api.scimProvisioningQueue({ body: { userId, organizationId } });
+```
+
+Περάστε και το `organizationId` για μια αφαίρεση: ο χρήστης δεν ανήκει πλέον στις ομάδες αυτού του οργανισμού, οπότε αν προσθέσετε στην ουρά μόνο τον χρήστη, δεν ενημερώνονται.
+
+## Επόμενα βήματα \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/scim-provisioning/targets" title="Προορισμοί">
+    Ρυθμίστε προορισμούς SCIM 2.0, Google Workspace, Microsoft Entra ID και webhook.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/users-and-groups" title="Χρήστες και ομάδες">
+    Επιλέξτε για ποιους γίνεται provisioning, τι στέλνεται και ποιες ομάδες υπάρχουν.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/with-saml" title="Χρήση με το plugin SAML IdP">
+    Κάντε τη σύνδεση να καταλήγει στον λογαριασμό που δημιούργησε το provisioning.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/operations" title="Λειτουργία">
+    Παρακολουθήστε την ουρά, χειριστείτε τις αποτυχίες και αποσύρετε έναν προορισμό.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/organizations" title="Προορισμοί οργανισμών">
+    Επιτρέψτε σε κάθε οργανισμό να συνδέει τις δικές του εφαρμογές.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/reference" title="Αναφορά">
+    Δείτε τις επιλογές, τα endpoints, τα συμβάντα webhook και το σχήμα.
+  </Card>
+</Cards>

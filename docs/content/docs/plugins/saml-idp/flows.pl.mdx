@@ -1,0 +1,186 @@
+---
+icon: pluginsSAMLIdPFlows
+sidebarTitle: "Przepływy logowania"
+title: Przepływy logowania
+description: Jak działa logowanie SP-initiated i IdP-initiated, jak obsługiwane są ForceAuthn, IsPassive i uwierzytelnianie step-up oraz co publikują metadane.
+---
+
+## Endpointy \[#endpoints]
+
+Ścieżki są względne wobec base path twojej konfiguracji auth, domyślnie `/api/auth`.
+
+| Metoda       | Ścieżka                  | Przeznaczenie                                                            |
+| ------------ | ------------------------ | ------------------------------------------------------------------------ |
+| `GET`        | `/saml2/idp/metadata`    | Metadane IdP.                                                            |
+| `GET` `POST` | `/saml2/idp/sso`         | Odbiera żądania AuthnRequest przez HTTP-Redirect (`GET`) i HTTP-POST.    |
+| `GET`        | `/saml2/idp/sso?cid=`    | Ponowne wejście same-site dla żądania HTTP-POST. Używane przez sam IdP.  |
+| `GET`        | `/saml2/idp/resume?rid=` | Miejsce, do którego strona logowania odsyła użytkownika (`callbackURL`). |
+| `GET`        | `/saml2/idp/init?sp=`    | Logowanie IdP-initiated, dla dostawców usług (SP) z `allowIdpInitiated`. |
+
+[Single Logout](/docs/plugins/saml-idp/single-logout), [dzierżawy (tenants)](/docs/plugins/saml-idp/multi-tenant) i API rejestru dodają kolejne. Wszystkie znajdziesz w [dokumentacji referencyjnej](/docs/plugins/saml-idp/reference#endpoints).
+
+## Logowanie SP-initiated \[#sp-initiated-sign-in]
+
+W typowym przepływie użytkownik otwiera dostawcę usług, który kieruje go do IdP z żądaniem AuthnRequest:
+
+<Steps>
+  <Step>
+    ### Walidacja żądania \[#validate-the-request]
+
+    IdP dekoduje i waliduje żądanie: rozmiar, kodowanie, schemat, strukturę, `IssueInstant` i `Destination`. Sprawdza `RelayState` względem `relayStateMaxBytes`. Zobacz [Walidacja komunikatów przychodzących](/docs/plugins/saml-idp/security#inbound-message-validation).
+  </Step>
+
+  <Step>
+    ### Znalezienie dostawcy usług \[#find-the-service-provider]
+
+    `Issuer` żądania musi być dokładnie równy `entityId` dostawcy usług. Najpierw sprawdzani są dostawcy usług zdefiniowani w kodzie, a potem rejestr. Nieznany wystawca (issuer) otrzymuje `UNKNOWN_SERVICE_PROVIDER`.
+  </Step>
+
+  <Step>
+    ### Sprawdzenie podpisu \[#check-the-signature]
+
+    Jeśli dostawca usług podpisuje swoje żądania albo musi to robić, podpis jest weryfikowany. Zobacz [Podpisane żądania](/docs/plugins/saml-idp/security#signed-requests).
+  </Step>
+
+  <Step>
+    ### Wybór adresu URL ACS \[#choose-the-acs-url]
+
+    Żądany adres URL ACS jest używany, jeśli należy do `acsUrls` dostawcy usług. Żądanie bez takiego adresu otrzymuje pierwszy wpis. Każdy inny adres URL skutkuje błędem `ACS_URL_NOT_ALLOWED`.
+  </Step>
+
+  <Step>
+    ### Sprawdzenie powtórzenia (replay) \[#check-for-a-replay]
+
+    Para złożona z dostawcy usług i `ID` żądania jest zapisywana. Drugie żądanie z tą samą parą otrzymuje `DUPLICATE_REQUEST_ID`.
+  </Step>
+
+  <Step>
+    ### Odpowiedź na żądania, których nie da się spełnić \[#answer-requests-that-cannot-be-satisfied]
+
+    Żądanie, którego IdP nie może spełnić, otrzymuje podpisaną odpowiedź SAML ze statusem. Zobacz [Żądania, których IdP nie może spełnić](#requests-the-idp-cannot-satisfy).
+  </Step>
+
+  <Step>
+    ### Zalogowanie użytkownika w razie potrzeby \[#sign-the-user-in-if-needed]
+
+    Gdy nie ma sesji albo żądanie zawiera `ForceAuthn`, IdP zapisuje żądanie powiązane z tą przeglądarką i kieruje użytkownika do twojej `loginPage`. Po zalogowaniu użytkownik wraca przez `/saml2/idp/resume`. Zobacz [Strona logowania](/docs/plugins/saml-idp#the-sign-in-page).
+  </Step>
+
+  <Step>
+    ### Wystawienie asercji (assertion) \[#issue-the-assertion]
+
+    IdP wykonuje [sprawdzenia przed podpisaniem](/docs/plugins/saml-idp/users-and-access), wyznacza NameID i atrybuty, podpisuje (i szyfruje) odpowiedź, a następnie wysyła ją metodą POST na adres URL ACS razem z `RelayState`.
+  </Step>
+</Steps>
+
+Link wznowienia działa raz i tylko w przeglądarce, która rozpoczęła logowanie. Jeśli link wycieknie, nie da się dokończyć logowania w innej przeglądarce.
+
+### Wiązania (bindings) \[#bindings]
+
+* **HTTP-Redirect**: żądanie `GET`, w którym AuthnRequest jest skompresowany algorytmem deflate i zakodowany w base64. Przeglądarka wysyła swoje pliki cookie, więc IdP od razu widzi sesję.
+* **HTTP-POST**: formularz wysyłany metodą `POST` z innej witryny (cross-site). Przeglądarki nie wysyłają z nim plików cookie `SameSite=Lax`, więc IdP waliduje żądanie, zapisuje je i odpowiada kodem `303`, kierując do jednorazowego żądania `GET` same-site (`/saml2/idp/sso?cid=`), które jest ważne przez 120 sekund. To żądanie niesie plik cookie sesji. Użytkownicy i dostawcy usług nie widzą różnicy.
+* **Odpowiedzi** zawsze używają HTTP-POST: automatycznie wysyłanego formularza z przyciskiem dla przeglądarek bez JavaScriptu. Wiązanie Artifact nie jest obsługiwane.
+
+### Żądania, których IdP nie może spełnić \[#requests-the-idp-cannot-satisfy]
+
+Prawidłowe żądanie od znanego dostawcy usług, którego IdP nie może spełnić, otrzymuje zamiast strony błędu podpisaną odpowiedź SAML ze statusem błędu, wysłaną metodą POST do dostawcy usług:
+
+| Żądanie                                                                   | Odpowiedź IdP                       |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| ma `IsPassive="true"`, a użytkownik musiałby się zalogować                | `Responder` / `NoPassive`           |
+| ma `RequestedAuthnContext`, którego IdP nie może spełnić                  | `Responder` / `NoAuthnContext`      |
+| wskazuje `Subject` inny niż zalogowany użytkownik                         | `Responder` / `UnknownPrincipal`    |
+| ma format `NameIDPolicy` inny niż format dostawcy usług lub `unspecified` | `Responder` / `InvalidNameIDPolicy` |
+
+Są one zapisywane w logach jako ostrzeżenia, ponieważ dostawca usług zwykle pokazuje tylko ogólny błąd.
+
+### ForceAuthn i IsPassive \[#forceauthn-and-ispassive]
+
+* **`ForceAuthn="true"`**: użytkownik musi zalogować się ponownie, nawet jeśli ma sesję. Strona logowania otrzymuje `prompt=login`. Sesja, która wraca przez `resume`, musi być utworzona po żądaniu, w przeciwnym razie użytkownik otrzymuje `REAUTHENTICATION_REQUIRED`. IdP może sprawdzić tylko to, że sesja jest nowsza, więc liczy się każdy przepływ twojej aplikacji, który tworzy sesję, także taki, który nie prosi o dane uwierzytelniające.
+* **`IsPassive="true"`**: IdP nie może wchodzić w interakcję z użytkownikiem. Gdy sesja istnieje, użytkownik jest logowany bez pytania. Gdy jej nie ma, dostawca usług otrzymuje `NoPassive`.
+
+## Żądany kontekst uwierzytelnienia \[#requested-authentication-context]
+
+Dostawca usług może zapytać, jak użytkownik się uwierzytelnił, za pomocą `RequestedAuthnContext`. Odpowiedzieć można na dwa sposoby.
+
+### Stała klasa \[#a-fixed-class]
+
+`authnContextClassRef` jest podawane w każdej asercji. Domyślnie ma wartość `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified`. Ustaw je na to, co gwarantuje twoje logowanie, na przykład `urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport` dla logowania hasłem przez TLS.
+
+Żądanie jest spełnione, gdy jego lista zawiera tę klasę, a `Comparison` ma wartość `exact`, `minimum` lub `maximum`. `Comparison="better"` i `AuthnContextDeclRef` nigdy nie są spełnione, ponieważ pojedyncza klasa nie ma porządku. Inne żądania otrzymują `NoAuthnContext`.
+
+### Poziomy step-up \[#step-up-levels]
+
+W `authnContext` wymień klasy, które może zapewnić twoje logowanie, od najsłabszej, i podawaj, którą z nich osiągnęła bieżąca sesja:
+
+```ts title="auth.ts"
+const PASSWORD = "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport";
+const MFA = "https://refeds.org/profile/mfa";
+
+samlIdp({
+  // ...
+  authnContext: {
+    levels: [PASSWORD, MFA],
+    // mfaCompletedAt: an additional session field your app sets when the second factor succeeds
+    current: ({ session }) =>
+      (session as { mfaCompletedAt?: Date | null }).mfaCompletedAt ? MFA : PASSWORD,
+  },
+})
+```
+
+Dla każdego żądania, które prosi o kontekst:
+
+* **Już spełniony.** Asercja podaje klasę osiągniętą przez sesję. Porównania przebiegają zgodnie z SAML Core §3.3.2.2.1 według twojej kolejności w `levels`: `exact` (wymieniona), `minimum` (co najmniej tak silna), `better` (silniejsza) i `maximum` (nie silniejsza). Klasy spoza `levels` pasują tylko dokładnie.
+* **Osiągalny, ale niespełniony.** Użytkownik wraca do twojej `loginPage` z `prompt=login` i `acr_values` ustawionym na najsłabszą klasę, która wystarczy. Twoja strona musi wymagać tego, co ta klasa oznacza, na przykład drugiego składnika. Żądanie jest ponownie oceniane na podstawie nowej sesji.
+* **Nadal niespełniony albo nieosiągalny.** Dostawca usług otrzymuje `NoAuthnContext`. Żądanie pasywne, które wymagałoby step-up, otrzymuje `NoPassive`. Żądanie `maximum` poniżej poziomu sesji od razu otrzymuje odpowiedź `NoAuthnContext`, ponieważ ponowne logowanie nie może obniżyć tego poziomu.
+
+Zawsze, gdy żądanie, które prosiło o kontekst, trafia na twoją stronę logowania, z dowolnego powodu, adres URL zawiera `acr_values`.
+
+`current` działa na użytkowniku i sesji odczytanych tuż przed podpisaniem. Otrzymuje też `serviceProvider` oraz, gdy dostawca usług je wysłał, `requested` (`comparison` i `classRefs`), więc może odpowiadać osobno dla każdego dostawcy usług. Musi zwrócić jedną z wartości `levels`. Przy każdej innej wartości lub rzuconym błędzie nic nie zostaje wystawione (`INTERNAL_ERROR`). Może podać mniej, niż osiągnęła sesja, ale nigdy więcej.
+
+`levels` ma od 1 do 10 unikalnych wpisów. Nie można ustawić jednocześnie `authnContext` i `authnContextClassRef`.
+
+<Callout type="warn">
+  Oceniaj sesję, a nie użytkownika. Użytkownik, który włączył uwierzytelnianie dwuskładnikowe (2FA), może nadal mieć wcześniejszą sesję, a administrator, który się pod niego podszywa (impersonation), nigdy nie wpisał jego kodu. Zapisuj w sesji, jak została utworzona, i niech `current` to odczytuje.
+</Callout>
+
+## Logowanie IdP-initiated \[#idp-initiated-sign-in]
+
+Użytkownik zaczyna w twojej aplikacji, na przykład od linku „Otwórz CRM”, a nie u dostawcy usług. IdP wysyła metodą POST niezamówioną (unsolicited) odpowiedź, czyli taką, która nie odpowiada na żadne żądanie i nie ma `InResponseTo`.
+
+```ts title="auth.ts"
+{
+  id: "crm",
+  entityId: "https://crm.example.net/saml/metadata",
+  acsUrls: ["https://crm.example.net/saml/acs"],
+  allowIdpInitiated: true,
+  idpInitiatedRelayState: "https://crm.example.net/", // optional: where the service provider lands the user
+  allowedRelayStates: ["https://crm.example.net/reports"], // optional: values a link may choose
+}
+```
+
+Użyj linku do `/api/auth/saml2/idp/init?sp=crm` albo wywołaj `authClient.samlIdp.launch("crm")`. `launchUrl` zwraca natomiast sam adres URL.
+
+* **Domyślnie wyłączone, ustawiane osobno dla każdego dostawcy usług.** Dostawca usług musi akceptować niezamówione odpowiedzi. Wielu tego nie robi, więc najpierw to sprawdź.
+* **Bez sesji** użytkownik najpierw się loguje i wraca przez `resume`. Zgoda na ten rodzaj logowania jest wtedy sprawdzana ponownie.
+* **Adres URL ACS** to zawsze pierwszy wpis `acsUrls` dostawcy usług. Link nie może wybrać innego.
+* **`RelayState`** pochodzi tylko z `allowedRelayStates`, przy dokładnym dopasowaniu, albo z `idpInitiatedRelayState`. Każda inna wartość przekazana w linku jest ignorowana, więc linki uruchamiające nie mogą stać się otwartymi przekierowaniami (open redirect) u dostawcy usług.
+* **Ochrona przed żądaniami drive-by.** Nawigacja z innej witryny, której nie wywołał użytkownik, na przykład przez skrypt na innej stronie, otrzymuje stronę potwierdzenia zamiast asercji. Kliknięte linki i zakładki działają od razu.
+* **Błędy.** Link bez `sp` otrzymuje `UNKNOWN_SERVICE_PROVIDER`. Zarówno nieznany `sp`, jak i taki, dla którego nie włączono tej opcji, otrzymują `IDP_INITIATED_NOT_ALLOWED`, więc z zewnątrz nie da się ustalić listy ID dostawców usług. Log i zdarzenie `denied` podają, który to był przypadek.
+
+<Callout type="warn">
+  Niezamówiona odpowiedź nie jest powiązana z żądaniem, więc dostawca usług nie może użyć `InResponseTo` do wykrycia powtórzenia (replay). Dostawcy usług, którzy je akceptują, muszą pamiętać ID asercji do czasu ich wygaśnięcia. Ustaw krótkie `assertionLifetimeSeconds`.
+</Callout>
+
+## Metadane \[#metadata]
+
+`/saml2/idp/metadata` publikuje:
+
+* entity ID;
+* adres URL SSO dla wiązań HTTP-Redirect i HTTP-POST;
+* formaty NameID dostawców usług zdefiniowanych w kodzie;
+* certyfikat podpisujący i wszystkie `additionalCertificates`;
+* adres URL SLO, gdy włączony jest [Single Logout](/docs/plugins/saml-idp/single-logout);
+* `WantAuthnRequestsSigned="true"` tylko wtedy, gdy każdy dostawca usług w kodzie ma `requestSignatures: "require"`, a rejestr jest wyłączony, ponieważ zapisany dostawca usług może nie podpisywać żądań.
+
+Są serwowane jako `application/samlmetadata+xml` z `Cache-Control: private, max-age=300`. Z `signMetadata: true` dokument zawiera podpis typu enveloped złożony aktywnym kluczem podpisującym.

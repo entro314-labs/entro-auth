@@ -1,0 +1,299 @@
+---
+icon: pluginsSAMLIdP
+sidebarTitle: "SAML IdP"
+title: Dostawca tożsamości SAML
+description: Zrób ze swojego serwera Entro Auth dostawcę tożsamości SAML 2.0, od którego inne aplikacje przyjmują logowania.
+---
+
+Wtyczka SAML IdP robi z twojego serwera Entro Auth dostawcę tożsamości [SAML 2.0](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf). Twoi użytkownicy logują się do innych aplikacji, takich jak Microsoft 365, Google Workspace, Okta, Salesforce czy AWS, sesją, którą już mają w twojej aplikacji.
+
+Logowanie SAML łączy dwa systemy:
+
+* **Dostawca tożsamości (IdP)**: uwierzytelnia użytkownika i poświadcza, kim on jest. Z tą wtyczką jest nim twój serwer Entro Auth.
+* **Dostawca usług (SP)**: aplikacja, do której loguje się użytkownik. Kieruje użytkownika do IdP z żądaniem logowania (AuthnRequest) i odbiera podpisaną odpowiedź (Response) w swoim Assertion Consumer Service (ACS), endpoincie po stronie dostawcy usług.
+
+Odpowiedź zawiera asercję (assertion) o użytkowniku. Jej NameID to identyfikator, pod którym dostawca usług zna użytkownika, na przykład adres e-mail, a jej atrybuty niosą resztę danych, takich jak imiona i nazwiska czy grupy.
+
+Wtyczka implementuje stronę IdP [profilu Web Browser SSO](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf) (§4.1). Przyjmuje żądania przez wiązania (bindings) HTTP-Redirect i HTTP-POST, a odpowiada zawsze przez HTTP-POST.
+
+## Kiedy jej używać \[#when-to-use-it]
+
+Ta wtyczka i [wtyczka SSO](/docs/plugins/sso) to dwa kierunki SAML:
+
+| Czego chcesz                                                                                                         | Czego użyć                             |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Użytkownicy logują się do **twojej aplikacji** przez dostawcę tożsamości swojej firmy, na przykład Okta lub Entra ID | [`@entro-auth/sso`](/docs/plugins/sso) |
+| Użytkownicy logują się do **innych aplikacji** swoim kontem z twojej aplikacji                                       | `@entro-auth/saml-idp`                 |
+
+Jedna aplikacja może używać obu. Użytkownicy logują się wtedy do twojej aplikacji przez dostawcę tożsamości swojej firmy, a twoja aplikacja loguje ich do aplikacji SAML. Zobacz [Użycie z wtyczką SSO](#use-with-the-sso-plugin).
+
+Aby inne aplikacje mogły logować się przez twoją za pomocą OAuth 2.1 lub OpenID Connect zamiast SAML, użyj wtyczki [Dostawca OAuth 2.1](/docs/plugins/oauth-provider).
+
+## Funkcje \[#features]
+
+* Logowanie SP-initiated i [IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in)
+* Dostawcy usług [w kodzie, z metadanych albo zapisani w bazie danych](/docs/plugins/saml-idp/service-providers) i zarządzani przez API
+* [Formaty NameID i mapowanie atrybutów](/docs/plugins/saml-idp/users-and-access), z regułami organizacji i hookiem `authorize`
+* [Podpisane i szyfrowane asercje](/docs/plugins/saml-idp/signing-and-encryption), rotacja kluczy i klucz podpisujący, którym może zarządzać wtyczka
+* [Single Logout](/docs/plugins/saml-idp/single-logout)
+* [Dostawca tożsamości dla każdej organizacji](/docs/plugins/saml-idp/multi-tenant)
+* [Uwierzytelnianie step-up](/docs/plugins/saml-idp/flows#requested-authentication-context) przez `RequestedAuthnContext`
+* [Zdarzenia i log audytu](/docs/plugins/saml-idp/reference#events)
+
+## Aprowizacja (provisioning) \[#provisioning]
+
+Wtyczka loguje użytkowników. Aby tworzyć, aktualizować i dezaktywować ich konta u dostawców usług jeszcze przed logowaniem, używaj razem z nią [wtyczki SCIM provisioning](/docs/plugins/scim-provisioning). Niektórzy dostawcy usług, na przykład Microsoft 365 i Google Workspace, nie tworzą kont na podstawie logowań SAML. NameID wysyłany przez tę wtyczkę musi wtedy być równy wartości, którą aprowizacja zapisała dla konta. Zobacz [Użycie z wtyczką SAML IdP](/docs/plugins/scim-provisioning/with-saml).
+
+## Wymagania \[#requirements]
+
+* **Baza danych, która egzekwuje ograniczenia unikalności.** Ochrona przed powtórzeniem (replay) i rejestr zależą od tego, czy baza danych odrzuci drugie wstawienie. Adapter Entro Auth działający w pamięci ich nie egzekwuje, więc używaj go tylko podczas programowania.
+* **Przy `secondaryStorage` ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification).** Oczekujące logowania i kroki wylogowania to wartości weryfikacyjne, które można zużyć tylko raz.
+* **Zweryfikowane adresy e-mail.** Domyślnie użytkownicy, których adres e-mail nie jest zweryfikowany, nie otrzymują asercji. Zobacz [Zasady dotyczące konta](/docs/plugins/saml-idp/users-and-access#account-policy).
+* **Przypięty base URL**, przez `baseURL` Entro Auth albo `baseURL` wtyczki. Bez niego adresy URL IdP zależą od nagłówka `Host` żądania.
+* **Node.js 24.7 lub nowszy**, jak podaje pole `engines` pakietu. Testy wtyczki w tym repozytorium działają tylko na Node.js.
+
+Wtyczka waliduje każdy przychodzący komunikat SAML względem schematów OASIS za pomocą libxml2 skompilowanego do WebAssembly, `wasm/xsd.wasm`, dostarczanego w pakiecie:
+
+* W Node.js wtyczka odczytuje ten plik z katalogu własnego pakietu. Nie dołączaj pakietu do bundla serwera. W Next.js dodaj `serverExternalPackages: ["@entro-auth/saml-idp"]` do `next.config`. W przeciwnym razie każde żądanie SAML kończy się błędem z informacją, że nie udało się odczytać walidatora.
+* W Cloudflare Workers pakiet importuje `wasm/xsd.wasm` jako moduł WebAssembly, więc twój bundler musi obsługiwać importy `.wasm`. Potrzebna jest też flaga zgodności `nodejs_compat`, ponieważ pakiet używa `node:crypto`.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro-auth/saml-idp
+    ```
+  </Step>
+
+  <Step>
+    ### Utwórz klucz podpisujący \[#create-a-signing-key]
+
+    IdP podpisuje każdą odpowiedź kluczem RSA, a dostawcy usług ufają jego certyfikatowi. Certyfikat samopodpisany (self-signed) jest w SAML czymś normalnym: dostawcy usług ufają samemu certyfikatowi, a nie urzędowi certyfikacji.
+
+    ```bash
+    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    ```
+
+    Przechowuj `idp.key` w swoim menedżerze sekretów i przekaż oba pliki do wtyczki jako ciągi PEM. Aby to wtyczka generowała i przechowywała klucz oraz przeprowadzała jego rotację, użyj [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { samlIdp } from "@entro-auth/saml-idp"; // [!code highlight]
+
+    const privateKey = process.env.SAML_IDP_PRIVATE_KEY;
+    const certificate = process.env.SAML_IDP_CERT;
+
+    if (!privateKey || !certificate) {
+      throw new Error("SAML_IDP_PRIVATE_KEY and SAML_IDP_CERT are required");
+    }
+
+    export const auth = entroAuth({
+      baseURL: "https://auth.example.com",
+      plugins: [
+        samlIdp({ // [!code highlight]
+          entityId: "https://auth.example.com/api/auth/saml2/idp", // [!code highlight]
+          loginPage: "/sign-in", // [!code highlight]
+          signing: { privateKey, certificate }, // [!code highlight]
+          serviceProviders: [], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * `entityId` to stała nazwa IdP. Dostawcy usług ją przypinają, więc wybierz ją raz. Forma adresu URL jest przyjętą konwencją, ale to tylko identyfikator.
+    * `loginPage` to twoja istniejąca strona logowania. Zobacz [Strona logowania](#the-sign-in-page).
+    * `serviceProviders` wymienia aplikacje, do których użytkownicy mogą się logować. Zobacz [Podłącz dostawcę usług](#connect-a-service-provider).
+
+    Wszystkie opcje znajdziesz w [dokumentacji referencyjnej](/docs/plugins/saml-idp/reference#plugin-options).
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać tabele wtyczki. To, które tabele powstaną, zależy od włączonych opcji, więc zrób to ponownie, gdy włączysz rejestr, Single Logout, log audytu lub dzierżawy (tenants).
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Tabele opisuje sekcja [Schemat](/docs/plugins/saml-idp/reference#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Wtyczka klienta dodaje typy dla [API rejestru](/docs/plugins/saml-idp/service-providers#manage-service-providers-at-runtime) oraz funkcje pomocnicze do logowania IdP-initiated i Single Logout.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "entro-auth/client";
+    import { samlIdpClient } from "@entro-auth/saml-idp/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        samlIdpClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Strona logowania \[#the-sign-in-page]
+
+Gdy dostawca usług kieruje do IdP użytkownika, który nie jest zalogowany, IdP zapisuje żądanie i przekierowuje do twojej `loginPage` z `callbackURL`:
+
+```txt
+/sign-in?callbackURL=https%3A%2F%2Fauth.example.com%2Fapi%2Fauth%2Fsaml2%2Fidp%2Fresume%3Frid%3D...
+```
+
+Po zalogowaniu użytkownika twoja strona musi skierować przeglądarkę pod `callbackURL`. IdP sprawdza wtedy użytkownika i wysyła asercję metodą POST do dostawcy usług. Link wznowienia działa raz i tylko w przeglądarce, która rozpoczęła logowanie.
+
+Każdy może otworzyć twoją stronę logowania z własnym `callbackURL`, więc podążaj tylko za adresem w swoim originie:
+
+```ts title="sign-in.ts"
+import { authClient } from "@/lib/auth-client";
+
+const params = new URLSearchParams(location.search);
+
+/** The callbackURL when it is on this origin, else the home page. */
+function safeCallback() {
+  try {
+    const url = new URL(params.get("callbackURL") ?? "/", location.origin);
+    return url.origin === location.origin ? url.href : "/";
+  } catch {
+    return "/";
+  }
+}
+
+await authClient.signIn.email({
+  email,
+  password,
+  callbackURL: safeCallback(),
+});
+```
+
+Przekierowanie może zawierać więcej parametrów:
+
+* `prompt=login`: użytkownik musi zalogować się ponownie, nawet jeśli ma już sesję. IdP dodaje ten parametr, gdy dostawca usług wysłał `ForceAuthn="true"` albo gdy poprosił o to twój [hook `authorize`](/docs/plugins/saml-idp/users-and-access#the-authorize-hook). Sesja utworzona przed żądaniem jest odrzucana z `REAUTHENTICATION_REQUIRED`. Jeśli twoja strona pomija formularz dla zalogowanych użytkowników, pomijaj go tylko wtedy, gdy nie ma `prompt=login`.
+* `acr_values`: klasa uwierzytelnienia, którą użytkownik musi osiągnąć, przy [step-up](/docs/plugins/saml-idp/flows#requested-authentication-context). Poproś o to, co ta klasa oznacza, na przykład o drugi składnik.
+* `tenant`: klucz dzierżawy, gdy żądanie dotyczy dostawcy usług należącego do [dzierżawy](/docs/plugins/saml-idp/multi-tenant). Używaj go tylko do brandingu.
+
+Użytkownicy, którzy mają już sesję, pomijają tę stronę, chyba że zachodzi jeden z tych powodów.
+
+## Podłącz dostawcę usług \[#connect-a-service-provider]
+
+Każdy dostawca usług wymaga od ciebie trzech wartości: swojego **entity ID**, swojego **adresu URL ACS** i **atrybutów**, których oczekuje. Znajdziesz je w jego ustawieniach SAML albo w jego metadanych.
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+Następnie przekaż dostawcy usług adres URL swoich metadanych:
+
+```txt
+https://auth.example.com/api/auth/saml2/idp/metadata
+```
+
+Metadane zawierają entity ID, adres URL SSO (`/saml2/idp/sso`), certyfikat podpisujący oraz adres URL SLO, gdy włączony jest [Single Logout](/docs/plugins/saml-idp/single-logout). Dostawcy usług, którzy nie potrafią odczytać metadanych, proszą o te wartości pojedynczo.
+
+Inne sposoby rejestrowania dostawców usług opisuje strona [Dostawcy usług](/docs/plugins/saml-idp/service-providers). Ustawienia konkretnych produktów znajdziesz na stronie [Przewodniki po dostawcach usług](/docs/plugins/saml-idp/service-provider-guides).
+
+## Użycie z wtyczką SSO \[#use-with-the-sso-plugin]
+
+[Wtyczka SSO](/docs/plugins/sso) jest dostawcą usług SAML, więc inna aplikacja Entro Auth może przyjmować logowania z twojej. W aplikacji B, czyli u dostawcy usług, zarejestruj aplikację A jako dostawcę SAML:
+
+```ts title="app-b/auth.ts"
+import { sso } from "@entro-auth/sso";
+
+sso({
+  defaultSSO: [
+    {
+      providerId: "app-a",
+      domain: "example.com",
+      samlConfig: {
+        issuer: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+        entryPoint: "https://a.example.com/api/auth/saml2/idp/sso",
+        idpMetadata: { metadata: idpMetadataXml }, // from A's /saml2/idp/metadata
+        callbackUrl: "https://b.example.com/dashboard",
+        wantAssertionsSigned: true,
+      },
+    },
+  ],
+})
+```
+
+W aplikacji A, czyli w IdP, zarejestruj aplikację B z jej entity ID SP i jej adresem URL ACS, który kończy się na `providerId`:
+
+```ts title="app-a/auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "app-b",
+      entityId: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+      acsUrls: ["https://b.example.com/api/auth/sso/saml2/sp/acs/app-a"],
+      attributes: { email: "email", name: "name" },
+    },
+  ],
+})
+```
+
+Jedna aplikacja może też uruchamiać obie wtyczki jako broker tożsamości: użytkownicy logują się do twojej aplikacji przez dostawcę tożsamości swojej firmy za pomocą wtyczki SSO, a twoja aplikacja loguje ich do aplikacji SAML za pomocą tej wtyczki. Kontrakt strony logowania się nie zmienia. Przekaż `callbackURL` do `authClient.signIn.sso`.
+
+<Callout type="warn">
+  Wtyczka SSO tworzy użytkowników z `emailVerified: false`, chyba że skonfigurujesz ją inaczej. Przy domyślnych [zasadach dotyczących konta](/docs/plugins/saml-idp/users-and-access#account-policy) ta wtyczka odmawia wtedy wystawiania asercji dla tych użytkowników (`EMAIL_NOT_VERIFIED`). Oznaczaj użytkowników jako zweryfikowanych tylko w przypadku nadrzędnych dostawców tożsamości, którym ufasz, że podają prawdziwe adresy. Nie wyłączaj w tym celu `requireEmailVerified`, ponieważ ta opcja dotyczy każdego użytkownika.
+</Callout>
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Dostawcy usług">
+    Rejestruj dostawców usług w kodzie, z metadanych albo w czasie działania aplikacji.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/users-and-access" title="Użytkownicy i dostęp">
+    Wybierz NameID, mapuj atrybuty i zdecyduj, kto może się logować.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/flows" title="Przepływy logowania">
+    Prześledź logowanie SP-initiated i IdP-initiated oraz uwierzytelnianie step-up.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/signing-and-encryption" title="Podpisywanie i szyfrowanie">
+    Podpisuj i szyfruj asercje oraz przeprowadzaj rotację kluczy.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-provider-guides" title="Przewodniki po dostawcach usług">
+    Podłącz Microsoft 365, Google Workspace, Okta, Salesforce, AWS i inne.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/reference" title="Dokumentacja referencyjna">
+    Przejrzyj opcje, endpointy, błędy, zdarzenia i schemat.
+  </Card>
+</Cards>

@@ -1,0 +1,625 @@
+---
+icon: pluginsSCIMReference
+sidebarTitle: "Dokumentacja referencyjna"
+title: Dokumentacja referencyjna SCIM
+description: Opcje SCIM, endpointy, zachowanie zasobów i schemat bazy danych.
+---
+
+Ta dokumentacja opisuje operacje SCIM i konfigurację obsługiwane przez `@entro-auth/scim`.
+
+## Opcje wtyczki \[#plugin-options]
+
+| Opcja                | Typ                                | Opis                                                                                                                                                                            |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connections`        | `readonly SCIMConnectionOptions[]` | Wymagane. Konfiguruje zero lub więcej połączeń zdefiniowanych w kodzie. Lista może być pusta, gdy połączenia ustala weryfikator tokenów bearer lub zarządzany katalog połączeń. |
+| `authentication`     | `SCIMAuthenticationOptions`        | Opcjonalne. Weryfikuje tokeny bearer i może ustalać połączenia należące do aplikacji.                                                                                           |
+| `managedConnections` | `SCIMManagedConnectionOptions`     | Opcjonalne. Włącza należący do SCIM trwały katalog połączeń i danych uwierzytelniających oraz jego zaufane API serwerowe.                                                       |
+| `identity`           | `SCIMIdentity`                     | Opcjonalne. Łączy istniejących użytkowników i stosuje globalny stan cyklu życia.                                                                                                |
+| `projection`         | `SCIMProjection`                   | Opcjonalne. Mapuje grupy na role i stosuje stan dostępu w aplikacji.                                                                                                            |
+| `compatibility`      | `SCIMCompatibilityOptions`         | Opcjonalne. Włącza wąskie, właściwe dla danego dostawcy formaty przychodzących żądań HTTP.                                                                                      |
+| `patch`              | `SCIMPatchOptions`                 | Opcjonalne. Konfiguruje łączne limity PATCH dla rozmiaru treści żądania, liczby operacji, liczby celów i długości ścieżki.                                                      |
+
+### Opcje połączenia \[#connection-options]
+
+| Opcja                  | Typ                                      | Opis                                                                                                                                                                                                                             |
+| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `string`                                 | Wymagany identyfikator połączenia. Nie może mieć białych znaków na początku ani na końcu, musi być unikalny i mieć najwyżej 255 znaków.                                                                                          |
+| `credentials`          | `readonly SCIMBearerCredentialOptions[]` | Wymagana lista statycznych danych uwierzytelniających bearer. Lista może być pusta, gdy skonfigurowane jest `authentication.verifyBearerToken`.                                                                                  |
+| `provisioningDomainId` | `string`                                 | Opcjonalna granica aplikacji. Nie może mieć białych znaków na początku ani na końcu, musi być niepusta i mieć najwyżej 255 znaków. Domyślnie jest to identyfikator połączenia; tę samą wartość może współdzielić kilka połączeń. |
+
+Do połączenia należą jego użytkownicy, grupy i członkostwa. Zmiana `provisioningDomainId` po pierwszym uwierzytelnieniu połączenia zwraca `409 Conflict`.
+
+### Opcje danych uwierzytelniających bearer \[#bearer-credential-options]
+
+| Opcja       | Typ                    | Opis                                                                                                                          |
+| ----------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `type`      | `"bearer"`             | Wymagany typ danych uwierzytelniających.                                                                                      |
+| `id`        | `string`               | Wymagany stabilny identyfikator dołączany do podmiotu uwierzytelnionego (principal). Musi być unikalny w obrębie połączenia.  |
+| `token`     | `string`               | Wymagany nieprzezroczysty (opaque) token. Nie może zawierać białych znaków i musi być unikalny we wszystkich połączeniach.    |
+| `scopes`    | `readonly SCIMScope[]` | Opcjonalne zakresy (scopes) operacji. Gdy pominiesz tę opcję, statyczne dane uwierzytelniające otrzymują wszystkie zakresy.   |
+| `expiresAt` | `Date`                 | Opcjonalna prawidłowa wartość `Date`, używana jako bezwzględny termin wygaśnięcia podczas rotacji danych uwierzytelniających. |
+
+Przechowuj tokeny w menedżerze sekretów, używaj innej wartości dla każdego połączenia i wymagaj HTTPS w produkcji.
+
+### Weryfikacja tokenów bearer \[#bearer-verification]
+
+Użyj `authentication.verifyBearerToken`, gdy serwer autoryzacji wydaje tokeny dostępu przez OAuth client credentials lub inny grant OAuth. Weryfikator waliduje token i zwraca identyfikator skonfigurowanego połączenia, identyfikator danych uwierzytelniających i zakresy operacji, które wynikają z jego claimów. Istniejące callbacki weryfikatora z 1 argumentem są nadal obsługiwane.
+
+```ts title="auth.ts"
+scim({
+  connections: [{ id: "workforce-acme", credentials: [] }],
+  authentication: {
+    async verifyBearerToken({ token }) {
+      const claims = await verifyDirectoryAccessToken(token);
+      if (!claims) return null;
+
+      return {
+        connectionId: "workforce-acme",
+        credentialId: claims.clientId,
+        scopes: claims.scopes,
+        expiresAt: claims.expiresAt,
+      };
+    },
+  },
+});
+```
+
+Wtyczka nie wydaje tokenów dostępu ani nie udostępnia endpointu tokenu OAuth. Weryfikator należący do aplikacji musi przed zwróceniem podmiotu uwierzytelnionego zwalidować podpis lub odpowiedź introspekcji (introspection), wystawcę (issuer), odbiorcę (audience), termin wygaśnięcia i tożsamość klienta.
+
+Callback zwraca ścisłą unię `SCIMBearerTokenVerification`. `SCIMDeclaredConnectionVerificationResult` wybiera połączenie z `connections` po identyfikatorze, a `SCIMResolvedConnectionVerificationResult` zawiera `SCIMConnection` ustalone przez aplikację; wynik nie może zawierać jednocześnie `connectionId` i `connection`.
+
+Weryfikator może zamiast tego ustalić połączenie w czasie żądania na podstawie bazy danych należącej do aplikacji. Ta ścieżka dopuszcza pustą listę `connections` i zwraca połączenie atomowo razem ze zweryfikowanymi danymi uwierzytelniającymi, więc wtyczka nie wyszukuje połączenia drugi raz.
+
+```ts title="auth.ts"
+scim({
+  connections: [],
+  authentication: {
+    async verifyBearerToken({ token }, { database }) {
+      const credential = await database.findOne<EnterpriseSCIMCredentialRecord>({
+        model: "enterpriseSCIMCredential",
+        where: [{ field: "tokenHash", value: await hashSCIMToken(token) }],
+      });
+      if (
+        !credential ||
+        credential.revokedAt ||
+        credential.expiresAt <= new Date()
+      ) {
+        return null;
+      }
+
+      await database.update({
+        model: "enterpriseSCIMCredential",
+        where: [{ field: "id", value: credential.id }],
+        update: { lastAuthenticatedAt: new Date() },
+      });
+      return {
+        connection: {
+          id: credential.connectionId,
+          provisioningDomainId: credential.provisioningDomainId,
+        },
+        credentialId: credential.id,
+        scopes: credential.scopes,
+        expiresAt: credential.expiresAt,
+      };
+    },
+  },
+});
+```
+
+Zarejestruj należący do aplikacji model danych uwierzytelniających przez schemat własnej wtyczki serwerowej. Używaj danych uwierzytelniających o wysokiej entropii i skończonym czasie ważności, zapisuj tylko hash kryptograficzny lub skrót z kluczem i nigdy nie przechowuj surowego tokenu. Kontekst weryfikatora udostępnia tylko `database.findOne` i `database.update`; ta niskopoziomowa ścieżka nie wymaga katalogu połączeń należącego do SCIM.
+
+Dynamiczne identyfikatory połączeń muszą być nieprzezroczyste (opaque), globalnie unikalne, nigdy nieużywane ponownie i rozłączne z identyfikatorami połączeń zdefiniowanych w kodzie. Zwrócone identyfikatory połączenia i domeny aprowizacji (provisioning) muszą być niepustymi ciągami znaków bez białych znaków na początku i na końcu, o długości najwyżej 255 znaków. Wtyczka odrzuca nieprawidłowo zbudowane lub niejednoznaczne wyniki z `401 Unauthorized`, odrzuca dynamiczny identyfikator, który koliduje ze skonfigurowanym, i zachowuje pierwsze trwałe powiązanie połączenia z domeną. Wyjątek w infrastrukturze weryfikatora pozostaje błędem serwera i nie jest zgłaszany jako nieprawidłowe dane uwierzytelniające.
+
+Unieważnienie danych uwierzytelniających działa na przyszłość. Weryfikator może odrzucić każde żądanie, które zaczyna się po unieważnieniu, ale żądanie uwierzytelnione przed zmianą w warstwie sterowania (control plane) może jeszcze przejść przez transakcję SCIM i końcową barierę (fence) wycofania z użytku (decommission). Wycofaj połączenie z użytku, gdy jego skutki dla zasobów i projekcji (projection) muszą stać się ostateczne.
+
+### Zarządzany katalog połączeń \[#managed-connection-catalog]
+
+Użyj `managedConnections`, gdy Entro Auth ma trwale przechowywać połączenia dzierżaw (tenant) tworzone w czasie działania aplikacji i wydawać ich dane uwierzytelniające bearer. Ten tryb nie wymaga połączenia zdefiniowanego w kodzie i nie dodaje pól do modeli User, Organization, Account ani SSO w Entro Auth.
+
+```ts title="auth.ts"
+scim({
+  connections: [],
+  managedConnections: {
+    credentialHashSecret: process.env.SCIM_CREDENTIAL_HASH_SECRET!,
+    maxActiveCredentials: 5,
+    lastUsedWriteIntervalSeconds: 300,
+  },
+});
+```
+
+`credentialHashSecret` to niezależny sekret HMAC o długości co najmniej 32 znaków. Trzymaj go w menedżerze sekretów na serwerze i rotuj tylko przez migrację aplikacji, która rozumie zapisaną wersję hasha. `maxActiveCredentials` to liczba całkowita od 1 do 100, domyślnie 5. `lastUsedWriteIntervalSeconds` to nieujemna liczba całkowita, domyślnie 300.
+
+Katalog połączeń generuje nieprzezroczyste (opaque) identyfikatory połączeń i danych uwierzytelniających w zarezerwowanych przestrzeniach nazw `ba_scim_connection_` i `ba_scim_credential_`. Wygenerowany token zawiera identyfikator swoich danych uwierzytelniających i sekret o wysokiej entropii. Entro Auth przechowuje tylko wersjonowany skrót HMAC-SHA256, zwraca surowy token wyłącznie przy tworzeniu lub rotacji, porównuje go w stałym czasie, egzekwuje dokładnie jego zakresy i termin wygaśnięcia oraz ogranicza częstotliwość zapisów `lastUsedAt`. Najpierw sprawdzane są dane uwierzytelniające zdefiniowane w kodzie. Token z przestrzeni nazw zarządzanych danych uwierzytelniających, który nie przejdzie walidacji w katalogu połączeń, nigdy nie trafia do `authentication.verifyBearerToken`.
+
+Wszystkie metody katalogu połączeń to metody `auth.api` dostępne tylko na serwerze. Nie mają ścieżki HTTP, są pomijane w OpenAPI i nie są udostępniane przez klienta w przeglądarce:
+
+```ts title="organization-scim-service.ts"
+// Authenticate the caller and prove that they can manage this tenant first.
+await requireOrganizationSCIMAdmin(session.user.id, organizationId);
+
+const created = await auth.api.createSCIMManagedConnection({
+  body: {
+    creationRequestId: crypto.randomUUID(),
+    provisioningDomainId: organizationId,
+    actorId: session.user.id,
+    scopes: [
+      "scim.users.read",
+      "scim.users.write",
+      "scim.groups.read",
+      "scim.groups.write",
+    ],
+    expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+  },
+});
+
+// Display created.token once, then discard it.
+```
+
+`creationRequestId` to wymagana, globalnie unikalna, nieprzezroczysta (opaque) wartość o długości od 16 do 255 znaków po usunięciu białych znaków z początku i końca. Wygeneruj ją raz dla logicznej rezerwacji utworzenia po stronie aplikacji i nie zmieniaj jej podczas odzyskiwania tej rezerwacji. Entro Auth zapisuje ją atomowo razem z połączeniem i zwraca przy tworzeniu, wyświetlaniu listy i pobieraniu. Jest to niezmienne powiązanie wskazujące własność, a nie klucz idempotencji: ponowne użycie zwraca `409 Conflict` z kodem `SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT` i nigdy nie zwraca ponownie pierwotnego tokenu. Naprawdę nową logiczną próbę utworzenia rozpocznij z nową wartością.
+
+`actorId` służy do przypisania działania w audycie, a nie do autoryzacji. Trasa aplikacji, która opakowuje te metody, musi uwierzytelnić administratora, autoryzować dokładnie to `provisioningDomainId`, egzekwować swoją zwykłą politykę CSRF lub origin, nie zapisywać odpowiedzi w logach i wysyłać `Cache-Control: no-store` za każdym razem, gdy zwraca surowy token.
+
+| Metoda serwera                      | Wymagana treść żądania                                                                                         | Wynik                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createSCIMManagedConnection`       | `creationRequestId`, `provisioningDomainId`, `actorId`, `scopes`, `expiresAt`                                  | Tworzy połączenie i początkowe dane uwierzytelniające; zwraca surowy token jeden raz.                                                                                                                                                                                                                                                |
+| `listSCIMManagedConnections`        | `provisioningDomainId`                                                                                         | Wyświetla listę połączeń tylko ze wskazanej domeny aprowizacji.                                                                                                                                                                                                                                                                      |
+| `getSCIMManagedConnection`          | `connectionId`, `provisioningDomainId`                                                                         | Zwraca metadane połączenia i danych uwierzytelniających bez sekretów.                                                                                                                                                                                                                                                                |
+| `rotateSCIMManagedCredential`       | `connectionId`, `provisioningDomainId`, `actorId`, `scopes`, `expiresAt`                                       | Atomowo dodaje nakładające się w czasie dane uwierzytelniające i zwraca ich surowy token jeden raz.                                                                                                                                                                                                                                  |
+| `revokeSCIMManagedCredential`       | `connectionId`, `provisioningDomainId`, `credentialId`, `actorId`                                              | Natychmiast odrzuca przyszłe żądania, które używają tych danych uwierzytelniających.                                                                                                                                                                                                                                                 |
+| `listSCIMManagedConnectionEvents`   | `connectionId`, `provisioningDomainId`, opcjonalnie `limit`, opcjonalnie `offset`, opcjonalnie `sortDirection` | Zwraca zdarzenia cyklu życia połączenia i danych uwierzytelniających. Pominięcie paginacji nadal zwraca 100 najnowszych zdarzeń w rosnącej kolejności sekwencji. `limit` ma domyślnie wartość 100 (maksymalnie 100), a `offset` 0. `sortDirection` `"desc"` zwraca najpierw najnowsze; `"asc"` stronicuje od najstarszego zdarzenia. |
+| `decommissionSCIMManagedConnection` | `connectionId`, `provisioningDomainId`, `actorId`                                                              | Wyłącza dane uwierzytelniające, uruchamia kanoniczne uzgadnianie (reconcile) i trwale kończy działanie połączenia.                                                                                                                                                                                                                   |
+
+Każde wyszukanie elementu jest kwalifikowane zarówno nieprzezroczystym (opaque) identyfikatorem połączenia, jak i domeną aprowizacji. Połączenie innej dzierżawy i nieznane połączenie dają tę samą odpowiedź o braku zasobu. Tworzenie, rotacja i unieważnianie danych uwierzytelniających oraz wycofywanie z użytku korzystają z barier transakcyjnych (fences); obniżenie limitu aktywnych danych uwierzytelniających nie może pozostawić rotacji powyżej nowego limitu. Wygasłe dane uwierzytelniające zwalniają miejsce, nakładające się w czasie aktywne dane uwierzytelniające pozostają ważne do wygaśnięcia lub jawnego unieważnienia, a wycofanie z użytku wyłącza wszystkie dane uwierzytelniające, zanim uzgodni kanoniczny stan cyklu życia i projekcji.
+
+Wycofanie z użytku jest nieodwracalne. Jeśli uzgadnianie zostanie przerwane, zarządzane połączenie pozostaje w stanie `decommissioning`, a jego danych uwierzytelniających nadal nie można używać; ponowne wywołanie `decommissionSCIMManagedConnection` wznawia kanoniczną sagę chronioną czasową blokadą (lease) i ostatecznie zapisuje `decommissioned`. Katalog połączeń nigdy nie usuwa połączenia trwale z bazy ani nie włącza go ponownie.
+
+| Zakres (scope)      | Operacje                                                                |
+| ------------------- | ----------------------------------------------------------------------- |
+| `scim.users.read`   | Wyświetlanie listy, pobieranie i wyszukiwanie użytkowników.             |
+| `scim.users.write`  | Tworzenie, zastępowanie, modyfikowanie (PATCH) i usuwanie użytkowników. |
+| `scim.groups.read`  | Wyświetlanie listy, pobieranie i wyszukiwanie grup.                     |
+| `scim.groups.write` | Tworzenie, zastępowanie, modyfikowanie (PATCH) i usuwanie grup.         |
+
+Uwierzytelniony token bez wymaganego zakresu otrzymuje `403 Forbidden`. Nieprawidłowy lub wygasły token otrzymuje `401 Unauthorized`.
+
+## Zachowanie HTTP \[#http-behavior]
+
+Base path SCIM to `/scim/v2` pod base URL twojego Entro Auth. Endpointy użytkowników i grup wymagają `Authorization: Bearer <token>`. Endpointy discovery są publiczne.
+
+Żądania z treścią mogą używać `application/scim+json` lub `application/json`. Odpowiedzi używają `application/scim+json`. Endpointy użytkowników i grup uwierzytelniają token bearer i weryfikują jego wymagany zakres, zanim sprawdzą typ mediów lub odczytają treść żądania. Błędy uwierzytelniania, walidacji, unikalności, braku zasobu, rozmiaru treści (`413 Payload Too Large`) i typu mediów używają schematu SCIM Error.
+
+Przy zapisach HTTP użytkowników i grup treść jest odczytywana po sprawdzeniu tokenu bearer, więc `options.hooks.before` i wtyczki zarejestrowane przed `scim()` jej nie widzą. W tych wtyczkach `ctx.body` ma wartość undefined. W `options.hooks.before` jest obiektem bez pól, a gdy twój hook po raz pierwszy coś z niego odczyta, serwer zapisze ostrzeżenie w logu, bo sprawdzenie wykonane na takim obiekcie niczego nie sprawdza. Aby sprawdzić sparsowaną treść przed zapisem, umieść hook we wtyczce zarejestrowanej po `scim()`. Hooki after także mogą odczytać sparsowaną treść. Bezpośrednie wywołania `auth.api` przekazują podaną treść do hooków before.
+
+Treści żądań `POST /scim/v2/Users`, `POST /scim/v2/Groups` oraz `PUT` użytkownika lub grupy muszą zawierać dokładnie jeden pasujący URN schematu podstawowego (core):
+
+* Użytkownik: `urn:ietf:params:scim:schemas:core:2.0:User`, po którym opcjonalnie następuje `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`
+* Grupa: `urn:ietf:params:scim:schemas:core:2.0:Group`
+
+URI Enterprise User można zadeklarować bez obiektu rozszerzenia, tak jak robi to Microsoft Entra w niektórych żądaniach, a deklaracja pozostaje w odpowiedzi. Obiekt Enterprise bez swojego URI jest nieprawidłowy. Treści żądań PATCH muszą zawierać `urn:ietf:params:scim:api:messages:2.0:PatchOp`. Żądania utworzenia lub zastąpienia użytkownika i grupy z nieobsługiwanymi lub zduplikowanymi URN schematów zwracają `400 Bad Request` z `scimType: "invalidValue"`.
+
+Nazwy atrybutów nie rozróżniają wielkości liter, zgodnie z wymaganiem [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643#section-2.1). W żądaniach HTTP dotyczących użytkowników i grup klucze w treściach `POST` i `PUT`, wartości PATCH oraz pola SearchRequest w `POST /.search` pasują do zadeklarowanych nazw niezależnie od wielkości liter, łącznie z kluczem URI Enterprise User. Odpowiedzi używają zadeklarowanych nazw. Treść żądania, wartość PATCH lub SearchRequest, w których ten sam atrybut występuje dwa razy z różną wielkością liter, np. `active` i `Active`, zwraca `400 Bad Request` z `scimType: "invalidSyntax"`.
+
+### Wartości null atrybutów \[#null-attribute-values]
+
+[RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643#section-2.5) traktuje `null` w JSON jako atrybut bez przypisanej wartości. [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups) wysyła `null` dla atrybutów, które nie są wypełnione w katalogu (directory). Żądania HTTP dotyczące użytkowników i grup obsługują `null` zależnie od miejsca, w którym występuje:
+
+| Gdzie występuje `null`                                                                                                                                                                   | Skutek                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atrybut lub podatrybut w treści `POST` lub `PUT`                                                                                                                                         | Traktowany jako pominięty. Atrybut złożony, którego wszystkie podatrybuty mają wartość `null`, także jest pomijany. Ponieważ `PUT` zastępuje zasób, pominięty atrybut zostaje wyczyszczony. |
+| `value` operacji PATCH `add` lub `replace`                                                                                                                                               | Usuwa cel, tak jak operacja `remove` na tej samej ścieżce.                                                                                                                                  |
+| Klucz w wartości PATCH, która jest scalana z zapisaną wartością: wartość bez ścieżki, `name`, rozszerzenie Enterprise, `manager` lub wartość filtrowana, np. `addresses[type eq "work"]` | Usuwa ten atrybut lub podatrybut po zastosowaniu pozostałych kluczy operacji. Usunięcie `name.formatted` używa więc zaktualizowanych części imienia i nazwiska.                             |
+| Podatrybut wartości w operacji PATCH, która dodaje lub zastępuje całe wartości, np. `emails` lub `addresses`                                                                             | Traktowany jako pominięty w tej wartości.                                                                                                                                                   |
+
+`active: null` zwraca `400 Bad Request` w każdym żądaniu, ponieważ pominięte lub usunięte `active` przyjmuje wartość `true` i ponownie aktywowałoby użytkownika. W PATCH `null` dla atrybutu, którego nie można usunąć, np. `userName` lub `emails` użytkownika albo `displayName` grupy, kończy się takim samym błędem jak operacja `remove`. W treściach `POST` i `PUT` wymagany atrybut wysłany jako `null` jest zgłaszany jako brakujący. `null` dla podatrybutu tylko do odczytu, np. `manager.displayName`, jest ignorowany. Wpisy `null` wewnątrz tablicy są zachowywane i nie przechodzą walidacji.
+
+### Zgodność z grupami Microsoft Entra \[#microsoft-entra-group-compatibility]
+
+Klasyczny klient aprowizacji Microsoft Entra dołącza URI bez atrybutów `http://schemas.microsoft.com/2006/11/ResourceManagement/ADSCIM/2.0/Group` do niektórych list schematów w `POST /Groups`. Gdy z endpointem łączy się ten klient, włącz ten dokładnie określony wyjątek, który dotyczy tylko danych wejściowych:
+
+```ts title="auth.ts"
+scim({
+  connections,
+  compatibility: {
+    microsoftEntra: {
+      acceptLegacyGroupSchema: true,
+    },
+  },
+});
+```
+
+Opcja ma domyślnie wartość `false`. Gdy jest włączona, Entro Auth usuwa jeden dokładny znacznik przed walidacją żądania utworzenia grupy, a następnie zwraca i zapisuje tylko standardowy podstawowy (core) zasób grupy. Ten URI nigdy nie pojawia się w discovery, metadanych ResourceType, OpenAPI, zapisanych danych ani odpowiedziach. Znacznik z atrybutami, zduplikowany znacznik, znacznik w `PUT` lub `PATCH`, inne nieznane rozszerzenie oraz odrębny URI SCIM Microsoft Graph pozostają nieprawidłowe.
+
+Wtyczka przechodzi [Entra SCIM Validator](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/scim-validator-tutorial) firmy Microsoft z wyjątkiem dwóch asercji narzędzia w wersji Preview: „Create a new User” (`roles`/`manager`) i „Patch User - Replace Attributes” (sprawdzenia filtrowane po primary). Obie porównują odpowiedź z wysłanymi przez samo narzędzie literałami: `primary` jako wartością logiczną w postaci ciągu znaków i `manager` jako samym ciągiem znaków. Typowanie z RFC 7643 nie pozwala odesłać ich w tej postaci, bo dalsze testy tego samego narzędzia nie przeszłyby wtedy jego własnej deserializacji opartej na typach schematu.
+
+## Użytkownicy \[#users]
+
+| Metoda   | Ścieżka                  | Wynik                                                                                                                                                              |
+| -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST`   | `/scim/v2/Users`         | Tworzy użytkownika SCIM i tworzy lub jawnie łączy użytkownika Entro Auth albo ponownie aprowizuje nieaktywnego użytkownika z tym samym `externalId`. Zwraca `201`. |
+| `GET`    | `/scim/v2/Users`         | Zwraca użytkowników połączenia w `ListResponse` SCIM.                                                                                                              |
+| `POST`   | `/scim/v2/Users/.search` | Wyszukuje użytkowników połączenia na podstawie treści `SearchRequest` SCIM i zwraca `ListResponse`.                                                                |
+| `GET`    | `/scim/v2/Users/:userId` | Zwraca jednego użytkownika należącego do połączenia.                                                                                                               |
+| `PUT`    | `/scim/v2/Users/:userId` | Zastępuje zapisywalny profil, zachowując identyfikator zasobu. Zwraca `200`.                                                                                       |
+| `PATCH`  | `/scim/v2/Users/:userId` | Stosuje uporządkowane, atomowe zmiany. Zwraca `200` ze zaktualizowanym zasobem.                                                                                    |
+| `DELETE` | `/scim/v2/Users/:userId` | Usuwa zasób SCIM, zachowując użytkownika Entro Auth. Zwraca `204`.                                                                                                 |
+
+Usunięcie użytkownika usuwa też jego bezpośrednie członkostwa w grupach i przyznania wynikające z projekcji, aktualizuje grupy, których to dotyczy, oraz uzgadnia stan cyklu życia i dostępu. Gdy `externalId` jest obecne, wtyczka zachowuje powiązanie potrzebne do przypisania później ponownie aprowizowanego zasobu do tego samego użytkownika Entro Auth.
+
+### Obsługiwane atrybuty użytkownika \[#supported-user-attributes]
+
+| Atrybut                                                           | Zachowanie                                                                                                                                                                   |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userName`                                                        | Wymagany i unikalny w obrębie połączenia bez rozróżniania wielkości liter. Podana wielkość liter jest zachowywana.                                                           |
+| `externalId`                                                      | Opcjonalny i unikalny w obrębie połączenia dokładnie w podanej postaci. Utworzenie użytkownika z `externalId` nieaktywnego użytkownika ponownie aprowizuje tego użytkownika. |
+| `active`                                                          | Opcjonalny stan cyklu życia. Domyślnie `true`.                                                                                                                               |
+| `displayName`                                                     | Opcjonalna nazwa wyświetlana. Gdy ją pominiesz, wtyczka wyprowadza wartość.                                                                                                  |
+| `name.formatted`, `name.givenName`, `name.familyName`             | Opcjonalne pola imienia i nazwiska. Gdy pominiesz `formatted`, wtyczka wyprowadza jego wartość.                                                                              |
+| `name.middleName`, `name.honorificPrefix`, `name.honorificSuffix` | Opcjonalne klasyczne pola imienia i nazwiska.                                                                                                                                |
+| `emails`                                                          | Do 20 adresów e-mail z typem, każdy o długości najwyżej 254 znaków.                                                                                                          |
+| `title`, `userType`, `preferredLanguage`, `locale`, `timezone`    | Opcjonalne klasyczne pola tekstowe użytkownika.                                                                                                                              |
+| `phoneNumbers`, `addresses`, `roles`, `entitlements`              | Opcjonalne atrybuty wielowartościowe z limitem. W każdym atrybucie najwyżej 1 wartość może być główna (primary).                                                             |
+| `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`      | Opcjonalne standardowe rozszerzenie Enterprise User opisane poniżej.                                                                                                         |
+
+RFC 7643 definiuje `active` jako wartość logiczną JSON (Boolean), a przykłady SCIM, discovery, odpowiedzi, callbacki i zapisane wartości pozostają wartościami logicznymi. W ramach wąskiego wyjątku dla interoperacyjności z Microsoft Entra warstwa wejściowa HTTP dla `POST`, `PUT` i `PATCH` użytkownika akceptuje też dla `active` dokładnie ciągi `"true"` i `"false"`, bez rozróżniania wielkości liter, także w operacjach PATCH bez ścieżki i z prefiksem schematu podstawowego (core). Inne ciągi, otaczające białe znaki, liczby, `null`, tablice i obiekty nie są konwertowane i zwracają `400 Bad Request`. Ta normalizacja nie dotyczy grup ani niezwiązanych atrybutów.
+
+Zdefiniowane wartości `type` w `emails`, `phoneNumbers`, `addresses`, `roles` i `entitlements` muszą być unikalne bez rozróżniania wielkości liter, zgodnie z wytycznymi SCIM Microsoft Entra. Wiele wpisów może pominąć `type`. Adresy e-mail i zdefiniowane typy są normalizowane do małych liter; każda para typu i wartości adresu e-mail także musi być unikalna bez rozróżniania wielkości liter, a najwyżej jeden adres e-mail może ustawiać `primary: true`. Gdy PATCH ustawia jedną wartość jako główną, Entro Auth usuwa `primary` ze wszystkich pozostałych wartości tego atrybutu.
+
+Gdy żaden adres e-mail nie jest oznaczony jako główny, wybierany jest pierwszy adres służbowy (work), a w dalszej kolejności pierwszy adres e-mail. Jeśli `emails` brakuje lub jest puste, `userName` musi być prawidłowym adresem e-mail i staje się głównym adresem e-mail.
+
+Sformatowane imię i nazwisko jest wybierane w kolejności: `name.formatted`, `displayName`, połączone imię i nazwisko, a potem główny adres e-mail. `displayName` przyjmuje zastępczo wynikowe sformatowane imię i nazwisko.
+
+Źródło zarządzające profilem zapisuje główny adres e-mail i nazwę wyświetlaną u użytkownika Entro Auth. Adres e-mail musi być globalnie unikalny, w przeciwnym razie żądanie zwraca `409 Conflict`. Zmiana adresu e-mail czyści `emailVerified`, ponieważ aprowizacja nie weryfikuje własności skrzynki pocztowej.
+
+Rozszerzenie Enterprise User obsługuje `employeeNumber`, `costCenter`, `organization`, `division`, `department` i `manager`. Manager przyjmuje niepusty ciąg z identyfikatorem, obiekt zgodny z RFC zawierający `value`, `$ref` lub oba, albo jednoelementową tablicę z takim obiektem. Dla zgodności z dostawcami Entro Auth akceptuje przesłane przez klienta `displayName` tylko do odczytu, ale go nie zapisuje, nie odsyła ani nie przekazuje do callbacków tożsamości. Odpowiedzi i callbacki normalizują każdego zachowanego managera do obiektu zawierającego co najmniej `value` lub `$ref`. Manager jest odwołaniem zewnętrznym: Entro Auth nie wymaga pasującego lokalnego użytkownika ani nie przeszukuje innego połączenia.
+
+PATCH akceptuje standardowe ścieżki Enterprise, np. `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department`. Akceptuje też klasyczne aliasy Entra `manager`, `manager.value` i `manager.$ref` jako ścieżki wejściowe, a kanoniczne odpowiedzi nadal umieszczają dane managera pod URI Enterprise User. `manager.displayName` pozostaje tylko do odczytu.
+
+```json title="Create User"
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+  "externalId": "directory-user-42",
+  "userName": "Ada.Login@Example.com",
+  "displayName": "Countess of Lovelace",
+  "name": {
+    "formatted": "Augusta Ada King, Countess of Lovelace",
+    "givenName": "Augusta Ada",
+    "familyName": "King"
+  },
+  "emails": [
+    {
+      "value": "ada.work@example.com",
+      "type": "work",
+      "primary": true
+    }
+  ],
+  "active": true
+}
+```
+
+## Grupy \[#groups]
+
+| Metoda   | Ścieżka                    | Wynik                                                                                                  |
+| -------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `POST`   | `/scim/v2/Groups`          | Tworzy grupę i jej bezpośrednie członkostwa. Zwraca `201`.                                             |
+| `GET`    | `/scim/v2/Groups`          | Zwraca grupy połączenia w `ListResponse` SCIM.                                                         |
+| `POST`   | `/scim/v2/Groups/.search`  | Wyszukuje grupy połączenia na podstawie treści `SearchRequest` SCIM i zwraca `ListResponse`.           |
+| `GET`    | `/scim/v2/Groups/:groupId` | Zwraca jedną grupę należącą do połączenia.                                                             |
+| `PUT`    | `/scim/v2/Groups/:groupId` | Zastępuje atrybuty grupy i pełny zbiór członkostw. Zwraca `200`.                                       |
+| `PATCH`  | `/scim/v2/Groups/:groupId` | Stosuje uporządkowane, atomowe zmiany atrybutów i członkostw. Zwraca `200` ze zaktualizowanym zasobem. |
+| `DELETE` | `/scim/v2/Groups/:groupId` | Usuwa grupę, członkostwa i przyznania wynikające z projekcji. Zwraca `204`.                            |
+
+`displayName` jest wymagane i unikalne w obrębie połączenia bez rozróżniania wielkości liter. `externalId` jest opcjonalne i unikalne dokładnie w podanej postaci.
+
+Każde `members[].value` musi zawierać identyfikator użytkownika SCIM z tego samego połączenia. Członkami mogą być tylko bezpośredni użytkownicy. Gdy `type` jest obecne, musi być równe `User` bez rozróżniania wielkości liter. Zduplikowane odwołania są scalane, a grupa może zawierać do 1000 unikalnych członków.
+
+## Discovery \[#discovery]
+
+| Metoda | Ścieżka                                  | Wynik                                                                         |
+| ------ | ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET`  | `/scim/v2/ServiceProviderConfig`         | Podaje możliwości w zakresie uwierzytelniania, filtrów, PATCH i paginacji.    |
+| `GET`  | `/scim/v2/Schemas`                       | Wyświetla listę schematów: podstawowego (core) User, Enterprise User i Group. |
+| `GET`  | `/scim/v2/Schemas/:schemaId`             | Zwraca jeden obsługiwany schemat.                                             |
+| `GET`  | `/scim/v2/ResourceTypes`                 | Wyświetla listę typów zasobów User i Group.                                   |
+| `GET`  | `/scim/v2/ResourceTypes/:resourceTypeId` | Zwraca jeden typ zasobu.                                                      |
+
+## Filtry i paginacja \[#filters-and-pagination]
+
+Filtry kolekcji przyjmują do 4096 znaków i od jednego do 10 wyrażeń równości połączonych przez `and` albo przez `or`. Nie mieszaj `and` i `or` w jednym filtrze. Każde wyrażenie ma postać `attribute eq "value"`. Nazwy atrybutów i operatory nie rozróżniają wielkości liter, a atrybuty mogą zawierać prefiks schematu podstawowego (core).
+
+| Zasób      | Obsługiwane filtry równości                                                    |
+| ---------- | ------------------------------------------------------------------------------ |
+| Użytkownik | `id`, `userName`, `externalId`, `emails.value`, `emails[type eq "work"].value` |
+| Grupa      | `id`, `displayName`, `externalId`                                              |
+
+`userName`, adresy e-mail i `displayName` grupy są dopasowywane bez rozróżniania wielkości liter. `id` i `externalId` są dopasowywane dokładnie. Filtry działają tylko w obrębie uwierzytelnionego połączenia.
+
+```http
+GET /api/auth/scim/v2/Users?filter=userName%20eq%20%22ada.login%40example.com%22
+Authorization: Bearer <token>
+```
+
+```http
+GET /api/auth/scim/v2/Users?filter=userName%20eq%20%22ada.login%40example.com%22%20or%20emails.value%20eq%20%22ada.alias%40example.com%22
+Authorization: Bearer <token>
+```
+
+To samo zapytanie można wysłać jako [SearchRequest](https://datatracker.ietf.org/doc/html/rfc7644#section-3.4.3) w formacie JSON do `POST /scim/v2/Users/.search` lub `POST /scim/v2/Groups/.search`. Tablica `schemas` w treści żądania musi zawierać tylko `urn:ietf:params:scim:api:messages:2.0:SearchRequest`. Wyszukiwanie jest odczytem kolekcji tego połączenia: wymaga tego samego tokenu bearer i zakresu `scim.users.read` lub `scim.groups.read` co pobieranie listy przez GET. `POST` jest tu metodą wyszukiwania SCIM, a nie zapisem; token tylko do zapisu otrzymuje `403 Forbidden`. Umieść `filter`, `startIndex`, `count`, `attributes` i `excludedAttributes` w treści żądania. Parametry kolekcji w query stringu adresu URL wyszukiwania są ignorowane. `sortBy` i `sortOrder` są ignorowane, tak jak przy pobieraniu listy przez GET, ponieważ sortowanie jest ogłaszane jako nieobsługiwane.
+
+```http
+POST /api/auth/scim/v2/Users/.search
+Authorization: Bearer <token>
+Content-Type: application/scim+json
+
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"],
+  "filter": "userName eq \"ada.login@example.com\" or emails.value eq \"ada.alias@example.com\"",
+  "startIndex": 1,
+  "count": 100,
+  "attributes": ["userName", "emails"]
+}
+```
+
+Logiczne `not`, filtry obecności, operatory porównania, mieszane `and`/`or` i nawiasy nie są obsługiwane. Nieobsługiwana składnia zwraca `invalidFilter`.
+
+Paginacja używa `startIndex` liczonego od jedynki i nieujemnego `count`. Obie kolekcje mają domyślnie `startIndex=1` i `count=100`. Serwer ogranicza `count` do 100 i odrzuca wartości `startIndex` powyżej 100 000 z `400 Bad Request` (`scimType: "invalidValue"`). Połączenia z ponad 100 000 zasobów powinny używać zapytań z filtrami.
+
+## Atrybuty odpowiedzi \[#response-attributes]
+
+Użyj `attributes` lub `excludedAttributes`, aby wybrać pola odpowiedzi. W GET każdy parametr przyjmuje rozdzieloną przecinkami listę do 128 ścieżek atrybutów, bez rozróżniania wielkości liter (do 256 znaków na ścieżkę i łącznie 8192 znaki), w tym `name.givenName`, `emails.value` i `members.value`. W `POST /.search` te same ścieżki mogą być tablicą JSON w treści SearchRequest. Tych parametrów nie można łączyć, a `schemas` i `id` zawsze pozostają w zasobie z wybranymi polami.
+
+```http
+GET /api/auth/scim/v2/Groups?startIndex=1&count=25&excludedAttributes=members
+Authorization: Bearer <token>
+```
+
+`POST`, `PUT` i `PATCH` stosują wybór atrybutów do zwracanego zasobu. PATCH zawsze zwraca `200 OK` ze zaktualizowanym zasobem.
+
+## PATCH \[#patch]
+
+Operacje są wykonywane w kolejności z tablicy i przyjmują wartości `add`, `replace` i `remove` bez rozróżniania wielkości liter. Pominięte `op` ma domyślnie wartość `replace`. Pusta tablica `Operations` jest prawidłowa i nic nie robi. Całe żądanie jest atomowe.
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations": [
+    {
+      "op": "replace",
+      "path": "active",
+      "value": false
+    }
+  ]
+}
+```
+
+### Limity PATCH \[#patch-limits]
+
+Entro Auth egzekwuje łączne limity dla żądań PATCH użytkowników i grup. Skonfiguruj `patch`, gdy katalog wysyła w jednym żądaniu większe partie zmian.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  patch: {
+    maxDocumentBytes: 1_048_576,
+    maxOperations: 2_000,
+    maxTargets: 4_000,
+    maxPathLength: 1_024,
+  },
+});
+```
+
+| Opcja                    | Domyślnie   | Opis                                                                                                                                                                                                         |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `patch.maxDocumentBytes` | `1_048_576` | Maksymalny rozmiar treści żądania PATCH w bajtach UTF-8 (1 MiB). Dla treści HTTP `POST` i `PUT` obowiązuje większa z dwóch wartości: tej opcji i 1 MiB. Przekroczenie limitu zwraca `413 Payload Too Large`. |
+| `patch.maxOperations`    | `2_000`     | Maksymalna liczba wpisów w `Operations`. Przekroczenie limitu zwraca `400 Bad Request` z `scimType: "tooMany"`.                                                                                              |
+| `patch.maxTargets`       | `4_000`     | Maksymalna łączna liczba atrybutów, wartości lub wpisów członków, których dotyczą wszystkie operacje. Przekroczenie limitu zwraca `400` z `scimType: "tooMany"`.                                             |
+| `patch.maxPathLength`    | `1_024`     | Maksymalna długość `path` operacji lub klucza atrybutu bez ścieżki, w jednostkach kodowych UTF-16. Przekroczenie limitu zwraca `400` z `scimType: "invalidPath"`.                                            |
+
+Każda skonfigurowana wartość musi być dodatnią bezpieczną liczbą całkowitą (safe integer). Podniesienie limitów PATCH nie podnosi limitów na zasób, takich jak limit 1000 członków grupy czy 20 adresów e-mail użytkownika. Gdy katalog przekracza limit, podziel aktualizację na mniejsze żądania PATCH albo podnieś odpowiednią opcję `patch` dla zaufanego ruchu aprowizacji.
+
+### Ścieżki PATCH użytkownika \[#user-patch-paths]
+
+| Ścieżka                                                                               | Operacje                   | Zachowanie                                                                           |
+| ------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------ |
+| `userName`                                                                            | `add`, `replace`           | Wymaga niepustej wartości.                                                           |
+| `externalId`                                                                          | `add`, `replace`, `remove` | `remove` czyści identyfikator.                                                       |
+| `active`                                                                              | `add`, `replace`, `remove` | Wartość logiczna po normalizacji HTTP. `remove` przywraca `true`.                    |
+| `displayName`                                                                         | `add`, `replace`, `remove` | `remove` stosuje zastępcze sformatowane imię i nazwisko.                             |
+| `name` i jego obsługiwane podatrybuty                                                 | `add`, `replace`, `remove` | Zachowuje niewymienione pola imienia i nazwiska.                                     |
+| `emails`                                                                              | `add`, `replace`           | Dodaje wpisy lub zastępuje cały zbiór.                                               |
+| `emails.value`                                                                        | `add`, `replace`           | Zastępuje wartość w każdym wpisie adresu e-mail.                                     |
+| `emails[type eq "work"].value`                                                        | `add`, `replace`, `remove` | Wybiera służbowy adres e-mail (work).                                                |
+| `title`, `userType`, `preferredLanguage`, `locale`, `timezone`                        | `add`, `replace`, `remove` | Aktualizuje lub czyści jedno klasyczne pole tekstowe użytkownika.                    |
+| `phoneNumbers`, `addresses`, `roles`, `entitlements`, ich podatrybuty i ścieżki typów | `add`, `replace`, `remove` | Obsługuje pełne tablice i dokładne selektory `type eq "<type>"`.                     |
+| `enterpriseUrn` i jego zapisywalne podatrybuty                                        | `add`, `replace`, `remove` | Zachowuje niewymienione pola Enterprise.                                             |
+| `manager`, `manager.value`, `manager.$ref`                                            | `add`, `replace`, `remove` | Klasyczne aliasy Entra dla standardowego atrybutu manager z rozszerzenia Enterprise. |
+
+W tej tabeli `enterpriseUrn` oznacza `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
+
+Ścieżki użytkownika mogą zawierać prefiks podstawowego (core) schematu User. Operacja `add` lub `replace` może pominąć `path` i podać obiekt z zapisywalnymi atrybutami, w tym płaskimi kluczami URI Enterprise. Niefiltrowane `replace` dodaje brakujący cel. `id`, `schemas`, `meta` i `manager.displayName` są tylko do odczytu. Wartość `null` usuwa swój cel, jak opisuje sekcja [Wartości null atrybutów](#null-attribute-values).
+
+Gdy filtrowana ścieżka wartości, np. `phoneNumbers[type eq "work"].value`, nie pasuje do żadnej zapisanej wartości, Entro Auth tworzy wartość z ustawionym `type` lub `primary` z filtra, zamiast zwracać błąd `noTarget` z [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644#section-3.5.2.3). [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups) wysyła takie operacje dla atrybutów, które nie są jeszcze wypełnione, a ponieważ PATCH jest atomowy, odrzucenie jednej z nich odrzuciłoby też wszystkie pozostałe operacje w tym samym żądaniu. Utworzony adres e-mail nigdy nie jest główny, więc brak dopasowania filtra nie może zmienić adresu używanego do logowania. `remove` na filtrowanej ścieżce, która do niczego nie pasuje, nadal nic nie robi, a `remove` bez ścieżki nadal zwraca `noTarget`.
+
+### Ścieżki PATCH grupy \[#group-patch-paths]
+
+| Ścieżka                              | Operacje                   | Zachowanie                                                                       |
+| ------------------------------------ | -------------------------- | -------------------------------------------------------------------------------- |
+| `displayName`                        | `add`, `replace`           | Wymaga niepustej, unikalnej wartości.                                            |
+| `externalId`                         | `add`, `replace`, `remove` | `remove` czyści identyfikator.                                                   |
+| `members`                            | `add`                      | Dodaje podane odwołania do użytkowników.                                         |
+| `members`                            | `replace`                  | Zastępuje pełny zbiór członkostw.                                                |
+| `members`                            | `remove`                   | Usuwa wszystkich członków, gdy nie podano wartości, albo usuwa podane odwołania. |
+| `members[value eq "<scim-user-id>"]` | `remove`                   | Usuwa jedno odwołanie do użytkownika.                                            |
+
+Ścieżki grupy mogą zawierać prefiks podstawowego (core) schematu Group. Operacja `add` lub `replace` może pominąć `path` i podać obiekt z `displayName`, `externalId` lub `members`. Wartość `null` usuwa swój cel, jak opisuje sekcja [Wartości null atrybutów](#null-attribute-values).
+
+## Callbacki tożsamości \[#identity-callbacks]
+
+### `identity.resolveUser` \[#identityresolveuser]
+
+```ts
+type SCIMIdentityResolution =
+  | { action: "create" }
+  | { action: "link"; userId: string; profile: "manage" | "preserve" };
+
+type resolveUser = (
+  input: {
+    connectionId: string;
+    provisioningDomainId: string;
+    resource: {
+      schemas: readonly string[];
+      externalId?: string;
+      userName: string;
+      primaryEmail: string;
+      displayName: string;
+      name: SCIMCanonicalName;
+      emails: readonly SCIMCanonicalEmail[];
+      title?: string;
+      userType?: string;
+      preferredLanguage?: string;
+      locale?: string;
+      timezone?: string;
+      phoneNumbers?: readonly SCIMCanonicalPhoneNumber[];
+      addresses?: readonly SCIMCanonicalAddress[];
+      roles?: readonly SCIMCanonicalRole[];
+      entitlements?: readonly SCIMCanonicalEntitlement[];
+      enterprise?: SCIMEnterpriseUser;
+      active: boolean;
+    };
+  },
+  context: {
+    database: Pick<DBAdapter, "count" | "findMany" | "findOne">;
+  },
+) => SCIMIdentityResolution | Promise<SCIMIdentityResolution>;
+```
+
+Użyj tego callbacku, aby zwrócić jawną decyzję o utworzeniu lub powiązaniu dla przychodzącego użytkownika. Wynik `link` dla nieistniejącego użytkownika Entro Auth zwraca `409 Conflict`.
+
+### `identity.reconcileUser` \[#identityreconcileuser]
+
+```ts
+type reconcileUser = (
+  state: {
+    userId: string;
+    active: boolean;
+    profileSourceId?: string;
+    sources: readonly SCIMIdentitySource[];
+  },
+  context: { database: DBTransactionAdapter },
+) => void | Promise<void>;
+```
+
+Użyj tego callbacku, aby zapisać globalny stan włączenia lub wyłączenia. Callback działa wewnątrz transakcji SCIM.
+
+## Callbacki projekcji \[#projection-callbacks]
+
+### `projection.roles.map` \[#projectionrolesmap]
+
+Mapuje jedną grupę źródłową na zero lub więcej identyfikatorów ról w aplikacji. Dane wejściowe zawierają `connectionId`, `provisioningDomainId`, `scimUserId`, `userId` i kanoniczne `source` grupy.
+
+### `projection.roles.exists` \[#projectionrolesexists]
+
+Potwierdza, że zmapowana rola istnieje w docelowej domenie aprowizacji. Odrzucona rola niczego nie przyznaje.
+
+### `projection.reconcileUser` \[#projectionreconcileuser]
+
+Otrzymuje pełny docelowy stan dostępu dla jednego użytkownika Entro Auth w jednej domenie aprowizacji. Callback działa wewnątrz transakcji SCIM i musi być idempotentny.
+
+Każde przyznanie ma zwalidowaną wartość `role` i kanoniczne źródło autoryzacji `source`, z którego wynika. Grupa źródłowa ma `type: "group"`, swój niezmienny `id` SCIM oraz bieżące `externalId` i `displayName`, jeśli są dostępne. Klucze zapisu i nazwy kolumn w magazynie danych nie są częścią kontraktu tego callbacku.
+
+Pełny przykład znajdziesz na stronie [Grupy i własne role](/docs/plugins/scim/groups-and-roles).
+
+## Zaufane API serwerowe \[#trusted-server-apis]
+
+Te metody nie mają trasy HTTP i nie pojawiają się w wyniku OpenAPI. Wywołuj je z zaufanego kodu serwera.
+
+### `reconcileSCIMProjection` \[#reconcilescimprojection]
+
+```ts
+await auth.api.reconcileSCIMProjection({
+  body: { provisioningDomainId: "workspace-acme" },
+});
+```
+
+Ponownie przetwarza każdego powiązanego użytkownika w domenie aprowizacji przez `projection.reconcileUser`.
+
+Ta metoda wymaga skonfigurowanego `projection.reconcileUser`. Zwraca `provisioningDomainId`, `reconciledUsers` i `batches`.
+
+### `decommissionSCIMConnection` \[#decommissionscimconnection]
+
+```ts
+const result = await auth.api.decommissionSCIMConnection({
+  body: {
+    connectionId: "workforce-acme",
+    provisioningDomainId: "workspace-acme",
+  },
+});
+```
+
+Odrzuca dane uwierzytelniające połączenia i usuwa jego wkład ze stanu cyklu życia i dostępu. Jeśli wynik to `reconciling`, odczekaj do `retryAfter` i wywołuj metodę ponownie, aż zwróci `complete`.
+
+`provisioningDomainId` jest opcjonalne dla połączenia, które ma już powiązanie. Podaj je, gdy wycofujesz z użytku połączenie ustalane przez aplikację, które mogło nigdy się nie uwierzytelnić: wtyczka atomowo zachowuje ostateczne powiązanie połączenia z domeną, więc tego identyfikatora nie można nigdy użyć ponownie ani przypisać gdzie indziej. Jeśli powiązanie już istnieje, podana domena musi dokładnie do niego pasować. Pominięcie domeny zachowuje dotychczasowe działanie i wymaga istniejącego powiązania.
+
+W przypadku katalogu połączeń należącego do aplikacji najpierw zapisz stan `decommissioning` i wyłącz wszystkie dane uwierzytelniające, a potem wywołaj tę metodę z oboma niezmiennymi identyfikatorami poza transakcją aplikacji. Stan końcowy katalogu połączeń zapisz dopiero wtedy, gdy ta metoda zwróci `complete`. Nieudane lub przerwane wywołanie można ponowić bez ponownego włączania danych uwierzytelniających i bez powielania podstawowego uzgadniania.
+
+Wycofanie z użytku jest nieodwracalne, a `retryAfter` to `Date` wskazująca najwcześniejszy czas ponowienia. Kanoniczni użytkownicy, grupy, członkostwa, znaczniki usunięcia tożsamości (tombstones) i zachowane powiązanie pozostają zapisane; operacja usuwa wkład połączenia w cykl życia i dostęp, a nie jego historię z katalogu (directory).
+
+## Nieobsługiwane funkcje \[#unsupported-features]
+
+Wtyczka nie obsługuje następujących funkcji SCIM:
+
+* Własne rozszerzenia schematu
+* `User.groups`
+* Hasła, adresy komunikatorów, zdjęcia i certyfikaty X.509
+* Grupy zagnieżdżone i członkowie grup inni niż użytkownicy
+* Żądania zbiorcze (bulk), `/Me`, ETagi, kursory i sortowanie
+* Operatory inne niż równość i jednolite logiczne `and` lub `or`
+* Wbudowany endpoint tokenu OAuth, uwierzytelnianie Basic i mutual TLS
+* Endpointy HTTP do zarządzania, rekordy audytu żądań SCIM i webhooki
+
+Pakiet działa tylko na serwerze i nie eksportuje wtyczki klienta. Aprowizacja SCIM nie konfiguruje uwierzytelniania użytkowników.
+
+## Schemat \[#schema]
+
+Wtyczka dodaje poniższe modele. Użyj `npx @entro-auth/cli@latest generate`, aby utworzyć dokładny schemat dla swojego adaptera bazy danych.
+
+| Model                   | Przeznaczenie                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `scimConnectionBinding` | Przechowuje domenę aprowizacji połączenia i status wycofania z użytku.                           |
+| `scimUser`              | Przechowuje kanoniczne atrybuty użytkownika i identyfikator powiązanego użytkownika Entro Auth.  |
+| `scimGroup`             | Przechowuje kanoniczne atrybuty grupy.                                                           |
+| `scimGroupMember`       | Przechowuje bezpośrednie członkostwa użytkowników w grupach.                                     |
+| `scimSubject`           | Koordynuje powiązane źródła SCIM i prawo do zarządzania profilem jednego użytkownika Entro Auth. |
+| `scimIdentityTombstone` | Zachowuje stabilne powiązanie `externalId` po usunięciu użytkownika SCIM.                        |
+| `scimProjectionGrant`   | Przechowuje zwalidowane przyznania ról i ich grupy źródłowe.                                     |
+
+Gdy skonfigurowane jest `managedConnections`, wtyczka dodaje też te modele:
+
+| Model                        | Przeznaczenie                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scimManagedConnection`      | Przechowuje globalnie unikalne powiązanie z żądaniem utworzenia, stan cyklu życia przypisany do dzierżawy i rewizję zmian.                             |
+| `scimManagedCredential`      | Przechowuje wersjonowane skróty tokenów, zakresy, termin wygaśnięcia, unieważnienie i stan ostatniego użycia zapisywany z ograniczoną częstotliwością. |
+| `scimManagedConnectionEvent` | Przechowuje ograniczony zbiór zdarzeń cyklu życia połączenia i danych uwierzytelniających z przypisanym aktorem.                                       |
+
+Entro Auth dostarcza główne pole `id` dla każdego modelu. Tam, gdzie to wymagane, modele SCIM odwołują się też do podstawowego modelu `user`.
+
+### Przełączenie z dotychczasowego SCIM \[#legacy-scim-cutover]
+
+Bieżący schemat nie konwertuje dotychczasowych połączeń `scimProvider` tworzonych w czasie działania, ich danych uwierzytelniających ani wierszy `account` uwierzytelniania utworzonych przez SCIM. Wybierz jeden tryb, z którego będziesz korzystać po przełączeniu (cutover): statyczne połączenia zdefiniowane w kodzie, należące do aplikacji atomowe ustalanie połączeń w czasie działania przez `authentication.verifyBearerToken` albo opcjonalny katalog połączeń `managedConnections`.
+
+Zaplanuj okno serwisowe i wstrzymaj aprowizację, zanim zmienisz schemat. Wykonaj kopię zapasową i dokładny spis dotychczasowych wierszy dostawców, kont, użytkowników, grup i członkostw oraz wierszy należących do aplikacji; Entro Auth nie identyfikuje ani nie usuwa dotychczasowych wierszy kont automatycznie, więc zachowaj każde niezwiązane konto i każdy niezwiązany rekord aplikacji. Nigdy nie importuj hasha dotychczasowego tokenu, nie używaj ponownie dotychczasowego surowego tokenu ani nie akceptuj dotychczasowej składni bearer. Wyczyść dotychczasowe wiersze należące do SCIM w kolejności zależności, gdy stary schemat jest jeszcze aktywny, potwierdź, że niezgodne tabele są puste, i dopiero wtedy zastosuj nowy schemat. Wydaj nowe zarządzane dane uwierzytelniające, gdy zarządzane tabele już istnieją, albo utwórz nowy sekret w wybranym trybie statycznym lub należącym do aplikacji, zaktualizuj katalog (directory) i wymagaj pełnego cyklu ponownej aprowizacji użytkowników i grup. Pełną kolejność kroków opisuje [przewodnik aktualizacji SCIM do 1.7](/docs/guides/1-7-upgrade-guide#scim-requires-full-reprovisioning).
+
+`scimUser.serializedAttributes` to wymagane, ograniczone rozmiarem źródło prawdy dla pełnego, nieindeksowanego profilu kanonicznego. Pola `formattedName`, `givenName`, `familyName` i `serializedEmails` pozostają kopiami dla zgodności z bazami danych utworzonymi przez wcześniejszą wersję przedpremierową 1.7, ale wtyczka nie odczytuje ich jako stanu kanonicznego.
+
+Migracja celowo nie nadaje `serializedAttributes` wartości domyślnej, ponieważ pusty payload sfabrykowałby stan kanoniczny, którego katalog nigdy nie dostarczył. Wypełniona baza danych z wersji przedpremierowej 1.7 musi więc przejść tę samą sekwencję przełączenia z dotychczasowego SCIM i pełnej ponownej aprowizacji.
+
+## Powiązane \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/scim" title="Konfiguracja SCIM">
+    Zainstaluj wtyczkę, skonfiguruj katalog i aprowizuj użytkowników.
+  </Card>
+
+  <Card href="/docs/plugins/scim/groups-and-roles" title="Grupy i własne role">
+    Zastosuj członkostwa z katalogu w modelu dostępu swojej aplikacji.
+  </Card>
+</Cards>

@@ -1,0 +1,136 @@
+---
+icon: pluginsSCIMProvisioningWithSAML
+sidebarTitle: "Με το SAML IdP"
+title: Χρήση με το plugin SAML IdP
+description: Κάντε τον λογαριασμό που δημιουργεί το provisioning σε μια εφαρμογή να είναι ο λογαριασμός στον οποίο καταλήγει η σύνδεση SAML.
+---
+
+Όταν η εφαρμογή σας είναι και ο πάροχος ταυτότητας για μια εφαρμογή, τα δύο plugins μοιράζονται τη δουλειά:
+
+* Αυτό το plugin δημιουργεί εκ των προτέρων τον λογαριασμό του χρήστη στην εφαρμογή, τον κρατά ενημερωμένο και τον απενεργοποιεί.
+* Το [plugin SAML IdP](/docs/plugins/saml-idp) συνδέει τον χρήστη σε αυτόν. Το assertion του φέρει ένα NameID, το αναγνωριστικό με το οποίο η εφαρμογή βρίσκει τον λογαριασμό.
+
+Η σύνδεση καταλήγει στον λογαριασμό που δημιούργησε το provisioning μόνο όταν το NameID είναι ίσο με την τιμή που έγραψε το provisioning στο attribute με το οποίο το αντιστοιχίζει η εφαρμογή. Κανένα από τα δύο πακέτα δεν εξαρτάται από το άλλο, οπότε τα κρατάτε εσείς συγχρονισμένα στη διαμόρφωσή σας.
+
+Το με ποιο attribute αντιστοιχίζει μια εφαρμογή το NameID είναι επιλογή της εφαρμογής. Οι σημειώσεις ανά προϊόν σε αυτή τη σελίδα, για τα AWS IAM Identity Center, Google Workspace και Microsoft Entra ID, προέκυψαν από δοκιμές με αυτές τις υπηρεσίες πριν αυτός ο κώδικας γίνει πακέτο εδώ, και δεν έχουν ελεγχθεί ξανά με αυτά τα πακέτα. Δοκιμάστε πρώτα την καθεμία με έναν δοκιμαστικό χρήστη.
+
+## Οι προεπιλογές: email και στις δύο πλευρές \[#the-defaults-email-on-both-sides]
+
+Από προεπιλογή, και τα δύο plugins χρησιμοποιούν το email του χρήστη:
+
+| Plugin            | Προεπιλογή                                                                     |
+| ----------------- | ------------------------------------------------------------------------------ |
+| SAML IdP          | `nameIdFormat: "emailAddress"`: το NameID είναι το email του χρήστη.           |
+| SCIM provisioning | `defaultScimUser`: το `userName` και το κύριο email είναι το email του χρήστη. |
+
+Έτσι, μια εφαρμογή που αντιστοιχίζει το NameID με το `userName` του SCIM βρίσκει τον λογαριασμό χωρίς άλλη ρύθμιση. Το AWS IAM Identity Center ζητά ακριβώς αυτό. Το Google Workspace αντιστοιχίζει το NameID με το κύριο email του χρήστη, το οποίο ένας [προορισμός Google Workspace](/docs/plugins/scim-provisioning/targets#google-workspace) ορίζει από το `userName`.
+
+Και τα δύο plugins απορρίπτουν επίσης από προεπιλογή τα μη επαληθευμένα emails: το plugin SAML IdP δεν τα δηλώνει, και αυτό το plugin δεν κάνει provisioning για αυτά, ενώ κάνει deprovisioning σε έναν λογαριασμό που δημιούργησε μόλις το email πάψει να είναι επαληθευμένο.
+
+Όταν αλλάζει το email ενός χρήστη, το plugin SAML IdP στέλνει το νέο email από εκεί και πέρα, και αυτό το plugin στέλνει το νέο `userName` στην επόμενη παράδοση του χρήστη. Μέχρι να φτάσει αυτή η παράδοση στην εφαρμογή, μια σύνδεση μπορεί να μη βρει τον λογαριασμό.
+
+## Μόνιμα (persistent) NameIDs \[#persistent-nameids]
+
+Με `nameIdFormat: "persistent"`, το plugin SAML IdP στέλνει μια αδιαφανή, σταθερή τιμή ανά χρήστη και πάροχο υπηρεσιών: ένα HMAC του ID του χρήστη και του entity ID του παρόχου υπηρεσιών, με κλειδί το [μυστικό αναγνωριστικών (identifier secret)](/docs/plugins/saml-idp/users-and-access#the-identifier-secret). Για να γράψετε την ίδια τιμή στην εφαρμογή, υπολογίστε την στο `mapUser` του προορισμού. Το `@entro-auth/saml-idp` εξάγει τις δύο συναρτήσεις που χρησιμοποιεί:
+
+* Το `persistentNameId(secret, spEntityId, tenantId, userId)` επιστρέφει το NameID.
+* Το `identifierSecret(ctx, configured)` επιστρέφει το μυστικό αναγνωριστικών: το `configured` όταν έχει οριστεί, διαφορετικά το παλαιότερο από τα μυστικά (secrets) του Entro Auth. Το `ctx` είναι οτιδήποτε έχει το auth context ως `context`.
+
+Το `mapUser` λαμβάνει ως δεύτερο όρισμα το `{ context }`, το auth context του Entro Auth, και μπορεί να είναι async. Περάστε το απευθείας στο `identifierSecret`:
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { identifierSecret, persistentNameId, samlIdp } from "@entro-auth/saml-idp";
+import { defaultScimUser, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+const appEntityId = "https://app.example.net/saml/metadata";
+const samlIdentifierSecret = process.env.SAML_IDP_IDENTIFIER_SECRET;
+
+export const auth = entroAuth({
+  plugins: [
+    samlIdp({
+      // entityId, loginPage, and signing as you have them
+      identifierSecret: samlIdentifierSecret,
+      serviceProviders: [
+        {
+          id: "app",
+          entityId: appEntityId,
+          acsUrls: ["https://app.example.net/saml/acs"],
+          nameIdFormat: "persistent",
+        },
+      ],
+    }),
+    scimProvisioning({
+      targets: [
+        {
+          id: "app",
+          url: "https://app.example.net/scim/v2",
+          token: process.env.APP_SCIM_TOKEN,
+          mapUser: (user, ctx) => ({
+            ...defaultScimUser(user),
+            userName: persistentNameId(
+              identifierSecret(ctx, samlIdentifierSecret),
+              appEntityId,
+              undefined,
+              user.id,
+            ),
+          }),
+        },
+      ],
+    }),
+  ],
+});
+```
+
+Κάθε όρισμα πρέπει να αντιστοιχεί ακριβώς στη διαμόρφωση του SAML, αλλιώς οι δύο τιμές διαφέρουν:
+
+* **Το μυστικό (secret).** Περάστε την ίδια τιμή που δίνετε στο `samlIdp({ identifierSecret })`, ή `undefined` και στις δύο πλευρές για να χρησιμοποιηθεί το παλαιότερο από τα μυστικά του Entro Auth.
+* **`spEntityId`.** Το `entityId` του παρόχου υπηρεσιών, χαρακτήρα προς χαρακτήρα.
+* **`tenantId`.** `undefined` για έναν πάροχο υπηρεσιών του ριζικού (root) παρόχου ταυτότητάς σας. Για τον πάροχο υπηρεσιών ενός [tenant](/docs/plugins/saml-idp/multi-tenant), το ID οργανισμού του tenant.
+* **`userId`.** Το ID χρήστη του Entro Auth.
+
+Το παράδειγμα βάζει την τιμή στο `userName`, για μια εφαρμογή που αντιστοιχίζει το NameID με αυτό. Με ένα `userName` που δεν είναι το email του χρήστη, το plugin δεν αναλαμβάνει ποτέ έναν υπάρχοντα λογαριασμό σε αυτόν τον προορισμό. Δείτε την ενότητα [Υπάρχοντες λογαριασμοί](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts).
+
+Αφήστε το `externalId` ως το ID του χρήστη, εκτός αν η εφαρμογή αντιστοιχίζει το NameID με το `externalId`. Το plugin αναγνωρίζει τους δικούς του λογαριασμούς στην εφαρμογή από το `externalId`, ένας παραλήπτης webhook γνωρίζει τον χρήστη από αυτό, και το Entra ID το αποθηκεύει ως `onPremisesImmutableId`.
+
+Ορίστε το `identifierSecret` και κρατήστε το. Χωρίς αυτό, η αφαίρεση του παλαιότερου από τα μυστικά του Entro Auth αλλάζει κάθε μόνιμο (persistent) NameID, και άρα κάθε τιμή που υπολογίζει το `mapUser`: ο λογαριασμός κάθε χρήστη μετονομάζεται στην επόμενη παράδοσή του, και μέχρι τότε οι συνδέσεις με το νέο NameID δεν βρίσκουν τίποτα.
+
+## Microsoft Entra ID \[#microsoft-entra-id]
+
+Το Microsoft Entra ID αντιστοιχίζει το NameID μιας ομοσπονδιακής (federated) σύνδεσης με το `onPremisesImmutableId` του χρήστη. Τα δύο plugins συμφωνούν ήδη σε αυτό από προεπιλογή:
+
+* Ένας [προορισμός Entra ID](/docs/plugins/scim-provisioning/targets#microsoft-entra-id) γράφει το `externalId` του, από προεπιλογή το ID χρήστη του Entro Auth, ως `onPremisesImmutableId` όταν δημιουργεί τον λογαριασμό.
+* Ο [οδηγός για το Microsoft 365](/docs/plugins/saml-idp/service-provider-guides#microsoft-365) του SAML IdP καταχωρίζει τη Microsoft με `nameIdFormat: "persistent"` και `nameId: { field: "id" }`, οπότε το NameID είναι το ίδιο ID χρήστη.
+
+```ts title="auth.ts"
+plugins: [
+  samlIdp({
+    // ...
+    serviceProviders: [
+      {
+        id: "microsoft-365",
+        entityId: "urn:federation:MicrosoftOnline",
+        acsUrls: ["https://login.microsoftonline.com/login.srf"],
+        nameIdFormat: "persistent",
+        nameId: { field: "id" },
+        attributes: { IDPEmail: "email" },
+      },
+    ],
+  }),
+  scimProvisioning({
+    targets: [
+      {
+        id: "entra",
+        type: "entra-id",
+        entra: { tenantId, clientId, clientSecret },
+      },
+    ],
+  }),
+],
+```
+
+Επομένως, κρατήστε το προεπιλεγμένο `externalId` του προορισμού. Το plugin ορίζει το `onPremisesImmutableId` όταν δημιουργεί έναν λογαριασμό, και σε μια ενημέρωση μόνο όσο ο λογαριασμός δεν έχει κανένα. Δεν αλλάζει ποτέ μια τιμή που έχει οριστεί, οπότε μια μεταγενέστερη αλλαγή του `externalId` στο `mapUser` δεν φτάνει σε λογαριασμούς που υπάρχουν ήδη.
+
+Το `IDPEmail` πρέπει να είναι το όνομα σύνδεσης του χρήστη στη Microsoft, το `userPrincipalName` του, το οποίο ο προορισμός ορίζει από το `userName`: το email, από προεπιλογή.
+
+Η Microsoft δεν δημιουργεί λογαριασμούς από συνδέσεις SAML, και η αλλαγή του `onPremisesImmutableId` σε ένα ομοσπονδιακό domain είναι περιορισμένη, γι' αυτό ο λογαριασμός πρέπει να υπάρχει με τη σωστή τιμή πριν από την πρώτη σύνδεση. Εκτελέστε μια [εναρμόνιση (reconcile)](/docs/plugins/scim-provisioning/operations#reconcile) αφού προσθέσετε τον προορισμό, πριν κάνετε το domain ομοσπονδιακό ή στείλετε χρήστες να συνδεθούν.

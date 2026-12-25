@@ -1,0 +1,224 @@
+---
+icon: pluginsSAMLIdPServiceProviders
+sidebarTitle: "Dostawcy usług"
+title: Dostawcy usług
+description: Rejestruj dostawców usług SAML w kodzie, z ich metadanych albo w czasie działania aplikacji przez API rejestru.
+---
+
+Dostawca usług (SP) to aplikacja, do której użytkownicy logują się przez twój IdP. Dostawców usług możesz rejestrować na trzy sposoby i dowolnie je łączyć:
+
+| Sposób                                                     | Gdzie się znajduje                                    | Może używać funkcji | Zmiana wymaga |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ------------------- | ------------- |
+| [W kodzie](#in-code)                                       | `serviceProviders`                                    | Tak                 | Wdrożenia     |
+| [Z metadanych](#from-metadata)                             | `serviceProviders`, budowany przez funkcję pomocniczą | Tak                 | Wdrożenia     |
+| [W czasie działania](#manage-service-providers-at-runtime) | Tabela `samlIdpServiceProvider`                       | Nie, tylko JSON     | Wywołania API |
+
+Dostawcy usług w kodzie zawsze mają pierwszeństwo: rejestr nie może dodać dostawcy z tym samym `id` lub entity ID.
+
+## W kodzie \[#in-code]
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      nameIdFormat: "emailAddress",
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+* `id` to twoja nazwa dostawcy usług, używana w logach, zdarzeniach, rejestrze i linkach logowania IdP-initiated. Ma od 1 do 64 znaków z zakresu `A-Z`, `a-z`, `0-9`, `_` i `-`.
+* `entityId` musi być dokładnie równe `Issuer` w żądaniach dostawcy usług, łącznie ze schematem i ewentualnym końcowym ukośnikiem.
+* `acsUrls` to lista dozwolonych adresów. Odpowiedź (Response) jest wysyłana metodą POST tylko na jeden z tych adresów URL, porównywanych dokładnie, bez normalizacji. Gdy żądanie nie wskazuje adresu URL ACS, używany jest pierwszy wpis. Każdy adres URL musi używać `https` albo `http` dla `localhost`, `127.0.0.1` lub `[::1]`.
+
+Entity ID i adres URL ACS dostawcy usług znajdziesz w jego ustawieniach SAML albo w jego metadanych. Wszystkie pola opisuje [dokumentacja referencyjna](/docs/plugins/saml-idp/reference#service-provider-options). `nameIdFormat`, `nameId`, `attributes`, `organization` i `authorize` są wyjaśnione na stronie [Użytkownicy i dostęp](/docs/plugins/saml-idp/users-and-access).
+
+## Z metadanych \[#from-metadata]
+
+Większość dostawców usług publikuje metadane SAML. `serviceProviderFromMetadata` zamienia XML metadanych we wpis `serviceProviders`:
+
+```ts title="auth.ts"
+import { serviceProviderFromMetadata } from "@entro-auth/saml-idp";
+
+const { serviceProvider, encryptionCertificates, warnings } =
+  await serviceProviderFromMetadata(metadataXml, {
+    id: "crm", // required
+    attributes: { email: "email" }, // anything you pass here wins over the metadata
+  });
+```
+
+Drugi argument jest scalany jako ostatni, więc ustawia `id` i może nadpisać każdą wartość odczytaną z metadanych. W przypadku zbiorczych metadanych federacji (`EntitiesDescriptor`) przekaż `{ entityId }` jako trzeci argument, aby wybrać jedną encję.
+
+| Z metadanych                                                                            | Staje się                                                       |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `entityID`                                                                              | `entityId`                                                      |
+| Wpisy `AssertionConsumerService` dla HTTP-POST, najpierw domyślny, potem według `index` | `acsUrls`. Inne wiązania (bindings) są wymienione w `warnings`. |
+| Pierwszy obsługiwany `NameIDFormat` inny niż `unspecified`                              | `nameIdFormat`                                                  |
+| Certyfikaty `KeyDescriptor` z `use="signing"` lub bez `use`, maksymalnie 10             | `spCertificates`                                                |
+| `AuthnRequestsSigned="true"` z certyfikatem podpisującym                                | `requestSignatures: "require"`                                  |
+| `SingleLogoutService`, z preferencją HTTP-Redirect przed HTTP-POST                      | `singleLogoutService`, z `ResponseLocation` jako `responseUrl`  |
+| Certyfikaty `KeyDescriptor` z `use="encryption"` lub bez `use`                          | Zwracane jako `encryptionCertificates`                          |
+
+Funkcja pomocnicza nie włącza szyfrowania. Aby szyfrować asercje (assertions), ustaw `encryption.certificate` samodzielnie, na podstawie `encryptionCertificates` albo dokumentacji dostawcy usług. Zobacz [Szyfrowane asercje](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).
+
+Dokument przechodzi kontrolę rozmiaru (maksymalnie 1 MiB), jest odrzucany, jeśli zawiera DOCTYPE, walidowany względem schematu metadanych SAML i ściśle parsowany. W razie problemu rzucany jest `SpMetadataError`.
+
+<Callout type="warn">
+  Funkcja pomocnicza nie weryfikuje podpisu samych metadanych, a to metadane decydują, dokąd trafiają asercje. Pobierz dokument kanałem, któremu ufasz, sprawdź wynik i przechowuj go w swoim kodzie. Aby certyfikaty były automatycznie aktualne, użyj [`metadata.url`](#keep-certificates-current).
+</Callout>
+
+## Utrzymuj aktualne certyfikaty \[#keep-certificates-current]
+
+Dostawcy usług rotują swoje klucze podpisujące i szyfrujące. Zamiast kopiować certyfikaty do konfiguracji, wskaż we wpisie dostawcy usług adres URL jego metadanych:
+
+```ts title="auth.ts"
+{
+  id: "access",
+  entityId: "https://access.example.net/saml/callback",
+  acsUrls: ["https://access.example.net/saml/callback"],
+  requestSignatures: "require",
+  metadata: {
+    url: "https://access.example.net/saml/metadata",
+    refreshSeconds: 86400, // the default, once a day
+    signingCertificates: federationCertificate, // optional: pin the metadata's own signature
+  },
+}
+```
+
+Z metadanych pochodzą tylko certyfikaty:
+
+* Ich certyfikaty podpisujące są dodawane do `spCertificates`.
+* Gdy skonfigurowano `encryption`, ich certyfikat szyfrujący zastępuje `encryption.certificate`. Twoje algorytmy pozostają bez zmian.
+* Entity ID w metadanych musi być równe skonfigurowanemu `entityId`.
+* Adresy URL ACS zawsze pochodzą z twojej konfiguracji, więc przejęty adres URL metadanych nie może przekierować asercji.
+
+Pobieranie odbywa się wyłącznie przez `https`, z limitem czasu 5 sekund, bez przekierowań i do 1 MiB. Dokument jest następnie walidowany względem schematu i ściśle parsowany, a jeśli jego `validUntil` minęło, zostaje odrzucony. Z `metadata.signingCertificates` podpis dokumentu musi przejść weryfikację z jednym z tych certyfikatów. Bez tego ustawienia wtyczka zapisuje przy starcie ostrzeżenie w logach, że zaufanie do certyfikatów opiera się wyłącznie na TLS.
+
+* Pierwsze użycie w każdej instancji serwera czeka na pobranie. Kolejne żądania używają kopii z pamięci podręcznej (cache), a należne odświeżenie działa w tle.
+* Nieudane odświeżenie zachowuje ostatnią dobrą kopię albo, jeśli jej nie ma, skonfigurowane przez ciebie certyfikaty, i jest ponawiane po 5 minutach, z podwajaniem odstępu aż do `refreshSeconds`. Przyczynę znajdziesz w logach.
+* `refreshSeconds` ma wartość od 300 do 604 800.
+
+## Zarządzaj dostawcami usług w czasie działania \[#manage-service-providers-at-runtime]
+
+Rejestr przechowuje dostawców usług w bazie danych, więc możesz ich dodawać i zmieniać bez wdrożenia:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [], // service providers in code still work alongside
+  registry: {
+    enabled: true,
+    canManage: ({ user }) => user.role === "admin",
+  },
+})
+```
+
+Włączenie go dodaje tabelę `samlIdpServiceProvider`, więc ponownie [przeprowadź migrację bazy danych](/docs/plugins/saml-idp#migrate-the-database).
+
+Zapisani dostawcy usług działają tak:
+
+* **Czysty JSON.** Przyjmują te same pola co dostawcy usług w kodzie, z wyjątkiem funkcji. `attributes` musi być [mapą](/docs/plugins/saml-idp/users-and-access#attribute-maps), `nameId` musi mieć postać `{ field }`, a `authorize` pochodzi z `registry.authorize`.
+* **Walidacja przy każdym zapisie i każdym odczycie.** API odrzuca nieprawidłową konfigurację z tymi samymi komunikatami co walidacja przy starcie. Wiersz, który przestał przechodzić walidację, na przykład po ręcznej edycji, nie jest używany do logowania i zostaje odnotowany w logach.
+* **Kod ma pierwszeństwo.** API odrzuca `id` lub entity ID dostawcy usług w kodzie z błędem `SERVICE_PROVIDER_IN_CODE`.
+* **Dokładne wyszukiwanie.** Dostawca usług jest znajdowany tylko po dokładnie zgodnym entity ID lub `id`, nawet w bazach danych z collation nierozróżniającym wielkości liter.
+* **Pamięć podręczna.** Każda instancja serwera przechowuje w pamięci podręcznej zapisanego dostawcę usług, a także informację o jego braku, przez `registry.cacheSeconds` (domyślnie 60). Zmiana jest widoczna od razu w instancji, która ją wprowadziła, a w pozostałych w ciągu tego czasu. Użyj `0`, aby odczytywać bazę danych przy każdym żądaniu.
+* **Wyłączanie zamiast usuwania.** `enabled: false` sprawia, że dostawca usług jest nieznany, i zachowuje jego konfigurację.
+
+### API rejestru \[#the-registry-api]
+
+API jest montowane, gdy `registry.enabled` jest ustawione razem z `canManage` lub `permissions` albo z [delegowaniem dzierżaw (tenants)](/docs/plugins/saml-idp/multi-tenant#delegated-administration). Każda trasa wymaga zalogowanego użytkownika. Zobacz [Uprawnienia rejestru](#registry-permissions).
+
+| Metoda | Ścieżka                              | Treść lub zapytanie                  | Zwraca                 |
+| ------ | ------------------------------------ | ------------------------------------ | ---------------------- |
+| `GET`  | `/saml-idp/service-providers`        |                                      | `{ serviceProviders }` |
+| `GET`  | `/saml-idp/service-providers/get`    | `?id=`                               | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`      | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }` | `{ serviceProvider }`  |
+| `POST` | `/saml-idp/service-providers/delete` | `{ id }`                             | `{ deleted }`          |
+
+Lista zawiera najpierw dostawców usług w kodzie, a potem zapisanych. Aktualizacja z `serviceProvider` zastępuje całą konfigurację, a jej `id` nie może się zmienić. Aktualizacja z samym `enabled` włącza lub wyłącza dostawcę usług bez ponownej walidacji, więc nieprawidłowy wiersz nadal można wyłączyć. Konfiguracja większa niż 64 KB w formacie JSON jest odrzucana.
+
+Każda trasa zwraca dostawców usług jako `ServiceProviderRecord`, który mówi, czy logowanie używa danego dostawcy (`valid`), dlaczego nie (`issues`) i na co warto zwrócić uwagę (`warnings`). Zobacz [Rekordy](/docs/plugins/saml-idp/reference#records).
+
+Z wtyczką klienta:
+
+```ts title="add-service-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.samlIdp.serviceProviders.create({
+  serviceProvider: {
+    id: "video",
+    entityId: "https://video.example.net",
+    acsUrls: ["https://video.example.net/saml/acs"],
+    attributes: { email: "email", firstName: { field: "name", part: "first" } },
+  },
+});
+
+if (error) {
+  // For INVALID_SERVICE_PROVIDER, the response body also has `issues`, a list of messages.
+}
+```
+
+Na serwerze wywołaj `auth.api.samlIdpCreateServiceProvider({ body, headers })` z nagłówkami żądania. Typ `StoredServiceProviderConfig` opisuje `serviceProvider` z treści żądania.
+
+Każda zmiana jest zapisywana w logach wraz z użytkownikiem, który ją wprowadził, i jest [zdarzeniem](/docs/plugins/saml-idp/reference#events) `service-provider.changed`. Wtyczka nie zawiera interfejsu administracyjnego. Zbuduj go na podstawie API i wtyczki klienta.
+
+### Uprawnienia rejestru \[#registry-permissions]
+
+O tym, kto może zarządzać zapisanymi dostawcami usług, decydujesz na jeden z dwóch sposobów.
+
+Funkcją `registry.canManage`. Zezwala tylko zwrócona wartość równa dokładnie `true`, a rzucony błąd oznacza odmowę:
+
+```ts title="auth.ts"
+registry: { enabled: true, canManage: ({ user }) => user.role === "admin" }
+```
+
+Albo kontrolą dostępu [wtyczki admin](/docs/plugins/admin), osobno dla każdej akcji, z `registry.permissions: true`:
+
+```ts title="auth.ts"
+import { samlIdp, samlIdpStatements } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+import { admin } from "entro-auth/plugins";
+import { createAccessControl } from "entro-auth/plugins/access";
+import { adminAc, defaultStatements, userAc } from "entro-auth/plugins/admin/access";
+
+const ac = createAccessControl({ ...defaultStatements, ...samlIdpStatements });
+const roles = {
+  admin: ac.newRole({
+    ...adminAc.statements,
+    samlServiceProvider: ["list", "read", "create", "update", "delete"],
+  }),
+  auditor: ac.newRole({ samlServiceProvider: ["list", "read"] }),
+  user: ac.newRole({ ...userAc.statements }),
+};
+
+export const auth = entroAuth({
+  plugins: [
+    admin({ ac, roles }),
+    samlIdp({
+      // ...
+      registry: { enabled: true, permissions: true },
+    }),
+  ],
+});
+```
+
+| Deklaracja (statement) | Akcja                                        | Trasa                                                                 |
+| ---------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| `samlServiceProvider`  | `list`                                       | `GET /saml-idp/service-providers`, `GET /saml-idp/audit`              |
+| `samlServiceProvider`  | `read`                                       | `GET /saml-idp/service-providers/get`                                 |
+| `samlServiceProvider`  | `create`, `update`, `delete`                 | Odpowiednia trasa `POST`                                              |
+| `samlSigningKey`       | `read`                                       | `GET /saml-idp/signing-keys`                                          |
+| `samlSigningKey`       | `update`                                     | `rotate`, `activate` i `retire` dla zarządzanego klucza               |
+| `samlTenant`           | `list`, `read`, `create`, `update`, `delete` | [Trasy dzierżaw](/docs/plugins/saml-idp/multi-tenant#create-a-tenant) |
+
+* Domyślne role wtyczki admin nie nadają żadnych uprawnień do tych deklaracji, więc dodaj je do wybranych ról. Użytkownicy z `adminUserIds` wtyczki admin zawsze mają dostęp.
+* Użytkownik z kilkoma rolami ma dostęp, gdy którakolwiek z nich nadaje daną akcję.
+* Gdy ustawione są zarówno `canManage`, jak i `permissions`, oba muszą zezwolić.
+* W obu przypadkach użytkownik jest odczytywany z bazy danych przy każdym żądaniu, więc odebranie roli lub blokada działają od razu. Sesje podszywania się pod użytkownika (impersonation) są odrzucane, a mutacje zachowują sprawdzenia originu Entro Auth.
+* Przy [delegowaniu dzierżaw](/docs/plugins/saml-idp/multi-tenant#delegated-administration) dostęp mają też administratorzy samej organizacji, ale tylko do dostawców usług jej dzierżawy.

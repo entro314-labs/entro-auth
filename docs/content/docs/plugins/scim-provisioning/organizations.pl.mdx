@@ -1,0 +1,161 @@
+---
+icon: pluginsSCIMProvisioningOrganizations
+sidebarTitle: "Cele organizacji"
+title: Cele organizacji
+description: Pozwól każdej organizacji podłączać w czasie działania aplikacji własne aplikacje SCIM, domenę Google Workspace lub webhooki, z zaszyfrowanymi danymi uwierzytelniającymi.
+---
+
+Z `registry` każda organizacja podłącza własne cele (target) w czasie działania aplikacji, przez API, którego używają jej administratorzy, a ty nie dodajesz ich w kodzie. Zapisany cel należy do jednej organizacji i otrzymuje wyłącznie członków i grupy tej organizacji. Cele w kodzie działają obok nich bez zmian.
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scimProvisioning } from "@entro-auth/scim-provisioning";
+
+export const auth = entroAuth({
+  plugins: [
+    organization(),
+    scimProvisioning({
+      targets: [],
+      registry: {
+        // Optional: your own administrators manage every organization's targets.
+        canManage: ({ user }) => user.role === "admin",
+      },
+    }),
+  ],
+});
+```
+
+Rejestr wymaga [wtyczki organization](/docs/plugins/organization) i dodaje tabelę `scimProvisioningTarget`: uruchom migrację przed wdrożeniem. Bez `registry` tabela nie istnieje, a trasy odpowiadają 404.
+
+Zapisanymi celami mogą być aplikacje SCIM, domeny Google Workspace lub webhooki. Cele Microsoft Entra ID ustawia się tylko w kodzie.
+
+## Kto może zarządzać celami \[#who-may-manage-targets]
+
+Każda trasa odczytuje sesję z jej magazynu, bez cookie cache, a użytkownika ponownie z bazy danych. Zablokowani użytkownicy i sesje podszywania się pod użytkownika (impersonation) są odrzucane. Następnie:
+
+* **Administratorzy hosta**, czyli użytkownicy, dla których `canManage` zwraca dokładnie `true`, zarządzają celami każdej organizacji. Błąd rzucony przez `canManage` trafia do logu i liczy się jako `false`.
+* **Administratorzy organizacji**, czyli jej członkowie z rolą z `organizationRoles` (domyślnie `["owner", "admin"]`), zarządzają celami tej organizacji. Członkostwa są odczytywane z bazy danych, a nie z aktywnej organizacji sesji.
+
+Tworzenie, zmienianie i usuwanie celu wymaga też świeżej sesji: logowania w ciągu `session.freshAge` Entro Auth, domyślnie doby. Cel organizacji, którą użytkownik nie administruje, odpowiada 404, więc jego istnienie nie zostaje potwierdzone. Każda zmiana jest zapisywana w logu na poziomie `warn` wraz z użytkownikiem, który ją wykonał.
+
+<Callout type="warn">
+  Przy domyślnych ustawieniach wtyczki organization każdy zarejestrowany użytkownik może tworzyć organizacje, więc staje się właścicielem, który może podłączać cele. Ich dostarczanie dzieli zaplanowane uruchomienie ze wszystkimi innymi, a żądania wykonuje twój serwer. Ogranicz, kto tworzy organizacje, albo ustaw `organizationRoles: []`, aby decydowało tylko `canManage`.
+</Callout>
+
+Gdy organizacja zostaje usunięta, jej członkowie są jak zwykle deaprowizowani przez jej cele. Potem nikt nie ma w niej roli, więc jej celami mogą zarządzać tylko administratorzy hosta.
+
+## Podłączanie celu \[#connect-a-target]
+
+Na serwerze przekaż nagłówki użytkownika:
+
+```ts title="connect-target.ts"
+const { target } = await auth.api.scimProvisioningCreateTarget({
+  headers,
+  body: {
+    organizationId,
+    settings: {
+      name: "CRM",
+      url: "https://crm.example.net/scim/v2",
+      groups: true,
+    },
+    credentials: { token: crmScimToken },
+    requestId: crypto.randomUUID(),
+  },
+});
+```
+
+Ta sama trasa to `POST /scim-provisioning/targets/create` pod base path twojej konfiguracji auth. ID celu jest generowane, np. `t-` i UUID. Utworzenie celu dodaje do jego kolejki członków i grupy organizacji jako jedno zadanie, które dostarczanie rozwija strona po stronie, dzięki czemu żądanie pozostaje małe także dla dużej organizacji. Organizacja ma najwyżej `maxTargetsPerOrganization` celów, domyślnie 10.
+
+Opcjonalne `requestId` sprawia, że utworzenie można bezpiecznie ponowić. Ma od 8 do 128 liter, cyfr oraz znaków `.`, `_`, `:` lub `-`. Użyj osobnej wartości dla każdego celu, który chcesz utworzyć. ID celu jest wyprowadzane z niego i z organizacji, więc żądanie utworzenia wysłane ponownie po przekroczeniu limitu czasu albo dwa razy naraz tworzy jeden cel, a powtórzenie zwraca go w odpowiedzi z `replayed: true`. Powtórzenie, które prosi o inne ustawienia, dane uwierzytelniające lub `enabled`, jest odrzucane z kodem 409. Bez `requestId` każde utworzenie tworzy nowy cel.
+
+### Ustawienia \[#settings]
+
+`settings` zawiera te opcje celu, które są danymi. Funkcji nie można zapisać, a właścicielem celu jest zawsze organizacja.
+
+| Ustawienie                                              | Uwagi                                                                                                                                                               |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                                                  | Etykieta dla ludzi, do 100 znaków.                                                                                                                                  |
+| `type`                                                  | `"scim"` (domyślnie), `"google-workspace"` lub `"webhook"`. Nie można go później zmienić.                                                                           |
+| `url`                                                   | Wymagane, z wyjątkiem Google Workspace. Zobacz [Sprawdzanie adresów URL](#url-checks).                                                                              |
+| `profile`                                               | Profil według nazwy: `awsIamIdentityCenter`, `slack`, `atlassian`, `githubEnterprise` lub `cloudflareAccess`. Tylko SCIM.                                           |
+| `update`, `compat`                                      | Jak dla celów w kodzie. Tylko SCIM.                                                                                                                                 |
+| `groups`, `teamGroups`                                  | `true` lub `false`.                                                                                                                                                 |
+| `roleGroups`                                            | `true`, `false` lub lista ról.                                                                                                                                      |
+| `adopt`, `deprovision`, `requireVerifiedEmail`, `roles` | Jak dla celów w kodzie. `roles` nie dotyczy Google Workspace.                                                                                                       |
+| `enterprise`, `attributes`                              | Jak dla celów w kodzie, ale odczytują tylko te pola użytkownika, na które pozwalają `registry.enterpriseFields` i `registry.attributeFields`.                       |
+| `timeoutMs`                                             | Najwyżej 30 000.                                                                                                                                                    |
+| `credentialsExpireAt`                                   | Data ISO 8601. Zastąpienie danych uwierzytelniających ją czyści, chyba że ustawienia podają ją ponownie. Token bearer, który jest JWT, ustawia ją ze swojego `exp`. |
+| `google`                                                | Dla Google Workspace: `{ clientEmail, adminEmail, orgUnitPath?, groupDomain? }`.                                                                                    |
+
+Ustawienia nie mogą zawierać `mapUser`, `include`, `entitlements`, funkcji nazw grup, `google.groupEmail`, `organizationId`, `maxRequestsPerMinute`, `fetch` ani `decommission`. Ustawienia mają najwyżej 16 KiB.
+
+`registry.enterpriseFields` i `registry.attributeFields` decydują, które pola twoich użytkowników administratorzy organizacji mogą wysyłać do swojej aplikacji. Nigdy nie wymieniaj pola, którego nie chcesz im pokazywać.
+
+### Dane uwierzytelniające \[#credentials]
+
+`credentials` zawiera jedno z poniższych:
+
+* `{ token }`: token bearer, dla SCIM.
+* `{ auth: { type: "basic", username, password } }`, `{ auth: { type: "header", name, value } }` lub `{ auth: { type: "oauth2", tokenUrl, clientId, clientSecret, scope?, clientAuth? } }`, dla SCIM.
+* `{ secret }`: dla webhooka, co najmniej 32 znaki.
+* `{ privateKey }`: klucz prywatny PEM konta usługi (service account), dla Google Workspace.
+
+Dane uwierzytelniające nigdy nie są zwracane. Zapisany cel pokazuje tylko ich rodzaj, np. `"bearer"`, a adres URL webhooka pokazuje tylko swój origin, ponieważ niektóre adresy URL webhooków zawierają sekret w ścieżce lub zapytaniu.
+
+## Zmienianie, sprawdzanie i usuwanie celu \[#change-check-and-remove-a-target]
+
+| Trasa                                      | Co robi                                                                                                                                                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /scim-provisioning/targets`           | Wyświetla listę celów organizacji. Administrator hosta może pominąć `organizationId`, aby wyświetlić wszystkie.                                                                                             |
+| `POST /scim-provisioning/targets/update`   | `settings` zastępuje ustawienia, `credentials` dane uwierzytelniające, a `enabled: false` wstrzymuje cel. To, czego nie podasz, pozostaje bez zmian.                                                        |
+| `POST /scim-provisioning/targets/check`    | Sprawdza adres URL i dane uwierzytelniające przez wyszukanie użytkownika, który nie istnieje, i niczego nie zmienia. Odpowiada ogólnie, np. „the credentials were refused”. Webhook nie ma takiego żądania. |
+| `POST /scim-provisioning/targets/status`   | Liczniki celu, jego ostatnie niepowodzenia według statusu i jego wycofywanie z użytku (decommission).                                                                                                       |
+| `POST /scim-provisioning/targets/accounts` | Konta utworzone przez cel, strona po stronie.                                                                                                                                                               |
+| `POST /scim-provisioning/targets/drift`    | [Raport rozbieżności](/docs/plugins/scim-provisioning/operations#drift) (drift) dla celu. Tylko do odczytu.                                                                                                 |
+| `POST /scim-provisioning/targets/events`   | [Historia audytu](/docs/plugins/scim-provisioning/operations#audit-history) organizacji, z opcją `audit`.                                                                                                   |
+| `POST /scim-provisioning/targets/delete`   | Usuwa cel, jego zadania w kolejce oraz jego rekordy utworzonych kont i grup.                                                                                                                                |
+
+Pełna lista, z treściami żądań i odpowiedziami, znajduje się w [dokumentacji referencyjnej](/docs/plugins/scim-provisioning/reference#registry-api).
+
+**Aktualizowanie:**
+
+* Zmiana miejsca, do którego cel wysyła dane, czyli jego adresu URL albo `clientEmail` lub `adminEmail` od Google, wymaga ponownego podania danych uwierzytelniających.
+* Typu celu nie można zmienić: usuń cel i podłącz nowy.
+* Dwie jednoczesne zmiany jednego celu nie mogą się wymieszać: druga jest odrzucana z kodem 409 i trzeba ją wykonać ponownie na tym, co zostawiła pierwsza.
+* Zmiana tego, co jest wysyłane, nowe dane uwierzytelniające lub włączenie celu dodają organizację ponownie do kolejki, a nowe dane uwierzytelniające lub włączenie sprawiają też, że termin zadań, które czekały lub zakończyły się niepowodzeniem, nadchodzi od razu. Zmiana etykiety niczego nie wysyła.
+* Wstrzymany cel nadal dodaje zmiany do kolejki. Czekają one, aż zostanie ponownie włączony.
+
+**Usunięcie** pozostawia konta w aplikacji bez zmian i nic już nie przekazuje aplikacji żadnych informacji. Odpowiedź podaje, co tam zostało, jako `abandoned: { accounts, groups }`. Aby najpierw usunąć wszystkich z aplikacji, [wycofaj cel z użytku](#retire-a-stored-target). Z `registry.deleteRequiresDecommission: true` usunięcie, które zostawiłoby aktywne konta, jest odrzucane z kodem 409, chyba że ustawia `abandon: true`, dla aplikacji, która już nie istnieje. `targets/accounts` wyświetla te konta, więc możesz najpierw zachować ich listę.
+
+## Jak przechowywane są dane uwierzytelniające \[#how-credentials-are-stored]
+
+Ustawienia zapisanego celu są przechowywane jako JSON w `config`. Jego dane uwierzytelniające są zaszyfrowane w `sealed`:
+
+* **Klucz jest wyprowadzany do tego przeznaczenia** z sekretu Entro Auth, funkcją wyprowadzania kluczy Entro Auth i z przeznaczeniem `scim-provisioning:target-credentials`. Nie jest to sam sekret.
+* **Szyfrogram jest powiązany** z ID celu, jego organizacją i miejscem, do którego wysyła: jego typem, jego adresem URL, a dla Google Workspace z kontem usługi i administratorem. Wiersz skopiowany do innego celu albo adres URL zmieniony w bazie danych zamiast przez API nie może użyć tych danych uwierzytelniających.
+* **Rotacja.** Z [`secrets`](/docs/reference/options#secrets) Entro Auth dane uwierzytelniające zaszyfrowane starszą wersją nadal dają się odszyfrować i są szyfrowane ponownie bieżącą wersją przy następnym odczycie celu. Do tego czasu zachowaj stare wersje.
+
+Cel, którego danych uwierzytelniających nie można odczytać, na przykład po zmianie sekretu bez rotacji, zostaje wstrzymany, co trafia do logu. Jego zadania są ponawiane co 15 minut bez liczenia prób, więc zostaną wykonane, gdy wróci właściwy sekret albo gdy dane uwierzytelniające zostaną podane ponownie przez trasę aktualizacji.
+
+## Sprawdzanie adresów URL \[#url-checks]
+
+Adresy URL zapisanego celu, `url` i `tokenUrl` OAuth, są sprawdzane przy zapisywaniu:
+
+* `https` na standardowym porcie, bez danych uwierzytelniających i fragmentu. Tylko adres URL webhooka może mieć zapytanie.
+* Nie może to być nazwa wewnętrzna: `localhost`, nazwa bez kropki ani nazwa zakończona na `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.intranet`, `.corp`, `.svc` lub `.cluster.local`.
+* Nie może to być adres prywatny, loopback, link-local, współdzielony, przeznaczony do benchmarków, dokumentacyjny, multicast ani zarezerwowany, także adres IPv4 zapisany wewnątrz IPv6.
+
+`registry.allowHosts` wymienia wyjątki, np. `["scim.internal.example"]`, a wymieniony host może używać innego portu.
+
+Każde żądanie zapisanego celu jest sprawdzane ponownie w chwili wykonania, według tych samych zasad, więc wiersz, który kiedyś dopuszczono lub zapisano poza API, nie może sięgnąć do wnętrza twojej sieci. Tam, gdzie środowisko uruchomieniowe potrafi rozwiązywać nazwy, nazwa hosta jest następnie rozwiązywana, a żądanie jest odrzucane, jeśli którykolwiek adres jest prywatny lub nazwy nie da się rozwiązać. Wtyczka nigdy nie podąża za przekierowaniami. Czego te sprawdzenia nie obejmują, opisuje strona [Bezpieczeństwo](/docs/plugins/scim-provisioning/security#stored-target-urls).
+
+## Wycofanie zapisanego celu z użytku \[#retire-a-stored-target]
+
+Organizacje wycofują własne cele z użytku przez `POST /scim-provisioning/targets/decommission`, z tymi samymi `preview`, `confirm`, `cancel`, `forget` i `phase: "purge"` co [dla celów w kodzie](/docs/plugins/scim-provisioning/operations#retire-a-target) i bez oznaczenia: wystarczy je rozpocząć. Wymaga to opcji `decommission` wtyczki.
+
+* Rozpocząć, anulować, trwale usunąć (purge) lub zapomnieć mogą tylko osoby z rolą z `registry.decommissionRoles` (domyślnie `["owner"]`, przy czym liczą się tylko role, które są też w `organizationRoles`) i administratorzy hosta, zalogowani w ciągu `registry.decommissionFreshAge`, domyślnie 15 minut. Podgląd nie wymaga świeżej sesji.
+* Cel musi być włączony i mieć dane uwierzytelniające, które da się odczytać.
+* Gdy wycofywanie z użytku trwa lub jest zakończone, nie można skierować celu do innej aplikacji, a wstrzymać lub usunąć go mogą tylko ci, którzy mogą go wycofać z użytku.
+
+Postęp jest dostępny w `targets/status` jako `decommission`.

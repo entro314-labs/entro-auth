@@ -1,0 +1,325 @@
+---
+icon: pluginsSCIM
+sidebarTitle: "SCIM"
+title: System for Cross-domain Identity Management (SCIM)
+description: Aprowizuj użytkowników i grupy z katalogu do Entro Auth.
+---
+
+Wtyczka SCIM dodaje do Entro Auth przychodzącą usługę System for Cross-domain Identity Management (SCIM) 2.0. Katalog (directory) może przez tę usługę tworzyć, aktualizować, dezaktywować i usuwać użytkowników i grupy w twojej aplikacji.
+
+SCIM definiuje zasoby tożsamości w [RFC 7643](https://www.rfc-editor.org/rfc/rfc7643), a protokół HTTP w [RFC 7644](https://www.rfc-editor.org/rfc/rfc7644). Entro Auth obsługuje operacje i atrybuty wymienione na stronie [Dokumentacja referencyjna SCIM](/docs/plugins/scim/reference).
+
+Każdy użytkownik SCIM jest powiązany z użytkownikiem Entro Auth. Aprowizacja (provisioning) nie tworzy metody logowania ani nie przyznaje dostępu do aplikacji. Skonfiguruj uwierzytelnianie osobno, a gdy SCIM ma wpływać na twoją aplikację, użyj opcjonalnych callbacków tożsamości i ról.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro-auth/scim
+    ```
+  </Step>
+
+  <Step>
+    ### Włącz transakcje bazy danych \[#enable-database-transactions]
+
+    Żądania dotyczące zasobów SCIM wymagają adaptera bazy danych z natywną obsługą transakcji interaktywnych. Włącz transakcje tylko wtedy, gdy twój sterownik bazy danych potrafi wykonać callback transakcji interaktywnej.
+
+    <Tabs items={["Kysely", "Drizzle", "Prisma"]}>
+      <Tab value="Kysely">
+        ```ts title="auth.ts"
+        const auth = entroAuth({
+          database: kyselyAdapter(db, {
+            type: "sqlite",
+            transaction: true,
+          }),
+        });
+        ```
+      </Tab>
+
+      <Tab value="Drizzle">
+        ```ts title="auth.ts"
+        const auth = entroAuth({
+          database: drizzleAdapter(db, {
+            provider: "pg",
+            transaction: true,
+          }),
+        });
+        ```
+      </Tab>
+
+      <Tab value="Prisma">
+        ```ts title="auth.ts"
+        const auth = entroAuth({
+          database: prismaAdapter(prisma, {
+            provider: "postgresql",
+            transaction: true,
+          }),
+        });
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout type="warn">
+      Cloudflare D1 nie obsługuje transakcji interaktywnych. SCIM nie może aprowizować użytkowników ani grup na D1.
+
+      Gdy adapter nie ma natywnych transakcji, Entro Auth i tak się uruchamia i zapisuje błąd w logu. SCIM odrzuca wtedy każde żądanie, które wymaga transakcji:
+
+      * Każde żądanie `/scim/v2` zwraca 501 Not Implemented, także odczyty. Test połączenia w katalogu kończy się niepowodzeniem już przy konfiguracji, zamiast przejść i zawieść dopiero przy pierwszej zmianie.
+      * Wywołania serwerowe, które tworzą, rotują, unieważniają, uzgadniają (reconcile) lub wycofują z użytku (decommission) połączenie SCIM, zwracają 501 z kodem `SCIM_REQUIRES_NATIVE_TRANSACTIONS`.
+      * Wywołania serwerowe, które wyświetlają listę połączeń SCIM lub je odczytują, nadal działają.
+
+      Nie ustawiaj `transaction: true` dla bazy danych D1. D1 odrzuca wtedy transakcję przy każdym żądaniu SCIM z błędem serwera.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj połączenie \[#configure-a-connection]
+
+    Utwórz token bearer o wysokiej entropii w swoim menedżerze sekretów. Skonfiguruj tę samą wartość w Entro Auth i w swoim katalogu.
+
+    ```ts title="auth.ts"
+    import { scim } from "@entro-auth/scim";
+    import { entroAuth } from "entro-auth";
+
+    const workforceToken = process.env.SCIM_WORKFORCE_TOKEN;
+
+    if (!workforceToken) {
+      throw new Error("SCIM_WORKFORCE_TOKEN is required");
+    }
+
+    export const auth = entroAuth({
+      baseURL: "https://app.example.com/api/auth",
+      plugins: [
+        scim({
+          connections: [
+            {
+              id: "workforce-acme",
+              provisioningDomainId: "workspace-acme",
+              credentials: [
+                {
+                  type: "bearer",
+                  id: "workforce-primary",
+                  token: workforceToken,
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    });
+    ```
+
+    Do identyfikatora połączenia należą zasoby aprowizowane za pomocą tych danych uwierzytelniających. Opcjonalne `provisioningDomainId` wskazuje przestrzeń roboczą (workspace), dzierżawę (tenant), projekt lub inną granicę aplikacji, która otrzymuje aktualizacje cyklu życia i ról. Domyślnie jest to identyfikator połączenia.
+
+    <Callout type="info">
+      Aby wdrażać dzierżawy i rotować dane uwierzytelniające w czasie działania aplikacji, skonfiguruj opcjonalny [katalog połączeń `managedConnections`](/docs/plugins/scim/reference#managed-connection-catalog). Przechowuje on należące do wtyczki metadane połączeń i skróty tokenów, a twój serwer autoryzuje dostęp do interfejsu dla administratorów klienta. Aplikacje, które mają już własny katalog połączeń, mogą zamiast tego atomowo ustalać połączenie w `authentication.verifyBearerToken`.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Udostępnij metody SCIM \[#expose-the-scim-methods]
+
+    Twoja trasa Entro Auth musi przekazywać `GET`, `POST`, `PUT`, `PATCH` i `DELETE`. W Next.js wyeksportuj z handlera każdą z tych metod.
+
+    ```ts title="app/api/auth/[...all]/route.ts"
+    import { auth } from "@/lib/auth";
+    import { toNextJsHandler } from "entro-auth/next-js";
+
+    export const { GET, POST, PUT, PATCH, DELETE } = toNextJsHandler(auth);
+    ```
+  </Step>
+
+  <Step>
+    ### Utwórz tabele bazy danych \[#create-the-database-tables]
+
+    Uruchom migrację albo wygeneruj schemat, jeśli migracjami zarządza twoja aplikacja.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Skonfiguruj katalog \[#configure-your-directory]
+
+W ustawieniach połączenia SCIM w swoim katalogu użyj następujących wartości:
+
+| Ustawienie       | Wartość                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Base URL         | Base URL twojego Entro Auth, a po nim `/scim/v2`, np. `https://app.example.com/api/auth/scim/v2`                                          |
+| Uwierzytelnianie | Token bearer                                                                                                                              |
+| Token            | Statyczny token z `connections[].credentials` albo jednorazowo pokazywany token zwrócony przez zarządzane wywołanie tworzenia lub rotacji |
+
+Katalog musi wysyłać token jako `Authorization: Bearer <token>`. Żądania dotyczące użytkowników i grup używają `application/scim+json` lub `application/json`. Endpointy discovery są publiczne, aby katalog mógł przed aprowizacją sprawdzić obsługiwane zasoby i operacje.
+
+## Jak aprowizacja odwzorowuje się w twojej aplikacji \[#how-provisioning-maps-to-your-application]
+
+Wtyczka oddziela zasoby katalogu od dostępu do aplikacji:
+
+* Do połączenia należy odizolowany zbiór użytkowników SCIM, grup i bezpośrednich członkostw w grupach.
+* Użytkownik SCIM jest powiązany z jednym użytkownikiem Entro Auth.
+* Domena aprowizacji wskazuje, gdzie twoja aplikacja stosuje zmiany cyklu życia i dostępu.
+* Grupa SCIM nie przyznaje żadnych uprawnień w aplikacji, chyba że skonfigurujesz projekcję (projection) ról.
+
+Możesz skonfigurować kilka połączeń. Ich dane uwierzytelniające pozostają odizolowane, ale wiele połączeń może wnosić wkład do tej samej domeny aprowizacji.
+
+## Aprowizacja użytkowników \[#provision-users]
+
+Gdy katalog tworzy użytkownika SCIM, Entro Auth domyślnie tworzy użytkownika albo łączy istniejącego, gdy `identity.resolveUser` zwraca `link`. Katalog może potem aktualizować profil, ustawiać `active` lub usunąć zasób SCIM. Użytkownik SCIM nie tworzy konta uwierzytelniania, więc użytkownik nadal potrzebuje SSO, klucza dostępu (passkey), danych uwierzytelniających lub innej metody logowania.
+
+Domyślnie źródło SCIM zarządza adresem e-mail oraz imieniem i nazwiskiem użytkownika Entro Auth. Wtyczka nigdy nie łączy przychodzącego zasobu z istniejącym użytkownikiem po adresie e-mail.
+
+### Powiązanie istniejącego użytkownika Entro Auth \[#link-an-existing-entro-auth-user]
+
+Użyj `identity.resolveUser`, gdy twoja aplikacja ma już stabilne mapowanie podmiotu (subject) z katalogu na użytkownika Entro Auth. Używaj najlepiej `externalId` należącego do katalogu, jeśli katalog go nie zmienia. Nie używaj niezweryfikowanego adresu e-mail jako klucza powiązania.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  identity: {
+    async resolveUser(input, { database }) {
+      const userId = input.resource.externalId
+        ? await findUserIdByDirectorySubject(
+            database,
+            input.connectionId,
+            input.resource.externalId,
+          )
+        : undefined;
+
+      return userId
+        ? { action: "link", userId, profile: "preserve" }
+        : { action: "create" };
+    },
+  },
+});
+```
+
+Przy łączeniu użytkownika wybierz sposób traktowania profilu:
+
+| Wynik                                             | Zachowanie                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `{ action: "create" }`                            | Tworzy użytkownika Entro Auth i pozwala źródłu SCIM zarządzać jego adresem e-mail oraz imieniem i nazwiskiem.  |
+| `{ action: "link", userId, profile: "manage" }`   | Łączy istniejącego użytkownika i pozwala temu źródłu zarządzać jego adresem e-mail oraz imieniem i nazwiskiem. |
+| `{ action: "link", userId, profile: "preserve" }` | Łączy istniejącego użytkownika bez zmiany jego adresu e-mail ani imienia i nazwiska w Entro Auth.              |
+
+Profilem użytkownika Entro Auth może zarządzać tylko jedno źródło. Osobne połączenia mogą łączyć z tym samym użytkownikiem źródła, które zachowują profil, ale jedno połączenie nie może utworzyć dwóch zasobów SCIM dla tego samego powiązanego użytkownika.
+
+## Uwierzytelnianie aprowizowanych użytkowników przez SSO \[#authenticate-provisioned-users-with-sso]
+
+Użyj `acquireActiveSCIMUserLink` w callbacku `resolveUser` wtyczki SSO, gdy jedno połączenie SCIM decyduje o tym, kto może się logować przez powiązanego z nim dostawcę OIDC. Ta funkcja pomocnicza znajduje aktywnego użytkownika SCIM po dokładnym identyfikatorze połączenia i `externalId` i zwraca `{ scimUserId, userId }` dla aktywnego powiązania. Zwraca `null` dla powiązań, których brakuje, które są nieaktywne, usunięte, mają znacznik usunięcia (tombstone), są osierocone lub wycofane z użytku.
+
+```ts title="auth.ts"
+import { acquireActiveSCIMUserLink, scim } from "@entro-auth/scim";
+import { sso } from "@entro-auth/sso";
+import { entroAuth } from "entro-auth";
+
+const workforceProviderId = "acme-workforce-oidc";
+const workforceConnectionId = "workforce-acme";
+
+export const auth = entroAuth({
+  plugins: [
+    scim({ connections }),
+    sso({
+      defaultSSO: [
+        {
+          providerId: workforceProviderId,
+          domain: "acme.example",
+          oidcConfig: {
+            issuer: "https://idp.acme.example",
+            clientId: "acme-workforce-client-id",
+            clientSecret: "acme-workforce-client-secret",
+            pkce: true,
+            discoveryEndpoint:
+              "https://idp.acme.example/.well-known/openid-configuration",
+          },
+        },
+      ],
+      async resolveUser(input, context) {
+        if (input.providerId !== workforceProviderId) {
+          return { action: "continue" };
+        }
+
+        const link = await acquireActiveSCIMUserLink(
+          {
+            connectionId: workforceConnectionId,
+            externalId: input.accountKey.accountId,
+          },
+          context,
+        );
+
+        return link
+          ? {
+              action: "link",
+              userId: link.userId,
+              profile: "preserve",
+            }
+          : {
+              action: "reject",
+              code: "SCIM_USER_NOT_ACTIVE",
+            };
+      },
+    }),
+  ],
+});
+```
+
+Skonfiguruj katalog tak, aby wysyłał niezmienny podmiot (subject) dostawcy OIDC, z zachowaniem dokładnej wielkości liter, jako `externalId` użytkownika SCIM. Przykład używa zwalidowanego `sub` OIDC z `input.accountKey.accountId`. Funkcja pomocnicza nigdy nie sięga zastępczo po `userName`, adres e-mail, inne połączenie ani znacznik usunięcia (tombstone) skasowanego zasobu.
+
+Wywołuj funkcję pomocniczą z `context` przekazanym przez `resolveUser`; jego `database` to ten sam natywny adapter transakcyjny, którego używa łączenie kont i tworzenie sesji. Funkcja zabezpiecza powiązanie przed równoczesnymi zmianami podmiotu, dezaktywacją lub usunięciem źródła oraz wycofaniem połączenia z użytku. Kod, który wywołuje ją bezpośrednio, może po konflikcie ponowić całą swoją transakcję.
+
+Podczas SSO konflikt cyklu życia przerywa bieżącą próbę uwierzytelnienia i jest zwracany jako `SSO_USER_RESOLUTION_FAILED`; nie powstaje żadne konto ani sesja. SSO nie ponawia callbacku automatycznie, a pierwotnego callbacku OIDC nie można użyć ponownie (replay). Użytkownik lub klient musi rozpocząć nową próbę uwierzytelnienia SSO, która ponownie sprawdzi bieżący stan SCIM.
+
+## Obsługa aktywacji i usuwania \[#handle-activation-and-deletion]
+
+Użyj `identity.reconcileUser`, aby zastosować w swojej aplikacji łączny stan cyklu życia SCIM. Callback otrzymuje każde źródło powiązane z użytkownikiem Entro Auth oraz wartość `active`, która wynosi `true`, dopóki co najmniej jedno źródło pozostaje aktywne.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  identity: {
+    async reconcileUser(state, { database }) {
+      await setDirectoryAccessState(database, state.userId, state.active);
+    },
+  },
+});
+```
+
+Callback działa w tej samej transakcji bazy danych co zmiana SCIM. Musi być idempotentny, a do zapisów używaj przekazanej transakcji `database`. Rzucenie błędu z callbacku odrzuca żądanie i wycofuje zmianę SCIM.
+
+Gdy ostatnie aktywne źródło zostanie dezaktywowane lub usunięte, Entro Auth usuwa sesje użytkownika. Ponowna aktywacja źródła aktualizuje stan cyklu życia, ale nie tworzy sesji.
+
+<Callout type="warn">
+  Usunięcie sesji nie uniemożliwia użytkownikowi ponownego zalogowania. Jeśli dezaktywacja ma blokować przyszłe logowanie, zapisz stan wyłączenia w `identity.reconcileUser`, a następnie egzekwuj go w swojej polityce uwierzytelniania lub autoryzacji.
+</Callout>
+
+Katalog może ponownie utworzyć użytkownika po jego dezaktywacji lub usunięciu. Na przykład Okta tworzy użytkownika ponownie, gdy wyszukiwanie po `userName` nie znajdzie dopasowania. Gdy żądanie utworzenia zawiera to samo `externalId` w tym samym połączeniu, Entro Auth zachowuje istniejącego użytkownika Entro Auth:
+
+* Jeśli wcześniejszy użytkownik SCIM jest nieaktywny, żądanie utworzenia aprowizuje go ponownie. Zasób zachowuje swój identyfikator SCIM, przyjmuje przesłany profil i wartość `active`, a odpowiedź to `201`.
+* Jeśli wcześniejszy użytkownik SCIM został usunięty, żądanie utworzenia łączy nowy zasób SCIM z tym samym użytkownikiem Entro Auth.
+
+W żadnym z tych przypadków `identity.resolveUser` nie jest wywoływane, ponieważ `externalId` już identyfikuje użytkownika. Żądanie utworzenia, które ponownie używa `externalId` aktywnego użytkownika SCIM albo `userName` innego użytkownika SCIM, nadal zwraca `409`. Entro Auth nigdy nie aprowizuje ponownie użytkownika po `userName` ani adresie e-mail. Bez `externalId` kolejne żądanie utworzenia działa zgodnie z twoim resolverem albo tworzy kolejnego użytkownika Entro Auth.
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/scim/groups-and-roles" title="Grupy i własne role">
+    Aprowizuj bezpośrednie członkostwa i mapuj grupy z katalogu na role w aplikacji.
+  </Card>
+
+  <Card href="/docs/plugins/scim/reference" title="Dokumentacja referencyjna SCIM">
+    Sprawdź opcje, endpointy, atrybuty, filtry, ścieżki PATCH, limity i schemat.
+  </Card>
+</Cards>

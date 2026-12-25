@@ -1,0 +1,177 @@
+---
+icon: pluginsSCIMGroupsAndRoles
+title: Groups και προσαρμοσμένοι ρόλοι
+description: Κάντε provisioning σε Groups του SCIM και αντιστοιχίστε τα σε ρόλους της εφαρμογής.
+---
+
+Τα Groups του SCIM αποθηκεύουν ιδιότητες μέλους που ανήκουν στον κατάλογο. Δεν δίνουν δικαιώματα στην εφαρμογή μέχρι να διαμορφώσετε μια προβολή (projection).
+
+## Provisioning ομάδων και ιδιοτήτων μέλους \[#provision-groups-and-memberships]
+
+Ένα Group απαιτεί `displayName` και μπορεί να περιλαμβάνει `externalId`. Τα μέλη αναφέρονται σε IDs από SCIM Users του ίδιου connection. Δεν αναφέρονται σε IDs από Users του Entro Auth.
+
+```json title="Create Group"
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+  "externalId": "directory-group-finance",
+  "displayName": "Finance administrators",
+  "members": [
+    {
+      "value": "<scim-user-id>",
+      "type": "User"
+    }
+  ]
+}
+```
+
+Τα Groups υποστηρίζουν μόνο Users ως άμεσα μέλη. Τα ένθετα Groups και τα μέλη από άλλο connection απορρίπτονται. Ένα Group μπορεί να περιέχει έως 1.000 μοναδικά μέλη, και οι αλλαγές στα μέλη είναι ατομικές (atomic).
+
+Δείτε την [αναφορά των endpoints για Groups](/docs/plugins/scim/reference#groups) για τις υποστηριζόμενες λειτουργίες και τις διαδρομές PATCH.
+
+## Αντιστοίχιση Groups σε προσαρμοσμένους ρόλους \[#map-groups-to-custom-roles]
+
+Διαμορφώστε το `projection.roles` για να μεταφράζετε ένα Group σε ρόλους της εφαρμογής. Στη συνέχεια, υλοποιήστε το `projection.reconcileUser` για να εφαρμόζετε ολόκληρη την κατάσταση πρόσβασης που διαχειρίζεται το SCIM.
+
+```ts title="auth.ts"
+const rolesByExternalGroupId = new Map([
+  ["directory-group-finance", "billing-manager"],
+]);
+
+const allowedRolesByWorkspace = new Map([
+  ["workspace-acme", new Set(["billing-manager"])],
+]);
+
+scim({
+  connections: [
+    {
+      id: "workforce-acme",
+      provisioningDomainId: "workspace-acme",
+      credentials: [
+        { type: "bearer", id: "workforce-primary", token: workforceToken },
+      ],
+    },
+  ],
+  projection: {
+    roles: {
+      map: ({ source }) => {
+        const role = source.externalId
+          ? rolesByExternalGroupId.get(source.externalId)
+          : undefined;
+        return role ? [role] : [];
+      },
+      exists: ({ provisioningDomainId, role }) => {
+        const allowedRoles = allowedRolesByWorkspace.get(provisioningDomainId);
+        return allowedRoles?.has(role) ?? false;
+      },
+    },
+    async reconcileUser(state, { database }) {
+      await replaceSCIMManagedRoles(database, state);
+    },
+  },
+});
+```
+
+Τα callbacks έχουν ξεχωριστές αρμοδιότητες:
+
+| Callback        | Αρμοδιότητα                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `roles.map`     | Επιστρέφει υποψήφια αναγνωριστικά ρόλων για ένα Group ως πηγή.                                           |
+| `roles.exists`  | Επιβεβαιώνει ότι κάθε υποψήφιος ρόλος υπάρχει στον τομέα provisioning.                                   |
+| `reconcileUser` | Εφαρμόζει ολόκληρη την επιθυμητή κατάσταση SCIM για έναν User του Entro Auth σε έναν τομέα provisioning. |
+
+Και τα τρία callbacks λαμβάνουν ένα context βάσης δεδομένων δεμένο με τη συναλλαγή (transaction). Χρησιμοποιήστε το για αναγνώσεις από τον κατάλογο ρόλων και για εγγραφές πρόσβασης της εφαρμογής που πρέπει να γίνουν commit μαζί με την αλλαγή SCIM.
+
+Προτιμήστε το αμετάβλητο `id` του SCIM στο `roles.map`. Χρησιμοποιήστε το `externalId` μόνο όταν ο κατάλογος εγγυάται ότι παραμένει σταθερό. Το callback μπορεί να επιστρέψει πολλά αναγνωριστικά ρόλων. Οι κενές τιμές και οι ρόλοι που απορρίπτει το `roles.exists` δεν δίνουν τίποτα.
+
+<Callout type="warn">
+  Μη μετατρέπετε το `displayName` απευθείας σε ρόλο της εφαρμογής. Ένας διαχειριστής του καταλόγου μπορεί να μετονομάσει ένα Group. Χρησιμοποιήστε μια ρητή λίστα επιτρεπόμενων αν η αντιστοίχισή σας διαβάζει το εμφανιζόμενο όνομα.
+</Callout>
+
+Το `projection.reconcileUser` λαμβάνει την εξής κατάσταση:
+
+| Πεδίο                  | Σημασία                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `provisioningDomainId` | Το όριο της εφαρμογής που δέχεται την κατάσταση πρόσβασης.                          |
+| `userId`               | Το ID του διασυνδεδεμένου User του Entro Auth.                                      |
+| `active`               | `true` όσο τουλάχιστον μία πηγή SCIM σε αυτόν τον τομέα είναι ενεργή.               |
+| `sources`              | Κάθε διασυνδεδεμένη πηγή στον τομέα, με το connection της και το αν είναι ενεργή.   |
+| `grants`               | Επικυρωμένες εκχωρήσεις ρόλων (grants), με το Group από το οποίο προήλθε η καθεμία. |
+
+Κάντε τον reconciler ταυτοδύναμο (idempotent) και γράφετε μέσω της συναλλαγής `database` που σας παρέχεται. Αντικαθιστάτε μόνο την πρόσβαση που ανήκει στο SCIM, ώστε οι χειροκίνητες αναθέσεις και οι ρόλοι από άλλα συστήματα να μένουν ανέπαφοι. Αν το callback πετάξει σφάλμα, το αίτημα SCIM αναιρείται (rollback).
+
+Χωρίς το `projection`, τα Groups και οι ιδιότητες μέλους παραμένουν διαθέσιμα μέσω SCIM, αλλά δεν δίνουν πρόσβαση στην εφαρμογή.
+
+## Εναρμόνιση μετά από αλλαγές στην αντιστοίχιση \[#reconcile-mapping-changes]
+
+Τα αιτήματα SCIM εναρμονίζουν (reconcile) αμέσως τους χρήστες που επηρεάζονται. Αν αλλάξετε τις αντιστοιχίσεις ρόλων ή τον κατάλογο ρόλων σας χωρίς αίτημα από τον κατάλογο χρηστών, επανεκτελέστε την εναρμόνιση του τομέα provisioning από αξιόπιστο κώδικα διακομιστή:
+
+```ts title="reconcile-scim.ts"
+await auth.api.reconcileSCIMProjection({
+  body: { provisioningDomainId: "workspace-acme" },
+});
+```
+
+Το `reconcileSCIMProjection` δεν έχει διαδρομή HTTP. Καλεί το `projection.reconcileUser` με ολόκληρη την επιθυμητή κατάσταση για κάθε διασυνδεδεμένο χρήστη του τομέα.
+
+Διατηρήστε το `projection.reconcileUser` διαμορφωμένο μέχρι να ολοκληρωθεί η επανεκτέλεση. Για να αφαιρέσετε όλους τους αντιστοιχισμένους ρόλους, αφαιρέστε το `projection.roles` ή κάντε το `map` να μην επιστρέφει ρόλους, τρέξτε την επανεκτέλεση και μετά αφαιρέστε την υπόλοιπη διαμόρφωση της προβολής.
+
+## Εναλλαγή διαπιστευτηρίου \[#rotate-a-credential]
+
+Προσθέστε το νέο διαπιστευτήριο δίπλα στο παλιό, ώστε ο κατάλογος να μπορεί να αλλάξει token χωρίς να διακοπεί το provisioning. Δώστε λήξη στο διαπιστευτήριο που αποσύρεται, κάντε deploy τη διαμόρφωση, ενημερώστε τον κατάλογο και αφαιρέστε την παλιά τιμή αφού τελειώσει η επικάλυψη.
+
+```ts title="auth.ts"
+scim({
+  connections: [
+    {
+      id: "workforce-acme",
+      credentials: [
+        { type: "bearer", id: "current", token: currentToken },
+        {
+          type: "bearer",
+          id: "retiring",
+          token: retiringToken,
+          expiresAt: rotationEndsAt,
+        },
+      ],
+    },
+  ],
+});
+```
+
+Ένα ληγμένο διαπιστευτήριο λαμβάνει `401 Unauthorized`. Τα tokens πρέπει να είναι μοναδικά σε όλα τα διαμορφωμένα connections.
+
+## Παροπλισμός ενός connection \[#decommission-a-connection]
+
+Παροπλίστε (decommission) ένα connection που έχει κάνει έλεγχο ταυτότητας τουλάχιστον μία φορά πριν το αφαιρέσετε από το `connections`. Ένα connection που δεν χρησιμοποιήθηκε ποτέ δεν έχει αποθηκευμένη δέσμευση (binding) και μπορεί να αφαιρεθεί απευθείας από τη διαμόρφωση.
+
+Ο παροπλισμός είναι μη αναστρέψιμος. Απορρίπτει μόνιμα τα διαπιστευτήρια του connection και αφαιρεί τη συνεισφορά του από την κατάσταση κύκλου ζωής και πρόσβασης.
+
+```ts title="decommission-scim.ts"
+const result = await auth.api.decommissionSCIMConnection({
+  body: { connectionId: "workforce-acme" },
+});
+
+if (result.status === "reconciling") {
+  console.info("SCIM decommissioning is still running", {
+    reconciledUsers: result.reconciledUsers,
+    batches: result.batches,
+    retryAfter: result.retryAfter,
+  });
+}
+```
+
+Η μέθοδος είναι διαθέσιμη μόνο μέσω του αξιόπιστου API διακομιστή. Εναρμονίζει τους χρήστες που επηρεάζονται αφού αποσύρει το connection. Αν το αποτέλεσμα είναι `reconciling`, καλέστε ξανά τη μέθοδο κατά ή μετά το `Date` του `retryAfter`. Συνεχίστε μέχρι να επιστρέψει `complete` και μετά αφαιρέστε το connection από τη διαμόρφωση.
+
+Κρατήστε τα callbacks ταυτότητας και προβολής ταυτοδύναμα (idempotent), επειδή μια λειτουργία που απέτυχε μπορεί να επαναληφθεί. Ο παροπλισμός διατηρεί τους SCIM Users, τα Groups και τις ιδιότητες μέλους του connection.
+
+## Σχετικά \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/scim" title="Ρύθμιση του SCIM">
+    Εγκαταστήστε το plugin, διαμορφώστε έναν κατάλογο και κάντε provisioning χρηστών.
+  </Card>
+
+  <Card href="/docs/plugins/scim/reference" title="Αναφορά SCIM">
+    Δείτε ολόκληρη την αναφορά του πρωτοκόλλου και της διαμόρφωσης.
+  </Card>
+</Cards>

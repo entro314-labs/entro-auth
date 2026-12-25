@@ -1,0 +1,224 @@
+---
+icon: pluginsSAMLIdPServiceProviders
+sidebarTitle: "Πάροχοι υπηρεσιών"
+title: Πάροχοι υπηρεσιών
+description: Καταχωρίστε παρόχους υπηρεσιών SAML στον κώδικα, από τα μεταδεδομένα τους ή κατά την εκτέλεση μέσω του API του μητρώου.
+---
+
+Ένας πάροχος υπηρεσιών (SP) είναι μια εφαρμογή στην οποία οι χρήστες συνδέονται μέσω του IdP σας. Μπορείτε να καταχωρίσετε παρόχους υπηρεσιών με τρεις τρόπους και να τους συνδυάσετε:
+
+| Τρόπος                                                    | Πού βρίσκεται                                              | Δέχεται συναρτήσεις | Μια αλλαγή χρειάζεται |
+| --------------------------------------------------------- | ---------------------------------------------------------- | ------------------- | --------------------- |
+| [Στον κώδικα](#in-code)                                   | `serviceProviders`                                         | Ναι                 | Ένα deployment        |
+| [Από μεταδεδομένα](#from-metadata)                        | `serviceProviders`, που δημιουργεί μια βοηθητική συνάρτηση | Ναι                 | Ένα deployment        |
+| [Κατά την εκτέλεση](#manage-service-providers-at-runtime) | Ο πίνακας `samlIdpServiceProvider`                         | Όχι, μόνο JSON      | Μια κλήση API         |
+
+Οι πάροχοι υπηρεσιών στον κώδικα υπερισχύουν πάντα: το μητρώο δεν μπορεί να προσθέσει έναν με το ίδιο `id` ή entity ID.
+
+## Στον κώδικα \[#in-code]
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      nameIdFormat: "emailAddress",
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+* Το `id` είναι το δικό σας όνομα για τον πάροχο υπηρεσιών, που χρησιμοποιείται στα logs, στα συμβάντα, στο μητρώο και στους συνδέσμους σύνδεσης IdP-initiated. Έχει 1 έως 64 χαρακτήρες από τους `A-Z`, `a-z`, `0-9`, `_` και `-`.
+* Το `entityId` πρέπει να είναι ακριβώς ίδιο με το `Issuer` των αιτημάτων του παρόχου υπηρεσιών, μαζί με το scheme και τυχόν κάθετο στο τέλος.
+* Το `acsUrls` είναι μια λίστα επιτρεπόμενων URLs. Μια απόκριση στέλνεται (POST) μόνο σε ένα από αυτά τα URLs, με ακριβή σύγκριση και χωρίς κανονικοποίηση. Όταν ένα αίτημα δεν ορίζει ACS URL, χρησιμοποιείται η πρώτη καταχώριση. Κάθε URL πρέπει να είναι `https`, ή `http` για `localhost`, `127.0.0.1` ή `[::1]`.
+
+Για να βρείτε το entity ID και το ACS URL ενός παρόχου υπηρεσιών, δείτε τις ρυθμίσεις SAML ή τα μεταδεδομένα του. Όλα τα πεδία βρίσκονται στην [αναφορά](/docs/plugins/saml-idp/reference#service-provider-options). Τα `nameIdFormat`, `nameId`, `attributes`, `organization` και `authorize` εξηγούνται στην ενότητα [Χρήστες και πρόσβαση](/docs/plugins/saml-idp/users-and-access).
+
+## Από μεταδεδομένα \[#from-metadata]
+
+Οι περισσότεροι πάροχοι υπηρεσιών δημοσιεύουν μεταδεδομένα SAML. Το `serviceProviderFromMetadata` μετατρέπει το XML μεταδεδομένων σε καταχώριση του `serviceProviders`:
+
+```ts title="auth.ts"
+import { serviceProviderFromMetadata } from "@entro-auth/saml-idp";
+
+const { serviceProvider, encryptionCertificates, warnings } =
+  await serviceProviderFromMetadata(metadataXml, {
+    id: "crm", // required
+    attributes: { email: "email" }, // anything you pass here wins over the metadata
+  });
+```
+
+Το δεύτερο όρισμα συγχωνεύεται τελευταίο, οπότε ορίζει το `id` και μπορεί να αντικαταστήσει οποιαδήποτε τιμή προέρχεται από τα μεταδεδομένα. Για ένα συγκεντρωτικό έγγραφο ομοσπονδίας (ένα `EntitiesDescriptor`), περάστε `{ entityId }` ως τρίτο όρισμα για να επιλέξετε μία οντότητα.
+
+| Από τα μεταδεδομένα                                                                            | Γίνεται                                                          |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `entityID`                                                                                     | `entityId`                                                       |
+| Καταχωρίσεις `AssertionConsumerService` HTTP-POST, πρώτα η προεπιλεγμένη και μετά κατά `index` | `acsUrls`. Τα άλλα bindings αναφέρονται στο `warnings`.          |
+| Το πρώτο υποστηριζόμενο `NameIDFormat` εκτός του `unspecified`                                 | `nameIdFormat`                                                   |
+| Πιστοποιητικά `KeyDescriptor` με `use="signing"` ή χωρίς `use`, έως 10                         | `spCertificates`                                                 |
+| `AuthnRequestsSigned="true"` με πιστοποιητικό υπογραφής                                        | `requestSignatures: "require"`                                   |
+| `SingleLogoutService`, με προτίμηση στο HTTP-Redirect έναντι του HTTP-POST                     | `singleLogoutService`, με το `ResponseLocation` ως `responseUrl` |
+| Πιστοποιητικά `KeyDescriptor` με `use="encryption"` ή χωρίς `use`                              | Επιστρέφονται ως `encryptionCertificates`                        |
+
+Η βοηθητική συνάρτηση δεν ενεργοποιεί την κρυπτογράφηση. Για να κρυπτογραφείτε τα assertions, ορίστε μόνοι σας το `encryption.certificate`, από το `encryptionCertificates` ή από την τεκμηρίωση του παρόχου υπηρεσιών. Δείτε την ενότητα [Κρυπτογραφημένα assertions](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).
+
+Το έγγραφο ελέγχεται ως προς το μέγεθος (το πολύ 1 MiB), απορρίπτεται αν περιέχει DOCTYPE, και στη συνέχεια επικυρώνεται έναντι του σχήματος μεταδεδομένων SAML και αναλύεται αυστηρά. Αν υπάρξει πρόβλημα, προκαλείται `SpMetadataError`.
+
+<Callout type="warn">
+  Η βοηθητική συνάρτηση δεν επαληθεύει την υπογραφή των ίδιων των μεταδεδομένων, και τα μεταδεδομένα ορίζουν πού στέλνονται τα assertions. Λάβετε το έγγραφο από κανάλι που εμπιστεύεστε, ελέγξτε το αποτέλεσμα και κρατήστε το στον κώδικά σας. Για να μένουν τα πιστοποιητικά αυτόματα ενημερωμένα, χρησιμοποιήστε το [`metadata.url`](#keep-certificates-current).
+</Callout>
+
+## Διατήρηση ενημερωμένων πιστοποιητικών \[#keep-certificates-current]
+
+Οι πάροχοι υπηρεσιών αλλάζουν κατά διαστήματα τα κλειδιά υπογραφής και κρυπτογράφησής τους. Αντί να αντιγράφετε πιστοποιητικά στη διαμόρφωσή σας, δώστε στην καταχώριση του παρόχου υπηρεσιών το URL των μεταδεδομένων του:
+
+```ts title="auth.ts"
+{
+  id: "access",
+  entityId: "https://access.example.net/saml/callback",
+  acsUrls: ["https://access.example.net/saml/callback"],
+  requestSignatures: "require",
+  metadata: {
+    url: "https://access.example.net/saml/metadata",
+    refreshSeconds: 86400, // the default, once a day
+    signingCertificates: federationCertificate, // optional: pin the metadata's own signature
+  },
+}
+```
+
+Από τα μεταδεδομένα προέρχονται μόνο τα πιστοποιητικά:
+
+* Τα πιστοποιητικά υπογραφής τους προστίθενται στο `spCertificates`.
+* Όταν έχει ρυθμιστεί το `encryption`, το πιστοποιητικό κρυπτογράφησής τους αντικαθιστά το `encryption.certificate`. Οι αλγόριθμοί σας παραμένουν.
+* Το entity ID των μεταδεδομένων πρέπει να είναι ίδιο με το `entityId` που έχετε ρυθμίσει.
+* Τα ACS URLs προέρχονται πάντα από τη διαμόρφωσή σας, οπότε ένα παραβιασμένο URL μεταδεδομένων δεν μπορεί να ανακατευθύνει assertions.
+
+Η ανάκτηση γίνεται μόνο μέσω `https`, με χρονικό όριο 5 δευτερολέπτων, χωρίς ανακατευθύνσεις και με μέγεθος το πολύ 1 MiB. Στη συνέχεια, το έγγραφο επικυρώνεται έναντι του σχήματος και αναλύεται αυστηρά, και απορρίπτεται όταν έχει παρέλθει το `validUntil` του. Με το `metadata.signingCertificates`, η υπογραφή του εγγράφου πρέπει να επαληθεύεται με ένα από αυτά. Χωρίς αυτό, το plugin καταγράφει κατά την εκκίνηση μια προειδοποίηση ότι η εμπιστοσύνη στα πιστοποιητικά βασίζεται μόνο στο TLS.
+
+* Η πρώτη χρήση σε κάθε instance του διακομιστή περιμένει την ανάκτηση. Τα επόμενα αιτήματα χρησιμοποιούν το αντίγραφο της cache όσο μια ανανέωση που έχει έρθει η ώρα της εκτελείται στο παρασκήνιο.
+* Μια αποτυχημένη ανανέωση διατηρεί το τελευταίο έγκυρο αντίγραφο ή, αν δεν υπάρχει, τα πιστοποιητικά που έχετε ρυθμίσει, και ξαναδοκιμάζει μετά από 5 λεπτά, με διπλασιασμό του διαστήματος έως το `refreshSeconds`. Η αιτία βρίσκεται στο log.
+* Το `refreshSeconds` είναι από 300 έως 604800.
+
+## Διαχείριση παρόχων υπηρεσιών κατά την εκτέλεση \[#manage-service-providers-at-runtime]
+
+Το μητρώο αποθηκεύει τους παρόχους υπηρεσιών στη βάση δεδομένων, οπότε μπορείτε να τους προσθέτετε και να τους αλλάζετε χωρίς deployment:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [], // service providers in code still work alongside
+  registry: {
+    enabled: true,
+    canManage: ({ user }) => user.role === "admin",
+  },
+})
+```
+
+Η ενεργοποίησή του προσθέτει τον πίνακα `samlIdpServiceProvider`, οπότε [εκτελέστε ξανά τα migrations της βάσης δεδομένων](/docs/plugins/saml-idp#migrate-the-database).
+
+Οι αποθηκευμένοι πάροχοι υπηρεσιών λειτουργούν ως εξής:
+
+* **Απλό JSON.** Δέχονται τα ίδια πεδία με τους παρόχους υπηρεσιών στον κώδικα, εκτός από συναρτήσεις. Το `attributes` πρέπει να είναι [αντιστοίχιση (map)](/docs/plugins/saml-idp/users-and-access#attribute-maps), το `nameId` πρέπει να είναι `{ field }`, και το `authorize` προέρχεται από το `registry.authorize`.
+* **Επικύρωση σε κάθε εγγραφή και κάθε ανάγνωση.** Το API απορρίπτει μια μη έγκυρη διαμόρφωση με τα ίδια μηνύματα όπως η επικύρωση κατά την εκκίνηση. Μια γραμμή που δεν είναι πλέον έγκυρη, για παράδειγμα μετά από χειροκίνητη αλλαγή, δεν χρησιμοποιείται για τη σύνδεση και καταγράφεται στο log.
+* **Ο κώδικας υπερισχύει.** Το API απορρίπτει το `id` ή το entity ID ενός παρόχου υπηρεσιών στον κώδικα με `SERVICE_PROVIDER_IN_CODE`.
+* **Ακριβής αναζήτηση.** Ένας πάροχος υπηρεσιών εντοπίζεται μόνο με το ακριβές entity ID ή `id` του, ακόμη και σε βάσεις δεδομένων με collation που δεν κάνει διάκριση πεζών-κεφαλαίων.
+* **Cache.** Κάθε instance του διακομιστή κρατά στην cache έναν αποθηκευμένο πάροχο υπηρεσιών, αλλά και μια αναζήτηση χωρίς αποτέλεσμα, για `registry.cacheSeconds` (60 από προεπιλογή). Μια αλλαγή εμφανίζεται αμέσως στο instance που την έκανε και μέσα σε αυτόν τον χρόνο στα υπόλοιπα. Χρησιμοποιήστε `0` για να διαβάζεται η βάση δεδομένων σε κάθε αίτημα.
+* **Απενεργοποίηση αντί για διαγραφή.** Το `enabled: false` κάνει τον πάροχο υπηρεσιών άγνωστο και διατηρεί τη διαμόρφωσή του.
+
+### Το API του μητρώου \[#the-registry-api]
+
+Το API είναι διαθέσιμο όταν το `registry.enabled` έχει οριστεί μαζί με το `canManage` ή το `permissions`, ή με [ανάθεση διαχείρισης των tenants](/docs/plugins/saml-idp/multi-tenant#delegated-administration). Κάθε διαδρομή χρειάζεται συνδεδεμένο χρήστη. Δείτε την ενότητα [Δικαιώματα του μητρώου](#registry-permissions).
+
+| Μέθοδος | Διαδρομή                             | Σώμα ή query                         | Επιστρέφει             |
+| ------- | ------------------------------------ | ------------------------------------ | ---------------------- |
+| `GET`   | `/saml-idp/service-providers`        |                                      | `{ serviceProviders }` |
+| `GET`   | `/saml-idp/service-providers/get`    | `?id=`                               | `{ serviceProvider }`  |
+| `POST`  | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`      | `{ serviceProvider }`  |
+| `POST`  | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }` | `{ serviceProvider }`  |
+| `POST`  | `/saml-idp/service-providers/delete` | `{ id }`                             | `{ deleted }`          |
+
+Η λίστα έχει πρώτα τους παρόχους υπηρεσιών στον κώδικα και μετά τους αποθηκευμένους. Μια ενημέρωση με `serviceProvider` αντικαθιστά ολόκληρη τη διαμόρφωση, και το `id` της δεν μπορεί να αλλάξει. Μια ενημέρωση μόνο με `enabled` ενεργοποιεί ή απενεργοποιεί τον πάροχο υπηρεσιών χωρίς να τον επικυρώσει ξανά, οπότε μια μη έγκυρη γραμμή μπορεί και πάλι να απενεργοποιηθεί. Μια διαμόρφωση μεγαλύτερη από 64 KB JSON απορρίπτεται.
+
+Κάθε διαδρομή επιστρέφει τους παρόχους υπηρεσιών ως `ServiceProviderRecord`, που δείχνει αν η σύνδεση χρησιμοποιεί τον πάροχο (`valid`), γιατί δεν τον χρησιμοποιεί (`issues`) και τι αξίζει να ελέγξετε (`warnings`). Δείτε την ενότητα [Εγγραφές](/docs/plugins/saml-idp/reference#records).
+
+Με το plugin του client:
+
+```ts title="add-service-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.samlIdp.serviceProviders.create({
+  serviceProvider: {
+    id: "video",
+    entityId: "https://video.example.net",
+    acsUrls: ["https://video.example.net/saml/acs"],
+    attributes: { email: "email", firstName: { field: "name", part: "first" } },
+  },
+});
+
+if (error) {
+  // For INVALID_SERVICE_PROVIDER, the response body also has `issues`, a list of messages.
+}
+```
+
+Στον διακομιστή, καλέστε το `auth.api.samlIdpCreateServiceProvider({ body, headers })` με τις κεφαλίδες του αιτήματος. Ο τύπος `StoredServiceProviderConfig` περιγράφει το `serviceProvider` του σώματος.
+
+Κάθε αλλαγή καταγράφεται στο log μαζί με τον χρήστη που την έκανε και αποτελεί [συμβάν](/docs/plugins/saml-idp/reference#events) `service-provider.changed`. Το plugin δεν περιλαμβάνει περιβάλλον διαχείρισης. Δημιουργήστε ένα με βάση το API και το plugin του client.
+
+### Δικαιώματα του μητρώου \[#registry-permissions]
+
+Ορίστε ποιος μπορεί να διαχειρίζεται τους αποθηκευμένους παρόχους υπηρεσιών με έναν από δύο τρόπους.
+
+Με μια συνάρτηση, το `registry.canManage`. Μόνο η επιστρεφόμενη τιμή `true` ακριβώς επιτρέπει την πρόσβαση, ενώ μια εξαίρεση την απορρίπτει:
+
+```ts title="auth.ts"
+registry: { enabled: true, canManage: ({ user }) => user.role === "admin" }
+```
+
+Ή με τον έλεγχο πρόσβασης του [plugin admin](/docs/plugins/admin), για κάθε ενέργεια χωριστά, με `registry.permissions: true`:
+
+```ts title="auth.ts"
+import { samlIdp, samlIdpStatements } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+import { admin } from "entro-auth/plugins";
+import { createAccessControl } from "entro-auth/plugins/access";
+import { adminAc, defaultStatements, userAc } from "entro-auth/plugins/admin/access";
+
+const ac = createAccessControl({ ...defaultStatements, ...samlIdpStatements });
+const roles = {
+  admin: ac.newRole({
+    ...adminAc.statements,
+    samlServiceProvider: ["list", "read", "create", "update", "delete"],
+  }),
+  auditor: ac.newRole({ samlServiceProvider: ["list", "read"] }),
+  user: ac.newRole({ ...userAc.statements }),
+};
+
+export const auth = entroAuth({
+  plugins: [
+    admin({ ac, roles }),
+    samlIdp({
+      // ...
+      registry: { enabled: true, permissions: true },
+    }),
+  ],
+});
+```
+
+| Statement             | Ενέργεια                                     | Διαδρομή                                                                        |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `samlServiceProvider` | `list`                                       | `GET /saml-idp/service-providers`, `GET /saml-idp/audit`                        |
+| `samlServiceProvider` | `read`                                       | `GET /saml-idp/service-providers/get`                                           |
+| `samlServiceProvider` | `create`, `update`, `delete`                 | Η αντίστοιχη διαδρομή `POST`                                                    |
+| `samlSigningKey`      | `read`                                       | `GET /saml-idp/signing-keys`                                                    |
+| `samlSigningKey`      | `update`                                     | `rotate`, `activate` και `retire` του διαχειριζόμενου κλειδιού                  |
+| `samlTenant`          | `list`, `read`, `create`, `update`, `delete` | Οι [διαδρομές των tenants](/docs/plugins/saml-idp/multi-tenant#create-a-tenant) |
+
+* Οι προεπιλεγμένοι ρόλοι του plugin admin δεν δίνουν κανένα δικαίωμα σε αυτά τα statements, οπότε προσθέστε τα στους ρόλους που επιλέγετε. Οι χρήστες στο `adminUserIds` του plugin admin έχουν πάντα πρόσβαση.
+* Ένας χρήστης με πολλούς ρόλους έχει πρόσβαση όταν οποιοσδήποτε από αυτούς επιτρέπει την ενέργεια.
+* Όταν υπάρχουν και το `canManage` και το `permissions`, πρέπει να επιτρέπουν την πρόσβαση και τα δύο.
+* Και στις δύο περιπτώσεις, ο χρήστης διαβάζεται από τη βάση δεδομένων σε κάθε αίτημα, οπότε ένας υποβιβασμός ή ένας αποκλεισμός ισχύει αμέσως. Οι συνεδρίες με ανάληψη ταυτότητας χρήστη απορρίπτονται, και οι αλλαγές εξακολουθούν να περνούν από τους ελέγχους origin του Entro Auth.
+* Με την [ανάθεση διαχείρισης των tenants](/docs/plugins/saml-idp/multi-tenant#delegated-administration), έχουν πρόσβαση και οι διαχειριστές του ίδιου του οργανισμού, μόνο για τους παρόχους υπηρεσιών του tenant τους.

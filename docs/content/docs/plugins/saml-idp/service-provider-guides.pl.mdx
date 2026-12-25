@@ -1,0 +1,313 @@
+---
+icon: pluginsSAMLIdPServiceProviderGuides
+sidebarTitle: "Przewodniki po dostawcach usług"
+title: Przewodniki po dostawcach usług
+description: Ustawienia, które są istotne przy łączeniu Microsoft 365, Google Workspace, Okta, Auth0, Salesforce, AWS IAM Identity Center, Cloudflare Access i HubSpot.
+---
+
+Każda sekcja wymienia, co zarejestrować w IdP i co wpisać u dostawcy usług (SP). Ścieżki menu pochodzą z samych produktów i mogą się zmienić. Przykłady używają `https://auth.example.com/api/auth` jako base URL:
+
+| Wartość                 | Przykład                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Entity ID IdP           | Twoje `entityId`, na przykład `https://auth.example.com/api/auth/saml2/idp`                                          |
+| Adres URL SSO           | `https://auth.example.com/api/auth/saml2/idp/sso`                                                                    |
+| Adres URL Single Logout | `https://auth.example.com/api/auth/saml2/idp/slo`, z włączonym [Single Logout](/docs/plugins/saml-idp/single-logout) |
+| Certyfikat podpisujący  | Wartość `ds:X509Certificate` z `https://auth.example.com/api/auth/saml2/idp/metadata` albo twój plik certyfikatu     |
+
+W przypadku [dzierżawy (tenant)](/docs/plugins/saml-idp/multi-tenant) użyj jej własnego entity ID, adresów URL i certyfikatu z jej rekordu lub metadanych.
+
+Ustawienia dla Microsoft 365, Google Workspace, Okta, Auth0, Salesforce, AWS IAM Identity Center i Cloudflare Access pochodzą z rzeczywistych logowań przeprowadzonych z tym kodem dostawcy tożsamości, zanim został wydany jako pakiet `@entro-auth/saml-idp`. Nie powtórzono ich z wydaną wersją tego pakietu, więc każde wypróbuj najpierw z użytkownikiem testowym. Każda sekcja podaje, co te logowania objęły. Sekcji HubSpot nigdy nie sprawdzono z działającym portalem.
+
+## Microsoft 365 \[#microsoft-365]
+
+Microsoft Entra ID może sfederować jedną domenę niestandardową dzierżawy z twoim IdP. Użytkownicy z tej domeny logują się na twojej stronie i trafiają do Microsoft 365. Nie wpływa to na inne domeny.
+
+Te logowania objęły: logowanie w My Apps, zaakceptowanie MFA z IdP przez Microsoft, odrzucenie hasła jako MFA przez Microsoft, wylogowanie oraz użytkownika utworzonego po sfederowaniu domeny.
+
+**Zanim zaczniesz:**
+
+* Użyj domeny niestandardowej, która jest zweryfikowana w dzierżawie, nie jest domeną domyślną i nie ma na niej administratorów. Zachowaj konto Global Administrator w innej domenie, na przykład w początkowej domenie Microsoft dzierżawy, aby wykonać te kroki i odzyskać dostęp, jeśli coś się zepsuje.
+* Użytkownicy muszą już istnieć w Entra ID. Microsoft nie tworzy kont na podstawie logowań SAML. `onPremisesImmutableId` każdego użytkownika musi być równe NameID, który wysyła twój IdP. Do logowania nie jest potrzebna licencja.
+* Microsoft pozwala, aby jedno entity ID IdP federowało domeny tylko w jednej dzierżawie Microsoft. Dla drugiej dzierżawy Microsoft użyj [dzierżawy](/docs/plugins/saml-idp/multi-tenant) swojego IdP, która ma własne entity ID.
+
+**Zarejestruj Microsoft w IdP:**
+
+```ts title="auth.ts"
+{
+  id: "microsoft-365",
+  entityId: "urn:federation:MicrosoftOnline",
+  acsUrls: ["https://login.microsoftonline.com/login.srf"],
+  nameIdFormat: "persistent",
+  nameId: { field: "id" },
+  attributes: { IDPEmail: "email" },
+}
+```
+
+* Dodaj go przez konfigurację. Metadane SAML Microsoft nie przechodzą walidacji względem schematu metadanych SAML, więc `serviceProviderFromMetadata` je odrzuca.
+* NameID to ID użytkownika Entro Auth, które nigdy się nie zmienia i którego użytkownicy nie mogą edytować. Microsoft dopasowuje go do `onPremisesImmutableId`. Wartość, którą użytkownicy mogą zmienić, na przykład adres e-mail, zerwałaby powiązanie po zmianie.
+* `IDPEmail` jest wymagane i musi być nazwą logowania użytkownika (UPN).
+* Aby wpuścić tylko niektórych użytkowników, dodaj regułę `organization` lub `authorize`. Zobacz [Użytkownicy i dostęp](/docs/plugins/saml-idp/users-and-access).
+
+**Powiąż użytkowników.** Ustaw `onPremisesImmutableId` każdego użytkownika Entra na jego ID użytkownika Entro Auth, dopóki domena jest jeszcze zarządzana (managed), ponieważ zmiana tej wartości w sfederowanej domenie jest ograniczona. Użytkownik tworzony po sfederowaniu potrzebuje `onPremisesImmutableId` już przy tworzeniu i nie potrzebuje hasła.
+
+**Sfederuj domenę** za pomocą Microsoft Graph, na przykład przez `New-MgDomainFederationConfiguration` w Microsoft Graph PowerShell albo `POST` do `/v1.0/domains/<domain>/federationConfiguration`:
+
+| Ustawienie Microsoft              | Wartość                                                        |
+| --------------------------------- | -------------------------------------------------------------- |
+| `IssuerUri`                       | Entity ID IdP                                                  |
+| `PassiveSignInUri`                | Adres URL SSO                                                  |
+| `SignOutUri`                      | Adres URL Single Logout                                        |
+| `SigningCertificate`              | Certyfikat jako jeden wiersz base64, bez nagłówka i stopki PEM |
+| `PreferredAuthenticationProtocol` | `saml`                                                         |
+| `FederatedIdpMfaBehavior`         | Na początek `rejectMfaByFederatedIdp`                          |
+
+Zastosowanie federacji może potrwać do około 15 minut. Aby ją cofnąć, usuń konfigurację federacji i ustaw typ uwierzytelniania domeny z powrotem na `Managed`.
+
+**MFA w twoim IdP.** Microsoft odczytuje `AuthnContextClassRef` o wartości `http://schemas.microsoft.com/claims/multipleauthn` jako „MFA wykonane”. Zgłaszaj ją za pomocą [poziomów step-up](/docs/plugins/saml-idp/flows#step-up-levels) dla sesji, które przeszły drugi składnik, oceniając sesję, a nie użytkownika. Następnie ustaw `FederatedIdpMfaBehavior` na `acceptIfMfaDoneByFederatedIdp`. Microsoft nie uznaje `PasswordProtectedTransport` za MFA. Gdy w dzierżawie włączone są security defaults, Microsoft nadal prosi użytkowników o zarejestrowanie Microsoft Authenticator.
+
+**Wylogowanie.** Włącz Single Logout i dodaj do wpisu `singleLogoutService: { url: "https://login.microsoftonline.com/login.srf", binding: "post" }`. Nie dodawaj do wpisu certyfikatu Microsoft: Microsoft podpisuje swój LogoutRequest algorytmem RSA-SHA1, który IdP odrzuca bez `allowInsecureSha1`. Bez certyfikatu żądanie jest uwierzytelniane przez swój `SessionIndex`. Microsoft wysyła je z ukrytej ramki iframe, bez twojego pliku cookie sesji, a IdP znajduje sesję na podstawie `SessionIndex`.
+
+**Gdy coś pójdzie nie tak:** jeśli Microsoft informuje, że konto użytkownika nie istnieje w katalogu, żaden użytkownik Entra nie ma w `onPremisesImmutableId` NameID wysłanego przez twój IdP. Często chodzi o użytkownika, który jest już zalogowany do twojego IdP w tej przeglądarce, więc testuj w oknie prywatnym.
+
+## Google Workspace \[#google-workspace]
+
+Google Workspace kieruje logowania do twojego IdP przez profil SSO innej firmy (third-party SSO profile), który możesz przypisać do jednej jednostki organizacyjnej, aby bezpiecznie go wypróbować.
+
+Te logowania objęły: logowanie przez profil SSO innej firmy przypisany do jednej jednostki organizacyjnej oraz odmowę dla zablokowanego użytkownika.
+
+* Użytkownicy muszą już istnieć w Workspace. Google nie tworzy kont na podstawie logowań SAML.
+* NameID musi być podstawowym adresem e-mail użytkownika w Workspace, co jest ustawieniem domyślnym.
+* Superadministratorzy zawsze logują się bezpośrednio w Google, więc nie możesz zablokować sobie dostępu.
+
+**Utwórz profil** w konsoli administracyjnej, w **Security → Authentication → SSO with third-party IdP → Third-party SSO profiles → Add SAML profile**:
+
+| Pole Google              | Wartość                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| IdP entity ID            | Entity ID IdP                                                                   |
+| Sign-in page URL         | Adres URL SSO                                                                   |
+| Sign-out page URL        | `https://auth.example.com/api/auth/saml2/idp/logout`, z włączonym Single Logout |
+| Verification certificate | Certyfikat podpisujący jako plik `.pem`                                         |
+
+Pozostaw „Use a domain specific issuer” wyłączone. Po zapisaniu **SP details** profilu pokazują entity ID i adres URL ACS. Zarejestruj je:
+
+```ts title="auth.ts"
+{
+  id: "google-workspace",
+  entityId: "https://accounts.google.com/samlrp/<id>",
+  acsUrls: ["https://accounts.google.com/samlrp/<id>/acs"],
+}
+```
+
+Następnie przypisz profil w **Manage SSO profile assignments**, najpierw do testowej jednostki organizacyjnej. Przypisanie go na najwyższym poziomie kieruje logowania wszystkich do twojego IdP.
+
+Google prosi o format NameID `emailAddress` i nie potrzebuje atrybutów. Gdy Google pokazuje „Couldn't sign you in”, sprawdź logi IdP: odmowa odesłana do Google jest zapisywana jako ostrzeżenie razem ze swoim statusem SAML.
+
+## Okta \[#okta]
+
+Okta może akceptować logowania od zewnętrznego dostawcy tożsamości SAML, dzięki czemu użytkownicy logują się do Okta i wszystkiego, co za nią stoi, swoim kontem w twojej aplikacji.
+
+Te logowania objęły: podpisane AuthnRequest od Okta oraz asercje (assertions) zaakceptowane zarówno w postaci jawnej, jak i zaszyfrowanej, z Okta zapisaną w rejestrze.
+
+**Dodaj IdP** w konsoli administracyjnej Okta, w **Security → Identity Providers → Add identity provider → SAML 2.0 IdP**:
+
+| Pole Okta                       | Wartość                                                       |
+| ------------------------------- | ------------------------------------------------------------- |
+| IdP Usage                       | SSO only                                                      |
+| IdP username                    | `idpuser.subjectNameId`                                       |
+| IdP Issuer URI                  | Entity ID IdP                                                 |
+| IdP Single Sign-On URL          | Adres URL SSO                                                 |
+| IdP Signature Certificate       | Plik certyfikatu podpisującego                                |
+| Request Binding                 | HTTP Redirect                                                 |
+| Request Signature               | Włączone, SHA-256                                             |
+| Response Signature Verification | Response lub Assertion. IdP domyślnie podpisuje oba elementy. |
+
+Po zapisaniu pobierz metadane SP od Okta. Dostęp do nich wymaga sesji administratora, więc pobierz je jako plik, zamiast wskazywać ich adres URL.
+
+**Zarejestruj Okta** z tego pliku za pomocą [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata). Ustawia ona entity ID, adres URL ACS oraz `requestSignatures: "require"` z certyfikatem podpisującym Okta. Dodaj atrybuty na potrzeby aprowizacji (provisioning) just-in-time w Okta:
+
+```ts title="auth.ts"
+const { serviceProvider, encryptionCertificates } = await serviceProviderFromMetadata(
+  oktaMetadataXml,
+  {
+    id: "okta",
+    attributes: {
+      email: "email",
+      firstName: { field: "name", part: "first" },
+      lastName: { field: "name", part: "last" },
+    },
+  },
+);
+```
+
+Aby wysyłać zaszyfrowane asercje, które Okta odszyfrowuje, ustaw `encryption: { certificate }` z certyfikatem z `encryptionCertificates`.
+
+Przetestuj, otwierając w oknie prywatnym adres URL logowania IdP, który Okta podaje dla tego dostawcy tożsamości. Aby automatycznie kierować użytkowników do twojego IdP, dodaj w Okta regułę routingu. Dopasowanie po `idpuser.subjectNameId` działa z domyślnym NameID z adresem e-mail. Przy NameID typu persistent dopasowuj zamiast tego po atrybucie z adresem e-mail. System Log w Okta pokazuje, dlaczego odpowiedź została odrzucona.
+
+## Auth0 \[#auth0]
+
+Auth0 używa dostawcy tożsamości SAML przez połączenie Enterprise SAML.
+
+Te logowania objęły: podpisane AuthnRequest od Auth0 przez HTTP-Redirect i HTTP-POST, zweryfikowane certyfikatem pobranym z adresu URL metadanych Auth0, zaszyfrowane asercje oraz odebrany NameID i atrybuty imienia i nazwiska.
+
+**Utwórz połączenie** w **Authentication → Enterprise → SAML → Create Connection**:
+
+| Pole Auth0               | Wartość                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| Connection name          | Na przykład `entro-auth`. Jest częścią adresów URL Auth0 i nie można jej zmienić. |
+| Sign In URL              | Adres URL SSO                                                                     |
+| X509 Signing Certificate | Certyfikat podpisujący jako plik PEM                                              |
+| Sign Request             | Włączone, RSA-SHA256 i SHA256                                                     |
+| Protocol Binding         | HTTP-Redirect lub HTTP-POST. IdP weryfikuje oba.                                  |
+
+Zapisz przyciskiem na dole strony, a następnie włącz połączenie dla aplikacji.
+
+**Zarejestruj Auth0.** Jego metadane SP są publiczne, więc IdP może utrzymywać jego certyfikaty w aktualnym stanie:
+
+```ts title="auth.ts"
+{
+  id: "auth0",
+  entityId: "urn:auth0:<tenant>:entro-auth",
+  acsUrls: ["https://<tenant>.auth0.com/login/callback?connection=entro-auth"],
+  requestSignatures: "require",
+  metadata: { url: "https://<tenant>.auth0.com/samlp/metadata?connection=entro-auth" },
+  attributes: {
+    email: "email",
+    name: "name",
+    given_name: { field: "name", part: "first" },
+    family_name: { field: "name", part: "last" },
+  },
+}
+```
+
+Przetestuj przyciskiem **Try** przy połączeniu. Auth0 umieszcza wiązanie (binding) swojego żądania w `ProtocolBinding` w AuthnRequest. IdP traktuje podane tam HTTP-Redirect jako brak preferencji i odpowiada przez HTTP-POST.
+
+## Salesforce \[#salesforce]
+
+Salesforce może akceptować logowania od zewnętrznego dostawcy tożsamości SAML.
+
+Te logowania objęły: podpisane AuthnRequest od Salesforce przez HTTP-Redirect, zaakceptowaną podpisaną asercję z NameID dopasowanym do Federation ID użytkownika oraz Single Logout w obu kierunkach, z Salesforce zapisanym w rejestrze.
+
+**Włącz SAML** w **Setup → Single Sign-On Settings → Edit → SAML Enabled** i sprawdź, czy ustawienie pozostało włączone. Pozostaw **Disable login with Salesforce credentials** wyłączone, aby administratorzy nadal mogli się zalogować, gdy IdP nie działa.
+
+**Dodaj IdP** w **SAML Single Sign-On Settings → New**:
+
+| Pole Salesforce                            | Wartość                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| Issuer                                     | Entity ID IdP                                                             |
+| Identity Provider Certificate              | Plik certyfikatu podpisującego                                            |
+| Request Signature Method                   | RSA-SHA256                                                                |
+| Assertion Decryption Certificate           | Assertion not encrypted                                                   |
+| SAML Identity Type                         | Assertion contains the Federation ID from the User object                 |
+| SAML Identity Location                     | Identity is in the NameIdentifier element of the Subject statement        |
+| Service Provider Initiated Request Binding | HTTP Redirect                                                             |
+| Identity Provider Login URL                | Adres URL SSO                                                             |
+| Entity ID                                  | Twój adres URL My Domain, na przykład `https://yourorg.my.salesforce.com` |
+| Single Logout Enabled                      | Włączone, z adresem URL Single Logout i wiązaniem HTTP Redirect           |
+
+**Zarejestruj Salesforce** z pobranych metadanych za pomocą [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata). Ustawia ona entity ID, adres URL ACS oraz `requestSignatures: "require"` z certyfikatem podpisującym Salesforce. Jeśli metadane nie zawierają endpointu wylogowania, dodaj go z sekcji **Endpoints** konfiguracji SSO:
+
+```ts title="auth.ts"
+singleLogoutService: {
+  url: "https://yourorg.my.salesforce.com/services/auth/sp/saml2/logout",
+  binding: "redirect",
+},
+```
+
+**Dopasuj użytkowników.** Salesforce znajduje użytkownika po **Federation ID**. Przy domyślnym NameID z adresem e-mail ustaw Federation ID każdego użytkownika na jego adres e-mail w twojej aplikacji. Aby dopasowywać po innej wartości, na przykład numerze pracownika, użyj `nameId: { field }`.
+
+**Pokaż przycisk** w **Setup → My Domain → Authentication Configuration** i pozostaw zaznaczone **Login Form** jako drogę powrotu. **SAML Assertion Validator** w Salesforce pokazuje ostatnie niepowodzenie.
+
+## AWS IAM Identity Center \[#aws-iam-identity-center]
+
+AWS IAM Identity Center może używać zewnętrznego dostawcy tożsamości SAML 2.0 dla AWS access portal.
+
+Te logowania objęły: logowanie do access portal i konsoli AWS z przypisanym permission set, na wieloregionowej instancji Identity Center, z AWS zapisanym w rejestrze.
+
+<Callout type="warn">
+  Zmiana źródła tożsamości (identity source) w IAM Identity Center zmienia sposób, w jaki wszyscy w tej organizacji AWS logują się do access portal. Wypróbuj ją na koncie lub w organizacji typu sandbox i zachowaj dostęp do użytkownika IAM lub użytkownika root, aby móc przełączyć z powrotem.
+</Callout>
+
+* Identity Center nie podpisuje swoich AuthnRequest i oczekuje podpisanej asercji, którą IdP zawsze wysyła.
+* NameID to adres e-mail, który musi być równy nazwie użytkownika w Identity Center.
+* Nie ma SAML Single Logout. Wylogowanie z portalu kończy tylko sesję AWS.
+
+**Pobierz wartości AWS** w **Settings → Identity source → Actions → Change identity source → External identity provider**, za pomocą **Download metadata file**. Plik zawiera entity ID i kilka adresów URL ACS, po jednym na region i nazwę hosta.
+
+**Zarejestruj AWS** z każdym adresem URL ACS z tego pliku, ponieważ IdP wysyła POST tylko na adresy URL z listy dozwolonych:
+
+```ts title="auth.ts"
+{
+  id: "aws-identity-center",
+  entityId: "https://<region>.signin.aws.amazon.com/platform/saml/d-xxxxxxxxxx",
+  acsUrls: [/* every ACS URL in AWS's metadata */],
+}
+```
+
+**Dokończ w AWS:** prześlij metadane swojego IdP w **Identity provider metadata**, potwierdź zmianę, dodaj użytkowników z nazwą użytkownika równą ich adresowi e-mail (SAML nie może tworzyć użytkowników w Identity Center) i przypisz ich do konta z permission set.
+
+Gdy AWS dodaje region, dodaje też adresy URL ACS. Pobierz metadane ponownie i dodaj te adresy, w przeciwnym razie IdP odpowie `ACS_URL_NOT_ALLOWED`.
+
+## Cloudflare Access \[#cloudflare-access]
+
+Cloudflare Zero Trust może używać ogólnego dostawcy tożsamości SAML (generic SAML) dla aplikacji Access.
+
+Te logowania objęły: logowanie przez **Test** i do chronionej aplikacji, podpisane żądania zweryfikowane certyfikatami z metadanych SP od Cloudflare oraz zaszyfrowane asercje.
+
+**Zarejestruj Cloudflare Access.** Używa jednego adresu URL zarówno jako entity ID, jak i adresu URL ACS, gdzie `<team>` to nazwa twojego zespołu Zero Trust:
+
+```ts title="auth.ts"
+{
+  id: "cf-access",
+  entityId: "https://<team>.cloudflareaccess.com/cdn-cgi/access/callback",
+  acsUrls: ["https://<team>.cloudflareaccess.com/cdn-cgi/access/callback"],
+}
+```
+
+Domyślny NameID `emailAddress` jest tym, czego wymaga Cloudflare. Cloudflare wysyła `RelayState` dłuższe niż 80 bajtów ze specyfikacji SAML, więc pozostaw `relayStateMaxBytes` przy wartości domyślnej 4096.
+
+**Dodaj IdP** w **Zero Trust → Integrations → Identity providers → Add new identity provider → SAML**:
+
+| Pole Cloudflare                   | Wartość                                                       |
+| --------------------------------- | ------------------------------------------------------------- |
+| Single Sign-on URL                | Adres URL SSO                                                 |
+| IdP Entity ID or Issuer URL       | Entity ID IdP                                                 |
+| Signing certificate               | Certyfikat podpisujący                                        |
+| Email attribute name              | `email`, opcjonalnie, ponieważ NameID jest już adresem e-mail |
+| Sign SAML authentication requests | Opcjonalnie                                                   |
+
+Aby wymagać podpisanych żądań, ustaw `requestSignatures: "require"` z oboma certyfikatami z metadanych SP od Cloudflare pod adresem `https://<team>.cloudflareaccess.com/cdn-cgi/access/saml-metadata` albo skieruj na niego `metadata.url`.
+
+**Szyfruj asercje**, włączając **Enable SAML encryption** u dostawcy tożsamości, a następnie ustawiając `encryption: { certificate }` we wpisie. Panel nie pokazuje certyfikatu, a metadane SP go nie zawierają. Odczytaj go z API Cloudflare, z pola `saml_certificate_set.current_certificate.public_certificate` dostawcy tożsamości. Przy włączonym szyfrowaniu Cloudflare odrzuca niezaszyfrowane asercje i wymienia certyfikat, zanim wygaśnie, więc zaktualizuj wtedy `encryption.certificate`.
+
+<Callout type="warn">
+  Cloudflare Access nie akceptuje logowania IdP-initiated. Odpowiada „Invalid login session”. Zamiast tego linkuj do chronionej aplikacji albo do Access App Launcher: Access rozpocznie wtedy logowanie SP-initiated.
+</Callout>
+
+Gdy przeprowadzasz rotację klucza podpisującego, dodaj w Cloudflare każdy certyfikat jako osobny wpis. Dwa bloki PEM wklejone w jedno pole certyfikatu sprawiają, że Cloudflare nie ufa żadnemu z nich.
+
+## HubSpot \[#hubspot]
+
+Nigdy nie sprawdzono z działającym portalem HubSpot. Single sign-on w HubSpot zwykle wymaga płatnej subskrypcji. Poniższe kroki używają tylko tego, co implementuje IdP.
+
+**Pobierz wartości HubSpot** w **Settings → Account Defaults → Security → Single sign-on (SSO) → Set up** i skopiuj obie dokładnie, łącznie z ewentualnymi parametrami zapytania:
+
+| Etykieta HubSpot                          | Pole         |
+| ----------------------------------------- | ------------ |
+| Audience URI (Service Provider Entity ID) | `entityId`   |
+| Sign on URL, ACS, Recipient, or Redirect  | `acsUrls[0]` |
+
+**Zarejestruj HubSpot:**
+
+```ts title="auth.ts"
+{
+  id: "hubspot",
+  entityId: "<Audience URI from HubSpot>",
+  acsUrls: ["<ACS URL from HubSpot>"],
+  nameIdFormat: "emailAddress", // the NameID must match the HubSpot user's email
+  attributes: { email: "email" },
+}
+```
+
+**Przekaż HubSpot wartości IdP:** entity ID IdP jako identyfikator dostawcy tożsamości, adres URL SSO i certyfikat podpisujący.
+
+Zachowaj superadministratora HubSpot, który może zalogować się hasłem, dopóki single sign-on nie zacznie działać. Użyj przycisku **Verify** w HubSpot i dopiero potem włącz „Require SSO”.

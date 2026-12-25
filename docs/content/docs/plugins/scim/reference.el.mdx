@@ -1,0 +1,625 @@
+---
+icon: pluginsSCIMReference
+sidebarTitle: "Αναφορά"
+title: Αναφορά SCIM
+description: Επιλογές, endpoints, συμπεριφορά πόρων και σχήμα βάσης δεδομένων του SCIM.
+---
+
+Αυτή η αναφορά περιγράφει τις λειτουργίες SCIM και τη διαμόρφωση που υποστηρίζει το `@entro-auth/scim`.
+
+## Επιλογές του plugin \[#plugin-options]
+
+| Επιλογή              | Τύπος                              | Περιγραφή                                                                                                                                                                                                                  |
+| -------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connections`        | `readonly SCIMConnectionOptions[]` | Υποχρεωτικό. Διαμορφώνει μηδέν ή περισσότερα connections που ορίζονται στον κώδικα. Η λίστα μπορεί να είναι κενή όταν τα connections τα επιλύει ο επαληθευτής (verifier) bearer ή ο κατάλογος διαχειριζόμενων connections. |
+| `authentication`     | `SCIMAuthenticationOptions`        | Προαιρετικό. Επαληθεύει bearer tokens και μπορεί να επιλύει connections που ανήκουν στην εφαρμογή.                                                                                                                         |
+| `managedConnections` | `SCIMManagedConnectionOptions`     | Προαιρετικό. Ενεργοποιεί τον αποθηκευμένο κατάλογο connections και διαπιστευτηρίων που ανήκει στο SCIM, καθώς και τα αξιόπιστα APIs διακομιστή του.                                                                        |
+| `identity`           | `SCIMIdentity`                     | Προαιρετικό. Διασυνδέει υπάρχοντες χρήστες και εφαρμόζει την καθολική κατάσταση κύκλου ζωής.                                                                                                                               |
+| `projection`         | `SCIMProjection`                   | Προαιρετικό. Αντιστοιχίζει Groups σε ρόλους και εφαρμόζει την κατάσταση πρόσβασης της εφαρμογής.                                                                                                                           |
+| `compatibility`      | `SCIMCompatibilityOptions`         | Προαιρετικό. Ενεργοποιεί περιορισμένες μορφές εισερχόμενων αιτημάτων HTTP για συγκεκριμένους παρόχους.                                                                                                                     |
+| `patch`              | `SCIMPatchOptions`                 | Προαιρετικό. Διαμορφώνει τα συνολικά όρια του PATCH για το μέγεθος του σώματος, το πλήθος λειτουργιών, το πλήθος στόχων και το μήκος διαδρομής.                                                                            |
+
+### Επιλογές του connection \[#connection-options]
+
+| Επιλογή                | Τύπος                                    | Περιγραφή                                                                                                                                                                                                                              |
+| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `string`                                 | Υποχρεωτικό αναγνωριστικό του connection. Πρέπει να μην έχει κενά στην αρχή ή στο τέλος, να είναι μοναδικό και να μην ξεπερνά τους 255 χαρακτήρες.                                                                                     |
+| `credentials`          | `readonly SCIMBearerCredentialOptions[]` | Υποχρεωτική λίστα στατικών διαπιστευτηρίων bearer. Η λίστα μπορεί να είναι κενή όταν έχει διαμορφωθεί το `authentication.verifyBearerToken`.                                                                                           |
+| `provisioningDomainId` | `string`                                 | Προαιρετικό όριο της εφαρμογής. Πρέπει να μην έχει κενά στην αρχή ή στο τέλος, να μην είναι κενό και να μην ξεπερνά τους 255 χαρακτήρες. Η προεπιλογή του είναι το ID του connection, και μπορούν να το μοιράζονται πολλά connections. |
+
+Σε ένα connection ανήκουν οι Users, τα Groups και οι ιδιότητες μέλους του. Η αλλαγή του `provisioningDomainId` μετά τον πρώτο έλεγχο ταυτότητας του connection επιστρέφει `409 Conflict`.
+
+### Επιλογές διαπιστευτηρίων bearer \[#bearer-credential-options]
+
+| Επιλογή     | Τύπος                  | Περιγραφή                                                                                                                                    |
+| ----------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`      | `"bearer"`             | Υποχρεωτικός τύπος διαπιστευτηρίου.                                                                                                          |
+| `id`        | `string`               | Υποχρεωτικό σταθερό αναγνωριστικό που περιλαμβάνεται στο principal μετά τον έλεγχο ταυτότητας. Πρέπει να είναι μοναδικό μέσα στο connection. |
+| `token`     | `string`               | Υποχρεωτικό αδιαφανές (opaque) token. Δεν μπορεί να περιέχει κενά και πρέπει να είναι μοναδικό σε όλα τα connections.                        |
+| `scopes`    | `readonly SCIMScope[]` | Προαιρετικά scopes λειτουργιών. Τα στατικά διαπιστευτήρια λαμβάνουν όλα τα scopes όταν παραλείπεται αυτή η επιλογή.                          |
+| `expiresAt` | `Date`                 | Προαιρετικό έγκυρο `Date` που χρησιμοποιείται ως αυστηρή λήξη κατά την εναλλαγή διαπιστευτηρίων.                                             |
+
+Αποθηκεύστε τα tokens σε διαχειριστή μυστικών (secret manager), χρησιμοποιήστε διαφορετική τιμή για κάθε connection και απαιτήστε HTTPS στην παραγωγή.
+
+### Επαλήθευση bearer \[#bearer-verification]
+
+Χρησιμοποιήστε το `authentication.verifyBearerToken` όταν ένας διακομιστής εξουσιοδότησης εκδίδει access tokens μέσω του OAuth client credentials ή άλλου grant του OAuth. Ο επαληθευτής (verifier) επικυρώνει το token και επιστρέφει το ID του διαμορφωμένου connection, το ID του διαπιστευτηρίου και τα scopes λειτουργιών που αντιπροσωπεύουν τα claims του. Τα υπάρχοντα callbacks επαλήθευσης με 1 όρισμα εξακολουθούν να υποστηρίζονται.
+
+```ts title="auth.ts"
+scim({
+  connections: [{ id: "workforce-acme", credentials: [] }],
+  authentication: {
+    async verifyBearerToken({ token }) {
+      const claims = await verifyDirectoryAccessToken(token);
+      if (!claims) return null;
+
+      return {
+        connectionId: "workforce-acme",
+        credentialId: claims.clientId,
+        scopes: claims.scopes,
+        expiresAt: claims.expiresAt,
+      };
+    },
+  },
+});
+```
+
+Το plugin δεν εκδίδει access tokens ούτε διαθέτει token endpoint του OAuth. Ο επαληθευτής, που ανήκει στην εφαρμογή, πρέπει να επικυρώνει την υπογραφή ή την απόκριση introspection, τον issuer, το audience, τη λήξη και την ταυτότητα του client πριν επιστρέψει ένα principal.
+
+Το callback επιστρέφει το αυστηρό union `SCIMBearerTokenVerification`. Το `SCIMDeclaredConnectionVerificationResult` επιλέγει ένα connection από το `connections` με βάση το ID, ενώ το `SCIMResolvedConnectionVerificationResult` φέρει ένα `SCIMConnection` που επέλυσε η εφαρμογή· ένα αποτέλεσμα δεν μπορεί να περιέχει ταυτόχρονα `connectionId` και `connection`.
+
+Ο επαληθευτής μπορεί αντί γι' αυτό να επιλύει ένα connection από βάση δεδομένων της εφαρμογής τη στιγμή του αιτήματος. Αυτός ο τρόπος επιτρέπει κενή λίστα `connections` και επιστρέφει το connection ατομικά (atomically) μαζί με το επαληθευμένο διαπιστευτήριο, οπότε το plugin δεν κάνει δεύτερη αναζήτηση για το connection.
+
+```ts title="auth.ts"
+scim({
+  connections: [],
+  authentication: {
+    async verifyBearerToken({ token }, { database }) {
+      const credential = await database.findOne<EnterpriseSCIMCredentialRecord>({
+        model: "enterpriseSCIMCredential",
+        where: [{ field: "tokenHash", value: await hashSCIMToken(token) }],
+      });
+      if (
+        !credential ||
+        credential.revokedAt ||
+        credential.expiresAt <= new Date()
+      ) {
+        return null;
+      }
+
+      await database.update({
+        model: "enterpriseSCIMCredential",
+        where: [{ field: "id", value: credential.id }],
+        update: { lastAuthenticatedAt: new Date() },
+      });
+      return {
+        connection: {
+          id: credential.connectionId,
+          provisioningDomainId: credential.provisioningDomainId,
+        },
+        credentialId: credential.id,
+        scopes: credential.scopes,
+        expiresAt: credential.expiresAt,
+      };
+    },
+  },
+});
+```
+
+Δηλώστε το μοντέλο διαπιστευτηρίων της εφαρμογής μέσω του σχήματος ενός δικού σας plugin διακομιστή. Χρησιμοποιήστε διαπιστευτήρια υψηλής εντροπίας με πεπερασμένη λήξη, αποθηκεύστε μόνο ένα κρυπτογραφικό hash ή μια σύνοψη με κλειδί (keyed digest) και μην αποθηκεύετε ποτέ το ακατέργαστο token. Το context του επαληθευτή εκθέτει μόνο τα `database.findOne` και `database.update`· αυτός ο τρόπος χαμηλού επιπέδου δεν απαιτεί τον κατάλογο connections που ανήκει στο SCIM.
+
+Τα IDs των δυναμικών connections πρέπει να είναι αδιαφανή, καθολικά μοναδικά, να μην επαναχρησιμοποιούνται ποτέ και να μη συμπίπτουν με IDs connections που ορίζονται στον κώδικα. Το ID του connection και το ID του τομέα provisioning που επιστρέφονται πρέπει να είναι μη κενά strings, χωρίς κενά στην αρχή ή στο τέλος, έως 255 χαρακτήρες. Το plugin απορρίπτει με `401 Unauthorized` τα αποτελέσματα με εσφαλμένη μορφή ή ασάφεια, απορρίπτει ένα δυναμικό ID που συμπίπτει με διαμορφωμένο ID και διατηρεί την πρώτη μόνιμη δέσμευση (binding) ανάμεσα σε connection και τομέα. Μια εξαίρεση στην υποδομή του επαληθευτή παραμένει σφάλμα διακομιστή και δεν αναφέρεται ως μη έγκυρο διαπιστευτήριο.
+
+Η ανάκληση διαπιστευτηρίων ισχύει για το μέλλον. Ο επαληθευτής μπορεί να αρνηθεί κάθε αίτημα που ξεκινά μετά την ανάκληση, αλλά ένα αίτημα που πέρασε τον έλεγχο ταυτότητας πριν από την ενημέρωση στο control plane μπορεί να ολοκληρωθεί, περνώντας από τη συναλλαγή SCIM και την τελική φραγή παροπλισμού (decommission fence). Παροπλίστε το connection όταν οι επιδράσεις του στους πόρους και στην προβολή πρέπει να γίνουν οριστικές.
+
+### Κατάλογος διαχειριζόμενων connections \[#managed-connection-catalog]
+
+Χρησιμοποιήστε το `managedConnections` όταν το Entro Auth πρέπει να αποθηκεύει τα connections των tenants κατά την εκτέλεση και να εκδίδει τα διαπιστευτήρια bearer τους. Αυτός ο τρόπος δεν χρειάζεται connection ορισμένο στον κώδικα και δεν προσθέτει πεδία στα μοντέλα User, Organization, Account ή SSO του Entro Auth.
+
+```ts title="auth.ts"
+scim({
+  connections: [],
+  managedConnections: {
+    credentialHashSecret: process.env.SCIM_CREDENTIAL_HASH_SECRET!,
+    maxActiveCredentials: 5,
+    lastUsedWriteIntervalSeconds: 300,
+  },
+});
+```
+
+Το `credentialHashSecret` είναι ένα ανεξάρτητο μυστικό HMAC με τουλάχιστον 32 χαρακτήρες. Κρατήστε το σε διαχειριστή μυστικών (secret manager) του διακομιστή και εναλλάξτε το μόνο μέσω ενός migration της εφαρμογής που κατανοεί την αποθηκευμένη έκδοση του hash. Το `maxActiveCredentials` είναι ακέραιος από 1 έως 100, με προεπιλογή 5. Το `lastUsedWriteIntervalSeconds` είναι μη αρνητικός ακέραιος, με προεπιλογή 300.
+
+Ο κατάλογος connections δημιουργεί αδιαφανή IDs για connections και διαπιστευτήρια στα δεσμευμένα namespaces `ba_scim_connection_` και `ba_scim_credential_`. Ένα token που δημιουργείται περιέχει το ID του διαπιστευτηρίου του και ένα μυστικό υψηλής εντροπίας. Το Entro Auth αποθηκεύει μόνο μια σύνοψη (digest) HMAC-SHA256 με έκδοση, επιστρέφει το ακατέργαστο token μόνο κατά τη δημιουργία ή την εναλλαγή, το συγκρίνει σε σταθερό χρόνο (constant time), επιβάλλει τα ακριβή scopes και τη λήξη του και περιορίζει τη συχνότητα των αποθηκευμένων εγγραφών του `lastUsedAt`. Τα διαπιστευτήρια που ορίζονται στον κώδικα ελέγχονται πρώτα. Ένα token στο namespace των διαχειριζόμενων διαπιστευτηρίων που δεν επικυρώνεται έναντι του καταλόγου connections δεν περνά ποτέ στο `authentication.verifyBearerToken`.
+
+Όλες οι μέθοδοι του καταλόγου connections είναι μέθοδοι `auth.api` μόνο για τον διακομιστή. Δεν έχουν διαδρομή HTTP, παραλείπονται από το OpenAPI και δεν εκτίθενται μέσω client του browser:
+
+```ts title="organization-scim-service.ts"
+// Authenticate the caller and prove that they can manage this tenant first.
+await requireOrganizationSCIMAdmin(session.user.id, organizationId);
+
+const created = await auth.api.createSCIMManagedConnection({
+  body: {
+    creationRequestId: crypto.randomUUID(),
+    provisioningDomainId: organizationId,
+    actorId: session.user.id,
+    scopes: [
+      "scim.users.read",
+      "scim.users.write",
+      "scim.groups.read",
+      "scim.groups.write",
+    ],
+    expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+  },
+});
+
+// Display created.token once, then discard it.
+```
+
+Το `creationRequestId` είναι μια υποχρεωτική, καθολικά μοναδική αδιαφανής τιμή, από 16 έως 255 χαρακτήρες μετά την αφαίρεση των κενών στην αρχή και στο τέλος. Δημιουργήστε το μία φορά για τη λογική κράτηση (reservation) της δημιουργίας στην πλευρά της εφαρμογής και διατηρήστε το σταθερό όσο ανακτάτε αυτή την κράτηση. Το Entro Auth το αποθηκεύει ατομικά μαζί με το connection και το επιστρέφει στη δημιουργία, στη λίστα και στην ανάκτηση. Είναι μια αμετάβλητη συσχέτιση ιδιοκτησίας, όχι κλειδί idempotency: η επαναχρησιμοποίησή του επιστρέφει `409 Conflict` με κωδικό `SCIM_MANAGED_CREATION_REQUEST_ID_CONFLICT` και δεν επιστρέφει ποτέ ξανά το αρχικό token. Ξεκινήστε μια πραγματικά νέα λογική απόπειρα δημιουργίας με νέα τιμή.
+
+Το `actorId` είναι στοιχείο απόδοσης για έλεγχο (audit), όχι εξουσιοδότηση. Μια διαδρομή της εφαρμογής που περιβάλλει αυτές τις μεθόδους πρέπει να ελέγχει την ταυτότητα του διαχειριστή, να εξουσιοδοτεί το ακριβές `provisioningDomainId`, να επιβάλλει τη συνήθη πολιτική της για CSRF ή origin, να αποφεύγει την καταγραφή της απόκρισης και να στέλνει `Cache-Control: no-store` κάθε φορά που επιστρέφει ακατέργαστο token.
+
+| Μέθοδος διακομιστή                  | Υποχρεωτικό σώμα                                                                                               | Αποτέλεσμα                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createSCIMManagedConnection`       | `creationRequestId`, `provisioningDomainId`, `actorId`, `scopes`, `expiresAt`                                  | Δημιουργεί ένα connection και το αρχικό διαπιστευτήριο· επιστρέφει το ακατέργαστο token μία φορά.                                                                                                                                                                                                                                                                               |
+| `listSCIMManagedConnections`        | `provisioningDomainId`                                                                                         | Παραθέτει μόνο τα connections του συγκεκριμένου τομέα provisioning.                                                                                                                                                                                                                                                                                                             |
+| `getSCIMManagedConnection`          | `connectionId`, `provisioningDomainId`                                                                         | Επιστρέφει μεταδεδομένα του connection και των διαπιστευτηρίων χωρίς μυστικά.                                                                                                                                                                                                                                                                                                   |
+| `rotateSCIMManagedCredential`       | `connectionId`, `provisioningDomainId`, `actorId`, `scopes`, `expiresAt`                                       | Προσθέτει ατομικά ένα επικαλυπτόμενο διαπιστευτήριο και επιστρέφει το ακατέργαστο token του μία φορά.                                                                                                                                                                                                                                                                           |
+| `revokeSCIMManagedCredential`       | `connectionId`, `provisioningDomainId`, `credentialId`, `actorId`                                              | Απορρίπτει αμέσως τα μελλοντικά αιτήματα που χρησιμοποιούν αυτό το διαπιστευτήριο.                                                                                                                                                                                                                                                                                              |
+| `listSCIMManagedConnectionEvents`   | `connectionId`, `provisioningDomainId`, προαιρετικό `limit`, προαιρετικό `offset`, προαιρετικό `sortDirection` | Επιστρέφει συμβάντα κύκλου ζωής του connection και των διαπιστευτηρίων. Αν παραλείψετε τη σελιδοποίηση, επιστρέφονται και πάλι τα τελευταία 100 συμβάντα σε αύξουσα σειρά ακολουθίας. Το `limit` έχει προεπιλογή 100 (μέγιστο 100) και το `offset` έχει προεπιλογή 0. Το `sortDirection` `"desc"` επιστρέφει πρώτα τα νεότερα· το `"asc"` σελιδοποιεί από το παλαιότερο συμβάν. |
+| `decommissionSCIMManagedConnection` | `connectionId`, `provisioningDomainId`, `actorId`                                                              | Απενεργοποιεί τα διαπιστευτήρια, εκτελεί την κανονική εναρμόνιση (canonical reconciliation) και ολοκληρώνει οριστικά το connection.                                                                                                                                                                                                                                             |
+
+Κάθε αναζήτηση στοιχείου προσδιορίζεται τόσο από το αδιαφανές ID του connection όσο και από τον τομέα provisioning. Ένα connection άλλου tenant και ένα άγνωστο connection δίνουν την ίδια απόκριση «δεν βρέθηκε». Η δημιουργία, η εναλλαγή και η ανάκληση διαπιστευτηρίων, καθώς και ο παροπλισμός, χρησιμοποιούν φραγές συναλλαγής (transaction fences)· αν μειωθεί το όριο ενεργών διαπιστευτηρίων, μια εναλλαγή δεν μπορεί να μείνει πάνω από το νέο όριο. Τα ληγμένα διαπιστευτήρια ελευθερώνουν μια θέση, τα επικαλυπτόμενα ενεργά διαπιστευτήρια παραμένουν έγκυρα μέχρι τη λήξη ή τη ρητή ανάκλησή τους, και ο παροπλισμός απενεργοποιεί όλα τα διαπιστευτήρια πριν εναρμονίσει την κανονική (canonical) κατάσταση κύκλου ζωής και προβολής.
+
+Ο παροπλισμός είναι μη αναστρέψιμος. Αν διακοπεί η εναρμόνιση, το διαχειριζόμενο connection παραμένει `decommissioning` και τα διαπιστευτήριά του παραμένουν άχρηστα· μια νέα κλήση του `decommissionSCIMManagedConnection` συνεχίζει το κανονικό (canonical) saga που εκτελείται με μίσθωση (lease) και τελικά καταγράφει `decommissioned`. Ο κατάλογος connections δεν διαγράφει ποτέ οριστικά (hard delete) ούτε ενεργοποιεί ξανά το connection.
+
+| Scope               | Λειτουργίες                                                            |
+| ------------------- | ---------------------------------------------------------------------- |
+| `scim.users.read`   | Λίστα, ανάκτηση ή αναζήτηση Users.                                     |
+| `scim.users.write`  | Δημιουργία, αντικατάσταση, μερική ενημέρωση (patch) ή διαγραφή Users.  |
+| `scim.groups.read`  | Λίστα, ανάκτηση ή αναζήτηση Groups.                                    |
+| `scim.groups.write` | Δημιουργία, αντικατάσταση, μερική ενημέρωση (patch) ή διαγραφή Groups. |
+
+Ένα token που πέρασε τον έλεγχο ταυτότητας χωρίς το απαιτούμενο scope λαμβάνει `403 Forbidden`. Ένα μη έγκυρο ή ληγμένο token λαμβάνει `401 Unauthorized`.
+
+## Συμπεριφορά HTTP \[#http-behavior]
+
+Το base path του SCIM είναι `/scim/v2` κάτω από το base URL του Entro Auth. Τα endpoints για Users και Groups απαιτούν `Authorization: Bearer <token>`. Τα endpoints discovery είναι δημόσια.
+
+Τα αιτήματα με σώμα μπορούν να χρησιμοποιούν `application/scim+json` ή `application/json`. Οι αποκρίσεις χρησιμοποιούν `application/scim+json`. Τα endpoints για Users και Groups ελέγχουν την ταυτότητα του bearer token και επαληθεύουν το απαιτούμενο scope του πριν ελέγξουν το media type ή διαβάσουν το σώμα του αιτήματος. Οι αποτυχίες ελέγχου ταυτότητας, επικύρωσης, μοναδικότητας, πόρου που λείπει, μεγέθους payload (`413 Payload Too Large`) και media type χρησιμοποιούν το σχήμα SCIM Error.
+
+Για εγγραφές HTTP σε Users και Groups, το σώμα διαβάζεται αφού ελεγχθεί το bearer token, οπότε το `options.hooks.before` και τα plugins που δηλώνονται πριν από το `scim()` δεν μπορούν να το δουν. Σε αυτά τα plugins το `ctx.body` είναι undefined. Στο `options.hooks.before` είναι ένα αντικείμενο χωρίς πεδία, και την πρώτη φορά που το hook σας διαβάζει από αυτό ο διακομιστής καταγράφει μια προειδοποίηση, επειδή ένας έλεγχος πάνω του δεν ελέγχει τίποτα. Για να εξετάσετε το αναλυμένο (parsed) σώμα πριν από μια εγγραφή, βάλτε το hook σε plugin που δηλώνεται μετά το `scim()`. Τα after hooks μπορούν επίσης να διαβάσουν το αναλυμένο σώμα. Οι απευθείας κλήσεις `auth.api` περνούν το σώμα που δίνετε στα before hooks.
+
+Τα σώματα των `POST /scim/v2/Users`, `POST /scim/v2/Groups` και των `PUT` για User ή Group πρέπει να περιέχουν ακριβώς ένα αντίστοιχο URN βασικού σχήματος:
+
+* User: `urn:ietf:params:scim:schemas:core:2.0:User`, προαιρετικά ακολουθούμενο από `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`
+* Group: `urn:ietf:params:scim:schemas:core:2.0:Group`
+
+Το URI του Enterprise User μπορεί να δηλωθεί χωρίς αντικείμενο επέκτασης, όπως κάνει το Microsoft Entra σε ορισμένα αιτήματα, και η δήλωση παραμένει στην απόκριση. Ένα αντικείμενο Enterprise χωρίς το URI του δεν είναι έγκυρο. Τα σώματα PATCH πρέπει να περιλαμβάνουν το `urn:ietf:params:scim:api:messages:2.0:PatchOp`. Τα αιτήματα δημιουργίας ή αντικατάστασης User και Group με URNs σχημάτων που δεν υποστηρίζονται ή επαναλαμβάνονται επιστρέφουν `400 Bad Request` με `scimType: "invalidValue"`.
+
+Τα ονόματα των attributes δεν κάνουν διάκριση πεζών-κεφαλαίων, όπως απαιτεί το [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643#section-2.1). Στα αιτήματα HTTP για User και Group, τα κλειδιά στα σώματα `POST` και `PUT`, στις τιμές PATCH και στα μέλη του SearchRequest του `POST /.search` ταιριάζουν με τα δηλωμένα ονόματα ανεξάρτητα από πεζά ή κεφαλαία, μαζί με το κλειδί URI του Enterprise User. Οι αποκρίσεις χρησιμοποιούν τα δηλωμένα ονόματα. Ένα σώμα, μια τιμή PATCH ή ένα SearchRequest που ονομάζει το ίδιο attribute δύο φορές με διαφορετικά πεζά και κεφαλαία, όπως `active` και `Active`, επιστρέφει `400 Bad Request` με `scimType: "invalidSyntax"`.
+
+### Τιμές null σε attributes \[#null-attribute-values]
+
+Το [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643#section-2.5) αντιμετωπίζει ένα `null` του JSON ως attribute χωρίς τιμή. Το [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups) στέλνει `null` για attributes που δεν είναι συμπληρωμένα στον κατάλογο. Τα αιτήματα HTTP για User και Group χειρίζονται το `null` ανάλογα με το πού εμφανίζεται:
+
+| Πού εμφανίζεται το `null`                                                                                                                                                                           | Επίδραση                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ένα attribute ή subattribute σε σώμα `POST` ή `PUT`                                                                                                                                                 | Αντιμετωπίζεται σαν να έχει παραλειφθεί. Ένα σύνθετο attribute του οποίου όλα τα subattributes είναι `null` παραλείπεται επίσης. Επειδή το `PUT` αντικαθιστά τον πόρο, ένα attribute που παραλείπεται καθαρίζεται. |
+| Το `value` μιας λειτουργίας PATCH `add` ή `replace`                                                                                                                                                 | Αφαιρεί τον στόχο, όπως μια λειτουργία `remove` στην ίδια διαδρομή.                                                                                                                                                |
+| Ένα κλειδί σε τιμή PATCH που συγχωνεύεται στην αποθηκευμένη τιμή: μια τιμή χωρίς διαδρομή, το `name`, η επέκταση Enterprise, το `manager` ή μια φιλτραρισμένη τιμή όπως `addresses[type eq "work"]` | Αφαιρεί αυτό το attribute ή subattribute αφού εφαρμοστούν τα υπόλοιπα κλειδιά της λειτουργίας. Επομένως, η αφαίρεση του `name.formatted` χρησιμοποιεί τα ενημερωμένα μέρη του ονόματος.                            |
+| Ένα subattribute μιας τιμής σε PATCH που προσθέτει ή αντικαθιστά ολόκληρες τιμές, όπως `emails` ή `addresses`                                                                                       | Αντιμετωπίζεται σαν να έχει παραλειφθεί από αυτή την τιμή.                                                                                                                                                         |
+
+Το `active: null` επιστρέφει `400 Bad Request` σε κάθε αίτημα, επειδή ένα `active` που παραλείπεται ή αφαιρείται γίνεται `true` και θα ενεργοποιούσε ξανά τον User. Στο PATCH, ένα `null` σε attribute που δεν μπορεί να αφαιρεθεί, όπως τα `userName` ή `emails` του User ή το `displayName` του Group, αποτυγχάνει όπως και μια λειτουργία `remove`. Στα σώματα `POST` και `PUT`, ένα υποχρεωτικό attribute που στέλνεται ως `null` αναφέρεται ότι λείπει. Ένα `null` σε subattribute μόνο για ανάγνωση, όπως το `manager.displayName`, αγνοείται. Οι καταχωρίσεις `null` μέσα σε array διατηρούνται και αποτυγχάνουν στην επικύρωση.
+
+### Συμβατότητα Groups με το Microsoft Entra \[#microsoft-entra-group-compatibility]
+
+Ο κλασικός client provisioning του Microsoft Entra περιλαμβάνει το URI χωρίς attributes `http://schemas.microsoft.com/2006/11/ResourceManagement/ADSCIM/2.0/Group` σε ορισμένες λίστες σχημάτων του `POST /Groups`. Ενεργοποιήστε την ακριβή εξαίρεση, που αφορά μόνο την είσοδο, όταν αυτός ο client στοχεύει το endpoint:
+
+```ts title="auth.ts"
+scim({
+  connections,
+  compatibility: {
+    microsoftEntra: {
+      acceptLegacyGroupSchema: true,
+    },
+  },
+});
+```
+
+Η επιλογή έχει προεπιλογή `false`. Όταν είναι ενεργή, το Entro Auth αφαιρεί ακριβώς έναν τέτοιο δείκτη πριν επικυρώσει ένα αίτημα δημιουργίας Group, και μετά επιστρέφει και αποθηκεύει μόνο τον τυπικό βασικό πόρο Group. Το URI δεν εμφανίζεται ποτέ στο discovery, στα μεταδεδομένα ResourceType, στο OpenAPI, στην αποθήκευση ή στις αποκρίσεις. Ένας δείκτης με attributes, ένας διπλός δείκτης, ο δείκτης σε `PUT` ή `PATCH`, μια άλλη άγνωστη επέκταση και το διαφορετικό URI του Microsoft Graph SCIM παραμένουν μη έγκυρα.
+
+Το plugin περνά το [Entra SCIM Validator](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/scim-validator-tutorial) της Microsoft, εκτός από δύο ελέγχους του εργαλείου σε Preview: «Create a new User» (`roles`/`manager`) και «Patch User - Replace Attributes» (έλεγχοι με φίλτρο primary). Και οι δύο συγκρίνουν την απόκριση με τις κυριολεκτικές τιμές που έστειλε το ίδιο το εργαλείο, το `primary` ως boolean σε μορφή string και το `manager` ως σκέτο string. Με τους τύπους του RFC 7643, αυτές δεν μπορούν να επιστραφούν ως έχουν χωρίς να αποτύχει η επόμενη εκτέλεση δοκιμής του ίδιου του εργαλείου στο deserialization με βάση τους τύπους του σχήματος.
+
+## Users \[#users]
+
+| Μέθοδος  | Διαδρομή                 | Αποτέλεσμα                                                                                                                                                                         |
+| -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/scim/v2/Users`         | Δημιουργεί έναν SCIM User και δημιουργεί ή διασυνδέει ρητά έναν User του Entro Auth, ή κάνει εκ νέου provisioning σε έναν ανενεργό User με το ίδιο `externalId`. Επιστρέφει `201`. |
+| `GET`    | `/scim/v2/Users`         | Επιστρέφει τους Users του connection σε ένα `ListResponse` του SCIM.                                                                                                               |
+| `POST`   | `/scim/v2/Users/.search` | Αναζητά στους Users του connection με σώμα `SearchRequest` του SCIM και επιστρέφει ένα `ListResponse`.                                                                             |
+| `GET`    | `/scim/v2/Users/:userId` | Επιστρέφει έναν User που ανήκει στο connection.                                                                                                                                    |
+| `PUT`    | `/scim/v2/Users/:userId` | Αντικαθιστά το εγγράψιμο προφίλ διατηρώντας το ID του πόρου. Επιστρέφει `200`.                                                                                                     |
+| `PATCH`  | `/scim/v2/Users/:userId` | Εφαρμόζει διατεταγμένες, ατομικές αλλαγές. Επιστρέφει `200` με τον ενημερωμένο πόρο.                                                                                               |
+| `DELETE` | `/scim/v2/Users/:userId` | Διαγράφει τον πόρο SCIM διατηρώντας τον User του Entro Auth. Επιστρέφει `204`.                                                                                                     |
+
+Η διαγραφή ενός User αφαιρεί επίσης τις άμεσες ιδιότητες μέλους του σε Groups και τις εκχωρήσεις (grants) της προβολής του, ενημερώνει τα Groups που επηρεάζονται και εναρμονίζει την κατάσταση κύκλου ζωής και πρόσβασης. Όταν υπάρχει `externalId`, το plugin διατηρεί τη διασύνδεση που χρειάζεται για να διασυνδεθεί ένας πόρος από μεταγενέστερο εκ νέου provisioning με τον ίδιο User του Entro Auth.
+
+### Υποστηριζόμενα attributes του User \[#supported-user-attributes]
+
+| Attribute                                                         | Συμπεριφορά                                                                                                                                                                      |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userName`                                                        | Υποχρεωτικό και μοναδικό μέσα στο connection, χωρίς διάκριση πεζών-κεφαλαίων. Τα πεζά και τα κεφαλαία διατηρούνται όπως δόθηκαν.                                                 |
+| `externalId`                                                      | Προαιρετικό και μοναδικό μέσα στο connection, ακριβώς όπως δόθηκε. Η δημιουργία ενός User με το `externalId` ενός ανενεργού User κάνει εκ νέου provisioning σε εκείνον τον User. |
+| `active`                                                          | Προαιρετική κατάσταση κύκλου ζωής. Προεπιλογή `true`.                                                                                                                            |
+| `displayName`                                                     | Προαιρετικό εμφανιζόμενο όνομα. Όταν παραλείπεται, το plugin παράγει μια τιμή.                                                                                                   |
+| `name.formatted`, `name.givenName`, `name.familyName`             | Προαιρετικά πεδία ονόματος. Όταν παραλείπεται το `formatted`, το παράγει το plugin.                                                                                              |
+| `name.middleName`, `name.honorificPrefix`, `name.honorificSuffix` | Προαιρετικά κλασικά πεδία ονόματος.                                                                                                                                              |
+| `emails`                                                          | Έως 20 τιμές email με τύπο, καθεμία έως 254 χαρακτήρες.                                                                                                                          |
+| `title`, `userType`, `preferredLanguage`, `locale`, `timezone`    | Προαιρετικά κλασικά strings του User.                                                                                                                                            |
+| `phoneNumbers`, `addresses`, `roles`, `entitlements`              | Προαιρετικά attributes πολλαπλών τιμών, με όρια. Το πολύ 1 τιμή σε κάθε attribute μπορεί να είναι κύρια (primary).                                                               |
+| `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`      | Προαιρετική τυπική επέκταση Enterprise User, που περιγράφεται παρακάτω.                                                                                                          |
+
+Το RFC 7643 ορίζει το `active` ως Boolean του JSON, και τα παραδείγματα SCIM, το discovery, οι αποκρίσεις, τα callbacks και οι αποθηκευμένες τιμές παραμένουν Boolean. Ως περιορισμένη εξαίρεση για διαλειτουργικότητα με το Microsoft Entra, η είσοδος HTTP για τα `POST`, `PUT` και `PATCH` του User δέχεται επίσης για το `active` ακριβώς τα strings `"true"` και `"false"`, χωρίς διάκριση πεζών-κεφαλαίων, ακόμη και σε λειτουργίες PATCH χωρίς διαδρομή ή με πρόθεμα του βασικού σχήματος. Άλλα strings, κενά στην αρχή ή στο τέλος, αριθμοί, `null`, arrays και αντικείμενα δεν μετατρέπονται και επιστρέφουν `400 Bad Request`. Αυτή η κανονικοποίηση δεν ισχύει για Groups ή για άσχετα attributes.
+
+Οι τιμές `type` που ορίζονται στα `emails`, `phoneNumbers`, `addresses`, `roles` και `entitlements` πρέπει να είναι μοναδικές χωρίς διάκριση πεζών-κεφαλαίων, σύμφωνα με τις οδηγίες του Microsoft Entra για το SCIM. Πολλές καταχωρίσεις μπορούν να παραλείπουν το `type`. Οι τιμές email και οι ορισμένοι τύποι κανονικοποιούνται σε πεζά· κάθε ζεύγος τύπου και τιμής email πρέπει επίσης να είναι μοναδικό χωρίς διάκριση πεζών-κεφαλαίων, και το πολύ ένα email μπορεί να ορίζει `primary: true`. Όταν το PATCH ορίζει μια τιμή ως κύρια, το Entro Auth καθαρίζει το `primary` από κάθε άλλη τιμή αυτού του attribute.
+
+Όταν κανένα email δεν έχει σημειωθεί ως κύριο, επιλέγεται το πρώτο email εργασίας (work) και, αν δεν υπάρχει, το πρώτο email. Αν το `emails` λείπει ή είναι κενό, το `userName` πρέπει να είναι έγκυρο email και γίνεται το κύριο email.
+
+Η σειρά επιλογής για το μορφοποιημένο όνομα είναι `name.formatted`, `displayName`, το μικρό όνομα μαζί με το επώνυμο και μετά το κύριο email. Όταν λείπει το `displayName`, παίρνει το μορφοποιημένο όνομα που προκύπτει.
+
+Μια πηγή που διαχειρίζεται το προφίλ γράφει το κύριο email και το εμφανιζόμενο όνομα στον User του Entro Auth. Το email πρέπει να είναι καθολικά μοναδικό, αλλιώς το αίτημα επιστρέφει `409 Conflict`. Η αλλαγή του email καθαρίζει το `emailVerified`, επειδή το provisioning δεν επαληθεύει την ιδιοκτησία του γραμματοκιβωτίου.
+
+Η επέκταση Enterprise User υποστηρίζει τα `employeeNumber`, `costCenter`, `organization`, `division`, `department` και `manager`. Ένας manager δέχεται ένα μη κενό string αναγνωριστικού, ένα αντικείμενο του RFC που περιέχει `value`, `$ref` ή και τα δύο, ή ένα array με μοναδικό στοιχείο αυτό το αντικείμενο. Το Entro Auth δέχεται ένα `displayName` μόνο για ανάγνωση που στέλνει ο client, για λόγους συμβατότητας με παρόχους, αλλά δεν το αποθηκεύει, δεν το επιστρέφει και δεν το περνά στα callbacks ταυτότητας. Οι αποκρίσεις και τα callbacks κανονικοποιούν κάθε manager που διατηρείται σε αντικείμενο με τουλάχιστον `value` ή `$ref`. Ο manager είναι εξωτερική αναφορά: το Entro Auth δεν απαιτεί αντίστοιχο τοπικό User ούτε αναζητά σε άλλο connection.
+
+Το PATCH δέχεται τυπικές διαδρομές Enterprise, όπως `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department`. Δέχεται επίσης ως διαδρομές εισόδου τα κλασικά ψευδώνυμα του Entra `manager`, `manager.value` και `manager.$ref`, ενώ οι κανονικές (canonical) αποκρίσεις συνεχίζουν να τοποθετούν τα δεδομένα του manager κάτω από το URI του Enterprise User. Το `manager.displayName` παραμένει μόνο για ανάγνωση.
+
+```json title="Create User"
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+  "externalId": "directory-user-42",
+  "userName": "Ada.Login@Example.com",
+  "displayName": "Countess of Lovelace",
+  "name": {
+    "formatted": "Augusta Ada King, Countess of Lovelace",
+    "givenName": "Augusta Ada",
+    "familyName": "King"
+  },
+  "emails": [
+    {
+      "value": "ada.work@example.com",
+      "type": "work",
+      "primary": true
+    }
+  ],
+  "active": true
+}
+```
+
+## Groups \[#groups]
+
+| Μέθοδος  | Διαδρομή                   | Αποτέλεσμα                                                                                                       |
+| -------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/scim/v2/Groups`          | Δημιουργεί ένα Group και τις άμεσες ιδιότητες μέλους του. Επιστρέφει `201`.                                      |
+| `GET`    | `/scim/v2/Groups`          | Επιστρέφει τα Groups του connection σε ένα `ListResponse` του SCIM.                                              |
+| `POST`   | `/scim/v2/Groups/.search`  | Αναζητά στα Groups του connection με σώμα `SearchRequest` του SCIM και επιστρέφει ένα `ListResponse`.            |
+| `GET`    | `/scim/v2/Groups/:groupId` | Επιστρέφει ένα Group που ανήκει στο connection.                                                                  |
+| `PUT`    | `/scim/v2/Groups/:groupId` | Αντικαθιστά τα attributes του Group και ολόκληρο το σύνολο των μελών του. Επιστρέφει `200`.                      |
+| `PATCH`  | `/scim/v2/Groups/:groupId` | Εφαρμόζει διατεταγμένες, ατομικές αλλαγές στα attributes και στα μέλη. Επιστρέφει `200` με τον ενημερωμένο πόρο. |
+| `DELETE` | `/scim/v2/Groups/:groupId` | Διαγράφει το Group, τις ιδιότητες μέλους και τις εκχωρήσεις (grants) της προβολής του. Επιστρέφει `204`.         |
+
+Το `displayName` είναι υποχρεωτικό και μοναδικό μέσα στο connection, χωρίς διάκριση πεζών-κεφαλαίων. Το `externalId` είναι προαιρετικό και μοναδικό ακριβώς όπως δόθηκε.
+
+Κάθε `members[].value` πρέπει να περιέχει το ID ενός SCIM User από το ίδιο connection. Τα μέλη μπορούν να είναι μόνο άμεσοι Users. Όταν υπάρχει το `type`, πρέπει να ισούται με `User`, χωρίς διάκριση πεζών-κεφαλαίων. Οι διπλές αναφορές συγχωνεύονται, και ένα Group μπορεί να περιέχει έως 1.000 μοναδικά μέλη.
+
+## Discovery \[#discovery]
+
+| Μέθοδος | Διαδρομή                                 | Αποτέλεσμα                                                                     |
+| ------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET`   | `/scim/v2/ServiceProviderConfig`         | Αναφέρει τις δυνατότητες ελέγχου ταυτότητας, φίλτρων, PATCH και σελιδοποίησης. |
+| `GET`   | `/scim/v2/Schemas`                       | Παραθέτει τα βασικά σχήματα User, Enterprise User και Group.                   |
+| `GET`   | `/scim/v2/Schemas/:schemaId`             | Επιστρέφει ένα υποστηριζόμενο σχήμα.                                           |
+| `GET`   | `/scim/v2/ResourceTypes`                 | Παραθέτει τους τύπους πόρων User και Group.                                    |
+| `GET`   | `/scim/v2/ResourceTypes/:resourceTypeId` | Επιστρέφει έναν τύπο πόρου.                                                    |
+
+## Φίλτρα και σελιδοποίηση \[#filters-and-pagination]
+
+Τα φίλτρα συλλογών δέχονται έως 4.096 χαρακτήρες και από μία έως 10 εκφράσεις ισότητας, ενωμένες με `and` ή με `or`. Μη συνδυάζετε `and` και `or` στο ίδιο φίλτρο. Κάθε έκφραση χρησιμοποιεί τη μορφή `attribute eq "value"`. Τα ονόματα των attributes και οι τελεστές δεν κάνουν διάκριση πεζών-κεφαλαίων, και τα attributes μπορούν να περιλαμβάνουν το πρόθεμα του βασικού σχήματος.
+
+| Πόρος | Υποστηριζόμενα φίλτρα ισότητας                                                 |
+| ----- | ------------------------------------------------------------------------------ |
+| User  | `id`, `userName`, `externalId`, `emails.value`, `emails[type eq "work"].value` |
+| Group | `id`, `displayName`, `externalId`                                              |
+
+Τα `userName`, οι τιμές email και το `displayName` του Group συγκρίνονται χωρίς διάκριση πεζών-κεφαλαίων. Τα `id` και `externalId` απαιτούν ακριβή αντιστοιχία. Τα φίλτρα περιορίζονται στο connection που πέρασε τον έλεγχο ταυτότητας.
+
+```http
+GET /api/auth/scim/v2/Users?filter=userName%20eq%20%22ada.login%40example.com%22
+Authorization: Bearer <token>
+```
+
+```http
+GET /api/auth/scim/v2/Users?filter=userName%20eq%20%22ada.login%40example.com%22%20or%20emails.value%20eq%20%22ada.alias%40example.com%22
+Authorization: Bearer <token>
+```
+
+Το ίδιο ερώτημα μπορεί να σταλεί ως [SearchRequest](https://datatracker.ietf.org/doc/html/rfc7644#section-3.4.3) σε JSON στο `POST /scim/v2/Users/.search` ή στο `POST /scim/v2/Groups/.search`. Το array `schemas` του σώματος πρέπει να περιέχει μόνο το `urn:ietf:params:scim:api:messages:2.0:SearchRequest`. Η αναζήτηση είναι ανάγνωση της συλλογής αυτού του connection: απαιτεί το ίδιο bearer token και το ίδιο scope, `scim.users.read` ή `scim.groups.read`, με τη λίστα μέσω GET. Το `POST` εδώ είναι η μέθοδος αναζήτησης του SCIM, όχι εγγραφή· ένα token μόνο για εγγραφή λαμβάνει `403 Forbidden`. Βάλτε τα `filter`, `startIndex`, `count`, `attributes` και `excludedAttributes` στο σώμα. Οι παράμετροι συλλογής στο query string του URL αναζήτησης αγνοούνται. Τα `sortBy` και `sortOrder` αγνοούνται, όπως και στη λίστα μέσω GET, επειδή η ταξινόμηση δηλώνεται ως μη υποστηριζόμενη.
+
+```http
+POST /api/auth/scim/v2/Users/.search
+Authorization: Bearer <token>
+Content-Type: application/scim+json
+
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:SearchRequest"],
+  "filter": "userName eq \"ada.login@example.com\" or emails.value eq \"ada.alias@example.com\"",
+  "startIndex": 1,
+  "count": 100,
+  "attributes": ["userName", "emails"]
+}
+```
+
+Το λογικό `not`, τα φίλτρα παρουσίας, οι τελεστές σύγκρισης, ο συνδυασμός `and`/`or` και οι παρενθέσεις δεν υποστηρίζονται. Η σύνταξη που δεν υποστηρίζεται επιστρέφει `invalidFilter`.
+
+Η σελιδοποίηση χρησιμοποιεί ένα `startIndex` που ξεκινά από το ένα και ένα μη αρνητικό `count`. Και οι δύο συλλογές έχουν προεπιλογή `startIndex=1` και `count=100`. Ο διακομιστής περιορίζει το `count` σε 100 και απορρίπτει τιμές `startIndex` πάνω από 100.000 με `400 Bad Request` (`scimType: "invalidValue"`). Τα connections με περισσότερους από 100.000 πόρους πρέπει να χρησιμοποιούν ερωτήματα με φίλτρα.
+
+## Attributes της απόκρισης \[#response-attributes]
+
+Χρησιμοποιήστε το `attributes` ή το `excludedAttributes` για να επιλέξετε τα πεδία της απόκρισης. Στο GET, κάθε παράμετρος δέχεται μια λίστα χωρισμένη με κόμματα, με έως 128 διαδρομές attributes χωρίς διάκριση πεζών-κεφαλαίων (έως 256 χαρακτήρες ανά διαδρομή και 8.192 χαρακτήρες συνολικά), όπως `name.givenName`, `emails.value` και `members.value`. Στο `POST /.search`, οι ίδιες διαδρομές μπορούν να δοθούν ως array JSON στο σώμα του SearchRequest. Οι παράμετροι δεν μπορούν να συνδυαστούν, και τα `schemas` και `id` παραμένουν πάντα σε έναν πόρο με επιλεγμένα πεδία.
+
+```http
+GET /api/auth/scim/v2/Groups?startIndex=1&count=25&excludedAttributes=members
+Authorization: Bearer <token>
+```
+
+Τα `POST`, `PUT` και `PATCH` εφαρμόζουν όλα την επιλογή attributes στην απόκρισή τους με τον πόρο. Το PATCH επιστρέφει πάντα `200 OK` με τον ενημερωμένο πόρο.
+
+## PATCH \[#patch]
+
+Οι λειτουργίες εκτελούνται με τη σειρά του array και δέχονται τις τιμές `add`, `replace` και `remove` χωρίς διάκριση πεζών-κεφαλαίων. Ένα `op` που παραλείπεται έχει προεπιλογή `replace`. Ένα κενό array `Operations` είναι έγκυρο και δεν κάνει τίποτα (no-op). Ολόκληρο το αίτημα είναι ατομικό.
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations": [
+    {
+      "op": "replace",
+      "path": "active",
+      "value": false
+    }
+  ]
+}
+```
+
+### Όρια του PATCH \[#patch-limits]
+
+Το Entro Auth επιβάλλει συνολικά όρια στα αιτήματα PATCH για User και Group. Διαμορφώστε το `patch` όταν ένας κατάλογος στέλνει μεγαλύτερες δέσμες σε ένα αίτημα.
+
+```ts title="auth.ts"
+scim({
+  connections,
+  patch: {
+    maxDocumentBytes: 1_048_576,
+    maxOperations: 2_000,
+    maxTargets: 4_000,
+    maxPathLength: 1_024,
+  },
+});
+```
+
+| Επιλογή                  | Προεπιλογή  | Περιγραφή                                                                                                                                                                                                                           |
+| ------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `patch.maxDocumentBytes` | `1_048_576` | Μέγιστο μέγεθος σε bytes UTF-8 του σώματος ενός αιτήματος PATCH (1 MiB). Τα σώματα HTTP `POST` και `PUT` χρησιμοποιούν τη μεγαλύτερη από αυτή την τιμή και το 1 MiB. Η υπέρβαση αυτού του ορίου επιστρέφει `413 Payload Too Large`. |
+| `patch.maxOperations`    | `2_000`     | Μέγιστο πλήθος καταχωρίσεων στο `Operations`. Η υπέρβαση αυτού του ορίου επιστρέφει `400 Bad Request` με `scimType: "tooMany"`.                                                                                                     |
+| `patch.maxTargets`       | `4_000`     | Μέγιστο συνολικό πλήθος στοχευμένων attributes, τιμών ή καταχωρίσεων μελών σε όλες τις λειτουργίες. Η υπέρβαση αυτού του ορίου επιστρέφει `400` με `scimType: "tooMany"`.                                                           |
+| `patch.maxPathLength`    | `1_024`     | Μέγιστο μήκος, σε μονάδες κώδικα UTF-16, του `path` μιας λειτουργίας ή ενός κλειδιού attribute χωρίς διαδρομή. Η υπέρβαση αυτού του ορίου επιστρέφει `400` με `scimType: "invalidPath"`.                                            |
+
+Κάθε διαμορφωμένη τιμή πρέπει να είναι θετικός ασφαλής ακέραιος (safe integer). Η αύξηση των ορίων του PATCH δεν αυξάνει τα όρια ανά πόρο, όπως το όριο των 1.000 μελών ενός Group ή το όριο των 20 emails ενός User. Όταν ένας κατάλογος ξεπερνά ένα όριο, χωρίστε την ενημέρωση σε μικρότερα αιτήματα PATCH ή αυξήστε τη σχετική επιλογή `patch` για αξιόπιστη κίνηση provisioning.
+
+### Διαδρομές PATCH για User \[#user-patch-paths]
+
+| Διαδρομή                                                                                           | Λειτουργίες                | Συμπεριφορά                                                                    |
+| -------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| `userName`                                                                                         | `add`, `replace`           | Απαιτεί μη κενή τιμή.                                                          |
+| `externalId`                                                                                       | `add`, `replace`, `remove` | Το `remove` καθαρίζει το αναγνωριστικό.                                        |
+| `active`                                                                                           | `add`, `replace`, `remove` | Boolean μετά την κανονικοποίηση του HTTP. Το `remove` το επαναφέρει σε `true`. |
+| `displayName`                                                                                      | `add`, `replace`, `remove` | Το `remove` εφαρμόζει τη σειρά επιλογής του μορφοποιημένου ονόματος.           |
+| `name` και τα υποστηριζόμενα subattributes του                                                     | `add`, `replace`, `remove` | Διατηρεί τα πεδία ονόματος που δεν προσδιορίζονται.                            |
+| `emails`                                                                                           | `add`, `replace`           | Προσθέτει καταχωρίσεις ή αντικαθιστά ολόκληρο το σύνολο.                       |
+| `emails.value`                                                                                     | `add`, `replace`           | Αντικαθιστά την τιμή σε κάθε καταχώριση email.                                 |
+| `emails[type eq "work"].value`                                                                     | `add`, `replace`, `remove` | Επιλέγει το email εργασίας.                                                    |
+| `title`, `userType`, `preferredLanguage`, `locale`, `timezone`                                     | `add`, `replace`, `remove` | Ενημερώνει ή καθαρίζει ένα κλασικό string του User.                            |
+| `phoneNumbers`, `addresses`, `roles`, `entitlements`, τα subattributes και οι διαδρομές τύπου τους | `add`, `replace`, `remove` | Υποστηρίζει ολόκληρα arrays και ακριβείς επιλογείς `type eq "<type>"`.         |
+| `enterpriseUrn` και τα εγγράψιμα subattributes του                                                 | `add`, `replace`, `remove` | Διατηρεί τα πεδία Enterprise που δεν προσδιορίζονται.                          |
+| `manager`, `manager.value`, `manager.$ref`                                                         | `add`, `replace`, `remove` | Κλασικά ψευδώνυμα του Entra για το τυπικό attribute manager του Enterprise.    |
+
+Σε αυτόν τον πίνακα, το `enterpriseUrn` είναι το `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
+
+Οι διαδρομές για User μπορούν να περιλαμβάνουν το πρόθεμα του βασικού σχήματος User. Μια λειτουργία `add` ή `replace` μπορεί να παραλείπει το `path` και να δίνει ένα αντικείμενο με εγγράψιμα attributes, μαζί με επίπεδα κλειδιά URI του Enterprise. Ένα `replace` χωρίς φίλτρο προσθέτει έναν στόχο που λείπει. Τα `id`, `schemas`, `meta` και `manager.displayName` είναι μόνο για ανάγνωση. Μια τιμή `null` αφαιρεί τον στόχο της, όπως περιγράφει η ενότητα [Τιμές null σε attributes](#null-attribute-values).
+
+Όταν μια φιλτραρισμένη διαδρομή τιμής, όπως `phoneNumbers[type eq "work"].value`, δεν ταιριάζει με καμία αποθηκευμένη τιμή, το Entro Auth δημιουργεί την τιμή με το `type` ή το `primary` του φίλτρου, αντί να επιστρέψει το σφάλμα `noTarget` του [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644#section-3.5.2.3). Το [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups) στέλνει αυτές τις λειτουργίες για attributes που δεν έχουν συμπληρωθεί ακόμη και, επειδή το PATCH είναι ατομικό, η απόρριψη μίας από αυτές θα ακύρωνε και κάθε άλλη λειτουργία του ίδιου αιτήματος. Ένα email που δημιουργείται έτσι δεν είναι ποτέ κύριο, οπότε ένα φίλτρο χωρίς αντιστοιχία δεν μπορεί να αλλάξει τη διεύθυνση σύνδεσης. Ένα `remove` σε φιλτραρισμένη διαδρομή που δεν ταιριάζει με τίποτα εξακολουθεί να μην κάνει τίποτα (no-op), και ένα `remove` χωρίς διαδρομή εξακολουθεί να επιστρέφει `noTarget`.
+
+### Διαδρομές PATCH για Group \[#group-patch-paths]
+
+| Διαδρομή                             | Λειτουργίες                | Συμπεριφορά                                                                     |
+| ------------------------------------ | -------------------------- | ------------------------------------------------------------------------------- |
+| `displayName`                        | `add`, `replace`           | Απαιτεί μη κενή, μοναδική τιμή.                                                 |
+| `externalId`                         | `add`, `replace`, `remove` | Το `remove` καθαρίζει το αναγνωριστικό.                                         |
+| `members`                            | `add`                      | Προσθέτει τις αναφορές σε Users που δίνονται.                                   |
+| `members`                            | `replace`                  | Αντικαθιστά ολόκληρο το σύνολο των μελών.                                       |
+| `members`                            | `remove`                   | Αφαιρεί όλα τα μέλη όταν δεν δίνεται τιμή, ή αφαιρεί τις αναφορές που δίνονται. |
+| `members[value eq "<scim-user-id>"]` | `remove`                   | Αφαιρεί μία αναφορά σε User.                                                    |
+
+Οι διαδρομές για Group μπορούν να περιλαμβάνουν το πρόθεμα του βασικού σχήματος Group. Μια λειτουργία `add` ή `replace` μπορεί να παραλείπει το `path` και να δίνει ένα αντικείμενο με `displayName`, `externalId` ή `members`. Μια τιμή `null` αφαιρεί τον στόχο της, όπως περιγράφει η ενότητα [Τιμές null σε attributes](#null-attribute-values).
+
+## Callbacks ταυτότητας \[#identity-callbacks]
+
+### `identity.resolveUser` \[#identityresolveuser]
+
+```ts
+type SCIMIdentityResolution =
+  | { action: "create" }
+  | { action: "link"; userId: string; profile: "manage" | "preserve" };
+
+type resolveUser = (
+  input: {
+    connectionId: string;
+    provisioningDomainId: string;
+    resource: {
+      schemas: readonly string[];
+      externalId?: string;
+      userName: string;
+      primaryEmail: string;
+      displayName: string;
+      name: SCIMCanonicalName;
+      emails: readonly SCIMCanonicalEmail[];
+      title?: string;
+      userType?: string;
+      preferredLanguage?: string;
+      locale?: string;
+      timezone?: string;
+      phoneNumbers?: readonly SCIMCanonicalPhoneNumber[];
+      addresses?: readonly SCIMCanonicalAddress[];
+      roles?: readonly SCIMCanonicalRole[];
+      entitlements?: readonly SCIMCanonicalEntitlement[];
+      enterprise?: SCIMEnterpriseUser;
+      active: boolean;
+    };
+  },
+  context: {
+    database: Pick<DBAdapter, "count" | "findMany" | "findOne">;
+  },
+) => SCIMIdentityResolution | Promise<SCIMIdentityResolution>;
+```
+
+Χρησιμοποιήστε αυτό το callback για να επιστρέψετε μια ρητή απόφαση δημιουργίας ή διασύνδεσης για έναν εισερχόμενο User. Ένα αποτέλεσμα `link` για User του Entro Auth που δεν υπάρχει επιστρέφει `409 Conflict`.
+
+### `identity.reconcileUser` \[#identityreconcileuser]
+
+```ts
+type reconcileUser = (
+  state: {
+    userId: string;
+    active: boolean;
+    profileSourceId?: string;
+    sources: readonly SCIMIdentitySource[];
+  },
+  context: { database: DBTransactionAdapter },
+) => void | Promise<void>;
+```
+
+Χρησιμοποιήστε αυτό το callback για να αποθηκεύσετε την καθολική κατάσταση, ενεργή ή απενεργοποιημένη. Το callback εκτελείται μέσα στη συναλλαγή SCIM.
+
+## Callbacks προβολής \[#projection-callbacks]
+
+### `projection.roles.map` \[#projectionrolesmap]
+
+Αντιστοιχίζει ένα Group ως πηγή σε μηδέν ή περισσότερα αναγνωριστικά ρόλων της εφαρμογής. Η είσοδος περιλαμβάνει τα `connectionId`, `provisioningDomainId`, `scimUserId`, `userId` και το κανονικό (canonical) `source` του Group.
+
+### `projection.roles.exists` \[#projectionrolesexists]
+
+Επιβεβαιώνει ότι ένας αντιστοιχισμένος ρόλος υπάρχει στον τομέα provisioning προορισμού. Ένας ρόλος που απορρίπτεται δεν δίνει τίποτα.
+
+### `projection.reconcileUser` \[#projectionreconcileuser]
+
+Λαμβάνει ολόκληρη την επιθυμητή κατάσταση πρόσβασης για έναν User του Entro Auth σε έναν τομέα provisioning. Το callback εκτελείται μέσα στη συναλλαγή SCIM και πρέπει να είναι ταυτοδύναμο (idempotent).
+
+Κάθε εκχώρηση (grant) έχει ένα επικυρωμένο `role` και το κανονικό (canonical) `source` εξουσιοδότησης από το οποίο προήλθε. Ένα Group ως πηγή έχει `type: "group"`, το αμετάβλητο `id` του στο SCIM και τα τρέχοντα `externalId` και `displayName` του, όταν είναι διαθέσιμα. Τα κλειδιά αποθήκευσης και τα ονόματα των στηλών δεν αποτελούν μέρος του συμβολαίου αυτού του callback.
+
+Δείτε την ενότητα [Groups και προσαρμοσμένοι ρόλοι](/docs/plugins/scim/groups-and-roles) για ένα πλήρες παράδειγμα.
+
+## Αξιόπιστα APIs διακομιστή \[#trusted-server-apis]
+
+Αυτές οι μέθοδοι δεν έχουν διαδρομή HTTP και δεν εμφανίζονται στην έξοδο του OpenAPI. Καλέστε τις από αξιόπιστο κώδικα διακομιστή.
+
+### `reconcileSCIMProjection` \[#reconcilescimprojection]
+
+```ts
+await auth.api.reconcileSCIMProjection({
+  body: { provisioningDomainId: "workspace-acme" },
+});
+```
+
+Επανεκτελεί την εναρμόνιση για κάθε διασυνδεδεμένο χρήστη του τομέα provisioning μέσω του `projection.reconcileUser`.
+
+Αυτή η μέθοδος απαιτεί να έχει διαμορφωθεί το `projection.reconcileUser`. Επιστρέφει τα `provisioningDomainId`, `reconciledUsers` και `batches`.
+
+### `decommissionSCIMConnection` \[#decommissionscimconnection]
+
+```ts
+const result = await auth.api.decommissionSCIMConnection({
+  body: {
+    connectionId: "workforce-acme",
+    provisioningDomainId: "workspace-acme",
+  },
+});
+```
+
+Απορρίπτει τα διαπιστευτήρια του connection και αφαιρεί τη συνεισφορά του από την κατάσταση κύκλου ζωής και πρόσβασης. Αν το αποτέλεσμα είναι `reconciling`, περιμένετε μέχρι το `retryAfter` και καλέστε ξανά τη μέθοδο μέχρι να επιστρέψει `complete`.
+
+Το `provisioningDomainId` είναι προαιρετικό για ένα connection που έχει ήδη δέσμευση (binding). Δώστε το όταν αποσύρετε ένα connection που επιλύει η εφαρμογή και που ίσως δεν έκανε ποτέ έλεγχο ταυτότητας: το plugin διατηρεί ατομικά μια τελική δέσμευση ανάμεσα στο connection και τον τομέα, ώστε το ID να μην μπορεί ποτέ να επαναχρησιμοποιηθεί ή να ανατεθεί αλλού. Αν υπάρχει ήδη δέσμευση, ο τομέας που δίνετε πρέπει να ταιριάζει ακριβώς με αυτήν. Αν παραλείψετε τον τομέα, διατηρείται η προηγούμενη συμπεριφορά και απαιτείται υπάρχουσα δέσμευση.
+
+Για κατάλογο connections που ανήκει στην εφαρμογή, αποθηκεύστε πρώτα μια κατάσταση `decommissioning` και απενεργοποιήστε κάθε διαπιστευτήριο, και μετά καλέστε αυτή τη μέθοδο με τα δύο αμετάβλητα IDs, έξω από τη συναλλαγή της εφαρμογής. Αποθηκεύστε την τελική κατάσταση του καταλόγου connections μόνο αφού αυτή η μέθοδος επιστρέψει `complete`. Μια κλήση που απέτυχε ή διακόπηκε μπορεί να επαναληφθεί χωρίς να ενεργοποιηθούν ξανά τα διαπιστευτήρια ή να γίνει διπλή βασική εναρμόνιση.
+
+Ο παροπλισμός είναι μη αναστρέψιμος, και το `retryAfter` είναι ένα `Date` που δείχνει τη νωρίτερη στιγμή για νέα απόπειρα. Οι κανονικοί (canonical) Users, τα Groups, οι ιδιότητες μέλους, τα tombstones ταυτότητας και η δέσμευση που διατηρείται παραμένουν αποθηκευμένα· η λειτουργία αφαιρεί τη συνεισφορά του connection στον κύκλο ζωής και στην πρόσβαση, αντί να διαγράφει το ιστορικό του στον κατάλογο.
+
+## Δυνατότητες που δεν υποστηρίζονται \[#unsupported-features]
+
+Το plugin δεν υποστηρίζει τις παρακάτω δυνατότητες του SCIM:
+
+* Προσαρμοσμένες επεκτάσεις σχήματος
+* `User.groups`
+* Κωδικούς πρόσβασης, διευθύνσεις άμεσων μηνυμάτων, φωτογραφίες ή πιστοποιητικά X.509
+* Ένθετα Groups ή μέλη Group που δεν είναι Users
+* Μαζικά αιτήματα, `/Me`, ETags, cursors ή ταξινόμηση
+* Τελεστές πέρα από την ισότητα και ένα ενιαίο λογικό `and` ή `or`
+* Ενσωματωμένο token endpoint του OAuth, έλεγχο ταυτότητας Basic ή mutual TLS
+* Endpoints διαχείρισης μέσω HTTP, εγγραφές audit για αιτήματα SCIM ή webhooks
+
+Το πακέτο είναι μόνο για τον διακομιστή και δεν εξάγει client plugin. Το provisioning μέσω SCIM δεν διαμορφώνει τον έλεγχο ταυτότητας των χρηστών.
+
+## Σχήμα \[#schema]
+
+Το plugin προσθέτει τα παρακάτω μοντέλα. Χρησιμοποιήστε το `npx @entro-auth/cli@latest generate` για να δημιουργήσετε το ακριβές σχήμα για τον adapter της βάσης δεδομένων σας.
+
+| Μοντέλο                 | Σκοπός                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `scimConnectionBinding` | Αποθηκεύει τον τομέα provisioning και την κατάσταση παροπλισμού του connection.                             |
+| `scimUser`              | Αποθηκεύει τα κανονικά (canonical) attributes του User και το ID του διασυνδεδεμένου User του Entro Auth.   |
+| `scimGroup`             | Αποθηκεύει τα κανονικά (canonical) attributes του Group.                                                    |
+| `scimGroupMember`       | Αποθηκεύει τις άμεσες ιδιότητες μέλους των Users σε Groups.                                                 |
+| `scimSubject`           | Συντονίζει τις διασυνδεδεμένες πηγές SCIM και το ποια διαχειρίζεται το προφίλ για έναν User του Entro Auth. |
+| `scimIdentityTombstone` | Διατηρεί μια σταθερή διασύνδεση `externalId` μετά τη διαγραφή ενός SCIM User.                               |
+| `scimProjectionGrant`   | Αποθηκεύει τις επικυρωμένες εκχωρήσεις ρόλων (grants) και τα Groups από τα οποία προήλθαν.                  |
+
+Όταν έχει διαμορφωθεί το `managedConnections`, το plugin προσθέτει επίσης αυτά τα μοντέλα:
+
+| Μοντέλο                      | Σκοπός                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `scimManagedConnection`      | Αποθηκεύει την καθολικά μοναδική συσχέτιση δημιουργίας, την κατάσταση κύκλου ζωής ανά tenant και την αναθεώρηση μεταβολών.              |
+| `scimManagedCredential`      | Αποθηκεύει συνόψεις (digests) των tokens με έκδοση, scopes, λήξη, ανάκληση και την τελευταία χρήση, με περιορισμένη συχνότητα εγγραφής. |
+| `scimManagedConnectionEvent` | Αποθηκεύει, με όρια, συμβάντα κύκλου ζωής του connection και των διαπιστευτηρίων, μαζί με τον actor στον οποίο αποδίδονται.             |
+
+Το Entro Auth παρέχει το πρωτεύον πεδίο `id` για κάθε μοντέλο. Τα μοντέλα SCIM αναφέρονται επίσης στο βασικό μοντέλο `user` όπου απαιτείται.
+
+### Αλλαγή συστήματος (cutover) από το παλιό SCIM \[#legacy-scim-cutover]
+
+Το τρέχον σχήμα δεν μετατρέπει τα παλιά runtime connections `scimProvider`, τα διαπιστευτήριά τους ή τις γραμμές ελέγχου ταυτότητας `account` που δημιούργησε το SCIM. Επιλέξτε έναν τρόπο για μετά την αλλαγή συστήματος (cutover): στατικά connections ορισμένα στον κώδικα, ατομική επίλυση κατά την εκτέλεση υπό τη διαχείριση της εφαρμογής μέσω του `authentication.verifyBearerToken`, ή τον προαιρετικό κατάλογο connections `managedConnections`.
+
+Χρησιμοποιήστε παράθυρο συντήρησης και σταματήστε προσωρινά το provisioning πριν αλλάξετε το σχήμα. Πάρτε αντίγραφο ασφαλείας και καταγράψτε τις ακριβείς παλιές γραμμές παρόχων, λογαριασμών, Users, Groups και ιδιοτήτων μέλους, καθώς και όσες ανήκουν στην εφαρμογή· το Entro Auth δεν εντοπίζει ούτε αφαιρεί αυτόματα τις παλιές γραμμές λογαριασμών, οπότε διατηρήστε κάθε άσχετη εγγραφή λογαριασμού και εφαρμογής. Μην εισάγετε ποτέ hash παλιού token, μην επαναχρησιμοποιείτε παλιό ακατέργαστο token και μη δέχεστε την παλιά σύνταξη bearer. Καθαρίστε τις παλιές γραμμές που ανήκουν στο SCIM με τη σειρά των εξαρτήσεων όσο το παλιό σχήμα είναι ακόμη ενεργό, επιβεβαιώστε ότι οι ασύμβατοι πίνακες είναι άδειοι και μόνο τότε εφαρμόστε το νέο σχήμα. Εκδώστε ένα νέο διαχειριζόμενο διαπιστευτήριο αφού υπάρχουν οι διαχειριζόμενοι πίνακες, ή δημιουργήστε ένα νέο μυστικό με τον στατικό τρόπο ή τον τρόπο υπό τη διαχείριση της εφαρμογής που επιλέξατε, ενημερώστε τον κατάλογο και απαιτήστε έναν πλήρη κύκλο εκ νέου provisioning για Users και Groups. Δείτε τον [οδηγό αναβάθμισης του SCIM στην 1.7](/docs/guides/1-7-upgrade-guide#scim-requires-full-reprovisioning) για ολόκληρη τη σειρά των βημάτων.
+
+Το `scimUser.serializedAttributes` είναι η υποχρεωτική πηγή αλήθειας, με όρια, για ολόκληρο το κανονικό (canonical) προφίλ εκτός των πεδίων με ευρετήριο. Τα πεδία `formattedName`, `givenName`, `familyName` και `serializedEmails` παραμένουν ως αντίγραφα συμβατότητας για βάσεις δεδομένων που δημιουργήθηκαν από παλαιότερη προέκδοση της 1.7, αλλά το plugin δεν τα διαβάζει ως κανονική κατάσταση.
+
+Το migration σκόπιμα δεν δίνει προεπιλογή στο `serializedAttributes`, επειδή ένα κενό payload θα κατασκεύαζε κανονική κατάσταση που ο κατάλογος δεν έδωσε ποτέ. Επομένως, μια βάση δεδομένων προέκδοσης της 1.7 που περιέχει δεδομένα πρέπει να ακολουθήσει την ίδια σειρά: αλλαγή συστήματος από το παλιό SCIM και πλήρες εκ νέου provisioning.
+
+## Σχετικά \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/scim" title="Ρύθμιση του SCIM">
+    Εγκαταστήστε το plugin, διαμορφώστε έναν κατάλογο και κάντε provisioning χρηστών.
+  </Card>
+
+  <Card href="/docs/plugins/scim/groups-and-roles" title="Groups και προσαρμοσμένοι ρόλοι">
+    Εφαρμόστε τις ιδιότητες μέλους του καταλόγου στο μοντέλο πρόσβασης της εφαρμογής σας.
+  </Card>
+</Cards>

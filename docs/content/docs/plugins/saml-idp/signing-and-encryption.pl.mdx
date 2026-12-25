@@ -1,0 +1,177 @@
+---
+icon: pluginsSAMLIdPSigningAndEncryption
+sidebarTitle: "Podpisywanie i szyfrowanie"
+title: Podpisywanie i szyfrowanie
+description: Skonfiguruj klucz podpisujący IdP, wybierz, co jest podpisywane, przeprowadzaj rotację kluczy, pozwól wtyczce zarządzać kluczem i szyfruj asercje.
+---
+
+## Klucz podpisujący \[#the-signing-key]
+
+Każda odpowiedź wysyłana przez IdP jest podpisana jego kluczem RSA. Dostawcy usług (SP) weryfikują ją certyfikatem z twoich metadanych albo certyfikatem, który im przekażesz.
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: {
+    privateKey, // from your secret manager: RSA, at least 2048 bits, PKCS#1 or PKCS#8, unencrypted
+    certificate, // must match the key
+    additionalCertificates: [nextCertificate], // published, never used to sign
+    signatureAlgorithm: "rsa-sha256", // the default, or "rsa-sha512"
+    digestAlgorithm: "sha256", // the default, or "sha512"
+  },
+})
+```
+
+Aby utworzyć klucz i certyfikat samopodpisany (self-signed):
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+```
+
+Przy starcie wtyczka parsuje klucz, sprawdza, czy jest to RSA o długości co najmniej 2048 bitów, i sprawdza, czy pasuje do certyfikatu. Certyfikat, który wygasł lub wygasa w ciągu 30 dni, powoduje tylko ostrzeżenie w logach, więc wygasający certyfikat nigdy nie wyłączy całej twojej witryny.
+
+Aby to wtyczka wygenerowała i przechowywała klucz, zobacz [Zarządzany klucz podpisujący](#managed-signing-key).
+
+### Co jest podpisywane \[#what-gets-signed]
+
+Domyślnie zarówno `<Response>`, jak i zawarta w nim `<Assertion>` mają podpis XML typu enveloped. Niektórzy dostawcy usług chcą tylko jednego z nich. Ustaw `sign` globalnie albo osobno dla dostawcy usług:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: { privateKey, certificate, sign: "both" }, // the default
+  serviceProviders: [
+    { id: "legacy", /* ... */ sign: "assertion" }, // this service provider: the assertion only
+  ],
+})
+```
+
+`sign` to `"both"`, `"response"` lub `"assertion"`. Nie da się zrezygnować z obu podpisów. Przy szyfrowaniu asercja (assertion) jest podpisywana, zanim zostanie zaszyfrowana, zawsze gdy obejmuje ją `sign`.
+
+### SHA-1 \[#sha-1]
+
+Dla dostawców usług, którzy nie mogą używać SHA-256, możesz świadomie włączyć SHA-1:
+
+```ts title="auth.ts"
+signing: {
+  privateKey,
+  certificate,
+  signatureAlgorithm: "rsa-sha1",
+  digestAlgorithm: "sha1",
+  allowInsecureSha1: true,
+},
+```
+
+Powoduje to ostrzeżenie w logach przy starcie, a także pozwala IdP akceptować podpisy SHA-1 w żądaniach dostawców usług. Bez `allowInsecureSha1` ustawienie SHA-1 jest błędem przy starcie.
+
+### Podpisane metadane \[#signed-metadata]
+
+Przy `signMetadata: true` dokument metadanych ma podpis typu enveloped złożony aktywnym kluczem podpisującym. Używaj tego dla dostawców usług i federacji, które weryfikują podpisy metadanych.
+
+## Przeprowadź rotację własnego klucza \[#rotate-a-key-you-provide]
+
+Dostawcy usług przypinają twój certyfikat, więc spraw, aby zaufali nowemu, zanim zaczniesz nim podpisywać. Przeprowadź rotację w trzech krokach, z których każdy wdrożysz i przetestujesz:
+
+<Steps>
+  <Step>
+    ### Opublikuj następny certyfikat \[#publish-the-next-certificate]
+
+    Utwórz następną parę kluczy i umieść jej certyfikat w `signing.additionalCertificates`. Podpisywanie się nie zmienia. Dostawcy usług, którzy odczytują twoje metadane, przejmą certyfikat sami. U pozostałych dodaj go ręcznie obok bieżącego i przetestuj każdego dostawcę usług.
+  </Step>
+
+  <Step>
+    ### Przełącz \[#switch]
+
+    Przenieś następny klucz i certyfikat do `privateKey` i `certificate`, a stary certyfikat przenieś do `additionalCertificates`. W tym kroku nie zmienia się konfiguracja żadnego dostawcy usług. Jeśli któryś dostawca usług przestanie działać, w rzeczywistości nie ufał następnemu certyfikatowi: przełącz z powrotem i napraw to, zanim spróbujesz ponownie.
+  </Step>
+
+  <Step>
+    ### Wycofaj stary certyfikat \[#retire-the-old-certificate]
+
+    Usuń stary certyfikat u każdego dostawcy usług i z `additionalCertificates`. Następnie zniszcz stary klucz prywatny.
+  </Step>
+</Steps>
+
+## Zarządzany klucz podpisujący \[#managed-signing-key]
+
+Zamiast klucza, który tworzysz i przechowujesz samodzielnie, wtyczka może wygenerować i przechowywać własny:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  signing: { managed: true }, // signatureAlgorithm, digestAlgorithm, allowInsecureSha1, and sign work as above
+})
+```
+
+* **Generowany, gdy jest po raz pierwszy potrzebny.** Generuje go pierwsze żądanie, które potrzebuje klucza: metadane, logowanie albo pobranie listy kluczy. Jest to RSA 3072 z dwuletnim certyfikatem samopodpisanym, którego nazwa pochodzi od hosta twojego IdP (`saml-idp auth.example.com`). Równoczesne pierwsze żądania kończą z jednym kluczem, ponieważ unikalne `stateKey` w tabeli dopuszcza tylko jeden.
+* **Przechowywany w postaci zaszyfrowanej** w tabeli `samlIdpTenantKey`, pod właścicielem `saml-idp:root`, więc [przeprowadź migrację bazy danych](/docs/plugins/saml-idp#migrate-the-database). Klucz prywatny jest szyfrowany sekretem Entro Auth (jego wersjonowanymi `secrets`, a w ich braku `secret`) albo `signing.keyEncryptionSecret`. Zaszyfrowana wartość zawiera swoje przeznaczenie, właściciela i ID klucza, które muszą odpowiadać jej wierszowi, więc wartość skopiowana do innego wiersza jest odrzucana. Chroni to kopie zapasowe, zrzuty i wycieki bazy danych w trybie tylko do odczytu, ale nie przejęty serwer, który ma także sekret.
+* **Nigdy inny klucz.** Jeśli zapisanego klucza nie da się użyć, na przykład dlatego, że nie można go odszyfrować, metadane odpowiadają kodem 500, a logowania kończą się błędem `INTERNAL_ERROR`. Wtyczka nigdy nie podpisuje niczym innym i nigdy nie generuje nowego klucza, dopóki istnieją wiersze kluczy.
+* **Zgłaszany.** Jego wygenerowanie to [zdarzenie](/docs/plugins/saml-idp/reference#events) `signing-key.changed` z `action: "key.generated"`.
+* **W pamięci podręcznej.** Każda instancja serwera przechowuje wiersze kluczy w pamięci podręcznej (cache) przez `registry.cacheSeconds`, domyślnie 60.
+
+<Callout type="warn">
+  Domyślnie klucz jest szyfrowany sekretem Entro Auth. Jeśli przeprowadzisz rotację tego sekretu bez zachowania starej wersji w `secrets`, zapisanego klucza nie da się odszyfrować, a IdP przestaje podpisywać, dopóki go nie [odzyskasz](#recover-a-managed-key). Ustaw `signing.keyEncryptionSecret` na osobny sekret o długości co najmniej 32 znaków i zachowuj każdą wersję, którą zaszyfrowano zapisany klucz, dopóki ten klucz nie zostanie wycofany w ramach rotacji.
+</Callout>
+
+### Przełącz istniejące wdrożenie \[#switch-an-existing-deployment]
+
+Włączenie `managed: true` tam, gdzie dostawcy usług ufają już kluczowi, który dostarczasz, wygenerowałoby nowy klucz, a ci dostawcy usług odrzucaliby jego podpisy. Zabierz ze sobą bieżący klucz:
+
+```ts title="auth.ts"
+signing: {
+  managed: true,
+  initialKey: { privateKey, certificate }, // the key service providers already trust
+},
+```
+
+Pierwsze żądanie, które potrzebuje klucza, zapisuje `initialKey` jako aktywny klucz zamiast generować nowy, co jest zdarzeniem `signing-key.changed` z `key.imported`, i odnotowuje w logach, że możesz usunąć go z opcji. Jest używany tylko wtedy, gdy nie zapisano żadnego klucza. Jeśli opublikowano następny certyfikat w `additionalCertificates`, najpierw dokończ lub cofnij tę rotację: zarządzany klucz publikuje tylko te klucze, które przechowuje.
+
+### Przeprowadź rotację zarządzanego klucza \[#rotate-a-managed-key]
+
+Te same trzy kroki co [powyżej](#rotate-a-key-you-provide), przez API rejestru. Wymagają administratora hosta (host manager): użytkownika, któremu pozwala na to `registry.canManage`, albo, przy `registry.permissions`, roli z deklaracją (statement) `samlSigningKey`. Zobacz [Uprawnienia rejestru](/docs/plugins/saml-idp/service-providers#registry-permissions).
+
+| Krok                     | Wywołanie                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wyświetl listę           | `GET /saml-idp/signing-keys` zwraca `{ keys, warnings }`. `warnings` wymienia certyfikaty, które wygasają w ciągu 30 dni lub już wygasły.                                                                                      |
+| Opublikuj następny klucz | `POST /saml-idp/signing-keys/rotate` z `{}`, aby wygenerować klucz, albo z `{ privateKey, certificate }`, aby przesłać pasującą parę RSA o długości co najmniej 2048 bitów. Metadane publikują go wtedy obok aktywnego klucza. |
+| Przełącz                 | `POST /saml-idp/signing-keys/activate`, gdy następny klucz jest już publikowany przez `signing.minPublishedSeconds` (domyślnie 24 godziny). Dotychczasowy aktywny klucz pozostaje opublikowany jako poprzedni klucz.           |
+| Wycofaj                  | `POST /saml-idp/signing-keys/retire`. Poprzedni certyfikat nie jest już publikowany, a jego klucz prywatny zostaje wymazany.                                                                                                   |
+
+Z wtyczką klienta: `authClient.samlIdp.signingKeys()`, `.rotate({})`, `.activate({})` i `.retire({})`. Każdy krok to zdarzenie `signing-key.changed` z użytkownikiem, który go wykonał.
+
+`activate` z `{ force: true }` pomija oczekiwanie, na wypadek wycieku klucza. Zdarzenie zapisuje `forced`. Większość dostawców usług przypina certyfikat ręcznie, więc przekaż im następny certyfikat, z listy, zanim go aktywujesz.
+
+Bez API rejestru dla administratorów hosta klucz nadal jest generowany i używany, ale nie ma tras do przeprowadzenia jego rotacji. Informuje o tym ostrzeżenie przy starcie.
+
+<Callout>
+  Każda instancja serwera przechowuje wiersze kluczy w pamięci podręcznej, więc przez maksymalnie `registry.cacheSeconds` po `activate` inne instancje mogą nadal podpisywać poprzednim kluczem. Wycofaj go dopiero po tym czasie i po tym, jak dostawcy usług pobierający twoje metadane mieli czas je pobrać.
+</Callout>
+
+### Odzyskaj zarządzany klucz \[#recover-a-managed-key]
+
+* **Klucza nie da się odszyfrować**, na przykład dlatego, że usunięto wersję sekretu: wywołaj `rotate`, aby wygenerować nowy klucz, aktywuj go przez `activate` z `{ force: true }`, a następnie wycofaj stary przez `retire`. Żaden z tych kroków nie potrzebuje starego klucza. Każdy dostawca usług, który przypina certyfikat, potrzebuje potem nowego.
+* **Aktywacja została przerwana**, więc nie ma aktywnego klucza, a następny czeka: wywołaj ponownie `activate`, aby dokończyć przełączanie.
+
+## Szyfrowane asercje \[#encrypted-assertions]
+
+Szyfrowanie asercji oznacza, że NameID i atrybuty może odczytać tylko dostawca usług, a nie przeglądarka ani nic, co znajduje się między IdP a dostawcą usług. Sama odpowiedź pozostaje podpisana.
+
+```ts title="auth.ts"
+{
+  id: "video",
+  entityId: "https://video.example.net",
+  acsUrls: ["https://video.example.net/saml/acs"],
+  encryption: {
+    certificate: videoEncryptionCertificate, // the service provider's encryption certificate, RSA 2048 bits or more
+    dataAlgorithm: "aes256-gcm", // the default, or "aes128-gcm"
+    keyAlgorithm: "rsa-oaep", // the default, or "rsa-oaep-sha256"
+  },
+}
+```
+
+* **Kolejność.** Asercja jest podpisywana, następnie szyfrowana do `<saml:EncryptedAssertion>`, a potem podpisywana jest odpowiedź, zgodnie z `sign`. Dostawca usług odszyfrowuje asercję, a następnie weryfikuje jej podpis.
+* **Świeże klucze.** Każda asercja otrzymuje nowy klucz AES i IV. Klucz jest przesyłany pod certyfikatem dostawcy usług z użyciem RSA-OAEP. `rsa-oaep` to `xmlenc#rsa-oaep-mgf1p`, które obsługuje większość dostawców usług. `rsa-oaep-sha256` to `xmlenc11#rsa-oaep` z SHA-256. Transport klucza RSA PKCS#1 v1.5 nie jest dostępny.
+* **AES-CBC** (`dataAlgorithm: "aes256-cbc"`) wymaga dodatkowo `allowInsecureCbc: true` i powoduje ostrzeżenie w logach. Używaj go tylko dla dostawcy usług, który nie może używać AES-GCM.
+* **Certyfikat** zwykle pochodzi z metadanych dostawcy usług (`KeyDescriptor use="encryption"`), a [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) zwraca go jako `encryptionCertificates`. Przy [`metadata.url`](/docs/plugins/saml-idp/service-providers#keep-certificates-current) certyfikat szyfrujący pozostaje aktualny.
+
+Wtyczka sprawdza, czy certyfikat szyfrujący to RSA o długości co najmniej 2048 bitów. Jego wygaśnięcie powoduje tylko ostrzeżenie w logach.

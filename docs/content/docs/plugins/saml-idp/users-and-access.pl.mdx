@@ -1,0 +1,217 @@
+---
+icon: pluginsSAMLIdPUsersAndAccess
+sidebarTitle: "Użytkownicy i dostęp"
+title: Użytkownicy i dostęp
+description: Decyduj, kto otrzymuje asercje, jaki NameID i jakie atrybuty otrzymują dostawcy usług i które sesje są odrzucane.
+---
+
+IdP mówi innym aplikacjom, kim jest użytkownik. Ta strona opisuje, kto otrzymuje asercję (assertion), co ona o nim mówi i jak decydować o tym osobno dla każdego dostawcy usług (SP).
+
+Tuż przed podpisaniem asercji IdP wykonuje kolejno te sprawdzenia:
+
+1. **Świeży odczyt.** Ponownie odczytuje użytkownika z bazy danych, a sesję z jej magazynu. Usunięty lub zablokowany użytkownik albo sesja, która już nie istnieje lub wygasła, otrzymuje `ACCOUNT_INACTIVE`.
+2. **[Zasady dotyczące konta](#account-policy).** Zweryfikowany adres e-mail oraz brak sesji podszywania się pod użytkownika (impersonation) i sesji anonimowych.
+3. **[Reguła organizacji](#organizations)** dostawcy usług, jeśli ją ma.
+4. **[`authorize`](#the-authorize-hook)** dostawcy usług.
+5. **[Step-up](/docs/plugins/saml-idp/flows#requested-authentication-context)**, gdy konfigurujesz `authnContext`.
+6. **[NameID](#nameid)** i **[atrybuty](#attributes)** są obliczane. Gdy żądanie wskazuje `Subject`, NameID musi do niego pasować.
+
+## Zasady dotyczące konta \[#account-policy]
+
+Wartości domyślne są rygorystyczne, ponieważ dostawca usług ufa wszystkiemu, co podpisze IdP:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  accountPolicy: {
+    requireEmailVerified: true, // default
+    allowImpersonatedSessions: false, // default
+    allowAnonymousUsers: false, // default
+  },
+})
+```
+
+## Odrzucane sesje \[#sessions-that-are-refused]
+
+| Sytuacja                                                                                             | Błąd                        |
+| ---------------------------------------------------------------------------------------------------- | --------------------------- |
+| Adres e-mail użytkownika nie jest zweryfikowany, przy włączonym `requireEmailVerified`               | `EMAIL_NOT_VERIFIED`        |
+| Administrator podszywa się pod użytkownika (`session.impersonatedBy`)                                | `SESSION_NOT_ALLOWED`       |
+| Użytkownik jest anonimowy (`user.isAnonymous`), z wtyczki anonymous                                  | `SESSION_NOT_ALLOWED`       |
+| Użytkownik został usunięty albo jest zablokowany przez wtyczkę admin (z uwzględnieniem `banExpires`) | `ACCOUNT_INACTIVE`          |
+| Sesja już nie istnieje lub wygasła                                                                   | `ACCOUNT_INACTIVE`          |
+| Dostawca usług wysłał `ForceAuthn`, a sesja jest starsza niż żądanie                                 | `REAUTHENTICATION_REQUIRED` |
+
+Tam, gdzie sesje są w bazie danych, IdP odczytuje wiersz sesji z bazy danych, nawet gdy przed nią stoi `secondaryStorage`, więc sesja unieważniona gdzie indziej niczego nie otrzyma. Gdy sesje istnieją tylko w `secondaryStorage`, odczytuje je stamtąd. Sesje bezstanowe (stateless) nie mają rekordu po stronie serwera, więc ponownie odczytywany jest tylko użytkownik.
+
+Zasady można złagodzić, ale zastanów się, co dostawca usług robi z tą tożsamością. Niezweryfikowany adres e-mail należy do każdego, kto go wpisał.
+
+## NameID \[#nameid]
+
+NameID to główny identyfikator użytkownika u dostawcy usług. Każdy dostawca usług ustawia `nameIdFormat`:
+
+| `nameIdFormat`               | URN                                                      | Wartość NameID                                                                                                                                                                                                                                                   |
+| ---------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"emailAddress"` (domyślnie) | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | Adres e-mail użytkownika.                                                                                                                                                                                                                                        |
+| `"persistent"`               | `urn:oasis:names:tc:SAML:2.0:nameid-format:persistent`   | Nieprzezroczysty, stabilny identyfikator: HMAC z ID użytkownika i entity ID dostawcy usług, z [sekretem identyfikatorów](#the-identifier-secret) jako kluczem. Ten sam użytkownik otrzymuje tę samą wartość u jednego dostawcy usług i różne wartości u różnych. |
+| `"transient"`                | `urn:oasis:names:tc:SAML:2.0:nameid-format:transient`    | Nowa losowa wartość dla każdej asercji.                                                                                                                                                                                                                          |
+| `"unspecified"`              | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified`  | Adres e-mail użytkownika.                                                                                                                                                                                                                                        |
+
+Możesz podać krótką nazwę albo pełny URN. `NAMEID_FORMAT` eksportuje te URN. Inny URN jest zachowywany bez zmian. Wartość, która nie jest ani krótką nazwą, ani URN, zapisuje ostrzeżenie w logach, ponieważ dostawca usług, który prosi o format, otrzymuje wtedy odmowę.
+
+Aby samodzielnie wybrać wartość, ustaw `nameId`:
+
+* **`{ field }`**, w kodzie i u zapisanych dostawców usług: wartość pola użytkownika, na przykład numeru pracownika. Akceptowane są tylko pola, których użytkownicy nie mogą sami ustawić: `id`, `email` albo pole dodatkowe lub pole wtyczki z `input: false`. Wszystko inne jest odrzucane przy starcie lub przy zapisie, ponieważ NameID to tożsamość użytkownika u dostawcy usług. Użytkownik bez wartości w tym polu otrzymuje odmowę z `ACCESS_DENIED`.
+* **`(user) => string`**, tylko w kodzie. Musi zwrócić niepusty ciąg znaków.
+
+NameID, którego XML nie może dokładnie przenieść, na przykład zawierający znaki sterujące lub podziały wiersza, jest odrzucany z `INTERNAL_ERROR` i odnotowywany w logach. Nigdy nie jest zmieniany.
+
+Żądanie może ograniczać NameID:
+
+* `NameIDPolicy`, które prosi o format inny niż `nameIdFormat` dostawcy usług lub `unspecified`, otrzymuje status `Responder` / `InvalidNameIDPolicy`.
+* `Subject`, które wskazuje kogoś innego niż zalogowany użytkownik, otrzymuje `Responder` / `UnknownPrincipal`.
+
+<Callout type="warn">
+  Zmiana `nameIdFormat` dostawcy usług zmienia identyfikator każdego użytkownika u tego dostawcy usług, a w przypadku NameID typu persistent robi to także zmiana sekretu identyfikatorów. Traktuj każdą z tych zmian jak migrację.
+</Callout>
+
+### Sekret identyfikatorów \[#the-identifier-secret]
+
+NameID typu persistent oraz wartości `SessionIndex`, po których dopasowuje Single Logout, są wyprowadzane z jednego sekretu. Dostawca usług rozpoznaje każdego użytkownika po jego NameID typu persistent, więc ten sekret musi pozostać taki sam tak długo, jak mają istnieć konta.
+
+Domyślnie jest to najstarszy z sekretów Entro Auth:
+
+* Przy samym `secret` jest to ten sekret.
+* Przy [`secrets`](/docs/reference/options#secrets) jest to starszy `secret`, gdy zachowujesz go obok listy, a w przeciwnym razie wpis o najniższej wersji.
+
+Dlatego wprowadzenie nowego sekretu w ramach rotacji nie zmienia żadnego identyfikatora, a usunięcie najstarszego zmienia je wszystkie. Aby uniezależnić identyfikatory od obu, ustaw `identifierSecret`, o długości co najmniej 32 znaków, i zachowaj go:
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  identifierSecret: process.env.SAML_IDP_IDENTIFIER_SECRET,
+});
+```
+
+Gdy `secrets` jest ustawione, a `identifierSecret` nie, wtyczka zapisuje ostrzeżenie w logach przy starcie.
+
+## Atrybuty \[#attributes]
+
+Atrybuty przenoszą wszystko inne, czego potrzebuje dostawca usług, na przykład adres e-mail, imię i nazwisko oraz grupy. `attributes` każdego dostawcy usług to mapa albo funkcja. Sprawdź w dokumentacji dostawcy usług, jakich nazw atrybutów oczekuje, na przykład `email`, `firstName` albo URI takiego jak `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`.
+
+### Mapy atrybutów \[#attribute-maps]
+
+Mapa działa w kodzie, w konfiguracji JSON i w [rejestrze](/docs/plugins/saml-idp/service-providers#manage-service-providers-at-runtime):
+
+```ts title="auth.ts"
+attributes: {
+  email: "email", // a user field
+  role: "role", // additional fields too
+  verified: "emailVerified", // booleans become "true" or "false"
+  created: "createdAt", // dates become ISO 8601
+  teams: { field: "teams", split: "," }, // one field, several values
+  firstName: { field: "name", part: "first" }, // "Ada King Lovelace" becomes "Ada"
+  lastName: { field: "name", part: "last" }, // and "King Lovelace"
+  company: { value: "Acme" }, // a constant
+  groups: { organization: "slugs" }, // from the organization plugin
+}
+```
+
+| Źródło                    | Wartość                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `"field"`                 | Własna właściwość użytkownika o tej nazwie.                                                                      |
+| `{ field, split }`        | Pole podzielone według separatora, od 1 do 8 znaków. Fragmenty są przycinane z białych znaków, a puste pomijane. |
+| `{ field, part }`         | `"first"`: pierwsze słowo. `"last"`: reszta.                                                                     |
+| `{ value }`               | Ciąg znaków albo niepusta tablica ciągów znaków.                                                                 |
+| `{ organization, only? }` | `"slugs"`, `"names"`, `"ids"` lub `"roles"` z wtyczki organization. Zobacz [Organizacje](#organizations).        |
+
+Brakujące wartości, wartości `null` i puste są pomijane, podobnie jak obiekty. Tablice stają się wieloma wartościami. Pole, którego użytkownik nie ma, jest odnotowywane w logach raz dla każdego dostawcy usług i pola, więc literówki widać w logach.
+
+<Callout type="warn">
+  Mapuj tylko pola, których użytkownicy nie mogą sami ustawić. `user.additionalFields` w Entro Auth mają domyślnie `input: true`, więc użytkownicy mogą je zmieniać przez `/update-user`, a dostawca usług zaufałby temu, co wybrali. Ustaw `input: false` dla każdego pola dodatkowego, na którym polega dostawca usług, na przykład działu lub roli. Wtyczka ostrzega przy starcie, a w przypadku zapisanych dostawców usług przy pierwszym użyciu, gdy mapa odczytuje pole, które użytkownicy mogą zapisywać.
+</Callout>
+
+### Funkcje atrybutów \[#attribute-functions]
+
+Do wszystkiego, czego mapa nie potrafi wyrazić, dostawca usług zdefiniowany w kodzie może użyć funkcji:
+
+```ts title="auth.ts"
+attributes: (user, { organizations, organization }) => ({
+  email: user.email,
+  displayName: `${user.name} (${organization?.slug ?? "personal"})`,
+  groups: organizations.flatMap((o) => o.roles.map((role) => `${o.slug}-${role}`)),
+}),
+```
+
+Funkcja jest synchroniczna i zwraca ciągi znaków lub tablice ciągów znaków. Jeśli rzuci błąd, asercja nie zostaje wystawiona (`INTERNAL_ERROR`).
+
+### Jak wysyłane są atrybuty \[#how-attributes-are-sent]
+
+Każdy atrybut jest wysyłany z `NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"` i jednym `AttributeValue` na wartość, z escapowaniem dla XML. Dla dostawcy usług, który chce, aby nazwy jego atrybutów były zadeklarowane jako URI, na przykład nazwy `urn:oid:`, ustaw u niego `attributeNameFormat: "uri"`; trzecią możliwością jest `"unspecified"`. Znaki, których XML 1.0 nie może przenieść, są usuwane z wartości, a zakończenia wierszy stają się LF, więc każdy dostawca usług odczytuje ten sam tekst, który został podpisany.
+
+## Organizacje \[#organizations]
+
+Z [wtyczką organization](/docs/plugins/organization) dostawca usług może być ograniczony do jednej organizacji i może otrzymywać dane organizacji:
+
+```ts title="auth.ts"
+{
+  id: "video",
+  entityId: "https://video.example.net",
+  acsUrls: ["https://video.example.net/saml/acs"],
+  organization: { id: "org_8f3", roles: ["admin", "member"] },
+  attributes: {
+    email: "email",
+    groups: { organization: "slugs" }, // this service provider's organization only
+    roles: { organization: "roles" }, // the user's roles in it
+    partners: { organization: "slugs", only: ["org_8f3", "org_2c1"] },
+  },
+}
+```
+
+* **`organization: { id }` lub `{ slug }`, z opcjonalnym `roles`.** Dostęp mają tylko członkowie, a przy `roles` tylko członkowie, którzy mają jedną z tych ról. Członkowie z kilkoma rolami też się liczą. Wszyscy inni otrzymują `ACCESS_DENIED`.
+* **W razie wątpliwości odmawia (fail closed).** Dostawca usług z regułą `organization` odmawia wszystkim, gdy wtyczka organization nie jest zainstalowana.
+* **Atrybuty organizacji** obejmują organizacje z `only`, według ID lub sluga, gdy jest ustawione. W przeciwnym razie obejmują własną organizację dostawcy usług, gdy ma on regułę, a jeśli jej nie ma, każde członkostwo, z rolami w postaci `slug:role`.
+* Członkostwa są wczytywane raz na asercję, przez adapter, więc tabele o zmienionych nazwach działają.
+
+<Callout type="warn">
+  Domyślnie każdy użytkownik może utworzyć organizację i wybrać jej nazwę oraz slug. Regułę według sluga może spełnić ten, kto pierwszy utworzy taki slug, a atrybuty organizacji bez reguły ani `only` wysyłają każdą organizację utworzoną przez użytkownika. Używaj reguł według `id`, ustaw `only` albo wyłącz `allowUserToCreateOrganization` we wtyczce organization. Wtyczka ostrzega przy starcie, a w przypadku zapisanych dostawców usług przy pierwszym użyciu, gdy dostawca usług polega na czymś, co użytkownicy mogliby sobie przypisać.
+</Callout>
+
+## Hook `authorize` \[#the-authorize-hook]
+
+`authorize` ma ostatnie słowo, osobno dla każdego dostawcy usług. Dostawcy usług w kodzie ustawiają go w swoim wpisie, a zapisani dostawcy usług współdzielą `registry.authorize`:
+
+```ts title="auth.ts"
+{
+  id: "payroll",
+  entityId: "https://payroll.example.net",
+  acsUrls: ["https://payroll.example.net/saml/acs"],
+  authorize: async ({ user, session, serviceProvider, organizations }) =>
+    user.role === "admin" || organizations.some((o) => o.slug === "finance"),
+}
+```
+
+Otrzymuje użytkownika i sesję w postaci właśnie odczytanej z bazy danych, łącznie z twoimi polami dodatkowymi, dostawcę usług jako `ServiceProviderInfo` tylko do odczytu (`id`, `entityId`, `acsUrls`, `nameIdFormat`, `organization`, `tenantId`) oraz członkostwa użytkownika w organizacjach.
+
+Zwróć `true` lub `{ allow: true }`, aby wystawić asercję. Wszystko inne to `ACCESS_DENIED`, podobnie jak rzucony błąd, który jest zapisywany w logach. Aby przekazać więcej niż samą odmowę, zwróć `{ allow: false, reason?, reauthenticate? }`:
+
+```ts title="auth.ts"
+authorize: async ({ user, session }) => {
+  if (user.status !== "active") return { allow: false, reason: "account not active" };
+  // mfaCompletedAt: an additional session field your app sets
+  const completed = (session as { mfaCompletedAt?: Date | null }).mfaCompletedAt;
+  if (!completed || Date.now() - new Date(completed).getTime() > 12 * 3600_000)
+    return { allow: false, reason: "MFA older than 12 hours", reauthenticate: true };
+  return true;
+},
+```
+
+* `reason` trafia do `detail` zdarzenia `denied` i do logów, nigdy do użytkownika.
+* `reauthenticate: true` odsyła użytkownika na twoją stronę logowania z `prompt=login`, zachowuje żądanie i uruchamia `authorize` ponownie dla sesji utworzonej po tym momencie.
+  * Jeśli dostawca usług poprosił o brak interakcji (`IsPassive`), otrzymuje zamiast tego status `NoPassive`.
+  * Jeśli użytkownik zalogował się już ponownie na potrzeby tego żądania i nadal otrzymuje odmowę, odpowiedzią jest `ACCESS_DENIED`, więc nie powstaje pętla.
+  * Twoja strona logowania musi poprosić o dane uwierzytelniające, gdy zobaczy `prompt=login`, nawet w przypadku zalogowanego użytkownika.
+
+<Callout>
+  IdP może sprawdzić tylko to, że sesja jest nowsza niż żądanie. Jeśli twoja aplikacja potrafi tworzyć sesje bez danych uwierzytelniających, na przykład z istniejącej sesji lub jednorazowego tokenu, niech `authorize` sprawdza pole, które ustawia twoje prawdziwe logowanie, na przykład moment weryfikacji drugiego składnika. To samo dotyczy `ForceAuthn` od dostawcy usług.
+</Callout>

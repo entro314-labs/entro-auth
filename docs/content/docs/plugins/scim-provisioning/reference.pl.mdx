@@ -1,0 +1,408 @@
+---
+icon: pluginsSCIMProvisioningReference
+sidebarTitle: "Dokumentacja referencyjna"
+title: Dokumentacja referencyjna SCIM provisioning
+description: Opcje wtyczki SCIM provisioning, opcje celów, endpointy, zdarzenia webhooków, eksporty i schemat bazy danych.
+---
+
+Ta strona opisuje konfigurację i API pakietu `@entro-auth/scim-provisioning`. Aby dowiedzieć się, co robi każda część, skorzystaj z odnośników do stron przewodnika.
+
+## Opcje wtyczki \[#plugin-options]
+
+Te opcje przekazujesz do `scimProvisioning()`. Wymagane jest tylko `targets`.
+
+`scimProvisioning()` sprawdza swoje opcje w chwili wywołania. Nieprawidłowe opcje rzucają `Error`, którego komunikat zaczyna się od `[scim] invalid options:` i wymienia każdy problem jako `path: message`. Nieznany klucz jest zgłaszany ze swoją ścieżką oraz, gdy istnieje podobna opcja, z tą, którą prawdopodobnie masz na myśli. Niektóre problemy są zgłaszane dopiero przy uruchamianiu Entro Auth: opcja, która wymaga wtyczki organization lub jej zespołów, oraz mapa `enterprise` lub `attributes`, która wskazuje pole nieistniejące w modelu użytkownika.
+
+| Opcja          | Typ                                     | Domyślnie    | Opis                                                                                                                                                                                                                           |
+| -------------- | --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `targets`      | `Target[]`                              | Wymagane     | Aplikacje do aprowizacji (provisioning), w kodzie. Każdy `id` musi być unikalny. Zobacz [Opcje celu](#target-options). Pusta lista jest dozwolona, na przykład przy rejestrze.                                                 |
+| `concurrency`  | `number`                                | `4`          | Liczba równoczesnych dostarczeń w zaplanowanym uruchomieniu, od 1 do 32. Każdy cel (target) może otrzymać tyle żądań naraz.                                                                                                    |
+| `retry`        | `{ maxAttempts?, baseDelayMs? }`        | Zobacz niżej | Zasady ponawiania dla każdego celu. Zobacz [Opcje ponawiania](#retry-options).                                                                                                                                                 |
+| `onFailure`    | `(failure) => void`                     | Brak         | Wywoływane, gdy dostarczenie zostaje porzucone, gdy osiąga `retry.maxAttempts` i gdy dane uwierzytelniające celu wkrótce wygasną. Może być asynchroniczne. Zobacz [Alerty](/docs/plugins/scim-provisioning/operations#alerts). |
+| `registry`     | `object`                                | Wyłączone    | Pozwala organizacjom podłączać własne cele w czasie działania. Wymaga wtyczki organization. Zobacz [Opcje rejestru](#registry-options).                                                                                        |
+| `decommission` | `boolean`                               | `false`      | Dodaje wycofywanie celów z użytku (decommission) i tabelę `scimProvisioningDecommission`. Zobacz [Wycofanie celu z użytku](/docs/plugins/scim-provisioning/operations#retire-a-target).                                        |
+| `audit`        | `boolean` lub `{ keepDays?, onEvent? }` | Wyłączone    | Przechowuje historię audytu w tabeli `scimProvisioningAuditEvent`. Zobacz [Opcje audytu](#audit-options).                                                                                                                      |
+
+### Opcje ponawiania \[#retry-options]
+
+| Opcja         | Typ      | Domyślnie | Opis                                                                                                                                                                                                       |
+| ------------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxAttempts` | `number` | `8`       | Liczba prób ze zwykłym odstępem (backoff), od 1 do 50. Potem błąd, po którym aplikacja może wrócić do działania, jest ponawiany co 6 godzin, a błąd z twojego własnego kodu kończy zadanie niepowodzeniem. |
+| `baseDelayMs` | `number` | `30000`   | Opóźnienie pierwszego ponowienia w milisekundach. Podwaja się z każdą próbą, maksymalnie do 6 godzin.                                                                                                      |
+
+Które błędy są ponawiane, opisuje sekcja [Ponawianie](/docs/plugins/scim-provisioning/operations#retries).
+
+### Opcje audytu \[#audit-options]
+
+`audit: true` przechowuje każde zdarzenie i żadnego nie przekazuje dalej.
+
+| Opcja      | Typ               | Domyślnie             | Opis                                                                                                                                    |
+| ---------- | ----------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `keepDays` | `number`          | Przechowuje wszystkie | Usuwa zdarzenia starsze niż podana liczba dni, od 1 do 36 500. Usuwa je zaplanowane uruchomienie, najwyżej raz na godzinę.              |
+| `onEvent`  | `(event) => void` | Brak                  | Otrzymuje każde zdarzenie w chwili zapisu. Może być asynchroniczne. Ma na to 5 sekund. Rzucony przez nie błąd jest zapisywany w logach. |
+
+### Opcje rejestru \[#registry-options]
+
+Te opcje ustawiasz w `registry`. Zobacz [Cele organizacji](/docs/plugins/scim-provisioning/organizations).
+
+| Opcja                        | Typ                              | Domyślnie                                                                                   | Opis                                                                                                                                                                                                                                              |
+| ---------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canManage`                  | `({ user, session }) => boolean` | Brak                                                                                        | Administratorzy hosta, którzy mogą zarządzać celami każdej organizacji. Liczy się tylko zwrócona wartość równa dokładnie `true`. Rzucony błąd jest zapisywany w logach i oznacza `false`. Może być asynchroniczne.                                |
+| `organizationRoles`          | `string[]`                       | `["owner", "admin"]`                                                                        | Role w organizacji, których posiadacze zarządzają celami własnej organizacji. `[]` pozostawia to `canManage`.                                                                                                                                     |
+| `maxTargetsPerOrganization`  | `number`                         | `10`                                                                                        | Liczba zapisanych celów na organizację, od 1 do 1000.                                                                                                                                                                                             |
+| `allowHosts`                 | `string[]`                       | `[]`                                                                                        | Hosty, których zapisany cel może używać, choć wyglądają na wewnętrzne, np. nazwa bez kropki lub adres prywatny. Host z listy może też używać innego portu.                                                                                        |
+| `enterpriseFields`           | `string[]`                       | `employeeNumber`, `costCenter`, `organization`, `division`, `department` i `managerId`      | Pola użytkownika, które może odczytywać `enterprise` zapisanego celu. `[]` wyłącza tę funkcję.                                                                                                                                                    |
+| `attributeFields`            | `string[]`                       | `title`, `phone`, `mobile`, `streetAddress`, `locality`, `region`, `postalCode` i `country` | Pola użytkownika, które może odczytywać `attributes` zapisanego celu. `[]` wyłącza tę funkcję.                                                                                                                                                    |
+| `fetch`                      | `FetchLike`                      | Globalny `fetch` poprzedzony sprawdzeniem adresu URL i adresu IP                            | Funkcja fetch, której używają zapisane cele, np. prowadząca przez proxy ruchu wychodzącego. Twoja własna zastępuje to sprawdzenie, więc musi robić to samo. Zobacz [Bezpieczeństwo](/docs/plugins/scim-provisioning/security#stored-target-urls). |
+| `decommissionRoles`          | `string[]`                       | `["owner"]`                                                                                 | Role, których posiadacze mogą wycofywać z użytku cele swojej organizacji. Liczą się tylko role obecne też w `organizationRoles`. Administratorzy hosta zawsze mogą to robić.                                                                      |
+| `decommissionFreshAge`       | `number`                         | `900`                                                                                       | Jak niedawno, w sekundach, użytkownik musiał się zalogować, aby rozpocząć, anulować lub dokończyć trwałym usunięciem (purge) wycofywanie z użytku albo usunąć lub wstrzymać cel wycofywany z użytku. Co najmniej 60.                              |
+| `deleteRequiresDecommission` | `boolean`                        | `false`                                                                                     | Odmawia usunięcia zapisanego celu, dopóki utworzone przez niego konta są nadal aktywne, chyba że żądanie ustawia `abandon: true`.                                                                                                                 |
+
+## Opcje celu \[#target-options]
+
+Każdy cel przyjmuje te opcje, niezależnie od typu. Typ celu dodaje własne: zobacz [Cele SCIM](#scim-targets), [Cele Google Workspace](#google-workspace-targets), [Cele Microsoft Entra ID](#microsoft-entra-id-targets) i [Cele webhook](#webhook-targets).
+
+| Opcja                  | Typ                                             | Domyślnie                              | Opis                                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `string`                                        | Wymagane                               | Stabilny identyfikator, od 1 do 64 znaków z zakresu `A-Z`, `a-z`, `0-9`, `_` i `-`. Używają go zadania, powiązania i logi.                                                                                                |
+| `type`                 | `string`                                        | `"scim"`                               | `"scim"`, `"google-workspace"`, `"entra-id"` lub `"webhook"`.                                                                                                                                                             |
+| `organizationId`       | `string`                                        | Brak                                   | Aprowizowani są tylko członkowie tej organizacji. Wymaga wtyczki organization.                                                                                                                                            |
+| `include`              | `(user) => boolean`                             | Brak                                   | Kogo jeszcze pominąć. Użytkownika uwzględnia tylko zwrócona wartość równa dokładnie `true`. Może być asynchroniczne. Zobacz [Kto jest aprowizowany](/docs/plugins/scim-provisioning/users-and-groups#who-is-provisioned). |
+| `requireVerifiedEmail` | `boolean`                                       | `true`                                 | Aprowizowani są tylko użytkownicy ze zweryfikowanym adresem e-mail.                                                                                                                                                       |
+| `adopt`                | `boolean`                                       | `false`                                | Przejmuje konto, które już istnieje w aplikacji. Zobacz [Istniejące konta](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts).                                                                           |
+| `mapUser`              | `(user, { context }) => ScimUser`               | `defaultScimUser`                      | Użytkownik SCIM do wysłania. Może być asynchroniczne. Zobacz [Co jest wysyłane](/docs/plugins/scim-provisioning/users-and-groups#what-is-sent).                                                                           |
+| `enterprise`           | `boolean` lub `EnterpriseFields`                | Brak                                   | Wysyła rozszerzenie Enterprise User na podstawie pól użytkownika. Zobacz [Atrybuty Enterprise User](/docs/plugins/scim-provisioning/users-and-groups#enterprise-user-attributes).                                         |
+| `attributes`           | `boolean` lub `AttributeFields`                 | Brak                                   | Wysyła więcej atrybutów na podstawie pól użytkownika. Zobacz [Więcej atrybutów](/docs/plugins/scim-provisioning/users-and-groups#more-attributes).                                                                        |
+| `roles`                | `boolean`                                       | `false`                                | Wysyła role użytkownika w organizacji jako `roles` SCIM. Tylko cele SCIM i webhook.                                                                                                                                       |
+| `entitlements`         | `(user) => string[]`                            | Brak                                   | Wysyła to, co zwraca twój kod, jako `entitlements` SCIM. Może być asynchroniczne. Tylko cele SCIM i webhook.                                                                                                              |
+| `groups`               | `boolean` lub `(organization) => boolean`       | `false`                                | Organizacje jako grupy. Niedostępne dla celów Entra ID. Zobacz [Grupy](/docs/plugins/scim-provisioning/users-and-groups#groups).                                                                                          |
+| `groupName`            | `(organization) => string`                      | Nazwa organizacji                      | Nazwa wyświetlana grupy organizacji.                                                                                                                                                                                      |
+| `teamGroups`           | `boolean` lub `(team, organization) => boolean` | `false`                                | Zespoły jako grupy. Wymaga zespołów z wtyczki organization. Niedostępne dla celów Entra ID.                                                                                                                               |
+| `teamGroupName`        | `(team, organization) => string`                | Nazwa organizacji, `/` i nazwa zespołu | Nazwa wyświetlana grupy zespołu.                                                                                                                                                                                          |
+| `roleGroups`           | `boolean` lub `string[]`                        | `false`                                | Role w organizacji jako grupy: każda posiadana rola albo role z listy. Niedostępne dla celów Entra ID.                                                                                                                    |
+| `roleGroupName`        | `(role, organization) => string`                | Nazwa organizacji, `/` i rola          | Nazwa wyświetlana grupy roli.                                                                                                                                                                                             |
+| `deprovision`          | `"deactivate"` lub `"delete"`                   | `"deactivate"`                         | Co odejście użytkownika oznacza w aplikacji. Konta przejęte dzięki `adopt` są zawsze tylko dezaktywowane.                                                                                                                 |
+| `timeoutMs`            | `number`                                        | `10000`                                | Na żądanie, od 100 do 120 000 milisekund.                                                                                                                                                                                 |
+| `maxRequestsPerMinute` | `number`                                        | Brak                                   | Najwyżej tyle żądań na minutę do aplikacji, na proces serwera, od 1 do 100 000. Zobacz [Limity żądań](/docs/plugins/scim-provisioning/operations#rate-limits).                                                            |
+| `credentialsExpireAt`  | `Date` lub `string`                             | `exp` samego tokenu bearer             | Kiedy wygasają dane uwierzytelniające: `Date`, data ISO 8601 albo data i godzina z przesunięciem strefy. Zobacz [Wygasanie danych uwierzytelniających](/docs/plugins/scim-provisioning/operations#credentials-expiry).    |
+| `decommission`         | `boolean`                                       | `false`                                | Oznacza cel do wycofania z użytku, co go zamraża. Wymaga `decommission: true` we wtyczce.                                                                                                                                 |
+| `fetch`                | `FetchLike`                                     | Globalny `fetch`                       | Funkcja fetch, przez którą przechodzą żądania tego celu, np. prowadząca przez proxy albo service binding w Workers. W obu przypadkach wtyczka nigdy nie podąża za przekierowaniami.                                       |
+
+### Cele SCIM \[#scim-targets]
+
+`type: "scim"` albo brak `type`. Podaj dokładnie jedną z opcji `token` i `auth`.
+
+| Opcja    | Typ                   | Domyślnie | Opis                                                                                                                                                      |
+| -------- | --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`    | `string`              | Wymagane  | Base URL SCIM aplikacji, bez `/Users`. `https` albo `http` dla `localhost`, `127.0.0.1` i `[::1]`. Bez danych uwierzytelniających, zapytania i fragmentu. |
+| `token`  | `string`              | Brak      | Token bearer.                                                                                                                                             |
+| `auth`   | `ScimAuth`            | Brak      | Każda inna autoryzacja. Zobacz niżej.                                                                                                                     |
+| `update` | `"put"` lub `"patch"` | `"put"`   | `"put"` zastępuje całego użytkownika w aplikacji. `"patch"` zastępuje tylko atrybuty wysyłane przez wtyczkę.                                              |
+| `compat` | `object`              | Brak      | Czym aplikacja różni się od standardu SCIM. Ustawiają to profile. Zobacz niżej.                                                                           |
+
+`auth` przyjmuje jedną z postaci:
+
+* `{ type: "bearer", token }`, to samo co `token`.
+* `{ type: "basic", username, password }`.
+* `{ type: "header", name, value }`, własny nagłówek aplikacji, np. klucz API. `name` to od 1 do 64 liter, cyfr i `-`.
+* `{ type: "oauth2", tokenUrl, clientId, clientSecret, scope?, clientAuth?, params? }`, OAuth 2.0 client credentials. `tokenUrl` podlega tym samym regułom co `url`. `clientAuth` to `"body"` (domyślnie) lub `"basic"`. `params` dodaje pola formularza do żądania tokenu. Tokeny są przechowywane w pamięci podręcznej procesu i odnawiane przed wygaśnięciem.
+
+Sekrety i wartości nagłówków nie mogą zawierać znaków sterujących, np. znaku końca wiersza.
+
+`compat` przyjmuje:
+
+| Pole                        | Wartości                       | Opis                                                                                                                             |
+| --------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `groupUpdate`               | `"put"` lub `"patch"`          | `"patch"` aktualizuje grupę na podstawie różnicy w składzie członków, dla aplikacji bez `PUT` na grupach.                        |
+| `groupMembers`              | `"group"` lub `"users-filter"` | `"users-filter"` odczytuje członków grupy przez `Users?filter=groups.value eq`, dla aplikacji, których grupy ich nie wymieniają. |
+| `maxGroupMembersPerRequest` | `number`, od 1 do 100 000      | Wysyła zmiany członków partiami o najwyżej takiej wielkości.                                                                     |
+| `groupRename`               | `"rename"` lub `"recreate"`    | `"recreate"` zastępuje grupę ze zmienioną nazwą nową grupą, dla aplikacji, które nie mogą zmieniać nazw grup.                    |
+
+### Cele Google Workspace \[#google-workspace-targets]
+
+`type: "google-workspace"`. Przyjmuje `google`, a nie `token` ani `auth`.
+
+| Opcja                | Typ                      | Domyślnie                                                                           | Opis                                                                                                                      |
+| -------------------- | ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `url`                | `string`                 | `https://admin.googleapis.com/admin/directory/v1`                                   | Base URL Directory API. Zmieniaj go tylko dla proxy.                                                                      |
+| `google.clientEmail` | `string`                 | Wymagane                                                                            | Adres e-mail konta usługi, `client_email` w jego pliku klucza JSON.                                                       |
+| `google.privateKey`  | `string`                 | Wymagane                                                                            | Jego klucz prywatny, `private_key`, w formacie PEM.                                                                       |
+| `google.adminEmail`  | `string`                 | Wymagane                                                                            | Administrator Workspace, w którego imieniu działa konto usługi.                                                           |
+| `google.orgUnitPath` | `string`                 | Jednostka główna                                                                    | Dokąd trafiają nowi użytkownicy, np. `/Provisioned`. Musi zaczynać się od `/`. Istniejący użytkownicy nie są przenoszeni. |
+| `google.groupDomain` | `string`                 | Domena administratora                                                               | Domena adresów e-mail grup.                                                                                               |
+| `google.groupEmail`  | `(externalId) => string` | Zobacz [Google Workspace](/docs/plugins/scim-provisioning/targets#google-workspace) | Adres e-mail grupy, na podstawie jej `externalId`. Zachowaj jego stabilność: to po nim grupa jest ponownie odnajdywana.   |
+| `google.tokenUrl`    | `string`                 | `https://oauth2.googleapis.com/token`                                               | Endpoint tokenu Google. Zmieniaj go tylko dla proxy.                                                                      |
+
+`update` i `compat` dotyczą tylko celów SCIM.
+
+### Cele Microsoft Entra ID \[#microsoft-entra-id-targets]
+
+`type: "entra-id"`. Przyjmuje `entra`, a nie `token`, `auth` ani `google`. Tylko użytkownicy: `groups`, `teamGroups` i `roleGroups` są odrzucane, podobnie jak `roles` i `entitlements`.
+
+| Opcja                | Typ      | Domyślnie                                                        | Opis                                                                                                                           |
+| -------------------- | -------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `url`                | `string` | `https://graph.microsoft.com/v1.0`                               | Base URL Microsoft Graph. Zmień go dla chmury krajowej albo, razem z `entra.scope`, dla proxy.                                 |
+| `entra.tenantId`     | `string` | Wymagane                                                         | Identyfikator dzierżawy (tenant), GUID.                                                                                        |
+| `entra.clientId`     | `string` | Wymagane                                                         | Identyfikator aplikacji (klienta) z rejestracji aplikacji.                                                                     |
+| `entra.clientSecret` | `string` | Wymagane                                                         | Jeden z jej client secretów.                                                                                                   |
+| `entra.tokenUrl`     | `string` | `https://login.microsoftonline.com/<tenantId>/oauth2/v2.0/token` | Endpoint tokenu. Zmień go dla chmury krajowej lub proxy.                                                                       |
+| `entra.scope`        | `string` | Origin z `url`, po którym następuje `/.default`                  | Zakres (scope) tokenu: origin `https`, po którym następuje `/.default`. Za proxy ustaw `https://graph.microsoft.com/.default`. |
+
+### Cele webhook \[#webhook-targets]
+
+`type: "webhook"`. Przyjmuje `url` i `secret`, a nie `token`, `auth` ani `google`.
+
+| Opcja    | Typ      | Domyślnie | Opis                                                                                                                           |
+| -------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `url`    | `string` | Wymagane  | Dokąd zdarzenia są wysyłane metodą POST. `https` albo `http` dla `localhost`, `127.0.0.1` i `[::1]`. Zapytanie jest dozwolone. |
+| `secret` | `string` | Wymagane  | Klucz, którym podpisywane są zdarzenia, współdzielony z odbiorcą. Co najmniej 32 znaki, bez znaków sterujących.                |
+
+`update` i `compat` dotyczą tylko celów SCIM. Zobacz [Zdarzenia webhooków](#webhook-events).
+
+### Profile \[#profiles]
+
+Profil to funkcja, która przyjmuje cel SCIM i zwraca go przygotowanego do pracy z jedną aplikacją. Opcje ustawione w celu mają pierwszeństwo przed opcjami profilu.
+
+| Profil                 | Co ustawia                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `awsIamIdentityCenter` | `compat: { groupUpdate: "patch", groupMembers: "users-filter", maxGroupMembersPerRequest: 100 }`                                   |
+| `slack`                | `mapUser`, którego `userName` to `slackUserName(user.email)`, chyba że cel ma własny `mapUser`.                                    |
+| `atlassian`            | `compat: { groupUpdate: "patch", groupRename: "recreate" }`                                                                        |
+| `githubEnterprise`     | `deprovision: "deactivate"` oraz `maxRequestsPerMinute: 30`, jeśli nie ustawiono inaczej. Rzuca błąd przy `deprovision: "delete"`. |
+| `cloudflareAccess`     | Nic.                                                                                                                               |
+
+`profiles` eksportuje wszystkie pięć według nazwy. Zobacz [Profile](/docs/plugins/scim-provisioning/targets#profiles).
+
+## Endpointy \[#endpoints]
+
+### Endpointy tylko na serwerze \[#server-only-endpoints]
+
+Nie mają adresu URL. Wywołuj je z kodu serwera przez `auth.api`, na przykład `auth.api.scimProvisioningRun({ body: {} })`.
+
+| Funkcja                        | Treść żądania                                                | Zwraca                                                                                            | Przeznaczenie                                                                                                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scimProvisioningRun`          | `{ limit? }`                                                 | `{ done, retry, failed, busy }`                                                                   | Dostarcza najwyżej `limit` zadań, których termin nadszedł (od 1 do 500, domyślnie 50). Następnie usuwa stare zdarzenia audytu i sprawdza wygasanie danych uwierzytelniających. Zobacz [Zaplanowane uruchomienie](/docs/plugins/scim-provisioning/operations#the-scheduled-run). |
+| `scimProvisioningReconcile`    | `{ targetId?, after?, limit? }`                              | `{ queued, next }`                                                                                | Dodaje do kolejki każdego użytkownika, każdego powiązanego użytkownika, który już nie istnieje, oraz grupy celów z grupami, dla wszystkich celów albo jednego. `limit` od 1 do 10 000, domyślnie 500. Wywołuj ponownie z `after: next`, aż `next` będzie równe `null`.          |
+| `scimProvisioningQueue`        | `{ userId?, organizationId?, targetId? }`                    | `{ queued }`                                                                                      | Dodaje do kolejki użytkownika, grupy organizacji albo jedno i drugie i dostarcza w tle. Podaj co najmniej jedno z `userId` i `organizationId`.                                                                                                                                  |
+| `scimProvisioningStatus`       | `{ userId?, targetId?, after?, limit? }`                     | `{ targets, next }` lub `{ user, next }`                                                          | Liczniki dla każdego celu albo konto i zadanie jednego użytkownika w każdym celu. `limit` od 1 do 100. Zobacz [Status](/docs/plugins/scim-provisioning/operations#status).                                                                                                      |
+| `scimProvisioningFailures`     | `{ targetId?, after?, limit? }`                              | `{ items, next }`                                                                                 | Zadania nieudane i takie, które utknęły, według identyfikatora. `limit` od 1 do 500, domyślnie 100.                                                                                                                                                                             |
+| `scimProvisioningDrift`        | `{ targetId, after?, limit? }`                               | `{ items, scanned, next }`                                                                        | Porównuje stronę kont aplikacji z rekordami wtyczki. `limit` od 1 do 1000, domyślnie 100. Niedostępne dla celów webhook.                                                                                                                                                        |
+| `scimProvisioningDecommission` | `{ targetId, phase?, preview?, confirm?, cancel?, forget? }` | `{ decommission }`; liczniki przy `preview`; `{ forgotten, skipped, decommission }` przy `forget` | Wycofuje z użytku cel w kodzie. Wymaga opcji `decommission`. Zobacz [Wycofanie celu z użytku](/docs/plugins/scim-provisioning/operations#retire-a-target).                                                                                                                      |
+| `scimProvisioningAuditEvents`  | `{ targetId?, organizationId?, after?, limit? }`             | `{ items, next }`                                                                                 | Historia audytu, od najnowszych. `limit` od 1 do 500, domyślnie 100. Wymaga opcji `audit`.                                                                                                                                                                                      |
+
+### API rejestru \[#registry-api]
+
+Te trasy są zawsze podłączone, więc mają typy w każdej aplikacji. Bez `registry` odpowiadają 404 albo 401 na żądanie bez sesji. Ścieżki są względne wobec base path twojej konfiguracji auth, domyślnie `/api/auth`. Każda trasa wymaga sesji, odczytanej z jej magazynu, bez cookie cache, która należy do niezablokowanego użytkownika, ponownie odczytanego z bazy danych, i nie jest sesją podszywania się pod użytkownika (impersonation). Zobacz [Kto może zarządzać celami](/docs/plugins/scim-provisioning/organizations#who-may-manage-targets).
+
+| Metoda | Ścieżka                                   | Treść żądania lub zapytanie                                       | Zwraca                                               | Świeża sesja                                  |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| `GET`  | `/scim-provisioning/targets`              | `?organizationId=&limit=&offset=`                                 | `{ targets, more }`                                  | Nie                                           |
+| `POST` | `/scim-provisioning/targets/create`       | `{ organizationId, settings, credentials, enabled?, requestId? }` | `{ target }`, z `replayed: true` przy powtórzeniu    | Tak                                           |
+| `POST` | `/scim-provisioning/targets/update`       | `{ id, settings?, credentials?, enabled? }`                       | `{ target }`                                         | Tak                                           |
+| `POST` | `/scim-provisioning/targets/delete`       | `{ id, abandon? }`                                                | `{ deleted, abandoned }`                             | Tak                                           |
+| `POST` | `/scim-provisioning/targets/check`        | `{ id }`                                                          | `{ ok, problem?, status? }`                          | Nie                                           |
+| `POST` | `/scim-provisioning/targets/status`       | `{ id }`                                                          | Liczniki, `failures` i `decommission`                | Nie                                           |
+| `POST` | `/scim-provisioning/targets/decommission` | `{ id, phase?, preview?, confirm?, cancel?, forget? }`            | `{ decommission }` albo liczniki przy `preview`      | `decommissionFreshAge`, z wyjątkiem `preview` |
+| `POST` | `/scim-provisioning/targets/events`       | `{ organizationId?, id?, after?, limit? }`                        | `{ items, next }`                                    | Nie                                           |
+| `POST` | `/scim-provisioning/targets/accounts`     | `{ id, after?, limit? }`                                          | `{ items, next }`                                    | Nie                                           |
+| `POST` | `/scim-provisioning/targets/drift`        | `{ id, after?, limit? }`                                          | `{ ok, items, scanned, next }` lub `{ ok, problem }` | Nie                                           |
+
+„Świeża sesja” oznacza zalogowanie w czasie określonym przez `session.freshAge` Entro Auth, chyba że wiersz podaje inny limit. Na serwerze te trasy to `auth.api.scimProvisioningListTargets`, `scimProvisioningCreateTarget`, `scimProvisioningUpdateTarget`, `scimProvisioningDeleteTarget`, `scimProvisioningCheckTarget`, `scimProvisioningTargetStatus`, `scimProvisioningDecommissionTarget`, `scimProvisioningTargetEvents`, `scimProvisioningTargetAccounts` i `scimProvisioningTargetDrift`. Przekaż nagłówki żądania.
+
+Zapisany cel jest zwracany jako `StoredTargetView`: `id`, `organizationId`, `type`, `enabled`, `settings`, `credentials: { kind }`, `createdAt` i `updatedAt`. `kind` to `"bearer"`, `"basic"`, `"header"`, `"oauth2"`, `"webhook-secret"`, `"google-service-account"` lub `"unreadable"`. `url` webhooka pokazuje tylko swój origin.
+
+Endpointy wtyczki odpowiadają błędem `APIError` z Entro Auth, z `code` i komunikatem, który zaczyna się od `[scim]`. Wszystkie 36 kodów zaczyna się od `SCIM_PROVISIONING_`, np. `SCIM_PROVISIONING_TARGET_NOT_FOUND`; są eksportowane jako `SCIM_PROVISIONING_ERROR_CODES` i dostępne w `$ERROR_CODES` wtyczki. Reaguj na kod: komunikat mówi więcej niż tekst przypisany do kodu, bo podaje cel i to, co zrobić dalej. Nieudane sprawdzenie ustawień to 400 z listą `issues`.
+
+### Pola statusu \[#status-fields]
+
+Każdy wpis `targets` w `scimProvisioningStatus` oraz liczniki z `targets/status`:
+
+| Pole                  | Opis                                                                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | Cel. Nie występuje w `targets/status`.                                                                                                                          |
+| `queued`              | Zadania, których termin już nadszedł.                                                                                                                           |
+| `waiting`             | Zadania czekające na swój odstęp (backoff), `Retry-After` albo koniec blokady czasowej.                                                                         |
+| `stuck`               | Zadania po przekroczeniu `retry.maxAttempts`, które są nadal ponawiane, co 6 godzin.                                                                            |
+| `failed`              | Zadania porzucone, dopóki podmiot (subject) znów się nie zmieni albo nie zostanie uruchomione uzgadnianie (reconcile).                                          |
+| `rateLimited`         | Spośród zadań oczekujących te, które wstrzymuje limit żądań.                                                                                                    |
+| `accounts`            | Aktywne konta potwierdzone przez aplikację.                                                                                                                     |
+| `groups`              | Grupy potwierdzone przez aplikację.                                                                                                                             |
+| `credentialsExpireAt` | Kiedy wygasają dane uwierzytelniające, jako data ISO, albo `null`, gdy nie wiadomo.                                                                             |
+| `decommission`        | Przy opcji `decommission`: wycofywanie celu z użytku albo `null`. Zobacz [Wycofanie celu z użytku](/docs/plugins/scim-provisioning/operations#retire-a-target). |
+
+Przy `userId` pole `user` zawiera, dla każdego celu, `targetId`, `account` (`remoteId`, `active`, `syncedAt` albo `null`) i `job` (`attempts`, `failed`, `lastStatus`, `lastError`, `nextAttemptAt` albo `null`).
+
+### Pozycje niepowodzeń \[#failure-items]
+
+Każda pozycja `scimProvisioningFailures` zawiera `targetId`, `kind`, `subjectId`, `failed`, `attempts`, `lastStatus`, `lastError` i `nextAttemptAt`. `kind` to `"user"`, `"group"` (grupa organizacji), `"team"`, `"role"`, `"resync"` (dodanie organizacji do kolejki dla jej zapisanego celu), `"reports"` (dodanie do kolejki podwładnych przełożonego) lub `"decommission"`. `subjectId` to identyfikator użytkownika, organizacji lub zespołu albo `<organization id>:<role>` dla grupy roli.
+
+### Pozycje rozbieżności \[#drift-items]
+
+Każda pozycja `scimProvisioningDrift` zawiera `remoteId`, `userName`, `externalId`, `active`, `userId` (gdy jest znany), `finding` i `detail`:
+
+| `finding`     | Znaczenie                                                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unmanaged`   | Nie ma tu powiązania, a jego `externalId` nie wskazuje żadnego użytkownika, którego aprowizuje ten cel: konto założono ręcznie albo innym narzędziem. |
+| `unlinked`    | Jego `externalId` wskazuje istniejącego tu użytkownika, ale żadne powiązanie nie prowadzi do tego konta.                                              |
+| `mismatch`    | Powiązane, ale dezaktywowane lub ze zmienioną nazwą w aplikacji albo nadal aktywne, choć użytkownik został usunięty.                                  |
+| `ours-active` | Jedno z kont wtyczki jest nadal aktywne w celu, który jest wycofywany lub został wycofany z użytku.                                                   |
+
+## Zdarzenia webhooków \[#webhook-events]
+
+Cel webhook wysyła każdą zmianę metodą POST jako JSON, z tymi nagłówkami:
+
+* `content-type: application/json`.
+* `x-scim-provisioning-event`: typ zdarzenia. Eksportowany jako `WEBHOOK_EVENT_HEADER`.
+* `x-scim-provisioning-signature`: `t=<unix seconds>,v1=<hex>`, gdzie `v1` to HMAC-SHA256 z `<t>.<body>` z `secret` celu jako kluczem. Eksportowany jako `WEBHOOK_SIGNATURE_HEADER`.
+
+| `type`            | Treść                                                          |
+| ----------------- | -------------------------------------------------------------- |
+| `user.upsert`     | `user`: użytkownik SCIM, z `externalId`                        |
+| `user.deactivate` | `user: { externalId }`                                         |
+| `user.delete`     | `user: { externalId }`, przy `deprovision: "delete"`           |
+| `group.upsert`    | `group`: grupa SCIM, z `displayName`, `externalId` i `members` |
+| `group.delete`    | `group: { externalId }`                                        |
+
+Każde zdarzenie ma też `id`, `schemaVersion` (`1`, eksportowane jako `WEBHOOK_SCHEMA_VERSION`), `target` (identyfikator celu) i `occurredAt` (kiedy wysłano tę próbę). Zobacz [Podpisane webhooki](/docs/plugins/scim-provisioning/targets#signed-webhooks).
+
+## Eksporty \[#exports]
+
+Z `@entro-auth/scim-provisioning`:
+
+* `scimProvisioning`, wtyczka serwerowa. Wtyczki klienta nie ma.
+* `defaultScimUser` i `splitName`, domyślne mapowanie.
+* `awsIamIdentityCenter`, `slack`, `atlassian`, `githubEnterprise`, `cloudflareAccess`, `profiles` i `slackUserName`.
+* `verifyWebhookSignature`, `webhookSignature`, `isWebhookSignatureError`, `WEBHOOK_SIGNATURE_HEADER`, `WEBHOOK_EVENT_HEADER` i `WEBHOOK_SCHEMA_VERSION`.
+* `isScimError`, `SCIM_USER_SCHEMA`, `SCIM_GROUP_SCHEMA` i `SCIM_ENTERPRISE_USER_SCHEMA`.
+* Typy, np. `ScimProvisioningOptions`, `Target`, `TargetOptions`, `ScimTarget`, `GoogleWorkspaceTarget`, `EntraIdTarget`, `WebhookTarget`, `TargetRegistryOptions`, `MapUserContext`, `ProvisionedUser`, `ScimUser`, `ScimAuth`, `DeliveryFailure`, `AuditEvent`, `AuditAction`, `WebhookEvent`, `WebhookSignatureError`, `StoredTargetView` i `FetchLike`.
+
+`ScimError` i `WebhookSignatureError` to typy. Sprawdzaj je za pomocą `isScimError` i `isWebhookSignatureError`, a nie `instanceof`.
+
+## Schemat \[#schema]
+
+Uruchom `npx @entro-auth/cli@latest migrate` albo `npx @entro-auth/cli@latest generate`, aby uzyskać schemat dla swojego adaptera, po dodaniu wtyczki oraz po włączeniu `registry`, `decommission` lub `audit`. Entro Auth dodaje do każdej tabeli pole klucza głównego `id`.
+
+| Tabela                         | Kiedy istnieje |
+| ------------------------------ | -------------- |
+| `scimProvisioningJob`          | Zawsze         |
+| `scimProvisioningLink`         | Zawsze         |
+| `scimProvisioningGroupLink`    | Zawsze         |
+| `scimProvisioningDecommission` | `decommission` |
+| `scimProvisioningAuditEvent`   | `audit`        |
+| `scimProvisioningTarget`       | `registry`     |
+
+### scimProvisioningJob \[#scimprovisioningjob]
+
+Kolejka: jedno zadanie na cel i podmiot.
+
+| Pole            | Typ       | Opis                                                                                                            |
+| --------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| `key`           | `string`  | Unikalne. Cel i podmiot.                                                                                        |
+| `targetId`      | `string`  | Indeksowane. Cel.                                                                                               |
+| `userId`        | `string`  | Indeksowane. Podmiot: identyfikator użytkownika, a w zadaniu grupy identyfikator organizacji, zespołu lub roli. |
+| `version`       | `number`  | Zwiększane przez każdą zmianę dodaną do kolejki, gdy zadanie istnieje.                                          |
+| `attempts`      | `number`  | Dotychczasowe nieudane próby. Limity żądań nie są liczone.                                                      |
+| `nextAttemptAt` | `date`    | Indeksowane. Termin wykonania zadania.                                                                          |
+| `lockedUntil`   | `date`    | Do kiedy zadanie jest zajęte przez dostarczenie.                                                                |
+| `failed`        | `boolean` | Czy zadanie zostało porzucone.                                                                                  |
+| `lastError`     | `string`  | Opcjonalne. Ostatni błąd, oczyszczony.                                                                          |
+| `lastStatus`    | `number`  | Opcjonalne. Ostatni status HTTP aplikacji.                                                                      |
+| `kind`          | `string`  | Opcjonalne. Co dostarcza zadanie. Puste dla użytkownika.                                                        |
+| `createdAt`     | `date`    | Kiedy utworzono zadanie.                                                                                        |
+| `updatedAt`     | `date`    | Kiedy ostatnio je zmieniono.                                                                                    |
+
+### scimProvisioningLink \[#scimprovisioninglink]
+
+Rekord wtyczki dla każdego konta, które utworzyła lub przejęła.
+
+| Pole         | Typ       | Opis                                                                              |
+| ------------ | --------- | --------------------------------------------------------------------------------- |
+| `key`        | `string`  | Unikalne. Cel i użytkownik.                                                       |
+| `targetId`   | `string`  | Indeksowane. Cel.                                                                 |
+| `userId`     | `string`  | Indeksowane. Użytkownik Entro Auth.                                               |
+| `remoteId`   | `string`  | Indeksowane. Identyfikator konta w aplikacji. Puste, gdy trwa tworzenie.          |
+| `userName`   | `string`  | Ostatnio wysłany `userName`.                                                      |
+| `externalId` | `string`  | Opcjonalne. Ostatnio wysłane `externalId`.                                        |
+| `active`     | `boolean` | Czy konto jest aktywne w aplikacji.                                               |
+| `adopted`    | `boolean` | Opcjonalne. Przejęte dzięki `adopt`: nigdy nie jest usuwane, tylko dezaktywowane. |
+| `syncedAt`   | `date`    | Kiedy ostatnio je dostarczono.                                                    |
+
+### scimProvisioningGroupLink \[#scimprovisioninggrouplink]
+
+| Pole             | Typ       | Opis                                                                           |
+| ---------------- | --------- | ------------------------------------------------------------------------------ |
+| `key`            | `string`  | Unikalne. Cel i grupa.                                                         |
+| `targetId`       | `string`  | Indeksowane. Cel.                                                              |
+| `organizationId` | `string`  | Indeksowane. Organizacja, do której należy grupa.                              |
+| `kind`           | `string`  | Opcjonalne. `group` (organizacja), `team` lub `role`.                          |
+| `subjectId`      | `string`  | Opcjonalne. Identyfikator organizacji, zespołu lub roli.                       |
+| `remoteId`       | `string`  | Indeksowane. Identyfikator grupy w aplikacji. Puste, gdy trwa tworzenie.       |
+| `displayName`    | `string`  | Ostatnio wysłana nazwa wyświetlana.                                            |
+| `adopted`        | `boolean` | Opcjonalne. Przejęta dzięki `adopt`: nigdy nie jest usuwana, tylko opróżniana. |
+| `syncedAt`       | `date`    | Kiedy ostatnio ją dostarczono.                                                 |
+
+### scimProvisioningDecommission \[#scimprovisioningdecommission]
+
+Jeden wiersz na każdy cel, którego wycofywanie z użytku rozpoczęto. Tylko z `decommission`.
+
+| Pole          | Typ      | Opis                                                               |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| `targetId`    | `string` | Unikalne. Cel.                                                     |
+| `phase`       | `string` | `deactivate` lub `purge`.                                          |
+| `state`       | `string` | `running`, `complete` lub `cancelled`.                             |
+| `cursor`      | `string` | Opcjonalne. Miejsce, do którego doszło przeglądanie rekordów celu. |
+| `revision`    | `number` | Zwiększane przy każdym zapisie.                                    |
+| `total`       | `number` | Liczba kont do przetworzenia w chwili rozpoczęcia.                 |
+| `groupsTotal` | `number` | Liczba grup do przetworzenia w chwili rozpoczęcia.                 |
+| `startedAt`   | `date`   | Kiedy je rozpoczęto.                                               |
+| `startedBy`   | `string` | Kto je rozpoczął: `server` lub `user:<id>`.                        |
+| `completedAt` | `date`   | Opcjonalne. Kiedy się zakończyło.                                  |
+| `cancelledAt` | `date`   | Opcjonalne. Kiedy je anulowano.                                    |
+| `cancelledBy` | `string` | Opcjonalne. Kto je anulował.                                       |
+| `destination` | `string` | Opcjonalne. Aplikacja, w której je rozpoczęto.                     |
+| `updatedAt`   | `date`   | Kiedy ostatnio je zmieniono.                                       |
+
+### scimProvisioningAuditEvent \[#scimprovisioningauditevent]
+
+Tylko z `audit`. Indeksy na `targetId` z `key` oraz na `organizationId` z `key`.
+
+| Pole             | Typ      | Opis                                                                                           |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `key`            | `string` | Unikalne. Czas, a po nim losowe znaki, więc klucze sortują się według czasu.                   |
+| `createdAt`      | `date`   | Indeksowane. Kiedy wystąpiło zdarzenie.                                                        |
+| `targetId`       | `string` | Indeksowane. Cel.                                                                              |
+| `organizationId` | `string` | Opcjonalne, indeksowane. Organizacja celu. `null` dla celu w kodzie.                           |
+| `actor`          | `string` | `user:<id>`, `server` lub `system`.                                                            |
+| `action`         | `string` | Działanie. Zobacz [Historia audytu](/docs/plugins/scim-provisioning/operations#audit-history). |
+| `detail`         | `string` | Opcjonalne. Kilka pól, jako JSON. Nigdy sekrety.                                               |
+
+### scimProvisioningTarget \[#scimprovisioningtarget]
+
+Zapisane cele organizacji. Tylko z `registry`.
+
+| Pole             | Typ       | Opis                                                                                                                                                                  |
+| ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targetId`       | `string`  | Unikalne. Wygenerowany identyfikator celu.                                                                                                                            |
+| `organizationId` | `string`  | Indeksowane. Organizacja, do której należy cel i która jako jedyna do niego trafia.                                                                                   |
+| `type`           | `string`  | `scim`, `google-workspace` lub `webhook`.                                                                                                                             |
+| `config`         | `string`  | Ustawienia, jako JSON.                                                                                                                                                |
+| `sealed`         | `string`  | Dane uwierzytelniające, zaszyfrowane. Zobacz [Jak przechowywane są dane uwierzytelniające](/docs/plugins/scim-provisioning/organizations#how-credentials-are-stored). |
+| `enabled`        | `boolean` | Czy dostarczenia są wykonywane.                                                                                                                                       |
+| `createdAt`      | `date`    | Kiedy go utworzono.                                                                                                                                                   |
+| `updatedAt`      | `date`    | Kiedy ostatnio go zmieniono.                                                                                                                                          |
+
+## Powiązane \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/scim-provisioning" title="SCIM provisioning">
+    Zainstaluj wtyczkę i podłącz pierwszy cel.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/targets" title="Cele">
+    Skonfiguruj cele SCIM, Google Workspace, Microsoft Entra ID i webhook.
+  </Card>
+
+  <Card href="/docs/plugins/scim-provisioning/security" title="Bezpieczeństwo">
+    Sprawdź, co opuszcza twój serwer i jak jest to chronione.
+  </Card>
+</Cards>

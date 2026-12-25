@@ -1,0 +1,251 @@
+---
+icon: pluginsSCIMProvisioningOperations
+sidebarTitle: "Eksploatacja"
+title: Eksploatacja
+description: Uruchamiaj kolejkę aprowizacji, obsługuj ponowienia i limity żądań, obserwuj status i rozbieżności, otrzymuj alerty o niepowodzeniach, prowadź historię audytu i wycofuj cel z użytku.
+---
+
+Kolejka wtyczki znajduje się w twojej bazie danych, w tabeli `scimProvisioningJob`. Ta strona opisuje, jak działa kolejka i jak ją obserwować. Wszystkie endpointy na tej stronie działają tylko na serwerze: wywołuj je przez `auth.api` z własnego kodu serwerowego.
+
+## Zaplanowane uruchomienie \[#the-scheduled-run]
+
+`scimProvisioningRun` dostarcza zadania, których termin nadszedł. Wywołuj go według harmonogramu, na przykład co minutę:
+
+```ts title="provisioning-cron.ts"
+const { done, retry, failed, busy } = await auth.api.scimProvisioningRun({
+  body: { limit: 50 },
+});
+```
+
+Każde uruchomienie:
+
+1. Pobiera do `limit` zadań, których termin nadszedł, domyślnie 50, a najwyżej 500. Partia jest dzielona równo między cele (target), które mają takie zadania, więc jedna wolna aplikacja lub jedna duża zaległość nie wstrzymuje pozostałych.
+2. Dostarcza je, po `concurrency` naraz, domyślnie po 4.
+3. Następnie usuwa zdarzenia audytu starsze niż `audit.keepDays` i sprawdza, kiedy wygasają dane uwierzytelniające celów. Każda z tych czynności działa najwyżej raz na godzinę na proces serwera.
+
+Odpowiedź podaje liczbę zadań, które zostały dostarczone (`done`), zostaną ponowione (`retry`), zostały porzucone (`failed`) lub były właśnie dostarczane przez kogoś innego (`busy`).
+
+Dostarczenie rezerwuje swoje zadanie na ograniczony czas, zanim się zacznie, więc dwa serwery nigdy nie dostarczają tego samego zadania jednocześnie. Kilka serwerów lub kilka zaplanowanych uruchomień może współdzielić jedną kolejkę. Dostarczenie, które zostało przerwane, na przykład gdy platforma serverless zatrzymała pracę w tle, przejmuje późniejsze uruchomienie, gdy rezerwacja wygaśnie.
+
+## Ponawianie \[#retries]
+
+Nieudane dostarczenie liczy się jako próba, z wyjątkiem limitu żądań. Następna próba czeka `retry.baseDelayMs`, domyślnie 30 sekund, z podwojeniem przy każdej próbie i górną granicą 6 godzin, albo dłużej, jeśli prosi o to `Retry-After` aplikacji, najwyżej dobę.
+
+To, co dzieje się dalej, zależy od błędu:
+
+| Błąd                                                                                             | Obsługa                                                                                                                |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `408`, `429`, `5xx`, przekroczenie limitu czasu lub błąd sieci                                   | Ponawiany.                                                                                                             |
+| `401` lub `403`                                                                                  | Ponawiany, ze wskazówką w błędzie, aby sprawdzić dane uwierzytelniające celu. Naprawić je musi host, a nie użytkownik. |
+| Przekierowanie albo `404` dla całej kolekcji `/Users` lub `/Groups`                              | Ponawiany, z „check the target's url” w błędzie.                                                                       |
+| Pomyślna odpowiedź większa, niż wtyczka odczytuje                                                | Ponawiany. Zobacz [Rozmiar odpowiedzi](/docs/plugins/scim-provisioning/security#response-size).                        |
+| Każdy inny `4xx`, np. odrzucony atrybut lub konto, którego nie można przejąć                     | Od razu kończy zadanie niepowodzeniem.                                                                                 |
+| Błąd w twoim własnym kodzie lub bazie danych: `mapUser`, `include`, `entitlements` lub zapytanie | Ponawiany, a przy `retry.maxAttempts` kończy zadanie niepowodzeniem.                                                   |
+
+Błąd od aplikacji, który podlega ponawianiu, jest ponawiany także po przekroczeniu `retry.maxAttempts`, co 6 godzin. Takie zadanie status liczy jako takie, które **utknęło** (stuck). Wraca do działania samo, gdy aplikacja lub jej dane uwierzytelniające zostaną naprawione.
+
+Zadanie, które **zakończyło się niepowodzeniem** (failed), czeka, aż jego użytkownik lub grupa znowu się zmieni albo zostanie uruchomione uzgadnianie (reconcile): jedno i drugie dodaje je ponownie do kolejki z wyzerowanymi próbami. Gdy naprawisz dane uwierzytelniające celu lub skończy się awaria, uruchom [uzgadnianie](#reconcile), aby dostarczyć oczekujące zadania od razu, a nie przy ich następnym ponowieniu.
+
+Sam `404` dla jednego konta nie jest uznawany za dowód, że konta „już nie ma”. Wtyczka sprawdza na liście kont aplikacji, czy konto nadal istnieje, być może pod innym ID, ponieważ błędny adres URL odpowiada `404` na wszystko.
+
+Zanim wtyczka utworzy konto lub grupę, zapisuje je jako oczekujące. Jeśli odpowiedź aplikacji zaginie, następne dostarczenie najpierw szuka konta, więc konto zostaje powiązane, a nie utworzone dwa razy, a późniejsza deaprowizacja nadal je znajduje.
+
+## Limity żądań \[#rate-limits]
+
+Gdy aplikacja odpowiada `429` albo Google Workspace odpowiada swoim `403` oznaczającym limit żądań (rate limit), zadanie czeka przez `Retry-After` aplikacji albo minutę, jeśli go nie podała, a co najmniej 10 sekund. Pozostałe zadania tego celu w kolejce też czekają do tego momentu, zamiast sprawdzać to osobno własnym żądaniem. Limit żądań nigdy nie liczy się jako próba, więc duża pierwsza synchronizacja nigdy nie zostawia zadań, które utknęły, ani nie wywołuje `onFailure`.
+
+Status liczy zadania wstrzymane przez limit żądań jako `rateLimited`. Zadanie objęte limitem żądań, które trafiło do kolejki ponad dobę temu, jest zapisywane w logu jako błąd, ponieważ aplikacja może go nigdy nie przepuścić.
+
+Dla aplikacji, która publikuje swój limit, ustaw `maxRequestsPerMinute` w celu. Żądania czekają wtedy na swoją kolej. Żądanie, które czekałoby dłużej niż 30 sekund, wraca do kolejki tak, jakby aplikacja odpowiedziała `429`, a zaplanowane uruchomienie pobiera tylko tyle zadań tego celu, ile mieści się mniej więcej w minucie. Limit jest liczony na proces serwera: gdy dostarcza kilka procesów naraz, podziel go między nie.
+
+## Uzgadnianie \[#reconcile]
+
+Uzgadnianie dodaje wszystko ponownie do kolejki:
+
+* każdego użytkownika, w celach, które go dotyczą;
+* każdego użytkownika, który nadal ma konto w celu, ale już tu nie istnieje, dzięki czemu utracona deaprowizacja zostaje naprawiona;
+* każdą grupę każdego celu z grupami, w tym grupy, których organizacja, zespół lub rola już nie istnieje.
+
+Działa strona po stronie. Wywołuj je, aż `next` będzie miało wartość `null`:
+
+```ts title="reconcile.ts"
+let next: string | null = null;
+do {
+  ({ next } = await auth.api.scimProvisioningReconcile({
+    body: { limit: 200, after: next ?? undefined },
+  }));
+} while (next);
+```
+
+`limit` ma wartość od 1 do 10 000, domyślnie 500. Przekaż `targetId`, aby uzgodnić jeden cel. Zaplanowane uruchomienie dostarcza to, co uzgadnianie dodało do kolejki. Na platformie, która ogranicza pracę jednego wywołania, wywołuj jedną stronę na wywołanie i przekazuj `next` do następnego.
+
+Uruchom uzgadnianie po dodaniu celu, po zmianie opcji celu oraz po awarii lub naprawie danych uwierzytelniających.
+
+## Dodawanie zmiany do kolejki \[#queue-a-change]
+
+Niektóre zmiany nie przechodzą przez hooki obserwowane przez wtyczkę: członkostwa zapisywane przez synchronizację SSO, przez przychodzącą [wtyczkę SCIM](/docs/plugins/scim) lub przez twoje własne zapisy w bazie danych oraz dane, które twoje funkcje `include` lub `entitlements` odczytują z innych miejsc. Dodawaj je do kolejki:
+
+```ts title="queue.ts"
+// A user's account, and the groups they are in now.
+await auth.api.scimProvisioningQueue({ body: { userId } });
+
+// An organization's groups: its own, its teams', and its roles'.
+await auth.api.scimProvisioningQueue({ body: { organizationId } });
+
+// Someone removed from an organization: pass both.
+await auth.api.scimProvisioningQueue({ body: { userId, organizationId } });
+```
+
+Dodaj `targetId`, aby dodać zmianę do kolejki tylko w jednym celu. Odpowiedź podaje, ile zadań trafiło do kolejki, a dostarczanie zaczyna się w tle.
+
+## Status \[#status]
+
+```ts title="status.ts"
+// Every target: queued, waiting, stuck, failed, rate limited, accounts, groups.
+const { targets } = await auth.api.scimProvisioningStatus({ body: {} });
+
+// One user's account and job at each target.
+const { user } = await auth.api.scimProvisioningStatus({ body: { userId } });
+
+// The jobs that failed or are stuck, with their last error.
+const { items, next } = await auth.api.scimProvisioningFailures({ body: { limit: 100 } });
+```
+
+`scimProvisioningStatus` zwraca wszystkie cele, chyba że stronicujesz przez `limit` i `after`. Z rejestrem zwraca domyślnie 25 celów na stronę. Pola opisuje [dokumentacja referencyjna](/docs/plugins/scim-provisioning/reference#status-fields).
+
+### Rozbieżności \[#drift]
+
+`scimProvisioningDrift` odczytuje stronę własnej listy kont aplikacji i zgłasza każde konto, które nie jest takie, jakie powinno być według wtyczki:
+
+```ts title="drift.ts"
+const { items, scanned, next } = await auth.api.scimProvisioningDrift({
+  body: { targetId: "crm", limit: 100 },
+});
+```
+
+Każda pozycja ma `finding`: `unmanaged` (utworzone ręcznie lub przez inne narzędzie), `unlinked` (ma `externalId` użytkownika stąd, ale nie wskazuje na nie żaden rekord), `mismatch` (dezaktywowane lub ze zmienioną nazwą w aplikacji albo nadal aktywne, mimo że użytkownik został usunięty) lub `ours-active` (nadal aktywne w celu, który jest wycofywany z użytku). Raport niczego nie zmienia: stan wtyczki wysyła ponownie uzgadnianie albo dodanie użytkownika do kolejki. W Google Workspace i Entra ID każde konto, którego wtyczka nie utworzyła, ma `unmanaged`, ponieważ na liście jest cały katalog. Odbiorca webhooków nie udostępnia listy, więc nie ma raportu rozbieżności (drift).
+
+## Alerty \[#alerts]
+
+`onFailure` jest wywoływane, gdy dostarczenie zostaje porzucone, oraz raz, gdy dostarczenie osiągnie `retry.maxAttempts`. Użyj tej opcji, aby otrzymać alert o deaprowizacji, która nie dochodzi do skutku:
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets,
+  onFailure: async ({ targetId, kind, subjectId, error, status, attempts, failed }) => {
+    await alerts.send(`provisioning ${kind} ${subjectId} at ${targetId}: ${error}`);
+  },
+});
+```
+
+| Pole        | Opis                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `targetId`  | Cel.                                                                                                                                                         |
+| `kind`      | `"user"`, `"group"` (grupa organizacji), `"team"`, `"role"` lub `"credentials"`. Mogą dojść kolejne wartości.                                                |
+| `subjectId` | ID użytkownika, organizacji lub zespołu, `<organization id>:<role>`, a dla `"credentials"` ID celu.                                                          |
+| `error`     | Błąd, z własnym komunikatem aplikacji, jeśli go podała, [oczyszczony](/docs/plugins/scim-provisioning/security#text-from-applications).                      |
+| `status`    | Status HTTP aplikacji albo `null`: przekroczenie limitu czasu, błąd sieci, błąd z twojego własnego kodu albo `404` lub przekierowanie od odbiorcy webhooków. |
+| `attempts`  | Dotychczasowa liczba prób.                                                                                                                                   |
+| `failed`    | `true`, jeśli zadanie zostało porzucone, `false`, jeśli jest nadal ponawiane.                                                                                |
+
+`onFailure` ma 5 sekund. Rzucony przez nie błąd lub przekroczenie limitu czasu trafia do logu i nie wpływa na dostarczanie. Nie jest wywoływane przy limitach żądań.
+
+## Wygasanie danych uwierzytelniających \[#credentials-expiry]
+
+Tokeny i client secrety wygasają. Powiedz wtyczce kiedy, ustawiając w celu `credentialsExpireAt` jako `Date` lub datę ISO 8601. Bez tej opcji z tokenu bearer, który jest JWT, odczytywane jest jego własne `exp`.
+
+Zaplanowane uruchomienie sprawdza wygasanie w każdym celu, najwyżej raz na godzinę na proces:
+
+* **W ciągu 30 dni:** ostrzeżenie w logu, raz dziennie.
+* **W ciągu 7 dni lub po terminie:** błąd w logu i `onFailure` z `kind: "credentials"`, raz dziennie na cel. `failed` ma wartość `true`, gdy dane uwierzytelniające już wygasły.
+
+„Raz dziennie” obowiązuje łącznie dla wszystkich twoich serwerów: wtyczka odnotowuje każdy alert w bazie danych. `scimProvisioningStatus` pokazuje `credentialsExpireAt` każdego celu.
+
+## Historia audytu \[#audit-history]
+
+Z `audit` wtyczka zapisuje w tabeli `scimProvisioningAuditEvent`, kto i kiedy podłączył, zmienił, usunął lub wycofał z użytku (decommission) który cel. Po włączeniu tej opcji uruchom migrację.
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets,
+  audit: { keepDays: 400, onEvent: (event) => siem.send(event) },
+});
+
+const { items, next } = await auth.api.scimProvisioningAuditEvents({
+  body: { targetId: "crm", limit: 100 },
+});
+```
+
+Każde zdarzenie ma `at`, `targetId`, `organizationId` (`null` dla celu w kodzie), `actor`, `action` i `detail`:
+
+* `action` to `target.created`, `target.updated` lub `target.deleted` dla zapisanych celów organizacji albo `decommission.started`, `decommission.cancelled`, `decommission.completed`, `decommission.forgot`, `purge.started` lub `purge.completed`. Mogą dojść kolejne wartości.
+* `actor` to `user:<id>` przez trasy rejestru, `server` dla wywołania `auth.api` z twojego kodu albo `system` dla samej wtyczki, na przykład gdy kończy się wycofywanie z użytku.
+* `detail` zawiera kilka pól, np. które z `settings`, `credentials` i `enabled` się zmieniły. Nigdy nie zawiera sekretu.
+
+Zdarzenia są wyświetlane od najnowszych, dla jednego celu (także usuniętego), jednej organizacji lub wszystkich. Zapisywane są zmiany, a nie odczyty. Zdarzenie jest zapisywane po zmianie, którą odnotowuje: jeśli ten zapis się nie powiedzie, trafia to do logu, a zmiana pozostaje w mocy. `onEvent` otrzymuje każde zdarzenie w chwili zapisu i ma 5 sekund na jego przyjęcie.
+
+## Wycofanie celu z użytku \[#retire-a-target]
+
+Usunięcie celu z konfiguracji zatrzymuje wysyłanie do niego i nic więcej: każde konto, które utworzył, pozostaje aktywne w aplikacji, a każda grupa zachowuje członków. Aby najpierw usunąć wszystkich z aplikacji, wycofaj cel z użytku. Każde konto utworzone tam przez wtyczkę zostaje dezaktywowane, a każda grupa opróżniona, ale zachowana. Nic nie jest usuwane, bez względu na `deprovision` celu.
+
+<Steps>
+  <Step>
+    ### Włącz wycofywanie z użytku \[#turn-on-decommissioning]
+
+    Ustaw we wtyczce `decommission: true`, co dodaje tabelę `scimProvisioningDecommission`, i uruchom migrację.
+  </Step>
+
+  <Step>
+    ### Oznacz cel i wdróż \[#mark-the-target-and-deploy]
+
+    Ustaw w celu `decommission: true`. Cel jest wtedy zamrożony: nic nie jest do niego wysyłane, a zmiany czekają. Nic nie jest jeszcze dezaktywowane.
+  </Step>
+
+  <Step>
+    ### Rozpocznij wycofywanie z użytku \[#start-it]
+
+    Najpierw wyświetl podgląd. Odpowiedź zawiera `accounts`, czyli liczbę kont, które zostaną dezaktywowane, `groups`, `shared` i `decommission`. Potem rozpocznij wycofywanie z użytku z `confirm` ustawionym na tę liczbę kont, tak aby osoba, która je rozpoczyna, na pewno przeczytała podgląd:
+
+    ```ts title="retire.ts"
+    const preview = await auth.api.scimProvisioningDecommission({
+      body: { targetId: "crm", preview: true },
+    });
+    console.log(preview);
+
+    // After reading the preview: confirm the number of accounts it showed.
+    await auth.api.scimProvisioningDecommission({
+      body: { targetId: "crm", confirm: 120 },
+    });
+    ```
+
+    `shared` podaje, ilu z tych kont i grup nadal używa inny cel w tej samej aplikacji. Pozostają one bez zmian, a usuwane są tylko ich rekordy należące do tego celu. `shared` ma wartość `null`, gdy jest ich zbyt wiele, aby je policzyć.
+  </Step>
+
+  <Step>
+    ### Poczekaj na zakończenie \[#wait-for-it-to-complete]
+
+    Zaplanowane uruchomienie prowadzi je dalej, po jednej stronie liczącej 50 kont naraz, w tempie celu. Wycofywanie z użytku jest zakończone, gdy żadne z kont wtyczki nie jest tam aktywne i nic dla tego celu nie czeka w kolejce ani nie kończy się niepowodzeniem.
+  </Step>
+
+  <Step>
+    ### Usuń cel \[#remove-the-target]
+
+    Po zakończeniu usuń cel z konfiguracji. Zakończone wycofanie z użytku jest ostateczne dla tego ID celu: aby znowu używać aplikacji, dodaj ją pod nowym ID.
+  </Step>
+</Steps>
+
+Status pokazuje wycofywanie z użytku w każdym celu jako `decommission`, z polami `phase`, `state`, `accounts` (nadal aktywne), `groups`, `total`, `groupsTotal`, `startedAt`, `startedBy`, `completedAt`, `cancelledAt` oraz, w trakcie działania, `estimatedCompletionAt`. `state` ma jedną z wartości:
+
+* `frozen`: oznaczony, nierozpoczęty.
+* `running`.
+* `blocked`: wszystko, co zostało, zakończyło się niepowodzeniem lub utknęło albo cel wskazuje teraz inną aplikację niż ta, w której rozpoczęto wycofywanie z użytku. Przyczynę podaje `scimProvisioningFailures`.
+* `paused`: zapisany cel, który jest wyłączony lub którego danych uwierzytelniających nie można odczytać.
+* `complete` lub `cancelled`.
+
+**Anuluj** przez `{ targetId, cancel: true }`, zanim wycofywanie z użytku się zakończy. Każde dezaktywowane konto, którego użytkownik nadal powinien je mieć, zostaje ponownie włączone, a grupy odzyskują członków. Najpierw anuluj, a potem usuń oznaczenie: dopóki cel jest oznaczony, pozostaje zamrożony. Samo usunięcie oznaczenia nie anuluje rozpoczętego wycofywania z użytku.
+
+**Konto, którego nie da się przetworzyć**, na przykład takie, którego aplikacja nie chce dezaktywować, możesz załatwić ręcznie w aplikacji, a potem zapomnieć: `{ targetId, forget: [userId] }`, najwyżej 100 naraz. Usuwa to rekordy tych kont we wtyczce i ich zadania, więc wycofywanie z użytku może się zakończyć. Zapominane są tylko konta, których zadanie zakończyło się niepowodzeniem lub utknęło. Pozostałe są zwracane jako `skipped`.
+
+**Usuń trwale (purge)** przez `{ targetId, phase: "purge" }`, dopiero po zakończeniu wycofywania z użytku, aby usunąć każde dezaktywowane przez nie konto oraz grupy celu. Konta, które wtyczka przejęła przez `adopt`, pozostają, dezaktywowane, a przejęte grupy pozostają, opróżnione. Trwałe usunięcie ponad 500 kont wymaga `confirm` z ich liczbą, którą pokazuje `preview: true`. Trwałego usunięcia nie można anulować, a w większości aplikacji nie można go cofnąć.
+
+`scimProvisioningDecommission` służy do celów w kodzie. Zapisany cel organizacji wycofuje się z użytku przez [rejestr](/docs/plugins/scim-provisioning/organizations#retire-a-stored-target), bez oznaczenia.

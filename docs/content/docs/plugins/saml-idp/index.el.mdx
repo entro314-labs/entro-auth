@@ -1,0 +1,299 @@
+---
+icon: pluginsSAMLIdP
+sidebarTitle: "SAML IdP"
+title: Πάροχος ταυτότητας SAML
+description: Κάντε τον διακομιστή Entro Auth σας πάροχο ταυτότητας SAML 2.0, από τον οποίο δέχονται συνδέσεις άλλες εφαρμογές.
+---
+
+Το plugin SAML IdP κάνει τον διακομιστή Entro Auth σας πάροχο ταυτότητας [SAML 2.0](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf). Οι χρήστες σας συνδέονται σε άλλες εφαρμογές, όπως Microsoft 365, Google Workspace, Okta, Salesforce ή AWS, με τη συνεδρία που έχουν ήδη στην εφαρμογή σας.
+
+Η σύνδεση SAML συνδέει δύο συστήματα:
+
+* **Πάροχος ταυτότητας (IdP)**: ελέγχει την ταυτότητα του χρήστη και εγγυάται ποιος είναι. Με αυτό το plugin, είναι ο διακομιστής Entro Auth σας.
+* **Πάροχος υπηρεσιών (SP)**: η εφαρμογή στην οποία συνδέεται ο χρήστης. Στέλνει τον χρήστη στον IdP με ένα αίτημα σύνδεσης (ένα AuthnRequest) και λαμβάνει μια υπογεγραμμένη απόκριση στο Assertion Consumer Service (ACS) του, ένα endpoint του παρόχου υπηρεσιών.
+
+Η απόκριση μεταφέρει ένα assertion για τον χρήστη. Το NameID του είναι το αναγνωριστικό με το οποίο γνωρίζει τον χρήστη ο πάροχος υπηρεσιών, όπως το email του, και τα attributes του μεταφέρουν τα υπόλοιπα, όπως ονόματα ή ομάδες.
+
+Το plugin υλοποιεί την πλευρά IdP του [Web Browser SSO profile](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf) (§4.1). Δέχεται αιτήματα μέσω των bindings HTTP-Redirect και HTTP-POST και απαντά πάντα μέσω HTTP-POST.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+Αυτό το plugin και το [plugin SSO](/docs/plugins/sso) είναι οι δύο κατευθύνσεις του SAML:
+
+| Θέλετε                                                                                                                    | Χρησιμοποιήστε                         |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Οι χρήστες να συνδέονται στην **εφαρμογή σας** μέσω του παρόχου ταυτότητας της εταιρείας τους, όπως το Okta ή το Entra ID | [`@entro-auth/sso`](/docs/plugins/sso) |
+| Οι χρήστες να συνδέονται σε **άλλες εφαρμογές** με τον λογαριασμό που έχουν στην εφαρμογή σας                             | `@entro-auth/saml-idp`                 |
+
+Μία εφαρμογή μπορεί να χρησιμοποιεί και τα δύο. Τότε οι χρήστες συνδέονται στην εφαρμογή σας μέσω του παρόχου ταυτότητας της εταιρείας τους, και η εφαρμογή σας τους συνδέει σε εφαρμογές SAML. Δείτε την ενότητα [Χρήση με το plugin SSO](#use-with-the-sso-plugin).
+
+Για να επιτρέψετε σε άλλες εφαρμογές να συνδέονται με την εφαρμογή σας μέσω OAuth 2.1 ή OpenID Connect αντί για SAML, χρησιμοποιήστε το plugin [Πάροχος OAuth](/docs/plugins/oauth-provider).
+
+## Δυνατότητες \[#features]
+
+* Σύνδεση SP-initiated και [IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in)
+* Πάροχοι υπηρεσιών [στον κώδικα, από μεταδεδομένα ή αποθηκευμένοι στη βάση δεδομένων](/docs/plugins/saml-idp/service-providers), με διαχείριση μέσω API
+* [Μορφές NameID και αντιστοίχιση attributes](/docs/plugins/saml-idp/users-and-access), με κανόνες οργανισμού και ένα hook `authorize`
+* [Υπογεγραμμένα και κρυπτογραφημένα assertions](/docs/plugins/saml-idp/signing-and-encryption), εναλλαγή κλειδιών και ένα κλειδί υπογραφής που μπορεί να διαχειρίζεται το plugin
+* [Single Logout](/docs/plugins/saml-idp/single-logout)
+* [Ένας πάροχος ταυτότητας ανά οργανισμό](/docs/plugins/saml-idp/multi-tenant)
+* [Έλεγχος ταυτότητας step-up](/docs/plugins/saml-idp/flows#requested-authentication-context) μέσω του `RequestedAuthnContext`
+* [Συμβάντα και audit log](/docs/plugins/saml-idp/reference#events)
+
+## Provisioning \[#provisioning]
+
+Το plugin συνδέει χρήστες. Για να δημιουργείτε, να ενημερώνετε και να απενεργοποιείτε τους λογαριασμούς τους στους παρόχους υπηρεσιών πριν από τη σύνδεση, χρησιμοποιήστε μαζί του το [plugin SCIM provisioning](/docs/plugins/scim-provisioning). Ορισμένοι πάροχοι υπηρεσιών, όπως το Microsoft 365 και το Google Workspace, δεν δημιουργούν λογαριασμούς από συνδέσεις SAML. Το NameID που στέλνει αυτό το plugin πρέπει τότε να είναι ίσο με την τιμή που έγραψε το provisioning για τον λογαριασμό. Δείτε την ενότητα [Χρήση με το plugin SAML IdP](/docs/plugins/scim-provisioning/with-saml).
+
+## Απαιτήσεις \[#requirements]
+
+* **Μια βάση δεδομένων που επιβάλλει περιορισμούς μοναδικότητας.** Η προστασία από επιθέσεις επανάληψης (replay) και το μητρώο βασίζονται στο ότι η βάση δεδομένων απορρίπτει μια δεύτερη εισαγωγή. Ο in-memory adapter του Entro Auth δεν τους επιβάλλει, οπότε χρησιμοποιήστε τον μόνο για ανάπτυξη.
+* **Με `secondaryStorage`, ορίστε [`verification.storeInDatabase: true`](/docs/reference/options#verification).** Οι εκκρεμείς συνδέσεις και τα βήματα αποσύνδεσης είναι τιμές επαλήθευσης που πρέπει να καταναλώνονται μόνο μία φορά.
+* **Επαληθευμένα email.** Από προεπιλογή, οι χρήστες των οποίων το email δεν είναι επαληθευμένο δεν λαμβάνουν assertions. Δείτε την ενότητα [Πολιτική λογαριασμών](/docs/plugins/saml-idp/users-and-access#account-policy).
+* **Ένα σταθερό base URL**, μέσω του `baseURL` του Entro Auth ή του `baseURL` του plugin. Χωρίς αυτό, τα URLs του IdP ακολουθούν την κεφαλίδα `Host` του αιτήματος.
+* **Node.js 24.7 ή νεότερο**, όπως ορίζει το πεδίο `engines` του πακέτου. Τα tests του plugin σε αυτό το αποθετήριο εκτελούνται μόνο σε Node.js.
+
+Το plugin επικυρώνει κάθε εισερχόμενο μήνυμα SAML έναντι των σχημάτων του OASIS με ένα build της libxml2 σε WebAssembly, το `wasm/xsd.wasm`, που περιλαμβάνεται στο πακέτο:
+
+* Στο Node.js, το plugin διαβάζει αυτό το αρχείο από τον κατάλογο του δικού του πακέτου. Αφήστε το πακέτο εκτός του bundle του διακομιστή σας. Στο Next.js, προσθέστε `serverExternalPackages: ["@entro-auth/saml-idp"]` στο `next.config`. Διαφορετικά, κάθε αίτημα SAML αποτυγχάνει με ένα σφάλμα που λέει ότι δεν ήταν δυνατή η ανάγνωση του validator.
+* Στο Cloudflare Workers, το πακέτο κάνει import το `wasm/xsd.wasm` ως module WebAssembly, οπότε ο bundler σας πρέπει να υποστηρίζει imports `.wasm`. Χρειάζεται επίσης το compatibility flag `nodejs_compat`, επειδή χρησιμοποιεί το `node:crypto`.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro-auth/saml-idp
+    ```
+  </Step>
+
+  <Step>
+    ### Δημιουργία κλειδιού υπογραφής \[#create-a-signing-key]
+
+    Ο IdP υπογράφει κάθε απόκριση με ένα κλειδί RSA, και οι πάροχοι υπηρεσιών εμπιστεύονται το πιστοποιητικό του. Ένα αυτοϋπογεγραμμένο (self-signed) πιστοποιητικό είναι φυσιολογικό στο SAML: οι πάροχοι υπηρεσιών εμπιστεύονται το ίδιο το πιστοποιητικό, όχι μια αρχή πιστοποίησης.
+
+    ```bash
+    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    ```
+
+    Αποθηκεύστε το `idp.key` στον διαχειριστή μυστικών (secret manager) σας και περάστε και τα δύο αρχεία στο plugin ως strings PEM. Για να αφήσετε το plugin να δημιουργεί, να αποθηκεύει και να εναλλάσσει το κλειδί, χρησιμοποιήστε αντί γι' αυτό το [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "entro-auth";
+    import { samlIdp } from "@entro-auth/saml-idp"; // [!code highlight]
+
+    const privateKey = process.env.SAML_IDP_PRIVATE_KEY;
+    const certificate = process.env.SAML_IDP_CERT;
+
+    if (!privateKey || !certificate) {
+      throw new Error("SAML_IDP_PRIVATE_KEY and SAML_IDP_CERT are required");
+    }
+
+    export const auth = entroAuth({
+      baseURL: "https://auth.example.com",
+      plugins: [
+        samlIdp({ // [!code highlight]
+          entityId: "https://auth.example.com/api/auth/saml2/idp", // [!code highlight]
+          loginPage: "/sign-in", // [!code highlight]
+          signing: { privateKey, certificate }, // [!code highlight]
+          serviceProviders: [], // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    * Το `entityId` είναι το μόνιμο όνομα του IdP. Οι πάροχοι υπηρεσιών το δεσμεύουν (pin), οπότε επιλέξτε το μία φορά. Η μορφή URL είναι η συνηθισμένη, αλλά πρόκειται μόνο για αναγνωριστικό.
+    * Το `loginPage` είναι η υπάρχουσα σελίδα σύνδεσής σας. Δείτε την ενότητα [Η σελίδα σύνδεσης](#the-sign-in-page).
+    * Το `serviceProviders` απαριθμεί τις εφαρμογές στις οποίες μπορούν να συνδεθούν οι χρήστες. Δείτε την ενότητα [Σύνδεση παρόχου υπηρεσιών](#connect-a-service-provider).
+
+    Όλες οι επιλογές βρίσκονται στην [αναφορά](/docs/plugins/saml-idp/reference#plugin-options).
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε τα migrations ή δημιουργήστε το σχήμα για να προσθέσετε τους πίνακες του plugin. Οι πίνακες που προκύπτουν εξαρτώνται από τις επιλογές που ενεργοποιείτε, οπότε εκτελέστε τα ξανά όταν ενεργοποιήσετε το μητρώο, το Single Logout, το audit log ή τα tenants.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro-auth/cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro-auth/cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Δείτε την ενότητα [Σχήμα](/docs/plugins/saml-idp/reference#schema) για τους πίνακες.
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    Το plugin του client παρέχει τους τύπους για το [API του μητρώου](/docs/plugins/saml-idp/service-providers#manage-service-providers-at-runtime) και προσθέτει βοηθητικές συναρτήσεις για τη σύνδεση IdP-initiated και το Single Logout.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "entro-auth/client";
+    import { samlIdpClient } from "@entro-auth/saml-idp/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        samlIdpClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Η σελίδα σύνδεσης \[#the-sign-in-page]
+
+Όταν ένας πάροχος υπηρεσιών στέλνει έναν χρήστη που δεν είναι συνδεδεμένος, ο IdP αποθηκεύει το αίτημα και ανακατευθύνει στο `loginPage` σας με ένα `callbackURL`:
+
+```txt
+/sign-in?callbackURL=https%3A%2F%2Fauth.example.com%2Fapi%2Fauth%2Fsaml2%2Fidp%2Fresume%3Frid%3D...
+```
+
+Αφού συνδεθεί ο χρήστης, η σελίδα σας πρέπει να στείλει τον browser στο `callbackURL`. Στη συνέχεια, ο IdP ελέγχει τον χρήστη και στέλνει (POST) το assertion στον πάροχο υπηρεσιών. Ο σύνδεσμος συνέχισης λειτουργεί μία φορά, και μόνο στον browser που ξεκίνησε τη σύνδεση.
+
+Οποιοσδήποτε μπορεί να ανοίξει τη σελίδα σύνδεσής σας με δικό του `callbackURL`, οπότε ακολουθείτε μόνο όσα βρίσκονται στο δικό σας origin:
+
+```ts title="sign-in.ts"
+import { authClient } from "@/lib/auth-client";
+
+const params = new URLSearchParams(location.search);
+
+/** The callbackURL when it is on this origin, else the home page. */
+function safeCallback() {
+  try {
+    const url = new URL(params.get("callbackURL") ?? "/", location.origin);
+    return url.origin === location.origin ? url.href : "/";
+  } catch {
+    return "/";
+  }
+}
+
+await authClient.signIn.email({
+  email,
+  password,
+  callbackURL: safeCallback(),
+});
+```
+
+Η ανακατεύθυνση μπορεί να περιέχει κι άλλες παραμέτρους:
+
+* `prompt=login`: ο χρήστης πρέπει να συνδεθεί ξανά, ακόμη κι αν έχει ήδη συνεδρία. Ο IdP το προσθέτει όταν ο πάροχος υπηρεσιών έστειλε `ForceAuthn="true"` ή όταν το ζήτησε το [hook `authorize`](/docs/plugins/saml-idp/users-and-access#the-authorize-hook) σας. Μια συνεδρία που δημιουργήθηκε πριν από το αίτημα απορρίπτεται με `REAUTHENTICATION_REQUIRED`. Αν η σελίδα σας παραλείπει τη φόρμα για συνδεδεμένους χρήστες, παραλείψτε την μόνο όταν δεν υπάρχει `prompt=login`.
+* `acr_values`: η κλάση ελέγχου ταυτότητας που πρέπει να πετύχει ο χρήστης, με [step-up](/docs/plugins/saml-idp/flows#requested-authentication-context). Ζητήστε αυτό που σημαίνει η συγκεκριμένη κλάση, όπως έναν δεύτερο παράγοντα.
+* `tenant`: το κλειδί του tenant, όταν το αίτημα αφορά πάροχο υπηρεσιών ενός [tenant](/docs/plugins/saml-idp/multi-tenant). Χρησιμοποιήστε το μόνο για branding.
+
+Οι χρήστες που έχουν ήδη συνεδρία παρακάμπτουν τη σελίδα, εκτός αν ισχύει ένας από αυτούς τους λόγους.
+
+## Σύνδεση παρόχου υπηρεσιών \[#connect-a-service-provider]
+
+Για κάθε πάροχο υπηρεσιών πρέπει να ορίσετε τρεις τιμές: το **entity ID** του, το **ACS URL** του και τα **attributes** που αναμένει. Θα τα βρείτε στις ρυθμίσεις SAML ή στα μεταδεδομένα του.
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "crm",
+      entityId: "https://crm.example.net/saml/metadata",
+      acsUrls: ["https://crm.example.net/saml/acs"],
+      attributes: { email: "email", firstName: { field: "name", part: "first" } },
+    },
+  ],
+})
+```
+
+Στη συνέχεια, δώστε στον πάροχο υπηρεσιών το URL των μεταδεδομένων σας:
+
+```txt
+https://auth.example.com/api/auth/saml2/idp/metadata
+```
+
+Τα μεταδεδομένα περιέχουν το entity ID, το SSO URL (`/saml2/idp/sso`), το πιστοποιητικό υπογραφής και το SLO URL όταν το [Single Logout](/docs/plugins/saml-idp/single-logout) είναι ενεργό. Οι πάροχοι υπηρεσιών που δεν μπορούν να διαβάσουν μεταδεδομένα ζητούν αυτές τις τιμές μία προς μία.
+
+Για άλλους τρόπους καταχώρισης παρόχων υπηρεσιών, δείτε την ενότητα [Πάροχοι υπηρεσιών](/docs/plugins/saml-idp/service-providers). Για τις ρυθμίσεις συγκεκριμένων προϊόντων, δείτε την ενότητα [Οδηγοί παρόχων υπηρεσιών](/docs/plugins/saml-idp/service-provider-guides).
+
+## Χρήση με το plugin SSO \[#use-with-the-sso-plugin]
+
+Το [plugin SSO](/docs/plugins/sso) είναι ένας πάροχος υπηρεσιών SAML, οπότε μια άλλη εφαρμογή Entro Auth μπορεί να δέχεται συνδέσεις από τη δική σας. Στην εφαρμογή B, τον πάροχο υπηρεσιών, καταχωρίστε την εφαρμογή A ως πάροχο SAML:
+
+```ts title="app-b/auth.ts"
+import { sso } from "@entro-auth/sso";
+
+sso({
+  defaultSSO: [
+    {
+      providerId: "app-a",
+      domain: "example.com",
+      samlConfig: {
+        issuer: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+        entryPoint: "https://a.example.com/api/auth/saml2/idp/sso",
+        idpMetadata: { metadata: idpMetadataXml }, // from A's /saml2/idp/metadata
+        callbackUrl: "https://b.example.com/dashboard",
+        wantAssertionsSigned: true,
+      },
+    },
+  ],
+})
+```
+
+Στην εφαρμογή A, τον IdP, καταχωρίστε την εφαρμογή B με το SP entity ID της και το ACS URL της, που τελειώνει με το `providerId`:
+
+```ts title="app-a/auth.ts"
+samlIdp({
+  // ...
+  serviceProviders: [
+    {
+      id: "app-b",
+      entityId: "https://b.example.com/api/auth/sso/saml2/sp/metadata",
+      acsUrls: ["https://b.example.com/api/auth/sso/saml2/sp/acs/app-a"],
+      attributes: { email: "email", name: "name" },
+    },
+  ],
+})
+```
+
+Μία εφαρμογή μπορεί επίσης να εκτελεί και τα δύο plugins, ως μεσολαβητής ταυτότητας (identity broker): οι χρήστες συνδέονται στην εφαρμογή σας μέσω του παρόχου ταυτότητας της εταιρείας τους με το plugin SSO, και η εφαρμογή σας τους συνδέει σε εφαρμογές SAML με αυτό το plugin. Όσα πρέπει να κάνει η σελίδα σύνδεσης παραμένουν ίδια. Περάστε το `callbackURL` στο `authClient.signIn.sso`.
+
+<Callout type="warn">
+  Το plugin SSO δημιουργεί χρήστες με `emailVerified: false`, εκτός αν το ρυθμίσετε διαφορετικά. Με την προεπιλεγμένη [πολιτική λογαριασμών](/docs/plugins/saml-idp/users-and-access#account-policy), αυτό το plugin αρνείται τότε να εκδώσει assertions για αυτούς τους χρήστες (`EMAIL_NOT_VERIFIED`). Επισημάνετε χρήστες ως επαληθευμένους μόνο για εξωτερικούς (upstream) παρόχους ταυτότητας που εμπιστεύεστε ότι δηλώνουν πραγματικές διευθύνσεις. Μην απενεργοποιήσετε το `requireEmailVerified` για αυτόν τον σκοπό, επειδή ισχύει για κάθε χρήστη.
+</Callout>
+
+## Επόμενα βήματα \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Πάροχοι υπηρεσιών">
+    Καταχωρίστε παρόχους υπηρεσιών στον κώδικα, από μεταδεδομένα ή κατά την εκτέλεση.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/users-and-access" title="Χρήστες και πρόσβαση">
+    Επιλέξτε το NameID, αντιστοιχίστε attributes και αποφασίστε ποιος μπορεί να συνδεθεί.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/flows" title="Ροές σύνδεσης">
+    Ακολουθήστε τη σύνδεση SP-initiated και IdP-initiated, καθώς και τον έλεγχο ταυτότητας step-up.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/signing-and-encryption" title="Υπογραφή και κρυπτογράφηση">
+    Υπογράψτε και κρυπτογραφήστε assertions και εναλλάξτε κλειδιά.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-provider-guides" title="Οδηγοί παρόχων υπηρεσιών">
+    Συνδέστε Microsoft 365, Google Workspace, Okta, Salesforce, AWS και άλλους.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/reference" title="Αναφορά">
+    Δείτε τις επιλογές, τα endpoints, τα σφάλματα, τα συμβάντα και το σχήμα.
+  </Card>
+</Cards>

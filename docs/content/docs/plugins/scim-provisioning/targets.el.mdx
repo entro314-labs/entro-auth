@@ -1,0 +1,239 @@
+---
+icon: pluginsSCIMProvisioningTargets
+sidebarTitle: "Προορισμοί"
+title: Προορισμοί
+description: Ρυθμίστε εφαρμογές SCIM 2.0, το Google Workspace, το Microsoft Entra ID και υπογεγραμμένα webhooks ως προορισμούς του provisioning.
+---
+
+Ένας προορισμός είναι μία εφαρμογή στην οποία το plugin κάνει provisioning. Το `type` του ορίζει πώς επικοινωνεί μαζί της το plugin:
+
+| `type`                | Εφαρμογή                                                | Χρήστες | Ομάδες                |
+| --------------------- | ------------------------------------------------------- | ------- | --------------------- |
+| `"scim"` (προεπιλογή) | Οποιαδήποτε εφαρμογή δέχεται SCIM 2.0                   | Ναι     | Ναι                   |
+| `"google-workspace"`  | Google Workspace, μέσω του Directory API                | Ναι     | Ναι, ως Google Groups |
+| `"entra-id"`          | Microsoft Entra ID, μέσω του Microsoft Graph            | Ναι     | Όχι                   |
+| `"webhook"`           | Ο δικός σας κώδικας, μέσω υπογεγραμμένων συμβάντων JSON | Ναι     | Ναι                   |
+
+Όλες οι επιλογές βρίσκονται στην [αναφορά](/docs/plugins/scim-provisioning/reference#target-options). Το plugin ελέγχει κατά την εκκίνησή του τους προορισμούς που ορίζονται στον κώδικα. Οι αποθηκευμένοι προορισμοί των οργανισμών ελέγχονται όταν αποθηκεύονται: δείτε την ενότητα [Προορισμοί οργανισμών](/docs/plugins/scim-provisioning/organizations).
+
+Οι σημειώσεις αυτής της σελίδας για συγκεκριμένα προϊόντα (AWS IAM Identity Center, Slack, Atlassian, GitHub, Cloudflare Access, Google και Microsoft: οι ρυθμίσεις, τα όρια και οι διαδρομές στις κονσόλες τους) προέκυψαν από δοκιμές με αυτές τις υπηρεσίες πριν ο κώδικας γίνει το πακέτο `@entro-auth/scim-provisioning`. Δεν έχουν δοκιμαστεί ξανά με αυτό το πακέτο, οπότε δοκιμάστε πρώτα κάθε προορισμό με έναν δοκιμαστικό χρήστη. Οι διαδρομές των μενού ανήκουν στα ίδια τα προϊόντα και μπορεί να αλλάξουν.
+
+## Προορισμοί SCIM 2.0 \[#scim-20-targets]
+
+Ένας προορισμός SCIM χρειάζεται το βασικό URL SCIM της εφαρμογής και τα διαπιστευτήριά της:
+
+```ts title="auth.ts"
+scimProvisioning({
+  targets: [
+    {
+      id: "crm",
+      url: "https://crm.example.net/scim/v2",
+      token: process.env.CRM_SCIM_TOKEN,
+    },
+  ],
+})
+```
+
+Το `url` είναι το βασικό URL, χωρίς το `/Users`. Πρέπει να είναι `https`, ή `http` για τα `localhost`, `127.0.0.1` και `[::1]`, χωρίς διαπιστευτήρια, query ή fragment. Το plugin δεν ακολουθεί ποτέ ανακατευθύνσεις: μια ανακατεύθυνση θα έστελνε το token όπου κι αν δείχνει.
+
+### Διαπιστευτήρια \[#credentials]
+
+Δώστε το `token` για ένα bearer token ή το `auth` για οτιδήποτε άλλο:
+
+```ts title="auth.ts"
+// HTTP Basic
+{ id: "app", url, auth: { type: "basic", username, password } }
+
+// An API key in a header of the application's own
+{ id: "app", url, auth: { type: "header", name: "X-Api-Key", value: apiKey } }
+
+// OAuth 2.0 client credentials
+{
+  id: "app",
+  url,
+  auth: {
+    type: "oauth2",
+    tokenUrl: "https://login.example.net/oauth/token",
+    clientId,
+    clientSecret,
+    scope: "scim",
+  },
+}
+```
+
+Με το `oauth2`, το plugin παίρνει ένα access token, το κρατά στη μνήμη της διεργασίας και παίρνει νέο λίγο πριν λήξει, ή μία φορά όταν η εφαρμογή το απορρίψει με 401. Το `clientAuth: "basic"` στέλνει το client ID και το client secret ως HTTP Basic αντί για πεδία φόρμας, και το `params` προσθέτει πεδία φόρμας στο αίτημα για το token.
+
+### Ενημέρωση με PUT ή PATCH \[#update-with-put-or-patch]
+
+Από προεπιλογή, μια αλλαγή στέλνεται ως `PUT`, που αντικαθιστά ολόκληρο τον χρήστη στην εφαρμογή, μαζί με τα attributes που έχει ορίσει κάποιος εκεί με το χέρι. Με το `update: "patch"`, το plugin στέλνει ένα `PATCH` που αντικαθιστά μόνο τα attributes που στέλνει και αφαιρεί με βάση τη διαδρομή τους (path) όσα διαχειρίζεται και δεν έχουν τιμή. Ελέγξτε ποιο από τα δύο δέχεται η εφαρμογή πριν επιλέξετε.
+
+### Σε τι διαφέρει η εφαρμογή \[#how-the-application-differs]
+
+Ορισμένες εφαρμογές αποκλίνουν από το πρότυπο SCIM. Το `compat` δηλώνει στο plugin με ποιον τρόπο:
+
+* Το `groupUpdate: "patch"` ενημερώνει τις ομάδες με τις διαφορές στα μέλη, για εφαρμογές χωρίς `PUT` στις ομάδες.
+* Το `groupMembers: "users-filter"` διαβάζει τα μέλη μιας ομάδας με `Users?filter=groups.value eq`, για εφαρμογές που δεν αναφέρουν τα μέλη στις ομάδες τους.
+* Το `maxGroupMembersPerRequest` στέλνει τις αλλαγές μελών σε παρτίδες.
+* Το `groupRename: "recreate"` αντικαθιστά μια ομάδα που μετονομάστηκε: το plugin δημιουργεί μια ομάδα με το νέο όνομα και τα μέλη και έπειτα διαγράφει την παλιά.
+
+### Προφίλ \[#profiles]
+
+Ένα προφίλ ρυθμίζει έναν προορισμό για ένα συγκεκριμένο προϊόν. Περάστε τον προορισμό μέσα από αυτό. Οι επιλογές που ορίζετε στον προορισμό υπερισχύουν εκείνων του προφίλ.
+
+```ts title="auth.ts"
+import { awsIamIdentityCenter, scimProvisioning } from "@entro-auth/scim-provisioning";
+
+scimProvisioning({
+  targets: [
+    awsIamIdentityCenter({ id: "aws", url: awsScimUrl, token: awsScimToken, groups: true }),
+  ],
+})
+```
+
+| Προφίλ                 | Προϊόν                          | Τι ορίζει και τι πρέπει να γνωρίζετε                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `awsIamIdentityCenter` | AWS IAM Identity Center         | Οι ομάδες δεν έχουν `PUT` και δεν αναφέρουν τα μέλη τους, οπότε ενημερώνονται με διαφορές που διαβάζονται μέσω του φίλτρου χρηστών, με το πολύ 100 μέλη ανά αίτημα. Οι χρήστες χρειάζονται μικρό όνομα, επώνυμο, εμφανιζόμενο όνομα και ένα κύριο email, τα οποία στέλνει η προεπιλεγμένη αντιστοίχιση. Τα tokens του διαρκούν έναν χρόνο. Το NameID του παρόχου ταυτότητάς σας πρέπει να είναι ίδιο με το `userName` του SCIM. |
+| `slack`                | Slack                           | Το `userName` είναι το τοπικό μέρος του email σε πεζά, με τους χαρακτήρες εκτός από γράμματα, ψηφία, `.`, `_` και `-` να αντικαθίστανται από `_`, έως 21 χαρακτήρες (`slackUserName`). Δύο χρήστες με το ίδιο τοπικό μέρος συγκρούονται: δώστε στον έναν δικό του `userName` στο `mapUser`. Η διαγραφή ενός χρήστη του Slack απλώς τον απενεργοποιεί.                                                                           |
+| `atlassian`            | Atlassian                       | Οι ομάδες δεν μπορούν να μετονομαστούν, οπότε μια ομάδα που μετονομάζεται δημιουργείται εκ νέου και η παλιά διαγράφεται. Τα μέλη αλλάζουν με `PATCH`. Η διαγραφή ενός διαχειριζόμενου χρήστη (managed user) απλώς τον απενεργοποιεί.                                                                                                                                                                                            |
+| `githubEnterprise`     | GitHub Enterprise Managed Users | Το `DELETE` του GitHub θέτει τον λογαριασμό οριστικά σε αναστολή, οπότε το προφίλ μόνο απενεργοποιεί και πετάει σφάλμα για `deprovision: "delete"`. Ορίζει `maxRequestsPerMinute: 30`, κάτω από το όριο των 1.000 χρηστών την ώρα του GitHub. Το token είναι ένα classic personal access token του χρήστη εγκατάστασης (setup user) με `scim:enterprise`, και μόνο ένα σύστημα μπορεί να κάνει provisioning στο enterprise.     |
+| `cloudflareAccess`     | Cloudflare Access               | Δεν διαφέρει σε τίποτα από το πρότυπο. Ενεργοποιήστε το deprovisioning χρηστών στις ρυθμίσεις SCIM του παρόχου ταυτότητας στο Cloudflare, αλλιώς οι απενεργοποιημένοι χρήστες διατηρούν τις θέσεις τους (seats).                                                                                                                                                                                                                |
+
+Για άλλη εφαρμογή που αποκλίνει από το πρότυπο με τους ίδιους τρόπους, ορίστε το `compat` με το χέρι.
+
+### Άλλη εφαρμογή Entro Auth \[#another-entro-auth-app]
+
+Μια εφαρμογή Entro Auth με το [plugin SCIM](/docs/plugins/scim) δέχεται SCIM στο βασικό URL της ακολουθούμενο από `/scim/v2`. Κατευθύνετε έναν προορισμό εκεί, με ένα token από κάποιο από τα connections της. Αυτή η εφαρμογή απαντά `501` σε κάθε αίτημα SCIM όσο η βάση δεδομένων της δεν έχει συναλλαγές (transactions). Το plugin ξαναδοκιμάζει αυτά τα αιτήματα, όπως ξαναδοκιμάζει κάθε `5xx`, με αυτή την αιτία στο σφάλμα της εργασίας, οπότε οι αλλαγές στην ουρά περνούν μόλις το διορθώσει όποιος φιλοξενεί την εφαρμογή.
+
+## Google Workspace \[#google-workspace]
+
+Το Google Workspace δεν δέχεται SCIM, οπότε είναι ξεχωριστός τύπος προορισμού. Το plugin καλεί το Directory API της Google ως λογαριασμός υπηρεσίας (service account) με ανάθεση σε επίπεδο domain (domain-wide delegation), ενεργώντας ως διαχειριστής του Workspace:
+
+```ts title="auth.ts"
+{
+  id: "google",
+  type: "google-workspace",
+  google: {
+    clientEmail, // client_email in the JSON key
+    privateKey, // private_key in the JSON key, PEM
+    adminEmail: "provisioning-admin@example.com",
+    orgUnitPath: "/Provisioned", // optional: where new users go
+  },
+  groups: true, // optional: organizations as Google Groups
+}
+```
+
+**Ρύθμιση:**
+
+1. Στο Google Cloud, ενεργοποιήστε το Admin SDK API σε ένα project, δημιουργήστε έναν λογαριασμό υπηρεσίας και προσθέστε του ένα κλειδί JSON.
+2. Στο Admin console του Workspace, ως super admin, ανοίξτε το **Security → Access and data control → API controls → Domain-wide delegation** και προσθέστε το client ID του λογαριασμού υπηρεσίας με το scope `https://www.googleapis.com/auth/admin.directory.user`. Για προορισμό με ομάδες, προσθέστε επίσης το `https://www.googleapis.com/auth/admin.directory.group`. Ένας τέτοιος προορισμός ζητά και τα δύο scopes, οπότε η ανάθεση πρέπει να επιτρέπει και τα δύο.
+3. Επιλέξτε για το `adminEmail` έναν διαχειριστή με δικαίωμα διαχείρισης χρηστών.
+4. Προαιρετικά, δημιουργήστε μια οργανωτική μονάδα (organizational unit) για τους χρήστες που δημιουργεί το plugin και ορίστε το `orgUnitPath`.
+
+**Αντιστοίχιση:**
+
+* Το `userName` γίνεται το `primaryEmail` του χρήστη, που πρέπει να ανήκει σε ένα από τα domains του Workspace. Τα ονόματα αντιστοιχίζονται στο `name`.
+* Το `externalId` του plugin αποθηκεύεται στο `externalIds` ως προσαρμοσμένη καταχώριση τύπου `entro-auth`. Τα υπόλοιπα εξωτερικά IDs που έχει ορίσει ένας διαχειριστής παραμένουν.
+* Η Google απαιτεί κωδικό πρόσβασης κατά τη δημιουργία, οπότε το plugin ορίζει έναν τυχαίο. Οι χρήστες συνδέονται μέσω του παρόχου ταυτότητάς σας.
+* Το `orgUnitPath` ισχύει μόνο όταν δημιουργείται ένας χρήστης. Οι χρήστες που έχει μετακινήσει ένας διαχειριστής μένουν εκεί που βρίσκονται.
+* Η αποχώρηση θέτει τον χρήστη σε αναστολή ή τον διαγράφει με `deprovision: "delete"`. Όταν ένας χρήστης επιστρέφει, το plugin αίρει μόνο μια αναστολή που έκανε το ίδιο. Μια αναστολή από διαχειριστή, ή από την ίδια την Google, μένει ως έχει.
+* Οι απαντήσεις ορίου αιτημάτων (rate limit) της Google, δηλαδή ένα `403` με `rateLimitExceeded` ή `userRateLimitExceeded`, αντιμετωπίζονται όπως ένα `429`.
+
+**Ομάδες.** Με `groups`, `teamGroups` ή `roleGroups`, κάθε ομάδα είναι ένα Google Group του οποίου η διεύθυνση προκύπτει από το `externalId` του, οπότε μια μετονομασία δεν τη μεταβάλλει. Η προεπιλεγμένη διεύθυνση είναι το `ea-` ακολουθούμενο από το `externalId` σε πεζά, όπου κάθε σειρά χαρακτήρων εκτός από γράμματα και ψηφία γίνεται ένα `-`, στο `google.groupDomain` ή στο domain του διαχειριστή. Πάνω από τους 60 χαρακτήρες, ή όταν μια άλλη ομάδα του plugin έχει ήδη αυτή τη διεύθυνση, χρησιμοποιείται αντί γι' αυτό ένα hash του `externalId`. Ορίστε το `google.groupEmail` για να επιλέγετε εσείς τις διευθύνσεις, και κρατήστε τις σταθερές και διαφορετικές μεταξύ τους. Το plugin σημειώνει τις ομάδες του στην περιγραφή τους. Μια ομάδα στην ίδια διεύθυνση χωρίς αυτή τη σήμανση δεν αναλαμβάνεται ποτέ. Τα μέλη προστίθενται και αφαιρούνται με ένα αίτημα το καθένα, και όσα μέλη δεν είναι χρήστες, όπως οι ένθετες ομάδες, μένουν ως έχουν.
+
+## Microsoft Entra ID \[#microsoft-entra-id]
+
+Το Entra ID είναι ξεχωριστός τύπος προορισμού, μέσω του Microsoft Graph. Κάνει provisioning μόνο σε χρήστες: οι ομάδες δεν υποστηρίζονται ακόμη.
+
+```ts title="auth.ts"
+{
+  id: "entra",
+  type: "entra-id",
+  entra: {
+    tenantId: "00000000-0000-0000-0000-000000000000",
+    clientId, // the app registration's application (client) ID
+    clientSecret,
+  },
+}
+```
+
+**Ρύθμιση:**
+
+1. Στο Entra admin center, καταχωρίστε μια εφαρμογή ενός tenant (single-tenant) χωρίς redirect URI.
+2. Δώστε της το δικαίωμα εφαρμογής `User.ReadWrite.All` του Microsoft Graph και παραχωρήστε συγκατάθεση διαχειριστή (admin consent).
+3. Δημιουργήστε ένα client secret και σημειώστε πότε λήγει. Ορίστε το `credentialsExpireAt` σε αυτή την ημερομηνία, ώστε το plugin να σας προειδοποιήσει πριν λήξει.
+4. Τα emails των χρηστών πρέπει να ανήκουν σε domains επαληθευμένα στο tenant. Για να συνδέονται μέσω του παρόχου ταυτότητάς σας, ομοσπονδοποιήστε (federate) το domain με αυτόν.
+
+**Αντιστοίχιση:**
+
+* Το `userName` γίνεται το `userPrincipalName`, και το τοπικό του μέρος το `mailNickname`. Τα ονόματα αντιστοιχίζονται στα `displayName`, `givenName` και `surname`.
+* Το `externalId` του plugin, από προεπιλογή το ID χρήστη του Entro Auth, γίνεται το `onPremisesImmutableId` του χρήστη. Το Entra αντιστοιχίζει με αυτό το NameID μιας ομοσπονδιακής σύνδεσης. Ορίζεται όταν δημιουργείται ο λογαριασμός, ή όταν αναλαμβάνεται με το `adopt` ενώ δεν έχει τιμή, και δεν αλλάζει στη συνέχεια. Ένας λογαριασμός που φέρει ήδη αυτή την τιμή και δεν τον δημιούργησε το plugin αναλαμβάνεται μόνο με `adopt: true`. Δείτε την ενότητα [Χρήση με το plugin SAML IdP](/docs/plugins/scim-provisioning/with-saml#microsoft-entra-id).
+* Ένας χρήστης δημιουργείται χωρίς κωδικό πρόσβασης. Αν το Graph απαιτεί κωδικό, όπως σε ένα domain που δεν είναι ομοσπονδιακό, το plugin ορίζει έναν τυχαίο.
+* Η αποχώρηση απενεργοποιεί τον λογαριασμό και ανακαλεί τις συνεδρίες σύνδεσής του. Με `deprovision: "delete"`, ο χρήστης πηγαίνει στον κάδο ανακύκλωσης του Entra και το plugin διατηρεί την εγγραφή του για αυτόν τον λογαριασμό, οπότε, αν ο χρήστης επιστρέψει όσο ο λογαριασμός βρίσκεται εκεί, ο λογαριασμός επαναφέρεται. Ένας λογαριασμός στον κάδο ανακύκλωσης για τον οποίο το plugin δεν έχει εγγραφή δεν επαναφέρεται. Ένα λεπτό αφού απενεργοποιήσει ή διαγράψει έναν χρήστη, το plugin ελέγχει ότι το Graph δείχνει την αλλαγή και, αν όχι, τη στέλνει ξανά.
+* Ένας λογαριασμός ενεργοποιείται ξανά μόνο αν τον απενεργοποίησε το plugin.
+
+Για ένα εθνικό cloud (national cloud), ορίστε το `url` στο δικό του endpoint του Graph και το `entra.tokenUrl` στο δικό του token endpoint. Το scope του token ακολουθεί το `url`. Πίσω από proxy, ορίστε το `url` στον proxy και το `entra.scope` σε `https://graph.microsoft.com/.default`.
+
+## Υπογεγραμμένα webhooks \[#signed-webhooks]
+
+Ένας προορισμός webhook στέλνει με POST κάθε αλλαγή σε ένα URL ως συμβάν JSON, υπογεγραμμένο με HMAC-SHA256. Χρησιμοποιήστε τον για τις δικές σας εφαρμογές ή για οτιδήποτε άλλο μπορεί να λάβει ένα αίτημα HTTPS:
+
+```ts title="auth.ts"
+{
+  id: "billing",
+  type: "webhook",
+  url: "https://billing.example.com/hooks/provisioning",
+  secret, // shared with the receiver, at least 32 characters
+}
+```
+
+Το URL μπορεί να έχει query. Τα συμβάντα είναι τα `user.upsert`, `user.deactivate`, `user.delete`, `group.upsert` και `group.delete`· δείτε την ενότητα [Συμβάντα webhook](/docs/plugins/scim-provisioning/reference#webhook-events). Κάθε συμβάν περιέχει ολόκληρη την τρέχουσα κατάσταση, οπότε δεν πειράζει αν εφαρμοστεί δύο φορές. Το `externalId` ενός χρήστη είναι το ID του στον παραλήπτη: κρατήστε το σταθερό, γιατί ένα `mapUser` που το αλλάζει κάνει τον παραλήπτη να βλέπει νέους χρήστες, ενώ οι παλιοί δεν απενεργοποιούνται ποτέ.
+
+### Η υπογραφή \[#the-signature]
+
+Η κεφαλίδα `x-scim-provisioning-signature` είναι `t=<unix seconds>,v1=<hex>`. Το `v1` είναι το HMAC-SHA256, με κλειδί το `secret` του προορισμού, της χρονοσήμανσης, μιας τελείας και του ακατέργαστου σώματος.
+
+Ελέγξτε την στην πλευρά του παραλήπτη με το `verifyWebhookSignature`, πάνω στο ακατέργαστο σώμα ακριβώς όπως το λάβατε:
+
+```ts title="receiver.ts"
+import {
+  isWebhookSignatureError,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+} from "@entro-auth/scim-provisioning";
+
+export async function POST(request: Request) {
+  const secret = process.env.PROVISIONING_WEBHOOK_SECRET;
+  if (!secret) throw new Error("PROVISIONING_WEBHOOK_SECRET is required");
+
+  const body = await request.text();
+  try {
+    const event = await verifyWebhookSignature({
+      body,
+      signature: request.headers.get(WEBHOOK_SIGNATURE_HEADER),
+      secret,
+    });
+    // Apply event.user or event.group, by event.type.
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    if (isWebhookSignatureError(error)) {
+      return new Response(error.reason, { status: 401 });
+    }
+    throw error;
+  }
+}
+```
+
+Πετάει ένα `WebhookSignatureError` του οποίου το `reason` είναι `"malformed"`, `"expired"` ή `"mismatch"`. Μια υπογραφή που απέχει πάνω από 5 λεπτά, προς τα πίσω ή προς τα εμπρός, απορρίπτεται (αυτό αλλάζει με το `toleranceSeconds`), οπότε ένα αίτημα που υποκλάπηκε δεν μπορεί να επαναληφθεί αργότερα. Απαντήστε με 401: το plugin το ξαναδοκιμάζει και το σφάλμα του λέει να ελέγξετε το μυστικό (secret) του προορισμού.
+
+Μέσα σε αυτά τα 5 λεπτά ένα αίτημα που υποκλάπηκε θα μπορούσε και πάλι να επαναληφθεί, και κάθε νέα απόπειρα για την ίδια αλλαγή φέρει το ίδιο `id` συμβάντος. Γι' αυτό, εφαρμόζετε τα συμβάντα με ταυτοδύναμο (idempotent) τρόπο: θυμηθείτε για ένα διάστημα τα `id` που εφαρμόσατε και αγνοήστε ένα συμβάν του οποίου το `occurredAt` είναι παλαιότερο από το τελευταίο που εφαρμόσατε για αυτόν τον χρήστη ή αυτή την ομάδα. Το `occurredAt` είναι η στιγμή που στάλθηκε η συγκεκριμένη απόπειρα.
+
+Για να εναλλάξετε το μυστικό, κάντε τον παραλήπτη να δέχεται και τα δύο, `secret: [newSecret, oldSecret]`, αλλάξτε τον προορισμό στο νέο μυστικό και έπειτα αφαιρέστε το παλιό από τον παραλήπτη.
+
+### Τι απαντά ο παραλήπτης \[#what-the-receiver-answers]
+
+* Ένα `2xx` σημαίνει επιτυχία.
+* Τα `408`, `429`, `5xx`, `401`, `403`, οι λήξεις χρονικού ορίου και τα σφάλματα δικτύου δοκιμάζονται ξανά.
+* Ένα `404` ή μια ανακατεύθυνση θεωρείται λάθος URL και δοκιμάζεται ξανά, ποτέ δεν σημαίνει «δεν υπάρχει πια».
+* Οποιοδήποτε άλλο `4xx` κάνει την εργασία να αποτύχει μέχρι να αλλάξει ξανά το υποκείμενό της ή να εκτελεστεί μια εναρμόνιση (reconcile).
+
+Ένας παραλήπτης webhook δεν μπορεί να δώσει λίστα λογαριασμών, οπότε οι αναφορές αποκλίσεων (drift) και η διαδρομή ελέγχου του μητρώου (registry) δεν είναι διαθέσιμες για αυτόν.

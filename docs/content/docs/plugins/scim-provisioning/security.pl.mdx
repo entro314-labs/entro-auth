@@ -1,0 +1,90 @@
+---
+icon: pluginsSCIMProvisioningSecurity
+sidebarTitle: "Bezpieczeństwo"
+title: Bezpieczeństwo SCIM provisioning
+description: Co opuszcza twój serwer i dokąd trafia, jak obsługiwane są dane uwierzytelniające, jak sprawdzane są adresy URL i odpowiedzi oraz jakie są znane ograniczenia tych sprawdzeń.
+---
+
+Wtyczka wysyła dane twoich użytkowników do innych aplikacji, używając danych uwierzytelniających, które mogą tam tworzyć i zmieniać konta. Ta strona opisuje, co wtyczka wysyła, jakie zabezpieczenia to otaczają i czego te zabezpieczenia nie obejmują.
+
+## Co opuszcza twój serwer \[#what-leaves-your-server]
+
+Każde dostarczenie wysyła jednego użytkownika lub jedną grupę do jednego celu (target):
+
+* **Użytkownik:** użytkownik SCIM zbudowany przez `mapUser`, domyślnie adres e-mail jako `userName` i adres e-mail, imię i nazwisko, ID użytkownika Entro Auth jako `externalId` oraz informacja, czy konto jest aktywne. Z `attributes`, `enterprise`, `roles` lub `entitlements` także pola, które one odczytują. Zobacz [Co jest wysyłane](/docs/plugins/scim-provisioning/users-and-groups#what-is-sent).
+* **Grupa:** jej nazwa wyświetlana, jej `externalId` i ID jej członków w aplikacji.
+
+Żądania trafiają tylko pod skonfigurowane adresy URL celu: base URL SCIM, adres URL webhooka, Directory API i endpoint tokenu od Google albo Microsoft Graph i jego endpoint tokenu. Wtyczka nigdy nie podąża za przekierowaniem, więc dane uwierzytelniające i dane użytkowników nie są wysyłane dalej tam, dokąd ono wskazuje.
+
+Z rejestrem administratorzy organizacji wybierają, dokąd wysyłani są członkowie ich własnej organizacji. Zapisany cel otrzymuje tylko członków i grupy tej organizacji i odczytuje tylko te pola użytkownika, na które pozwalasz w `registry.enterpriseFields` i `registry.attributeFields`.
+
+## Zagrożenia i zabezpieczenia \[#threats-and-controls]
+
+| Zagrożenie                                                                                         | Zabezpieczenie                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Konto wysłane komuś, kto wpisał adres e-mail innej osoby                                           | Domyślnie aprowizowani są tylko użytkownicy ze zweryfikowanym adresem e-mail (`requireVerifiedEmail`).                                                                                                                                                                                                                                                                                                                                                                                     |
+| Istniejące konto w aplikacji przekazane niewłaściwemu użytkownikowi                                | Przejmowanie (adopt) jest domyślnie wyłączone, dla kont i dla grup: konto lub grupa, której wtyczka nie utworzyła, pozostaje nietknięta, także gdy ma już to samo `externalId`. Z `adopt: true` przejmowane jest tylko konto, które nie jest powiązane z żadnym innym użytkownikiem, jest aktywne i należy do użytkownika ze zweryfikowanym adresem e-mail, i nigdy nie jest potem usuwane. Zobacz [Istniejące konta](/docs/plugins/scim-provisioning/users-and-groups#existing-accounts). |
+| Adres e-mail usuniętego użytkownika użyty ponownie przy nowej rejestracji                          | Konto, które ma `externalId` innego użytkownika lub jest powiązane z innym użytkownikiem, nigdy nie jest przekazywane.                                                                                                                                                                                                                                                                                                                                                                     |
+| Użytkownik, który odszedł, ale zachowuje dostęp                                                    | Blokada, usunięcie, usunięcie z organizacji lub niezweryfikowany adres e-mail powodują deaprowizację przy następnym dostarczeniu. `404` dla jednego konta jest sprawdzane na liście kont aplikacji, zanim konto zostanie uznane za nieistniejące.                                                                                                                                                                                                                                          |
+| Grupa nazwana tak, aby pasowała do reguły dostępu w aplikacji                                      | Grupy odpowiadają organizacjom, które domyślnie może tworzyć każdy użytkownik. Ogranicz tworzenie organizacji albo wybieraj grupy funkcją. Zobacz [Grupy](/docs/plugins/scim-provisioning/users-and-groups#groups).                                                                                                                                                                                                                                                                        |
+| Dane uwierzytelniające wysłane gdzie indziej przez przekierowanie                                  | Wtyczka nigdy nie podąża za przekierowaniami.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Zapisany cel skierowany do wnętrza twojej sieci                                                    | Zapisane adresy URL muszą być publiczne i używać `https`, a każde żądanie jest sprawdzane ponownie w chwili wykonania. Zobacz [Adresy URL zapisanych celów](#stored-target-urls).                                                                                                                                                                                                                                                                                                          |
+| Zapisane dane uwierzytelniające odczytane z kopii zapasowej lub wycieku bazy danych                | Są zaszyfrowane kluczem wyprowadzonym z sekretu Entro Auth, którego baza danych nie zawiera.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Zapisane dane uwierzytelniające przeniesione do innego celu lub adres URL zmieniony w bazie danych | Szyfrogram jest powiązany z celem, jego organizacją i miejscem docelowym. Taki wiersz nie może ich użyć.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Nieuprawniona zmiana celów organizacji                                                             | Każda trasa odczytuje sesję z jej magazynu, bez cookie cache, a użytkownika ponownie z bazy danych, odrzuca zablokowanych użytkowników i sesje podszywania się pod użytkownika (impersonation) i wymaga świeżej sesji, aby cokolwiek zmienić. Zobacz [Kto może zarządzać celami](/docs/plugins/scim-provisioning/organizations#who-may-manage-targets).                                                                                                                                    |
+| Późniejsze ponowne użycie (replay) przechwyconego webhooka                                         | Podpisy zawierają znacznik czasu, a odbiorcy odrzucają te starsze niż 5 minut.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Sfałszowany wiersz logu lub znaki sterujące w tekście od aplikacji                                 | Tekst od aplikacji jest oczyszczany, zanim trafi do logu lub zostanie zapisany. Zobacz [Tekst od aplikacji](#text-from-applications).                                                                                                                                                                                                                                                                                                                                                      |
+| Cel, który odpowiada treścią bez końca                                                             | Odpowiedzi są odczytywane do limitu rozmiaru. Zobacz [Rozmiar odpowiedzi](#response-size).                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+## Dane uwierzytelniające \[#credentials]
+
+Dane uwierzytelniające celów w kodzie znajdują się w twojej konfiguracji, zwykle w zmiennych środowiskowych. Traktuj je jak każdy inny sekret: mogą tworzyć, zmieniać i usuwać konta w aplikacji.
+
+Dane uwierzytelniające zapisanych celów są zaszyfrowane w bazie danych, nigdy nie są zwracane przez API i nigdy nie są zapisywane w historii audytu. Zmiana danych uwierzytelniających jest odnotowywana tylko jako `changed: ["credentials"]`. Zobacz [Jak przechowywane są dane uwierzytelniające](/docs/plugins/scim-provisioning/organizations#how-credentials-are-stored).
+
+Sekrety i wartości nagłówków ze znakami sterującymi, np. podziałem wiersza, są odrzucane przy sprawdzaniu opcji. Gdy żądania nie można zbudować z powodu nagłówka, błąd nie powtarza tekstu tego nagłówka, więc token nie trafia do logu. Tokeny dostępu OAuth są przechowywane w pamięci osobno dla każdego procesu, a token pobrany ze starym client secret nie jest używany ponownie po zmianie sekretu.
+
+Ustaw `credentialsExpireAt`, aby wtyczka ostrzegała cię przed wygaśnięciem danych uwierzytelniających. Zobacz [Wygasanie danych uwierzytelniających](/docs/plugins/scim-provisioning/operations#credentials-expiry).
+
+## Sprawdzanie adresów URL \[#url-checks]
+
+### Cele w kodzie \[#targets-in-code]
+
+Adres URL celu, `tokenUrl` OAuth oraz `tokenUrl` od Google i Microsoft muszą używać `https`, a `http` tylko dla `localhost`, `127.0.0.1` i `[::1]`. Nie mogą zawierać danych uwierzytelniających ani fragmentu, a zapytanie może zawierać tylko adres URL webhooka. Te cele są twoje, więc wtyczka nie sprawdza, czy ich hosty są publiczne.
+
+### Adresy URL zapisanych celów \[#stored-target-urls]
+
+Zapisane cele organizacji są sprawdzane bardziej rygorystycznie, ponieważ twój serwer wykonuje żądania w ich imieniu. Ich adresy URL muszą być publiczne i używać `https` na standardowym porcie, a każde żądanie jest sprawdzane ponownie według tych samych zasad w chwili wykonania. Tam, gdzie środowisko uruchomieniowe potrafi rozwiązywać nazwy, nazwa hosta jest rozwiązywana przed każdym żądaniem, a żądanie jest odrzucane, jeśli którykolwiek adres jest prywatny lub nazwy nie da się rozwiązać. Zasady opisuje sekcja [Sprawdzanie adresów URL](/docs/plugins/scim-provisioning/organizations#url-checks).
+
+Te sprawdzenia mają ograniczenia:
+
+* **DNS rebinding.** Nazwa może wskazywać adres publiczny w chwili sprawdzenia, a moment później, gdy żądanie nawiązuje połączenie, adres prywatny. Sprawdzenie nie może tego wykluczyć.
+* **Środowiska uruchomieniowe, które nie potrafią rozwiązywać nazw.** Na Cloudflare Workers nazwy nie są rozwiązywane i sprawdzany jest tylko adres URL. W środowisku bez `process.getBuiltinModule` i `node:dns` wtyczka raz zapisuje w logu ostrzeżenie i także sprawdza tylko adres URL.
+
+Jeśli twój serwer ma dostęp do usług wewnętrznych, kieruj ruch zapisanych celów przez proxy ruchu wychodzącego (egress proxy), które odrzuca adresy prywatne, za pomocą `registry.fetch`. Twój `fetch` zastępuje sprawdzenie wtyczki, więc musi wykonywać to samo zadanie.
+
+## Rozmiar odpowiedzi \[#response-size]
+
+Wtyczka odczytuje najwyżej 1 MiB odpowiedzi albo 16 MiB dla `GET` z zapytaniem, takiego jak strona użytkowników lub członkowie grupy. Większa odpowiedź nie jest odczytywana:
+
+* Pomyślna odpowiedź jest traktowana jak błędny adres URL i ponawiana. Wtyczka nie może jej użyć, a utworzenie mogło już nastąpić, więc rekord oczekującego utworzenia zostaje zachowany.
+* Odpowiedź z błędem jest obsługiwana zgodnie ze swoim statusem, bez swojego tekstu.
+
+Grupy, której lista członków jest większa niż 16 MiB, nie można odczytać, więc jej dostarczenie kończy się niepowodzeniem i jest ponawiane.
+
+## Tekst od aplikacji \[#text-from-applications]
+
+Szczegóły błędów, adresy przekierowań i komunikaty od aplikacji, odbiorców webhooków i endpointów tokenu mogą zawierać cokolwiek. Zanim wtyczka umieści taki tekst w logu, zapisze go jako `lastError` zadania lub przekaże do `onFailure`, usuwa znaki sterujące, separatory wierszy i akapitów oraz znaki zmieniające kierunek tekstu i przycina go do stałej długości.
+
+Gdy trasy sprawdzania i rozbieżności (drift) w rejestrze nie mogą połączyć się z aplikacją, informują administratorów organizacji o przyczynie tylko ogólnie, np. „the credentials were refused”, a nigdy słowami samej aplikacji, a `targets/status` podaje niepowodzenia tylko według statusu. W przeciwnym razie te trasy mogłyby posłużyć do odczytywania odpowiedzi innych usług.
+
+## Podpisywanie webhooków \[#webhook-signing]
+
+Każde zdarzenie webhooka jest podpisywane HMAC-SHA256 z kluczem `secret` celu, obejmującym znacznik czasu i surową treść żądania. `verifyWebhookSignature` sprawdza podpis w stałym czasie i odrzuca znacznik czasu odległy o więcej niż 5 minut. Odbiorcy muszą sprawdzać surową treść dokładnie w otrzymanej postaci i powinni stosować zdarzenia idempotentnie, ponieważ przechwyconego zdarzenia można użyć ponownie w ciągu tych 5 minut. Zobacz [Podpis](/docs/plugins/scim-provisioning/targets#the-signature).
+
+Sekret ma co najmniej 32 znaki. Aby wykonać jego rotację, niech odbiorca przyjmuje stary i nowy sekret, dopóki cel się nie przełączy.
+
+## Endpointy zarządzania \[#management-endpoints]
+
+* **Endpointy działające tylko na serwerze**, takie jak `scimProvisioningRun`, `scimProvisioningReconcile`, `scimProvisioningStatus`, `scimProvisioningDrift` i `scimProvisioningDecommission`, nie mają adresu URL. Może je wywoływać tylko twój kod serwerowy. Jeśli udostępniasz któryś przez własną trasę, dla harmonogramu lub strony administracyjnej, zabezpiecz tę trasę.
+* **Trasy rejestru** są w routerze HTTP i decydują, kto może działać, zgodnie z opisem w sekcji [Kto może zarządzać celami](/docs/plugins/scim-provisioning/organizations#who-may-manage-targets). Bez `registry` odpowiadają 404.

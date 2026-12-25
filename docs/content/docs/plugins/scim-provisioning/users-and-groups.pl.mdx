@@ -1,0 +1,204 @@
+---
+icon: pluginsSCIMProvisioningUsersAndGroups
+sidebarTitle: "Użytkownicy i grupy"
+title: Użytkownicy i grupy
+description: Określ, kto jest aprowizowany do każdego celu, co jest wysyłane, kiedy konta są dezaktywowane i jakie grupy istnieją.
+---
+
+Każdy cel (target) sam decyduje, których użytkowników otrzymuje i co się do niego wysyła. Wtyczka stosuje te reguły przy każdym dostarczeniu do użytkownika w stanie zapisanym w danej chwili.
+
+## Kto jest aprowizowany \[#who-is-provisioned]
+
+Użytkownik ma konto w celu, gdy spełnione są wszystkie poniższe warunki:
+
+* **Nie jest zablokowany.** Blokada założona przez [wtyczkę admin](/docs/plugins/admin) obowiązuje do `banExpires`, jeśli ma ustawiony ten termin.
+* **Jego adres e-mail jest zweryfikowany**, chyba że cel ustawia `requireVerifiedEmail: false`. Ustaw `false` tylko wtedy, gdy twoje logowanie pozostawia `emailVerified` z wartością false dla adresów, którym ufasz.
+* **Jest członkiem `organizationId`**, jeśli cel ustawia tę opcję.
+* **`include` zwraca dokładnie `true`**, jeśli cel ustawia tę opcję. Wszystko inne, poza rzuconym błędem, oznacza „nie”.
+
+```ts title="auth.ts"
+{
+  id: "crm",
+  url,
+  token,
+  organizationId: "org_sales",
+  include: (user) => user.department === "sales",
+}
+```
+
+`include` działa przy każdym dostarczeniu, na użytkowniku w zapisanym stanie, i może być asynchroniczne. Rzucony przez nie błąd powoduje ponowienie, a po osiągnięciu `retry.maxAttempts` zadanie kończy się niepowodzeniem.
+
+Zmiana opcji celu, np. `include` lub `organizationId`, obejmuje każdego użytkownika przy jego następnym dostarczeniu. Aby zastosować ją od razu do wszystkich, uruchom [uzgadnianie](/docs/plugins/scim-provisioning/operations#reconcile) (reconcile) po wdrożeniu nowej wersji.
+
+## Deaprowizacja \[#deprovisioning]
+
+Użytkownik, który przestał spełniać powyższe reguły, jest deaprowizowany przy następnym dostarczeniu. Dostarczenie to dodają do kolejki następujące zmiany:
+
+| Zmiana                                  | Co dodaje dostarczenie do kolejki                                                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zablokowany                             | Aktualizacja użytkownika. Blokadę czasową po jej upływie zdejmuje zaplanowane uruchomienie, które następnie ponownie aprowizuje użytkownika. |
+| Usunięty                                | Usunięcie użytkownika. Jego grupy są odnotowywane tuż przed nim, więc użytkownik opuszcza też te grupy.                                      |
+| Usunięty z organizacji celu             | Endpointy wtyczki organization albo `scimProvisioningQueue`, gdy usunięto go w inny sposób.                                                  |
+| Usunięta jego organizacja               | Usunięcie organizacji dodaje do kolejki wszystkich, którzy mają konto w celach tej organizacji.                                              |
+| Adres e-mail nie jest już zweryfikowany | Aktualizacja użytkownika.                                                                                                                    |
+| `include` nie zwraca już `true`         | Następna zmiana użytkownika albo uzgadnianie.                                                                                                |
+
+`deprovision` określa, co odejście użytkownika oznacza w aplikacji:
+
+* `"deactivate"`, wartość domyślna: konto zostaje zachowane i ustawione jako nieaktywne (`active: false`). W Google Workspace użytkownik jest zawieszany. W Entra ID konto jest wyłączane, a jego sesje logowania unieważniane. Webhook otrzymuje `user.deactivate`.
+* `"delete"`: konto jest usuwane. Webhook otrzymuje `user.delete`.
+
+Konto, które wtyczka przejęła dzięki [`adopt`](#existing-accounts), jest zawsze tylko dezaktywowane, niezależnie od wartości `deprovision`.
+
+Przy `"deactivate"` wtyczka zachowuje swój rekord konta usuniętego użytkownika, łącznie z wysłanym `userName`, aby konto można było później odnaleźć, na przykład po przełączeniu na `"delete"`. Jeśli te dane muszą zniknąć, usuń wiersze tego użytkownika z `scimProvisioningLink`.
+
+## Co jest wysyłane \[#what-is-sent]
+
+Domyślnie każdy cel otrzymuje użytkownika SCIM, którego tworzy `defaultScimUser(user)`:
+
+| Atrybut       | Wartość                                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userName`    | Adres e-mail użytkownika.                                                                                                                                                                      |
+| `externalId`  | Identyfikator użytkownika Entro Auth.                                                                                                                                                          |
+| `name`        | `givenName` i `familyName` wydzielone z `name` użytkownika: ostatnie słowo to nazwisko, a jednowyrazowa nazwa wypełnia oba pola. Gdy nazwy brakuje, oba zawierają część lokalną adresu e-mail. |
+| `displayName` | `name` użytkownika albo jego adres e-mail, gdy to pole jest puste.                                                                                                                             |
+| `emails`      | Jeden wpis: adres e-mail, `type: "work"`, `primary: true`.                                                                                                                                     |
+| `active`      | `true`.                                                                                                                                                                                        |
+
+Aby wysyłać coś innego, ustaw `mapUser`. Funkcja otrzymuje użytkownika oraz `{ context }`, czyli kontekst auth Entro Auth, i może być asynchroniczna. Oprzyj ją na `defaultScimUser`:
+
+```ts title="auth.ts"
+import { defaultScimUser } from "@entro-auth/scim-provisioning";
+
+{
+  id: "erp",
+  url,
+  token,
+  mapUser: (user) => ({
+    ...defaultScimUser(user),
+    userName: String(user.employeeNumber),
+  }),
+}
+```
+
+Zachowaj stabilne `externalId`. Wtyczka rozpoznaje po nim własne konta w aplikacji. Jest to też identyfikator użytkownika u odbiorcy webhooka oraz `onPremisesImmutableId` w Entra ID. Błąd rzucony przez `mapUser` powoduje ponowienie, a po osiągnięciu `retry.maxAttempts` zadanie kończy się niepowodzeniem.
+
+### Więcej atrybutów \[#more-attributes]
+
+`attributes` wysyła więcej danych użytkownika, odczytywanych z pól twoich użytkowników, które dodajesz jako `user.additionalFields`:
+
+```ts title="auth.ts"
+{ id: "crm", url, token, attributes: true }
+{ id: "hr", url, token, attributes: { title: "jobTitle", phone: "workPhone", locality: "city" } }
+```
+
+* `true` odczytuje `title`, `phone`, `mobile`, `streetAddress`, `locality`, `region`, `postalCode` i `country` z pól o tych nazwach, które mają twoi użytkownicy.
+* Mapa podaje nazwy twoich pól i wysyłane są tylko wymienione w niej atrybuty. Jeśli wskazuje pole, którego twoi użytkownicy nie mają, wtyczka zatrzymuje się przy uruchamianiu.
+* `preferredLanguage`, `locale`, `timezone`, `userType`, `photo`, `nickName`, `profileUrl`, `middleName`, `honorificPrefix` i `honorificSuffix` są wysyłane tylko wtedy, gdy wymienia je mapa. Zdjęciem jest `image` z Entro Auth: `{ photo: "image" }`.
+
+Są wysyłane jako `title` i `phoneNumbers` SCIM (typy `work` i `mobile`), jeden wpis `addresses` typu `work`, `photos`, części `name`, a pozostałe pod własnymi nazwami. Wartości są najpierw sprawdzane: `preferredLanguage` i `locale` muszą być znacznikami języka, np. `en-CA`, `timezone` strefą czasową znaną środowisku uruchomieniowemu, np. `America/Toronto`, a `photo` i `profileUrl` adresami URL `https`. Wartość, która nie przejdzie sprawdzenia, jest pomijana i zapisywana w logach na poziomie `warn`, raz na godzinę dla każdego celu i atrybutu.
+
+Puste pole czyści atrybut w aplikacji: `PUT` go pomija, a `PATCH` usuwa. Jeśli `mapUser` sam ustawia jeden z tych atrybutów, ma dla niego pierwszeństwo.
+
+W Google Workspace stanowisko trafia do głównej organizacji użytkownika, a telefony i adres służbowy do jego własnych telefonów i adresów. Język, ustawienia regionalne, strefa czasowa i typ użytkownika nie są tam wysyłane. W Entra ID stają się `jobTitle`, `businessPhones`, `mobilePhone`, polami adresu i `preferredLanguage`. Zdjęcie, `nickName`, `profileUrl` i części nazwy trafiają tylko do celów SCIM i webhook.
+
+### Atrybuty Enterprise User \[#enterprise-user-attributes]
+
+`enterprise` wysyła rozszerzenie SCIM Enterprise User ([RFC 7643, sekcja 4.3](https://www.rfc-editor.org/rfc/rfc7643#section-4.3)): numer pracownika, centrum kosztów, organizację, pion, dział i przełożonego. Najpierw dodaj te pola do swoich użytkowników:
+
+```ts title="auth.ts"
+entroAuth({
+  user: {
+    additionalFields: {
+      employeeNumber: { type: "string", required: false },
+      department: { type: "string", required: false },
+      managerId: { type: "string", required: false, index: true },
+    },
+  },
+  plugins: [
+    scimProvisioning({
+      targets: [
+        { id: "aws", url, token, enterprise: true },
+        { id: "hr", url, token, enterprise: { employeeNumber: "employeeId", manager: "reportsTo" } },
+      ],
+    }),
+  ],
+})
+```
+
+* `true` odczytuje `employeeNumber`, `costCenter`, `organization`, `division` i `department`, a identyfikator użytkownika przełożonego z `managerId`, dla pól, które mają twoi użytkownicy.
+* Mapa podaje nazwy twoich pól i wysyłane są tylko wymienione w niej atrybuty. Jeśli wskazuje pole, którego twoi użytkownicy nie mają, wtyczka zatrzymuje się przy uruchamianiu.
+* Przełożony jest wysyłany jako jego identyfikator w danej aplikacji, gdy jest już w niej aprowizowany i aktywny. Gdy to się zmieni, jego podwładni są ponownie dodawani do kolejki. Są wyszukiwani po polu przełożonego, więc załóż na nim indeks.
+* Puste pole czyści atrybut w aplikacji. Jeśli `mapUser` sam ustawia to rozszerzenie, jest ono wysyłane bez zmian.
+
+W Google Workspace organizacja, centrum kosztów i dział trafiają do głównej organizacji użytkownika, numer pracownika staje się zewnętrznym identyfikatorem typu `organization`, a przełożony relacją `manager`. W Entra ID stają się `employeeId`, `department`, `companyName`, `employeeOrgData` oraz `manager` użytkownika.
+
+### Role i uprawnienia (entitlements) \[#roles-and-entitlements]
+
+Trafiają one tylko do celów SCIM i webhook.
+
+* **`roles: true`** wysyła role użytkownika w organizacji jako `roles` SCIM. W celu z `organizationId` są to jego role w tej organizacji, jako `{ value: "admin", type: "organization" }`. W każdym innym celu są to jego role we wszystkich organizacjach, do których należy, każda ze slugiem organizacji jako `type`.
+* **`entitlements`** to funkcja, która przyjmuje użytkownika i zwraca ciągi znaków, wysyłane jako wpisy `{ value }`. Działa przy każdym dostarczeniu użytkownika, z limitem czasu celu. Gdy odczytywane przez nią dane zmieniają się poza użytkownikiem, np. w systemie rozliczeń, dodaj użytkownika do kolejki za pomocą `scimProvisioningQueue`. Nie można jej ustawić w zapisanym celu.
+
+Brak ról albo `[]` z `entitlements` czyści je w aplikacji. Jeśli `mapUser` sam ustawia `roles` lub `entitlements`, ma pierwszeństwo.
+
+## Istniejące konta \[#existing-accounts]
+
+Gdy wtyczka po raz pierwszy tworzy użytkownika w aplikacji, konto może już tam istnieć, założone ręcznie albo przez inne narzędzie. Aplikacja odrzuca wtedy utworzenie jako konflikt, a wtyczka wyszukuje konto po `userName`:
+
+* **Da się dowieść, że konto należy do tego użytkownika.** Wtyczka rozpoczęła tworzenie tego użytkownika, ale odpowiedź zaginęła, albo jeden z rekordów użytkownika już wskazuje to konto. Wtyczka łączy je z użytkownikiem i aktualizuje.
+* **W przeciwnym razie konto jest przejmowane tylko wtedy, gdy cel ma `adopt: true`.** Dotyczy to też konta, które ma już to samo `externalId`, na przykład ustawione ręcznie przez administratora, a w Entra ID konta, którego `onPremisesImmutableId` ustawiono przy federowaniu domeny. Sama obecność tej wartości nie sprawia, że konto należy do wtyczki.
+
+Przy `adopt: true` konto jest przejmowane tylko wtedy, gdy nie jest z nim połączony żaden inny użytkownik po tej stronie, konto jest aktywne, a adres e-mail użytkownika jest zweryfikowany. Konto bez `externalId` musi też mieć ten adres e-mail jako `userName`.
+
+Przejmowanie jest domyślnie wyłączone. Bez `adopt: true` zadanie kończy się niepowodzeniem z błędem, który podaje nazwę tej opcji, a konto pozostaje bez zmian. Nieudane zadanie nie jest ponawiane, dopóki użytkownik znów się nie zmieni albo nie zostanie uruchomione uzgadnianie, i trafia do [`onFailure`](/docs/plugins/scim-provisioning/operations#alerts). Rozwiąż problem w aplikacji albo włącz `adopt` dla tego celu.
+
+Zastanów się, zanim włączysz tę opcję:
+
+* Przejęcie konta nadpisuje jego atrybuty atrybutami wtyczki. Przy `update: "put"` zastępowany jest każdy atrybut ustawiony tam przez administratora.
+* W Google Workspace i Entra ID konto z adresem e-mail użytkownika może być skrzynką pocztową prawdziwej osoby. W Entra ID przejęcie ustawia jego `onPremisesImmutableId`, co zmienia sposób logowania tej osoby w domenie federowanej.
+* Konto dezaktywowane, zawieszone lub wyłączone nigdy nie jest przejmowane: najpierw aktywuj je ponownie w aplikacji.
+* Przy `mapUser`, którego `userName` nie jest adresem e-mail, żadne konto nigdy nie jest przejmowane.
+
+Przejęte konto jest oznaczane jako `adopted` i zawsze tylko dezaktywowane, nigdy usuwane, nawet przy `deprovision: "delete"` lub trwałym usunięciu (purge).
+
+Jeśli odpowiedź na utworzenie zaginęła, a znalezione konto nie ma `externalId`, jak w aplikacji, która go nie przechowuje, wtyczka nie może odróżnić własnego konta od założonego ręcznie. Jeżeli konta nie można przejąć według powyższych reguł, kończy zadanie niepowodzeniem z błędem, który o tym informuje, i zachowuje swój oczekujący rekord, aby późniejsza deaprowizacja nadal szukała tego konta.
+
+Grupy podlegają tej samej regule. Grupa o tej samej nazwie, której wtyczka nie utworzyła, jest przejmowana tylko przy `adopt: true`, i to tylko wtedy, gdy ma członków i każdy z nich jest osobą, którą wtyczka by w niej umieściła. Bez `adopt` zadanie kończy się niepowodzeniem z błędem, który podaje nazwę tej opcji, a grupa pozostaje bez zmian. Przejęta grupa jest oznaczana jako `adopted`: gdy znika jej organizacja, zespół lub rola albo przy trwałym usunięciu, wtyczka ją opróżnia i nigdy jej nie usuwa. Gdy aplikacja może zmienić nazwę grupy tylko przez utworzenie nowej (`groupRename: "recreate"`), grupa, która nie należy do wtyczki, pozostaje nietknięta. W Google Workspace wtyczka znajduje grupy tylko po własnym znaczniku, więc grupa założona ręcznie nigdy nie zostanie dopasowana.
+
+## Grupy \[#groups]
+
+Organizacje, zespoły i role z [wtyczki organization](/docs/plugins/organization) mogą stać się grupami w aplikacji. Należą do nich ci członkowie, którzy są aprowizowani i aktywni w danym celu, więc nie ma w nich członków zablokowanych ani niezweryfikowanych.
+
+| Opcja        | Grupy                                                                                    | Domyślna nazwa wyświetlana             |
+| ------------ | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `groups`     | Każda organizacja: `true` albo funkcja `(organization) => boolean`                       | Nazwa organizacji                      |
+| `teamGroups` | Każdy zespół: `true` albo `(team, organization) => boolean`. Wymaga włączonych zespołów. | Nazwa organizacji, `/` i nazwa zespołu |
+| `roleGroups` | Każda rola: `true` dla każdej posiadanej roli albo lista, np. `["admin"]`                | Nazwa organizacji, `/` i rola          |
+
+`groupName`, `teamGroupName` i `roleGroupName` ustawiają nazwy wyświetlane. Przy `organizationId` wysyłane są tylko grupy tej organizacji. Członek z kilkoma rolami należy do grupy każdej z nich. Grupy nie są dostępne w celach Entra ID.
+
+```ts title="auth.ts"
+{
+  id: "aws",
+  url,
+  token,
+  groups: (organization) => organization.slug?.startsWith("team-") === true,
+  roleGroups: ["admin"],
+}
+```
+
+<Callout type="warn">
+  Domyślnie każdy zalogowany użytkownik może tworzyć organizacje, a każda z nich stałaby się grupą w aplikacji, o nazwie wybranej przez jej twórcę. Niektóre aplikacje przyznają dostęp na podstawie nazwy grupy. Ogranicz we wtyczce organization, kto tworzy organizacje i zmienia ich nazwy, albo wybieraj grupy za pomocą funkcji.
+</Callout>
+
+Grupa jest obliczana od nowa z bazy danych przy każdym dostarczeniu. Jest aktualizowana, gdy:
+
+* członkowie dołączają, odchodzą lub zmieniają rolę albo dołączają do zespołu lub go opuszczają, przez endpointy wtyczki organization;
+* członek zostaje aprowizowany, deaprowizowany lub usunięty;
+* organizacja lub zespół zmienia nazwę albo zostaje usunięty;
+* zostaje uruchomione uzgadnianie.
+
+Grupa usuniętej organizacji lub usuniętego zespołu jest usuwana z aplikacji. Przy `roleGroups: true` dotyczy to też roli, której nikt już nie ma. Rola wymieniona na liście `roleGroups` zachowuje swoją grupę, nawet gdy nikt jej nie ma.
+
+`externalId` każdej grupy to identyfikator organizacji, `team:<team id>` albo `role:<organization id>:<role>`.

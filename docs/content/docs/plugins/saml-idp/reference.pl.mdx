@@ -1,0 +1,485 @@
+---
+icon: pluginsSAMLIdPReference
+sidebarTitle: "Dokumentacja referencyjna"
+title: Dokumentacja referencyjna SAML IdP
+description: Opcje wtyczki SAML IdP, akcje klienta, endpointy, kody błędów, zdarzenia i schemat bazy danych.
+---
+
+Ta strona zawiera konfigurację i API pakietu `@entro-auth/saml-idp`. Aby dowiedzieć się, co robi każda część, przejdź przez linki do stron przewodnika.
+
+## Opcje wtyczki \[#plugin-options]
+
+Te opcje przekazujesz do `samlIdp()`. `entityId`, `loginPage`, `signing` i `serviceProviders` są wymagane.
+
+`samlIdp()` waliduje swoje opcje w momencie wywołania. Nieprawidłowe opcje rzucają `SamlIdpConfigError`, którego komunikat wymienia każdy problem jako `path: message`, a właściwość `issues` zawiera je jako tablicę. Niektóre problemy są zgłaszane dopiero przy starcie Entro Auth, na przykład konfiguracja dzierżaw (tenants) bez wtyczki organization. Ostrzeżenia, na przykład o certyfikacie, który wygasa w ciągu 30 dni, są zapisywane w logach raz przy starcie, z prefiksem `[saml-idp]`.
+
+### Tożsamość \[#identity]
+
+| Opcja              | Typ                       | Domyślnie                    | Opis                                                                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entityId`         | `string`                  | Wymagane                     | Entity ID dostawcy tożsamości (IdP), od 1 do 1024 znaków. Dostawcy usług (SP) przypinają tę wartość, więc wybierz ją raz. Zwykle `https://auth.example.com/api/auth/saml2/idp`.                                                                                                                |
+| `baseURL`          | `string`                  | Base URL Entro Auth          | Źródło własnych adresów URL IdP: adresów URL SSO i SLO w metadanych, `Destination`, które muszą zawierać żądania, oraz adresu URL wznowienia. Obowiązuje ta sama reguła co dla `baseURL` Entro Auth: do samego originu dodawany jest base path, a adres URL ze ścieżką jest używany bez zmian. |
+| `loginPage`        | `string`                  | Wymagane                     | Dokąd kierowani są użytkownicy bez sesji. Ścieżka zaczynająca się od `/` albo bezwzględny adres URL `http` lub `https`. Zobacz [Strona logowania](/docs/plugins/saml-idp#the-sign-in-page).                                                                                                    |
+| `identifierSecret` | `string`                  | Najstarszy sekret Entro Auth | Sekret, co najmniej 32 znaki, z którego wyprowadzane są NameID typu persistent i wartości `SessionIndex`. Zobacz [Sekret identyfikatorów](/docs/plugins/saml-idp/users-and-access#the-identifier-secret).                                                                                      |
+| `signing`          | `object`                  | Wymagane                     | Klucz podpisujący IdP. Zobacz [Opcje podpisywania](#signing-options).                                                                                                                                                                                                                          |
+| `serviceProviders` | `ServiceProviderConfig[]` | Wymagane                     | Dostawcy usług zdefiniowani w kodzie. Zobacz [Opcje dostawcy usług](#service-provider-options). Pusta lista bez rejestru zapisuje ostrzeżenie w logach, ponieważ każdy AuthnRequest jest wtedy odrzucany.                                                                                      |
+
+Jeśli ustawione są oba i wskazują różne adresy URL, w logach zapisywane jest ostrzeżenie i używana jest wartość z wtyczki. Jeśli nie ustawiono ani `baseURL` wtyczki, ani `baseURL` Entro Auth, adresy URL IdP wynikają z nagłówka `Host` żądania, a przy starcie w logach zapisywane jest ostrzeżenie.
+
+### Asercje (assertions) i żądania \[#assertions-and-requests]
+
+| Opcja                      | Typ                                           | Domyślnie                                            | Opis                                                                                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assertionLifetimeSeconds` | `number`                                      | `300`                                                | Jak długo ważna jest wystawiona asercja, od 30 do 3600. Wartości powyżej 300 zapisują ostrzeżenie w logach.                                                                                                                            |
+| `clockSkewSeconds`         | `number`                                      | `60`                                                 | Tolerancja rozbieżności zegarów, od 0 do 300. Stosowana do `NotBefore` asercji i do `IssueInstant` żądania.                                                                                                                            |
+| `pendingRequestTtlSeconds` | `number`                                      | `600`                                                | Jak długo żądanie czeka, aż użytkownik się zaloguje, od 60 do 3600.                                                                                                                                                                    |
+| `relayStateMaxBytes`       | `number`                                      | `4096`                                               | Największy akceptowany `RelayState` w bajtach, od 80 do 4096.                                                                                                                                                                          |
+| `authnContextClassRef`     | `string`                                      | `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified` | `AuthnContextClassRef` podawany w każdej asercji. Ustaw go zgodnie z tym, co gwarantuje twoje logowanie. Nie można go łączyć z `authnContext`.                                                                                         |
+| `authnContext`             | `{ levels, current }`                         | Brak                                                 | Uwierzytelnianie step-up. Zobacz [Żądany kontekst uwierzytelnienia](/docs/plugins/saml-idp/flows#requested-authentication-context).                                                                                                    |
+| `sessionNotOnOrAfter`      | `false`, `"idp-session"` lub `{ maxSeconds }` | `false`                                              | Wysyła `SessionNotOnOrAfter`, aby wskazać dostawcom usług, kiedy mają zakończyć własną sesję. `maxSeconds` ma wartość od 60 do 2 592 000 i nigdy nie wykracza poza wygaśnięcie sesji IdP. Każdy dostawca usług może nadpisać tę opcję. |
+| `signMetadata`             | `boolean`                                     | `false`                                              | Podpisuje dokument metadanych aktywnym kluczem podpisującym.                                                                                                                                                                           |
+| `accountPolicy`            | `object`                                      | Zobacz poniżej                                       | Którzy użytkownicy i które sesje mogą otrzymywać asercje. Zobacz [Zasady dotyczące konta](/docs/plugins/saml-idp/users-and-access#account-policy).                                                                                     |
+| `schemaValidator`          | `SchemaValidator`                             | `libxml2Validator()`                                 | Waliduje każdy przychodzący komunikat SAML. Obiekt z metodą `validate(xml, kind)`. Nie musisz tego zmieniać.                                                                                                                           |
+
+`accountPolicy` ma trzy pola:
+
+* `requireEmailVerified`, domyślnie `true`: odrzuca użytkowników, których adres e-mail nie jest zweryfikowany.
+* `allowImpersonatedSessions`, domyślnie `false`: dopuszcza sesje utworzone przez podszywanie się administratora pod użytkownika (impersonation).
+* `allowAnonymousUsers`, domyślnie `false`: dopuszcza użytkowników wtyczki anonymous.
+
+### Opcje podpisywania \[#signing-options]
+
+`signing` przyjmuje klucz, który dostarczasz, albo `{ managed: true }` dla klucza, który generuje i przechowuje wtyczka. Zobacz [Podpisywanie i szyfrowanie](/docs/plugins/saml-idp/signing-and-encryption).
+
+| Opcja                    | Typ                           | Domyślnie              | Opis                                                                                                                                            |
+| ------------------------ | ----------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `privateKey`             | `string`                      | Wymagane bez `managed` | Klucz prywatny PEM, PKCS#1 lub PKCS#8, niezaszyfrowany, RSA o długości co najmniej 2048 bitów.                                                  |
+| `certificate`            | `string`                      | Wymagane bez `managed` | Certyfikat X.509 w formacie PEM pasujący do `privateKey`.                                                                                       |
+| `additionalCertificates` | `string[]`                    | `[]`                   | Dodatkowe certyfikaty do opublikowania w metadanych, na przykład następny klucz podczas rotacji. Nigdy nie służą do podpisywania.               |
+| `managed`                | `true`                        | Nieustawione           | Używa klucza, który wtyczka generuje, przechowuje w postaci zaszyfrowanej i rotuje przez API.                                                   |
+| `initialKey`             | `{ privateKey, certificate }` | Nieustawione           | Z `managed`: istniejący klucz do zapisania jako pierwszy zamiast generowania nowego.                                                            |
+| `keyEncryptionSecret`    | `string`                      | Sekret Entro Auth      | Z `managed`: sekret, co najmniej 32 znaki, który szyfruje przechowywany klucz prywatny. Domyślnie `secrets` Entro Auth, a w ich braku `secret`. |
+| `minPublishedSeconds`    | `number`                      | `86400`                | Z `managed`: jak długo następny klucz musi być opublikowany przed aktywacją, od 0 do 31 536 000.                                                |
+| `signatureAlgorithm`     | `string`                      | `"rsa-sha256"`         | `"rsa-sha256"`, `"rsa-sha512"` lub `"rsa-sha1"`. SHA-1 wymaga też `allowInsecureSha1`.                                                          |
+| `digestAlgorithm`        | `string`                      | `"sha256"`             | `"sha256"`, `"sha512"` lub `"sha1"`. SHA-1 wymaga też `allowInsecureSha1`.                                                                      |
+| `allowInsecureSha1`      | `boolean`                     | `false`                | Dopuszcza SHA-1 przy podpisywaniu i przy weryfikacji podpisów dostawców usług. Przy starcie zapisuje ostrzeżenie w logach.                      |
+| `sign`                   | `string`                      | `"both"`               | Które części odpowiedzi (Response) są podpisywane: `"both"`, `"response"` lub `"assertion"`. Każdy dostawca usług może nadpisać tę opcję.       |
+
+### Funkcje \[#features]
+
+| Opcja           | Typ                           | Domyślnie | Opis                                                                                                                                                 |
+| --------------- | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `singleLogout`  | `{ enabled }`                 | Wyłączone | Włącza SAML Single Logout. Zobacz [Single Logout](/docs/plugins/saml-idp/single-logout).                                                             |
+| `registry`      | `object`                      | Wyłączone | Przechowuje dostawców usług w bazie danych. Zobacz [Opcje rejestru](#registry-options).                                                              |
+| `tenants`       | `object`                      | Wyłączone | Osobny dostawca tożsamości dla każdej organizacji. Zobacz [Opcje dzierżaw](#tenant-options).                                                         |
+| `events`        | `object`                      | Brak      | Callbacki informujące o tym, co zrobił IdP. Zobacz [Zdarzenia](#events).                                                                             |
+| `auditLog`      | `{ enabled, retentionDays? }` | Wyłączone | Zapisuje zdarzenia w tabeli `samlIdpAuditEvent`. `retentionDays` ma wartość od 1 do 3650, domyślnie 90; starsze wiersze są usuwane.                  |
+| `tokenExchange` | `{ enabled }`                 | Wyłączone | Pozwala zapisanym dostawcom usług ustawiać `tokenExchange`. Zobacz [Wymiana asercji](#assertion-exchange).                                           |
+| `schema`        | `object`                      | Brak      | Zmienia nazwy modeli i pól wtyczki, tak jak w innych wtyczkach Entro Auth. Mapy pól używają kluczy właściwości schematu, a nie surowych nazw kolumn. |
+
+### Opcje rejestru \[#registry-options]
+
+Te opcje ustawiasz w `registry`.
+
+| Opcja          | Typ                              | Domyślnie | Opis                                                                                                                                                   |
+| -------------- | -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`      | `boolean`                        | Wymagane  | Dodaje tabelę `samlIdpServiceProvider` i wczytuje zapisanych dostawców usług.                                                                          |
+| `canManage`    | `({ user, session }) => boolean` | Brak      | Kto może używać API rejestru. Zezwala tylko zwrócona wartość równa dokładnie `true`; rzucony błąd oznacza odmowę.                                      |
+| `permissions`  | `boolean`                        | `false`   | Sprawdza każdą akcję rejestru w kontroli dostępu wtyczki admin, z użyciem `samlIdpStatements`. Gdy ustawione jest też `canManage`, oba muszą zezwolić. |
+| `cacheSeconds` | `number`                         | `60`      | Jak długo każda instancja serwera przechowuje w pamięci podręcznej (cache) zapisanego dostawcę usług, a także informację o jego braku, od 0 do 3600.   |
+| `authorize`    | `(ctx) => AuthorizeResult`       | Zezwala   | Hook `authorize` dla zapisanych dostawców usług, którzy nie mogą zawierać funkcji.                                                                     |
+
+API rejestru jest montowane tylko wtedy, gdy `enabled` jest ustawione razem z `canManage`, `permissions` lub `tenants.delegation`. Zobacz [Uprawnienia rejestru](/docs/plugins/saml-idp/service-providers#registry-permissions).
+
+### Opcje dzierżaw \[#tenant-options]
+
+Te opcje ustawiasz w `tenants`. Dzierżawy wymagają wtyczki organization, `registry.enabled` i przypiętego base URL. Zobacz [Dzierżawy (tenants)](/docs/plugins/saml-idp/multi-tenant).
+
+| Opcja                 | Typ                           | Domyślnie                        | Opis                                                                                                                                   |
+| --------------------- | ----------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                     | Wymagane                         | Włącza dzierżawy.                                                                                                                      |
+| `keys`                | `"shared"` lub `"per-tenant"` | `"shared"`                       | Czy dzierżawy podpisują kluczem z `signing`, czy każda własnym kluczem zapisanym w `samlIdpTenantKey`.                                 |
+| `keyEncryptionSecret` | `string`                      | Sekret Entro Auth                | Przy osobnych kluczach dla dzierżaw: sekret, co najmniej 32 znaki, który szyfruje klucze prywatne dzierżaw.                            |
+| `minPublishedSeconds` | `number`                      | `86400`                          | Przy osobnych kluczach dla dzierżaw: jak długo następny klucz musi być opublikowany przed aktywacją, od 0 do 31 536 000.               |
+| `delegation`          | `object`                      | Wyłączone                        | Tylko przy osobnych kluczach dla dzierżaw: pozwala administratorom samej organizacji zarządzać dostawcami usług jej dzierżawy.         |
+| `cacheSeconds`        | `number`                      | `registry.cacheSeconds` lub `60` | Jak długo każda instancja serwera przechowuje w pamięci podręcznej dzierżawę, informację o jej braku i klucze dzierżawy, od 0 do 3600. |
+
+`delegation` ma trzy pola:
+
+* `roles`, domyślnie `["owner", "admin"]`: role w organizacji, które mogą zarządzać dostawcami usług dzierżawy.
+* `userFields`, domyślnie `["email", "name", "id"]`: jedyne pola użytkownika, które delegowany dostawca usług może wysyłać jako atrybuty lub jako NameID.
+* `allowMetadataUrl`, domyślnie `false`: czy delegowani dostawcy usług mogą ustawiać `metadata.url`, co sprawia, że twój serwer pobiera dane z tego adresu URL.
+
+## Opcje dostawcy usług \[#service-provider-options]
+
+Każdy wpis `serviceProviders` i każdy dostawca usług zapisany przez rejestr przyjmuje te pola. Zapisani dostawcy usług to czysty JSON: nie mogą używać pól oznaczonych „tylko w kodzie”, ich `attributes` musi być mapą, a ich `nameId` musi mieć postać `{ field }`.
+
+| Pole                     | Typ                                              | Domyślnie                                                                                                                                                      | Opis                                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `string`                                         | Wymagane                                                                                                                                                       | Twoja nazwa dostawcy usług, od 1 do 64 znaków z zakresu `A-Z`, `a-z`, `0-9`, `_` i `-`. Używana w logach, zdarzeniach, rejestrze i `/saml2/idp/init?sp=`. Unikalna wśród wszystkich dzierżaw.                                             |
+| `entityId`               | `string`                                         | Wymagane                                                                                                                                                       | Entity ID dostawcy usług, dokładnie dopasowywane do `Issuer` żądania.                                                                                                                                                                     |
+| `acsUrls`                | `string[]`                                       | Wymagane                                                                                                                                                       | Dozwolone adresy URL Assertion Consumer Service. Każdy musi używać `https` albo `http` dla `localhost`, `127.0.0.1` lub `[::1]`, bez fragmentu i danych uwierzytelniających. Żądane adresy URL muszą dokładnie odpowiadać jednemu z nich. |
+| `nameIdFormat`           | `string`                                         | `"emailAddress"`                                                                                                                                               | `"emailAddress"`, `"persistent"`, `"transient"`, `"unspecified"` lub pełny URN formatu NameID. Zobacz [NameID](/docs/plugins/saml-idp/users-and-access#nameid).                                                                           |
+| `nameId`                 | `(user) => string` lub `{ field }`               | Zależnie od formatu                                                                                                                                            | Wartość NameID. Postać funkcyjna: tylko w kodzie.                                                                                                                                                                                         |
+| `attributes`             | `AttributeMap` lub funkcja                       | Brak                                                                                                                                                           | Atrybuty do wysłania. Postać funkcyjna: tylko w kodzie. Zobacz [Atrybuty](/docs/plugins/saml-idp/users-and-access#attributes).                                                                                                            |
+| `organization`           | `{ slug?, id?, roles? }`                         | Brak                                                                                                                                                           | Z dostawcy usług mogą korzystać tylko członkowie tej organizacji, a z `roles` tylko członkowie mający jedną z tych ról. Podaj dokładnie jedno z `slug` i `id`.                                                                            |
+| `authorize`              | `(ctx) => AuthorizeResult`                       | Zezwala                                                                                                                                                        | Tylko w kodzie. Decyduje osobno dla każdego użytkownika. Zobacz [authorize](/docs/plugins/saml-idp/users-and-access#the-authorize-hook).                                                                                                  |
+| `requestSignatures`      | `"require"`, `"verify-if-signed"` lub `"ignore"` | `"verify-if-signed"` z certyfikatami, w przeciwnym razie `"ignore"`. Z `metadata.url` `"require"`, gdy pobrane metadane deklarują `AuthnRequestsSigned="true"` | Jak sprawdzane są podpisy w żądaniach dostawcy usług. Zobacz [Podpisane żądania](/docs/plugins/saml-idp/security#signed-requests).                                                                                                        |
+| `spCertificates`         | `string` lub `string[]`                          | Brak                                                                                                                                                           | Certyfikaty PEM, którymi dostawca usług podpisuje żądania. Akceptowany jest podpis pasujący do dowolnego z nich.                                                                                                                          |
+| `metadata`               | `{ url, refreshSeconds?, signingCertificates? }` | Brak                                                                                                                                                           | Utrzymuje aktualne certyfikaty dostawcy usług na podstawie adresu URL jego metadanych. Zobacz [Utrzymuj aktualne certyfikaty](/docs/plugins/saml-idp/service-providers#keep-certificates-current).                                        |
+| `allowIdpInitiated`      | `boolean`                                        | `false`                                                                                                                                                        | Dopuszcza logowanie IdP-initiated. Zobacz [Logowanie IdP-initiated](/docs/plugins/saml-idp/flows#idp-initiated-sign-in).                                                                                                                  |
+| `idpInitiatedRelayState` | `string`                                         | Brak                                                                                                                                                           | `RelayState` wysyłany z odpowiedziami IdP-initiated. Wymaga `allowIdpInitiated`.                                                                                                                                                          |
+| `allowedRelayStates`     | `string[]`                                       | `[]`                                                                                                                                                           | Wartości `RelayState`, które może wybrać link uruchamiający, dopasowywane dokładnie. Wymaga `allowIdpInitiated`.                                                                                                                          |
+| `singleLogoutService`    | `{ url, binding?, responseUrl? }`                | Brak                                                                                                                                                           | Gdzie dostawca usług odbiera komunikaty wylogowania. `binding` to `"redirect"` (domyślnie) lub `"post"`. Zobacz [Single Logout](/docs/plugins/saml-idp/single-logout).                                                                    |
+| `sign`                   | `"both"`, `"response"` lub `"assertion"`         | `signing.sign`                                                                                                                                                 | Nadpisuje dla tego dostawcy usług, które części są podpisywane.                                                                                                                                                                           |
+| `attributeNameFormat`    | `"basic"`, `"uri"` lub `"unspecified"`           | `"basic"`                                                                                                                                                      | `NameFormat`, z którym deklarowane są atrybuty tego dostawcy usług.                                                                                                                                                                       |
+| `encryption`             | `object`                                         | Brak                                                                                                                                                           | Szyfruje asercje dla tego dostawcy usług. Zobacz [Szyfrowane asercje](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).                                                                                                |
+| `sessionNotOnOrAfter`    | Jak w opcji wtyczki                              | Opcja wtyczki                                                                                                                                                  | Nadpisuje `sessionNotOnOrAfter` dla tego dostawcy usług.                                                                                                                                                                                  |
+| `tenant`                 | `string`                                         | Brak                                                                                                                                                           | ID organizacji dzierżawy, do której należy ten dostawca usług. Wymaga `tenants.enabled`.                                                                                                                                                  |
+| `tokenExchange`          | `{ clientId }`                                   | Brak                                                                                                                                                           | Klient OAuth, który może wymieniać asercje tego dostawcy usług. Zobacz [Wymiana asercji](#assertion-exchange).                                                                                                                            |
+
+`metadata.url` musi używać `https`. `metadata.refreshSeconds` ma wartość od 300 do 604 800, domyślnie 86 400. `encryption` przyjmuje `certificate` (wymagane), `dataAlgorithm` (domyślnie `"aes256-gcm"`, `"aes128-gcm"` albo `"aes256-cbc"` z `allowInsecureCbc: true`) i `keyAlgorithm` (domyślnie `"rsa-oaep"` albo `"rsa-oaep-sha256"`).
+
+## Wtyczka klienta \[#client-plugin]
+
+`samlIdpClient()` z `@entro-auth/saml-idp/client` typuje API rejestru na podstawie wtyczki serwera i dodaje funkcje pomocnicze dla przepływów w przeglądarce:
+
+| Akcja                                                 | Opis                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `authClient.samlIdp.launch(spId, { relayState? })`    | Przechodzi do logowania IdP-initiated u dostawcy usług z `allowIdpInitiated`. |
+| `authClient.samlIdp.launchUrl(spId, { relayState? })` | Zwraca ten adres URL zamiast do niego przechodzić.                            |
+| `authClient.samlIdp.signOutEverywhere({ returnTo? })` | Przechodzi do `/saml2/idp/logout`, co wymaga `singleLogout.enabled`.          |
+| `authClient.samlIdp.logoutUrl({ returnTo? })`         | Zwraca ten adres URL zamiast do niego przechodzić.                            |
+
+Funkcje pomocnicze nawigacji wymagają przeglądarki. Poza przeglądarką funkcje zwracające adres URL wymagają `baseURL` w `createAuthClient`.
+
+Trasy rejestru są dostępne jako `authClient.samlIdp.serviceProviders.get`, `.create`, `.update` i `.delete`, `authClient.samlIdp.tenants()` z `.get`, `.create`, `.update` i `.delete` oraz `authClient.samlIdp.signingKeys()` z `.rotate`, `.activate` i `.retire`, gdy serwer je montuje.
+
+## Endpointy \[#endpoints]
+
+Ścieżki są względne wobec base path twojej konfiguracji auth, domyślnie `/api/auth`. Endpointy protokołu SAML to nawigacje przeglądarki i żądania dostawców usług, więc klient nie wywołuje ich bezpośrednio.
+
+### Endpointy protokołu \[#protocol-endpoints]
+
+| Metoda       | Ścieżka                           | Montowany, gdy                     | Przeznaczenie                                                                          |
+| ------------ | --------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET`        | `/saml2/idp/metadata`             | Zawsze                             | Metadane IdP jako `application/samlmetadata+xml`.                                      |
+| `GET` `POST` | `/saml2/idp/sso`                  | Zawsze                             | Odbiera żądania AuthnRequest przez HTTP-Redirect i HTTP-POST. Bez sprawdzania originu. |
+| `GET`        | `/saml2/idp/resume?rid=`          | Zawsze                             | Dokąd strona logowania odsyła użytkownika.                                             |
+| `GET`        | `/saml2/idp/init?sp=&RelayState=` | Zawsze                             | Logowanie IdP-initiated.                                                               |
+| `GET` `POST` | `/saml2/idp/slo`                  | `singleLogout.enabled`             | Odbiera komunikaty LogoutRequest i LogoutResponse. Bez sprawdzania originu.            |
+| `GET`        | `/saml2/idp/logout?returnTo=`     | `singleLogout.enabled`             | Rozpoczyna wylogowanie z twojej aplikacji.                                             |
+| `GET`        | `/saml2/idp/metadata/:tenant`     | `tenants.enabled`                  | Metadane dzierżawy.                                                                    |
+| `GET` `POST` | `/saml2/idp/sso/:tenant`          | `tenants.enabled`                  | Adres URL SSO dzierżawy.                                                               |
+| `GET` `POST` | `/saml2/idp/slo/:tenant`          | `tenants.enabled` i `singleLogout` | Adres URL SLO dzierżawy.                                                               |
+
+### API rejestru \[#registry-api]
+
+Te trasy są montowane razem z API rejestru: gdy ustawione jest `registry.enabled` z `canManage`, `permissions` lub `tenants.delegation`. Każda trasa wymaga sesji, odczytywanej z magazynu sesji, użytkownika, pod którego nikt się nie podszywa i który nie jest zablokowany. Mutacje zachowują sprawdzenia originu Entro Auth.
+
+| Metoda | Ścieżka                              | Treść lub zapytanie                             | Zwraca                      | Montowana, gdy               |
+| ------ | ------------------------------------ | ----------------------------------------------- | --------------------------- | ---------------------------- |
+| `GET`  | `/saml-idp/service-providers`        | `?tenantId=`                                    | `{ serviceProviders }`      | Zawsze                       |
+| `GET`  | `/saml-idp/service-providers/get`    | `?id=`                                          | `{ serviceProvider }`       | Zawsze                       |
+| `POST` | `/saml-idp/service-providers/create` | `{ serviceProvider, enabled? }`                 | `{ serviceProvider }`       | Zawsze                       |
+| `POST` | `/saml-idp/service-providers/update` | `{ id, serviceProvider?, enabled? }`            | `{ serviceProvider }`       | Zawsze                       |
+| `POST` | `/saml-idp/service-providers/delete` | `{ id }`                                        | `{ deleted }`               | Zawsze                       |
+| `GET`  | `/saml-idp/audit`                    | `?tenantId=&limit=&before=`                     | `{ events }`                | `auditLog.enabled`           |
+| `GET`  | `/saml-idp/signing-keys`             | Brak                                            | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/rotate`      | `{ privateKey?, certificate? }`                 | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/activate`    | `{ force? }`                                    | `{ keys, warnings }`        | `signing.managed`            |
+| `POST` | `/saml-idp/signing-keys/retire`      | `{}`                                            | `{ keys, warnings }`        | `signing.managed`            |
+| `GET`  | `/saml-idp/tenants`                  | Brak                                            | `{ tenants }`               | `tenants.enabled`            |
+| `GET`  | `/saml-idp/tenants/get`              | `?organizationId=`                              | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/create`           | `{ organizationId, tenantKey?, enabled? }`      | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/update`           | `{ organizationId, enabled }`                   | `{ tenant }`                | `tenants.enabled`            |
+| `POST` | `/saml-idp/tenants/delete`           | `{ organizationId }`                            | `{ deleted }`               | `tenants.enabled`            |
+| `GET`  | `/saml-idp/tenants/keys`             | `?organizationId=`                              | `{ tenant }` z jej kluczami | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/rotate`      | `{ organizationId, privateKey?, certificate? }` | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/activate`    | `{ organizationId, force? }`                    | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+| `POST` | `/saml-idp/tenants/keys/retire`      | `{ organizationId }`                            | `{ tenant }`                | `tenants.keys: "per-tenant"` |
+
+Na serwerze wywołuj je przez `auth.api` z nagłówkami żądania, na przykład `auth.api.samlIdpCreateServiceProvider({ body, headers })`. `/saml-idp/audit` przyjmuje `limit` od 1 do 500, domyślnie 100, oraz `before` jako czas ISO 8601, aby cofać się o kolejne strony.
+
+### Endpointy tylko na serwerze \[#server-only-endpoints]
+
+Nie mają adresu URL. Wywołuj je z kodu serwerowego.
+
+| Funkcja                                                         | Montowana, gdy                                     | Przeznaczenie                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `auth.api.samlIdpListSessionParticipants({ body: { userId } })` | `singleLogout.enabled` lub `events.onSessionEnded` | Zwraca `{ participants, truncated }`: dostawców usług, którzy otrzymali asercje w sesjach użytkownika, trwających lub zakończonych. |
+| `auth.api.samlIdpBackfillServiceProviderKeys()`                 | `tenants.enabled`                                  | Uzupełnia `tenantId` i `lookupKey` u dostawców usług zapisanych przed włączeniem dzierżaw. Zwraca `{ updated, skipped, failed }`.   |
+
+### Rekordy \[#records]
+
+API rejestru zwraca dostawców usług w jednej postaci, `ServiceProviderRecord`:
+
+| Pole                                  | Dostawcy usług w kodzie             | Zapisani dostawcy usług                                    |
+| ------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| `id`, `entityId`                      | Ustawione                           | Ustawione                                                  |
+| `source`                              | `"code"`                            | `"database"`                                               |
+| `enabled`                             | `true`                              | Zgodnie z zapisem                                          |
+| `valid`                               | `true`, sprawdzane przy starcie     | Czy logowanie go używa                                     |
+| `issues`                              | `[]`                                | Dlaczego nie jest używany, jeśli nie jest                  |
+| `warnings`                            | Tylko ostrzeżenia o nakładaniu się  | Zaakceptowane ustawienia, na które warto zwrócić uwagę     |
+| `config`                              | `null`                              | Zapisany JSON                                              |
+| `createdAt`, `updatedAt`, `updatedBy` | `null`                              | Kiedy i przez którego użytkownika został ostatnio zapisany |
+| `tenantId`                            | Z dzierżawami: dzierżawa lub `null` | Z dzierżawami: dzierżawa lub `null`                        |
+
+`TenantRecord` zawiera `organizationId`, `tenantKey`, `entityId`, `metadataUrl`, `ssoUrl`, `sloUrl` (`null` bez Single Logout), `enabled`, `createdAt`, `updatedAt` i `updatedBy`. Przy osobnych kluczach dla dzierżaw zawiera też `signing` (`"own"` lub `"shared"`), `keys` oraz `warnings` dla certyfikatów, które wygasają w ciągu 30 dni lub już wygasły.
+
+Klucz podpisujący w `keys` zawiera `kid`, `state` (`"next"`, `"active"`, `"previous"` lub `"retired"`), `certificate`, `notAfter`, `createdAt`, `activatedAt`, a w przypadku następnego klucza `activatableAt`. Klucze prywatne nigdy nie są zwracane.
+
+## Kody błędów \[#error-codes]
+
+Kody są eksportowane jako `SAML_IDP_ERROR_CODES` i dostępne w `$ERROR_CODES` wtyczki.
+
+Błędy podczas logowania i wylogowania są pokazywane jako strona błędu HTML ze stałym komunikatem i kodem. Przyczyna jest zapisywana w logach na poziomie debug i nigdy nie pojawia się na stronie.
+
+| Kod                         | HTTP | Kiedy                                                                                                                                                                      |
+| --------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_SERVICE_PROVIDER`  | 400  | `Issuer` żądania nie jest znanym, włączonym i prawidłowym dostawcą usług IdP z tego adresu URL; `/saml2/idp/init` nie ma `sp`; albo dzierżawa jest nieznana lub wyłączona. |
+| `ACS_URL_NOT_ALLOWED`       | 400  | Żądany adres URL ACS nie należy do `acsUrls` dostawcy usług.                                                                                                               |
+| `IDP_INITIATED_NOT_ALLOWED` | 400  | Logowanie IdP-initiated u dostawcy usług, który jest nieznany lub nie ma ustawionego `allowIdpInitiated`.                                                                  |
+| `INVALID_SAML_REQUEST`      | 400  | Komunikat nie przeszedł walidacji. Zobacz [Walidacja komunikatów przychodzących](/docs/plugins/saml-idp/security#inbound-message-validation).                              |
+| `UNSIGNED_SAML_REQUEST`     | 400  | Brakuje wymaganego podpisu albo nie przechodzi on weryfikacji.                                                                                                             |
+| `DUPLICATE_REQUEST_ID`      | 400  | ID żądania zostało już przetworzone dla tego dostawcy usług.                                                                                                               |
+| `RELAY_STATE_TOO_LONG`      | 400  | `RelayState` jest dłuższy niż `relayStateMaxBytes`.                                                                                                                        |
+| `PENDING_REQUEST_NOT_FOUND` | 400  | Link wznowienia lub ponownego wejścia POST jest nieznany, wygasł, został już użyty albo otwarto go w innej przeglądarce.                                                   |
+| `ACCESS_DENIED`             | 403  | Reguła organizacji lub `authorize` odmówiły użytkownikowi.                                                                                                                 |
+| `ACCOUNT_INACTIVE`          | 403  | Użytkownik został usunięty lub zablokowany albo sesja już nie istnieje lub wygasła.                                                                                        |
+| `EMAIL_NOT_VERIFIED`        | 403  | Adres e-mail użytkownika nie jest zweryfikowany, a `accountPolicy.requireEmailVerified` jest włączone.                                                                     |
+| `SESSION_NOT_ALLOWED`       | 403  | Sesja podszywania się lub użytkownik anonimowy, odrzuceni przez zasady dotyczące konta.                                                                                    |
+| `REAUTHENTICATION_REQUIRED` | 401  | Dostawca usług wysłał `ForceAuthn`, a sesja jest starsza niż żądanie.                                                                                                      |
+| `INTERNAL_ERROR`            | 500  | IdP nie mógł obsłużyć żądania, na przykład hook rzucił błąd. Przyczynę znajdziesz w logach.                                                                                |
+| `LOGOUT_NOT_SUPPORTED`      | 400  | Komunikat wylogowania dla dostawcy usług bez `singleLogoutService`.                                                                                                        |
+| `LOGOUT_STATE_NOT_FOUND`    | 400  | Krok wylogowania, który jest nieznany, wygasł lub został już zakończony.                                                                                                   |
+| `INVALID_RETURN_TO`         | 400  | `returnTo` nie jest ścieżką w tym samym originie ani zaufanym originem.                                                                                                    |
+
+API rejestru odpowiada błędami JSON w formacie Entro Auth `{ code, message }`:
+
+| Kod                            | HTTP | Kiedy                                                                                                                                           |
+| ------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REGISTRY_NOT_ALLOWED`         | 403  | Użytkownik nie może wykonać tej akcji, sesja jest sesją podszywania się albo użytkownik jest zablokowany.                                       |
+| `INVALID_SERVICE_PROVIDER`     | 400  | Konfiguracja nie przeszła walidacji. Odpowiedź zawiera `issues`, listę komunikatów.                                                             |
+| `SERVICE_PROVIDER_EXISTS`      | 409  | Inny zapisany dostawca usług ma to `id` lub entity ID.                                                                                          |
+| `SERVICE_PROVIDER_NOT_FOUND`   | 404  | Żaden zapisany dostawca usług nie ma tego `id` albo należy on do dzierżawy, którą wywołujący nie administruje.                                  |
+| `SERVICE_PROVIDER_IN_CODE`     | 409  | Dostawca usług w kodzie ma to `id` lub entity ID.                                                                                               |
+| `INVALID_TENANT`               | 400  | Nie ma organizacji o tym ID albo `tenantKey` jest nieprawidłowy. Odpowiedź zawiera `issues`.                                                    |
+| `TENANT_EXISTS`                | 409  | Organizacja jest już dzierżawą albo `tenantKey` jest zajęty.                                                                                    |
+| `TENANT_NOT_FOUND`             | 404  | Organizacja nie jest dzierżawą.                                                                                                                 |
+| `TENANT_HAS_SERVICE_PROVIDERS` | 409  | Dzierżawa nadal ma dostawców usług.                                                                                                             |
+| `TENANT_KEY_RETIRED`           | 409  | `tenantKey` należał do usuniętej dzierżawy.                                                                                                     |
+| `INVALID_TENANT_SIGNING_KEY`   | 400  | Przesłany klucz dzierżawy nie jest pasującą parą RSA o długości co najmniej 2048 bitów albo wysłano tylko jedno z `privateKey` i `certificate`. |
+| `TENANT_SIGNING_KEY_EXISTS`    | 409  | Dzierżawa ma już następny klucz.                                                                                                                |
+| `TENANT_SIGNING_KEY_NOT_FOUND` | 409  | Nie ma klucza w stanie, którego wymaga ten krok. `state` w odpowiedzi wskazuje, o który stan chodzi.                                            |
+| `TENANT_SIGNING_KEY_TOO_NEW`   | 409  | Następny klucz nie był opublikowany przez `minPublishedSeconds`. `activatableAt` w odpowiedzi wskazuje, kiedy będzie można go aktywować.        |
+| `INVALID_SIGNING_KEY`          | 400  | To samo co `INVALID_TENANT_SIGNING_KEY`, dla zarządzanego klucza.                                                                               |
+| `SIGNING_KEY_EXISTS`           | 409  | Istnieje już następny zarządzany klucz.                                                                                                         |
+| `SIGNING_KEY_NOT_FOUND`        | 409  | Nie ma zarządzanego klucza w stanie, którego wymaga ten krok.                                                                                   |
+| `SIGNING_KEY_TOO_NEW`          | 409  | Następny zarządzany klucz nie był opublikowany przez `signing.minPublishedSeconds`.                                                             |
+
+### Odpowiedzi ze statusem SAML \[#saml-status-responses]
+
+Gdy żądanie jest prawidłowe, a dostawca usług jest zaufany, podobnie jak adres URL ACS, na żądanie, którego nie może spełnić, IdP odpowiada podpisaną odpowiedzią SAML (Response), która zawiera status błędu i nie zawiera asercji:
+
+| Status                              | Kiedy                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `Responder` / `NoPassive`           | `IsPassive="true"`, a użytkownik musiałby się zalogować.                               |
+| `Responder` / `NoAuthnContext`      | Nie można spełnić `RequestedAuthnContext`.                                             |
+| `Responder` / `UnknownPrincipal`    | `Subject` żądania nie jest zalogowanym użytkownikiem.                                  |
+| `Responder` / `InvalidNameIDPolicy` | Format w `NameIDPolicy` nie jest ani `nameIdFormat` dostawcy usług, ani `unspecified`. |
+
+## Zdarzenia \[#events]
+
+Handlery w `events` działają w tle, więc nigdy nie opóźniają odpowiedzi. Błąd rzucony przez handler jest zapisywany w logach i nie wpływa na przepływ.
+
+| Handler                    | Typ zdarzenia              | Kiedy                                                                                                           |
+| -------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `onAssertionIssued`        | `assertion.issued`         | Asercja została podpisana i wysłana na adres URL ACS dostawcy usług.                                            |
+| `onAssertionExchanged`     | `assertion.exchanged`      | Asercja została wymieniona przez [wymianę asercji](#assertion-exchange).                                        |
+| `onDenied`                 | `denied`                   | IdP pokazał stronę błędu albo wysłał odpowiedź ze statusem SAML. Obejmuje żądania bez zalogowanego użytkownika. |
+| `onLogout`                 | `logout`                   | Single Logout zakończył sesję IdP.                                                                              |
+| `onSessionEnded`           | `session.ended`            | Sesja z uczestniczącymi dostawcami usług zakończyła się bez Single Logout.                                      |
+| `onTenantChanged`          | `tenant.changed`           | Administrator zmienił dzierżawę lub jej klucze.                                                                 |
+| `onSigningKeyChanged`      | `signing-key.changed`      | Zarządzany klucz został wygenerowany, zaimportowany, zrotowany, aktywowany lub wycofany.                        |
+| `onServiceProviderChanged` | `service-provider.changed` | Zapisany dostawca usług został utworzony, zaktualizowany, włączony, wyłączony lub usunięty.                     |
+
+Każde zdarzenie ma `type` i `at`, a także `ipAddress` i `userAgent`, gdy pochodzi z żądania. Adres IP klienta jest odczytywany tak, jak robi to Entro Auth, przez `advanced.ipAddress`. Zdarzenia dotyczące dostawcy usług dzierżawy zawierają `tenantId`.
+
+* `assertion.issued` zawiera `spId`, `entityId`, `userId`, `sessionId`, `assertionId`, `initiatedBy` (`"sp"` lub `"idp"`), `inResponseTo`, `acsUrl`, `nameIdFormat`, `nameId`, `attributes` (tylko nazwy), `encrypted` i `authnContextClassRef`.
+* `denied` zawiera `code` (kod błędu albo `"SAML_STATUS"` ze `status`), `spId` i `userId`, gdy są znane, oraz `detail`, czyli przyczynę, którą można bezpiecznie zapisać w logach.
+* `logout` zawiera `initiatedBy`, `spId` w przypadku wylogowania od dostawcy usług, `userId`, `sessionId` oraz `notifying`, czyli dostawców usług, do których wysłano LogoutRequest.
+* `session.ended` zawiera `userId`, `sessionId`, `reason` (`"revoked"`, `"signed-out"` lub `"expired"`), `participants` i `truncated`.
+
+Z `auditLog.enabled` zdarzenia są też zapisywane w `samlIdpAuditEvent`. Dwa rodzaje nie trafiają do tabeli: zdarzenia `denied` bez zalogowanego użytkownika, ponieważ każdy może je wywołać, oraz zdarzenia `session.ended`, które są wygaśnięciami lub nie miały uczestników.
+
+## Wymiana asercji \[#assertion-exchange]
+
+Wymiana asercji (assertion exchange) pozwala serwerowi autoryzacji OAuth działającemu w tej samej instancji Entro Auth sprawdzić asercję wystawioną przez ten IdP, zanim wymieni ją na tokeny (wymiana tokenów według RFC 8693 z subject tokenem SAML 2.0). Wtyczka nie udostępnia endpointu tokenu. Tylko weryfikuje asercję.
+
+Jest włączona, gdy dostawca usług w kodzie ustawia `tokenExchange: { clientId }` albo gdy ustawione jest `tokenExchange.enabled`, co pozwala ustawiać tę opcję także zapisanym dostawcom usług. `sign` dostawcy usług musi mieć wartość `"both"` lub `"assertion"`. Dla takiego dostawcy usług każda asercja jest rejestrowana w chwili wystawienia i można ją wymienić raz, zanim wygaśnie.
+
+```ts title="token-endpoint.ts"
+import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+
+const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
+const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+  clientId,
+});
+```
+
+`assertionXml` to sam odszyfrowany element `<saml:Assertion>`, maksymalnie 64 KiB (`MAX_ASSERTION_BYTES`). Wynik zawiera `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` i `notOnOrAfter`. Odmowa rzuca `AssertionExchangeError` z `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` lub `ACCOUNT_INACTIVE`. Komunikat jest przeznaczony do twoich logów, a nie dla klienta.
+
+Akceptowany jest tylko bieżący klucz podpisujący tożsamości, która wystawiła asercję, więc asercji podpisanej tuż przed aktywacją klucza nie można wymienić po tej aktywacji.
+
+## Eksporty \[#exports]
+
+Z `@entro-auth/saml-idp`:
+
+* `samlIdp`, wtyczka serwera.
+* `SAML_IDP_ERROR_CODES` i `NAMEID_FORMAT`.
+* `SamlIdpConfigError`.
+* `serviceProviderFromMetadata` i `SpMetadataError`. Zobacz [Z metadanych](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `samlIdpStatements`, dla kontroli dostępu wtyczki admin.
+* `libxml2Validator`, domyślny walidator schematu.
+* `getSamlIdpExchange`, `AssertionExchangeError` i `MAX_ASSERTION_BYTES`.
+* `persistentNameId(secret, spEntityId, tenantId, userId)`, NameID typu persistent, który IdP wysyła do dostawcy usług. `secret` to sekret identyfikatorów, `tenantId` to ID organizacji dzierżawy dostawcy usług albo `undefined`, a `userId` to ID użytkownika Entro Auth.
+* `identifierSecret(ctx, configured)`, [sekret identyfikatorów](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): `configured`, czyli opcja `identifierSecret` wtyczki, jeśli jest ustawiona, a w przeciwnym razie najstarszy z sekretów Entro Auth. `ctx` to kontekst endpointu albo `{ context }` z kontekstem auth Entro Auth. Razem z `persistentNameId` oblicza tę wartość poza logowaniem, na przykład aby [ją aprowizować](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
+* Typy, takie jak `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult` i typy zdarzeń.
+
+Z `@entro-auth/saml-idp/client`: `samlIdpClient` i `SAML_IDP_ERROR_CODES`.
+
+## Schemat \[#schema]
+
+Tabele zależą od włączonych opcji. Po ich zmianie uruchom `npx @entro-auth/cli@latest migrate` albo `npx @entro-auth/cli@latest generate`, aby uzyskać schemat dla swojego adaptera. Entro Auth dodaje do każdej tabeli główne pole `id`.
+
+Wtyczka polega na tym, że baza danych egzekwuje unikalność poniższych pól. Bez tego ochrona przed powtórzeniem (replay) i rejestr nie działają prawidłowo, a adapter Entro Auth działający w pamięci nie egzekwuje tej unikalności.
+
+| Tabela                      | Występuje, gdy                                     |
+| --------------------------- | -------------------------------------------------- |
+| `samlIdpSeenRequest`        | Zawsze                                             |
+| `samlIdpServiceProvider`    | `registry.enabled`                                 |
+| `samlIdpSessionParticipant` | `singleLogout.enabled` lub `events.onSessionEnded` |
+| `samlIdpAuditEvent`         | `auditLog.enabled`                                 |
+| `samlIdpTenant`             | `tenants.enabled`                                  |
+| `samlIdpRetiredTenantKey`   | `tenants.enabled`                                  |
+| `samlIdpTenantKey`          | `tenants.keys: "per-tenant"` lub `signing.managed` |
+
+### samlIdpSeenRequest \[#samlidpseenrequest]
+
+ID już przetworzonych żądań, do ochrony przed powtórzeniem (replay).
+
+| Pole        | Typ      | Opis                                                |
+| ----------- | -------- | --------------------------------------------------- |
+| `key`       | `string` | Unikalne. Skrót (hash) dostawcy usług i ID żądania. |
+| `spId`      | `string` | Dostawca usług.                                     |
+| `requestId` | `string` | ID żądania.                                         |
+| `expiresAt` | `date`   | Indeksowane. Kiedy wiersz można usunąć.             |
+
+### samlIdpServiceProvider \[#samlidpserviceprovider]
+
+Zapisani dostawcy usług.
+
+| Pole        | Typ       | Opis                                                                                                |
+| ----------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `spId`      | `string`  | Unikalne. `id` dostawcy usług.                                                                      |
+| `entityId`  | `string`  | Unikalne bez dzierżaw. Z dzierżawami indeksowane i unikalne w obrębie dzierżawy dzięki `lookupKey`. |
+| `config`    | `string`  | Konfiguracja jako JSON.                                                                             |
+| `enabled`   | `boolean` | Czy logowanie może go używać.                                                                       |
+| `createdAt` | `date`    | Kiedy został utworzony.                                                                             |
+| `updatedAt` | `date`    | Kiedy został ostatnio zapisany.                                                                     |
+| `updatedBy` | `string`  | Opcjonalne. Użytkownik, który ostatnio go zapisał.                                                  |
+| `tenantId`  | `string`  | Z dzierżawami. Indeksowane. ID organizacji dzierżawy albo `""` dla głównego IdP.                    |
+| `lookupKey` | `string`  | Z dzierżawami. Unikalne. Skrót (hash) dzierżawy i entity ID.                                        |
+
+### samlIdpSessionParticipant \[#samlidpsessionparticipant]
+
+Dostawcy usług, którzy otrzymali asercję w każdej z sesji.
+
+| Pole           | Typ      | Opis                                                               |
+| -------------- | -------- | ------------------------------------------------------------------ |
+| `key`          | `string` | Unikalne. Skrót (hash) sesji i dostawcy usług.                     |
+| `sessionKey`   | `string` | Indeksowane. Skrót (hash) ID sesji.                                |
+| `userId`       | `string` | Opcjonalne, indeksowane. Użytkownik.                               |
+| `endedAt`      | `date`   | Opcjonalne. Ustawiane, gdy sesja zakończyła się bez Single Logout. |
+| `spId`         | `string` | Dostawca usług.                                                    |
+| `nameId`       | `string` | NameID, który otrzymał dostawca usług.                             |
+| `nameIdFormat` | `string` | Jego format.                                                       |
+| `sessionIndex` | `string` | Indeksowane. `SessionIndex`, który otrzymał dostawca usług.        |
+| `expiresAt`    | `date`   | Indeksowane. Zgodne z wygaśnięciem sesji.                          |
+
+### samlIdpAuditEvent \[#samlidpauditevent]
+
+| Pole        | Typ      | Opis                                                             |
+| ----------- | -------- | ---------------------------------------------------------------- |
+| `type`      | `string` | Indeksowane. Typ zdarzenia.                                      |
+| `at`        | `date`   | Indeksowane. Kiedy wystąpiło.                                    |
+| `spId`      | `string` | Opcjonalne, indeksowane.                                         |
+| `userId`    | `string` | Opcjonalne, indeksowane.                                         |
+| `code`      | `string` | Opcjonalne. Kod błędu zdarzenia `denied`.                        |
+| `ipAddress` | `string` | Opcjonalne.                                                      |
+| `userAgent` | `string` | Opcjonalne.                                                      |
+| `details`   | `string` | Pozostała część zdarzenia jako JSON.                             |
+| `expiresAt` | `date`   | Indeksowane. `at` plus `auditLog.retentionDays`.                 |
+| `tenantId`  | `string` | Z dzierżawami. Opcjonalne, indeksowane. `null` dla głównego IdP. |
+
+### samlIdpTenant \[#samlidptenant]
+
+| Pole                    | Typ       | Opis                                                             |
+| ----------------------- | --------- | ---------------------------------------------------------------- |
+| `organizationId`        | `string`  | Unikalne. Organizacja.                                           |
+| `tenantKey`             | `string`  | Unikalne. Klucz w adresach URL dzierżawy. Nigdy się nie zmienia. |
+| `organizationCreatedAt` | `date`    | `createdAt` organizacji w chwili utworzenia dzierżawy.           |
+| `enabled`               | `boolean` | Czy dzierżawa odpowiada.                                         |
+| `createdAt`             | `date`    | Kiedy została utworzona.                                         |
+| `updatedAt`             | `date`    | Kiedy została ostatnio zmieniona.                                |
+| `updatedBy`             | `string`  | Opcjonalne. Użytkownik, który ostatnio ją zmienił.               |
+
+### samlIdpRetiredTenantKey \[#samlidpretiredtenantkey]
+
+Klucze usuniętych dzierżaw, które nigdy nie są używane ponownie.
+
+| Pole             | Typ      | Opis                                       |
+| ---------------- | -------- | ------------------------------------------ |
+| `tenantKey`      | `string` | Unikalne.                                  |
+| `organizationId` | `string` | Organizacja, do której należała dzierżawa. |
+| `retiredAt`      | `date`   | Kiedy dzierżawa została usunięta.          |
+| `retiredBy`      | `string` | Opcjonalne. Użytkownik, który ją usunął.   |
+
+### samlIdpTenantKey \[#samlidptenantkey]
+
+Klucze podpisujące dzierżaw oraz zarządzany klucz, którego właścicielem jest `saml-idp:root`.
+
+| Pole                  | Typ      | Opis                                                                                |
+| --------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `tenantId`            | `string` | Indeksowane. ID organizacji dzierżawy albo `saml-idp:root` dla zarządzanego klucza. |
+| `kid`                 | `string` | ID klucza.                                                                          |
+| `state`               | `string` | `next`, `active`, `previous` lub `retired`.                                         |
+| `stateKey`            | `string` | Unikalne. Dopuszcza najwyżej jeden następny i jeden aktywny klucz na właściciela.   |
+| `encryptedPrivateKey` | `string` | Zaszyfrowany klucz prywatny. Opróżniane, gdy klucz zostaje wycofany.                |
+| `certificate`         | `string` | Certyfikat PEM.                                                                     |
+| `notAfter`            | `date`   | Kiedy wygasa certyfikat.                                                            |
+| `createdAt`           | `date`   | Kiedy klucz został utworzony.                                                       |
+| `activatedAt`         | `date`   | Opcjonalne. Kiedy zaczął podpisywać.                                                |
+| `updatedBy`           | `string` | Opcjonalne. Użytkownik, który ostatnio go zmienił.                                  |
+
+### Wartości weryfikacyjne \[#verification-values]
+
+Oczekujące logowania, ponowne wejścia HTTP-POST, kroki wylogowania i rekordy wymiany asercji są przechowywane jako wartości weryfikacyjne Entro Auth i zużywane jednorazowo. Z `secondaryStorage` ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification), aby pozostały jednorazowe. Gdy przychodzą żądania SAML, wtyczka usuwa wygasłe wiersze z `samlIdpSeenRequest`, `samlIdpSessionParticipant`, `samlIdpAuditEvent` i tabeli weryfikacji, najwyżej raz na minutę w każdej instancji serwera.
+
+## Powiązane \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/saml-idp" title="SAML IdP">
+    Zainstaluj wtyczkę i podłącz pierwszego dostawcę usług.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/service-providers" title="Dostawcy usług">
+    Rejestruj dostawców usług w kodzie, z metadanych albo w czasie działania aplikacji.
+  </Card>
+
+  <Card href="/docs/plugins/saml-idp/security" title="Bezpieczeństwo">
+    Sprawdź zabezpieczenia i to, przed czym chronią.
+  </Card>
+</Cards>

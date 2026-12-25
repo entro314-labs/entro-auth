@@ -1,0 +1,310 @@
+---
+icon: pluginsSAMLIdPMultiTenant
+sidebarTitle: "Dzierżawy (tenants)"
+title: Dostawca tożsamości dla każdej organizacji
+description: Daj każdej organizacji własną tożsamość SAML, z własnym entity ID, adresami URL i opcjonalnie własnym kluczem podpisującym oraz administratorami.
+---
+
+Dzięki dzierżawom (tenants) każdy z twoich klientów, czyli organizacja Entro Auth, otrzymuje własną tożsamość SAML obok głównego IdP, który już masz: własne entity ID, metadane oraz adresy URL SSO i SLO. Zespół IT klienta konfiguruje swoich dostawców usług (SP) z *własnym* IdP i tylko członkowie *jego* organizacji mogą się przez niego logować.
+
+* Dzierżawy podpisują twoim kluczem `signing` (`keys: "shared"`, domyślnie) albo każda własnym kluczem (`keys: "per-tenant"`).
+* Dzierżawy tworzą twoi administratorzy. Przy osobnych kluczach dla dzierżaw administratorzy samej organizacji mogą też zarządzać jej dostawcami usług ([delegowanie](#delegated-administration)).
+
+Dzierżawy są wyłączone, dopóki ich nie włączysz. Gdy `tenants` nie jest ustawione, wtyczka nie dodaje dla nich żadnych tabel, kolumn ani tras.
+
+## Wymagania \[#requirements]
+
+* [Wtyczka organization](/docs/plugins/organization): dzierżawy to organizacje.
+* `registry.enabled`: dzierżawy i ich dostawcy usług są przechowywani w bazie danych.
+* Przypięty base URL, przez `baseURL` wtyczki albo `baseURL` Entro Auth. Entity ID dzierżawy jest z niego budowane i przypinane przez jej dostawców usług, więc nigdy nie może zależeć od nagłówka `Host` żądania.
+
+Każde niespełnione wymaganie to błąd przy starcie.
+
+## Włącz dzierżawy \[#enable-tenants]
+
+```ts title="auth.ts"
+import { samlIdp } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+
+export const auth = entroAuth({
+  baseURL: "https://auth.example.com",
+  plugins: [
+    organization(),
+    samlIdp({
+      entityId: "https://auth.example.com/api/auth/saml2/idp", // the root IdP, unchanged
+      loginPage: "/sign-in",
+      signing: { privateKey, certificate },
+      serviceProviders: [],
+      registry: { enabled: true, canManage: ({ user }) => user.role === "admin" },
+      tenants: { enabled: true },
+    }),
+  ],
+});
+```
+
+Następnie [przeprowadź migrację bazy danych](#database). Wszystkie opcje `tenants` znajdziesz w [dokumentacji referencyjnej](/docs/plugins/saml-idp/reference#tenant-options).
+
+## Utwórz dzierżawę \[#create-a-tenant]
+
+Dzierżawami są tylko te organizacje, z których zrobisz dzierżawy. Nic nie jest tworzone automatycznie. Utwórz dzierżawę przez API rejestru jako użytkownik, któremu pozwala na to `canManage`, albo, przy `registry.permissions`, jako rola z `create` na `samlTenant`:
+
+```ts title="create-tenant.ts"
+await authClient.samlIdp.tenants.create({ organizationId: org.id });
+// or with a key of your choice in the URLs:
+await authClient.samlIdp.tenants.create({ organizationId: org.id, tenantKey: "acme" });
+```
+
+Każda trasa dzierżawy odpowiada rekordem `TenantRecord`:
+
+```json
+{
+  "tenant": {
+    "organizationId": "k3n...",
+    "tenantKey": "acme",
+    "entityId": "https://auth.example.com/api/auth/saml2/idp/metadata/acme",
+    "metadataUrl": "https://auth.example.com/api/auth/saml2/idp/metadata/acme",
+    "ssoUrl": "https://auth.example.com/api/auth/saml2/idp/sso/acme",
+    "sloUrl": "https://auth.example.com/api/auth/saml2/idp/slo/acme",
+    "enabled": true,
+    "createdAt": "...",
+    "updatedAt": "...",
+    "updatedBy": "..."
+  }
+}
+```
+
+* **`tenantKey`** to ID organizacji, chyba że wybierzesz własny klucz: od 1 do 64 znaków z zakresu `A-Z`, `a-z`, `0-9`, `_` i `-`, który nie jest ID innej organizacji. Występuje w adresach URL i entity ID dzierżawy, które przypinają jej dostawcy usług, więc nigdy się nie zmienia i nigdy nie jest używany ponownie po usunięciu dzierżawy. Nie wyprowadzaj go ze sluga organizacji, ponieważ slugi się zmieniają. Jeśli ID twoich organizacji są sekwencyjne, wybierz losowe klucze, aby adresy URL nie ujawniały, które organizacje są dzierżawami.
+* **Entity ID to adres URL metadanych**, zbudowany wyłącznie z elementów, które nie mogą się zmienić.
+
+| Trasa                                       | Co robi                                                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /saml-idp/tenants`                     | Wyświetla listę dzierżaw (`authClient.samlIdp.tenants()`).                                                                      |
+| `GET /saml-idp/tenants/get?organizationId=` | Jedna dzierżawa albo 404 `TENANT_NOT_FOUND`.                                                                                    |
+| `POST /saml-idp/tenants/create`             | `{ organizationId, tenantKey?, enabled? }`.                                                                                     |
+| `POST /saml-idp/tenants/update`             | `{ organizationId, enabled }`: wyłącza lub włącza dzierżawę. Niczego innego nie można zmienić.                                  |
+| `POST /saml-idp/tenants/delete`             | `{ organizationId }`. Odrzucane z `TENANT_HAS_SERVICE_PROVIDERS`, dopóki dzierżawa ma dostawców usług, w kodzie lub zapisanych. |
+
+Właściciele i administratorzy samej organizacji nie mogą używać tych tras, poza odczytem własnej dzierżawy przy [delegowaniu](#delegated-administration).
+
+**Wyłączona** dzierżawa odpowiada tak, jakby nie istniała. Jej adres URL metadanych zwraca 404, jej adresy URL nie znajdują żadnych dostawców usług, a do jej dostawców usług nie można się zalogować żadną trasą, także przez logowanie IdP-initiated. Single Logout ich pomija i zgłasza `PartialLogout`. Nic nie jest dla nich wystawiane pod inną tożsamością.
+
+### Usuń dzierżawy i organizacje \[#delete-tenants-and-organizations]
+
+* **Klucz usuniętej dzierżawy zostaje wycofany.** Jej dostawcy usług mogą nadal ufać jej entity ID, więc żadna dzierżawa, nawet dla tej samej organizacji, nie może ponownie otrzymać tego klucza (`TENANT_KEY_RETIRED`). Utwórz dzierżawę ponownie pod nowym kluczem.
+* **Dzierżawa należy do organizacji, dla której powstała**, a nie tylko do ID organizacji: przechowuje `createdAt` organizacji. Gdy ta organizacja zniknie albo jej ID należy już do innej organizacji, dzierżawa odpowiada jak wyłączona, nawet jeśli organizację usunięto bezpośrednio w bazie danych.
+* **Usunięcie organizacji przez Entro Auth** (`/organization/delete`) wyłącza też jej dzierżawę, więc widać to na liście dzierżaw. Jej dostawcy usług i klucze pozostają, dopóki ich nie usuniesz.
+
+## Dodaj dostawców usług do dzierżawy \[#add-service-providers-to-a-tenant]
+
+Dostawca usług dołącza do dzierżawy przez `tenant`, czyli ID organizacji:
+
+```ts title="auth.ts"
+// In code. The tenant must exist in the database for it to be used.
+serviceProviders: [
+  {
+    id: "acme-aws",
+    entityId: "urn:amazon:webservices",
+    acsUrls: ["https://signin.aws.amazon.com/saml"],
+    tenant: acmeOrganizationId,
+  },
+],
+```
+
+```ts title="add-tenant-service-provider.ts"
+// Or stored. Creating one for an organization that is not a tenant is refused.
+await authClient.samlIdp.serviceProviders.create({
+  serviceProvider: {
+    id: "acme-crm",
+    entityId: "https://acme.crm.example.net",
+    acsUrls: ["https://acme.crm.example.net/saml/acs"],
+    tenant: acmeOrganizationId,
+  },
+});
+```
+
+* Dostawca usług jest znajdowany **tylko przez adresy URL swojej dzierżawy** i otrzymuje tożsamość dzierżawy we wszystkim, co jest do niego wysyłane: w `Issuer`, w `Destination`, którego musi używać, i w metadanych.
+* `id` pozostaje unikalne wśród wszystkich dzierżaw. Entity ID jest unikalne w obrębie dzierżawy, więc tego samego dostawcę usług można zarejestrować w kilku dzierżawach. Zobacz [Ten sam dostawca usług w kilku dzierżawach](#the-same-service-provider-in-several-tenants).
+* `tenant` zapisanego dostawcy usług nie może się zmienić, tak samo jak jego `id`. Usuń go i utwórz ponownie.
+* `GET /saml-idp/service-providers?tenantId=<organization ID>` wyświetla dostawców usług jednej dzierżawy, a `?tenantId=` z pustą wartością wyświetla dostawców usług głównego IdP. Przy włączonych dzierżawach każdy rekord ma `tenantId`, równe `null` dla głównego IdP.
+* Dostawcy usług bez `tenant` należą do głównego IdP i są znajdowani tylko przez główne adresy URL.
+
+### Tylko członkowie organizacji \[#only-the-organizations-members]
+
+Dostawca usług dzierżawy jest zawsze przeznaczony dla członków jej organizacji. Ta reguła obowiązuje niejawnie i nie można jej wyłączyć. `organization` może ją tylko zawęzić według roli i musi wskazywać tę samą organizację po ID:
+
+```ts title="auth.ts"
+{ id: "acme-admin-console", /* ... */ tenant: acmeOrganizationId, organization: { id: acmeOrganizationId, roles: ["owner", "admin"] } }
+```
+
+Slug lub inna organizacja są odrzucane przy starcie albo przy zapisie. `authorize` może zawęzić ją jeszcze bardziej i otrzymuje `serviceProvider.tenantId`. [Atrybuty](/docs/plugins/saml-idp/users-and-access#attribute-maps) organizacji bez `only` obejmują tylko organizację dzierżawy, więc dostawca usług dzierżawy nigdy nie dowiaduje się o innych organizacjach użytkownika.
+
+## Adresy URL \[#urls]
+
+`<base>` oznacza twój przypięty base URL, na przykład `https://auth.example.com/api/auth`.
+
+|                         | Główny IdP                  | Dzierżawa                                                          |
+| ----------------------- | --------------------------- | ------------------------------------------------------------------ |
+| Entity ID               | Twoje `entityId`            | `<base>/saml2/idp/metadata/<tenantKey>`                            |
+| Metadane                | `<base>/saml2/idp/metadata` | `<base>/saml2/idp/metadata/<tenantKey>`                            |
+| SSO                     | `<base>/saml2/idp/sso`      | `<base>/saml2/idp/sso/<tenantKey>`                                 |
+| SLO, z Single Logout    | `<base>/saml2/idp/slo`      | `<base>/saml2/idp/slo/<tenantKey>`                                 |
+| Logowanie IdP-initiated | `<base>/saml2/idp/init?sp=` | Ten sam adres URL. Odpowiedź pochodzi od dzierżawy dostawcy usług. |
+
+Gdy użytkownik bez sesji trafia na twoją stronę logowania z powodu dostawcy usług dzierżawy, adres URL zawiera też `tenant=<tenantKey>`, więc strona może pokazać branding organizacji. Ten parametr ma charakter wyłącznie informacyjny: dzierżawa jest powiązana z zapisanym żądaniem, a nie z tym parametrem.
+
+## Jak dzierżawy są od siebie oddzielone \[#how-tenants-are-kept-apart]
+
+**O tożsamości decyduje adres URL.** Żądanie na adres URL SSO dzierżawy B jest wyszukiwane tylko wśród dostawców usług dzierżawy B, niezależnie od tego, jaki `Issuer` podaje, a główny adres URL znajduje tylko dostawców usług głównego IdP. Żądanie, które wskazuje dostawcę usług dzierżawy A pod adresem URL dzierżawy B, otrzymuje `UNKNOWN_SERVICE_PROVIDER`, więc nic nie jest wystawiane pod niewłaściwą tożsamością, nawet dla dostawcy usług, który nie sprawdza `Issuer` asercji (assertion).
+
+* Zapisany dostawca usług jest znajdowany po kluczu, który jest skrótem (hash) jego dzierżawy i entity ID, a wiersz musi należeć do dzierżawy z adresu URL.
+* Żądanie niesie dzierżawę adresu URL, na który przyszło, a wystawienie asercji jest odrzucane, jeśli dzierżawa dostawcy usług jest inna.
+* `Destination` żądania musi być adresem URL, na który ono dotarło, więc żądania podpisanego dla adresu URL dzierżawy A nie można powtórzyć wobec dzierżawy B.
+* Ochrona przed powtórzeniem (replay), wartości `SessionIndex`, uczestnicy wylogowania i oczekujące żądania są identyfikowane przez `id` dostawcy usług, które jest unikalne wśród wszystkich dzierżaw.
+
+## Klucze podpisujące: wspólny czy osobny dla każdej dzierżawy \[#signing-keys-shared-or-per-tenant]
+
+Przy `keys: "shared"` każda dzierżawa podpisuje twoim kluczem `signing` albo [zarządzanym kluczem](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key). Dostawcy usług dzierżawy przypinają ten certyfikat i tylko `Issuer` odróżnia asercje jednej dzierżawy od asercji innej.
+
+Dlatego przy wspólnym kluczu dostawcami usług dzierżaw zarządzają tylko twoi administratorzy. Załóżmy, że administrator dzierżawy B mógłby zarejestrować w dzierżawie B dostawcę usług z entity ID i adresem URL ACS dzierżawy A. IdP wystawiłby wtedy, pod tożsamością dzierżawy B, asercję zaadresowaną do dostawcy usług dzierżawy A, a ten by ją zaakceptował, chyba że sprawdza `Issuer`. Przy osobnym kluczu dla każdej dzierżawy dostawca usług dzierżawy A ufa tylko certyfikatowi dzierżawy A, więc asercja dzierżawy B zostaje odrzucona wszędzie tam, gdzie sprawdzane są podpisy. Delegowanie wymaga więc osobnych kluczy dla dzierżaw.
+
+Twoi administratorzy otrzymują ostrzeżenie, gdy może do tego dojść przypadkiem: dostawca usług z tym samym entity ID i adresem URL ACS co dostawca usług w innej dzierżawie lub w głównym IdP otrzymuje ostrzeżenie w swoim rekordzie w rejestrze i w logu. W przypadku dostawców usług, którzy używają jednego entity ID dla wszystkich klientów, jest to oczekiwane. Sprawdź, czy dostawca usług porównuje `Issuer` asercji z IdP, z którym go skonfigurowano.
+
+## Osobne klucze podpisujące dla dzierżaw \[#per-tenant-signing-keys]
+
+```ts title="auth.ts"
+samlIdp({
+  // ...
+  tenants: { enabled: true, keys: "per-tenant" },
+})
+```
+
+Każda dzierżawa podpisuje wtedy własnym kluczem swoje asercje, komunikaty wylogowania, a przy `signMetadata` także swoje metadane, które publikują certyfikat tego klucza. Główny IdP zachowuje twój klucz `signing`.
+
+* **Nowa dzierżawa otrzymuje klucz w chwili utworzenia**: RSA 3072, z dwuletnim certyfikatem samopodpisanym (self-signed) o nazwie `saml-idp tenant <tenantKey>`. Żaden dostawca usług nie ufa jeszcze tej dzierżawie, więc klucz jest od razu aktywny. Rekord zawiera `signing: "own"` i listę kluczy dzierżawy.
+* **Dzierżawa utworzona wcześniej**, ze wspólnymi kluczami, nadal podpisuje wspólnym kluczem, dopóki nie wprowadzisz przez rotację jej pierwszego własnego klucza. Jej rekord zawiera `signing: "shared"`. Dla jej dostawców usług to zwykła rotacja certyfikatu.
+* **Gdy dzierżawa miała już własny klucz, nic innego za nią nie podpisuje.** Jeśli klucza nie da się wczytać, logowania tej dzierżawy kończą się błędem `INTERNAL_ERROR`, jej metadane zwracają 500, a błąd trafia do logu.
+* **Klucze są przechowywane w postaci zaszyfrowanej** w `samlIdpTenantKey`, za pomocą sekretu Entro Auth albo `tenants.keyEncryptionSecret`, tak jak [zarządzany klucz](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key). Aby przeprowadzić rotację sekretu, dodaj nową wersję do `secrets` Entro Auth i zachowaj stare, przeprowadź rotację klucza każdej dzierżawy, aby został on zaszyfrowany nową wersją, a potem usuń starą wersję.
+
+### Przeprowadź rotację klucza dzierżawy \[#rotate-a-tenants-key]
+
+Trzy kroki [rotacji klucza](/docs/plugins/saml-idp/signing-and-encryption#rotate-a-key-you-provide), osobno dla każdej dzierżawy, przez API rejestru, z `update` na `samlTenant`:
+
+| Trasa                                        | Co robi                                                                                                                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /saml-idp/tenants/keys?organizationId=` | Rekord dzierżawy z jej kluczami: `kid`, `state`, `certificate`, `notAfter`, a dla następnego klucza `activatableAt`. Nigdy klucze prywatne.                                                |
+| `POST /saml-idp/tenants/keys/rotate`         | `{ organizationId, privateKey?, certificate? }`: następny klucz, wygenerowany lub przesłany. Metadane dzierżawy publikują go obok aktywnego.                                               |
+| `POST /saml-idp/tenants/keys/activate`       | `{ organizationId, force? }`: od tej chwili podpisuje następny klucz. Aktywny klucz, a przy pierwszym własnym kluczu dzierżawy klucz wspólny, pozostaje opublikowany jako poprzedni klucz. |
+| `POST /saml-idp/tenants/keys/retire`         | `{ organizationId }`: certyfikat poprzedniego klucza znika z metadanych, a jego klucz prywatny zostaje wymazany.                                                                           |
+
+1. **Przeprowadź rotację**, a potem poczekaj, aż dostawcy usług dzierżawy będą mieć nowy certyfikat. Dostawcy usług, którzy odczytują metadane dzierżawy, pobierają go sami. U pozostałych przesyła go zespół IT dzierżawy.
+2. **Aktywuj** następny klucz, gdy był publikowany przez `tenants.minPublishedSeconds`, domyślnie 24 godziny. Do tego czasu `activate` odpowiada `TENANT_SIGNING_KEY_TOO_NEW` z `activatableAt`. `force: true` pomija oczekiwanie, na wypadek klucza, który wyciekł.
+3. **Wycofaj** poprzedni klucz, gdy żaden dostawca usług nie potrzebuje już starego certyfikatu.
+
+Usunięcie dzierżawy usuwa jej klucze. Dzierżawa zachowuje pięć ostatnio wycofanych kluczy, wyłącznie jako certyfikaty. Własny certyfikat dzierżawy, który wygasa w ciągu 30 dni albo już wygasł, jest wymieniony w `warnings` jej rekordu.
+
+Każda zmiana dzierżawy lub jej kluczy to [zdarzenie](/docs/plugins/saml-idp/reference#events) `tenant.changed`, z użytkownikiem, który jej dokonał, a w przypadku kluczy także z `kid`.
+
+## Administracja delegowana \[#delegated-administration]
+
+Przy osobnych kluczach dla dzierżaw możesz pozwolić administratorom każdej organizacji zarządzać dostawcami usług ich dzierżawy przez to samo API rejestru:
+
+```ts title="auth.ts"
+tenants: {
+  enabled: true,
+  keys: "per-tenant",
+  delegation: {}, // or { roles: ["owner", "admin"], userFields: ["email", "name", "id"], allowMetadataUrl: false }
+},
+```
+
+**Kto się liczy.** Użytkownik, który ma jedną z ról `delegation.roles` w organizacji włączonej dzierżawy podpisującej własnym kluczem. Dzierżawa, która nadal używa wspólnego klucza, nie jest delegowana, dopóki nie wprowadzisz przez rotację jej pierwszego własnego klucza. Członkostwo jest odczytywane z bazy danych przy każdym żądaniu, a nie z aktywnej organizacji sesji, więc administrator, któremu odebrano rolę, traci dostęp przy następnym żądaniu. Blokady i podszywanie się pod użytkownika (impersonation) są sprawdzane tak samo jak u administratorów hosta. Przy samym delegowaniu, bez `canManage` ani `permissions`, API rejestru jest montowane tylko dla administratorów dzierżaw.
+
+| Trasa                                                     | Dla administratora dzierżawy                                                                                                                                                                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /saml-idp/service-providers`                         | Dostawcy usług jego dzierżawy. Przy kilku dzierżawach `?tenantId=` jest wymagane. Dostawcy usług innej dzierżawy lub głównego IdP: 403.                                                                                           |
+| `.../get`, `.../update`, `.../delete`                     | Tylko dostawcy usług jego dzierżawy. Dostawca usług innej dzierżawy lub głównego IdP to 404, tak jakby nie istniał.                                                                                                               |
+| `.../create`                                              | Tylko z `serviceProvider.tenant` ustawionym na jedną z jego dzierżaw (w przeciwnym razie 403), tylko z dozwolonymi polami użytkownika i bez `metadata.url`, chyba że jest dozwolone (400 `INVALID_SERVICE_PROVIDER`, z `issues`). |
+| `GET /saml-idp/tenants/get`, `GET /saml-idp/tenants/keys` | Tylko jego własna dzierżawa: adresy URL i certyfikaty, nigdy klucze prywatne.                                                                                                                                                     |
+| `GET /saml-idp/audit`                                     | Zdarzenia jego dzierżawy.                                                                                                                                                                                                         |
+| Wszystko inne pod `/saml-idp/tenants`                     | 403. Tworzenie, wyłączanie i usuwanie dzierżaw oraz zarządzanie ich kluczami pozostaje po twojej stronie.                                                                                                                         |
+
+Te ograniczenia istnieją z następujących powodów:
+
+* **Pola użytkownika.** Bez `delegation.userFields` administrator dzierżawy mógłby zmapować dowolną kolumnę twojej tabeli użytkowników, na przykład rolę lub powód blokady, do swojego dostawcy usług i odczytać ją dla swoich członków.
+* **Atrybuty organizacji** są dozwolone, ale `only` nie: dostawca usług dzierżawy widzi organizację tej dzierżawy, a `only` mogłoby wskazać inne.
+* **`metadata.url`** sprawia, że twój serwer pobiera adres URL wybrany przez administratora dzierżawy.
+* **`tokenExchange`** pozostaje takie, jak je ustawisz. Administrator dzierżawy może je zachować lub usunąć, ale nie może go ustawić ani zmienić.
+* **Ostrzeżenia** o dostawcy usług innej dzierżawy nie są mu pokazywane.
+
+Każda zmiana dokonana przez administratora dzierżawy to zdarzenie `service-provider.changed` z `delegated: true`.
+
+## Ten sam dostawca usług w kilku dzierżawach \[#the-same-service-provider-in-several-tenants]
+
+Entity ID są unikalne w obrębie dzierżawy, więc dostawcę usług, który używa jednego entity ID dla wszystkich klientów, można zarejestrować raz w każdej dzierżawie. Każda kopia to osobny dostawca usług z własnym `id`, otrzymuje tożsamość własnej dzierżawy i jest znajdowana tylko przez adresy URL własnej dzierżawy.
+
+* **NameID typu persistent** dostawców usług dzierżawy uwzględniają dzierżawę, więc użytkownik, który jest członkiem dwóch dzierżaw, ma u tego samego dostawcy usług inny NameID w każdej z nich, a ci dwaj klienci nie mogą powiązać tej osoby. Dostawcy usług głównego IdP zachowują dotychczasowy sposób wyznaczania.
+* **NameID z adresem e-mail** są z natury takie same w każdej dzierżawie. Tam, gdzie ma to znaczenie, używaj NameID typu persistent.
+
+## Single Logout między dzierżawami \[#single-logout-across-tenants]
+
+Na użytkownika przypada jedna sesja IdP, niezależnie od dzierżawy. Wylogowanie u dowolnego dostawcy usług ją kończy i dociera do dostawców usług każdej dzierżawy, do których użytkownik zalogował się w tej sesji. Każdy dostawca usług otrzymuje LogoutRequest od tożsamości własnej dzierżawy, a dostawca usług, który rozpoczął wylogowanie, otrzymuje odpowiedź od tożsamości swojej. Uczestnik, którego dzierżawa została w międzyczasie wyłączona, jest pomijany, a wylogowanie jest zgłaszane jako `PartialLogout`.
+
+## Metadane \[#metadata]
+
+Adres URL metadanych każdej dzierżawy publikuje jej entity ID, adresy URL SSO i SLO, certyfikat podpisujący (własny przy osobnych kluczach dla dzierżaw, w przeciwnym razie twój, razem z `additionalCertificates`) oraz formaty NameID jej dostawców usług zdefiniowanych w kodzie.
+
+Metadane są publiczne. Z adresów URL dzierżaw osoba z zewnątrz może się dowiedzieć, które organizacje mają dzierżawę. Aby to ograniczyć, nieznany klucz, wyłączona dzierżawa i organizacja, która nie jest dzierżawą, otrzymują to samo 404, a dokument nie zawiera nazwy ani sluga organizacji.
+
+## Zdarzenia \[#events]
+
+Zdarzenia `assertion.issued`, `denied` i `logout` zawierają `tenantId`, gdy dostawca usług należy do dzierżawy, podobnie jak każdy uczestnik w `session.ended`. Log audytu otrzymuje kolumnę `tenantId`, równą `null` dla głównego IdP. `GET /saml-idp/audit?tenantId=` odczytuje zdarzenia jednej dzierżawy, a `?tenantId=` z pustą wartością odczytuje zdarzenia głównego IdP.
+
+## Baza danych \[#database]
+
+Przy `tenants.enabled`:
+
+* powstają nowe tabele, `samlIdpTenant` i `samlIdpRetiredTenantKey`, a przy osobnych kluczach dla dzierżaw także `samlIdpTenantKey`;
+* `samlIdpServiceProvider` zyskuje `tenantId` (`""` dla głównego IdP) i `lookupKey` (unikalny, skrót dzierżawy i entity ID), a w nowych instalacjach jego `entityId` nie jest już unikalne;
+* `samlIdpAuditEvent` zyskuje `tenantId`, przy `auditLog.enabled`.
+
+W nowej instalacji albo przy rejestrze, który nie ma jeszcze wierszy, uruchom migrację jak zwykle. Zobacz [Schemat](/docs/plugins/saml-idp/reference#schema).
+
+Rejestr, który ma już wiersze, wymaga dodatkowych kroków, ponieważ `lookupKey` jest wymagane, a istniejące wiersze go nie mają:
+
+<Steps>
+  <Step>
+    ### Dodaj kolumnę \[#add-the-column]
+
+    Dodaj ręcznie `lookupKey` do `samlIdpServiceProvider` jako kolumnę dopuszczającą null.
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację \[#migrate]
+
+    Uruchom migrację z `tenants.enabled`.
+  </Step>
+
+  <Step>
+    ### Uzupełnij klucze \[#fill-in-the-keys]
+
+    Wywołaj uzupełnianie (backfill) raz ze swojego serwera, na przykład ze skryptu lub kroku wdrożenia. Nie ma ono adresu URL:
+
+    ```ts title="backfill.ts"
+    const { updated, skipped, failed } = await auth.api.samlIdpBackfillServiceProviderKeys();
+    ```
+
+    Klucz każdego wiersza jest obliczany z jego własnej konfiguracji, więc nie da się tego zrobić w SQL. `skipped` wymienia wiersze, których konfiguracja nie jest czytelnym JSON-em, a `failed` wiersze, których zapis się nie powiódł. Sprawdź, czy obie listy są puste. Ponowne uruchomienie niczego nie zmienia.
+  </Step>
+
+  <Step>
+    ### Ustaw kolumnę jako wymaganą \[#make-it-required]
+
+    Ustaw `lookupKey` jako kolumnę niedopuszczającą null, jeśli twoja baza danych to obsługuje.
+  </Step>
+</Steps>
+
+Do czasu uzupełnienia istniejący zapisani dostawcy usług nie są znajdowani, a logowanie do nich kończy się błędem `UNKNOWN_SERVICE_PROVIDER`.
+
+Baza danych, która miała rejestr przed wprowadzeniem dzierżaw, zachowuje ograniczenie unikalności na `entityId`, ponieważ migracja dodaje kolumny, ale nie usuwa ograniczeń. Ponowna rejestracja entity ID, w dowolnej dzierżawie, jest wtedy odrzucana z `SERVICE_PROVIDER_EXISTS`. Aby na to pozwolić, usuń to ograniczenie ręcznie, po uzupełnieniu kluczy.
+
+Ponowne wyłączenie dzierżaw nie jest obsługiwane, gdy istnieją już dostawcy usług dzierżaw: zapisany dostawca usług z `tenant` jest nieprawidłowy, gdy dzierżawy są wyłączone, więc nie jest używany.
