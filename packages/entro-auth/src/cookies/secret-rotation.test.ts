@@ -1,7 +1,12 @@
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeSignature, signJWT, symmetricEncodeJWT } from "../crypto";
+import {
+	makeSignature,
+	signJWT,
+	symmetricDecodeJWT,
+	symmetricEncodeJWT,
+} from "../crypto";
 import type { Deployment } from "../test-utils/secret-rotation";
 import {
 	createRotation,
@@ -567,6 +572,112 @@ describe("a caller that asks for no refresh", () => {
 				expect((await response.json())?.user.email).toBe(PERSON.email);
 				expect(response.headers.getSetCookie()).toEqual([]);
 			}
+		}
+	});
+});
+
+/** Without a database the cookie is the only place the account is kept. */
+describe("the account cookie of an app without a database", () => {
+	const options = () => ({
+		database: undefined,
+		// Every read refreshes the cache, and writes the account cookie with it.
+		session: {
+			cookieCache: {
+				enabled: true,
+				maxAge: 7 * DAY,
+				refreshCache: { updateAge: 7 * DAY },
+			},
+		},
+	});
+	const accountOf = (userId: string) => ({
+		id: "account",
+		providerId: "github",
+		accountId: "provider-account",
+		userId,
+		accessToken: "forged",
+		createdAt: new Date(),
+		updatedAt: new Date(),
+	});
+	async function withAccount(headers: Headers, userId: string, secret: string) {
+		const value = await symmetricEncodeJWT(
+			accountOf(userId),
+			secret,
+			"entro-auth-account",
+			7 * DAY,
+		);
+		return new Headers({
+			cookie: `${headers.get("cookie")}; entro-auth.account_data=${value}`,
+		});
+	}
+	const accounts = async (instance: Deployment, headers: Headers) => {
+		const listed = await send(instance, "/list-accounts", { headers });
+		const found: { accountId: string }[] = await listed.json();
+		return found.map(({ accountId }) => accountId);
+	};
+	const accessToken = (instance: Deployment, headers: Headers) =>
+		send(instance, "/get-access-token", {
+			headers,
+			body: { useAccountCookie: true },
+		});
+
+	it.each([true, false])(
+		"is ignored and cleared when an earlier secret made it for somebody else (refreshCache: %s)",
+		async (refreshes) => {
+			const { before, rotated } = await createRotation(() => {
+				const { session, ...rest } = options();
+				return refreshes
+					? { ...rest, session }
+					: {
+							...rest,
+							session: {
+								cookieCache: { ...session.cookieCache, refreshCache: false },
+							},
+						};
+			});
+			const headers = await withAccount(
+				await signIn(before),
+				"somebody-else",
+				secretA.value,
+			);
+
+			expect(await accounts(rotated, headers)).toEqual([]);
+			const refused = await accessToken(rotated, headers);
+			expect(refused.status).toBe(400);
+			expect(await refused.json()).toMatchObject({ code: "ACCOUNT_NOT_FOUND" });
+
+			const response = await getSession(rotated, headers);
+			expect((await response.json())?.user.email).toBe(PERSON.email);
+			expect(
+				cookiesSetBy(response).get("entro-auth.account_data"),
+			).toMatchObject({ value: "", "max-age": 0 });
+		},
+	);
+
+	it("does not outlive the session, however often it is written", async () => {
+		const { before, rotated, dropped } = await createRotation(options);
+		// A session that is not to be remembered lasts a day.
+		const signedIn = await signIn(before, false);
+		const { user, session } = await (await getSession(before, signedIn)).json();
+		const ends = new Date(session.expiresAt).getTime();
+		expect(ends).toBeLessThanOrEqual(Date.now() + DAY * 1000);
+		let headers = await withAccount(signedIn, user.id, secretA.value);
+
+		for (const instance of [rotated, dropped, dropped]) {
+			vi.useFakeTimers({ now: Date.now() + 7 * 60 * 60 * 1000 });
+			const response = await getSession(instance, headers);
+			const cookie = cookiesSetBy(response).get("entro-auth.account_data");
+			expect(cookie?.value).toBeTruthy();
+			expect(Number(cookie?.["max-age"])).toBeLessThanOrEqual(
+				(ends - Date.now()) / 1000,
+			);
+			const account = await symmetricDecodeJWT<{ exp: number }>(
+				cookie?.value ?? "",
+				secretB.value,
+				"entro-auth-account",
+			);
+			expect((account?.exp ?? Infinity) * 1000).toBeLessThanOrEqual(ends);
+			headers = withCookies(response, headers);
+			expect(await accounts(instance, headers)).toEqual(["provider-account"]);
 		}
 	});
 });

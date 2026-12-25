@@ -18,7 +18,8 @@ import {
 	shouldBindAccountCookieToSessionUser,
 } from "../../context/store-capabilities";
 import {
-	getAccountCookie,
+	isAccountCookieOfUser,
+	readAccountCookie,
 	setAccountCookie,
 } from "../../cookies/session-store";
 import { symmetricEncrypt } from "../../crypto";
@@ -133,16 +134,13 @@ export const listUserAccounts = createAuthEndpoint(
 			!hasServerAccountStore(c.context.options) &&
 			c.context.options.account?.storeAccountCookie
 		) {
-			const accountCookie = await getAccountCookie(c);
+			const cookie = await readAccountCookie(c);
 			if (
-				accountCookie &&
-				matchesAccountSelection(c, accountCookie, {
-					resolvedUserId: session.user.id,
-					selection: { useAccountCookie: true },
-				}) &&
-				!accounts.some((account) => account.id === accountCookie.id)
+				cookie &&
+				isAccountCookieOfUser(c, cookie, session.user.id) &&
+				!accounts.some((account) => account.id === cookie.account.id)
 			) {
-				accounts.push(accountCookie);
+				accounts.push(cookie.account);
 			}
 		}
 		return c.json(
@@ -709,15 +707,9 @@ async function resolveUserAccount(
 		);
 		if (account) return { account, accountCookie: null };
 	} else if (ctx.context.options.account?.storeAccountCookie) {
-		const accountCookie = await getAccountCookie(ctx);
-		if (
-			accountCookie &&
-			matchesAccountSelection(ctx, accountCookie, {
-				resolvedUserId,
-				selection,
-			})
-		) {
-			return { account: accountCookie, accountCookie };
+		const cookie = await readAccountCookie(ctx);
+		if (cookie && isAccountCookieOfUser(ctx, cookie, resolvedUserId)) {
+			return { account: cookie.account, accountCookie: cookie.account };
 		}
 	}
 
@@ -788,7 +780,11 @@ async function getValidAccessToken(
 			});
 			newTokens = refreshed.tokens;
 			if (ctx.context.options.account?.storeAccountCookie) {
-				await setAccountCookie(ctx, refreshed.account);
+				await setAccountCookie(
+					ctx,
+					refreshed.account,
+					ctx.context.session?.session.expiresAt,
+				);
 			}
 		}
 
@@ -972,7 +968,11 @@ export const refreshToken = createAuthEndpoint(
 				accountCookie?.id === account.id &&
 				ctx.context.options.account?.storeAccountCookie
 			) {
-				await setAccountCookie(ctx, refreshedAccount);
+				await setAccountCookie(
+					ctx,
+					refreshedAccount,
+					ctx.context.session?.session.expiresAt,
+				);
 			}
 			return ctx.json({
 				accessToken: tokens.accessToken,

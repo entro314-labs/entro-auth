@@ -22,7 +22,6 @@ import {
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { isSessionOutsideStore } from "../api/state/session-source";
 import { buildSecretConfig, parseSecretsEnv } from "../context/secret-utils";
-import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import { makeSignature } from "../crypto";
 import {
 	signJWT as signSecretJWT,
@@ -56,8 +55,8 @@ import { verifySessionCookieJwtWithJwks } from "./jwt";
 import {
 	createAccountStore,
 	createSessionStore,
-	getAccountCookie,
-	renewAccountCookie,
+	isAccountCookieOfUser,
+	readAccountCookie,
 	setAccountCookie,
 } from "./session-store";
 
@@ -419,22 +418,11 @@ export async function setCookieCache(
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
 	) {
-		const accountData = await getAccountCookie(ctx);
-		if (accountData) {
-			if (
-				!shouldBindAccountCookieToSessionUser(ctx.context.options) ||
-				accountData.userId === session.user.id
-			) {
-				await setAccountCookie(ctx, accountData);
-			} else {
-				expireCookie(ctx, ctx.context.authCookies.accountData);
-				const accountStore = createAccountStore(
-					ctx.context.authCookies.accountData.name,
-					ctx.context.authCookies.accountData.attributes,
-					ctx,
-				);
-				accountStore.setCookies(accountStore.clean());
-			}
+		const cookie = await readAccountCookie(ctx);
+		if (cookie && isAccountCookieOfUser(ctx, cookie, session.user.id)) {
+			await setAccountCookie(ctx, cookie.account, session.session.expiresAt);
+		} else if (cookie) {
+			expireAccountCookie(ctx);
 		}
 	}
 }
@@ -627,7 +615,19 @@ export async function renewSignedSessionCookies(
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, authCookies.accountData.name)
 	) {
-		await renewAccountCookie(ctx, cookies.userId);
+		const cookie = await readAccountCookie(ctx);
+		if (cookie && !isAccountCookieOfUser(ctx, cookie, cookies.userId)) {
+			expireAccountCookie(ctx);
+		} else if (cookie && !cookie.current && cookie.account.exp) {
+			await setAccountCookie(
+				ctx,
+				cookie.account,
+				Math.min(
+					cookie.account.exp * 1000,
+					new Date(cookies.expiresAt).getTime(),
+				),
+			);
+		}
 	}
 }
 
@@ -949,6 +949,18 @@ export function expireCookie(
 	});
 }
 
+/** Expires the account cookie, and each part of one that was split. */
+function expireAccountCookie(ctx: GenericEndpointContext) {
+	const { accountData } = ctx.context.authCookies;
+	expireCookie(ctx, accountData);
+	const accountStore = createAccountStore(
+		accountData.name,
+		accountData.attributes,
+		ctx,
+	);
+	accountStore.setCookies(accountStore.clean());
+}
+
 export function deleteSessionCookie(
 	ctx: GenericEndpointContext,
 	skipDontRememberMe?: boolean | undefined,
@@ -957,16 +969,7 @@ export function deleteSessionCookie(
 	expireCookie(ctx, ctx.context.authCookies.sessionData);
 
 	if (ctx.context.options.account?.storeAccountCookie) {
-		expireCookie(ctx, ctx.context.authCookies.accountData);
-
-		//clean up the account data chunks
-		const accountStore = createAccountStore(
-			ctx.context.authCookies.accountData.name,
-			ctx.context.authCookies.accountData.attributes,
-			ctx,
-		);
-		const cleanCookies = accountStore.clean();
-		accountStore.setCookies(cleanCookies);
+		expireAccountCookie(ctx);
 	}
 
 	if (ctx.context.oauthConfig.storeStateStrategy === "cookie") {
