@@ -1,31 +1,5 @@
 # @better-auth/sso
 
-## 2.4.0
-
-### Minor Changes
-
-- 9b28931: A SAML provider's sign-in request can now be shaped. `samlConfig.authnRequest` takes `nameIDPolicy: false`, for an identity provider that chooses the NameID format itself and refuses a request that names one; `requestedAuthnContext`, to ask for an authentication context such as an assurance level; and `forceAuthn: true`, to have the identity provider authenticate the person again on every sign-in. `signInSSO` also takes `forceAuthn: true` for a single sign-in.
-  
-  Without `authnRequest`, the request is what it was. `forceAuthn` on an OpenID Connect provider is refused with `SSO_FORCE_AUTHN_SAML_ONLY`; pass `additionalParams: { prompt: "login" }` there.
-- 97b4752: An OpenID Connect provider's client secret can now be encrypted at rest. Set the new `storeClientSecret` option to `"encrypted"` to use a key derived from your Entro Auth secret, or pass `encrypt` and `decrypt` functions to use your own key management. The secret was always stored as given, inside the `oidcConfig` column, so a copy of the database held every customer's identity provider secret.
-  
-  Secrets already stored keep working, and updating a provider's OIDC configuration stores its secret the way the option is set. The new server-only `auth.api.migrateSSOClientSecrets` stores the existing ones again without touching each provider: it works through the providers a page at a time and reports those it could not migrate. The default stays `"plain"`. `provisionUser` and `organizationProvisioning.getRole` receive providers as before.
-
-### Patch Changes
-
-- de7c772: A relative callback address whose dot segments leave a path starting with two slashes, such as `/..//other.example/`, is now refused. It was accepted as a path on your own site, and the redirect that followed went to `//other.example/`, which a browser opens on another site. This closes an open redirect on e-mail verification and on every other route that takes a relative `callbackURL`; `appendQueryParams` throws for such an address, and SAML error redirects keep it on your origin.
-- 3a589b7: The SAML `saml.algorithms` policy now covers the XML signatures of an HTTP-POST response, including those of an assertion that arrives encrypted. `onDeprecated`, `allowedSignatureAlgorithms` and `allowedDigestAlgorithms` were only held against a `SigAlg` parameter, which a POST response does not carry, so a response signed with RSA-SHA1 or digested with SHA-1 was accepted whatever the policy said.
-  
-  The default `onDeprecated: "warn"` still accepts RSA-SHA1 and SHA-1 with a warning: a response is refused only where you set `onDeprecated: "reject"` or an allow-list, and with no allow-list a signature or digest algorithm the plugin does not know is refused. An allow-list may hold short names such as `rsa-sha256`. RSA-PSS with SHA-256 (`SignatureAlgorithm.RSA_SHA256_MGF1`) is now among the accepted signature algorithms.
-- f7041e6: SSO now reports `oidc_endpoint_redirect` when an OpenID Connect endpoint answers with a redirect on Cloudflare Workers, Deno, or another runtime that hides the redirect's status, as it already did on Node.js. On those runtimes a redirecting discovery, token, UserInfo or JWKS endpoint came back as an unexplained failure, or as an empty answer that was read as a provider without keys.
-- 663e73e: A person who signs in through an organization's identity provider is now added to the organization the way the organization plugin adds any member. The automatic assignment wrote the member row itself, so it went past `membershipLimit`, ran neither `beforeAddMember` nor `afterAddMember`, and left the member's additional fields empty.
-  
-  When the organization is full, or a hook refuses the member, the person is still signed in, without the membership, and a warning is logged. A role from `organizationProvisioning.getRole` is trimmed and its repeats dropped, as for any member.
-- 0873280: `GET /sso/providers` now lists every provider the signed-in person may see, including those of organizations they administer. It read the first `advanced.database.defaultFindManyLimit` providers of the whole table (100 by default) and picked the caller's from those, so on an instance with more providers than that, a person's own could be missing from their list.
-- 5af324b: An OpenID Connect sign-in whose UserInfo request fails outright, by timing out or losing the connection, now sends the person to the error page with `error=invalid_provider`, as a failed token request already did. The callback answered with a server error instead.
-- 35b570e: With `domainVerification` on, sign-in by e-mail address or domain now goes through the verified provider for that domain when an unverified provider names the same domain. The lookup took the first provider it found and then refused it as unverified, so anyone allowed to register a provider could block single sign-on for a domain they do not own by registering it first. When no provider for the domain is verified, the answer is still `SSO_DOMAIN_NOT_VERIFIED`.
-- c271ed9: A sign-in whose state cannot be written now answers with the error meant for it: `Unable to create verification` for social and OAuth sign-in, `SSO_STATE_NOT_CREATED` for SAML. The failure escaped the handler that reports it, so the database's own error went out instead.
-
 ## 2.3.0
 
 ### Patch Changes

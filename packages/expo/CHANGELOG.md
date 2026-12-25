@@ -1,11 +1,5 @@
 # @better-auth/expo
 
-## 2.4.0
-
-### Patch Changes
-
-- @entro-auth/fetch@2.4.0
-
 ## 2.3.0
 
 ### Patch Changes

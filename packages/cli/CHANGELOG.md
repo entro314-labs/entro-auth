@@ -1,52 +1,5 @@
 # auth
 
-## 2.4.0
-
-### Patch Changes
-
-- Updated dependencies [7dfd19c]
-- Updated dependencies [0873280]
-- Updated dependencies [0db394a]
-- Updated dependencies [ab1faae]
-- Updated dependencies [4617748]
-- Updated dependencies [8fb63c2]
-- Updated dependencies [07bd70c]
-- Updated dependencies [f17d5cb]
-- Updated dependencies [c0bf6bd]
-- Updated dependencies [bde65d6]
-- Updated dependencies [a67daac]
-- Updated dependencies [3377feb]
-- Updated dependencies [eae2809]
-- Updated dependencies [0bac709]
-- Updated dependencies [4cda0b5]
-- Updated dependencies [222e1d9]
-- Updated dependencies [651408d]
-- Updated dependencies [aa98816]
-- Updated dependencies [61d669e]
-- Updated dependencies [c1a0a58]
-- Updated dependencies [446a077]
-- Updated dependencies [901fd1d]
-- Updated dependencies [5756e2b]
-- Updated dependencies [5756e2b]
-- Updated dependencies [efd6902]
-- Updated dependencies [663e73e]
-- Updated dependencies [1d46ed6]
-- Updated dependencies [d59089c]
-- Updated dependencies [4617748]
-- Updated dependencies [44a8921]
-- Updated dependencies [21abae0]
-- Updated dependencies [de7c772]
-- Updated dependencies [dab9749]
-- Updated dependencies [5756e2b]
-- Updated dependencies [ef7933e]
-- Updated dependencies [71bd169]
-- Updated dependencies [c271ed9]
-- Updated dependencies [a86f3b0]
-- Updated dependencies [facce0e]
-  - entro-auth@2.4.0
-  - @entro-auth/core@2.4.0
-  - @entro-auth/drizzle-adapter@2.4.0
-
 ## 2.3.0
 
 ### Minor Changes

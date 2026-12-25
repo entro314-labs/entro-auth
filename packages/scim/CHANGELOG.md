@@ -1,27 +1,5 @@
 # @entro-auth/scim
 
-## 2.4.0
-
-### Minor Changes
-
-- 901fd1d: SCIM User and Group endpoints now check the bearer credential and its scope before they look at the media type or read the request body, and requests have size limits. A request without a valid token could make the server read, parse and normalize a body of any size.
-  
-  The limits, for each PATCH request: 1 MiB, 2,000 operations, 4,000 targets, and 1,024 UTF-16 code units for a path or a pathless attribute name. A body over the size answers with a SCIM `413`, also for a streamed request through `toNodeHandler`; an operation, target or path over its limit answers `400`. HTTP POST and PUT bodies are held to the larger of `patch.maxDocumentBytes` and 1 MiB. Paths and multi-valued attributes are processed in linear time, and a PATCH's changes and a Group's member ownership are checked before locks are taken.
-  
-  **What to do:**
-  
-  - If your directory sends larger batches, raise `patch.maxDocumentBytes`, `patch.maxOperations`, `patch.maxTargets` or `patch.maxPathLength`, the new `patch` option of `scim()`.
-  - For HTTP User and Group writes, `options.hooks.before` and plugins registered before `scim()` now run before the body is read, so `ctx.body` is not set there. A hook that needs the parsed body goes in a plugin registered after `scim()`, or in an after hook. Direct `auth.api` calls still pass the body they were given.
-- 1d2f934: SCIM collection filters accept `or` between equality expressions, as well as `and`: `userName eq "a@example.com" or emails.value eq "b@example.com"`. Some directories look a person up that way and were answered `invalidFilter`. One filter uses `and` or `or`, not both, and parentheses are still refused.
-- c0e6ba9: SCIM Users and Groups now answer `POST /.search` (RFC 7644 §3.4.3): the same query as a GET list, with its parameters in a JSON `SearchRequest` body. A directory that searches this way, to keep long filters out of the URL, was answered `404`. A search is a read: it needs the bearer token's `scim.users.read` or `scim.groups.read` scope, and `POST` to `/.search` grants nothing a GET does not. `sortBy` and `sortOrder` are accepted and ignored, as on a GET list.
-
-### Patch Changes
-
-- 901fd1d: The SCIM plugin now acts only on paths under the auth handler's `basePath`, matched on segment boundaries; a path of your own that merely contains `/scim/v2/` is left alone. `reconcileSCIMProjection` and `decommissionSCIMConnection` try again, up to three times, when a concurrent SCIM change gets in their way, where they used to fail with an internal error; contention that lasts still answers `409 Conflict`.
-- cc3a868: The managed-connection calls (`auth.api.createSCIMManagedConnection` and its siblings) now raise every error with a declared code, exported as `SCIM_ERROR_CODES` and on the plugin as `$ERROR_CODES`: `SCIM_MANAGED_CONNECTION_NOT_FOUND`, `SCIM_MANAGED_CREDENTIAL_LIMIT_REACHED` and ten more. They carried a message only, so code that called them had to compare text. The messages are unchanged.
-- 8f7ad8d: `scim()` can be listed in `plugins` by an application that compiles with `exactOptionalPropertyTypes`. Its schema was typed as "the managed connection table, or nothing", which TypeScript does not accept as a plugin schema under that option, so such an application had to cast the plugin.
-- 901fd1d: SCIM `GET` query parameters are bounded and checked before the database is read: `filter` up to 4,096 characters and 10 equality expressions, `startIndex` up to 100,000, and `attributes` or `excludedAttributes` up to 128 paths of 256 characters each, 8,192 characters in all. A request over a bound answers `400` in the SCIM error format. A connection with more than 100,000 resources uses filtered queries to reach the rest.
-
 ## 2.3.0
 
 No changes in this release.

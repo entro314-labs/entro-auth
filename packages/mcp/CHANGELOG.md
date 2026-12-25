@@ -1,22 +1,5 @@
 # @better-auth/mcp
 
-## 2.4.0
-
-### Patch Changes
-
-- 0bac709: A DPoP-bound access token stays bound when the introspection endpoint is asked about it. `verifyAccessTokenRequest` with both a key set and `remoteVerify` replaced the payload it had verified with the introspection answer, and an answer without `cnf` turned the token into a plain bearer token: whoever held it could use it without the key. The verified `cnf.jkt` is now kept, and an answer that names another key is refused.
-  
-  The new `dpop.required` option refuses an access token that is not DPoP-bound. `requireMcpAuth` turns it on by itself for a resource whose entry in `oauthProvider({ resources })` or `mcp({ resources })` sets `dpopBoundAccessTokensRequired: true`, so an unbound token for such a resource is now refused there; pass `dpop: { required: true }` for a resource that carries the flag only in the database.
-- Updated dependencies [eb08293]
-- Updated dependencies [b70aec0]
-- Updated dependencies [312b8c9]
-- Updated dependencies [312b8c9]
-- Updated dependencies [ff94a14]
-- Updated dependencies [0873280]
-- Updated dependencies [74de6e1]
-- Updated dependencies [b47afab]
-  - @entro-auth/oauth-provider@2.4.0
-
 ## 2.3.0
 
 ### Patch Changes
