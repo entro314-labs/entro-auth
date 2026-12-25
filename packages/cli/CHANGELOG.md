@@ -1,5 +1,55 @@
 # auth
 
+## 2.4.0
+
+### Patch Changes
+
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [0a88b96]
+- Updated dependencies [04303cc]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [6ae9524]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+- Updated dependencies [4bf4d98]
+  - entro-auth@2.4.0
+  - @entro-auth/core@2.4.0
+  - @entro-auth/drizzle-adapter@2.4.0
+
 ## 2.3.0
 
 ### Minor Changes

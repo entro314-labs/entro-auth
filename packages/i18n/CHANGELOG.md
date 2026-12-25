@@ -1,5 +1,14 @@
 # @better-auth/i18n
 
+## 2.4.0
+
+### Patch Changes
+
+- 4bf4d98: The 23 language packs now carry the SAML identity provider's errors: 32 messages, from "Unknown SAML service provider" to the signing-key rotation refusals. A person stopped on the way into an application was shown them in English whatever language the rest of the page was in. Three of its codes (`ACCESS_DENIED`, `EMAIL_NOT_VERIFIED`, `INTERNAL_ERROR`) are shared with other parts of the library and keep the packs' existing wording.
+- 4bf4d98: An organization permission check now has limits, and refuses a request over them before it reads the organization's dynamic roles: 64 distinct roles for a member, 64 resources and 256 distinct actions in one check. A check over a limit answers `400` with `TOO_MANY_MEMBER_ROLES` or `PERMISSION_CHECK_LIMIT_EXCEEDED`, and `checkRolePermission` returns `false`. A signed-in member could send a check with a list of any length, which the server walked for every role.
+  
+  A resource or role named like a property of `Object.prototype`, such as `constructor`, is an unknown resource and no longer an error, and `/organization/has-permission` accepts the older `permission` key beside `permissions`. The three new codes are in every language pack.
+
 ## 2.3.0
 
 ### Minor Changes

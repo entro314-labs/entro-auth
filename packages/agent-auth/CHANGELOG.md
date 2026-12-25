@@ -1,5 +1,11 @@
 # @entro-auth/agent-auth
 
+## 2.4.0
+
+### Patch Changes
+
+- 4bf4d98: An application compiled with `exactOptionalPropertyTypes` can now list `agentAuth()`, `accountEvents()`, `auditLog()`, `samlIdp()` and `scimProvisioning()` in its plugins. Each declared a member that is present or absent as "this or `undefined`" (a hook's `matcher` parameter, hooks returned from `init`, the endpoints and tables of features that are off), which that compiler option refuses. `@entro-auth/core` exports the `DefinedProperties` type used for it.
+
 ## 2.3.0
 
 ### Minor Changes

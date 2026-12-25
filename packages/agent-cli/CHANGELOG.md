@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-agent-cli
 
+## 2.4.0
+
+### Patch Changes
+
+- @entro-auth/agent@2.4.0
+
 ## 2.3.0
 
 ### Minor Changes

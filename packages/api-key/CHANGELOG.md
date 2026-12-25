@@ -1,5 +1,12 @@
 # @better-auth/api-key
 
+## 2.4.0
+
+### Patch Changes
+
+- 4bf4d98: The session of an API key without an expiry now ends after `session.expiresIn` seconds. The value was read as milliseconds, so with the default of seven days `expiresAt` was about ten minutes ahead.
+- 4bf4d98: With `enableSessionForAPIKeys` on, a request authenticated by an API key no longer gets session cookies. Routes that write the request's session back, such as `/update-user` and e-mail verification, answered such a request with a session cookie whose token is the API key itself, and with a cookie cache that kept working after the key was revoked. The session an API key stands for is now marked as one without a row in the session store, and no cookie is written for it.
+
 ## 2.3.0
 
 No changes in this release.

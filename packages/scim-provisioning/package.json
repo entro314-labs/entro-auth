@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/scim-provisioning",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Outbound user provisioning for Entro Auth: create, update and deactivate users in other applications over SCIM 2.0, Google Workspace, Microsoft Entra ID and signed webhooks.",
   "keywords": [
     "auth",

@@ -1,5 +1,18 @@
 # @entro-auth/infra
 
+## 2.4.0
+
+### Minor Changes
+
+- 4bf4d98: `sentinel()` checks Google One Tap, single sign-on (OpenID Connect and SAML, from `@entro-auth/sso`) and wallet sign-ins. They are checked like the other provider sign-ins: before the user is created or before the session is created, with the provider's address. A wallet has no address, so its check carries the one the request gave, or none. A blocked single sign-on redirects to the sign-in's `errorCallbackURL` or `callbackURL` with `error=SENTINEL_BLOCKED`; a blocked One Tap or wallet sign-in answers `403`.
+
+### Patch Changes
+
+- 4bf4d98: A dashboard command is taken once. `dash()` records the id of each command it accepted in the app's `verification` table until the command's timestamp runs out, and answers a second request with the same id `409 replayed` without running it, a read included. Before, a copy of a signed request could be sent again for five minutes. The record needs verification values in the database: with secondary storage and without `verification.storeInDatabase`, commands are answered `503`.
+- 4bf4d98: Password reset tokens are now stored as a hash. The token in the reset email no longer appears in the verification table or in secondary storage, so reading that data does not give anyone a working reset link. The emailed link, the `token` your `sendResetPassword` receives and the reset endpoints are unchanged.
+  
+  A link sent before the upgrade keeps working until it expires. Upgrade every server that shares the verification storage together: a server on an earlier version cannot redeem a token issued by this one. If your own code looks reset tokens up by `reset-password:<token>`, use `findResetPasswordVerification` from `@entro-auth/core/utils/reset-password-token`, as the infrastructure plugin now does.
+
 ## 2.3.0
 
 No changes in this release.
