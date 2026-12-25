@@ -111,7 +111,7 @@ export const createFetch =
 			request.end(typeof init.body === "string" ? init.body : undefined);
 		});
 
-/** Fetches a metadata document; anything but the document is an input error. */
+/** Fetches a metadata document. Any other answer is an input error: there is nothing to look at. */
 export async function getMetadata(url: URL, allowPrivate: boolean) {
 	try {
 		return await fetchMetadata(url.href, createFetch(allowPrivate));

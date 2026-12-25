@@ -102,8 +102,32 @@ ${EXIT_CODES}`,
 		),
 	);
 
+const inspect = new Command("inspect")
+	.description(
+		"read an identity provider's metadata as a service provider does, and check it",
+	)
+	.argument(
+		"<idp-url>",
+		"the identity provider's origin, such as https://auth.example.com, or its metadata URL",
+	)
+	.option(
+		"--cert <file>",
+		"certificate the metadata must be signed with (repeatable)",
+		collect,
+	)
+	.option(...basePath)
+	.option(...allowPrivate)
+	.option(...json)
+	.addHelpText("after", EXIT_CODES)
+	.action((idp: string, options: { json?: boolean }) =>
+		print(options.json === true, async () =>
+			(await import("./inspect")).inspect(idp, options),
+		),
+	);
+
 export const samlIdp = new Command("saml-idp")
 	.description(
 		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
 	)
-	.addCommand(decode);
+	.addCommand(decode)
+	.addCommand(inspect);
