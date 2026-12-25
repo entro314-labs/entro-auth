@@ -802,7 +802,7 @@ extendOAuthProvider(ctx, {
 * Ένας διαχειριστής ορίζει τα ίδια πεδία μέσα στο `metadata`.
 * Ένα [client metadata document](/docs/plugins/cimd) τα περιέχει ως μέλη ανώτατου επιπέδου του εγγράφου. Το έγγραφο κατέχει αυτά τα πεδία: κάθε ανανέωση τα αντικαθιστά στο `metadata`, αφαιρώντας όσα δεν δηλώνει πλέον, και διατηρεί τα άλλα κλειδιά του `metadata`, όπως όσα όρισε ένας διαχειριστής.
 
-Μια επέκταση δεν μπορεί να δηλώσει βασικό πεδίο client όπως το `redirect_uris` ή πεδίο που ελέγχει ο διακομιστής όπως τα `disabled`, `reference_id` ή `client_credentials_scopes`. Ο πάροχος τα απορρίπτει κατά τη ρύθμιση. Το `validate` λαμβάνει τα βασικά μεταδεδομένα εγγραφής, μετά τις προεπιλογές, ως `client` και το `metadata` του client. Διαβάστε τα πεδία της επέκτασης από το `metadata`.
+Μια επέκταση δεν μπορεί να δηλώσει βασικό πεδίο client όπως το `redirect_uris` ή πεδίο που ελέγχει ο διακομιστής όπως τα `disabled`, `reference_id` ή `client_credentials_scopes`. Ο πάροχος τα απορρίπτει κατά τη ρύθμιση. Το `validate` λαμβάνει τα βασικά μεταδεδομένα εγγραφής, μετά τις προεπιλογές, ως `client` και το `metadata` του client. Διαβάστε τα πεδία της επέκτασης από το `metadata`. Μια επέκταση της οποίας τα grants εκδίδουν authorization details κατά το RFC 9396 παραθέτει τους τύπους τους στο `authorizationDetailsTypes`. Οι clients μπορούν τότε να καταχωρίσουν `authorization_details_types`, που ο πάροχος ελέγχει έναντι των τύπων κάθε επέκτασης.
 
 ### Υποχρεώσεις ελέγχου ταυτότητας client \[#client-authentication-obligations]
 
@@ -841,7 +841,7 @@ authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
 
 Ένα claim με τιμή `undefined` σε οποιαδήποτε από αυτές τις πηγές παραλείπεται, οπότε ένα claim χαμηλότερης προτεραιότητας με το ίδιο όνομα διατηρεί την τιμή του. Για να αντικαταστήσετε ένα claim, ορίστε μια τιμή, όπως `null`.
 
-Όταν ένα grant εκδίδει authorization details κατά το RFC 9396, όπως τα details που εγκρίνει ένας χρήστης για ένα αίτημα CIBA, το claim `authorization_details` του access token περιέχει μόνο τα details για αυτό το token. Καμία άλλη πηγή δεν μπορεί να τα αντικαταστήσει ή να προσθέσει άλλα.
+Όταν ένα grant εκδίδει authorization details κατά το RFC 9396, όπως τα details που εγκρίνει ένας χρήστης για ένα αίτημα CIBA ή που φέρει ένα [ID-JAG](/docs/plugins/oauth-provider/cross-app-access#accept-authorization-details), το claim `authorization_details` του access token περιέχει μόνο τα details για αυτό το token. Καμία άλλη πηγή δεν μπορεί να τα αντικαταστήσει ή να προσθέσει άλλα.
 
 Το introspection επιστρέφει τα `accessTokenClaims` ανά έκδοση και για τις δύο μορφές token. Ο πάροχος εκδίδει JWT access token όταν το αίτημα ονομάζει `resource` και το JWT plugin είναι ενεργοποιημένο, αλλιώς αδιαφανές access token ([Token endpoint](/docs/plugins/oauth-provider/tokens#token-endpoint)). Ένα JWT access token φέρει τα claims στο υπογεγραμμένο payload του. Ένα αδιαφανές access token τα αποθηκεύει ως JSON στη στήλη `accessTokenClaims` του `oauthAccessToken`, αφού αφαιρέσει τα ονόματα που ανήκουν στον πάροχο, και το introspection τα συγχωνεύει ξανά με την ίδια σειρά με τον παραπάνω πίνακα. Τα λαμβάνουν μόνο οι clients που επιτρέπεται να κάνουν introspection στο token.
 

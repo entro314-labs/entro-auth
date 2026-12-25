@@ -1610,6 +1610,403 @@ describe("ID-JAG", () => {
 				},
 			);
 
+			it("ignores authorization_details on the request without declared types", async () => {
+				const { crafted, claims, rasAgent, redeem } = await bootCrafted();
+				const { data, error } = await redeem(
+					await crafted.sign(claims),
+					rasAgent,
+					{ authorization_details: JSON.stringify([chatDetail]) },
+				);
+				expect(error).toBeNull();
+				expect(data).not.toHaveProperty("authorization_details");
+				expect(decodeJwt(data!.access_token)).not.toHaveProperty(
+					"authorization_details",
+				);
+			});
+
+			/**
+			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4.1
+			 * @see https://www.rfc-editor.org/rfc/rfc9396.html#section-5
+			 */
+			describe("with authorization_details", () => {
+				const files = "https://files.example.com";
+				const invalidClaim = {
+					error: "invalid_grant",
+					error_description:
+						"the ID-JAG authorization_details claim is malformed, has an unsupported type, or is invalid for its type",
+				};
+
+				async function bootDetails(
+					options: NonNullable<Parameters<typeof boot>[0]> = {},
+				) {
+					const booted = await bootCrafted({
+						rasGrant: chatTypes,
+						...options,
+						rasProvider: { resources: [mcp, files], ...options.rasProvider },
+					});
+					/** Redeems an ID-JAG with these details as the RAS's client. */
+					const present = async (
+						details: unknown,
+						claims: JWTPayload = {},
+						extra: Record<string, string> = {},
+						client: {
+							client_id: string;
+							client_secret?: string;
+						} = booted.rasAgent,
+					) =>
+						booted.redeem(
+							await booted.crafted.sign({
+								...booted.claims,
+								jti: generateRandomString(16),
+								client_id: client.client_id,
+								authorization_details: details,
+								...claims,
+							}),
+							client,
+							extra,
+						);
+					return { ...booted, present };
+				}
+
+				it("puts the granted details in the token and the response", async () => {
+					const { present } = await bootDetails();
+					const { data, error } = await present([chatDetail]);
+					expect(error).toBeNull();
+					expect(data).toMatchObject({
+						scope: "read",
+						authorization_details: [chatDetail],
+					});
+					expect(data?.refresh_token).toBeUndefined();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						aud: mcp,
+						scope: "read",
+						authorization_details: [chatDetail],
+					});
+				});
+
+				it("returns them at introspection of an opaque token", async () => {
+					const { present, ras, rasAgent } = await bootDetails();
+					const detail = { type: "chat_read", actions: ["read"] };
+					const { data, error } = await present([detail], {
+						resource: undefined,
+					});
+					expect(error).toBeNull();
+					expect(() => decodeJwt(data!.access_token)).toThrow();
+					const { data: introspection } = await formPoster(ras.client)<
+						Record<string, unknown>
+					>("/oauth2/introspect", {
+						token: data!.access_token,
+						client_id: rasAgent.client_id,
+						client_secret: rasAgent.client_secret!,
+					});
+					expect(introspection).toMatchObject({
+						active: true,
+						authorization_details: [detail],
+					});
+				});
+
+				it("carries details from the IdP to the access token, with the binding", async () => {
+					const { requestIdJag, redeemBound } = await boot({
+						idpAudience: chatTypes,
+						rasGrant: chatTypes,
+						rasGrantTypes: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+					});
+					const key = await createDpopKey();
+					const { data: issued } = await requestIdJag(
+						{ authorization_details: JSON.stringify([chatDetail]) },
+						{ DPoP: await createDpopProof(key, { url: idpTokenUrl }) },
+					);
+					const { data, error } = await redeemBound(
+						issued!.access_token,
+						await createDpopProof(key, { url: rasTokenUrl }),
+					);
+					expect(error).toBeNull();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						authorization_details: [chatDetail],
+						cnf: { jkt: key.jkt },
+					});
+				});
+
+				it.each([
+					["a type only the issuer declares", [{ type: "chat_admin" }]],
+					[
+						"a declared type beside another",
+						[chatDetail, { type: "chat_admin" }],
+					],
+					["a field the type does not know", [{ ...chatDetail, admin: true }]],
+					[
+						"a common field of the wrong type",
+						[{ ...chatDetail, actions: "read" }],
+					],
+					["an object instead of an array", chatDetail],
+					["JSON text instead of an array", JSON.stringify([chatDetail])],
+					["an empty array", []],
+					["null", null],
+					["an empty list of locations", [{ ...chatDetail, locations: [] }]],
+					[
+						"more than 64 details",
+						Array.from({ length: 65 }, () => ({ type: "chat_read" })),
+					],
+					[
+						"more than 4096 characters once URL-encoded",
+						[{ ...chatDetail, locations: [`${channels}/${"a".repeat(4096)}`] }],
+					],
+				])("refuses %s", async (_, details) => {
+					const { present } = await bootDetails();
+					expect((await present(details)).error).toMatchObject(invalidClaim);
+				});
+
+				it("does not spend a refused ID-JAG", async () => {
+					const validate = vi
+						.fn((detail: OAuthAuthorizationDetail) => detail)
+						.mockImplementationOnce(() => ({ type: "chat_admin" }));
+					const { crafted, claims, redeem } = await bootDetails({
+						rasGrant: {
+							authorizationDetailsTypes: { chat_read: { validate } },
+						},
+					});
+					const idJag = await crafted.sign({
+						...claims,
+						authorization_details: [chatDetail],
+					});
+					expect((await redeem(idJag)).error).toMatchObject(invalidClaim);
+					expect((await redeem(idJag)).error).toBeNull();
+				});
+
+				it("grants what validate returns, and tells it the client", async () => {
+					const validate = vi.fn((detail: OAuthAuthorizationDetail) => {
+						detail.actions = ["write"];
+						return { ...chatDetail, checked: true };
+					});
+					const { present, rasAgent } = await bootDetails({
+						rasGrant: {
+							authorizationDetailsTypes: { chat_read: { validate } },
+						},
+					});
+					const { data } = await present([chatDetail]);
+					expect(decodeJwt(data!.access_token).authorization_details).toEqual([
+						{ ...chatDetail, checked: true },
+					]);
+					expect(validate).toHaveBeenCalledWith(
+						expect.anything(),
+						{
+							client: expect.objectContaining({ clientId: rasAgent.client_id }),
+						},
+						expect.anything(),
+					);
+				});
+
+				it("refuses the parameter on the request, which cannot narrow or add details", async () => {
+					const { present } = await bootDetails();
+					const extra = {
+						authorization_details: JSON.stringify([{ type: "chat_read" }]),
+					};
+					const refused = {
+						error: "invalid_authorization_details",
+						error_description:
+							"authorization_details is not accepted with an ID-JAG; ask the identity provider for an ID-JAG with fewer",
+					};
+					expect((await present([chatDetail], {}, extra)).error).toMatchObject(
+						refused,
+					);
+					expect((await present(undefined, {}, extra)).error).toMatchObject(
+						refused,
+					);
+				});
+
+				it("lets no other source set the claim", async () => {
+					const forged = [{ type: "chat_admin" }];
+					const { present } = await bootDetails({
+						rasProvider: {
+							customAccessTokenClaims: () => ({
+								authorization_details: forged,
+							}),
+						},
+					});
+					const { data } = await present([chatDetail]);
+					expect(decodeJwt(data!.access_token).authorization_details).toEqual([
+						chatDetail,
+					]);
+				});
+
+				it("grants no scope because of a detail", async () => {
+					const { present, createRasClient } = await bootDetails();
+					const reader = await createRasClient({ scope: "read" });
+					const { data } = await present(
+						[{ ...chatDetail, actions: ["write"] }],
+						{ scope: "read write openid offline_access" },
+						{},
+						reader,
+					);
+					expect(data).toMatchObject({ scope: "read" });
+					expect(data?.refresh_token).toBeUndefined();
+				});
+
+				describe("locations", () => {
+					const at = (...locations: string[]) => [{ ...chatDetail, locations }];
+
+					it.each([
+						["outside the resource claim", at(`${files}/a`), { resource: mcp }],
+						[
+							"with one of several outside",
+							at(channels, `${files}/a`),
+							{ resource: mcp },
+						],
+						[
+							"that only starts like the resource",
+							at(`${mcp}.evil.test/channels`),
+							{ resource: mcp },
+						],
+						[
+							"that no resource covers, without a resource claim",
+							at("https://unregistered.example.com"),
+							{ resource: undefined },
+						],
+					])("refuses a location %s", async (_, details, claims) => {
+						const { present } = await bootDetails();
+						expect((await present(details, claims)).error).toMatchObject({
+							error: "invalid_grant",
+							error_description: expect.stringMatching(
+								/^the ID-JAG authorization_details location .* is not under a resource/,
+							),
+						});
+					});
+
+					it("makes the covering resource the audience when the ID-JAG names none", async () => {
+						const { present } = await bootDetails();
+						const { data, error } = await present([chatDetail], {
+							resource: undefined,
+						});
+						expect(error).toBeNull();
+						expect(decodeJwt(data!.access_token)).toMatchObject({
+							aud: mcp,
+							authorization_details: [chatDetail],
+						});
+					});
+
+					it("takes only resources the client is linked to", async () => {
+						const { present, createRasClient } = await bootDetails();
+						const both = await createRasClient({ resources: [mcp, files] });
+						const allowed = await present(
+							at(channels, `${files}/a`),
+							{ resource: undefined },
+							{},
+							both,
+						);
+						expect(decodeJwt(allowed.data!.access_token).aud).toEqual([
+							mcp,
+							files,
+						]);
+						// The RAS's own agent is linked to the first resource only.
+						const refused = await present(at(`${files}/a`), {
+							resource: undefined,
+						});
+						expect(refused.error).toMatchObject({ error: "invalid_grant" });
+					});
+
+					it("finds any served resource when clients are not linked to resources", async () => {
+						const { present } = await bootDetails({
+							rasProvider: { enforcePerClientResources: false },
+						});
+						const { data } = await present(at(`${files}/a`), {
+							resource: undefined,
+						});
+						expect(decodeJwt(data!.access_token).aud).toBe(files);
+					});
+
+					it("refuses a disabled resource rather than fall back to a wider one", async () => {
+						const { present, createRasClient, rasContext } = await bootDetails({
+							rasProvider: { resources: [mcp, channels] },
+						});
+						const client = await createRasClient({
+							resources: [mcp, channels],
+						});
+						await rasContext.adapter.update({
+							model: "oauthResource",
+							where: [{ field: "identifier", value: channels }],
+							update: { disabled: true },
+						});
+						expect(
+							(
+								await present(
+									at(`${channels}/7`),
+									{ resource: undefined },
+									{},
+									client,
+								)
+							).error,
+						).toMatchObject({ error: "invalid_grant" });
+					});
+
+					it("refuses to narrow the token away from a detail", async () => {
+						const { present, createRasClient } = await bootDetails();
+						const client = await createRasClient({ resources: [mcp, files] });
+						const claims = { resource: [mcp, files] };
+						const kept = await present(
+							[chatDetail],
+							claims,
+							{ resource: mcp },
+							client,
+						);
+						expect(decodeJwt(kept.data!.access_token)).toMatchObject({
+							aud: mcp,
+							authorization_details: [chatDetail],
+						});
+						const lost = await present(
+							[chatDetail],
+							claims,
+							{ resource: files },
+							client,
+						);
+						expect(lost.error).toMatchObject({ error: "invalid_target" });
+					});
+				});
+
+				describe("registered types", () => {
+					/** Another plugin that issues details of its own type. */
+					const payments = {
+						id: "payments",
+						init(ctx) {
+							extendOAuthProvider(ctx, {
+								authorizationDetailsTypes: ["payment"],
+								metadata: () => ({
+									authorization_details_types_supported: ["payment"],
+								}),
+							});
+						},
+					} satisfies EntroAuthPlugin;
+					const register = (types: string[]) => ({
+						metadata: { authorization_details_types: types },
+					});
+
+					it("holds a client to the types it registered", async () => {
+						const { present, createRasClient, ras } = await bootDetails({
+							rasPlugins: [payments],
+						});
+						expect(await ras.auth.api.getOAuthServerConfig()).toMatchObject({
+							authorization_details_types_supported: ["chat_read", "payment"],
+						});
+						const chat = await createRasClient(register(["chat_read"]));
+						expect(
+							(await present([chatDetail], {}, {}, chat)).error,
+						).toBeNull();
+						const payer = await createRasClient(register(["payment"]));
+						expect(
+							(await present([chatDetail], {}, {}, payer)).error,
+						).toMatchObject(invalidClaim);
+					});
+
+					it("refuses to register a type no plugin declares", async () => {
+						const { createRasClient } = await bootDetails();
+						await expect(
+							createRasClient(register(["payment"])),
+						).rejects.toMatchObject({
+							body: { error: "invalid_client_metadata" },
+						});
+					});
+				});
+			});
+
 			/**
 			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.1
 			 */

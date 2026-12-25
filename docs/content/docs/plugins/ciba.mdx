@@ -286,7 +286,7 @@ A detail that lists `locations` is issued only in a token for one of those resou
 
 A refreshed or exchanged token would not carry the details. So the provider issues no refresh token when the user approves authorization details, even with `offline_access`, and leaves `offline_access` out of the returned `scope`. Token exchange rejects an access token that carries `authorization_details`.
 
-Discovery metadata lists the types as `authorization_details_types_supported`. Only `/oauth2/bc-authorize` accepts them. So `/oauth2/authorize` and `/oauth2/par` reject a request with `authorization_details` with `invalid_authorization_details`, instead of ignoring the details the client asked for.
+Discovery metadata lists the types as `authorization_details_types_supported`. This plugin accepts them only at `/oauth2/bc-authorize`. So `/oauth2/authorize` and `/oauth2/par` reject a request with `authorization_details` with `invalid_authorization_details`, instead of ignoring the details the client asked for.
 
 To limit a client to some of the types, register it with `authorization_details_types` (RFC 9396 §10), such as `["payment_initiation"]`. Registration fails with `invalid_client_metadata` when a type is not in `authorizationDetailsTypes`. A client without the field may request every listed type.
 

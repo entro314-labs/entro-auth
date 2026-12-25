@@ -12,6 +12,7 @@ import type {
 	Scope,
 } from "./types";
 import { ResourceUriSchema } from "./types/zod";
+import { findEveryRow } from "./utils";
 
 /**
  * Source-of-truth list of asymmetric JWS algorithms supported by the JWT
@@ -672,6 +673,32 @@ export async function getResourceCustomClaims(
 		}
 	}
 	return merged;
+}
+
+/**
+ * The identifiers of the resources a client may get tokens for: those linked
+ * to it, or every resource when `enforcePerClientResources` is off. Disabled
+ * resources are included.
+ *
+ * @internal
+ */
+export async function getClientResourceIdentifiers(
+	ctx: GenericEndpointContext,
+	opts: OAuthOptions<Scope[]>,
+	clientId: string,
+): Promise<string[]> {
+	if (resolveEnforcePerClientResources(opts).value) {
+		const links = await findEveryRow<OAuthClientResource>(ctx, {
+			model:
+				opts.schema?.oauthClientResource?.modelName ?? "oauthClientResource",
+			where: [{ field: "clientId", value: clientId }],
+		});
+		return links.map((link) => link.resourceId);
+	}
+	const rows = await findEveryRow<OAuthResource>(ctx, {
+		model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
+	});
+	return rows.map((row) => row.identifier);
 }
 
 /**

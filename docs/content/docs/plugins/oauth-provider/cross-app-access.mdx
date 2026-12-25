@@ -326,6 +326,7 @@ Give the IdP this client's ID, so its ID-JAGs name it as `client_id`.
 | `trustedIssuers[].trustEmail`    | Default `false`. See [Match users](#match-users)                                                                                                                                                                 |
 | `trustedIssuers[].publicClients` | Default `false`. `"dpop-bound"` lets public clients redeem this IdP's DPoP-bound ID-JAGs. See [Let public clients redeem ID-JAGs](#let-public-clients-redeem-id-jags)                                            |
 | `maxLifetime`                    | Longest `exp` minus `iat` accepted, in seconds. Default `300`                                                                                                                                                    |
+| `authorizationDetailsTypes`      | The authorization details an ID-JAG may carry. Without it, an ID-JAG with `authorization_details` is refused. See [Accept authorization details](#accept-authorization-details)                                  |
 | `getClientCertificateThumbprint` | Finds the certificate a client presented over mutual TLS. Without it, no certificate and no header is trusted. See [Accept ID-JAGs bound to a client certificate](#accept-id-jags-bound-to-a-client-certificate) |
 
 The client presents the ID-JAG as `assertion`, with its own credentials:
@@ -349,7 +350,7 @@ The response is an ordinary token response, without a refresh token or ID token.
 * Each resource in `resource` is a resource of this server. A `resource` in the request may narrow them.
 * Each ID-JAG is accepted once: its `jti` is recorded per issuer until the ID-JAG expires, in the same table as `private_key_jwt` assertion IDs. A refusal by `beforeTokenIssuance` does not use it up.
 * An ID-JAG with `cnf` is presented with a proof of what it names. See [Accept ID-JAGs bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key) and [to a client certificate](#accept-id-jags-bound-to-a-client-certificate).
-* The ID-JAG does not carry `act` or `authorization_details`, which this server does not support. It refuses such an ID-JAG rather than ignore claims the IdP meant to restrict it.
+* The ID-JAG does not carry `act`, or `authorization_details` without [declared types](#accept-authorization-details), which this server does not support. It refuses such an ID-JAG rather than ignore claims the IdP meant to restrict it.
 
 The access token gets the ID-JAG's scopes, narrowed by a `scope` in the request, the client's registered scopes, the provider's `scopes`, and each resource's allowed scopes. `openid` and `offline_access` are never granted. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) runs as for every grant, for any policy of your own.
 
@@ -451,6 +452,31 @@ oauthIdentityAssertionGrant({
 * A client or a resource that requires DPoP-bound tokens refuses a certificate in their place (`invalid_dpop_proof`).
 * The function returns the thumbprint in base64url, 43 characters without padding. Any other encoding, such as hex, fails with `server_error` and is logged.
 * A client whose [`clientAuthentication` strategy](/docs/plugins/oauth-provider/reference#provider-extensions) returns the certificate as `confirmation` needs no function.
+
+### Accept authorization details
+
+An ID-JAG can carry `authorization_details` ([RFC 9396](https://www.rfc-editor.org/rfc/rfc9396.html)), structured permissions the IdP granted beside its scopes. Declare the types your APIs understand, with the same kind of `validate` function as [on the issuing side](#pass-on-authorization-details):
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  authorizationDetailsTypes: { // [!code highlight]
+    chat_read: { // [!code highlight]
+      validate: (detail) => chatRead.safeParse(detail).data, // [!code highlight]
+    }, // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+The access token and the token response then carry the granted details as `authorization_details`. For an opaque token, introspection returns them. Your API must check them before it acts. No refresh token is issued.
+
+* An ID-JAG with an undeclared type, or with a detail `validate` refuses, fails with `invalid_grant`, even from an IdP you trust. So does one with more than 64 details, or more than 4096 characters of them once URL-encoded.
+* Each entry in `locations` must be one of the ID-JAG's `resource` values or a URL under one, by the same rule as on the issuing side. When the ID-JAG has no `resource`, the resources of the client are searched, and the token is issued for those the locations are under.
+* A client that registered `authorization_details_types` gets only those types.
+* The details add no scopes and no resources the client is not registered for.
+* A request that has an `authorization_details` parameter itself is refused with `invalid_authorization_details`. To get fewer details, the client asks the IdP for an ID-JAG with fewer. A `resource` parameter that leaves out the resource of a detail fails with `invalid_target`.
+
+Discovery lists the types as `authorization_details_types_supported`. `/oauth2/authorize` and `/oauth2/par` do not accept them, and refuse a request with `authorization_details` once any type is listed.
 
 ### Match users
 

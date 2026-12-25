@@ -802,7 +802,7 @@ Dynamic registration ignores top-level fields it does not recognize ([RFC 7591 Â
 * An admin sets the same fields inside `metadata`.
 * A [client metadata document](/docs/plugins/cimd) carries them as top-level members of the document. The document owns those fields: each refresh replaces them in `metadata`, removing any it no longer declares, and keeps other `metadata` keys, such as ones an admin set.
 
-An extension cannot declare a core client field such as `redirect_uris`, or a server-owned field such as `disabled`, `reference_id`, or `client_credentials_scopes`. The provider rejects these at setup. `validate` receives the core registration metadata after defaults as `client`, and the client's `metadata`. Read extension fields from `metadata`.
+An extension cannot declare a core client field such as `redirect_uris`, or a server-owned field such as `disabled`, `reference_id`, or `client_credentials_scopes`. The provider rejects these at setup. `validate` receives the core registration metadata after defaults as `client`, and the client's `metadata`. Read extension fields from `metadata`. An extension whose grants issue RFC 9396 authorization details lists their types in `authorizationDetailsTypes`. Clients can then register `authorization_details_types`, which the provider checks against the types of every extension.
 
 ### Client authentication obligations
 
@@ -841,7 +841,7 @@ Extension claims only add claim names. Your own callbacks can override profile c
 
 A claim set to `undefined` in any of these sources is left out, so a lower-priority claim with the same name keeps its value. To override a claim, set a value, such as `null`.
 
-When a grant issues RFC 9396 authorization details, such as the details a user approves for a CIBA request, the access token's `authorization_details` claim holds only the details for that token. No other source can replace them or add any.
+When a grant issues RFC 9396 authorization details, such as the details a user approves for a CIBA request or an [ID-JAG](/docs/plugins/oauth-provider/cross-app-access#accept-authorization-details) carries, the access token's `authorization_details` claim holds only the details for that token. No other source can replace them or add any.
 
 Introspection returns per-issuance `accessTokenClaims` for both token formats. The provider issues a JWT access token when the request names a `resource` and the JWT plugin is enabled, and an opaque access token otherwise ([Token endpoint](/docs/plugins/oauth-provider/tokens#token-endpoint)). A JWT access token carries the claims in its signed payload. An opaque access token stores them as JSON in the `accessTokenClaims` column of `oauthAccessToken`, after removing the provider-owned names, and introspection merges them back in the same order as the table above. Only clients allowed to introspect the token receive them.
 

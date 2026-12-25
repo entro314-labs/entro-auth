@@ -286,7 +286,7 @@ Szczegół, który wymienia `locations`, jest wydawany tylko w tokenie dla jedne
 
 Odświeżony lub wymieniony token nie zawierałby szczegółów. Dlatego dostawca nie wydaje refresh tokenu, gdy użytkownik zatwierdza szczegóły autoryzacji, nawet przy `offline_access`, i pomija `offline_access` w zwracanym `scope`. Token exchange odrzuca token dostępu, który zawiera `authorization_details`.
 
-Metadane discovery wymieniają typy jako `authorization_details_types_supported`. Akceptuje je tylko `/oauth2/bc-authorize`. Dlatego `/oauth2/authorize` i `/oauth2/par` odrzucają żądanie z `authorization_details` z błędem `invalid_authorization_details`, zamiast ignorować szczegóły, o które prosił klient.
+Metadane discovery wymieniają typy jako `authorization_details_types_supported`. Ta wtyczka przyjmuje je tylko w `/oauth2/bc-authorize`. Dlatego `/oauth2/authorize` i `/oauth2/par` odrzucają żądanie z `authorization_details` z błędem `invalid_authorization_details`, zamiast ignorować szczegóły, o które prosił klient.
 
 Aby ograniczyć klienta do części typów, zarejestruj go z `authorization_details_types` (RFC 9396 §10), na przykład `["payment_initiation"]`. Rejestracja kończy się błędem `invalid_client_metadata`, gdy typu nie ma w `authorizationDetailsTypes`. Klient bez tego pola może żądać każdego z wymienionych typów.
 

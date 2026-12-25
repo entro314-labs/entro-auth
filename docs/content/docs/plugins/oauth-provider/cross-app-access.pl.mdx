@@ -326,6 +326,7 @@ Przekaż IdP ID tego klienta, aby jego ID-JAG wskazywały go jako `client_id`.
 | `trustedIssuers[].trustEmail`    | Domyślnie `false`. Zobacz [Dopasowywanie użytkowników](#match-users)                                                                                                                                                                           |
 | `trustedIssuers[].publicClients` | Domyślnie `false`. `"dpop-bound"` pozwala klientom publicznym realizować ID-JAG tego IdP powiązane z DPoP. Zobacz [Realizacja ID-JAG przez klientów publicznych](#let-public-clients-redeem-id-jags)                                           |
 | `maxLifetime`                    | Najdłuższa akceptowana różnica `exp` minus `iat`, w sekundach. Domyślnie `300`                                                                                                                                                                 |
+| `authorizationDetailsTypes`      | Szczegóły autoryzacji, które może nieść ID-JAG. Bez tego ID-JAG z `authorization_details` jest odrzucany. Zobacz [Przyjmowanie szczegółów autoryzacji](#accept-authorization-details)                                                          |
 | `getClientCertificateThumbprint` | Znajduje certyfikat, który klient przedstawił przez mutual TLS. Bez tej funkcji żaden certyfikat ani nagłówek nie jest zaufany. Zobacz [Przyjmowanie ID-JAG powiązanych z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate) |
 
 Klient przedstawia ID-JAG jako `assertion`, razem z własnymi danymi uwierzytelniającymi:
@@ -349,7 +350,7 @@ Odpowiedź to zwykła odpowiedź z tokenem, bez refresh tokenu i ID tokenu. Gdy 
 * Każdy zasób w `resource` jest zasobem tego serwera. `resource` w żądaniu może je zawęzić.
 * Każdy ID-JAG jest akceptowany tylko raz: jego `jti` jest zapisywane dla każdego wystawcy do wygaśnięcia ID-JAG, w tej samej tabeli co identyfikatory asercji `private_key_jwt`. Odmowa przez `beforeTokenIssuance` go nie zużywa.
 * ID-JAG z `cnf` jest przedstawiany z dowodem tego, co wskazuje. Zobacz [Przyjmowanie ID-JAG powiązanych z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key) i [z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate).
-* ID-JAG nie niesie `act` ani `authorization_details`, których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
+* ID-JAG nie niesie `act` ani `authorization_details` bez [zadeklarowanych typów](#accept-authorization-details), których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
 
 Token dostępu dostaje zakresy z ID-JAG, zawężone przez `scope` w żądaniu, zarejestrowane zakresy klienta, `scopes` dostawcy i dozwolone zakresy każdego zasobu. `openid` i `offline_access` nigdy nie są przyznawane. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) działa jak przy każdym grancie, na potrzeby twoich własnych zasad.
 
@@ -451,6 +452,31 @@ oauthIdentityAssertionGrant({
 * Klient lub zasób, który wymaga tokenów powiązanych z DPoP, nie przyjmuje certyfikatu w ich miejsce (`invalid_dpop_proof`).
 * Funkcja zwraca odcisk w base64url, 43 znaki bez dopełnienia. Każde inne kodowanie, na przykład szesnastkowe, kończy się błędem `server_error` i wpisem w logu.
 * Klient, którego [strategia `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) zwraca certyfikat jako `confirmation`, nie potrzebuje funkcji.
+
+### Przyjmowanie szczegółów autoryzacji \[#accept-authorization-details]
+
+ID-JAG może nieść `authorization_details` ([RFC 9396](https://www.rfc-editor.org/rfc/rfc9396.html)), czyli ustrukturyzowane uprawnienia, które IdP przyznał obok zakresów. Zadeklaruj typy, które rozumieją twoje API, z taką samą funkcją `validate` jak [po stronie wydającej](#pass-on-authorization-details):
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  authorizationDetailsTypes: { // [!code highlight]
+    chat_read: { // [!code highlight]
+      validate: (detail) => chatRead.safeParse(detail).data, // [!code highlight]
+    }, // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+Token dostępu i odpowiedź z tokenem niosą wtedy przyznane szczegóły jako `authorization_details`. Dla nieprzezroczystego (opaque) tokenu zwraca je introspekcja. Twoje API musi je sprawdzić, zanim wykona działanie. Refresh token nie jest wydawany.
+
+* ID-JAG z niezadeklarowanym typem albo ze szczegółem, który `validate` odrzuca, kończy się błędem `invalid_grant`, nawet od IdP, któremu ufasz. Tak samo ID-JAG z więcej niż 64 szczegółami albo ze szczegółami dłuższymi niż 4096 znaków po zakodowaniu URL.
+* Każdy wpis w `locations` musi być jedną z wartości `resource` w ID-JAG albo adresem URL pod nią, według tej samej zasady co po stronie wydającej. Gdy ID-JAG nie ma `resource`, przeszukiwane są zasoby klienta, a token jest wydawany dla tych, pod którymi leżą lokalizacje.
+* Klient, który zarejestrował `authorization_details_types`, dostaje tylko te typy.
+* Szczegóły nie dodają zakresów ani zasobów, dla których klient nie jest zarejestrowany.
+* Żądanie, które samo ma parametr `authorization_details`, jest odrzucane z `invalid_authorization_details`. Aby dostać mniej szczegółów, klient prosi IdP o ID-JAG z mniejszą ich liczbą. Parametr `resource`, który pomija zasób któregoś szczegółu, kończy się błędem `invalid_target`.
+
+Discovery wymienia typy jako `authorization_details_types_supported`. `/oauth2/authorize` i `/oauth2/par` ich nie przyjmują i odrzucają żądanie z `authorization_details`, gdy tylko wymieniony jest jakiś typ.
 
 ### Dopasowywanie użytkowników \[#match-users]
 

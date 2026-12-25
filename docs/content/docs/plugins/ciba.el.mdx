@@ -286,7 +286,7 @@ ciba({
 
 Ένα token που ανανεώθηκε ή ανταλλάχθηκε δεν θα έφερε τα details. Γι' αυτό ο πάροχος δεν εκδίδει refresh token όταν ο χρήστης εγκρίνει authorization details, ακόμη και με `offline_access`, και παραλείπει το `offline_access` από το `scope` που επιστρέφει. Η ανταλλαγή token (token exchange) απορρίπτει ένα access token που φέρει `authorization_details`.
 
-Τα μεταδεδομένα discovery αναφέρουν τους τύπους ως `authorization_details_types_supported`. Μόνο το `/oauth2/bc-authorize` τους δέχεται. Έτσι τα `/oauth2/authorize` και `/oauth2/par` απορρίπτουν ένα αίτημα με `authorization_details` με `invalid_authorization_details`, αντί να αγνοούν τα details που ζήτησε ο client.
+Τα μεταδεδομένα discovery αναφέρουν τους τύπους ως `authorization_details_types_supported`. Αυτό το plugin τους δέχεται μόνο στο `/oauth2/bc-authorize`. Έτσι τα `/oauth2/authorize` και `/oauth2/par` απορρίπτουν ένα αίτημα με `authorization_details` με `invalid_authorization_details`, αντί να αγνοούν τα details που ζήτησε ο client.
 
 Για να περιορίσετε έναν client σε ορισμένους από τους τύπους, εγγράψτε τον με `authorization_details_types` (RFC 9396 §10), όπως `["payment_initiation"]`. Η εγγραφή αποτυγχάνει με `invalid_client_metadata` όταν ένας τύπος δεν υπάρχει στο `authorizationDetailsTypes`. Ένας client χωρίς το πεδίο μπορεί να ζητά κάθε δηλωμένο τύπο.
 

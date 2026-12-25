@@ -11,6 +11,7 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import { getRegisteredDetailsTypes } from "./authorization-details";
 import { normalizeClientAuthenticationParameters } from "./client-authentication";
 import type { OAuthClientCertificateThumbprint } from "./client-certificate";
 import { resolveClientCertificate } from "./client-certificate";
@@ -22,16 +23,31 @@ import {
 	JWT_BEARER_GRANT_TYPE,
 	JWT_DPOP_GRANT_TYPE,
 } from "./id-jag";
+import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
+import { findUncoveredLocation, grantIdJagDetails } from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
-import { getResource, resolveResourcePolicy } from "./resources";
-import { sameConfirmation } from "./token";
+import { findCoveringResource } from "./resource-locations";
+import {
+	getClientResourceIdentifiers,
+	getResource,
+	resolveResourcePolicy,
+} from "./resources";
+import { createUserTokens, sameConfirmation } from "./token";
 import type {
 	Confirmation,
+	OAuthAuthorizationDetail,
 	OAuthExtensionGrantHandlerInput,
 	OAuthProviderExtension,
 	OAuthTokenResponse,
+	SchemaClient,
+	Scope,
 } from "./types";
-import { isConfirmation, parseScopes, tokenError } from "./utils";
+import {
+	isConfirmation,
+	parseClientMetadata,
+	parseScopes,
+	tokenError,
+} from "./utils";
 import {
 	consumeSingleUseKey,
 	getAssertionClockTolerance,
@@ -120,6 +136,22 @@ export interface OAuthIdentityAssertionGrantOptions {
 	 * @default undefined, no certificate and no header is trusted
 	 */
 	getClientCertificateThumbprint?: OAuthClientCertificateThumbprint;
+	/**
+	 * The RFC 9396 authorization details types an ID-JAG may carry, keyed by
+	 * `type` and published as `authorization_details_types_supported`. The
+	 * access token and the token response carry what each type's `validate`
+	 * returns. An ID-JAG with any other type, with a detail `validate` refuses,
+	 * or with a location outside its resources fails with `invalid_grant`,
+	 * however trusted its issuer is.
+	 *
+	 * The details come only from the ID-JAG: with types declared, a request
+	 * that has an `authorization_details` parameter of its own is refused.
+	 *
+	 * @default undefined, an ID-JAG with `authorization_details` is refused
+	 */
+	authorizationDetailsTypes?: OAuthIdJagAuthorizationDetailsTypes<{
+		client: SchemaClient<Scope[]>;
+	}>;
 }
 
 const DEFAULT_ALGORITHMS = [
@@ -151,7 +183,7 @@ const NON_GRANTABLE_SCOPES = new Set(["openid", "offline_access"]);
 
 // Claims this server does not implement. Ignoring one would grant more than
 // the identity provider meant, so the ID-JAG is refused instead.
-const UNSUPPORTED_CLAIMS = ["act", "authorization_details"];
+const UNSUPPORTED_CLAIMS = ["act"];
 
 const MAX_ASSERTION_LENGTH = 16 * 1024;
 const DISCOVERY_TTL_MS = 60 * 60 * 1000;
@@ -409,9 +441,10 @@ async function verifyIdJag(
 	if (trusted.tenant !== undefined && claims.tenant !== trusted.tenant) {
 		invalidGrant("the ID-JAG is for another tenant");
 	}
-	const unsupported = UNSUPPORTED_CLAIMS.find(
-		(claim) => claims[claim] !== undefined,
-	);
+	const unsupported = [
+		...UNSUPPORTED_CLAIMS,
+		...(options.authorizationDetailsTypes ? [] : ["authorization_details"]),
+	].find((claim) => claims[claim] !== undefined);
 	if (unsupported) {
 		invalidGrant(`the ID-JAG ${unsupported} claim is not supported`);
 	}
@@ -494,6 +527,50 @@ async function proveBinding(
 			"the ID-JAG is bound to another client certificate",
 		);
 	}
+}
+
+/**
+ * Grants the `authorization_details` of an ID-JAG (draft §4.4.1): each detail
+ * passes the check of a type this server declares and the client may use, and
+ * each location lies under one of the ID-JAG's resources. Without a `resource`
+ * claim, the client's resources are searched, and those the locations lie
+ * under are returned for the token to be issued for.
+ */
+async function grantClaimedDetails(
+	{ ctx, opts }: OAuthExtensionGrantHandlerInput,
+	options: OAuthIdentityAssertionGrantOptions,
+	details: unknown,
+	client: SchemaClient<Scope[]>,
+	claimed: string[] | undefined,
+): Promise<{ details: OAuthAuthorizationDetail[]; resources: string[] }> {
+	const granted = await grantIdJagDetails(details, {
+		types: options.authorizationDetailsTypes,
+		// RFC 9396 §10: a client that registered types is held to them.
+		allowedTypes: getRegisteredDetailsTypes(
+			parseClientMetadata(client.metadata),
+		),
+		input: { client },
+		ctx,
+		invalid: () =>
+			invalidGrant(
+				"the ID-JAG authorization_details claim is malformed, has an unsupported type, or is invalid for its type",
+			),
+	});
+	const locations = granted.flatMap((detail) => detail.locations ?? []);
+	if (!locations.length) return { details: granted, resources: claimed ?? [] };
+	const served =
+		claimed ?? (await getClientResourceIdentifiers(ctx, opts, client.clientId));
+	const resources = new Set<string>();
+	for (const location of locations) {
+		const resource = findCoveringResource(location, served);
+		if (!resource) {
+			invalidGrant(
+				`the ID-JAG authorization_details location ${location} is not under a resource ${claimed ? "it grants" : "of the client"}`,
+			);
+		}
+		resources.add(resource);
+	}
+	return { details: granted, resources: claimed ?? [...resources] };
 }
 
 function allowsPublicClients(trusted: OAuthTrustedIdJagIssuer): boolean {
@@ -594,10 +671,34 @@ async function redeemIdJag(
 		});
 	}
 
+	// The details are the identity provider's grant. RFC 9396 §6.1 defines no
+	// way to compare two, so a request cannot narrow them, and one that tries
+	// must not believe it did.
+	if (
+		options.authorizationDetailsTypes &&
+		body.authorization_details !== undefined
+	) {
+		tokenError(
+			"BAD_REQUEST",
+			"invalid_authorization_details",
+			"authorization_details is not accepted with an ID-JAG; ask the identity provider for an ID-JAG with fewer",
+		);
+	}
+
+	const claimedIdentifiers = claimedResources(claims.resource);
+	const { details, resources: granted } =
+		claims.authorization_details === undefined
+			? { details: undefined, resources: claimedIdentifiers }
+			: await grantClaimedDetails(
+					input,
+					options,
+					claims.authorization_details,
+					client,
+					claimedIdentifiers,
+				);
 	// Each resource the identity provider granted must be one this server
 	// governs, or the grant was not meant for it.
-	const claimed = claimedResources(claims.resource);
-	for (const identifier of claimed ?? []) {
+	for (const identifier of granted ?? []) {
 		const resource = await getResource(ctx, opts, identifier);
 		if (!resource || resource.disabled) {
 			invalidGrant(`the ID-JAG resource ${identifier} is not served here`);
@@ -607,14 +708,26 @@ async function redeemIdJag(
 	const requested = parameterValues(body.resource).filter(
 		(resource): resource is string => typeof resource === "string",
 	);
-	if (claimed && requested.some((resource) => !claimed.includes(resource))) {
+	if (
+		claimedIdentifiers &&
+		requested.some((resource) => !claimedIdentifiers.includes(resource))
+	) {
 		tokenError(
 			"BAD_REQUEST",
 			"invalid_target",
 			"the ID-JAG does not grant the requested resource",
 		);
 	}
-	const resources = requested.length ? requested : (claimed ?? []);
+	const resources = requested.length ? requested : (granted ?? []);
+	// Refused, not dropped, when it narrows the token away from a detail.
+	const uncovered = details && findUncoveredLocation(details, resources);
+	if (uncovered !== undefined) {
+		tokenError(
+			"BAD_REQUEST",
+			"invalid_target",
+			`the ID-JAG grants authorization_details for ${uncovered}, which is not under the requested resource`,
+		);
+	}
 
 	// The identity provider's grant, narrowed by the request and by what this
 	// server and the client allow.
@@ -647,12 +760,15 @@ async function redeemIdJag(
 		// The proven key or certificate, so the access token is bound to it too.
 		confirmation: bound ?? confirmation,
 	});
-	return provider.issueTokens({
+	return createUserTokens(ctx, opts, {
+		grantType,
 		client,
 		user,
 		scopes: effectiveScopes,
 		resources: resources.length ? resources : undefined,
 		idToken: false,
+		authorizationDetails: details,
+		detailLocationsMatched: true,
 		confirmation: binding,
 		// Spent only once every check and `beforeTokenIssuance` accepted it.
 		consumeCredential: async () => {
@@ -729,15 +845,22 @@ export function oauthIdentityAssertionGrant(
 	};
 	const redeem = (input: OAuthExtensionGrantHandlerInput) =>
 		redeemIdJag(input, options, resolveJwksUri);
+	const detailsTypes =
+		options.authorizationDetailsTypes &&
+		Object.keys(options.authorizationDetailsTypes);
 	const extension: OAuthProviderExtension = {
 		name: "oauth-identity-assertion-grant",
 		grants: {
 			[JWT_BEARER_GRANT_TYPE]: redeem,
 			[JWT_DPOP_GRANT_TYPE]: redeem,
 		},
+		...(detailsTypes ? { authorizationDetailsTypes: detailsTypes } : {}),
 		// Draft §7.2. Trusted issuers stay private (§9.7).
 		metadata: () => ({
 			authorization_grant_profiles_supported: [ID_JAG_GRANT_PROFILE],
+			...(detailsTypes
+				? { authorization_details_types_supported: detailsTypes }
+				: {}),
 		}),
 	};
 	return {

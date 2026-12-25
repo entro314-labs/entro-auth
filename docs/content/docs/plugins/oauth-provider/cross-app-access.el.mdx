@@ -326,6 +326,7 @@ await auth.api.adminCreateOAuthClient({
 | `trustedIssuers[].trustEmail`    | Προεπιλογή: `false`. Δείτε [Αντιστοίχιση χρηστών](#match-users)                                                                                                                                                                                          |
 | `trustedIssuers[].publicClients` | Προεπιλογή `false`. Το `"dpop-bound"` επιτρέπει σε δημόσιους clients να εξαργυρώνουν τα δεμένα με DPoP ID-JAGs αυτού του IdP. Δείτε [Εξαργύρωση ID-JAGs από δημόσιους clients](#let-public-clients-redeem-id-jags)                                       |
 | `maxLifetime`                    | Η μέγιστη αποδεκτή διαφορά `exp` μείον `iat`, σε δευτερόλεπτα. Προεπιλογή: `300`                                                                                                                                                                         |
+| `authorizationDetailsTypes`      | Τα authorization details που μπορεί να φέρει ένα ID-JAG. Χωρίς αυτό, ένα ID-JAG με `authorization_details` απορρίπτεται. Δείτε [Αποδοχή authorization details](#accept-authorization-details)                                                            |
 | `getClientCertificateThumbprint` | Βρίσκει το πιστοποιητικό που παρουσίασε ένας client μέσω mutual TLS. Χωρίς αυτήν, κανένα πιστοποιητικό και κανένα header δεν θεωρείται αξιόπιστο. Δείτε [Αποδοχή ID-JAGs δεμένων με πιστοποιητικό client](#accept-id-jags-bound-to-a-client-certificate) |
 
 Ο client παρουσιάζει το ID-JAG ως `assertion`, μαζί με τα δικά του διαπιστευτήρια:
@@ -349,7 +350,7 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 * Κάθε πόρος στο `resource` είναι πόρος αυτού του διακομιστή. Ένα `resource` στο αίτημα μπορεί να τους περιορίσει.
 * Κάθε ID-JAG γίνεται δεκτό μία φορά: το `jti` του καταγράφεται ανά issuer μέχρι να λήξει το ID-JAG, στον ίδιο πίνακα με τα IDs των assertions `private_key_jwt`. Μια απόρριψη από το `beforeTokenIssuance` δεν το καταναλώνει.
 * Ένα ID-JAG με `cnf` παρουσιάζεται με απόδειξη αυτού που ονομάζει. Δείτε [Αποδοχή ID-JAGs δεμένων με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key) και [με πιστοποιητικό client](#accept-id-jags-bound-to-a-client-certificate).
-* Το ID-JAG δεν φέρει `act` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
+* Το ID-JAG δεν φέρει `act`, ή `authorization_details` χωρίς [δηλωμένους τύπους](#accept-authorization-details), που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
 
 Το access token λαμβάνει τα scopes του ID-JAG, περιορισμένα από ένα `scope` στο αίτημα, τα καταχωρισμένα scopes του client, τα `scopes` του παρόχου και τα επιτρεπόμενα scopes κάθε πόρου. Τα `openid` και `offline_access` δεν παραχωρούνται ποτέ. Το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) εκτελείται όπως σε κάθε εκχώρηση, για οποιαδήποτε δική σας πολιτική.
 
@@ -451,6 +452,31 @@ oauthIdentityAssertionGrant({
 * Ένας client ή ένας πόρος που απαιτεί tokens δεμένα με DPoP δεν δέχεται πιστοποιητικό στη θέση τους (`invalid_dpop_proof`).
 * Η συνάρτηση επιστρέφει το αποτύπωμα σε base64url, 43 χαρακτήρες χωρίς padding. Κάθε άλλη κωδικοποίηση, όπως hex, αποτυγχάνει με `server_error` και καταγράφεται.
 * Ένας client του οποίου η [στρατηγική `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) επιστρέφει το πιστοποιητικό ως `confirmation` δεν χρειάζεται συνάρτηση.
+
+### Αποδοχή authorization details \[#accept-authorization-details]
+
+Ένα ID-JAG μπορεί να φέρει `authorization_details` ([RFC 9396](https://www.rfc-editor.org/rfc/rfc9396.html)), δομημένα δικαιώματα που παραχώρησε ο IdP δίπλα στα scopes του. Δηλώστε τους τύπους που καταλαβαίνουν τα API σας, με το ίδιο είδος συνάρτησης `validate` όπως [στην πλευρά της έκδοσης](#pass-on-authorization-details):
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers,
+  authorizationDetailsTypes: { // [!code highlight]
+    chat_read: { // [!code highlight]
+      validate: (detail) => chatRead.safeParse(detail).data, // [!code highlight]
+    }, // [!code highlight]
+  }, // [!code highlight]
+});
+```
+
+Το access token και η απόκριση του token φέρουν τότε τα details που παραχωρήθηκαν ως `authorization_details`. Για ένα αδιαφανές (opaque) token, τα επιστρέφει το introspection. Το API σας πρέπει να τα ελέγχει πριν ενεργήσει. Δεν εκδίδεται refresh token.
+
+* Ένα ID-JAG με μη δηλωμένο τύπο, ή με detail που απορρίπτει η `validate`, αποτυγχάνει με `invalid_grant`, ακόμη και από IdP που εμπιστεύεστε. Το ίδιο και ένα με περισσότερα από 64 details ή με details άνω των 4096 χαρακτήρων μετά την κωδικοποίηση URL.
+* Κάθε εγγραφή στα `locations` πρέπει να είναι μία από τις τιμές `resource` του ID-JAG ή ένα URL κάτω από αυτή, με τον ίδιο κανόνα όπως στην πλευρά της έκδοσης. Όταν το ID-JAG δεν έχει `resource`, γίνεται αναζήτηση στους πόρους του client, και το token εκδίδεται για εκείνους κάτω από τους οποίους βρίσκονται οι τοποθεσίες.
+* Ένας client που καταχώρισε `authorization_details_types` λαμβάνει μόνο αυτούς τους τύπους.
+* Τα details δεν προσθέτουν scopes ή πόρους για τους οποίους ο client δεν είναι καταχωρισμένος.
+* Ένα αίτημα που έχει το ίδιο παράμετρο `authorization_details` απορρίπτεται με `invalid_authorization_details`. Για λιγότερα details, ο client ζητά από τον IdP ένα ID-JAG με λιγότερα. Μια παράμετρος `resource` που αφήνει έξω τον πόρο ενός detail αποτυγχάνει με `invalid_target`.
+
+Το discovery αναφέρει τους τύπους ως `authorization_details_types_supported`. Τα `/oauth2/authorize` και `/oauth2/par` δεν τους δέχονται, και απορρίπτουν ένα αίτημα με `authorization_details` μόλις αναφερθεί κάποιος τύπος.
 
 ### Αντιστοίχιση χρηστών \[#match-users]
 

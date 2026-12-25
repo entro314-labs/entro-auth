@@ -802,7 +802,7 @@ Rejestracja dynamiczna ignoruje nierozpoznane pola najwyższego poziomu ([RFC 75
 * Administrator ustawia te same pola wewnątrz `metadata`.
 * [Dokument metadanych klienta](/docs/plugins/cimd) zawiera je jako pola najwyższego poziomu dokumentu. Te pola należą do dokumentu: każde odświeżenie zastępuje je w `metadata`, usuwając te, których dokument już nie deklaruje, i zachowuje inne klucze `metadata`, na przykład ustawione przez administratora.
 
-Rozszerzenie nie może zadeklarować podstawowego pola klienta, takiego jak `redirect_uris`, ani pola należącego do serwera, takiego jak `disabled`, `reference_id` czy `client_credentials_scopes`. Dostawca odrzuca je przy konfiguracji. `validate` otrzymuje podstawowe metadane rejestracji po zastosowaniu wartości domyślnych jako `client` oraz `metadata` klienta. Pola rozszerzenia odczytuj z `metadata`.
+Rozszerzenie nie może zadeklarować podstawowego pola klienta, takiego jak `redirect_uris`, ani pola należącego do serwera, takiego jak `disabled`, `reference_id` czy `client_credentials_scopes`. Dostawca odrzuca je przy konfiguracji. `validate` otrzymuje podstawowe metadane rejestracji po zastosowaniu wartości domyślnych jako `client` oraz `metadata` klienta. Pola rozszerzenia odczytuj z `metadata`. Rozszerzenie, którego granty wydają szczegóły autoryzacji RFC 9396, wymienia ich typy w `authorizationDetailsTypes`. Klienci mogą wtedy zarejestrować `authorization_details_types`, które dostawca sprawdza względem typów wszystkich rozszerzeń.
 
 ### Obowiązki uwierzytelniania klientów \[#client-authentication-obligations]
 
@@ -841,7 +841,7 @@ Claimy rozszerzeń dodają tylko nowe nazwy claimów. Twoje własne callbacki mo
 
 Claim ustawiony na `undefined` w którymkolwiek z tych źródeł jest pomijany, więc claim o tej samej nazwie z niższym priorytetem zachowuje swoją wartość. Aby nadpisać claim, ustaw wartość, na przykład `null`.
 
-Gdy grant wydaje szczegóły autoryzacji RFC 9396 (authorization details), na przykład szczegóły, które użytkownik zatwierdza dla żądania CIBA, claim `authorization_details` tokenu dostępu zawiera tylko szczegóły dla tego tokenu. Żadne inne źródło nie może ich zastąpić ani niczego do nich dodać.
+Gdy grant wydaje szczegóły autoryzacji RFC 9396 (authorization details), na przykład szczegóły, które użytkownik zatwierdza dla żądania CIBA albo które niesie [ID-JAG](/docs/plugins/oauth-provider/cross-app-access#accept-authorization-details), claim `authorization_details` tokenu dostępu zawiera tylko szczegóły dla tego tokenu. Żadne inne źródło nie może ich zastąpić ani niczego do nich dodać.
 
 Introspekcja zwraca `accessTokenClaims` przekazane przy wydaniu dla obu formatów tokenów. Dostawca wydaje token dostępu JWT, gdy żądanie wskazuje `resource`, a wtyczka JWT jest włączona; w przeciwnym razie wydaje nieprzezroczysty token dostępu ([Endpoint tokenów](/docs/plugins/oauth-provider/tokens#token-endpoint)). Token dostępu JWT niesie claimy w podpisanym payloadzie. Nieprzezroczysty token dostępu zapisuje je jako JSON w kolumnie `accessTokenClaims` tabeli `oauthAccessToken`, po usunięciu nazw należących do dostawcy, a introspekcja scala je z powrotem w tej samej kolejności co w tabeli powyżej. Otrzymują je tylko klienty uprawnione do introspekcji danego tokenu.
 

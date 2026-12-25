@@ -1267,6 +1267,11 @@ type CreateUserTokensParams = OAuthTokenIssueParams & {
 	authorizationCodeId?: string;
 	/** Epoch milliseconds, taken before the grant's code or token was consumed. */
 	issuanceStartedAt?: number;
+	/**
+	 * The grant has matched every detail's `locations` to `resources` itself,
+	 * under its own rule, and refused any that did not match. None is left out.
+	 */
+	detailLocationsMatched?: boolean;
 };
 
 interface ResourceGrantIssuance {
@@ -1958,7 +1963,7 @@ async function resolveAccessTokenExpiresIn(
 	return resolved;
 }
 
-async function createUserTokens(
+export async function createUserTokens(
 	ctx: GenericEndpointContext,
 	opts: OAuthOptions<Scope[]>,
 	params: CreateUserTokensParams,
@@ -2014,6 +2019,7 @@ async function createUserTokens(
 	// one of them, so a token for another resource does not reveal it.
 	const issuedDetails = params.authorizationDetails?.filter(
 		(detail) =>
+			params.detailLocationsMatched ||
 			!detail.locations ||
 			detail.locations.some((location) => params.resources?.includes(location)),
 	);
