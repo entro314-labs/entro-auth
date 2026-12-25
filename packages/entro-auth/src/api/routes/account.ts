@@ -15,7 +15,10 @@ import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";
 import { hasServerAccountStore } from "../../context/store-capabilities";
 import { readAccountCookieOf } from "../../cookies";
-import { setAccountCookie } from "../../cookies/session-store";
+import {
+	readAccountCookie,
+	setAccountCookie,
+} from "../../cookies/session-store";
 import { symmetricEncrypt } from "../../crypto";
 import { deriveEncryptionKey } from "../../crypto/purpose";
 import { parseAccountOutput } from "../../db/schema";
@@ -706,6 +709,26 @@ async function resolveUserAccount(
 }
 
 /**
+ * Puts an account's new provider tokens in the account cookie. Beside a bearer
+ * token, the cookie of another session means that this one is the browser's: it
+ * gets new tokens only if it holds this account, since the provider may have
+ * ended the old ones, and it ends when it would have.
+ */
+async function setRefreshedAccountCookie(
+	ctx: GenericEndpointContext,
+	account: Account,
+) {
+	const { session, sessionCookieRecord } = ctx.context;
+	let endsBy: Date | number | undefined = session?.session.expiresAt;
+	if (sessionCookieRecord?.bearer?.besideCookie) {
+		const cookie = await readAccountCookie(ctx);
+		if (cookie?.account.id !== account.id) return;
+		if (cookie.account.exp) endsBy = cookie.account.exp * 1000;
+	}
+	await setAccountCookie(ctx, account, endsBy);
+}
+
+/**
  * Fetches a currently-valid access token for a user's provider account,
  * refreshing and persisting it when it is within five seconds of expiry.
  * Shared by the `/get-access-token` endpoint and `/account-info` so both
@@ -769,11 +792,7 @@ async function getValidAccessToken(
 			});
 			newTokens = refreshed.tokens;
 			if (ctx.context.options.account?.storeAccountCookie) {
-				await setAccountCookie(
-					ctx,
-					refreshed.account,
-					ctx.context.session?.session.expiresAt,
-				);
+				await setRefreshedAccountCookie(ctx, refreshed.account);
 			}
 		}
 
@@ -957,11 +976,7 @@ export const refreshToken = createAuthEndpoint(
 				accountCookie?.id === account.id &&
 				ctx.context.options.account?.storeAccountCookie
 			) {
-				await setAccountCookie(
-					ctx,
-					refreshedAccount,
-					ctx.context.session?.session.expiresAt,
-				);
+				await setRefreshedAccountCookie(ctx, refreshedAccount);
 			}
 			return ctx.json({
 				accessToken: tokens.accessToken,

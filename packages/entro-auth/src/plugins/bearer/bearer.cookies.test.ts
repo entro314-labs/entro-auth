@@ -650,4 +650,124 @@ describe("a live bearer token beside the cookie of another session", () => {
 			}
 		},
 	);
+
+	it.each(["before", "after"] as const)(
+		"names the token's session as the one that ended in account events (a hook read the session, listed %s bearer)",
+		async (order) => {
+			const receiver = "https://api.receiver.test/account-events";
+			const ended: { user_id?: string }[] = [];
+			const realFetch = globalThis.fetch;
+			vi.stubGlobal(
+				"fetch",
+				async (input: RequestInfo | URL, init?: RequestInit) => {
+					const url = input instanceof Request ? input.url : String(input);
+					if (url !== receiver) return realFetch(input, init);
+					ended.push(JSON.parse(String(init?.body)).data);
+					return new Response(null);
+				},
+			);
+			const { instance, headers, sent } = await mixed(order, {
+				plugins: [
+					accountEvents({
+						url: receiver,
+						secret: `whsec_${btoa("account-events-signing-key")}`,
+						events: ["session.ended"],
+					}),
+				],
+			});
+			await send(instance, "/sign-out", { headers, body: {} });
+			expect(ended.map(({ user_id }) => user_id)).toEqual([
+				(await sent.json()).user.id,
+			]);
+		},
+	);
+
+	/** Refreshing a provider's tokens writes them to the account cookie. */
+	describe("refreshing a provider's tokens", () => {
+		const secret = "a-secret-that-is-at-least-32-characters-long";
+		const options = {
+			secret,
+			account: { storeAccountCookie: true },
+			socialProviders: {
+				google: {
+					clientId: "id",
+					clientSecret: "secret",
+					refreshAccessToken: async () => ({
+						accessToken: "new-access-token",
+						refreshToken: "new-refresh-token",
+						accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+					}),
+				},
+			},
+		} satisfies Options;
+		const expired = (id: string, userId: string) => ({
+			id,
+			userId,
+			providerId: "google",
+			accountId: `google-${id}`,
+			accessToken: "old-access-token",
+			refreshToken: "old-refresh-token",
+			accessTokenExpiresAt: new Date(Date.now() - 1000),
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
+		const withAccountCookie = async (
+			headers: Headers,
+			account: ReturnType<typeof expired>,
+			lasts: number,
+		) => {
+			const value = await symmetricEncodeJWT(
+				account,
+				secret,
+				"entro-auth-account",
+				lasts,
+			);
+			headers.set(
+				"cookie",
+				`${headers.get("cookie")}; entro-auth.account_data=${value}`,
+			);
+		};
+
+		it("does not put the account of the token's user in the browser", async () => {
+			const { instance, base, headers, sent } = await mixed("after", options);
+			const { user } = await sent.json();
+			const account = await base.db.create({
+				model: "account",
+				data: expired("mine", user.id),
+				forceAllowId: true,
+			});
+			await withAccountCookie(headers, expired("theirs", "other"), 600);
+
+			const tokens = await send(instance, "/get-access-token", {
+				headers,
+				body: { accountId: account.id },
+			});
+
+			expect((await tokens.json()).accessToken).toBe("new-access-token");
+			expect(tokens.headers.getSetCookie()).toEqual([]);
+		});
+
+		it.each(["/get-access-token", "/refresh-token"])(
+			"keeps the end of a cookie that held the account (%s)",
+			async (path) => {
+				const { instance, headers, sent } = await mixed("after", options);
+				const { user } = await sent.json();
+				await withAccountCookie(headers, expired("shared", user.id), 120);
+
+				const tokens = await send(instance, path, {
+					headers,
+					body: { useAccountCookie: true },
+				});
+
+				expect((await tokens.json()).accessToken).toBe("new-access-token");
+				// The provider may have ended the earlier refresh token.
+				const [cookie = "", ...more] = tokens.headers.getSetCookie();
+				expect(cookie).toContain("account_data=");
+				expect(more).toEqual([]);
+				const maxAge = Number(/max-age=(\d+)/i.exec(cookie)?.[1]);
+				expect(maxAge).toBeGreaterThan(110);
+				expect(maxAge).toBeLessThanOrEqual(120);
+			},
+		);
+	});
 });
