@@ -2,7 +2,7 @@
 
 # Device bound sessions and cross-app access: protocol design for the known limits
 
-**Built 2026-12-26:** the rest of J5. Certificates (`x5t#S256`): the accepting side takes the one a `clientAuthentication` strategy proved or `getClientCertificateThumbprint` finds, on `jwt-bearer`; the issuing side binds to it only for an audience with `bindClientCertificate`, because a target without support must refuse it and a client cannot ask for an unbound ID-JAG on a connection that has its certificate. Where mutual TLS is optional, a client can still connect without one; `allowIssuance` can require a binding through `request.confirmation`. Client authentication: `publicClients: "dpop-bound"` on a trusted issuer lets a public client redeem a DPoP-bound ID-JAG on `jwt-dpop`, off by default. J6 is now a proposal that waits for the owner.
+**Built 2026-12-26:** the rest of J5. Certificates (`x5t#S256`): the accepting side takes the one a `clientAuthentication` strategy proved or `getClientCertificateThumbprint` finds, on `jwt-bearer`; the issuing side binds to it only for an audience with `bindClientCertificate`, because a target without support must refuse it and a client cannot ask for an unbound ID-JAG on a connection that has its certificate. Where mutual TLS is optional, a client can still connect without one; `allowIssuance` can require a binding through `request.confirmation`. Client authentication: `publicClients: "dpop-bound"` on a trusted issuer lets a public client redeem a DPoP-bound ID-JAG on `jwt-dpop`, off by default. J6 (`authorization_details`), with the owner's change to how locations are matched.
 
 **Built 2026-12-25:** J5a and J5b for a DPoP key, together: `cnf.jkt` at issuance, `allowIssuance` gets it as `confirmation`, and the `jwt-dpop` grant on the accepting side, client authentication still required. Unlike the proposal below, `jwt-bearer` takes a bound ID-JAG too when the request proves its key: the owner chose this over the draft's MUST, for clients of other implementations. A `cnf` with `x5t#S256` stays refused. Binding at issuance is a breaking change: `createDpopFetch` sends a proof on every request, and a DPoP-bound refresh token requires one, so clients that never asked for a bound ID-JAG get one.
 
@@ -328,11 +328,19 @@ So today's behavior is a gap, not a conformance break. It should still be docume
 
 **Recommendation:** (a) later, both sides together, once the grant-type draft is adopted or stable. The current refusal on the accepting side is conformant. (b) No: keep requiring client authentication, which -06 §4.4 recommends ("SHOULD require client authentication").
 
-## J6. `authorization_details`: a proposal to approve or change
+## J6. `authorization_details`: built as proposed, with one change
 
-**Status.** Proposed 2026-12-26. Nothing below is built. Each decision has a recommendation; answer with the numbers to change.
+**Status.** Proposed and built 2026-12-26. The owner approved the eight decisions and changed decision 6. The decisions below stand as proposed, with these points settled while building:
 
-**Today.** A token exchange for an ID-JAG with `authorization_details` answers `invalid_request` (`issueIdJag`), and an ID-JAG with the claim answers `invalid_grant` (`UNSUPPORTED_CLAIMS` in `id-jag-grant.ts`). Both refusals have tests. An `authorization_details` parameter on the redemption request is ignored.
+- **1 and 2.** `validate` returns the detail to grant, or nothing to refuse, where CIBA's returns a boolean. Only the returned value is signed and stored. It must keep the `type` and every field of the request, so a validator that strips an unknown field refuses the request instead of narrowing it unnoticed. CIBA's option is unchanged.
+- **5.** The parameter on the redemption request is refused only once the server declares types. Without them it is ignored, as before, so the change is additive. `/oauth2/authorize` already follows the same rule.
+- **6, changed by the owner.** A location need not equal a resource identifier. It is accepted when it equals one or is a URL under one: the same scheme, host and port, and the identifier's path followed by the end or a `/`. The draft's own example is therefore accepted. A location must be an https URL (http on loopback only) without user name, fragment, backslash, or encoded or plain dot segments. An audience without `resources` accepts no locations. Without a `resource` claim, the accepting side searches the resources linked to the client and takes the most specific one. The rule is in `resource-locations.ts`.
+- **6 and `issueTokens`.** `issueTokens` leaves out a detail whose location does not equal a resource of the token. That stays so for CIBA: with `https://api.example/` and `https://api.example/payments` both registered, the wider rule would show a payment's details to a token for the first. The ID-JAG grant has already refused what does not match, and says so through an internal parameter.
+- **7.** A location outside the audience's resources answers `invalid_authorization_details` when issuing, not `invalid_target`. Without declared types the parameter keeps answering `invalid_request`, so no error code changed.
+- **8.** The helpers are in `packages/oauth-provider/src/authorization-details.ts`, exported from `/internal`. An extension lists its types in `authorizationDetailsTypes`, and the provider checks a client's registered types against all of them.
+- **9.** At most 64 details, beside the 4,096 encoded characters, on both sides.
+
+**Before.** A token exchange for an ID-JAG with `authorization_details` answers `invalid_request` (`issueIdJag`), and an ID-JAG with the claim answers `invalid_grant` (`UNSUPPORTED_CLAIMS` in `id-jag-grant.ts`). Both refusals have tests. An `authorization_details` parameter on the redemption request is ignored.
 
 ### What the specifications require
 
@@ -369,7 +377,7 @@ What neither defines, and an owner has to: which types an issuer accepts when th
 
 5. **Narrowing at redemption.** None in the first version. `authorization_details` on the redemption request is refused, not ignored as now, so a client never believes a token is narrower than it is. A client that needs less asks the identity provider for less. If a need appears, add an optional `covers(requested, granted)` to a type, and refuse narrowing for types without it. Never compare details generically (§6.1), and never take details from the request when the ID-JAG has none, because the identity provider did not grant those. *Note:* refusing the parameter is a breaking change of its own, though no request can rely on it today.
 
-6. **`locations` and `resource`.** A location is a resource identifier, compared as a string, as `issueTokens` does now.
+6. **`locations` and `resource`.** (Changed by the owner, see the status above.) A location is a resource identifier, compared as a string, as `issueTokens` does now.
    - Issuing: when the audience lists `resources`, every location must be among them, else `invalid_target`. When the request names `resource`, every location must be among those too.
    - Accepting: every location must be a resource this server serves and, when the ID-JAG has a `resource` claim, be in it, else `invalid_grant`. Without a `resource` claim, the locations become the token's resources, which the draft allows (MAY derive).
    - Refuse, never drop: a detail that `issueTokens` would leave out must fail the request first. When a `resource` parameter narrows the token at redemption, a detail for another resource therefore fails with `invalid_target`.
@@ -384,10 +392,10 @@ What neither defines, and an owner has to: which types an issuer accepts when th
 
 9. **Limits and responses.** The parameter is capped at 4,096 encoded characters, as in CIBA. Both responses always return the granted details, which is simpler for a client than returning them only when they differ. Scopes and details are checked independently.
 
-### What stays refused until this is approved
+### What stays refused
 
-- `authorization_details` on a token exchange for an ID-JAG, and the claim in an ID-JAG.
-- A subject access token that carries details, in ordinary token exchange. This proposal does not change that.
+- `authorization_details` on a token exchange for an ID-JAG, and the claim in an ID-JAG, while no types are declared.
+- A subject access token that carries details, in ordinary token exchange.
 
 ### Test plan
 
