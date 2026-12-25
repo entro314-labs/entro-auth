@@ -211,7 +211,7 @@ These routes are always mounted, so they are typed in every app. Without `regist
 
 A stored target is returned as a `StoredTargetView`: `id`, `organizationId`, `type`, `enabled`, `settings`, `credentials: { kind }`, `createdAt`, and `updatedAt`. `kind` is `"bearer"`, `"basic"`, `"header"`, `"oauth2"`, `"webhook-secret"`, `"google-service-account"`, or `"unreadable"`. A webhook's `url` shows its origin only.
 
-The plugin defines no error codes. Its endpoints answer with Entro Auth's `APIError` and a message that starts with `[scim]`. A failed settings check is a 400 with an `issues` list.
+Its endpoints answer with Entro Auth's `APIError`, a `code` and a message that starts with `[scim]`. The 36 codes all start with `SCIM_PROVISIONING_`, such as `SCIM_PROVISIONING_TARGET_NOT_FOUND`; they are exported as `SCIM_PROVISIONING_ERROR_CODES` and are on the plugin's `$ERROR_CODES`. React to the code: the message says more than the code's own text, naming the target and what to do next. A failed settings check is a 400 with an `issues` list.
 
 ### Status fields
 
