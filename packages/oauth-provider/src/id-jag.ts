@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
 import { getConfirmationJkt, getJwks } from "entro-auth/oauth2";
 import type { JWSAlgorithms, JwtOptions } from "entro-auth/plugins";
@@ -20,6 +21,7 @@ import {
 } from "./token";
 import { findRefreshToken } from "./token-lookup";
 import type {
+	Confirmation,
 	OAuthExtensionGrantHandlerInput,
 	OAuthTokenResponse,
 	SchemaClient,
@@ -172,6 +174,12 @@ export interface OAuthIdJagIssuanceRequest {
 	 * defines, so this server does not check them against its own scopes.
 	 */
 	scopes: string[];
+	/**
+	 * The DPoP key the client proved on this request, which the ID-JAG will be
+	 * bound to as `cnf`. Absent for a request without a DPoP proof, whose ID-JAG
+	 * is bound to no key.
+	 */
+	confirmation?: Confirmation;
 }
 
 /** Settings for issuing ID-JAGs through token exchange. */
@@ -363,6 +371,8 @@ async function verifySubjectIdToken(
 interface ResolvedSubject {
 	user: User;
 	subject: OAuthIdJagSubject;
+	/** The DPoP key proven for a subject token that is bound to one. */
+	provenJkt?: string;
 	/** The subject token's own end, in seconds: the ID-JAG never outlives it. */
 	notAfter: number;
 	authTime: number | undefined;
@@ -493,11 +503,33 @@ async function resolveRefreshTokenSubject(
 			scopes: [...record.scopes],
 			sessionId: session.sessionId,
 		},
+		provenJkt: jkt,
 		notAfter: Math.floor(new Date(record.expiresAt).getTime() / 1000),
 		authTime: authTime ? Math.floor(authTime.getTime() / 1000) : undefined,
 		acr: record.acr,
 		amr: record.amr,
 	};
+}
+
+/**
+ * The key of the request's DPoP proof, which the ID-JAG is bound to (draft
+ * §9.11.1.1), or `undefined` without a proof. An invalid proof is refused, and
+ * logged because the client may not expect its proof to be read here.
+ */
+async function resolveProvenKey(
+	{ ctx, provider }: OAuthExtensionGrantHandlerInput,
+	client: SchemaClient<Scope[]>,
+): Promise<string | undefined> {
+	try {
+		return (await provider.verifyDpopProof())?.jkt;
+	} catch (error) {
+		if (isAPIError(error)) {
+			ctx.context.logger.warn(
+				`oauthTokenExchange: refused an ID-JAG for client ${client.clientId}: its DPoP proof was not accepted (${error.body?.error_description ?? error.message})`,
+			);
+		}
+		throw error;
+	}
 }
 
 /**
@@ -530,6 +562,10 @@ async function resolveAudienceSubject(
  * `urn:ietf:params:oauth:token-type:id-jag` (draft §4.3). The client trades
  * an ID token this server issued to it for a short-lived grant it presents at
  * another authorization server.
+ *
+ * A request with a DPoP proof gets an ID-JAG bound to the proof's key by
+ * `cnf.jkt` (draft §9.11.1.1), which the target accepts only with a proof of
+ * the same key.
  */
 export async function issueIdJag(
 	input: OAuthExtensionGrantHandlerInput,
@@ -616,6 +652,9 @@ export async function issueIdJag(
 				)
 			: await resolveIdTokenSubject(ctx, opts, subjectToken, client);
 	const { user, subject } = resolved;
+	// A proof is accepted once, so one already checked against a bound refresh
+	// token is not verified again.
+	const jkt = resolved.provenJkt ?? (await resolveProvenKey(input, client));
 
 	const clientId = target.clientIds
 		? target.clientIds[client.clientId]
@@ -641,6 +680,7 @@ export async function issueIdJag(
 		clientId,
 		resources,
 		scopes,
+		...(jkt ? { confirmation: { jkt } } : {}),
 	};
 	if (
 		options.allowIssuance &&
@@ -683,6 +723,7 @@ export async function issueIdJag(
 			...(user.emailVerified
 				? { email: user.email, email_verified: true }
 				: {}),
+			...(jkt ? { cnf: { jkt } } : {}),
 		},
 	});
 	return {

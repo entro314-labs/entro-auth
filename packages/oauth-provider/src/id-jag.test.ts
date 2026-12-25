@@ -42,6 +42,7 @@ const idpIssuer = "http://idp.example.com";
 const rasIssuer = "http://ras.example.com";
 const otherIssuer = "https://other-ras.example.com";
 const mcp = "https://mcp.example.com";
+const REFRESH_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:refresh_token";
 const idpTokenUrl = `${idpIssuer}/api/auth/oauth2/token`;
 const rasTokenUrl = `${rasIssuer}/api/auth/oauth2/token`;
 const redirectUri = "https://agent.example.com/callback";
@@ -262,6 +263,7 @@ async function boot({
 		scopes: string[] = ["openid"],
 		client: { client_id: string; client_secret?: string } = agent,
 		redirectURI: string = redirectUri,
+		headers: Record<string, string> = {},
 	) => {
 		const codeVerifier = generateRandomString(32);
 		const url = await createAuthorizationURL({
@@ -285,14 +287,18 @@ async function boot({
 			},
 		});
 		const code = new URL(location).searchParams.get("code")!;
-		const { data } = await postIdp<TokenResponse>("/oauth2/token", {
-			grant_type: "authorization_code",
-			code,
-			code_verifier: codeVerifier,
-			redirect_uri: redirectURI,
-			client_id: client.client_id,
-			client_secret: client.client_secret!,
-		});
+		const { data } = await postIdp<TokenResponse>(
+			"/oauth2/token",
+			{
+				grant_type: "authorization_code",
+				code,
+				code_verifier: codeVerifier,
+				redirect_uri: redirectURI,
+				client_id: client.client_id,
+				client_secret: client.client_secret!,
+			},
+			headers,
+		);
 		return data!;
 	};
 
@@ -718,6 +724,131 @@ describe("ID-JAG", () => {
 				error: "invalid_request",
 				error_description: "subject_token is invalid",
 			});
+		});
+	});
+
+	/**
+	 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.1.1
+	 */
+	describe("issuing for a request with a DPoP proof", () => {
+		const bothGrants = {
+			rasGrantTypes: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+		};
+
+		it("binds the ID-JAG to the proof's key, which the RAS then requires", async () => {
+			const allowIssuance = vi.fn((_: OAuthIdJagIssuanceRequest) => true);
+			const { requestIdJag, redeem, redeemBound } = await boot({
+				...bothGrants,
+				idJag: { allowIssuance },
+			});
+			const key = await createDpopKey();
+			const { data, error } = await requestIdJag(
+				{},
+				{ DPoP: await createDpopProof(key, { url: idpTokenUrl }) },
+			);
+			expect(error).toBeNull();
+			// Bound or not, an ID-JAG is no access token.
+			expect(data).toMatchObject({ token_type: "N_A" });
+			expect(decodeJwt(data!.access_token).cnf).toEqual({ jkt: key.jkt });
+			expect(allowIssuance.mock.calls[0]?.[0].confirmation).toEqual({
+				jkt: key.jkt,
+			});
+
+			expect((await redeem(data!.access_token)).error).toMatchObject({
+				error: "invalid_grant",
+				error_description:
+					"the ID-JAG requires a DPoP proof of the key it is bound to",
+			});
+			const redeemed = await redeemBound(
+				data!.access_token,
+				await createDpopProof(key, { url: rasTokenUrl }),
+			);
+			expect(redeemed.error).toBeNull();
+			expect(redeemed.data).toMatchObject({ token_type: "DPoP" });
+			expect(decodeJwt(redeemed.data!.access_token).cnf).toEqual({
+				jkt: key.jkt,
+			});
+		});
+
+		it("adds no cnf without a proof", async () => {
+			const allowIssuance = vi.fn((_: OAuthIdJagIssuanceRequest) => true);
+			const { requestIdJag, redeem } = await boot({ idJag: { allowIssuance } });
+			const { data } = await requestIdJag();
+			expect(decodeJwt(data!.access_token)).not.toHaveProperty("cnf");
+			expect(allowIssuance.mock.calls[0]?.[0]).not.toHaveProperty(
+				"confirmation",
+			);
+			const { data: token } = await redeem(data!.access_token);
+			expect(token).toMatchObject({ token_type: "Bearer" });
+		});
+
+		it("refuses an invalid or replayed proof instead of ignoring it, and logs why", async () => {
+			const { requestIdJag, idpContext, agent } = await boot();
+			const warn = vi.spyOn(idpContext.logger, "warn");
+			const key = await createDpopKey();
+			const elsewhere = await createDpopProof(key, { url: rasTokenUrl });
+			expect((await requestIdJag({}, { DPoP: elsewhere })).error).toMatchObject(
+				{ error: "invalid_dpop_proof" },
+			);
+			expect(warn).toHaveBeenCalledWith(
+				expect.stringContaining(
+					`refused an ID-JAG for client ${agent.client_id}: its DPoP proof`,
+				),
+			);
+			const proof = await createDpopProof(key, { url: idpTokenUrl });
+			expect((await requestIdJag({}, { DPoP: proof })).error).toBeNull();
+			expect((await requestIdJag({}, { DPoP: proof })).error).toMatchObject({
+				error: "invalid_dpop_proof",
+			});
+		});
+
+		it("binds the ID-JAG of a DPoP-bound refresh token to the refresh token's key", async () => {
+			const { idToken, requestIdJag, redeemBound } = await boot({
+				...bothGrants,
+				idJag: { subjectTokenTypes: ["refresh_token"] },
+			});
+			const key = await createDpopKey();
+			const tokens = await idToken(
+				["openid", "offline_access"],
+				undefined,
+				undefined,
+				{ DPoP: await createDpopProof(key, { url: idpTokenUrl }) },
+			);
+			const subject = {
+				subject_token: tokens.refresh_token!,
+				subject_token_type: REFRESH_TOKEN_TYPE,
+			};
+			// As before: such a refresh token is exchanged only with its key.
+			expect((await requestIdJag(subject)).error).toMatchObject({
+				error: "invalid_dpop_proof",
+			});
+			const { data, error } = await requestIdJag(subject, {
+				DPoP: await createDpopProof(key, { url: idpTokenUrl }),
+			});
+			expect(error).toBeNull();
+			expect(decodeJwt(data!.access_token).cnf).toEqual({ jkt: key.jkt });
+			const redeemed = await redeemBound(
+				data!.access_token,
+				await createDpopProof(key, { url: rasTokenUrl }),
+			);
+			expect(redeemed.data).toMatchObject({ token_type: "DPoP" });
+		});
+
+		it("binds the ID-JAG of an unbound refresh token to the proof's key", async () => {
+			const { idToken, requestIdJag } = await boot({
+				idJag: { subjectTokenTypes: ["refresh_token"] },
+			});
+			const { refresh_token } = await idToken(["openid", "offline_access"]);
+			const key = await createDpopKey();
+			const { data, error } = await requestIdJag(
+				{
+					subject_token: refresh_token!,
+					subject_token_type: REFRESH_TOKEN_TYPE,
+				},
+				{ DPoP: await createDpopProof(key, { url: idpTokenUrl }) },
+			);
+			expect(error).toBeNull();
+			expect(decodeJwt(data!.access_token).cnf).toEqual({ jkt: key.jkt });
 		});
 	});
 
@@ -1423,7 +1554,7 @@ describe("ID-JAG", () => {
 			) =>
 				requestIdJag({
 					subject_token: subjectToken,
-					subject_token_type: "urn:ietf:params:oauth:token-type:refresh_token",
+					subject_token_type: REFRESH_TOKEN_TYPE,
 				});
 
 			it("refuses a refresh token unless subjectTokenTypes allows it", async () => {

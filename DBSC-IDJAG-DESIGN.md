@@ -2,6 +2,8 @@
 
 # Device bound sessions and cross-app access: protocol design for the known limits
 
+**Built 2026-12-25:** J5a and J5b for a DPoP key, together: `cnf.jkt` at issuance, `allowIssuance` gets it as `confirmation`, and the `jwt-dpop` grant on the accepting side, client authentication still required. Unlike the proposal below, `jwt-bearer` takes a bound ID-JAG too when the request proves its key: the owner chose this over the draft's MUST, for clients of other implementations. A `cnf` with `x5t#S256` stays refused. Binding at issuance is a breaking change: `createDpopFetch` sends a proof on every request, and a DPoP-bound refresh token requires one, so clients that never asked for a bound ID-JAG get one. J6 is not built: it needs the owner's word on the type registry and the policy.
+
 **Built 2026-12-23:** J4 (`relyingPartyClientId` on an audience). `allowIssuance` gets the value as `sub`, because `subject` is the subject token there.
 
 **Built 2026-12-16:** J10 (metadata, with a start-up warning instead of the refusal proposed below, because a key created with `createJwk()` is valid), D2 (fresh offer at renewal), J1 with J3(b) (refresh-token subjects, opt-in; pairwise ID tokens through `sid`). `allowIssuance` gets `subject`, and `idToken` is optional and deprecated.
