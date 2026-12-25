@@ -72,6 +72,9 @@ type OAuthError = { error?: string; error_description?: string } | null;
 const certificate = "A4DtL2JmUMhAsvJj5tKyn64SqzmuXbMrJa0n761y5v0";
 const otherCertificate = "bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2";
 
+/** A SHA-256 thumbprint as many proxies give it, which `x5t#S256` is not. */
+const hexThumbprint = "ab".repeat(32);
+
 /** Reads the certificate thumbprint a TLS-terminating proxy would set. */
 const fromProxy = {
 	getClientCertificateThumbprint: (ctx: GenericEndpointContext) =>
@@ -1035,6 +1038,22 @@ describe("ID-JAG", () => {
 			},
 		);
 
+		it("answers server_error for a strategy's thumbprint in another encoding", async () => {
+			const { requestIdJag, idpContext } = await boot({
+				idpAudience: binding.idpAudience,
+				idpPlugins: [certificateStrategy(hexThumbprint)],
+				agentClient: { token_endpoint_auth_method: assertionMethod },
+				agentCredentials: certificateAssertion,
+			});
+			const logged = vi.spyOn(idpContext.logger, "error");
+			const { data, error } = await requestIdJag();
+			expect(data).toBeNull();
+			expect(error).toMatchObject({ error: "server_error" });
+			expect(logged).toHaveBeenCalledWith(
+				expect.stringContaining("clientAuthentication strategy"),
+			);
+		});
+
 		it("refuses getClientCertificateThumbprint that no audience uses at start-up", () => {
 			expect(() =>
 				oauthTokenExchange({
@@ -1805,11 +1824,35 @@ describe("ID-JAG", () => {
 				it("answers server_error for a thumbprint in another encoding", async () => {
 					const { present, rasContext } = await bootCertificate();
 					const logged = vi.spyOn(rasContext.logger, "error");
-					expect((await present(overTls("ab".repeat(32)))).error).toMatchObject(
-						{ error: "server_error" },
-					);
+					expect((await present(overTls(hexThumbprint))).error).toMatchObject({
+						error: "server_error",
+					});
 					expect(logged).toHaveBeenCalledWith(
 						expect.stringContaining("getClientCertificateThumbprint"),
+					);
+				});
+
+				it("answers server_error for a strategy's thumbprint in another encoding", async () => {
+					const { crafted, claims, createRasClient, redeem, rasContext } =
+						await bootCrafted({
+							rasPlugins: [certificateStrategy(hexThumbprint)],
+						});
+					const client = await createRasClient({
+						token_endpoint_auth_method: assertionMethod,
+					});
+					const logged = vi.spyOn(rasContext.logger, "error");
+					const { error } = await redeem(
+						await crafted.sign({
+							...claims,
+							client_id: client.client_id,
+							cnf: { "x5t#S256": hexThumbprint },
+						}),
+						{ client_id: client.client_id, client_secret: "" },
+						certificateAssertion,
+					);
+					expect(error).toMatchObject({ error: "server_error" });
+					expect(logged).toHaveBeenCalledWith(
+						expect.stringContaining("clientAuthentication strategy"),
 					);
 				});
 

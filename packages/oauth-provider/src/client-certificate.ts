@@ -23,7 +23,9 @@ const THUMBPRINT = /^[\w-]{43}$/;
 /**
  * The client certificate of this request: the one client authentication
  * proved, or else the one the application's function finds. `option` names
- * that function in the log.
+ * that function in the log. A thumbprint in another encoding, from either, is
+ * the application's mistake and fails the request: an ID-JAG bound to it would
+ * match no certificate at another server.
  */
 export async function resolveClientCertificate(
 	ctx: GenericEndpointContext,
@@ -31,13 +33,15 @@ export async function resolveClientCertificate(
 	confirmation: Confirmation | undefined,
 	getThumbprint: OAuthClientCertificateThumbprint | undefined,
 ): Promise<{ "x5t#S256": string } | undefined> {
-	if (confirmation && "x5t#S256" in confirmation) return confirmation;
-	const thumbprint = await getThumbprint?.(ctx);
+	const proven =
+		confirmation && "x5t#S256" in confirmation
+			? confirmation["x5t#S256"]
+			: undefined;
+	const thumbprint = proven ?? (await getThumbprint?.(ctx));
 	if (!thumbprint) return undefined;
-	// A hex or padded thumbprint never matches one from another server.
 	if (!THUMBPRINT.test(thumbprint)) {
 		ctx.context.logger.error(
-			`${option} must return the base64url SHA-256 thumbprint of the certificate, 43 characters without padding`,
+			`${proven === undefined ? option : "A clientAuthentication strategy whose confirmation has x5t#S256"} must return the base64url SHA-256 thumbprint of the certificate, 43 characters without padding`,
 		);
 		tokenError(
 			"INTERNAL_SERVER_ERROR",
