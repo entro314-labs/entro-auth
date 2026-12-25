@@ -418,7 +418,20 @@ export const dash = (options?: DashOptions | undefined) => {
 		}
 		switch (path) {
 			case "/sign-out": {
-				const ended = await signingOut.get();
+				let ended = await signingOut.get();
+				// A bearer token may have come beside the cookie of another
+				// session, and only the token's was signed out.
+				const bearer = ctx.context.sessionCookieRecord?.bearer;
+				if (bearer?.sessionId && bearer.sessionId !== ended?.sessionId) {
+					ended = {
+						sessionId: bearer.sessionId,
+						user: bearer.userId
+							? userOf(
+									await ctx.context.internalAdapter.findUserById(bearer.userId),
+								)
+							: undefined,
+					};
+				}
 				return [
 					event("user.signed_out", details, {
 						user: ended?.user,

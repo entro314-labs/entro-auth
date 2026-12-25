@@ -1,5 +1,6 @@
 import type { EntroAuthOptions } from "entro-auth";
-import { organization } from "entro-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { bearer, organization } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { dash } from "./dash";
@@ -278,6 +279,39 @@ describe("dash() events", () => {
 		expect(await signOut([current])).toEqual([undefined]);
 		expect(await signOut([current, old])).toEqual(["ada@example.com"]);
 	});
+
+	it.each(["before", "after"] as const)(
+		"names the bearer token's session in a sign-out, not the cookie's (dash listed %s bearer)",
+		async (order) => {
+			const { auth, service, settle, signUp } = await setup();
+			const own = dash({ apiKey: "ei_test", fetch: service.fetch });
+			const ordered = entroAuth({
+				...auth.options,
+				plugins: order === "before" ? [own, bearer()] : [bearer(), own],
+			});
+			const sent = await signUp("bearer@example.com");
+			const cookie = sessionCookie(await signUp("cookie@example.com"));
+			await settle();
+			service.requests.length = 0;
+
+			await call(
+				ordered,
+				"/sign-out",
+				{},
+				{
+					cookie,
+					authorization: `Bearer ${sent.headers.get("set-auth-token")}`,
+				},
+			);
+			await settle();
+
+			expect(
+				ofType(service.events(), "user.signed_out").map(
+					({ user }) => user?.email,
+				),
+			).toEqual(["bearer@example.com"]);
+		},
+	);
 
 	it("sends updates, verification, password resets and revocations", async () => {
 		let verifyURL = "";
