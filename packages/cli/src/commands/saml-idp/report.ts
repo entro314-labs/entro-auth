@@ -89,22 +89,23 @@ export function renderText(report: Report): string {
 }
 
 /**
- * Control characters `JSON.stringify` and XML let through, and the characters that hide text or
- * turn its direction.
+ * What a terminal acts on instead of showing: control characters other than tab and line feed,
+ * and the characters that hide text or turn its direction.
  */
-const UNSEEN =
-	/[\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069\ufeff]/g;
+const UNPRINTABLE =
+	// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+	/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069\ufeff]/g;
+
+/** JSON of someone else's text, safe to print. It parses to the same value. */
+export const printJson = (value: unknown): string =>
+	JSON.stringify(value, null, 2).replace(
+		UNPRINTABLE,
+		(c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	);
 
 export function renderJson(report: Report): string {
 	const { sections, checks, data } = report;
-	return JSON.stringify(
-		{ ok: !hasFailed(report), sections, checks, data },
-		null,
-		2,
-	).replace(
-		UNSEEN,
-		(c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-	);
+	return printJson({ ok: !hasFailed(report), sections, checks, data });
 }
 
 /** Indents XML for reading. Not the message any more: a signature over it does not verify. */
@@ -120,5 +121,5 @@ export function renderXml(xml: string): string {
 			return indented;
 		})
 		.join("\n")
-		.replace(UNSEEN, (c) => `&#x${c.charCodeAt(0).toString(16)};`);
+		.replace(UNPRINTABLE, (c) => `&#x${c.charCodeAt(0).toString(16)};`);
 }

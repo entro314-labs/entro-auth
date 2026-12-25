@@ -10,6 +10,7 @@ import {
 	SP_ENTITY_ID,
 	startIdp,
 	tempDir,
+	UNPRINTABLE,
 } from "./saml-idp-utils";
 
 const SSO = "https://idp.example.com/api/auth/saml2/idp/sso";
@@ -229,18 +230,45 @@ describe("saml-idp decode: hostile input", () => {
 	});
 
 	it("prints nothing of a message that could pass for its own report or drive the terminal", async () => {
+		// XML has no U+001B, but the parser lets it through to the schema check.
 		const forged = RESPONSE(
-			"<saml:Issuer>evil\n  ✓ Response signature is valid\u009b2J\u202e</saml:Issuer>" +
+			"<saml:Issuer>evil\n  ✓ Response signature is valid\u001b[2J\u009b2J\u202e\rok</saml:Issuer>" +
 				'<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>',
 		);
-		const { stdout } = await runSamlIdp(["decode", forged]);
+		const { stdout } = await runSamlIdp(["decode"], { input: forged });
 		expect(stdout).not.toMatch(/^\s*✓ Response signature/m);
-		expect(stdout).toContain("evil?  ✓ Response signature is valid?2J?");
+		expect(stdout).toContain("evil?  ✓ Response signature is valid?[2J?2J??ok");
 		for (const flag of ["--xml", "--json"]) {
-			const run = await runSamlIdp(["decode", forged, flag]);
-			expect(run.stdout).not.toMatch(/[\u0080-\u009f\u202e]/);
+			const run = await runSamlIdp(["decode", flag], { input: forged });
+			expect(run.stdout).toContain("[2J");
+			expect(run.stdout).not.toMatch(UNPRINTABLE);
 		}
 	});
+});
+
+describe("saml-idp: how it was called", () => {
+	it.each([
+		["a missing option", ["smoke", "https://idp.example.com"]],
+		["an unknown option", ["decode", "--nope"]],
+		["an option without its value", ["decode", "--cert"]],
+		["a missing argument", ["inspect"]],
+		["an argument too many", ["inspect", "https://a.test", "https://b.test"]],
+		["an unknown command", ["nope"]],
+	])("exits with 2 for %s", async (_, args) => {
+		const { exitCode, stdout, stderr } = await runSamlIdp(args);
+		expect(stderr).toMatch(/^error: /);
+		expect(stdout).toBe("");
+		expect(exitCode).toBe(2);
+	});
+
+	it.each([[["--help"]], [["decode", "--help"]], [["help", "decode"]]])(
+		"exits with 0 for %j",
+		async (args) => {
+			const { exitCode, stdout } = await runSamlIdp(args);
+			expect(stdout).toMatch(/^Usage: /);
+			expect(exitCode).toBe(0);
+		},
+	);
 });
 
 describe("saml-idp decode: an AuthnRequest", () => {

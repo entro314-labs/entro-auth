@@ -21,6 +21,11 @@ import { cliPath } from "./utils";
 export const SP_ENTITY_ID = "https://sp.example.com/metadata";
 export const SP_ACS = "https://sp.example.com/acs";
 
+/** What a terminal acts on instead of showing: control characters, and those that turn text. */
+export const UNPRINTABLE =
+	// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+	/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+
 /** Runs `entro-auth saml-idp ...` and waits for it, whatever its exit code. */
 export async function runSamlIdp(
 	args: string[],

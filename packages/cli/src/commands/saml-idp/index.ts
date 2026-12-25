@@ -211,12 +211,11 @@ ${EXIT_CODES}`,
 		),
 	);
 
-export const samlIdp = new Command("saml-idp")
-	.description(
-		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
-	)
-	.addCommand(decode)
-	.addCommand(inspect)
-	.addCommand(keygen)
-	.addCommand(spFromMetadata)
-	.addCommand(smoke);
+export const samlIdp = new Command("saml-idp").description(
+	"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
+);
+for (const command of [decode, inspect, keygen, spFromMetadata, smoke])
+	samlIdp.addCommand(command);
+// Commander exits with 1 for a wrong option, which here would read as a check that failed.
+for (const command of [samlIdp, ...samlIdp.commands])
+	command.exitOverride(({ exitCode }) => process.exit(exitCode && 2));

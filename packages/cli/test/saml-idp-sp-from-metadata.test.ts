@@ -7,6 +7,7 @@ import {
 	SP_ENTITY_ID,
 	startIdp,
 	tempDir,
+	UNPRINTABLE,
 } from "./saml-idp-utils";
 
 const certificate = keys.sp.certificate.replace(/-----[^-]+-----|\s/g, "");
@@ -98,6 +99,13 @@ describe("saml-idp sp-from-metadata", () => {
 		expect(exitCode).toBe(2);
 		expect(stdout).toBe("");
 		expect(stderr).toContain(reason);
+	});
+
+	it("prints an entry that cannot drive the terminal, and reads back as it was", async () => {
+		const entityId = "https://sp.example.com/\u009b2J\u202e";
+		const { stdout, stderr } = await run(["--id", "my-sp"], entity(entityId));
+		expect(stdout + stderr).not.toMatch(UNPRINTABLE);
+		expect(JSON.parse(stdout).entityId).toBe(entityId);
 	});
 
 	it("refuses an --id the plugin would refuse", async () => {

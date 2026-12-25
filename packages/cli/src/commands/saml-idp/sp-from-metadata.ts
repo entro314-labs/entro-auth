@@ -4,7 +4,7 @@ import {
 } from "@entro-auth/saml-idp";
 import * as z from "zod";
 import { inputError, readInput } from "./input";
-import { createReport } from "./report";
+import { createReport, printJson } from "./report";
 import { checkUrl, getMetadata } from "./request";
 
 const optionsSchema = z.object({
@@ -55,5 +55,5 @@ export async function spFromMetadata(
 		report.info(
 			"the service provider publishes an encryption certificate, so assertions will be encrypted; remove `encryption` to send them in the clear",
 		);
-	return { report, output: JSON.stringify(entry, null, 2) };
+	return { report, output: printJson(entry) };
 }
