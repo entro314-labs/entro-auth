@@ -8,6 +8,7 @@ import { safeJSONParse } from "@entro-auth/core/utils/json";
 import {
 	createSessionStore,
 	expireCookie,
+	getSignedCookie,
 	setCookieCache,
 } from "entro-auth/cookies";
 import {
@@ -230,10 +231,7 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 		ctx: GenericEndpointContext,
 		sessionId: string,
 	) {
-		const value = await ctx.getSignedCookie(
-			boundCookie(ctx, sessionId).name,
-			ctx.context.secret,
-		);
+		const value = await getSignedCookie(ctx, boundCookie(ctx, sessionId).name);
 		if (
 			typeof value !== "string" ||
 			!value.startsWith(BOUND_COOKIE_VALUE_PREFIX)
@@ -481,9 +479,9 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						);
 					// Never report a registration whose key was not saved.
 					if (!session?.dbscPublicKey) throw invalid();
-					const dontRememberMe = await ctx.getSignedCookie(
+					const dontRememberMe = await getSignedCookie(
+						ctx,
 						ctx.context.authCookies.dontRememberToken.name,
-						ctx.context.secret,
 					);
 					// Replace a cached copy that predates the key.
 					await setCookieCache(
@@ -614,10 +612,7 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						}
 
 						if (!canOfferHere) return;
-						const pending = await ctx.getSignedCookie(
-							pendingCookie.name,
-							ctx.context.secret,
-						);
+						const pending = await getSignedCookie(ctx, pendingCookie.name);
 						if (!pending) return;
 						offerRegistration(ctx, pending);
 						expireCookie(ctx, pendingCookie);

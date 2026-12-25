@@ -106,9 +106,11 @@ function storedOIDCConfig(
 	return row?.oidcConfig as string;
 }
 
+/** Signs in through the provider, coming back to `returnTo` when given one. */
 async function signInThroughProvider(
 	instance: Awaited<ReturnType<typeof createInstance>>,
 	providerId: string,
+	returnTo = instance,
 ) {
 	const headers = new Headers();
 	const res = await instance.client.signIn.sso({
@@ -128,7 +130,7 @@ async function signInThroughProvider(
 	let callbackURL = "";
 	await entroFetch(location, {
 		method: "GET",
-		customFetchImpl: instance.customFetchImpl,
+		customFetchImpl: returnTo.customFetchImpl,
 		headers,
 		onError(context) {
 			callbackURL = context.response.headers.get("location") || "";
@@ -352,6 +354,54 @@ describe("storeClientSecret", () => {
 			.join("\n");
 		expect(loggedText).not.toContain("KMS rejected");
 		expect(loggedText).not.toContain("failing-decrypt-secret");
+	});
+
+	/**
+	 * @see https://github.com/better-auth/better-auth/issues/12636
+	 */
+	it("reads a secret encrypted before a secret rotation, and finishes a sign-in started before it", async () => {
+		tokenRequestSecrets = [];
+		const old = { version: 1, value: "a".repeat(32) };
+		const current = { version: 2, value: "b".repeat(32) };
+		const db = createDatabase();
+		const before = await createInstance(
+			db,
+			{ storeClientSecret: "encrypted" },
+			{ secrets: [old] },
+		);
+		const { headers } = await before.signInWithTestUser();
+		await before.auth.api.registerSSOProvider({
+			body: {
+				issuer,
+				domain: "client-secret.test",
+				providerId: "rotated-provider",
+				oidcConfig: oidcConfig("secret-from-before"),
+			},
+			headers,
+		});
+		const restart = (secrets: (typeof old)[]) =>
+			createInstance(
+				db,
+				{ storeClientSecret: "encrypted" },
+				{ disableTestUser: true, secrets },
+			);
+
+		const rotated = await restart([current, old]);
+		expect(await signInThroughProvider(rotated, "rotated-provider")).toContain(
+			"/dashboard",
+		);
+		expect(tokenRequestSecrets).toEqual(["secret-from-before"]);
+
+		expect(
+			await signInThroughProvider(before, "rotated-provider", rotated),
+		).toContain("/dashboard");
+		expect(
+			await signInThroughProvider(
+				before,
+				"rotated-provider",
+				await restart([current]),
+			),
+		).toContain("error=state_");
 	});
 
 	it("logs the built-in decryption error message, not only its name", async () => {

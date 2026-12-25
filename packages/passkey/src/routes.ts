@@ -30,7 +30,7 @@ import {
 	sensitiveSessionMiddleware,
 	sessionMiddleware,
 } from "entro-auth/api";
-import { setSessionCookie } from "entro-auth/cookies";
+import { getSignedCookie, setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import { parseSessionOutput, parseUserOutput } from "entro-auth/db";
 import * as z from "zod";
@@ -722,10 +722,7 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 			const webAuthnCookie = ctx.context.createAuthCookie(
 				options.advanced.webAuthnChallengeCookie,
 			);
-			const verificationToken = await ctx.getSignedCookie(
-				webAuthnCookie.name,
-				ctx.context.secret,
-			);
+			const verificationToken = await getSignedCookie(ctx, webAuthnCookie.name);
 			if (!verificationToken) {
 				throw APIError.from(
 					"BAD_REQUEST",
@@ -1011,10 +1008,7 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 			const webAuthnCookie = ctx.context.createAuthCookie(
 				options.advanced.webAuthnChallengeCookie,
 			);
-			const verificationToken = await ctx.getSignedCookie(
-				webAuthnCookie.name,
-				ctx.context.secret,
-			);
+			const verificationToken = await getSignedCookie(ctx, webAuthnCookie.name);
 			if (!verificationToken) {
 				throw APIError.from(
 					"BAD_REQUEST",

@@ -10,7 +10,7 @@ import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
 import { isSessionAccepted } from "entro-auth/api";
-import { deleteSessionCookie } from "entro-auth/cookies";
+import { deleteSessionCookie, getSignedCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import { getJwks } from "entro-auth/oauth2";
 import type { JWSAlgorithms } from "entro-auth/plugins";
@@ -725,10 +725,7 @@ async function setLogoutConfirmationState(
 async function getLogoutConfirmationState(
 	ctx: GenericEndpointContext,
 ): Promise<LogoutConfirmationState | null> {
-	const value = await ctx.getSignedCookie(
-		logoutConfirmationCookieName(ctx),
-		ctx.context.secret,
-	);
+	const value = await getSignedCookie(ctx, logoutConfirmationCookieName(ctx));
 	if (typeof value !== "string") return null;
 
 	try {
@@ -787,9 +784,9 @@ function clearLogoutConfirmationState(ctx: GenericEndpointContext): void {
 async function getCurrentBrowserSession(
 	ctx: GenericEndpointContext,
 ): Promise<CurrentBrowserSession | null> {
-	const token = await ctx.getSignedCookie(
+	const token = await getSignedCookie(
+		ctx,
 		ctx.context.authCookies.sessionToken.name,
-		ctx.context.secret,
 	);
 	if (typeof token !== "string" || token.length === 0) return null;
 

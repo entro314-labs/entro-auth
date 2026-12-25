@@ -11,7 +11,10 @@ export const publicSessionMiddleware = (opts: OAuthOptions<Scope[]>) =>
 		const body = isRecord(ctx.body) ? ctx.body : {};
 		// A missing query carries no signature, so it fails the check below.
 		const query = typeof body.oauth_query === "string" ? body.oauth_query : "";
-		const isValid = await verifyOAuthQueryParams(query, ctx.context.secret);
+		const isValid = await verifyOAuthQueryParams(
+			query,
+			ctx.context.secretConfig,
+		);
 		if (!isValid) {
 			throw new APIError("UNAUTHORIZED", {
 				error: "invalid_signature",

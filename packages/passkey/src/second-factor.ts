@@ -10,6 +10,7 @@ import {
 	generateAuthenticationOptions,
 	verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+import { getSignedCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import { parseUserOutput } from "entro-auth/db";
 import type {
@@ -169,10 +170,7 @@ async function checkAssertion(
 	const webAuthnCookie = ctx.context.createAuthCookie(
 		opts.advanced.webAuthnChallengeCookie,
 	);
-	const verificationToken = await ctx.getSignedCookie(
-		webAuthnCookie.name,
-		ctx.context.secret,
-	);
+	const verificationToken = await getSignedCookie(ctx, webAuthnCookie.name);
 	if (!verificationToken) return null;
 	// Consumed whatever follows: a WebAuthn challenge is answered once.
 	const stored =

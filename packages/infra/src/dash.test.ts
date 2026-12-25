@@ -1,3 +1,4 @@
+import type { EntroAuthOptions } from "entro-auth";
 import { organization } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
@@ -248,6 +249,34 @@ describe("dash() events", () => {
 			user: { id: signedIn?.user?.id, email: "ada@example.com" },
 			sessionId: signedIn?.sessionId,
 		});
+	});
+
+	/**
+	 * @see https://github.com/better-auth/better-auth/issues/12636
+	 */
+	it("sends a sign-out of a session signed in before a secret rotation", async () => {
+		const old = { version: 1, value: "old-secret-that-is-at-least-32-chars" };
+		const current = {
+			version: 2,
+			value: "new-secret-that-is-at-least-32-chars",
+		};
+		const before = await setup({ auth: { secrets: [old] } });
+		const cookie = sessionCookie(await before.signUp());
+		const { database }: EntroAuthOptions = before.auth.options;
+		const signOut = async (secrets: (typeof old)[]) => {
+			const { auth, service, settle } = await setup({
+				auth: { database, secrets },
+			});
+			await call(auth, "/sign-out", {}, { cookie });
+			await settle();
+			return ofType(service.events(), "user.signed_out").map(
+				({ user }) => user?.email,
+			);
+		};
+
+		// Without the secret of its cookie, nobody is known to have signed out.
+		expect(await signOut([current])).toEqual([undefined]);
+		expect(await signOut([current, old])).toEqual(["ada@example.com"]);
 	});
 
 	it("sends updates, verification, password resets and revocations", async () => {

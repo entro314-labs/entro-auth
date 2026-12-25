@@ -12,7 +12,11 @@ import {
 	getOAuthState,
 	sessionMiddleware,
 } from "entro-auth/api";
-import { parseSetCookieHeader, splitSetCookieHeader } from "entro-auth/cookies";
+import {
+	getSignedCookie,
+	parseSetCookieHeader,
+	splitSetCookieHeader,
+} from "entro-auth/cookies";
 import { mergeSchema } from "entro-auth/db";
 import type { EntroAuthPlugin } from "entro-auth/types";
 import * as z from "zod";
@@ -148,7 +152,7 @@ async function readHeldQuery(
 	ctx: GenericEndpointContext,
 ): Promise<{ query: string; issuedAtMs?: unknown } | null> {
 	const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
-	const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+	const value = await getSignedCookie(ctx, cookie.name);
 	if (typeof value !== "string" || !value) return null;
 	try {
 		const held: unknown = JSON.parse(value);
@@ -875,7 +879,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const query = typeof oauthQuery === "string" ? oauthQuery : "";
 						const isValid = await verifyOAuthQueryParams(
 							query,
-							ctx.context.secret,
+							ctx.context.secretConfig,
 						);
 						if (!isValid) {
 							throw new APIError("BAD_REQUEST", {
@@ -939,6 +943,15 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				{
 					// Should only capture when session cookie is set (ie after login)
 					matcher(ctx) {
+						// These go on with the request themselves, by what the person
+						// decided. They set the cookie only to refresh the session or
+						// to sign it again after a secret rotation.
+						if (
+							ctx.path === "/oauth2/consent" ||
+							ctx.path === "/oauth2/continue"
+						) {
+							return false;
+						}
 						return parseSetCookieHeader(
 							ctx.context.responseHeaders?.get("set-cookie") || "",
 						).has(ctx.context.authCookies.sessionToken.name);

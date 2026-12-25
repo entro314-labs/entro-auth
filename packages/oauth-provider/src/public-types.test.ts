@@ -1,3 +1,4 @@
+import type { SecretConfig } from "@entro-auth/core";
 import type {
 	AuthMethod,
 	ClientRegistrationEndSessionInput,
@@ -52,7 +53,7 @@ describe("public oauth-provider types", () => {
 		expectTypeOf<
 			typeof import("@entro-auth/oauth-provider").verifyOAuthQueryParams
 		>().toEqualTypeOf<
-			(oauth_query: string, secret: string) => Promise<boolean>
+			(oauth_query: string, secret: string | SecretConfig) => Promise<boolean>
 		>();
 	});
 

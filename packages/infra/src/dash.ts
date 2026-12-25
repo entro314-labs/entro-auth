@@ -7,6 +7,7 @@ import { createAuthMiddleware } from "@entro-auth/core/api";
 import { defineRequestState, hasRequestState } from "@entro-auth/core/context";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { findResetPasswordVerification } from "@entro-auth/core/utils/reset-password-token";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
 import type { InfraOptions } from "./client";
 import { isInfraError, resolveApiKey } from "./client";
@@ -627,12 +628,16 @@ export const dash = (options?: DashOptions | undefined) => {
 						// still exists: who is signing out, whose password is reset.
 						await guarded(ctx.context, "a request was not read", async () => {
 							if (ctx.path === "/sign-out") {
-								const token = await ctx.getSignedCookie(
-									ctx.context.authCookies.sessionToken.name,
-									ctx.context.secret,
+								const cookie = await verifyWithSecrets(
+									ctx.context.secretConfig,
+									(secret) =>
+										ctx.getSignedCookie(
+											ctx.context.authCookies.sessionToken.name,
+											secret,
+										),
 								);
-								const found = token
-									? await ctx.context.internalAdapter.findSession(token)
+								const found = cookie
+									? await ctx.context.internalAdapter.findSession(cookie.value)
 									: null;
 								if (found) {
 									await signingOut.set({

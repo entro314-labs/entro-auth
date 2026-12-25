@@ -3,6 +3,7 @@ import {
 	createAuthEndpoint,
 	getAuthoritativeSessionFromCtx,
 } from "entro-auth/api";
+import { getSignedCookie } from "entro-auth/cookies";
 import * as z from "zod";
 import type { IdpIdentity } from "../saml/identity";
 import { idpBaseURL, SSO_PATH } from "../saml/idp";
@@ -102,7 +103,7 @@ export async function bindingValue(
 	create: boolean,
 ): Promise<string | null> {
 	const cookie = ctx.context.createAuthCookie(BINDING_COOKIE);
-	const existing = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+	const existing = await getSignedCookie(ctx, cookie.name);
 	if (existing) return existing;
 	if (!create) return null;
 	const value = newOpaqueToken();

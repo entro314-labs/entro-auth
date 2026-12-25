@@ -1,11 +1,16 @@
 import { APIError } from "@entro-auth/call";
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+	SecretConfig,
+} from "@entro-auth/core";
 import { findAllPages } from "@entro-auth/core/db/internal";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { base64Url } from "@entro-auth/core/utils/base64";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { isLoopbackHost } from "@entro-auth/core/utils/host";
 import { isRecord } from "@entro-auth/core/utils/is-record";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import {
 	constantTimeEqual,
 	deriveEncryptionKey,
@@ -362,34 +367,36 @@ function getTrustedClientCache(
 
 /**
  * Verify the signature and expiration of an OAuth query issued by this provider.
- * Use the provider's current auth secret on the server before displaying a
- * consent page. A valid signature does not replace client or session checks.
+ * Use it on the server before displaying a consent page. A valid signature does
+ * not replace client or session checks.
+ *
+ * @param secret - `secretConfig` of `await auth.$context`, which accepts a
+ * query signed with any configured secret, or one secret to check with.
  */
 export async function verifyOAuthQueryParams(
 	oauth_query: string,
-	secret: string,
+	secret: string | SecretConfig,
 ) {
 	const queryParams = new URLSearchParams(oauth_query);
 	const sig = queryParams.get("sig");
 	const sigs = queryParams.getAll("sig");
 	const exp = Number(queryParams.get("exp"));
 	queryParams.delete("sig");
-	const verifySig = await makeSignature(
-		canonicalizeOAuthQueryParams(queryParams).toString(),
-		secret,
-	);
+	if (sigs.length !== 1 || !sig || !(new Date(exp * 1000) >= new Date())) {
+		return false;
+	}
+	const query = canonicalizeOAuthQueryParams(queryParams).toString();
 	// A standard base64 `sig` can carry `+`, which reads back as a space once
 	// something in front of the server decodes the query. Restore it, then
 	// compare both sides in base64url so either alphabet matches.
-	return (
-		sigs.length === 1 &&
-		!!sig &&
+	const provided = toBase64Url(sig.replace(/ /g, "+"));
+	const verified = await verifyWithSecrets(secret, async (candidate) =>
 		constantTimeEqual(
-			toBase64Url(sig.replace(/ /g, "+")),
-			toBase64Url(verifySig),
-		) &&
-		new Date(exp * 1000) >= new Date()
+			provided,
+			toBase64Url(await makeSignature(query, candidate)),
+		),
 	);
+	return verified !== null;
 }
 
 /**

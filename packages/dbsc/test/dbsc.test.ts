@@ -59,11 +59,17 @@ function readRefreshChallenge(response: Response) {
 	return header ? (/^"([^"]+)"/.exec(header)?.[1] ?? null) : null;
 }
 
-async function setup(overrides: Partial<EntroAuthOptions> = {}) {
-	const instance = await getTestInstance({
-		plugins: [dbsc()],
-		...overrides,
-	});
+async function setup(
+	overrides: Partial<EntroAuthOptions> = {},
+	config?: { disableTestUser?: boolean },
+) {
+	const instance = await getTestInstance(
+		{
+			plugins: [dbsc()],
+			...overrides,
+		},
+		config,
+	);
 	const { auth, testUser } = instance;
 
 	async function send(
@@ -993,5 +999,93 @@ describe("dbsc error codes", () => {
 		expect(clientEntry.DBSC_ERROR_CODES).toBe(DBSC_ERROR_CODES);
 		expect(clientEntry.dbscClient().$ERROR_CODES).toBe(DBSC_ERROR_CODES);
 		expect(dbsc().$ERROR_CODES).toBe(DBSC_ERROR_CODES);
+	});
+});
+
+/**
+ * @see https://github.com/better-auth/better-auth/issues/12636
+ */
+describe("dbsc across a secret rotation", () => {
+	const old = { version: 1, value: "old-secret-that-is-at-least-32-chars" };
+	const current = { version: 2, value: "new-secret-that-is-at-least-32-chars" };
+
+	/** The same application before, during and after a rotation. */
+	async function rotation(overrides: Partial<EntroAuthOptions> = {}) {
+		const before = await setup({ ...overrides, secrets: [old] });
+		const { database }: EntroAuthOptions = before.auth.options;
+		const restart = (secrets: (typeof old)[]) =>
+			setup({ ...overrides, database, secrets }, { disableTestUser: true });
+		return {
+			before,
+			rotated: await restart([current, old]),
+			dropped: await restart([current]),
+		};
+	}
+
+	it("keeps a bound session signed in, and still refreshes it", async () => {
+		const { before, rotated, dropped } = await rotation();
+		const { browser, sessionIdentifier, nextChallenge } =
+			await before.signInAndBind();
+
+		expect(await dropped.getSession(browser)).toBeNull();
+		expect(await rotated.getSession(browser)).not.toBeNull();
+
+		const proof = await browser.sign(nextChallenge!);
+		const ended = await dropped.refresh(browser, sessionIdentifier, proof);
+		expect(await ended.json()).toMatchObject({ continue: false });
+		const refreshed = await rotated.refresh(browser, sessionIdentifier, proof);
+		expect(await refreshed.json()).toMatchObject({
+			session_identifier: sessionIdentifier,
+		});
+		// The refreshed cookie and the session's own are under the new secret.
+		expect(await dropped.getSession(browser)).not.toBeNull();
+	});
+
+	it("still makes an offer that was deferred", async () => {
+		const { before, rotated, dropped } = await rotation();
+		const browser = await createBrowser();
+		browser.store(
+			await before.auth.api.signInEmail({
+				body: {
+					email: before.testUser.email,
+					password: before.testUser.password,
+				},
+				headers: new Headers({ "sec-fetch-site": "same-origin" }),
+				asResponse: true,
+			}),
+		);
+
+		const missed = await dropped.send(browser, "/get-session");
+		expect(readRegistrationChallenge(missed)).toBeNull();
+		const offered = await rotated.send(browser, "/get-session");
+		const challenge = readRegistrationChallenge(offered);
+		expect(challenge).not.toBeNull();
+		expect((await rotated.register(browser, challenge!)).status).toBe(200);
+	});
+
+	it("does not have a session remembered that is not to be, when it is bound", async () => {
+		const { before, rotated } = await rotation({
+			session: { cookieCache: { enabled: true } },
+		});
+		const browser = await createBrowser();
+		const signedIn = await before.send(browser, "/sign-in/email", {
+			method: "POST",
+			body: {
+				email: before.testUser.email,
+				password: before.testUser.password,
+				rememberMe: false,
+			},
+		});
+
+		const bound = await rotated.register(
+			browser,
+			readRegistrationChallenge(signedIn)!,
+		);
+		expect(bound.status).toBe(200);
+		const cache = parseSetCookieHeader(
+			bound.headers.get("set-cookie") ?? "",
+		).get("entro-auth.session_data");
+		expect(cache?.value).toBeTruthy();
+		expect(cache?.["max-age"]).toBeUndefined();
 	});
 });
