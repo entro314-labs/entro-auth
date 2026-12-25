@@ -610,6 +610,21 @@ function createClientJwksFetchError(): APIError {
 	});
 }
 
+/**
+ * A stored key set that no longer passes the checks stops its client from
+ * signing in, and the client only reads `invalid_client`. The log tells
+ * whoever runs the server which client to repair.
+ */
+function warnOfStoredJwks(
+	ctx: GenericEndpointContext,
+	client: SchemaClient<Scope[]>,
+	reason: string,
+): void {
+	ctx.context.logger.warn(
+		`[oauth-provider] Client ${client.clientId} cannot authenticate with private_key_jwt: its stored key set was refused (${reason}). Update the client's jwks.`,
+	);
+}
+
 async function fetchClientJwks(
 	ctx: GenericEndpointContext,
 	opts: OAuthOptions<Scope[]>,
@@ -621,6 +636,7 @@ async function fetchClientJwks(
 		let parsedJwks: unknown = client.jwks;
 		if (typeof client.jwks === "string") {
 			if (exceedsMaxClientJwksStringBytes(client.jwks)) {
+				warnOfStoredJwks(ctx, client, "jwks must not exceed 64 KiB");
 				throw new APIError("BAD_REQUEST", {
 					error_description: "jwks must not exceed 64 KiB",
 					error: "invalid_client",
@@ -629,6 +645,7 @@ async function fetchClientJwks(
 			try {
 				parsedJwks = JSON.parse(client.jwks);
 			} catch {
+				warnOfStoredJwks(ctx, client, "jwks is not valid JSON");
 				throw new APIError("BAD_REQUEST", {
 					error_description:
 						"jwks must be an RFC 7517 JWK Set object with a non-empty keys array",
@@ -638,6 +655,7 @@ async function fetchClientJwks(
 		}
 		const result = validatePublicClientJwks(parsedJwks);
 		if (!result.valid) {
+			warnOfStoredJwks(ctx, client, result.error);
 			throw new APIError("BAD_REQUEST", {
 				error_description: result.error,
 				error: "invalid_client",

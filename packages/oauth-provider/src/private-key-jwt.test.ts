@@ -2409,6 +2409,7 @@ describe("private_key_jwt authentication", async () => {
 			"returns 400 invalid_client on $name during assertion lookup",
 			async ({ rawJwks, expectedDescription }) => {
 				const authCtx = await auth.$context;
+				const warn = vi.spyOn(authCtx.logger, "warn");
 				const badClientId = `bad-jwks-${crypto.randomUUID()}`;
 				await authCtx.adapter.create({
 					model: "oauthClient",
@@ -2439,6 +2440,14 @@ describe("private_key_jwt authentication", async () => {
 					error: "invalid_client",
 					error_description: expectedDescription,
 				});
+				// The client reads `invalid_client`; the server's log names the
+				// client and the reason, for whoever has to repair the row.
+				expect(warn).toHaveBeenCalledWith(
+					expect.stringMatching(
+						new RegExp(`Client ${badClientId} cannot authenticate.*jwks`),
+					),
+				);
+				warn.mockRestore();
 			},
 		);
 	});
