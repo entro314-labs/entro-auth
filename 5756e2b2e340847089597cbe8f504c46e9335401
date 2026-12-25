@@ -1,0 +1,1 @@
+BREAKING CHANGE: a provider sign-in whose account id is a number outside the safe integer range is refused (OAUTH_ACCOUNT_SUBJECT_INVALID); return the id as a string from the provider's profile mapping. Refreshed provider tokens are refused when their ID token names another subject or issuer. A secret version in secrets or ENTRO_AUTH_SECRETS must be a plain non-negative integer.
