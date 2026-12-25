@@ -333,6 +333,7 @@ describe("hasPermission canonicalization and bounds", () => {
 		const context = await auth.$context;
 		const ctx = { context } as unknown as GenericEndpointContext;
 		const findManySpy = vi.spyOn(context.adapter, "findMany");
+		const warn = vi.spyOn(context.logger, "warn");
 
 		const tooManyRoles = [
 			"owner",
@@ -357,6 +358,10 @@ describe("hasPermission canonicalization and bounds", () => {
 			},
 		});
 		expect(findManySpy).not.toHaveBeenCalled();
+		// The member cannot fix this, so the log says where to look.
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringMatching(/organization org-1.*more than 64 distinct roles/),
+		);
 	});
 
 	it("rejects oversized permission requests before dynamic role DB queries", async () => {

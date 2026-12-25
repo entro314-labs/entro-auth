@@ -90,6 +90,13 @@ export const hasPermission = async (
 		if (prepared.reason === "missing_permissions") {
 			return false;
 		}
+		if (prepared.reason === "too_many_roles") {
+			// The member cannot fix this and the caller only sees the code, so
+			// the log names the organization for whoever can remove the roles.
+			ctx.context.logger.warn(
+				`[organization] A permission check was refused in organization ${input.organizationId}: the member holds more than 64 distinct roles. Remove roles from the member to let their checks through.`,
+			);
+		}
 		throwPermissionCheckError(prepared.reason);
 	}
 	if (prepared.roles.length === 0) {
