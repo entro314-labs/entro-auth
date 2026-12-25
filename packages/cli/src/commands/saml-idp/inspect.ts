@@ -1,6 +1,6 @@
 import * as z from "zod";
+import { checkUrl, getMetadata } from "./fetch";
 import { createReport } from "./report";
-import { checkUrl, getMetadata } from "./request";
 import {
 	metadataUrl,
 	parseXml,

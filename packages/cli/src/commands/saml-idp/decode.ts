@@ -6,6 +6,7 @@ import type {
 } from "@entro-auth/saml-idp/tools";
 import * as z from "zod";
 import { decryptAssertion, readEncrypted } from "./decrypt";
+import { checkUrl, getMetadata } from "./fetch";
 import {
 	decodeBase64,
 	decodeUtf8,
@@ -16,7 +17,6 @@ import {
 } from "./input";
 import { createReport, renderXml } from "./report";
 import type { Report } from "./report";
-import { checkUrl, getMetadata } from "./request";
 import {
 	child,
 	children,

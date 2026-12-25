@@ -181,7 +181,8 @@ function buildResponseXml(
 
 type Signing = {
 	keyObject: KeyObject;
-	certificate: string;
+	/** Included in the signature; without it, the receiver must already have it. */
+	certificate?: string | undefined;
 	signatureAlgorithm: SignatureAlgorithm;
 	digestAlgorithm: DigestAlgorithm;
 };

@@ -11,7 +11,7 @@ The `saml-idp` commands of the [CLI](/docs/concepts/cli) help you set up an iden
 @entro-auth/saml-idp
 ```
 
-Anywhere else, have `npx` fetch both packages. No project is needed then:
+Anywhere else, have `npx` fetch both packages. No project is needed then, except for `check-config`:
 
 ```bash
 npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp --help
@@ -23,6 +23,8 @@ npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp
 | [`inspect`](#inspect-the-metadata)            | Reads an identity provider's metadata and checks it.                  |
 | [`keygen`](#create-a-signing-key)             | Creates a signing key and its certificate.                            |
 | [`sp-from-metadata`](#add-a-service-provider) | Prints a `serviceProviders` entry from a service provider's metadata. |
+| [`check-config`](#check-the-configuration)    | Checks the `samlIdp()` options in your auth config.                   |
+| [`request`](#try-a-sign-in-by-hand)           | Makes a sign-in request to try an identity provider by hand.          |
 | [`smoke`](#test-a-deployment)                 | Sends a running identity provider requests it must refuse.            |
 
 Add `--help` to a command for all its options.
@@ -84,6 +86,32 @@ This turns a service provider's metadata, from a URL, a file, or standard input,
 
 The entry decides where assertions go, and the metadata's own signature is not checked, so review it before you use it.
 
+## Check the configuration
+
+```bash
+npx @entro-auth/cli@latest saml-idp check-config
+```
+
+`check-config` checks the options of `samlIdp()` in your auth config. Run it in your project. It finds the file as the other commands do, or takes it from `--config`, and runs it with the variables of your `.env` file. The application is not started, and the database is not queried.
+
+It lists every option the plugin refuses, or the plugin's warnings, what the identity provider and each service provider are set to do, and the dates and keys of their certificates. It fails on a refused option and on an expired certificate. Private keys and secrets are never printed. Service providers and keys stored in the database are not checked.
+
+## Try a sign-in by hand
+
+```bash
+npx @entro-auth/cli@latest saml-idp request https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+```
+
+This prints a URL with an AuthnRequest of a service provider that is registered on your server. The command only fetches the metadata: the request is sent when you open the URL in a browser. Open it once, within 5 minutes, because your server refuses a request that it has seen or that is older. The Response goes to the ACS URL of the service provider, and [`decode`](#decode-a-message) explains it.
+
+The URL alone goes to standard output, and what is in the request to standard error. For HTTP-POST, the output is an HTML page with a button that sends the request. `--sign-key` signs the request with the private key of the service provider:
+
+```bash
+npx @entro-auth/cli@latest saml-idp request https://auth.example.com --sp https://app.example.com/metadata --binding post --sign-key sp.key > request.html
+```
+
+`--force-authn` asks for a new sign-in, and `--passive` for an answer without any page. `--name-id-format`, `--authn-context`, and `--relay-state` set those parts of the request.
+
 ## Test a deployment
 
 ```bash
@@ -107,4 +135,4 @@ npx @entro-auth/cli@latest saml-idp inspect http://localhost:3000 --allow-privat
 
 If Entro Auth is not mounted at `/api/auth`, pass its path with `--base-path`.
 
-Every command except `sp-from-metadata` takes `--json`. The exit code is `0` when every check passed, `1` when one failed, and `2` when the command could not run, for example because the input is not SAML.
+Every command except `sp-from-metadata` takes `--json`. With it, `request` prints the URL or the page in the report. The exit code is `0` when every check passed, `1` when one failed, and `2` when the command could not run, for example because the input is not SAML.

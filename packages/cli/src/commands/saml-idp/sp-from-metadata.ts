@@ -1,7 +1,7 @@
 import * as z from "zod";
+import { checkUrl, getMetadata } from "./fetch";
 import { inputError, readInput } from "./input";
 import { createReport, printJson } from "./report";
-import { checkUrl, getMetadata } from "./request";
 import { isSpMetadataError, serviceProviderFromMetadata } from "./tools";
 
 const optionsSchema = z.object({

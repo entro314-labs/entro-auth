@@ -3,6 +3,7 @@ import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 import type { EntroAuthPlugin } from "entro-auth";
 import { mergeSchema } from "entro-auth/db";
 import { warnUserWritableFields } from "./attributes";
+import { describeOptions, setDescription } from "./describe";
 import { initEndpoint } from "./endpoints/init";
 import { tenantOf } from "./endpoints/issue";
 import { metadataEndpoint, tenantMetadataEndpoint } from "./endpoints/metadata";
@@ -212,22 +213,30 @@ export const samlIdp = (options: SamlIdpOptions) => {
 			: {}),
 	};
 
-	return {
+	/** Everything warned of so far, for `describeSamlIdp`. */
+	const warnings = new Set(resolved.warnings);
+	const plugin = {
 		id: "saml-idp",
 		version: PACKAGE_VERSION,
 		init(ctx) {
-			for (const w of resolved.warnings) ctx.logger.warn(`[saml-idp] ${w}`);
+			const startup = {
+				warn(message: string) {
+					ctx.logger.warn(message);
+					warnings.add(message.replace("[saml-idp] ", ""));
+				},
+			};
+			for (const w of resolved.warnings) startup.warn(`[saml-idp] ${w}`);
 			if (
 				resolved.identifierSecret === undefined &&
 				typeof (ctx as unknown as { secretConfig: unknown }).secretConfig !==
 					"string"
 			)
-				ctx.logger.warn(
+				startup.warn(
 					"[saml-idp] persistent NameIDs and SessionIndex values are derived from the oldest of Entro Auth's secrets (the legacy `secret`, else the lowest version in `secrets`). Removing that secret changes them for every user at every service provider. Set samlIdp({ identifierSecret }) to keep them.",
 				);
 			for (const sp of resolved.serviceProviders) {
-				warnClaimableOrganizations(ctx.logger, ctx.options.plugins, sp);
-				warnUserWritableFields(ctx.logger, ctx.options.user, sp);
+				warnClaimableOrganizations(startup, ctx.options.plugins, sp);
+				warnUserWritableFields(startup, ctx.options.user, sp);
 			}
 			// Stored SPs are checked when saved and again at issuance.
 			const nameIdIssues = resolved.serviceProviders.flatMap((sp) => {
@@ -246,7 +255,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 					ctx.baseURL &&
 					trimSlashes(ctx.baseURL) !== resolved.baseURL
 				)
-					ctx.logger.warn(
+					startup.warn(
 						`[saml-idp] samlIdp baseURL resolves to ${resolved.baseURL} but Entro Auth's is ${ctx.baseURL}: the IdP's metadata and Destination check use ${resolved.baseURL}. Usually both should be the same; or leave samlIdp's unset.`,
 					);
 			}
@@ -273,7 +282,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 				if (tenantIssues.length) throw samlIdpConfigError(tenantIssues);
 			}
 			if (!resolved.baseURL && !ctx.options.baseURL)
-				ctx.logger.warn(
+				startup.warn(
 					"[saml-idp] no baseURL: the IdP's SSO URL (metadata, Destination check, resume links) follows the request's Host header. Set samlIdp({ baseURL }) or Entro Auth's baseURL.",
 				);
 			// Session hooks use this init context, never the hook's: a host deleting sessions from its
@@ -284,7 +293,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 				ctx.options.secondaryStorage &&
 				!ctx.options.session?.storeSessionInDatabase
 			)
-				ctx.logger.warn(
+				startup.warn(
 					"[saml-idp] sessions live only in secondaryStorage, so Entro Auth deletes them without database hooks: events.onSessionEnded won't fire. Set session.storeSessionInDatabase: true to get it.",
 				);
 			const sink = {
@@ -453,6 +462,9 @@ export const samlIdp = (options: SamlIdpOptions) => {
 		) as EntroAuthPluginDBSchema,
 		$ERROR_CODES: SAML_IDP_ERROR_CODES,
 		// No `options` (API decision 3): by convention it holds a plugin's configuration, and ours
-		// includes the signing key; the internal SP directory isn't public either.
+		// includes the signing key; the internal SP directory isn't public either. Tools get a
+		// description without keys and secrets.
 	} satisfies EntroAuthPlugin;
+	setDescription(plugin, () => describeOptions(resolved, warnings));
+	return plugin;
 };

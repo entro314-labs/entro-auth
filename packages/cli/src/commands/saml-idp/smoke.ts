@@ -1,9 +1,9 @@
 import { deflateRawSync } from "node:zlib";
 import { base64 } from "@entro-auth/core/utils/base64";
 import * as z from "zod";
+import { checkUrl, createFetch, getMetadata } from "./fetch";
 import { decodeBase64, decodeUtf8, inputError, reasonOf } from "./input";
 import { createReport } from "./report";
-import { checkUrl, createFetch, getMetadata } from "./request";
 import {
 	child,
 	children,

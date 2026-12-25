@@ -65,9 +65,11 @@ const tools: Partial<Tools> = await import(href).catch((e: unknown) => {
 export const {
 	decodeAuthnRequest = misfit(),
 	defaultSchemaValidator = misfit(),
+	describeSamlIdp = misfit(),
 	escapeXml = misfit(),
 	fetchMetadata = misfit(),
 	isElement = misfit(),
+	isSamlIdpConfigError = misfit(),
 	isSpMetadataError = misfit(),
 	logSafe = misfit(),
 	MAX_METADATA_BYTES = misfit(),
@@ -77,8 +79,10 @@ export const {
 	parseXmlStrict = misfit(),
 	precheckXml = misfit(),
 	readLimited = misfit(),
+	redirectBindingUrl = misfit(),
 	selfSignedCertificate = misfit(),
 	serviceProviderFromMetadata = misfit(),
+	signElement = misfit(),
 	verifyEnvelopedSignature = misfit(),
 	verifyMessageSignature = misfit(),
 } = tools;

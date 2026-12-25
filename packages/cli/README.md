@@ -57,8 +57,9 @@ npx @entro-auth/cli@latest secret
 ### **SAML identity provider**
 
 The `saml-idp` commands decode SAML messages, inspect and test an identity
-provider built with `@entro-auth/saml-idp`, create its signing key, and turn a
-service provider's metadata into configuration. They need that package, which
+provider built with `@entro-auth/saml-idp`, check its options, create its signing
+key and test requests, and turn a service provider's metadata into
+configuration. They need that package, which
 the CLI does not install: run them in a project that has it.
 
 ```bash title="terminal"

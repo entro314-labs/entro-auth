@@ -7,12 +7,16 @@
  *
  * @module
  */
+export { describeSamlIdp } from "./describe";
+export type { SamlIdpDescription } from "./describe";
+export { isSamlIdpConfigError } from "./options";
 export { selfSignedCertificate } from "./saml/certificate";
 export {
 	fetchMetadata,
 	MAX_METADATA_BYTES,
 	readLimited,
 } from "./saml/fetch-metadata";
+export { redirectBindingUrl } from "./saml/logout";
 export {
 	decodeAuthnRequest,
 	isSamlRequestError,
@@ -22,7 +26,7 @@ export {
 	verifyMessageSignature,
 } from "./saml/request";
 export type { RawAuthnRequest } from "./saml/request";
-export { escapeXml, newSamlId } from "./saml/response";
+export { escapeXml, newSamlId, signElement } from "./saml/response";
 export {
 	isSpMetadataError,
 	serviceProviderFromMetadata,

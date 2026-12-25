@@ -219,10 +219,103 @@ ${EXIT_CODES}`,
 		),
 	);
 
+const checkConfig = new Command("check-config")
+	.description(
+		"check the samlIdp() options in your auth config, without starting the application",
+	)
+	.option(
+		"-c, --cwd <cwd>",
+		"the working directory. defaults to the current directory.",
+		process.cwd(),
+	)
+	.option("--config <config>", "the path to the Entro Auth configuration file.")
+	.option(...json)
+	.addHelpText(
+		"after",
+		`
+It loads your auth config file as migrate and check do, so it runs that file, with
+the environment variables of your .env file. It does not query the database, sends
+nothing, and prints no private key and no secret.
+${EXIT_CODES}`,
+	)
+	.action(async (options: { json?: boolean }) => {
+		await print(options.json === true, async () =>
+			(await import("./check-config")).checkConfig(options),
+		);
+		// The application may keep connections or timers open. Not before the output is out.
+		process.stdout.write("", () => process.exit());
+	});
+
+const request = new Command("request")
+	.description(
+		"make a sign-in request (AuthnRequest) of a service provider, to try an identity provider by hand",
+	)
+	.argument(
+		"<idp-url>",
+		"the identity provider's origin, such as https://auth.example.com, or its metadata URL",
+	)
+	.requiredOption("--sp <entity-id>", "the service provider's entity ID")
+	.option(
+		"--acs <url>",
+		"ask for the Response at this ACS URL; without it, the identity provider uses the first it has registered",
+	)
+	.option(
+		"--binding <binding>",
+		"redirect prints a URL, post an HTML page with a form",
+		"redirect",
+	)
+	.option("--relay-state <value>", "the RelayState to send along")
+	.option("--force-authn", "ask that the user signs in again")
+	.option("--passive", "ask for an answer without showing the user anything")
+	.option(
+		"--name-id-format <format>",
+		"email, persistent, transient, unspecified or a URN",
+	)
+	.option(
+		"--authn-context <uri>",
+		"the authentication context class to require, such as https://refeds.org/profile/mfa",
+	)
+	.option(
+		"--sign-key <file>",
+		"sign it with this private key of the service provider",
+	)
+	.option(
+		"--sig-alg <algorithm>",
+		"how to sign it: rsa-sha256 or rsa-sha512",
+		"rsa-sha256",
+	)
+	.option(...basePath)
+	.option(...allowPrivate)
+	.option(...json)
+	.addHelpText(
+		"after",
+		`
+What it makes: the URL that carries the request, or with --binding post an HTML
+page whose button sends it. That alone goes to standard output, and a report of
+what is in it to standard error. It is not sent: this command only fetches the
+metadata of <idp-url>, for its SSO URL. The request is sent when you open the URL
+in a browser, or press the button. An identity provider takes it once, and for
+about 5 minutes. The Response then goes to the service provider's ACS URL.
+${EXIT_CODES}`,
+	)
+	.action((idp: string, options: { json?: boolean }) =>
+		print(options.json === true, async () =>
+			(await import("./request")).request(idp, options),
+		),
+	);
+
 export const samlIdp = new Command("saml-idp").description(
 	"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
 );
-for (const command of [decode, inspect, keygen, spFromMetadata, smoke])
+for (const command of [
+	decode,
+	inspect,
+	keygen,
+	spFromMetadata,
+	request,
+	checkConfig,
+	smoke,
+])
 	samlIdp.addCommand(command);
 // Commander exits with 1 for a wrong option, which here would read as a check that failed.
 for (const command of [samlIdp, ...samlIdp.commands])

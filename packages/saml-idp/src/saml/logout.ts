@@ -211,25 +211,30 @@ function toBase64(bytes: Uint8Array): string {
 	return btoa(bin);
 }
 
-/** HTTP-Redirect binding: DEFLATE + base64, query signed over SAMLx&RelayState&SigAlg (Bindings §3.4.4.1). */
+/**
+ * HTTP-Redirect binding: DEFLATE + base64, query signed over SAMLx&RelayState&SigAlg (Bindings
+ * §3.4.4.1), or not signed without `signing`.
+ */
 export function redirectBindingUrl(
 	url: string,
 	param: "SAMLRequest" | "SAMLResponse",
 	xml: string,
 	relayState: string | undefined,
-	signing: Signing,
+	signing: Pick<Signing, "keyObject" | "signatureAlgorithm"> | undefined,
 ): string {
 	let q = `${param}=${encodeURIComponent(toBase64(deflateRawSync(new TextEncoder().encode(xml))))}`;
 	if (relayState !== undefined)
 		q += `&RelayState=${encodeURIComponent(relayState)}`;
-	q += `&SigAlg=${encodeURIComponent(SIGNATURE_ALGORITHM_URI[signing.signatureAlgorithm])}`;
-	const hash =
-		signing.signatureAlgorithm === "rsa-sha512"
-			? "sha512"
-			: signing.signatureAlgorithm === "rsa-sha1"
-				? "sha1"
-				: "sha256";
-	q += `&Signature=${encodeURIComponent(toBase64(cryptoSign(hash, new TextEncoder().encode(q), signing.keyObject)))}`;
+	if (signing) {
+		q += `&SigAlg=${encodeURIComponent(SIGNATURE_ALGORITHM_URI[signing.signatureAlgorithm])}`;
+		const hash =
+			signing.signatureAlgorithm === "rsa-sha512"
+				? "sha512"
+				: signing.signatureAlgorithm === "rsa-sha1"
+					? "sha1"
+					: "sha256";
+		q += `&Signature=${encodeURIComponent(toBase64(cryptoSign(hash, new TextEncoder().encode(q), signing.keyObject)))}`;
+	}
 	return `${url}${url.includes("?") ? "&" : "?"}${q}`;
 }
 

@@ -11,7 +11,7 @@ Polecenia `saml-idp` z [CLI](/docs/concepts/cli) pomagają skonfigurować dostaw
 @entro-auth/saml-idp
 ```
 
-Gdziekolwiek indziej niech `npx` pobierze oba pakiety. Projekt nie jest wtedy potrzebny:
+Gdziekolwiek indziej niech `npx` pobierze oba pakiety. Projekt nie jest wtedy potrzebny, z wyjątkiem `check-config`:
 
 ```bash
 npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp --help
@@ -23,6 +23,8 @@ npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp
 | [`inspect`](#inspect-the-metadata)            | Odczytuje metadane dostawcy tożsamości i je sprawdza.                    |
 | [`keygen`](#create-a-signing-key)             | Tworzy klucz podpisujący i jego certyfikat.                              |
 | [`sp-from-metadata`](#add-a-service-provider) | Wypisuje wpis `serviceProviders` na podstawie metadanych dostawcy usług. |
+| [`check-config`](#check-the-configuration)    | Sprawdza opcje `samlIdp()` w twojej konfiguracji auth.                   |
+| [`request`](#try-a-sign-in-by-hand)           | Tworzy żądanie logowania do ręcznego wypróbowania dostawcy tożsamości.   |
 | [`smoke`](#test-a-deployment)                 | Wysyła działającemu dostawcy tożsamości żądania, które musi odrzucić.    |
 
 Dodaj `--help` do polecenia, aby zobaczyć wszystkie jego opcje.
@@ -84,6 +86,32 @@ Zamienia to metadane dostawcy usług, z adresu URL, pliku lub standardowego wej�
 
 Wpis decyduje, dokąd trafiają asercje, a podpis samych metadanych nie jest sprawdzany, więc przejrzyj go przed użyciem.
 
+## Sprawdzanie konfiguracji \[#check-the-configuration]
+
+```bash
+npx @entro-auth/cli@latest saml-idp check-config
+```
+
+`check-config` sprawdza opcje `samlIdp()` w twojej konfiguracji auth. Uruchom je w swoim projekcie. Znajduje plik tak jak inne polecenia albo bierze go z `--config` i wykonuje go ze zmiennymi z twojego pliku `.env`. Aplikacja nie jest uruchamiana, a do bazy danych nie trafiają żadne zapytania.
+
+Wypisuje każdą opcję, którą wtyczka odrzuca, albo ostrzeżenia wtyczki, to, co mają robić dostawca tożsamości i każdy dostawca usług, oraz daty i klucze ich certyfikatów. Kończy się niepowodzeniem przy odrzuconej opcji i przy certyfikacie, który wygasł. Klucze prywatne i sekrety nigdy nie są wypisywane. Dostawcy usług i klucze zapisane w bazie danych nie są sprawdzane.
+
+## Ręczne wypróbowanie logowania \[#try-a-sign-in-by-hand]
+
+```bash
+npx @entro-auth/cli@latest saml-idp request https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+```
+
+Wypisuje to adres URL z AuthnRequest dostawcy usług zarejestrowanego na twoim serwerze. Polecenie pobiera tylko metadane: żądanie zostaje wysłane, gdy otworzysz ten adres w przeglądarce. Otwórz go raz, w ciągu 5 minut, bo twój serwer odrzuca żądanie, które już widział albo które jest starsze. Odpowiedź trafia pod adres URL ACS dostawcy usług, a [`decode`](#decode-a-message) ją objaśnia.
+
+Na standardowe wyjście trafia sam adres URL, a zawartość żądania na standardowe wyjście błędów. Dla HTTP-POST wynikiem jest strona HTML z przyciskiem, który wysyła żądanie. `--sign-key` podpisuje żądanie kluczem prywatnym dostawcy usług:
+
+```bash
+npx @entro-auth/cli@latest saml-idp request https://auth.example.com --sp https://app.example.com/metadata --binding post --sign-key sp.key > request.html
+```
+
+`--force-authn` prosi o ponowne logowanie, a `--passive` o odpowiedź bez pokazywania strony. `--name-id-format`, `--authn-context` i `--relay-state` ustawiają te części żądania.
+
 ## Testowanie wdrożenia \[#test-a-deployment]
 
 ```bash
@@ -107,4 +135,4 @@ npx @entro-auth/cli@latest saml-idp inspect http://localhost:3000 --allow-privat
 
 Jeśli Entro Auth nie działa pod `/api/auth`, podaj jego ścieżkę opcją `--base-path`.
 
-Każde polecenie oprócz `sp-from-metadata` przyjmuje `--json`. Kod wyjścia to `0`, gdy wszystkie kontrole się powiodły, `1`, gdy któraś się nie powiodła, i `2`, gdy polecenie nie mogło się wykonać, na przykład dlatego, że dane wejściowe nie są SAML.
+Każde polecenie oprócz `sp-from-metadata` przyjmuje `--json`. Z tą opcją `request` wypisuje adres URL albo stronę w raporcie. Kod wyjścia to `0`, gdy wszystkie kontrole się powiodły, `1`, gdy któraś się nie powiodła, i `2`, gdy polecenie nie mogło się wykonać, na przykład dlatego, że dane wejściowe nie są SAML.
