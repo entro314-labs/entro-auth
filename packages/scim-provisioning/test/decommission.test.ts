@@ -1094,6 +1094,50 @@ describe("decommissioning a target", () => {
 		expect(await box.sharedCounts("app")).toBeNull();
 	}, 60_000);
 
+	it("the preview of 50 accounts or more binds no more than the 100 parameters D1 allows a query", async () => {
+		const h = await createHost({ decommission: true, targets: [] });
+		const app = mockScim();
+		const at = (id: string) => ({
+			id,
+			url: app.url,
+			token: app.token,
+			fetch: app.fetch,
+		});
+		for (const targetId of ["app", "app2"])
+			for (let i = 0; i < 120; i++)
+				await adapterOf(h).create({
+					model: "scimProvisioningLink",
+					data: {
+						key: `${targetId}:u${i}`,
+						targetId,
+						userId: `u${i}`,
+						remoteId: `r${i}`,
+						userName: `u${i}@example.com`,
+						active: true,
+						syncedAt: new Date(),
+					},
+				});
+		let most = 0;
+		const real = adapterOf(h);
+		const adapter: Adapter = {
+			...real,
+			findMany: (query) => {
+				// Every value is a bound parameter, and so is the limit.
+				const values = (query.where ?? []).flatMap((w) => w.value);
+				most = Math.max(most, values.length + 1);
+				return real.findMany(query);
+			},
+		};
+		const box = outbox(
+			{ decommission: true, targets: [at("app"), at("app2")] },
+			adapter,
+			quiet,
+		);
+		expect(await box.sharedCounts("app")).toEqual({ accounts: 120, groups: 0 });
+		expect(most).toBeGreaterThan(50);
+		expect(most).toBeLessThanOrEqual(100);
+	});
+
 	it("the preview reads group links in batches: 1,000 groups are well within D1's 1,000 queries", async () => {
 		const h = await createHost({ decommission: true, targets: [] });
 		const app = mockScim();

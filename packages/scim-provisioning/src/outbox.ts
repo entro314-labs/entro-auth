@@ -210,6 +210,8 @@ const MAX_PACE_WAIT_MS = 30_000;
 const PAGE = 500;
 /** Ids per `in` query: D1 allows 100 bound parameters per statement. */
 export const IN_BATCH = 50;
+/** Rows per query with two `in` lists: both lists and the limit are bound, at most 100 together. */
+const IN_PAIR_BATCH = 49;
 /** Target ids are [A-Za-z0-9_-], so ":" can't be ambiguous. */
 const keyOf = (targetId: string, userId: string) => `${targetId}:${userId}`;
 /** An organization's group at a target. User ids never contain ":group:". */
@@ -286,7 +288,7 @@ const SWEEP_MS = 60_000;
  * queries (D1 allows 1,000 an invocation, and the run's deliveries need theirs).
  */
 const DECOMMISSION_PAGE = 50;
-/** A preview counts what another target at the same app shares only up to this many accounts, and as many groups (a page of 500 is about 11 queries). */
+/** A preview counts what another target at the same app shares only up to this many accounts, and as many groups (a page of 500 is about 12 queries). */
 const SHARED_SCAN_MAX = 10_000;
 /** A Retry-After of 0 (or a date past) still waits this long, so a target that keeps answering 429 isn't asked every run. */
 const MIN_RATE_LIMIT_WAIT_MS = 10_000;
@@ -3888,8 +3890,8 @@ export function outbox(
 					(purge ? !l.adopted : l.active) &&
 					l.remoteId,
 			);
-			for (let i = 0; i < mine.length; i += IN_BATCH) {
-				const batch = mine.slice(i, i + IN_BATCH);
+			for (let i = 0; i < mine.length; i += IN_PAIR_BATCH) {
+				const batch = mine.slice(i, i + IN_PAIR_BATCH);
 				// By user too: a remote id is the app's own, so other apps' targets may have it as well.
 				const others = (await adapter.findMany({
 					model: LINK_MODEL,
