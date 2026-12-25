@@ -6,7 +6,7 @@ import { useChrome } from "@/components/i18n-provider";
 import { Link } from "@/components/locale-link";
 
 /** The release the banner announces. Change it to announce another one; a dismissal holds per release. */
-const RELEASE = "2.3.0";
+const RELEASE = "2.4.0";
 const STORAGE_KEY = `release-banner-dismissed:${RELEASE}`;
 /** Where "What's new" leads: the release's post when it has one, otherwise the changelog. */
 const RELEASE_NOTES = "/changelog";

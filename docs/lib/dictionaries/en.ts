@@ -151,7 +151,7 @@ export const en = {
 		install: "Install",
 		themeLabel: "Switch the colour theme",
 		release: {
-			text: "Entro Auth 2.3 is out: Agent Auth security fixes, an audit log plugin and typed Drizzle tables.",
+			text: "Entro Auth 2.4 is out: SCIM search and request limits, an absolute session lifetime and encrypted identity provider secrets. Read its breaking changes before you upgrade.",
 			link: "What's new",
 			dismiss: "Dismiss the release announcement",
 		},
