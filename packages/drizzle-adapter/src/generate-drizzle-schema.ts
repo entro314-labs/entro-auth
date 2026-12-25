@@ -185,6 +185,7 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 		tables,
 		options,
 		schemaName: description.schemaName,
+		describedTables: description.tables,
 	});
 
 	// Add schema declaration for PostgreSQL when schemaName is provided.
@@ -257,11 +258,13 @@ function generateImport({
 	tables,
 	options,
 	schemaName,
+	describedTables,
 }: {
 	databaseType: "sqlite" | "mysql" | "pg";
 	tables: EntroAuthDBSchema;
 	options: EntroAuthOptions;
 	schemaName?: string;
+	describedTables: readonly DrizzleTableDescription[];
 }) {
 	const rootImports: string[] = ["defineRelationsPart"];
 	const coreImports: string[] = [];
@@ -379,25 +382,13 @@ function generateImport({
 		rootImports.push("sql");
 	}
 
-	//handle indexes
-	const hasIndexes = Object.values(tables).some(
-		(table) =>
-			Object.values(table.fields).some(
-				(field) => field.index && !field.unique,
-			) ||
-			(table.indexes?.some((index) => !index.unique) ?? false),
-	);
-	const hasUniqueIndexes = Object.values(tables).some(
-		(table) =>
-			Object.values(table.fields).some(
-				(field) => field.unique && field.index,
-			) ||
-			(table.indexes?.some((index) => index.unique) ?? false),
-	);
-	if (hasIndexes) {
+	// Import only the index builders the described tables are written with: a
+	// unique column is written as `.unique()`, not as an index.
+	const indexes = describedTables.flatMap((table) => table.indexes);
+	if (indexes.some((index) => !index.unique)) {
 		coreImports.push("index");
 	}
-	if (hasUniqueIndexes) {
+	if (indexes.some((index) => index.unique)) {
 		coreImports.push("uniqueIndex");
 	}
 

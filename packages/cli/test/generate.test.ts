@@ -535,6 +535,37 @@ export const auth = entroAuth({
 		expect(schema.code).not.toContain("slug_uidx");
 	});
 
+	it.each(["pg", "mysql", "sqlite"] as const)(
+		"should not import uniqueIndex for %s when no table has a unique index",
+		async (provider) => {
+			const database = drizzleAdapter({}, { provider, schema: {} });
+			const schema = await generateDrizzleSchema({
+				file: "test.drizzle",
+				adapter: database({}),
+				options: {
+					database,
+					plugins: [
+						{
+							id: "unique-column-test",
+							schema: {
+								testTable: {
+									fields: {
+										// Written as a unique column, not as a unique index.
+										slug: { type: "string", index: true, unique: true },
+									},
+								},
+							},
+						},
+					],
+				},
+			});
+
+			expect(schema.code).toMatch(/slug: .*\.unique\(\)/);
+			expect(schema.code).toContain('index("');
+			expect(schema.code).not.toContain("uniqueIndex");
+		},
+	);
+
 	// Minimal plugin that reproduces the bug: two fields referencing the same model
 	const testPlugin = (): EntroAuthPlugin => {
 		return {
