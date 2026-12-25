@@ -1,0 +1,1 @@
+BREAKING CHANGE: an ID-JAG request that names this server's own issuer as the audience is refused with invalid_target, even where idJag.audiences lists it. Remove the server's own issuer from idJag.audiences.
