@@ -92,7 +92,7 @@ The entry decides where assertions go, and the metadata's own signature is not c
 npx @entro-auth/cli@latest saml-idp check-config
 ```
 
-`check-config` checks the options of `samlIdp()` in your auth config. Run it in your project. It finds the file as the other commands do, or takes it from `--config`, and runs it with the variables of your `.env` file. The application is not started, and the database is not queried.
+`check-config` checks the options of `samlIdp()` in your auth config. Run it in your project. It finds the file as the other commands do, or takes it from `--config`, and runs it with the variables of your `.env` file. No server is started, and the command itself does not query the database.
 
 It lists every option the plugin refuses, or the plugin's warnings, what the identity provider and each service provider are set to do, and the dates and keys of their certificates. It fails on a refused option and on an expired certificate. Private keys and secrets are never printed. Service providers and keys stored in the database are not checked.
 

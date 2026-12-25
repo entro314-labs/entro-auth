@@ -122,6 +122,33 @@ describe("saml-idp with the @entro-auth/saml-idp of the project it runs in", () 
 		expect(result.status).toBe(0);
 	});
 
+	it("looks in the --cwd of check-config, not where the shell is", () => {
+		const cwd = createProject({
+			"auth.ts": `import { samlIdp } from "@entro-auth/saml-idp";
+import { entroAuth } from "entro-auth";
+export const auth = entroAuth({
+	secret: "test-secret-that-is-at-least-32-characters-long",
+	plugins: [samlIdp({ entityId: "x", loginPage: "//evil.example", signing: { managed: true }, serviceProviders: [] })],
+});`,
+		});
+		for (const [name, target] of [
+			["@entro-auth/saml-idp", workspaceSamlIdp],
+			["entro-auth", path.resolve(workspaceSamlIdp, "..", "entro-auth")],
+		] as const)
+			link(target, path.join(cwd, "node_modules", name));
+		const elsewhere = createProject();
+		const result = run(
+			installCli(),
+			elsewhere,
+			"saml-idp",
+			"check-config",
+			"--cwd",
+			cwd,
+		);
+		expect(result.stdout).toContain("✗ loginPage: ");
+		expect(result.status).toBe(1);
+	});
+
 	it.each([
 		["has no /tools entry", { ".": "./index.js" }],
 		["lacks something the commands use", { "./tools": "./tools.js" }],

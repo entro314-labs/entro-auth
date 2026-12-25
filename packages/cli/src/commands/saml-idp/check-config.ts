@@ -62,7 +62,7 @@ export async function checkConfig(rawOptions: unknown) {
 	const idp = describeSamlIdp(plugin);
 	if (!idp)
 		throw inputError(
-			`the @entro-auth/saml-idp of this project is too old to be checked: this command needs version ${cliVersion}`,
+			`the @entro-auth/saml-idp of this project does not fit this CLI: check-config needs version ${cliVersion} of it`,
 		);
 
 	report.pass("samlIdp() accepts its options");

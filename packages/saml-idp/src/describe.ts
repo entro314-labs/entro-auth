@@ -116,8 +116,9 @@ export const describeOptions = (
 
 /**
  * Registered, so a tool with its own copy of this package can read the plugin of an application.
+ * That copy may be of another version: raise the number when `SamlIdpDescription` changes.
  */
-const DESCRIBE = Symbol.for("@entro-auth/saml-idp:describe");
+const DESCRIBE = Symbol.for("@entro-auth/saml-idp:describe:1");
 
 /** Lets `describeSamlIdp` describe `plugin`, on a property that is not listed. */
 export function setDescription(
@@ -129,7 +130,7 @@ export function setDescription(
 
 /**
  * Describes the plugin `samlIdp()` returned. Undefined for anything else, and for a plugin made
- * by a version of this package that could not be described yet.
+ * by a version of this package that describes itself differently or not at all.
  */
 export function describeSamlIdp(
 	plugin: unknown,

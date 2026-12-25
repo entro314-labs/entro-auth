@@ -92,7 +92,7 @@ Wpis decyduje, dokąd trafiają asercje, a podpis samych metadanych nie jest spr
 npx @entro-auth/cli@latest saml-idp check-config
 ```
 
-`check-config` sprawdza opcje `samlIdp()` w twojej konfiguracji auth. Uruchom je w swoim projekcie. Znajduje plik tak jak inne polecenia albo bierze go z `--config` i wykonuje go ze zmiennymi z twojego pliku `.env`. Aplikacja nie jest uruchamiana, a do bazy danych nie trafiają żadne zapytania.
+`check-config` sprawdza opcje `samlIdp()` w twojej konfiguracji auth. Uruchom je w swoim projekcie. Znajduje plik tak jak inne polecenia albo bierze go z `--config` i wykonuje go ze zmiennymi z twojego pliku `.env`. Żaden serwer nie jest uruchamiany, a samo polecenie nie wysyła zapytań do bazy danych.
 
 Wypisuje każdą opcję, którą wtyczka odrzuca, albo ostrzeżenia wtyczki, to, co mają robić dostawca tożsamości i każdy dostawca usług, oraz daty i klucze ich certyfikatów. Kończy się niepowodzeniem przy odrzuconej opcji i przy certyfikacie, który wygasł. Klucze prywatne i sekrety nigdy nie są wypisywane. Dostawcy usług i klucze zapisane w bazie danych nie są sprawdzane.
 

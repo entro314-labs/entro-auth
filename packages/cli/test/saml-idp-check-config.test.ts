@@ -271,7 +271,7 @@ export const auth = entroAuth({ secret: "${SECRET}", baseURL: "https://auth.exam
 			"a plugin that cannot be described",
 			`import { entroAuth } from "entro-auth";
 export const auth = entroAuth({ secret: "${SECRET}", baseURL: "https://auth.example.com", plugins: [{ id: "saml-idp" }] });`,
-			"too old to be checked",
+			"does not fit this CLI",
 		],
 	])("exits with 2 for %s", async (_, authFile, message) => {
 		const run = await runSamlIdp(check(createProject(authFile)));

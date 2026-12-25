@@ -1,6 +1,9 @@
 import { createReadStream, existsSync } from "node:fs";
 import { base64 } from "@entro-auth/core/utils/base64";
 
+/** The project a command is about: where the shell is, unless the command takes another. */
+export const project = { dir: process.cwd() };
+
 const inputErrors = new WeakSet<Error>();
 
 /** An option, a file or an answer the command cannot work with: it says so and exits with 2. */

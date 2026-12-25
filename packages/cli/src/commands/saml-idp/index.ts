@@ -221,7 +221,7 @@ ${EXIT_CODES}`,
 
 const checkConfig = new Command("check-config")
 	.description(
-		"check the samlIdp() options in your auth config, without starting the application",
+		"check the samlIdp() options in your auth config, without starting a server",
 	)
 	.option(
 		"-c, --cwd <cwd>",
@@ -233,12 +233,14 @@ const checkConfig = new Command("check-config")
 	.addHelpText(
 		"after",
 		`
-It loads your auth config file as migrate and check do, so it runs that file, with
-the environment variables of your .env file. It does not query the database, sends
-nothing, and prints no private key and no secret.
+It loads your auth config file as migrate and check do: that runs the file, with the
+environment variables of your .env file, and starts its plugins, but no server. The
+command itself does not query the database or contact anyone, and prints no private
+key and no secret.
 ${EXIT_CODES}`,
 	)
-	.action(async (options: { json?: boolean }) => {
+	.action(async (options: { json?: boolean; cwd: string }) => {
+		(await import("./input")).project.dir = options.cwd;
 		await print(options.json === true, async () =>
 			(await import("./check-config")).checkConfig(options),
 		);

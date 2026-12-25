@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { cliVersion } from "../../version";
-import { inputError, reasonOf } from "./input";
+import { inputError, project, reasonOf } from "./input";
 
 /**
  * What the commands use of `@entro-auth/saml-idp`, an optional peer dependency. This is the only
@@ -32,13 +32,13 @@ function misfit(): never {
 }
 
 /**
- * Finds the package next to the CLI, else in the project the command runs in: npx installs the
+ * Finds the package next to the CLI, else in the project the command is about: npx installs the
  * CLI in a folder of its own, from where a project's packages are not found.
  */
 function locate(): string {
 	for (const from of [
 		import.meta.url,
-		path.join(process.cwd(), "package.json"),
+		path.join(path.resolve(project.dir), "package.json"),
 	]) {
 		try {
 			return createRequire(from).resolve(`${PACKAGE}/tools`);
