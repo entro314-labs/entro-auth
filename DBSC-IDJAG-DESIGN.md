@@ -2,7 +2,9 @@
 
 # Device bound sessions and cross-app access: protocol design for the known limits
 
-**Built 2026-12-25:** J5a and J5b for a DPoP key, together: `cnf.jkt` at issuance, `allowIssuance` gets it as `confirmation`, and the `jwt-dpop` grant on the accepting side, client authentication still required. Unlike the proposal below, `jwt-bearer` takes a bound ID-JAG too when the request proves its key: the owner chose this over the draft's MUST, for clients of other implementations. A `cnf` with `x5t#S256` stays refused. Binding at issuance is a breaking change: `createDpopFetch` sends a proof on every request, and a DPoP-bound refresh token requires one, so clients that never asked for a bound ID-JAG get one. J6 is not built: the draft leaves the accepted types and the policy to each server, and the options proposed below are not agreed yet.
+**Built 2026-12-26:** the rest of J5. Certificates (`x5t#S256`): the accepting side takes the one a `clientAuthentication` strategy proved or `getClientCertificateThumbprint` finds, on `jwt-bearer`; the issuing side binds to it only for an audience with `bindClientCertificate`, because a client cannot leave its certificate out and a target without support must refuse it. Client authentication: `publicClients: "dpop-bound"` on a trusted issuer lets a public client redeem a DPoP-bound ID-JAG on `jwt-dpop`, off by default. J6 is now a proposal that waits for the owner.
+
+**Built 2026-12-25:** J5a and J5b for a DPoP key, together: `cnf.jkt` at issuance, `allowIssuance` gets it as `confirmation`, and the `jwt-dpop` grant on the accepting side, client authentication still required. Unlike the proposal below, `jwt-bearer` takes a bound ID-JAG too when the request proves its key: the owner chose this over the draft's MUST, for clients of other implementations. A `cnf` with `x5t#S256` stays refused. Binding at issuance is a breaking change: `createDpopFetch` sends a proof on every request, and a DPoP-bound refresh token requires one, so clients that never asked for a bound ID-JAG get one.
 
 **Built 2026-12-23:** J4 (`relyingPartyClientId` on an audience). `allowIssuance` gets the value as `sub`, because `subject` is the subject token there.
 
@@ -326,21 +328,76 @@ So today's behavior is a gap, not a conformance break. It should still be docume
 
 **Recommendation:** (a) later, both sides together, once the grant-type draft is adopted or stable. The current refusal on the accepting side is conformant. (b) No: keep requiring client authentication, which -06 §4.4 recommends ("SHOULD require client authentication").
 
-## J6. `authorization_details`
+## J6. `authorization_details`: a proposal to approve or change
 
-**Limit.** Refused on the issuing request (`id-jag.ts:258-260`) and as an ID-JAG claim (`id-jag-grant.ts:122`).
+**Status.** Proposed 2026-12-26. Nothing below is built. Each decision has a recommendation; answer with the numbers to change.
 
-**Mechanism.**
+**Today.** A token exchange for an ID-JAG with `authorization_details` answers `invalid_request` (`issueIdJag`), and an ID-JAG with the claim answers `invalid_grant` (`UNSUPPORTED_CLAIMS` in `id-jag-grant.ts`). Both refusals have tests. An `authorization_details` parameter on the redemption request is ignored.
 
-- Issuing: parse the parameter as a JSON array (-06 §4.3.3). Validate types against a per-audience `authorizationDetailsTypes`, because the details have the target's meaning, not this server's. Pass them to `allowIssuance`, which may narrow them. Put the granted array in the ID-JAG, and in the token-exchange response when it differs from the request (-06 §4.3.4).
-- Accepting: validate against this server's `authorization_details_types_supported`, narrow by client and policy, and pass to `issueTokens({ authorizationDetails })`. `issueTokens` already supports details and already omits refresh tokens with them (`types/index.ts:361-370`, `token.ts:2078-2085`).
-- The RAR parsing and validation helpers live in `packages/ciba/src/authorization-details.ts`. They would move into `oauth-provider` (`ciba` already imports from `@entro-auth/oauth-provider/internal`) rather than being duplicated.
+### What the specifications require
 
-**Cost.** `oauth-provider` plus a move from `ciba`. No schema change for ID-JAG (details travel in the JWT, and the access token side already persists them). Additive.
+From -06 §4.3.3, §4.3.4 and §4.4.1:
 
-**Security.** Each side must narrow the details, never widen them. Details with `locations` must be restricted to the granted resources (RFC 9396 §9.1, already enforced by `issueTokens`).
+- Each side MUST parse the value as a JSON array and process each object according to RFC 9396. Each side then applies its own policy and MAY modify, filter or omit objects.
+- The issuer MUST put what it grants in the ID-JAG's `authorization_details` claim, and MUST return it in the response when it differs from the request.
+- The accepting server MUST return what it grants in the token response.
+- With `resource` or `scope` beside the details, both MUST be processed, and each side SHOULD keep them consistent. Resources an accepting server derives from details MUST be among those in the `resource` claim.
 
-**Decision.** None. **Recommendation: later**, when a target needs it.
+From RFC 9396:
+
+- §5: a server MUST refuse an unknown type, and an object with unknown fields, fields of the wrong type, invalid values or missing required fields. The code is `invalid_authorization_details`, and §8 applies this to the token endpoint.
+- §6: a request may ask for less than its grant allows. §6.1: "there is no standardized mechanism to compare two arbitrary authorization detail requests", and simple object comparison should not be relied on.
+- §7: the token response MUST return the details assigned to the token. §9: the resource server MUST be able to read them, in the JWT or at introspection.
+- §9.1: a JWT access token should carry only the details for its audience.
+
+What neither defines, and an owner has to: which types an issuer accepts when the types belong to another server, how policy is expressed, and how details are compared.
+
+### What exists
+
+- `issueTokens({ authorizationDetails })` returns the details in the response, writes them into a JWT or stores them for introspection, protects them from claim hooks, and issues no refresh token with them. It leaves out a detail none of whose `locations` is a resource of the token, without an error.
+- `ciba({ authorizationDetailsTypes })` declares types with a `validate` function, publishes them in `authorization_details_types_supported`, and limits a client to its registered `authorization_details_types`.
+
+### Decisions
+
+1. **Issuing side: the option.** `idJag.audiences[].authorizationDetailsTypes`, a record from type to `{ validate(detail, { client, user }, ctx) }`. Per audience, because a type means what the target defines and two targets can use one name differently. Without it, requests for that audience stay refused. *Alternative:* one list for all audiences, shorter but wrong as soon as two targets differ.
+
+2. **Accepting side: the option.** `oauthIdentityAssertionGrant({ authorizationDetailsTypes })`, the same shape as in `ciba`, published in `authorization_details_types_supported`. Without it, an ID-JAG with the claim stays refused. *Alternative:* one registry on `oauthProvider()` for every grant. It is tidier, but a type an identity provider may grant is not always one a user should be asked to approve through CIBA.
+
+3. **Which types an issuer accepts.** Only declared ones, each checked by `validate`, which must reject unknown fields. No pass-through of undeclared types: the issuer would sign a statement it never checked, and RFC 9396 §5 forbids it. A client's registered `authorization_details_types` limits it on the accepting side, as in CIBA.
+
+4. **Policy.** `allowIssuance` receives the validated `authorizationDetails` and accepts or refuses the whole request, as it does for scopes. On the accepting side, `beforeTokenIssuance` keeps that role. Neither side filters or rewrites details in the first version. The draft allows both (MAY), and a caller that gets less than it asked for is easy to overlook. *Alternative:* let `allowIssuance` return the granted details. That changes its return type and can be added later without breaking anyone.
+
+5. **Narrowing at redemption.** None in the first version. `authorization_details` on the redemption request is refused, not ignored as now, so a client never believes a token is narrower than it is. A client that needs less asks the identity provider for less. If a need appears, add an optional `covers(requested, granted)` to a type, and refuse narrowing for types without it. Never compare details generically (§6.1), and never take details from the request when the ID-JAG has none, because the identity provider did not grant those. *Note:* refusing the parameter is a breaking change of its own, though no request can rely on it today.
+
+6. **`locations` and `resource`.** A location is a resource identifier, compared as a string, as `issueTokens` does now.
+   - Issuing: when the audience lists `resources`, every location must be among them, else `invalid_target`. When the request names `resource`, every location must be among those too.
+   - Accepting: every location must be a resource this server serves and, when the ID-JAG has a `resource` claim, be in it, else `invalid_grant`. Without a `resource` claim, the locations become the token's resources, which the draft allows (MAY derive).
+   - Refuse, never drop: a detail that `issueTokens` would leave out must fail the request first. When a `resource` parameter narrows the token at redemption, a detail for another resource therefore fails with `invalid_target`.
+   - *Consequence:* the draft's own example uses the location `https://api.chat.example/channels`, a path under an API. It works only when that URL is itself a registered resource. *Alternative:* leave `locations` to `validate` alone, which accepts such values but loses the audience check.
+
+7. **Error codes.** `invalid_authorization_details` for the parameter on either request (RFC 9396 §5, §8). `invalid_grant` for the claim in an ID-JAG that fails a check, because -06 §4.4.3 names it for a failed ID-JAG. `access_denied` when policy refuses. The refusal of the parameter for an audience without types then changes from `invalid_request` to `invalid_authorization_details`. That is a breaking change for a client that matches on the code, and is best made together with the feature.
+
+8. **Where the helpers live.** Move parsing, the RFC 9396 §2 shape check and the loop that runs `validate` from `packages/ciba/src/authorization-details.ts` to `oauth-provider`, exported from `@entro-auth/oauth-provider/internal`, which `ciba` already imports.
+   - They take the type record and an error callback. Today they depend on `ResolvedCibaOptions` and on CIBA's own error helper. Storage of a CIBA request's details stays in `ciba`.
+   - The `authorization_details_types` client field moves too. `ciba` declares it now. Every extension's validator runs at registration, and that of `ciba` refuses a type missing from its own option, so with both plugins a client could not register a type only ID-JAGs use. The provider would check it against every type its extensions publish.
+   - *Alternative:* a copy in `oauth-provider`. Two copies of a security check drift apart.
+
+9. **Limits and responses.** The parameter is capped at 4,096 encoded characters, as in CIBA. Both responses always return the granted details, which is simpler for a client than returning them only when they differ. Scopes and details are checked independently.
+
+### What stays refused until this is approved
+
+- `authorization_details` on a token exchange for an ID-JAG, and the claim in an ID-JAG.
+- A subject access token that carries details, in ordinary token exchange. This proposal does not change that.
+
+### Test plan
+
+- Issuing: a declared and valid detail reaches the claim, the response and `allowIssuance`. Refused: an undeclared type, a failing `validate`, malformed JSON, an empty array, an oversized value, a type declared only for another audience, a location the audience does not govern.
+- Accepting: a granted detail reaches the token response, the JWT and introspection. Refused without spending the ID-JAG: an undeclared type, a failing `validate`, a type the client did not register, a location outside `resource` or not served here. The parameter on the redemption request is refused.
+- Round trip: an ID-JAG with details and a DPoP or certificate binding keeps both, and no refresh token is issued.
+- Unchanged: both refusals without the options, ID-JAGs without details, and the full CIBA suite after the helpers move.
+- `packages/ciba` and discovery: the published list combines both plugins' types, and a client can register a type from either.
+
+**Cost.** `oauth-provider`, plus the move out of `ciba`. No schema change: details travel in the JWT, and access tokens already store them. Additive, except the error code in decision 7 and the refused parameter in decision 5.
 
 ## J7. `act` and `actor_token`
 
