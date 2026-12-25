@@ -69,10 +69,28 @@ async function onlyCleanErrors(fn: () => unknown): Promise<void> {
  * U+FFFE/U+FFFF and lone surrogates (the last three found the D-036 bug).
  */
 const hostile = fc.constantFrom(
-	"\u0000", "\u0001", "\u0008", "\u000b", "\u001f", "\u007f",
-	"\ufffd", "\ufffe", "\uffff", "\ud800", "\udc00",
-	"<", "&", '"', "'", "]]>",
-	"\t", "\n", "\r", "\u0085", "\u2028", "\u2029",
+	"\u0000",
+	"\u0001",
+	"\u0008",
+	"\u000b",
+	"\u001f",
+	"\u007f",
+	"\ufffd",
+	"\ufffe",
+	"\uffff",
+	"\ud800",
+	"\udc00",
+	"<",
+	"&",
+	'"',
+	"'",
+	"]]>",
+	"\t",
+	"\n",
+	"\r",
+	"\u0085",
+	"\u2028",
+	"\u2029",
 );
 const anyText = fc.oneof(
 	fc.string({ unit: "grapheme", maxLength: 60 }),
