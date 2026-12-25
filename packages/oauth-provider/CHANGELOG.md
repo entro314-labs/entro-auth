@@ -1,5 +1,29 @@
 # @better-auth/oauth-provider
 
+## 2.4.0
+
+### Minor Changes
+
+- ff94a14: A client can no longer register itself for a grant an extension adds, unless that extension allows it. Dynamic client registration (`/oauth2/register`), client ID metadata documents, and the owner's `createOAuthClient` and `updateOAuthClient` now refuse such a grant with `invalid_client_metadata`; `adminCreateOAuthClient` and `adminUpdateOAuthClient` still give it. This matters most for token exchange, with which a client asks for tokens on behalf of someone else, and which also issues identity assertion grants: where registration is open, any client could claim it.
+  
+  **What to do:** if clients of yours registered themselves for token exchange or the identity assertion grant, create or update them as an administrator. Clients that already hold a grant keep it. The device code and CIBA grants stay open to self-registration.
+  
+  For your own extension, an entry of `grants` may now be `{ handler, allowDynamicClientRegistration: true }` in place of the handler alone, to let clients register for it themselves.
+
+### Patch Changes
+
+- eb08293: An ID-JAG request that names this server's own issuer as the `audience` is now refused with `invalid_target`, even where `idJag.audiences` lists it, and the misconfiguration is logged. An assertion a server makes out to itself could be handed back to it as if a trusted issuer had made it.
+- b70aec0: Client registration now refuses an `http:` redirect URI such as `http://other.example\@localhost/callback`. Its text names an exact loopback host, so it was accepted for a native client, but a browser sends it to `other.example`: a self-registered client could have authorization codes delivered over plain HTTP to a host of its choice. A loopback redirect URI is now accepted only when the address it resolves to is that loopback host.
+- 312b8c9: A `private_key_jwt` assertion must now carry both `sub` and `iss`, as the same non-empty string of at most 255 characters, matching any `client_id` sent with it. They are checked before the database or client discovery is asked, so an unverified token can no longer send an arbitrary value there; an assertion with only one of the two claims was accepted before and is now refused with `400 invalid_client`, as RFC 7523 requires both.
+  
+  An extension's client-authentication strategy is held to the same rule: it must return a non-empty `clientId` that matches a `client_id` in the body.
+- 312b8c9: A client's key set is now limited to 100 keys and 64 KiB of UTF-8 JSON, whether it is given inline as `jwks` or fetched from `jwks_uri`: at registration, on update, on key rotation and when an assertion is checked. A stored `jwks` that is not valid JSON, or is over a limit, now answers `400 invalid_client` where it answered a 500.
+  
+  A client whose stored inline `jwks` is over 100 keys or 64 KiB can no longer authenticate until its key set is replaced.
+- 0873280: The OAuth client, consent and resource lists now return every matching record, in the order the records were made. They stopped at `advanced.database.defaultFindManyLimit` (100 by default). Introspection of an opaque token now merges the custom claims of every resource the token is bound to, where it read the first page of them.
+- 74de6e1: Signing out now revokes every OAuth access token of the session, and every refresh token without `offline_access`, however many there are. They were read with a plain `findMany`, which stops at 100 rows: a session with more unrevoked tokens than that left the rest valid after sign-out. The tokens are read page by page and revoked in batches, and so are the clients told of the logout.
+- b47afab: An authorization request with `prompt=login` now always shows the login page. When the browser's session was due for a refresh (`session.updateAge`) or was given a new token, the session cookie was set again, which was taken for a new sign-in: the request went on with the account already signed in, and the person was never asked to sign in again. Only a sign-in made since the request, which creates a new session, answers `prompt=login` now.
+
 ## 2.3.0
 
 ### Minor Changes

@@ -1,5 +1,94 @@
 # better-auth
 
+## 2.4.0
+
+### Minor Changes
+
+- ef7933e: The new `session.absoluteExpiresIn` ends a session a fixed number of seconds after it was made, however active it is. `expiresIn` and `updateAge` still decide when an idle session ends, but a refresh no longer extends a session, or its cookie, past the absolute limit. The option is off by default.
+  
+  A session that exists when you turn it on is no longer refreshed and ends at its stored expiry.
+
+### Patch Changes
+
+- 7dfd19c: An account is now found by its provider and account id only when both match exactly. The lookup trusted the database's comparison, and MySQL and SQL Server compare text without regard to case by default: an account id that differed from someone else's only in case, accents or trailing spaces resolved to their account, so a sign-in through a provider that issues such ids could land in the wrong user. Rows the database returns are now compared again, character for character. Two stored accounts whose ids differ only in case no longer make each other's sign-in fail with "Multiple accounts match".
+- 0873280: Someone with more linked accounts than `advanced.database.defaultFindManyLimit` (100 by default) now has all of them read. `listUserAccounts`, unlinking, and every check that looks through a person's accounts stopped at the first page.
+- ab1faae: The admin plugin now treats `adminRoles` written in another letter case, or as a comma-separated string with spaces, as the roles they name. Start-up accepted `adminRoles: ["Admin"]` for a role called `admin`, but the rule that an admin cannot be impersonated compared the names exactly, so it never applied and one admin could impersonate another. A string such as `"admin, superAdmin"` was refused at start-up because of the space. Each entry is now resolved once to the configured role name.
+- 4617748: An IPv4 range pattern in `baseURL.allowedHosts`, such as `192.168.*.*`, now accepts IPv4 addresses only. It also accepted host names that start the same way, such as `192.168.other.test`, so a request naming such a host could set the base URL. `trustedOrigins` already applied this rule, and now applies it to a range pattern with a path too.
+- 8fb63c2: The OpenAPI document for `/delete-anonymous-user` now lists the required `message` inside the schema of its 400 response. It sat beside the schema, where the specification does not allow it, and strict OpenAPI tools refused the document.
+- 07bd70c: With `enableSessionForAPIKeys` on, a request authenticated by an API key no longer gets session cookies. Routes that write the request's session back, such as `/update-user` and e-mail verification, answered such a request with a session cookie whose token is the API key itself, and with a cookie cache that kept working after the key was revoked. The session an API key stands for is now marked as one without a row in the session store, and no cookie is written for it.
+- f17d5cb: Signing in with a backup code no longer spends the code when the sign-in challenge has run out or been revoked. The code was removed and the failed-attempt count cleared before the challenge was checked, so a sign-in that ended in `INVALID_TWO_FACTOR_COOKIE`, for instance after a password reset ended the challenge, still cost the person a backup code.
+  
+  Two different backup codes used for the same account at the same moment now both succeed, where one was refused with `409`. When storing the remaining codes fails on the server, nothing is spent and the same sign-in can be tried again.
+- c0bf6bd: With secondary storage, updating a user in the last second of one of their sessions no longer stores that session without an expiry. The remaining time rounded down to zero, which storage reads as "keep for good"; the entry is now removed.
+- bde65d6: A provider sign-in whose profile lookup throws now sends the person back to the application with `error=unable_to_get_user_info`. A `getUserInfo` that rejected, such as a custom one whose request timed out, went through the callback as a 500, so the person was left on an error page of the auth server. A lookup that returned nothing was already handled this way.
+- a67daac: The client keeps notifying its other listeners after a successful call when one listener names a store that is not there. One missing store stopped every listener after it, so a session could stay stale after sign-in or sign-out when plugins were only partly set up.
+- 3377feb: A cookie cache value that is not base64url, or whose signature is not, is now ignored and the session is read from the database. Reading it threw, so a browser holding a mangled `session_data` cookie got a server error from every session request until the cookie was cleared.
+- eae2809: In production, a link that carries a credential is no longer sent on a base URL that was only inferred from the request. Without `baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`, the base URL is whatever host the request names, and whoever sends the request chooses it: a password reset requested with a forged `Host` header was emailed with a link to that host, which then received the token.
+  
+  **What to do:** set `baseURL` (or `ENTRO_AUTH_URL`), or `baseURL.allowedHosts` for an app served on several hosts. Until then, with `NODE_ENV=production`, these answer with a server error and the message "Configure baseURL or allowedHosts to send credential links in production": password reset requests, email verification (on sign-up, on sign-in, when asked for, and when changing an email), account deletion confirmation and magic links. A sign-up that would send a verification email is refused before the user is created. Loopback hosts such as `localhost` keep working, and so does everything outside production.
+- 4cda0b5: An application compiled with `exactOptionalPropertyTypes` can now list `agentAuth()`, `accountEvents()`, `auditLog()`, `samlIdp()` and `scimProvisioning()` in its plugins. Each declared a member that is present or absent as "this or `undefined`" (a hook's `matcher` parameter, hooks returned from `init`, the endpoints and tables of features that are off), which that compiler option refuses. `@entro-auth/core` exports the `DefinedProperties` type used for it.
+- 651408d: The JWT plugin keeps signing with its newest key, and `/jwks` keeps publishing it, however many keys the table holds. Keys were read with a plain `findMany`, which returns 100 rows in no particular order: a deployment that rotates its key could, past 100 keys, stop finding the live one, and then signed with an older key or made a new one on each request. Keys are now read newest first, the newest 1000 of them.
+- aa98816: The last login method plugin now records sign-ins by username and by phone number, as `"username"` and `"phone-number"`. Both left the previous method in place.
+- 61d669e: `POST /organization/leave` now runs the `beforeRemoveMember` and `afterRemoveMember` hooks. Leaving deletes the membership but skipped both, so a rule in `beforeRemoveMember` that refuses a removal could be got around by leaving, and work done in `afterRemoveMember`, such as freeing a seat, did not happen for someone who left.
+  
+  A `beforeRemoveMember` that throws now refuses the leave and keeps the membership.
+- c1a0a58: A password reset request with a `redirectTo` that cannot be encoded, such as one holding half of a surrogate pair, is now refused the same way whether or not the email has an account. The address was encoded only after an account had been found, so the request failed with a server error for an email with an account and succeeded for one without, which told a caller which emails are registered. Such an address is refused before the account is looked up, and the origin check no longer trusts a callback address that is not well-formed text on any route.
+- 446a077: On MySQL, `migrate` and `generate` now create a field with a list of allowed values as a bounded `varchar` when it is unique or indexed, as they do for a string field. It was always `text`, which MySQL cannot put a key on, so the migration failed with "BLOB/TEXT column used in key specification without a key length". A field with neither stays `text`.
+- 901fd1d: `toNodeHandler` now answers `413 Payload Too Large` without stalling a client that is still uploading. It reads and throws away what is left of the body for up to a second, so the connection can be used again, and closes the connection when the body is locked, the upload stalls or the read fails.
+- 5756e2b: A provider sign-in whose account identifier is a number outside JavaScript's safe integer range is now refused with `OAUTH_ACCOUNT_SUBJECT_INVALID`, and the log says what to do. Such a number has already lost digits when the provider's JSON was parsed, so two accounts at the provider could arrive with one identifier, and the second person to sign in would be let into the first one's account.
+  
+  A provider with identifiers that large has to hand them over as strings: set `accountSubject` to return the string form. An identifier that is neither a string nor a number is refused as well.
+- 5756e2b: Refreshed provider tokens are now refused when the ID token that comes with them names someone other than the stored one does: another `sub` or `iss`, or another Entra ID `oid` or `tid`. `getAccessToken` then answers `FAILED_TO_GET_ACCESS_TOKEN` and `refreshToken` answers `FAILED_TO_REFRESH_ACCESS_TOKEN`, and the stored tokens are left as they were. A provider that answered a refresh with another person's tokens had them stored on the account and returned to its owner.
+- efd6902: When someone is removed from an organization, leaves it, or the organization is deleted, `activeOrganizationId` (and `activeTeamId` with teams) is now cleared on every stored session that named it. It was cleared only on the session that made the change, and only when that person removed themselves, so a member an administrator removed kept the organization as active on all their devices. An application that scopes data by `session.activeOrganizationId` went on treating them as inside.
+  
+  The caller's cookie cache is rewritten at once, without extending the session cookie. A cached session on another device follows when `cookieCache.maxAge` runs out, so an application that must act on a removal at once reads the session with `disableCookieCache`, or checks membership.
+- 663e73e: `addMember` in the organization plugin holds the member limit and its hook more tightly. The limit is counted again after the member is written, so two requests for the last place can no longer both get it; the one that takes the organization over the limit is removed and refused. What `beforeAddMember` returns can no longer change which organization or user the member belongs to, a role it returns is normalized, the hook is not handed `teamId`, and required additional fields may come from the hook where the request leaves them out; a member that still lacks one is refused with `VALIDATION_ERROR`.
+  
+  A role list is stored without repeats: `"admin, member, admin"` is stored as `"admin,member"`. A required additional field that has a `defaultValue` may be left out of a request.
+- 1d46ed6: The organization plugin's limits and checks now hold in large organizations. Several read their rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default), and then counted or searched that partial list:
+  
+  - `invitationLimit`, `teams.maximumTeams` and `organizationLimit` above 100 were never reached.
+  - An owner could not leave, or change their own role, when another owner's membership lay past the first 100 members: the answer was "you cannot leave the organization as the only owner".
+  - Removing a member took them out of the first 100 teams only, and they stayed a member of the rest.
+  - Custom roles past the first 100 of an organization granted nothing.
+  - Lists of teams, team members, a user's teams and invitations stopped at 100 rows.
+  
+  These now read every row, a page at a time.
+- d59089c: An organization permission check now has limits, and refuses a request over them before it reads the organization's dynamic roles: 64 distinct roles for a member, 64 resources and 256 distinct actions in one check. A check over a limit answers `400` with `TOO_MANY_MEMBER_ROLES` or `PERMISSION_CHECK_LIMIT_EXCEEDED`, and `checkRolePermission` returns `false`. A signed-in member could send a check with a list of any length, which the server walked for every role.
+  
+  A resource or role named like a property of `Object.prototype`, such as `constructor`, is an unknown resource and no longer an error, and `/organization/has-permission` accepts the older `permission` key beside `permissions`. The three new codes are in every language pack.
+- 4617748: A wildcard pattern in `trustedOrigins` that ends in a path, such as `https://example.com/**`, now trusts only `https://example.com`. The pattern was matched against the whole origin, so it also trusted look-alike hosts such as `https://example.com.other.test` and other ports. For `http://` and `https://` the scheme and the host are now matched separately and the pattern's path is ignored, as the URL's path already was; `https://*.example.com/*` therefore matches `https://api.example.com`. If you list such a pattern, nothing needs changing.
+- 44a8921: Concurrent `getAccessToken` and `refreshToken` calls for an account whose access token has run out no longer fail with `FAILED_TO_GET_ACCESS_TOKEN` or `FAILED_TO_REFRESH_ACCESS_TOKEN` on a provider that rotates refresh tokens. Each call used the stored refresh token on its own: the provider accepted the first and refused the rest, and some providers revoke every token of the grant when a refresh token is used twice.
+  
+  One call now refreshes with the provider and the others take its result, across server instances that share a database too. This needs verification values in the database. A setup that keeps them in secondary storage only behaves as before, and the in-memory adapter coordinates calls within one process.
+- 21abae0: The warning that rate limiting could not find a client IP is no longer spent on a path a custom rule exempts. It is logged once, so a request to an exempt path used it up and the first limited path went without it.
+- de7c772: A relative callback address whose dot segments leave a path starting with two slashes, such as `/..//other.example/`, is now refused. It was accepted as a path on your own site, and the redirect that followed went to `//other.example/`, which a browser opens on another site. This closes an open redirect on e-mail verification and on every other route that takes a relative `callbackURL`; `appendQueryParams` throws for such an address, and SAML error redirects keep it on your origin.
+- dab9749: Password reset tokens are now stored as a hash. The token in the reset email no longer appears in the verification table or in secondary storage, so reading that data does not give anyone a working reset link. The emailed link, the `token` your `sendResetPassword` receives and the reset endpoints are unchanged.
+  
+  A link sent before the upgrade keeps working until it expires. Upgrade every server that shares the verification storage together: a server on an earlier version cannot redeem a token issued by this one. If your own code looks reset tokens up by `reset-password:<token>`, use `findResetPasswordVerification` from `@entro-auth/core/utils/reset-password-token`, as the infrastructure plugin now does.
+- 5756e2b: A secret version in `secrets` or `ENTRO_AUTH_SECRETS` has to be written as a plain non-negative integer. `1x:secret` was read as version 1, and a version past JavaScript's safe integer range was accepted; both are refused at startup now, and a stored value whose envelope carries such a version is not taken for ciphertext.
+- 71bd169: Listing a user's sessions, "sign out everywhere else", revoking a session by its id and the `delete` database hooks of a bulk delete now cover every row. Each read the rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default): an account with more sessions than that kept the rest signed in after `revokeOtherSessions`, `/revoke-session` answered `status: true` for a session past the limit without revoking it, and rows past the limit were deleted without their hooks running. A bulk delete on a model without `delete` hooks no longer reads the rows first.
+- c271ed9: A sign-in whose state cannot be written now answers with the error meant for it: `Unable to create verification` for social and OAuth sign-in, `SSO_STATE_NOT_CREATED` for SAML. The failure escaped the handler that reports it, so the database's own error went out instead.
+- a86f3b0: A two-factor one-time code stored through your own `storeOTP.encrypt` now verifies when the stored value contains a colon, as many ciphertext formats do (`iv:ciphertext`). The stored value was cut at its first colon to separate the attempt counter, so `decrypt` received half of it and every code was refused. It is now cut at the last one.
+- facce0e: `/two-factor/get-totp-uri` now names the `issuer` set on the two-factor plugin, as enrollment does. It named the app instead, so the address read again did not match the one first shown and an authenticator app could list the account twice.
+- Updated dependencies [0db394a]
+- Updated dependencies [eae2809]
+- Updated dependencies [0bac709]
+- Updated dependencies [4cda0b5]
+- Updated dependencies [222e1d9]
+- Updated dependencies [23a7e2c]
+- Updated dependencies [fb8f0dc]
+- Updated dependencies [de7c772]
+- Updated dependencies [dab9749]
+- Updated dependencies [ef7933e]
+- Updated dependencies [71bd169]
+  - @entro-auth/core@2.4.0
+  - @entro-auth/kysely-adapter@2.4.0
+  - @entro-auth/drizzle-adapter@2.4.0
+  - @entro-auth/memory-adapter@2.4.0
+  - @entro-auth/call@2.4.0
+  - @entro-auth/fetch@2.4.0
+
 ## 2.3.0
 
 ### Minor Changes

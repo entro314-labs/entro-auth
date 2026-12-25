@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/saml-idp",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "SAML 2.0 identity provider plugin for Entro Auth.",
   "keywords": [
     "auth",

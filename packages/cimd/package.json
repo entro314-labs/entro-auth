@@ -1,6 +1,6 @@
 {
   "name": "@entro-auth/cimd",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Client ID Metadata Document plugin for Entro Auth",
   "keywords": [
     "auth",
