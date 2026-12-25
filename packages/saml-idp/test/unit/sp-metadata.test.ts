@@ -2,8 +2,8 @@ import { SAML } from "@node-saml/node-saml";
 import * as samlify from "samlify";
 import { describe, expect, inject, it } from "vitest";
 import {
+	isSpMetadataError,
 	serviceProviderFromMetadata,
-	SpMetadataError,
 } from "../../src/saml/sp-metadata";
 import { NAMEID_FORMAT } from "../../src/types";
 import cloudflare from "../fixtures/sp-metadata/cloudflare-access.xml?raw";
@@ -222,6 +222,6 @@ describe("serviceProviderFromMetadata", () => {
 	])("rejects %s", async (_, xml) => {
 		await expect(
 			serviceProviderFromMetadata(xml, { id: "x" }),
-		).rejects.toBeInstanceOf(SpMetadataError);
+		).rejects.toSatisfy(isSpMetadataError);
 	});
 });

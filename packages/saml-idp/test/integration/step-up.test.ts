@@ -1,7 +1,7 @@
 // Step-up authentication (D-047): RequestedAuthnContext judged against the host's levels and the
 // class the current session achieved, sending the user back to sign in when more is needed.
 import { describe, expect, it, vi } from "vitest";
-import { resolveOptions, SamlIdpConfigError } from "../../src/options";
+import { isSamlIdpConfigError, resolveOptions } from "../../src/options";
 import { satisfiesAuthnContext, stepUpTarget } from "../../src/saml/request";
 import { baseOptions, SP_ENTITY_ID } from "../support/config";
 import { AUTH_BASE, BASE_URL, createHost } from "../support/host";
@@ -78,7 +78,7 @@ describe("level comparison (SAML Core §3.3.2.2.1)", () => {
 		).toThrow(/unique/);
 		expect(() =>
 			resolveOptions(baseOptions({ authnContext: { levels: [], current } })),
-		).toThrow(SamlIdpConfigError);
+		).toThrow(expect.toSatisfy(isSamlIdpConfigError));
 		expect(() =>
 			resolveOptions(
 				baseOptions({

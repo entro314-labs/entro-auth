@@ -5,7 +5,7 @@ import { constants, createPublicKey, privateDecrypt } from "node:crypto";
 import { DOMParser } from "@xmldom/xmldom";
 import { describe, expect, inject, it } from "vitest";
 import { SignedXml } from "xml-crypto";
-import { resolveOptions, SamlIdpConfigError } from "../../src/options";
+import { isSamlIdpConfigError, resolveOptions } from "../../src/options";
 import {
 	DATA_ALGORITHMS,
 	encryptAssertionInResponse,
@@ -67,7 +67,7 @@ function issuesFor(options: SamlIdpOptions): string[] {
 	try {
 		resolveOptions(options);
 	} catch (e) {
-		if (e instanceof SamlIdpConfigError) return e.issues;
+		if (isSamlIdpConfigError(e)) return e.issues;
 		throw e;
 	}
 	throw new Error("expected resolveOptions to throw");

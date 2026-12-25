@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { nameIdFieldProblem, nameIdFromField } from "../../src/nameid";
 import {
+	isSamlIdpConfigError,
 	resolveOptions,
 	resolveStoredServiceProvider,
-	SamlIdpConfigError,
 } from "../../src/options";
 import { baseOptions, SP_ACS, SP_ENTITY_ID } from "../support/config";
 import { AUTH_BASE, BASE_URL, createHost, isWorkerd } from "../support/host";
@@ -176,7 +176,7 @@ describe("NameID from a field, end to end", () => {
 				await auth.$context;
 				await auth.handler(new Request(`${AUTH_BASE}/saml2/idp/metadata`));
 			})(),
-		).rejects.toThrow(SamlIdpConfigError);
+		).rejects.toThrow(expect.toSatisfy(isSamlIdpConfigError));
 	});
 
 	it.skipIf(isWorkerd)(

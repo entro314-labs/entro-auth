@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileAttributeMap } from "../../src/attributes";
-import { resolveOptions, SamlIdpConfigError } from "../../src/options";
+import { isSamlIdpConfigError, resolveOptions } from "../../src/options";
 import { baseOptions } from "../support/config";
 
 const user = {
@@ -96,7 +96,7 @@ describe("resolveOptions: attribute maps", () => {
 			);
 			return [];
 		} catch (e) {
-			if (e instanceof SamlIdpConfigError) return e.issues;
+			if (isSamlIdpConfigError(e)) return e.issues;
 			throw e;
 		}
 	};

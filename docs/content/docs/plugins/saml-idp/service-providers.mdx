@@ -66,7 +66,7 @@ The second argument is merged last, so it sets `id` and can override any value t
 
 The helper does not turn encryption on. To encrypt assertions, set `encryption.certificate` yourself, from `encryptionCertificates` or from the service provider's documentation. See [Encrypted assertions](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).
 
-The document is size-checked (1 MiB at most), refused if it has a DOCTYPE, validated against the SAML metadata schema, and parsed strictly. A problem throws `SpMetadataError`.
+The document is size-checked (1 MiB at most), refused if it has a DOCTYPE, validated against the SAML metadata schema, and parsed strictly. A problem throws an `SpMetadataError`, which `isSpMetadataError(e)` recognizes.
 
 <Callout type="warn">
   The helper does not verify the metadata's own signature, and the metadata decides where assertions go. Get the document over a channel you trust, review the result, and keep it in your code. To keep certificates current automatically, use [`metadata.url`](#keep-certificates-current).

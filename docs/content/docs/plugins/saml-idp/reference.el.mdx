@@ -11,7 +11,7 @@ description: Επιλογές του plugin SAML IdP, ενέργειες του 
 
 Περάστε αυτές τις επιλογές στο `samlIdp()`. Τα `entityId`, `loginPage`, `signing` και `serviceProviders` είναι υποχρεωτικά.
 
-Το `samlIdp()` επικυρώνει τις επιλογές του όταν το καλείτε. Οι μη έγκυρες επιλογές προκαλούν `SamlIdpConfigError`, του οποίου το μήνυμα αναφέρει κάθε πρόβλημα ως `path: message` και η ιδιότητα `issues` τα περιέχει ως array. Ορισμένα προβλήματα αναφέρονται αντίθετα κατά την εκκίνηση του Entro Auth, όπως μια ρύθμιση με tenants χωρίς το plugin organization. Οι προειδοποιήσεις, όπως για ένα πιστοποιητικό που λήγει μέσα σε 30 ημέρες, καταγράφονται στο log μία φορά κατά την εκκίνηση με το πρόθεμα `[saml-idp]`.
+Το `samlIdp()` επικυρώνει τις επιλογές του όταν το καλείτε. Οι μη έγκυρες επιλογές προκαλούν `SamlIdpConfigError`, του οποίου το μήνυμα αναφέρει κάθε πρόβλημα ως `path: message` και η ιδιότητα `issues` τα περιέχει ως array· το `isSamlIdpConfigError(e)` το αναγνωρίζει. Ορισμένα προβλήματα αναφέρονται αντίθετα κατά την εκκίνηση του Entro Auth, όπως μια ρύθμιση με tenants χωρίς το plugin organization. Οι προειδοποιήσεις, όπως για ένα πιστοποιητικό που λήγει μέσα σε 30 ημέρες, καταγράφονται στο log μία φορά κατά την εκκίνηση με το πρόθεμα `[saml-idp]`.
 
 ### Ταυτότητα \[#identity]
 
@@ -321,15 +321,21 @@ description: Επιλογές του plugin SAML IdP, ενέργειες του 
 Είναι ενεργή όταν ένας πάροχος υπηρεσιών στον κώδικα ορίζει `tokenExchange: { clientId }` ή όταν έχει οριστεί το `tokenExchange.enabled`, που επιτρέπει και στους αποθηκευμένους παρόχους υπηρεσιών να το ορίζουν. Το `sign` του παρόχου υπηρεσιών πρέπει να είναι `"both"` ή `"assertion"`. Για έναν τέτοιο πάροχο υπηρεσιών, κάθε assertion καταγράφεται όταν εκδίδεται και μπορεί να ανταλλαχθεί μία φορά, πριν λήξει.
 
 ```ts title="token-endpoint.ts"
-import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+import { getSamlIdpExchange, isAssertionExchangeError } from "@entro-auth/saml-idp";
 
 const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
-const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
-  clientId,
-});
+try {
+  const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+    clientId,
+  });
+  // issue the tokens
+} catch (e) {
+  if (!isAssertionExchangeError(e)) throw e;
+  // refused: log e.code and e.message, and answer invalid_grant
+}
 ```
 
-Το `assertionXml` είναι το αποκρυπτογραφημένο στοιχείο `<saml:Assertion>` μόνο του, το πολύ 64 KiB (`MAX_ASSERTION_BYTES`). Το αποτέλεσμα έχει τα `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` και `notOnOrAfter`. Μια απόρριψη προκαλεί `AssertionExchangeError` με ένα `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` ή `ACCOUNT_INACTIVE`. Το μήνυμα προορίζεται για τα logs σας, όχι για τον client.
+Το `assertionXml` είναι το αποκρυπτογραφημένο στοιχείο `<saml:Assertion>` μόνο του, το πολύ 64 KiB (`MAX_ASSERTION_BYTES`). Το αποτέλεσμα έχει τα `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` και `notOnOrAfter`. Μια απόρριψη προκαλεί ένα `AssertionExchangeError`, το οποίο αναγνωρίζει το `isAssertionExchangeError(e)`, με ένα `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` ή `ACCOUNT_INACTIVE`. Το μήνυμα προορίζεται για τα logs σας, όχι για τον client.
 
 Γίνεται δεκτό μόνο το τρέχον κλειδί υπογραφής της ταυτότητας που εξέδωσε το assertion, οπότε ένα assertion που υπογράφηκε λίγο πριν από την ενεργοποίηση ενός κλειδιού δεν μπορεί να ανταλλαχθεί μετά από αυτήν.
 
@@ -339,11 +345,11 @@ const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
 
 * `samlIdp`, το plugin του διακομιστή.
 * `SAML_IDP_ERROR_CODES` και `NAMEID_FORMAT`.
-* `SamlIdpConfigError`.
-* `serviceProviderFromMetadata` και `SpMetadataError`. Δείτε την ενότητα [Από μεταδεδομένα](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `isSamlIdpConfigError(e)`, `samlIdpConfigError(issues)` και ο τύπος `SamlIdpConfigError`. Τα σφάλματα του πακέτου δεν είναι κλάσεις, οπότε τα `instanceof` και `new` δεν λειτουργούν με αυτά: αναγνωρίστε ένα σφάλμα με τη συνάρτηση `is…` που του αντιστοιχεί και δημιουργήστε ένα, για παράδειγμα σε ένα test, με τη συνάρτηση που έχει το όνομά του.
+* `serviceProviderFromMetadata`, `isSpMetadataError(e)`, `spMetadataError(message)` και ο τύπος `SpMetadataError`. Δείτε την ενότητα [Από μεταδεδομένα](/docs/plugins/saml-idp/service-providers#from-metadata).
 * `samlIdpStatements`, για τον έλεγχο πρόσβασης του plugin admin.
 * `libxml2Validator`, ο προεπιλεγμένος validator σχήματος.
-* `getSamlIdpExchange`, `AssertionExchangeError` και `MAX_ASSERTION_BYTES`.
+* `getSamlIdpExchange`, `isAssertionExchangeError(e)`, `assertionExchangeError(code, message)`, `MAX_ASSERTION_BYTES` και ο τύπος `AssertionExchangeError`.
 * `persistentNameId(secret, spEntityId, tenantId, userId)`, το μόνιμο NameID που στέλνει ο IdP σε έναν πάροχο υπηρεσιών. Το `secret` είναι το μυστικό αναγνωριστικών, το `tenantId` το ID οργανισμού του tenant του παρόχου υπηρεσιών ή `undefined`, και το `userId` το ID χρήστη του Entro Auth.
 * `identifierSecret(ctx, configured)`, το [μυστικό αναγνωριστικών](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): το `configured`, η επιλογή `identifierSecret` του plugin, όταν έχει οριστεί, αλλιώς το παλαιότερο από τα μυστικά του Entro Auth. Το `ctx` είναι ένα context endpoint ή `{ context }` με το auth context του Entro Auth. Μαζί με το `persistentNameId`, υπολογίζει την τιμή εκτός της ροής σύνδεσης, για παράδειγμα για το [provisioning της](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
 * Τύποι όπως `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult` και οι τύποι συμβάντων.

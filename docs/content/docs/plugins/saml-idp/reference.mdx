@@ -11,7 +11,7 @@ This page lists the configuration and the API of `@entro-auth/saml-idp`. For wha
 
 Pass these options to `samlIdp()`. `entityId`, `loginPage`, `signing`, and `serviceProviders` are required.
 
-`samlIdp()` validates its options when you call it. Invalid options throw `SamlIdpConfigError`, whose message lists every problem as `path: message` and whose `issues` property holds them as an array. Some problems are reported when Entro Auth starts instead, such as a tenant setup without the organization plugin. Warnings, such as a certificate that expires within 30 days, are logged once at startup with the `[saml-idp]` prefix.
+`samlIdp()` validates its options when you call it. Invalid options throw `SamlIdpConfigError`, whose message lists every problem as `path: message` and whose `issues` property holds them as an array; `isSamlIdpConfigError(e)` recognizes it. Some problems are reported when Entro Auth starts instead, such as a tenant setup without the organization plugin. Warnings, such as a certificate that expires within 30 days, are logged once at startup with the `[saml-idp]` prefix.
 
 ### Identity
 
@@ -321,15 +321,21 @@ Assertion exchange lets an OAuth authorization server running on the same Entro 
 It is on when a service provider in code sets `tokenExchange: { clientId }`, or when `tokenExchange.enabled` is set, which lets stored service providers set it too. The service provider's `sign` must be `"both"` or `"assertion"`. For such a service provider, each assertion is recorded when it is issued, and it can be exchanged once, before it expires.
 
 ```ts title="token-endpoint.ts"
-import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+import { getSamlIdpExchange, isAssertionExchangeError } from "@entro-auth/saml-idp";
 
 const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
-const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
-  clientId,
-});
+try {
+  const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+    clientId,
+  });
+  // issue the tokens
+} catch (e) {
+  if (!isAssertionExchangeError(e)) throw e;
+  // refused: log e.code and e.message, and answer invalid_grant
+}
 ```
 
-`assertionXml` is the decrypted `<saml:Assertion>` element on its own, at most 64 KiB (`MAX_ASSERTION_BYTES`). The result has `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef`, and `notOnOrAfter`. A refusal throws `AssertionExchangeError` with a `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED`, or `ACCOUNT_INACTIVE`. The message is for your logs, not for the client.
+`assertionXml` is the decrypted `<saml:Assertion>` element on its own, at most 64 KiB (`MAX_ASSERTION_BYTES`). The result has `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef`, and `notOnOrAfter`. A refusal throws an `AssertionExchangeError`, which `isAssertionExchangeError(e)` recognizes, with a `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED`, or `ACCOUNT_INACTIVE`. The message is for your logs, not for the client.
 
 Only the issuing identity's current signing key is accepted, so an assertion signed just before a key activation cannot be exchanged after it.
 
@@ -339,11 +345,11 @@ From `@entro-auth/saml-idp`:
 
 * `samlIdp`, the server plugin.
 * `SAML_IDP_ERROR_CODES` and `NAMEID_FORMAT`.
-* `SamlIdpConfigError`.
-* `serviceProviderFromMetadata` and `SpMetadataError`. See [From metadata](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `isSamlIdpConfigError(e)`, `samlIdpConfigError(issues)`, and the type `SamlIdpConfigError`. The package's errors are not classes, so `instanceof` and `new` do not work with them: recognize one with its `is…` function, and make one, in a test for example, with the function named after it.
+* `serviceProviderFromMetadata`, `isSpMetadataError(e)`, `spMetadataError(message)`, and the type `SpMetadataError`. See [From metadata](/docs/plugins/saml-idp/service-providers#from-metadata).
 * `samlIdpStatements`, for the admin plugin's access control.
 * `libxml2Validator`, the default schema validator.
-* `getSamlIdpExchange`, `AssertionExchangeError`, and `MAX_ASSERTION_BYTES`.
+* `getSamlIdpExchange`, `isAssertionExchangeError(e)`, `assertionExchangeError(code, message)`, `MAX_ASSERTION_BYTES`, and the type `AssertionExchangeError`.
 * `persistentNameId(secret, spEntityId, tenantId, userId)`, the persistent NameID the IdP sends to a service provider. `secret` is the identifier secret, `tenantId` the service provider's tenant organization ID or `undefined`, and `userId` the Entro Auth user ID.
 * `identifierSecret(ctx, configured)`, the [identifier secret](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): `configured`, the plugin's `identifierSecret` option, when set, otherwise the oldest of Entro Auth's secrets. `ctx` is an endpoint context or `{ context }` with Entro Auth's auth context. With `persistentNameId`, it computes the value outside a sign-in, for example to [provision it](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
 * Types such as `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult`, and the event types.

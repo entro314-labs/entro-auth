@@ -16,11 +16,30 @@ const SUPPORTED_NAMEID = new Set<string>(Object.values(NAMEID_FORMAT));
 /** Most signing (and encryption) certificates taken from one SP's metadata. */
 const MAX_METADATA_CERTIFICATES = 10;
 
-export class SpMetadataError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "SpMetadataError";
-	}
+/** SP metadata that `serviceProviderFromMetadata` refuses. */
+export interface SpMetadataError extends Error {
+	/** Literal, so that the type is not every `Error`'s. */
+	readonly name: "SpMetadataError";
+}
+
+const SP_METADATA_ERROR = Symbol.for("@entro-auth/saml-idp:SpMetadataError");
+
+/** Make an `SpMetadataError`. */
+export function spMetadataError(message: string): SpMetadataError {
+	const error = Object.assign(new Error(message), {
+		name: "SpMetadataError" as const,
+	});
+	Object.defineProperty(error, SP_METADATA_ERROR, { value: true });
+	return error;
+}
+
+/** Whether `e` is the error `serviceProviderFromMetadata` throws. */
+export function isSpMetadataError(e: unknown): e is SpMetadataError {
+	return (
+		e instanceof Error &&
+		SP_METADATA_ERROR in e &&
+		e[SP_METADATA_ERROR] === true
+	);
 }
 
 export interface SpFromMetadataResult {
@@ -48,7 +67,7 @@ const descendants = (el: Element, ns: string, name: string): Element[] =>
 
 function toPem(b64: string): string {
 	const body = b64.replace(/\s+/g, "");
-	if (!body) throw new SpMetadataError("empty X509Certificate");
+	if (!body) throw spMetadataError("empty X509Certificate");
 	return `-----BEGIN CERTIFICATE-----\n${(body.match(/.{1,64}/g) ?? []).join("\n")}\n-----END CERTIFICATE-----\n`;
 }
 
@@ -69,12 +88,12 @@ export async function serviceProviderFromMetadata(
 	options: SpFromMetadataOptions = {},
 ): Promise<SpFromMetadataResult> {
 	const pre = precheckXml(xml, MAX_METADATA_BYTES);
-	if (pre.length) throw new SpMetadataError(pre.join("; "));
+	if (pre.length) throw spMetadataError(pre.join("; "));
 	const schema = await (
 		options.schemaValidator ?? defaultSchemaValidator()
 	).validate(xml, "metadata");
 	if (!schema.valid)
-		throw new SpMetadataError(
+		throw spMetadataError(
 			`metadata is not schema-valid: ${schema.errors.slice(0, 3).join("; ")}`,
 		);
 
@@ -89,16 +108,16 @@ export async function serviceProviderFromMetadata(
 	) {
 		const all = descendants(root, NS_MD, "EntityDescriptor");
 		if (!options.entityId)
-			throw new SpMetadataError(
+			throw spMetadataError(
 				`EntitiesDescriptor with ${all.length} entities: pass options.entityId`,
 			);
 		entity = all.find((e) => e.getAttribute("entityID") === options.entityId);
 		if (!entity)
-			throw new SpMetadataError(
+			throw spMetadataError(
 				`entity ${options.entityId} not found in EntitiesDescriptor`,
 			);
 	} else
-		throw new SpMetadataError(
+		throw spMetadataError(
 			"root element is not md:EntityDescriptor or md:EntitiesDescriptor",
 		);
 
@@ -108,7 +127,7 @@ export async function serviceProviderFromMetadata(
 			.split(/\s+/)
 			.includes(SAML2_PROTOCOL),
 	);
-	if (!sp) throw new SpMetadataError("no SPSSODescriptor supporting SAML 2.0");
+	if (!sp) throw spMetadataError("no SPSSODescriptor supporting SAML 2.0");
 
 	const warnings: string[] = [];
 	const acs = children(sp, NS_MD, "AssertionConsumerService");
@@ -119,7 +138,7 @@ export async function serviceProviderFromMetadata(
 				`ignored AssertionConsumerService on ${a.getAttribute("Binding")} (the IdP responds with HTTP-POST)`,
 			);
 	if (post.length === 0)
-		throw new SpMetadataError("no HTTP-POST AssertionConsumerService");
+		throw spMetadataError("no HTTP-POST AssertionConsumerService");
 	// Default endpoint first (isDefault="true"), then by index (SAML Metadata §2.2.3).
 	post.sort((a, b) => {
 		const d =

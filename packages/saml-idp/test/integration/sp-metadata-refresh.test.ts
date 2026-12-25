@@ -2,7 +2,7 @@
 import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 import { afterEach, describe, expect, inject, it, vi } from "vitest";
 import { SignedXml } from "xml-crypto";
-import { resolveOptions, SamlIdpConfigError } from "../../src/options";
+import { isSamlIdpConfigError, resolveOptions } from "../../src/options";
 import { baseOptions, SP_ACS, SP_ENTITY_ID } from "../support/config";
 import { createHost } from "../support/host";
 import {
@@ -378,7 +378,7 @@ describe("options: metadata", () => {
 			);
 			return [];
 		} catch (e) {
-			if (e instanceof SamlIdpConfigError) return e.issues;
+			if (isSamlIdpConfigError(e)) return e.issues;
 			throw e;
 		}
 	};

@@ -64,14 +64,36 @@ export type AssertionExchangeErrorCode =
 	| "ACCOUNT_INACTIVE";
 
 /** Why an assertion can't be exchanged. The message is for logs, never for the client. */
-export class AssertionExchangeError extends Error {
-	constructor(
-		readonly code: AssertionExchangeErrorCode,
-		message: string,
-	) {
-		super(message);
-		this.name = "AssertionExchangeError";
-	}
+export interface AssertionExchangeError extends Error {
+	readonly code: AssertionExchangeErrorCode;
+}
+
+const ASSERTION_EXCHANGE_ERROR = Symbol.for(
+	"@entro-auth/saml-idp:AssertionExchangeError",
+);
+
+/** Make an `AssertionExchangeError`, e.g. to test how your endpoint answers one. */
+export function assertionExchangeError(
+	code: AssertionExchangeErrorCode,
+	message: string,
+): AssertionExchangeError {
+	const error = Object.assign(new Error(message), {
+		name: "AssertionExchangeError",
+		code,
+	});
+	Object.defineProperty(error, ASSERTION_EXCHANGE_ERROR, { value: true });
+	return error;
+}
+
+/** Whether `e` is a refusal of `verifyIssuedAssertion`. */
+export function isAssertionExchangeError(
+	e: unknown,
+): e is AssertionExchangeError {
+	return (
+		e instanceof Error &&
+		ASSERTION_EXCHANGE_ERROR in e &&
+		e[ASSERTION_EXCHANGE_ERROR] === true
+	);
 }
 
 export interface SamlIdpExchange {
@@ -113,7 +135,7 @@ const NCNAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
 
 const refuse = (code: AssertionExchangeErrorCode, detail: string) =>
-	new AssertionExchangeError(code, logSafe(detail, 300));
+	assertionExchangeError(code, logSafe(detail, 300));
 const malformed = (detail: string) => refuse("MALFORMED", detail);
 
 const isText = (node: Node): node is Text =>
@@ -221,7 +243,7 @@ export function createExchange(state: PluginState): SamlIdpExchange {
 			try {
 				return await verify(ctx, state, assertionXml, expected);
 			} catch (e) {
-				if (e instanceof AssertionExchangeError)
+				if (isAssertionExchangeError(e))
 					ctx.context.logger.debug(
 						`[saml-idp] assertion exchange refused: ${e.code}: ${e.message}`,
 					);

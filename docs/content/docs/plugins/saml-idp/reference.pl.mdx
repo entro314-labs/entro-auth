@@ -11,7 +11,7 @@ Ta strona zawiera konfigurację i API pakietu `@entro-auth/saml-idp`. Aby dowied
 
 Te opcje przekazujesz do `samlIdp()`. `entityId`, `loginPage`, `signing` i `serviceProviders` są wymagane.
 
-`samlIdp()` waliduje swoje opcje w momencie wywołania. Nieprawidłowe opcje rzucają `SamlIdpConfigError`, którego komunikat wymienia każdy problem jako `path: message`, a właściwość `issues` zawiera je jako tablicę. Niektóre problemy są zgłaszane dopiero przy starcie Entro Auth, na przykład konfiguracja dzierżaw (tenants) bez wtyczki organization. Ostrzeżenia, na przykład o certyfikacie, który wygasa w ciągu 30 dni, są zapisywane w logach raz przy starcie, z prefiksem `[saml-idp]`.
+`samlIdp()` waliduje swoje opcje w momencie wywołania. Nieprawidłowe opcje rzucają `SamlIdpConfigError`, którego komunikat wymienia każdy problem jako `path: message`, a właściwość `issues` zawiera je jako tablicę; rozpoznaje go `isSamlIdpConfigError(e)`. Niektóre problemy są zgłaszane dopiero przy starcie Entro Auth, na przykład konfiguracja dzierżaw (tenants) bez wtyczki organization. Ostrzeżenia, na przykład o certyfikacie, który wygasa w ciągu 30 dni, są zapisywane w logach raz przy starcie, z prefiksem `[saml-idp]`.
 
 ### Tożsamość \[#identity]
 
@@ -321,15 +321,21 @@ Wymiana asercji (assertion exchange) pozwala serwerowi autoryzacji OAuth działa
 Jest włączona, gdy dostawca usług w kodzie ustawia `tokenExchange: { clientId }` albo gdy ustawione jest `tokenExchange.enabled`, co pozwala ustawiać tę opcję także zapisanym dostawcom usług. `sign` dostawcy usług musi mieć wartość `"both"` lub `"assertion"`. Dla takiego dostawcy usług każda asercja jest rejestrowana w chwili wystawienia i można ją wymienić raz, zanim wygaśnie.
 
 ```ts title="token-endpoint.ts"
-import { AssertionExchangeError, getSamlIdpExchange } from "@entro-auth/saml-idp";
+import { getSamlIdpExchange, isAssertionExchangeError } from "@entro-auth/saml-idp";
 
 const exchange = getSamlIdpExchange(ctx); // undefined when exchange is off
-const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
-  clientId,
-});
+try {
+  const verified = await exchange?.verifyIssuedAssertion(ctx, assertionXml, {
+    clientId,
+  });
+  // issue the tokens
+} catch (e) {
+  if (!isAssertionExchangeError(e)) throw e;
+  // refused: log e.code and e.message, and answer invalid_grant
+}
 ```
 
-`assertionXml` to sam odszyfrowany element `<saml:Assertion>`, maksymalnie 64 KiB (`MAX_ASSERTION_BYTES`). Wynik zawiera `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` i `notOnOrAfter`. Odmowa rzuca `AssertionExchangeError` z `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` lub `ACCOUNT_INACTIVE`. Komunikat jest przeznaczony do twoich logów, a nie dla klienta.
+`assertionXml` to sam odszyfrowany element `<saml:Assertion>`, maksymalnie 64 KiB (`MAX_ASSERTION_BYTES`). Wynik zawiera `assertionId`, `issuer`, `tenantId`, `serviceProvider`, `userId`, `sessionId`, `nameId`, `nameIdFormat`, `authnInstant`, `authnContextClassRef` i `notOnOrAfter`. Odmowa rzuca `AssertionExchangeError`, który rozpoznaje `isAssertionExchangeError(e)`, z `code`: `MALFORMED`, `NOT_OURS`, `BAD_SIGNATURE`, `NOT_YET_VALID`, `EXPIRED`, `NOT_EXCHANGEABLE`, `WRONG_CLIENT`, `ALREADY_EXCHANGED` lub `ACCOUNT_INACTIVE`. Komunikat jest przeznaczony do twoich logów, a nie dla klienta.
 
 Akceptowany jest tylko bieżący klucz podpisujący tożsamości, która wystawiła asercję, więc asercji podpisanej tuż przed aktywacją klucza nie można wymienić po tej aktywacji.
 
@@ -339,11 +345,11 @@ Z `@entro-auth/saml-idp`:
 
 * `samlIdp`, wtyczka serwera.
 * `SAML_IDP_ERROR_CODES` i `NAMEID_FORMAT`.
-* `SamlIdpConfigError`.
-* `serviceProviderFromMetadata` i `SpMetadataError`. Zobacz [Z metadanych](/docs/plugins/saml-idp/service-providers#from-metadata).
+* `isSamlIdpConfigError(e)`, `samlIdpConfigError(issues)` i typ `SamlIdpConfigError`. Błędy pakietu nie są klasami, więc `instanceof` i `new` z nimi nie działają: rozpoznaj błąd jego funkcją `is…`, a utwórz go, na przykład w teście, funkcją o jego nazwie.
+* `serviceProviderFromMetadata`, `isSpMetadataError(e)`, `spMetadataError(message)` i typ `SpMetadataError`. Zobacz [Z metadanych](/docs/plugins/saml-idp/service-providers#from-metadata).
 * `samlIdpStatements`, dla kontroli dostępu wtyczki admin.
 * `libxml2Validator`, domyślny walidator schematu.
-* `getSamlIdpExchange`, `AssertionExchangeError` i `MAX_ASSERTION_BYTES`.
+* `getSamlIdpExchange`, `isAssertionExchangeError(e)`, `assertionExchangeError(code, message)`, `MAX_ASSERTION_BYTES` i typ `AssertionExchangeError`.
 * `persistentNameId(secret, spEntityId, tenantId, userId)`, NameID typu persistent, który IdP wysyła do dostawcy usług. `secret` to sekret identyfikatorów, `tenantId` to ID organizacji dzierżawy dostawcy usług albo `undefined`, a `userId` to ID użytkownika Entro Auth.
 * `identifierSecret(ctx, configured)`, [sekret identyfikatorów](/docs/plugins/saml-idp/users-and-access#the-identifier-secret): `configured`, czyli opcja `identifierSecret` wtyczki, jeśli jest ustawiona, a w przeciwnym razie najstarszy z sekretów Entro Auth. `ctx` to kontekst endpointu albo `{ context }` z kontekstem auth Entro Auth. Razem z `persistentNameId` oblicza tę wartość poza logowaniem, na przykład aby [ją aprowizować](/docs/plugins/scim-provisioning/with-saml#persistent-nameids).
 * Typy, takie jak `SamlIdpOptions`, `ServiceProviderConfig`, `StoredServiceProviderConfig`, `ServiceProviderRecord`, `TenantRecord`, `AttributeMap`, `AuthorizeResult` i typy zdarzeń.

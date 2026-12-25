@@ -7,8 +7,8 @@ import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { organization } from "entro-auth/plugins";
 import { describe, expect, inject, it, vi } from "vitest";
 import {
-	AssertionExchangeError,
 	getSamlIdpExchange,
+	isAssertionExchangeError,
 	MAX_ASSERTION_BYTES,
 } from "../../src/index";
 import type { SamlIdpExchange } from "../../src/index";
@@ -39,8 +39,7 @@ function assertionOf(responseXml: string): string {
 const codeOf = (p: Promise<unknown>) =>
 	p.then(
 		() => "OK",
-		(e) =>
-			e instanceof AssertionExchangeError ? e.code : `THREW ${String(e)}`,
+		(e) => (isAssertionExchangeError(e) ? e.code : `THREW ${String(e)}`),
 	);
 
 const attacker = () =>

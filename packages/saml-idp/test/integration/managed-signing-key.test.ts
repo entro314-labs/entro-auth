@@ -5,7 +5,7 @@
 import { X509Certificate } from "node:crypto";
 import { organization } from "entro-auth/plugins";
 import { describe, expect, inject, it } from "vitest";
-import { resolveOptions, SamlIdpConfigError } from "../../src/options";
+import { isSamlIdpConfigError, resolveOptions } from "../../src/options";
 import {
 	decryptTenantKey,
 	FAILED_RETRY_MS,
@@ -310,14 +310,10 @@ describe("managed signing key: bringing a key along (D-080)", () => {
 					},
 				}),
 			);
-		expect(mismatch).toThrow(SamlIdpConfigError);
-		try {
-			mismatch();
-		} catch (e) {
-			expect((e as SamlIdpConfigError).message).toContain(
-				"signing.initialKey.certificate: does not match signing.initialKey.privateKey",
-			);
-		}
+		expect(mismatch).toThrow(expect.toSatisfy(isSamlIdpConfigError));
+		expect(mismatch).toThrow(
+			"signing.initialKey.certificate: does not match signing.initialKey.privateKey",
+		);
 	});
 });
 
@@ -793,17 +789,17 @@ describe("managed signing key: options (D-080)", () => {
 					signing: { managed: true, privateKey: keys.idp.privateKey } as any,
 				}),
 			),
-		).toThrow(SamlIdpConfigError);
+		).toThrow(expect.toSatisfy(isSamlIdpConfigError));
 		expect(() =>
 			resolveOptions(baseOptions({ signing: { managed: false } as any })),
-		).toThrow(SamlIdpConfigError);
+		).toThrow(expect.toSatisfy(isSamlIdpConfigError));
 		expect(() =>
 			resolveOptions(
 				baseOptions({
 					signing: { managed: true, keyEncryptionSecret: "short" },
 				}),
 			),
-		).toThrow(SamlIdpConfigError);
+		).toThrow(expect.toSatisfy(isSamlIdpConfigError));
 	});
 
 	it("warns when there's no registry API to rotate it with", () => {

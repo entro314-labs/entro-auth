@@ -25,7 +25,7 @@ import { SAML_IDP_ERROR_CODES } from "./errors";
 import { emitWithoutRequest } from "./events";
 import { createExchange } from "./exchange";
 import { nameIdFieldProblem } from "./nameid";
-import { resolveOptions, SamlIdpConfigError } from "./options";
+import { resolveOptions, samlIdpConfigError } from "./options";
 import {
 	hasOrganizationPlugin,
 	warnClaimableOrganizations,
@@ -52,21 +52,24 @@ export { SAML_IDP_ERROR_CODES } from "./errors";
 export { identifierSecret } from "./identifier-secret";
 export { persistentNameId } from "./persistent-nameid";
 export { NAMEID_FORMAT } from "./types";
-export { SamlIdpConfigError } from "./options";
+export { isSamlIdpConfigError, samlIdpConfigError } from "./options";
 export {
-	AssertionExchangeError,
+	assertionExchangeError,
 	getSamlIdpExchange,
+	isAssertionExchangeError,
 	MAX_ASSERTION_BYTES,
 } from "./exchange";
 export type {
+	AssertionExchangeError,
 	AssertionExchangeErrorCode,
 	SamlIdpExchange,
 	VerifiedAssertion,
 } from "./exchange";
 export { libxml2Validator } from "./saml/validator";
 export {
+	isSpMetadataError,
 	serviceProviderFromMetadata,
-	SpMetadataError,
+	spMetadataError,
 } from "./saml/sp-metadata";
 export {
 	samlIdpStatements,
@@ -81,6 +84,7 @@ export {
 export type {
 	SpFromMetadataOptions,
 	SpFromMetadataResult,
+	SpMetadataError,
 } from "./saml/sp-metadata";
 // An explicit list (API decision 1, before 1.0): what's here is supported; the plugin's resolved
 // internals (ResolvedSamlIdpOptions, ResolvedServiceProvider) are not exported and may change.
@@ -118,7 +122,10 @@ export type {
 	TokenExchangeConfig,
 } from "./types";
 export type { SamlIdpErrorCode } from "./errors";
-export type { StoredServiceProviderConfig } from "./options";
+export type {
+	SamlIdpConfigError,
+	StoredServiceProviderConfig,
+} from "./options";
 export type {
 	AssertionExchangedEvent,
 	AssertionIssuedEvent,
@@ -230,7 +237,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 						: nameIdFieldProblem(sp.nameIdField, ctx.options);
 				return problem ? [`serviceProviders (${sp.id}): ${problem}`] : [];
 			});
-			if (nameIdIssues.length) throw new SamlIdpConfigError(nameIdIssues);
+			if (nameIdIssues.length) throw samlIdpConfigError(nameIdIssues);
 			if (resolved.baseURL) {
 				// Same rule as Entro Auth's own baseURL, so the same value can go in both (decision 6).
 				resolved.baseURL = withBasePath(resolved.baseURL, ctx.options.basePath);
@@ -263,7 +270,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 								"tenants.enabled: requires Entro Auth's organization plugin (tenants are organizations)",
 							]),
 				];
-				if (tenantIssues.length) throw new SamlIdpConfigError(tenantIssues);
+				if (tenantIssues.length) throw samlIdpConfigError(tenantIssues);
 			}
 			if (!resolved.baseURL && !ctx.options.baseURL)
 				ctx.logger.warn(

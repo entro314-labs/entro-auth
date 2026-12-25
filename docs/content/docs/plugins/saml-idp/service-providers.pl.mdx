@@ -66,7 +66,7 @@ Drugi argument jest scalany jako ostatni, więc ustawia `id` i może nadpisać k
 
 Funkcja pomocnicza nie włącza szyfrowania. Aby szyfrować asercje (assertions), ustaw `encryption.certificate` samodzielnie, na podstawie `encryptionCertificates` albo dokumentacji dostawcy usług. Zobacz [Szyfrowane asercje](/docs/plugins/saml-idp/signing-and-encryption#encrypted-assertions).
 
-Dokument przechodzi kontrolę rozmiaru (maksymalnie 1 MiB), jest odrzucany, jeśli zawiera DOCTYPE, walidowany względem schematu metadanych SAML i ściśle parsowany. W razie problemu rzucany jest `SpMetadataError`.
+Dokument przechodzi kontrolę rozmiaru (maksymalnie 1 MiB), jest odrzucany, jeśli zawiera DOCTYPE, walidowany względem schematu metadanych SAML i ściśle parsowany. W razie problemu rzucany jest `SpMetadataError`, który rozpoznaje `isSpMetadataError(e)`.
 
 <Callout type="warn">
   Funkcja pomocnicza nie weryfikuje podpisu samych metadanych, a to metadane decydują, dokąd trafiają asercje. Pobierz dokument kanałem, któremu ufasz, sprawdź wynik i przechowuj go w swoim kodzie. Aby certyfikaty były automatycznie aktualne, użyj [`metadata.url`](#keep-certificates-current).

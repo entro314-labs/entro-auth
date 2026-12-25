@@ -1,8 +1,8 @@
 import { describe, expect, inject, it } from "vitest";
 import {
+	isSamlIdpConfigError,
 	NAMEID_EMAIL,
 	resolveOptions,
-	SamlIdpConfigError,
 } from "../../src/options";
 import type {
 	SamlIdpOptions,
@@ -18,7 +18,7 @@ function issuesFor(options: unknown): string[] {
 	try {
 		resolveOptions(options as SamlIdpOptions);
 	} catch (e) {
-		if (e instanceof SamlIdpConfigError) return e.issues;
+		if (isSamlIdpConfigError(e)) return e.issues;
 		throw e;
 	}
 	throw new Error("expected resolveOptions to throw");

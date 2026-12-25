@@ -35,13 +35,35 @@ const AUTHN_CONTEXT_UNSPECIFIED =
  */
 const RELAY_STATE_HARD_CAP = 4096;
 
-export class SamlIdpConfigError extends Error {
-	constructor(readonly issues: string[]) {
-		super(
+/** Options `samlIdp()` refuses. */
+export interface SamlIdpConfigError extends Error {
+	/** Every problem found, as `path: message`. */
+	readonly issues: string[];
+}
+
+const SAML_IDP_CONFIG_ERROR = Symbol.for(
+	"@entro-auth/saml-idp:SamlIdpConfigError",
+);
+
+/** Make a `SamlIdpConfigError`; its message lists every issue. */
+export function samlIdpConfigError(issues: string[]): SamlIdpConfigError {
+	const error = Object.assign(
+		new Error(
 			`Invalid samlIdp options:\n${issues.map((i) => `  - ${i}`).join("\n")}`,
-		);
-		this.name = "SamlIdpConfigError";
-	}
+		),
+		{ name: "SamlIdpConfigError", issues },
+	);
+	Object.defineProperty(error, SAML_IDP_CONFIG_ERROR, { value: true });
+	return error;
+}
+
+/** Whether `e` is the error `samlIdp()` throws for invalid options. */
+export function isSamlIdpConfigError(e: unknown): e is SamlIdpConfigError {
+	return (
+		e instanceof Error &&
+		SAML_IDP_CONFIG_ERROR in e &&
+		e[SAML_IDP_CONFIG_ERROR] === true
+	);
 }
 
 const fn = <T extends (...args: never[]) => unknown>() =>
@@ -1116,7 +1138,7 @@ export function resolveStoredServiceProvider(
 
 export function resolveOptions(input: SamlIdpOptions): ResolvedSamlIdpOptions {
 	const parsed = optionsSchema.safeParse(input);
-	if (!parsed.success) throw new SamlIdpConfigError(formatIssues(parsed.error));
+	if (!parsed.success) throw samlIdpConfigError(formatIssues(parsed.error));
 	const o = parsed.data;
 
 	const issues: string[] = [];
@@ -1231,7 +1253,7 @@ export function resolveOptions(input: SamlIdpOptions): ResolvedSamlIdpOptions {
 		);
 	}
 	if (issues.length || (keyCheck && !keyCheck.key))
-		throw new SamlIdpConfigError(issues);
+		throw samlIdpConfigError(issues);
 	const settings = {
 		signatureAlgorithm: sigAlg,
 		digestAlgorithm: digestAlg,
