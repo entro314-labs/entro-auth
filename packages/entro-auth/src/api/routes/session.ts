@@ -31,7 +31,6 @@ import {
 } from "../../utils/date";
 import { isAPIError } from "../../utils/is-api-error";
 import { checkPassword } from "../../utils/password";
-import { getSessionCookieState } from "../state/session-cookie";
 import { getShouldSkipSessionRefresh } from "../state/should-session-refresh";
 
 /**
@@ -202,8 +201,9 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 						expiresAt,
 					});
 				};
-				const markReissued = async () => {
-					(await getSessionCookieState()).reissued = sessionCookieToken;
+				const markReissued = () => {
+					const record = ctx.context.sessionCookieRecord;
+					if (record) record.reissued = sessionCookieToken;
 				};
 
 				/**
@@ -323,7 +323,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 									maxAge: sessionTokenMaxAge,
 								},
 							);
-							await markReissued();
+							markReissued();
 
 							// Parse session and user to ensure additionalFields are included
 							// Rehydrate date fields from JSON strings before parsing
@@ -506,7 +506,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 						},
 						false,
 					);
-					await markReissued();
+					markReissued();
 
 					// Parse session and user to ensure additionalFields are included
 					const parsedUpdatedSession = parseSessionOutput(

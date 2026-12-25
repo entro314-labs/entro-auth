@@ -1,5 +1,6 @@
 import type { EntroAuthOptions } from "entro-auth";
-import { applySetCookies } from "entro-auth/cookies";
+import { createAuthMiddleware } from "entro-auth/api";
+import { applySetCookies, parseSetCookieHeader } from "entro-auth/cookies";
 import {
 	generateRandomString,
 	makeSignature,
@@ -73,11 +74,18 @@ const locationOf = (response: Response) =>
  * `before` knows only the first secret, `rotated` signs with the second and
  * keeps the first, and `dropped` has removed it.
  */
-async function setup({ skipConsent = false } = {}) {
+async function setup({
+	skipConsent = false,
+	auth = {},
+}: {
+	skipConsent?: boolean;
+	auth?: Pick<EntroAuthOptions, "session" | "hooks">;
+} = {}) {
 	const sent = { otp: "" };
 	const options = () => ({
 		baseURL,
-		session: { freshAge: 0 },
+		hooks: auth.hooks,
+		session: { freshAge: 0, ...auth.session },
 		socialProviders: {
 			google: { clientId: "test", clientSecret: "test" },
 		},
@@ -399,6 +407,85 @@ describe("a request from the login page that only has the session's cookie set a
 			}
 		},
 	);
+});
+
+describe("a call to the API made while a request is answered", () => {
+	const signedIn = (response: Response) =>
+		new Headers({
+			cookie: `entro-auth.session_token=${encodeURIComponent(
+				parseSetCookieHeader(response.headers.get("set-cookie") ?? "").get(
+					"entro-auth.session_token",
+				)?.value ?? "",
+			)}`,
+		});
+
+	it("that refreshes the new session does not stop a sign-in from going on", async () => {
+		let waiting = false;
+		const { before, authorize } = await setup({
+			skipConsent: true,
+			auth: {
+				session: { updateAge: 0 },
+				hooks: {
+					after: createAuthMiddleware(async (ctx) => {
+						if (!waiting || ctx.path !== "/sign-in/email") return;
+						waiting = false;
+						const headers = signedIn(
+							new Response(null, { headers: ctx.context.responseHeaders }),
+						);
+						const nested = await before.auth.api.getSession({
+							headers,
+							asResponse: true,
+						});
+						// The session was refreshed, so its cookie was set again.
+						expect(nested.headers.get("set-cookie")).toContain(
+							"session_token=",
+						);
+					}),
+				},
+			},
+		});
+		const { oauth_query } = await authorize();
+		waiting = true;
+
+		const answered = await send(before, "/sign-in/email", {
+			body: { ...PERSON, oauth_query },
+		});
+		expect(waiting).toBe(false);
+		const back = new URL((await answered.json()).url, baseURL);
+		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+	});
+
+	it("that signs somebody in is not a sign-in of the request", async () => {
+		const during: { signIn?: (() => Promise<unknown>) | undefined } = {};
+		const { rotated, authorize, session } = await setup({
+			skipConsent: true,
+			auth: {
+				hooks: {
+					after: createAuthMiddleware(async (ctx) => {
+						if (ctx.path !== "/link-social") return;
+						const signIn = during.signIn;
+						during.signIn = undefined;
+						await signIn?.();
+					}),
+				},
+			},
+		});
+		const { oauth_query } = await authorize();
+		// The nested sign-in tries to go on with the authorization too, and fails
+		// for want of headers once it has signed the person in.
+		during.signIn = () =>
+			rotated.auth.api.signInEmail({ body: PERSON }).catch(() => {});
+
+		const linked = await send(rotated, "/link-social", {
+			body: { provider: "google", callbackURL: "/linked", oauth_query },
+			cookies: session,
+		});
+		expect(during.signIn).toBeUndefined();
+		expect(linked.headers.get("set-cookie")).toContain("session_token=");
+		expect(new URL((await linked.json()).url).hostname).toBe(
+			"accounts.google.com",
+		);
+	});
 });
 
 describe("a consent page that is declined while the session is due to be refreshed", () => {

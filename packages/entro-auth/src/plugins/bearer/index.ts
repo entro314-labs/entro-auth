@@ -3,7 +3,6 @@ import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
-import { getSessionCookieState } from "../../api/state/session-cookie";
 import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
@@ -102,8 +101,9 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						const cookie = parseCookies(
 							existingHeaders.get("cookie") ?? "",
 						).get(c.context.authCookies.sessionToken.name);
-						if (cookie?.split(".")[0] !== value) {
-							(await getSessionCookieState()).bearer = {};
+						const record = c.context.sessionCookieRecord;
+						if (record && cookie?.split(".")[0] !== value) {
+							record.bearer = {};
 						}
 						const headers = new Headers(
 							Object.fromEntries(existingHeaders?.entries()),
@@ -135,7 +135,7 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						}
 						const token = sessionCookie
 							? sessionCookie.value
-							: (await getSessionCookieState()).bearer?.renewed;
+							: ctx.context.sessionCookieRecord?.bearer?.renewed;
 						if (!token) {
 							return;
 						}

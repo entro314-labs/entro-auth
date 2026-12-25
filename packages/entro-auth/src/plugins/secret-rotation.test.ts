@@ -9,7 +9,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { createEmailVerificationToken } from "../api";
+import { createAuthMiddleware, createEmailVerificationToken } from "../api";
 import { parseSetCookieHeader } from "../cookies/cookie-utils";
 import type { Deployment } from "../test-utils/secret-rotation";
 import {
@@ -124,6 +124,43 @@ describe("values signed before a secret rotation", () => {
 			expect(ended.headers.get("set-auth-token")).toBeNull();
 		},
 	);
+
+	it("another session's token stays out of the answer to a request that reads it", async () => {
+		const during: { read?: (() => Promise<unknown>) | undefined } = {};
+		const { before, rotated } = await createRotation(() => ({
+			session: { disableSessionRefresh: true },
+			hooks: {
+				before: createAuthMiddleware(async () => {
+					const read = during.read;
+					during.read = undefined;
+					await read?.();
+				}),
+			},
+		}));
+		const other = (await signIn(before)).headers.get("set-auth-token");
+		const [own, ownFromBefore] = [await signIn(rotated), await signIn(before)];
+		const get = (cookies: Response) => {
+			during.read = async () => {
+				const nested = await rotated.auth.api.getSession({
+					headers: new Headers({ authorization: `Bearer ${other}` }),
+					asResponse: true,
+				});
+				expect(nested.headers.get("set-auth-token")).toBeTruthy();
+			};
+			return send(rotated, "/get-session", { headers: withCookies(cookies) });
+		};
+
+		const answer = await get(own);
+		expect(during.read).toBeUndefined();
+		expect(answer.headers.get("set-auth-token")).toBeNull();
+		expect(answer.headers.getSetCookie()).toEqual([]);
+
+		// Nor does it keep the request's own cookie from being signed again.
+		const renewed = await get(ownFromBefore);
+		const token = (await renewed.json()).session.token;
+		expect(cookieSetBy(renewed, "session_token")?.value).toContain(token);
+		expect(renewed.headers.get("set-auth-token")).toContain(token);
+	});
 
 	describe("two-factor", () => {
 		async function setup() {

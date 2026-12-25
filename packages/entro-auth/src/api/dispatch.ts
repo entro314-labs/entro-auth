@@ -487,6 +487,7 @@ export async function dispatchAuthEndpoint(
 			// A fresh dispatch (shared context) has no session; a resumed dispatch
 			// carries the in-flight request's session through.
 			session: input.context.session ?? null,
+			sessionCookieRecord: {},
 		},
 		path: endpoint.path,
 		headers: input.headers ? new Headers(input.headers) : undefined,

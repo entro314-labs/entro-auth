@@ -20,7 +20,6 @@ import {
 	verifyWithSecrets,
 } from "@entro-auth/core/utils/secrets";
 import type { JSONWebKeySet, JWTPayload } from "jose";
-import { getSessionCookieState } from "../api/state/session-cookie";
 import { isSessionOutsideStore } from "../api/state/session-source";
 import { buildSecretConfig, parseSecretsEnv } from "../context/secret-utils";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
@@ -565,12 +564,12 @@ export async function renewSignedSessionCookies(
 ) {
 	const { sessionToken, dontRememberMe, cookieCache } = cookies;
 	const { authCookies } = ctx.context;
-	const state = await getSessionCookieState();
-	if (state.bearer) {
+	const record = ctx.context.sessionCookieRecord;
+	if (record?.bearer) {
 		// The client holds a token, not a cookie: the bearer plugin hands it on.
 		if (!sessionToken.current) {
 			const { value } = sessionToken;
-			state.bearer.renewed = `${value}.${await makeSignature(value, ctx.context.secret)}`;
+			record.bearer.renewed = `${value}.${await makeSignature(value, ctx.context.secret)}`;
 		}
 		return;
 	}
@@ -595,7 +594,7 @@ export async function renewSignedSessionCookies(
 				maxAge: dontRememberMe ? undefined : sessionMaxAge,
 			},
 		);
-		state.reissued = sessionToken.value;
+		if (record) record.reissued = sessionToken.value;
 	}
 	if (
 		dontRememberMe &&
@@ -838,7 +837,8 @@ export async function setSessionCookie(
 		// keep this persistent session from being refreshed.
 		expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
 	}
-	(await getSessionCookieState()).reissued = undefined;
+	const record = ctx.context.sessionCookieRecord;
+	if (record) record.reissued = undefined;
 	await setCookieCache(ctx, session, dontRememberMe);
 	ctx.context.setNewSession(session);
 }

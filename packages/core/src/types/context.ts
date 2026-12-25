@@ -458,6 +458,31 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 				session: Session & Record<string, any>;
 				user: User & Record<string, any>;
 			} | null;
+			/**
+			 * What this endpoint call did with the session cookie, for the hooks
+			 * that run after it. Each call has a record of its own, so one made
+			 * with `auth.api` while a request is answered does not write in the
+			 * request's. Absent outside an endpoint call.
+			 *
+			 * @internal
+			 */
+			sessionCookieRecord?:
+				| {
+						/**
+						 * The token of the session the call came with, when its
+						 * cookie was only set again: to refresh it, or to sign it
+						 * with the current secret. Nobody signed in, and the
+						 * endpoint did not change the session.
+						 */
+						reissued?: string | undefined;
+						/**
+						 * Set when a bearer token stands for the session and no
+						 * cookie does. The token signed with the current secret is
+						 * put in `renewed`.
+						 */
+						bearer?: { renewed?: string | undefined } | undefined;
+				  }
+				| undefined;
 			setNewSession: (
 				session: {
 					session: Session & Record<string, any>;

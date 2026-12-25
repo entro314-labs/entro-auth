@@ -10,7 +10,6 @@ import {
 	createAuthMiddleware,
 	dispatchAuthEndpoint,
 	getOAuthState,
-	isSessionCookieReissued,
 	sessionMiddleware,
 } from "entro-auth/api";
 import {
@@ -958,7 +957,9 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						if (!sessionToken) return;
 						// Refreshed or signed again on the way: nobody signed in, so the
 						// endpoint's own answer stands, a consent decision for one.
-						if (await isSessionCookieReissued(sessionToken)) return;
+						if (ctx.context.sessionCookieRecord?.reissued === sessionToken) {
+							return;
+						}
 						// Continue with authorization request by using the initial prompt
 						// but clearing the login prompt cookie if forced login prompt
 						const oauthRequest = await oAuthState.get();
