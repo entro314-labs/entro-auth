@@ -13,6 +13,8 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import type { OAuthClientCertificateThumbprint } from "./client-certificate";
+import { resolveClientCertificate } from "./client-certificate";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import {
 	invalidateRefreshFamily,
@@ -140,6 +142,21 @@ export interface OAuthIdJagAudience {
 	 * with `server_error`.
 	 */
 	relyingPartyClientId?: string;
+	/**
+	 * Binds an ID-JAG for this authorization server to the certificate the
+	 * client presented over mutual TLS, as `cnf` with `x5t#S256` (draft
+	 * §9.11.2). The certificate is the one the client's `clientAuthentication`
+	 * strategy proved, or the one `idJag.getClientCertificateThumbprint` finds.
+	 * A request with a DPoP proof is bound to the proof's key instead, and a
+	 * request without a certificate gets an unbound ID-JAG.
+	 *
+	 * Turn it on only for an authorization server that accepts such ID-JAGs.
+	 * One that does not must refuse them, and a client cannot leave its
+	 * certificate out of a connection the way it can leave out a DPoP proof.
+	 *
+	 * @default false
+	 */
+	bindClientCertificate?: boolean;
 }
 
 /** An ID-JAG request that passed every built-in check. */
@@ -175,9 +192,9 @@ export interface OAuthIdJagIssuanceRequest {
 	 */
 	scopes: string[];
 	/**
-	 * The DPoP key the client proved on this request, which the ID-JAG will be
-	 * bound to as `cnf`. Absent for a request without a DPoP proof, whose ID-JAG
-	 * is bound to no key.
+	 * What the ID-JAG will be bound to as `cnf`: the DPoP key the client proved
+	 * on this request (`jkt`), or for an audience with `bindClientCertificate`,
+	 * its certificate (`x5t#S256`). Absent for an ID-JAG that is not bound.
 	 */
 	confirmation?: Confirmation;
 }
@@ -227,6 +244,14 @@ export interface OAuthIdJagIssuanceOptions {
 	 * @default the JWT plugin's signing algorithm for ID tokens
 	 */
 	signingAlgorithm?: JWSAlgorithms;
+	/**
+	 * Finds the certificate a client presented over mutual TLS, for audiences
+	 * with `bindClientCertificate`. It is not called for a client whose
+	 * `clientAuthentication` strategy proved a certificate itself.
+	 *
+	 * @default undefined, no certificate and no header is trusted
+	 */
+	getClientCertificateThumbprint?: OAuthClientCertificateThumbprint;
 }
 
 /**
@@ -266,6 +291,14 @@ export function validateIdJagIssuanceOptions(
 				`${prefix}.subjectTokenTypes has an unknown type: ${String(unknown)}`,
 			);
 		}
+	}
+	if (
+		options.getClientCertificateThumbprint &&
+		!options.audiences.some((audience) => audience.bindClientCertificate)
+	) {
+		throw new EntroAuthError(
+			`${prefix}.getClientCertificateThumbprint is used only for audiences with bindClientCertificate`,
+		);
 	}
 	const expiresIn = options.expiresIn ?? DEFAULT_ID_JAG_EXPIRES_IN;
 	if (!Number.isInteger(expiresIn) || expiresIn <= 0) {
@@ -565,7 +598,8 @@ async function resolveAudienceSubject(
  *
  * A request with a DPoP proof gets an ID-JAG bound to the proof's key by
  * `cnf.jkt` (draft §9.11.1.1), which the target accepts only with a proof of
- * the same key.
+ * the same key. For an audience with `bindClientCertificate`, a request without
+ * a proof is bound to the client's certificate instead (§9.11.2.1).
  */
 export async function issueIdJag(
 	input: OAuthExtensionGrantHandlerInput,
@@ -655,6 +689,18 @@ export async function issueIdJag(
 	// A proof is accepted once, so one already checked against a bound refresh
 	// token is not verified again.
 	const jkt = resolved.provenJkt ?? (await resolveProvenKey(input, client));
+	// One binding only (draft §9.11). The proof is the one the client chose to
+	// send, so it comes before the certificate of its connection.
+	const binding: Confirmation | undefined = jkt
+		? { jkt }
+		: target.bindClientCertificate
+			? await resolveClientCertificate(
+					ctx,
+					"oauthTokenExchange: idJag.getClientCertificateThumbprint",
+					confirmation,
+					options.getClientCertificateThumbprint,
+				)
+			: undefined;
 
 	const clientId = target.clientIds
 		? target.clientIds[client.clientId]
@@ -680,7 +726,7 @@ export async function issueIdJag(
 		clientId,
 		resources,
 		scopes,
-		...(jkt ? { confirmation: { jkt } } : {}),
+		...(binding ? { confirmation: binding } : {}),
 	};
 	if (
 		options.allowIssuance &&
@@ -723,7 +769,7 @@ export async function issueIdJag(
 			...(user.emailVerified
 				? { email: user.email, email_verified: true }
 				: {}),
-			...(jkt ? { cnf: { jkt } } : {}),
+			...(binding ? { cnf: binding } : {}),
 		},
 	});
 	return {

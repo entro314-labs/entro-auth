@@ -175,6 +175,9 @@ async function boot({
 	rasProvider = {},
 	rasGrant = {},
 	rasPlugins = [],
+	idpAudience = {},
+	idpPlugins = [],
+	agentCredentials,
 }: {
 	idJag?: Partial<OAuthIdJagIssuanceOptions>;
 	trusted?: Partial<OAuthTrustedIdJagIssuer>;
@@ -192,6 +195,11 @@ async function boot({
 	/** Extra ID-JAG grant options at the RAS. */
 	rasGrant?: Partial<OAuthIdentityAssertionGrantOptions>;
 	rasPlugins?: EntroAuthPlugin[];
+	/** Extra settings of the RAS as an audience of the IdP. */
+	idpAudience?: Partial<OAuthIdJagAudience>;
+	idpPlugins?: EntroAuthPlugin[];
+	/** What the agent authenticates with at the IdP instead of its secret. */
+	agentCredentials?: Record<string, string>;
 } = {}) {
 	const clientIds: Record<string, string> = {};
 	const idpOptions = {
@@ -213,12 +221,18 @@ async function boot({
 			oauthTokenExchange({
 				idJag: {
 					audiences: [
-						{ issuer: rasIssuer, resources: [mcp], clientIds },
+						{
+							issuer: rasIssuer,
+							resources: [mcp],
+							clientIds,
+							...idpAudience,
+						},
 						{ issuer: otherIssuer },
 					],
 					...idJag,
 				},
 			}),
+			...idpPlugins,
 		],
 	});
 	const jwksUri = `${idpIssuer}/keys/${generateRandomString(12)}`;
@@ -265,6 +279,9 @@ async function boot({
 			...agentClient,
 		},
 	});
+	const agentAuthentication = agentCredentials ?? {
+		client_secret: agent.client_secret!,
+	};
 	/** Registers the RAS as a relying party that signs its users in at the IdP. */
 	const createRelyingParty = (extra: Record<string, unknown> = {}) =>
 		idp.auth.api.adminCreateOAuthClient({
@@ -349,7 +366,9 @@ async function boot({
 				code_verifier: codeVerifier,
 				redirect_uri: redirectURI,
 				client_id: client.client_id,
-				client_secret: client.client_secret!,
+				...(client === agent
+					? agentAuthentication
+					: { client_secret: client.client_secret! }),
 			},
 			headers,
 		);
@@ -367,7 +386,7 @@ async function boot({
 				grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
 				requested_token_type: ID_JAG_TOKEN_TYPE,
 				client_id: agent.client_id,
-				client_secret: agent.client_secret!,
+				...agentAuthentication,
 				subject_token: (await idToken()).id_token!,
 				subject_token_type: ID_TOKEN_TYPE,
 				audience: rasIssuer,
@@ -915,6 +934,112 @@ describe("ID-JAG", () => {
 			);
 			expect(error).toBeNull();
 			expect(decodeJwt(data!.access_token).cnf).toEqual({ jkt: key.jkt });
+		});
+	});
+
+	/**
+	 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.2.1
+	 */
+	describe("issuing for a request with a client certificate", () => {
+		const binding = {
+			idpAudience: { bindClientCertificate: true },
+			idJag: fromProxy,
+			rasGrant: fromProxy,
+		};
+		const cnfOf = (idJag: string) => decodeJwt(idJag).cnf;
+
+		it("binds the ID-JAG to the certificate, which the RAS then requires", async () => {
+			const allowIssuance = vi.fn((_: OAuthIdJagIssuanceRequest) => true);
+			const { requestIdJag, redeem, rasAgent } = await boot({
+				...binding,
+				idJag: { ...fromProxy, allowIssuance },
+			});
+			const { data, error } = await requestIdJag({}, overTls(certificate));
+			expect(error).toBeNull();
+			expect(data).toMatchObject({ token_type: "N_A" });
+			expect(cnfOf(data!.access_token)).toEqual({ "x5t#S256": certificate });
+			expect(allowIssuance.mock.calls[0]?.[0].confirmation).toEqual({
+				"x5t#S256": certificate,
+			});
+
+			expect((await redeem(data!.access_token)).error).toMatchObject({
+				error: "invalid_grant",
+				error_description:
+					"the ID-JAG requires the client certificate it is bound to",
+			});
+			const redeemed = await redeem(
+				data!.access_token,
+				rasAgent,
+				{},
+				overTls(certificate),
+			);
+			expect(redeemed.error).toBeNull();
+			expect(cnfOf(redeemed.data!.access_token)).toEqual({
+				"x5t#S256": certificate,
+			});
+		});
+
+		it("binds only for an audience that asks for it", async () => {
+			const { requestIdJag, redeem } = await boot(binding);
+			const other = await requestIdJag(
+				{ audience: otherIssuer, resource: [] },
+				overTls(certificate),
+			);
+			expect(decodeJwt(other.data!.access_token)).toMatchObject({
+				aud: otherIssuer,
+			});
+			expect(cnfOf(other.data!.access_token)).toBeUndefined();
+			// No certificate on the request: the ID-JAG is unbound, as before.
+			const { data } = await requestIdJag();
+			expect(cnfOf(data!.access_token)).toBeUndefined();
+			expect((await redeem(data!.access_token)).error).toBeNull();
+		});
+
+		it("trusts no header unless the application reads one", async () => {
+			const { requestIdJag } = await boot({ idpAudience: binding.idpAudience });
+			const { data } = await requestIdJag({}, overTls(certificate));
+			expect(cnfOf(data!.access_token)).toBeUndefined();
+		});
+
+		it("binds to the DPoP key alone when the request proves both", async () => {
+			const { requestIdJag } = await boot(binding);
+			const key = await createDpopKey();
+			const { data } = await requestIdJag(
+				{},
+				{
+					...overTls(certificate),
+					DPoP: await createDpopProof(key, { url: idpTokenUrl }),
+				},
+			);
+			expect(cnfOf(data!.access_token)).toEqual({ jkt: key.jkt });
+		});
+
+		it.each([
+			["binds", true, { "x5t#S256": certificate }],
+			["as before does not bind", false, undefined],
+		])(
+			"%s to the certificate client authentication proved when bindClientCertificate is %s",
+			async (_, bindClientCertificate, cnf) => {
+				const { requestIdJag } = await boot({
+					idpAudience: { bindClientCertificate },
+					idpPlugins: [certificateStrategy(certificate)],
+					agentClient: { token_endpoint_auth_method: assertionMethod },
+					agentCredentials: certificateAssertion,
+				});
+				const { data, error } = await requestIdJag();
+				expect(error).toBeNull();
+				expect(cnfOf(data!.access_token)).toEqual(cnf);
+			},
+		);
+
+		it("refuses getClientCertificateThumbprint that no audience uses at start-up", () => {
+			expect(() =>
+				oauthTokenExchange({
+					idJag: { audiences: [{ issuer: rasIssuer }], ...fromProxy },
+				}),
+			).toThrow(
+				"idJag.getClientCertificateThumbprint is used only for audiences with bindClientCertificate",
+			);
 		});
 	});
 
