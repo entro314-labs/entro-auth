@@ -18,6 +18,12 @@
  *
  * Running it again replaces the version's section; it never reorders others.
  *
+ * A change that can stop something that worked on the release before has its
+ * own section, "Breaking Changes", above the others, whatever the size of the
+ * version bump. A changeset says so by starting its text with `BREAKING: `;
+ * this script moves such an entry into that section of the package's
+ * CHANGELOG.md, without the mark, and RELEASES.md follows.
+ *
  * What someone must know before they upgrade goes in
  * `scripts/release-notes/<version>.md`: its text opens the version's section,
  * above the entries, and so opens the tag's message and the GitHub release.
@@ -27,7 +33,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const RELEASES = "RELEASES.md";
 const HEADER =
 	"# Releases\n\nWhat each release of the `entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Upstream's history and this fork's differences are in each package's `CHANGELOG.md` and in `CHANGELOG.md`.\n";
-const KINDS = ["Major Changes", "Minor Changes", "Patch Changes"];
+const BREAKING = "Breaking Changes";
+const BREAKING_MARK = /^(- (?:[0-9a-f]{7,}: )?)BREAKING: /;
+const KINDS = [BREAKING, "Major Changes", "Minor Changes", "Patch Changes"];
 
 const packages = readdirSync("packages")
 	.filter((dir) => existsSync(`packages/${dir}/package.json`))
@@ -75,6 +83,63 @@ function entriesOf(section) {
 	return byKind;
 }
 
+/**
+ * Moves the entries of a version that start with `BREAKING: ` into a
+ * "Breaking Changes" section at the top of that version, in one changelog.
+ * Returns the text unchanged when there is none to move.
+ */
+function liftBreaking(text, version) {
+	const lines = text.split("\n");
+	const start = lines.findIndex((line) => line.trim() === `## ${version}`);
+	if (start === -1) return text;
+	const next = lines.findIndex(
+		(line, i) => i > start && line.startsWith("## "),
+	);
+	const end = next === -1 ? lines.length : next;
+
+	/** Runs of lines: a `### ` heading, or one entry with what is indented under it. */
+	const blocks = [];
+	for (let i = start + 1; i < end; i++) {
+		const line = lines[i];
+		if (line.startsWith("### ")) {
+			blocks.push({ heading: line.slice(4).trim(), lines: [line] });
+		} else if (line.startsWith("- ")) {
+			blocks.push({ lines: [line] });
+		} else if (blocks.length > 0) {
+			blocks.at(-1).lines.push(line);
+		}
+	}
+	const trimmed = (block) => block.lines.join("\n").replace(/\s+$/, "");
+	const isMarked = (block) =>
+		!block.heading && BREAKING_MARK.test(block.lines[0]);
+	if (!blocks.some(isMarked)) return text;
+
+	const breaking = [];
+	const sections = [];
+	for (const block of blocks) {
+		if (block.heading) {
+			sections.push({ heading: block.heading, entries: [] });
+		} else if (isMarked(block)) {
+			breaking.push(trimmed(block).replace(BREAKING_MARK, "$1"));
+		} else if (sections.length > 0) {
+			sections.at(-1).entries.push(trimmed(block));
+		}
+	}
+	const existing = sections.find((section) => section.heading === BREAKING);
+	const ordered = [
+		{ heading: BREAKING, entries: [...(existing?.entries ?? []), ...breaking] },
+		...sections.filter(
+			(section) => section !== existing && section.entries.length > 0,
+		),
+	];
+	const body = ordered
+		.map(({ heading, entries }) => `### ${heading}\n\n${entries.join("\n\n")}`)
+		.join("\n\n");
+	return [...lines.slice(0, start + 1), "", body, "", ...lines.slice(end)].join(
+		"\n",
+	);
+}
+
 function shortName(name) {
 	return name === "entro-auth"
 		? "entro-auth"
@@ -88,7 +153,10 @@ function notesFor(version) {
 	for (const { dir, manifest } of packages) {
 		const path = `packages/${dir}/CHANGELOG.md`;
 		if (!existsSync(path)) continue;
-		const section = sectionOf(readFileSync(path, "utf8"), version);
+		const written = readFileSync(path, "utf8");
+		const changelog = liftBreaking(written, version);
+		if (changelog !== written) writeFileSync(path, changelog);
+		const section = sectionOf(changelog, version);
 		if (section === null) continue;
 		found = true;
 		for (const [kind, list] of entriesOf(section)) {

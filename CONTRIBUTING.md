@@ -244,6 +244,28 @@ A good description:
 - Cover one user-visible change. If your PR fixes several things, add one
   changeset for each.
 
+A change that can stop something that worked on the release before is a
+breaking change, whatever its bump type: a request or a setting that is now
+refused, a new limit, a hook that runs where it did not, a value an
+application was given that it no longer gets. Start its changeset's text with
+`BREAKING: `, then say what stops working and what to do about it:
+
+```md
+---
+"@entro-auth/scim": minor
+---
+
+BREAKING: SCIM PATCH requests are limited to 2,000 operations. A larger
+request answers `400`.
+
+**What to do:** raise `patch.maxOperations` if your directory sends more.
+```
+
+The release puts these entries in a **Breaking Changes** section of their
+own, above the others, in each package's `CHANGELOG.md` and in `RELEASES.md`,
+without the mark. Give a breaking change a changeset of its own, so the
+section lists it once and nothing else rides along.
+
 If you're not sure whether your change needs one, a maintainer will handle
 it before merge.
 
@@ -252,7 +274,7 @@ it before merge.
 All packages share one version and are released together. The steps:
 
 1. Each user-visible change carries a changeset (above).
-2. `pnpm ci:version` writes the versions and each package's `CHANGELOG.md` (changesets), and the version's section of `RELEASES.md`, which collects every package's entries once (`scripts/release-notes.mjs`). What someone must know before upgrading goes in `scripts/release-notes/<version>.md`, written before this step: its text opens the section. Review it and commit it as `chore: version packages <version>`.
+2. `pnpm ci:version` writes the versions and each package's `CHANGELOG.md` (changesets), and the version's section of `RELEASES.md`, which collects every package's entries once and moves those marked `BREAKING: ` into a Breaking Changes section (`scripts/release-notes.mjs`). What someone must know before upgrading goes in `scripts/release-notes/<version>.md`, written before this step: its text opens the section. Review it and commit it as `chore: version packages <version>`.
 3. `pnpm release` runs [release-kit](https://github.com/entro314-labs/release-kit) with `release.config.json`: preflight (clean tree on an up-to-date `main`, tag free, `gh` and `npm` logged in, signing key known to GitHub) and `verify` (build, `check:declarations`, typecheck, lint, `typecheck:packed`) before anything changes; then a signed tag `v<version>` carrying the `RELEASES.md` section, one push of branch and tag, and the GitHub release, marked as a prerelease for a prerelease version.
 4. The pushed tag starts `.github/workflows/publish.yml`, which builds, copies the license into each package and runs `scripts/entro-publish.mjs` (new packages first; `latest`). npm trusts that workflow as each package's publisher, so it needs no token and each version carries provenance. Watch it with `gh run watch --repo entro314-labs/entro-auth`.
 5. Check that the published packages report the new version: `npx @entro-auth/cli@<version> --version` and `npx @entro-auth/agent-cli@<version> --version` must both print it.
@@ -285,6 +307,16 @@ The `upstream` remote should not fetch tags (`git config remote.upstream.tagOpt 
    - The subject must start with a lowercase letter.
    - Use `docs` when changes are confined to `docs/`.
    - Append `!` for breaking changes (e.g. `feat(scope)!: description`). These go through `next`, not `main`.
+   - A commit that makes a breaking change also ends with a section of its own, after a blank line: `BREAKING CHANGE:` followed by what stops working and what to do. `git log --grep='^BREAKING CHANGE:'` then lists every breaking commit.
+
+     ```
+     feat(scim)!: limit a PATCH request to 2,000 operations
+
+     A request of any size was read and applied in one transaction.
+
+     BREAKING CHANGE: a SCIM PATCH with more than 2,000 operations answers
+     400. Raise patch.maxOperations if your directory sends more.
+     ```
 
 3. In your PR description:
    - Clearly describe what you changed and why

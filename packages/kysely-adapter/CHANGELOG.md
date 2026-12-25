@@ -4,8 +4,8 @@
 
 ### Patch Changes
 
-- 4bf4d98: `incrementOne` now counts from 0 when the counter holds no value. On SQL databases `NULL + 1` is `NULL`, so a nullable counter that was never written stayed empty however often it was incremented. For two-factor this meant the account lockout never triggered for a row created before `failedVerificationCount` existed: every wrong code left the count empty. A guard on the counter, such as `count > 0`, still does not match an empty one. The shared adapter suite checks this.
-- 4bf4d98: On the Kysely adapter, the `contains`, `starts_with` and `ends_with` operators now find `%`, `_` and `\` in the value as characters. They were passed to `LIKE` as wildcards, so a search such as the admin plugin's user search for `_` matched every row, and a value from a request could widen a filter. The Drizzle adapter already escaped them. The shared adapter suite checks this.
+- 222e1d9: `incrementOne` now counts from 0 when the counter holds no value. On SQL databases `NULL + 1` is `NULL`, so a nullable counter that was never written stayed empty however often it was incremented. For two-factor this meant the account lockout never triggered for a row created before `failedVerificationCount` existed: every wrong code left the count empty. A guard on the counter, such as `count > 0`, still does not match an empty one. The shared adapter suite checks this.
+- 23a7e2c: On the Kysely adapter, the `contains`, `starts_with` and `ends_with` operators now find `%`, `_` and `\` in the value as characters. They were passed to `LIKE` as wildcards, so a search such as the admin plugin's user search for `_` matched every row, and a value from a request could widen a filter. The Drizzle adapter already escaped them. The shared adapter suite checks this.
 
 ## 2.3.0
 

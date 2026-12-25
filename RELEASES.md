@@ -6,26 +6,18 @@ What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@
 
 ### Before you upgrade from 2.3
 
-Two changes can stop an app that works on 2.3. Check both first.
+Read **Breaking Changes** below before you upgrade: each entry there can stop something that works on 2.3. Two of them are the most likely to:
 
 - **Set a base URL in production.** Without `baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`, and with `NODE_ENV=production`, password reset, email verification, account deletion and magic link emails now answer a server error, and a sign-up that would send a verification email is refused. The link's host was whatever the request named, so a forged `Host` header sent the token to someone else's site. The server says so in its log when it starts.
 - **SCIM: `hooks.before` no longer sees the request body.** User and Group writes check the bearer token before the body is read, so `options.hooks.before` and plugins registered before `scim()` cannot see it. A hook that inspects the body there now sees nothing and may let the request through without any error: move it to a plugin registered after `scim()`, or to an after hook. In `options.hooks.before` the body reads as an object with no fields, and the server logs a warning the first time your hook reads from it; a plugin registered before `scim()` gets no warning.
 
-Others that refuse or limit something 2.3 accepted, each described below:
+### Breaking Changes
 
-- `POST /organization/leave` runs `beforeRemoveMember` and `afterRemoveMember`, so a hook that refuses a removal also refuses the leave.
-- A `private_key_jwt` assertion needs both `sub` and `iss`, with the same value, and a client's key set is limited to 100 keys and 64 KiB. A stored key set over the limit is logged with the client's ID.
-- A client cannot register itself for a grant an extension adds (token exchange, the identity assertion grant) unless the extension allows it.
-- SCIM requests have size limits (a PATCH: 1 MiB, 2,000 operations, 4,000 targets), raised with the new `patch` option. A refused request is logged with the option to raise.
-- Password reset tokens are stored hashed. Links already sent keep working, but upgrade every server that shares the verification storage together.
-- A provider account ID that is a number past the safe integer range is refused, and refreshed provider tokens are refused when their ID token names someone else.
-- A secret version in `secrets` or `ENTRO_AUTH_SECRETS` must be a plain non-negative integer.
-- An organization permission check is limited to 64 roles for a member, 64 resources and 256 actions. A member over the role limit is logged with the organization's ID.
-- With `enableSessionForAPIKeys`, a request authenticated by an API key gets no session cookie.
+- 07bd70c: With `enableSessionForAPIKeys` on, a request authenticated by an API key no longer gets session cookies. Routes that write the request's session back, such as `/update-user` and e-mail verification, answered such a request with a session cookie whose token is the API key itself, and with a cookie cache that kept working after the key was revoked. The session an API key stands for is now marked as one without a row in the session store, and no cookie is written for it.
 
-### Minor Changes
+  Packages: `api-key`, `entro-auth`
 
-- 4bf4d98: A client can no longer register itself for a grant an extension adds, unless that extension allows it. Dynamic client registration (`/oauth2/register`), client ID metadata documents, and the owner's `createOAuthClient` and `updateOAuthClient` now refuse such a grant with `invalid_client_metadata`; `adminCreateOAuthClient` and `adminUpdateOAuthClient` still give it. This matters most for token exchange, with which a client asks for tokens on behalf of someone else, and which also issues identity assertion grants: where registration is open, any client could claim it.
+- ff94a14: A client can no longer register itself for a grant an extension adds, unless that extension allows it. Dynamic client registration (`/oauth2/register`), client ID metadata documents, and the owner's `createOAuthClient` and `updateOAuthClient` now refuse such a grant with `invalid_client_metadata`; `adminCreateOAuthClient` and `adminUpdateOAuthClient` still give it. This matters most for token exchange, with which a client asks for tokens on behalf of someone else, and which also issues identity assertion grants: where registration is open, any client could claim it.
   
   **What to do:** if clients of yours registered themselves for token exchange or the identity assertion grant, create or update them as an administrator. Clients that already hold a grant keep it. The device code and CIBA grants stay open to self-registration.
   
@@ -33,17 +25,67 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `ciba`, `oauth-provider`
 
-- 4bf4d98: The new `session.absoluteExpiresIn` ends a session a fixed number of seconds after it was made, however active it is. `expiresIn` and `updateAge` still decide when an idle session ends, but a refresh no longer extends a session, or its cookie, past the absolute limit. The option is off by default.
+- eae2809: In production, a link that carries a credential is no longer sent on a base URL that was only inferred from the request. Without `baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`, the base URL is whatever host the request names, and whoever sends the request chooses it: a password reset requested with a forged `Host` header was emailed with a link to that host, which then received the token.
   
-  A session that exists when you turn it on is no longer refreshed and ends at its stored expiry.
+  **What to do:** set `baseURL` (or `ENTRO_AUTH_URL`), or `baseURL.allowedHosts` for an app served on several hosts. Until then, with `NODE_ENV=production`, these answer with a server error and the message "Configure baseURL or allowedHosts to send credential links in production": password reset requests, email verification (on sign-up, on sign-in, when asked for, and when changing an email), account deletion confirmation and magic links. A sign-up that would send a verification email is refused before the user is created. Loopback hosts such as `localhost` keep working, and so does everything outside production.
 
   Packages: `core`, `entro-auth`
 
-- 4bf4d98: `sentinel()` checks Google One Tap, single sign-on (OpenID Connect and SAML, from `@entro-auth/sso`) and wallet sign-ins. They are checked like the other provider sign-ins: before the user is created or before the session is created, with the provider's address. A wallet has no address, so its check carries the one the request gave, or none. A blocked single sign-on redirects to the sign-in's `errorCallbackURL` or `callbackURL` with `error=SENTINEL_BLOCKED`; a blocked One Tap or wallet sign-in answers `403`.
+- dab9749: Password reset tokens are now stored as a hash. The token in the reset email no longer appears in the verification table or in secondary storage, so reading that data does not give anyone a working reset link. The emailed link, the `token` your `sendResetPassword` receives and the reset endpoints are unchanged.
+  
+  A link sent before the upgrade keeps working until it expires. Upgrade every server that shares the verification storage together: a server on an earlier version cannot redeem a token issued by this one. If your own code looks reset tokens up by `reset-password:<token>`, use `findResetPasswordVerification` from `@entro-auth/core/utils/reset-password-token`, as the infrastructure plugin now does.
 
-  Packages: `infra`
+  Packages: `core`, `entro-auth`, `infra`
 
-- 4bf4d98: SCIM User and Group endpoints now check the bearer credential and its scope before they look at the media type or read the request body, and requests have size limits. A request without a valid token could make the server read, parse and normalize a body of any size.
+- 61d669e: `POST /organization/leave` now runs the `beforeRemoveMember` and `afterRemoveMember` hooks. Leaving deletes the membership but skipped both, so a rule in `beforeRemoveMember` that refuses a removal could be got around by leaving, and work done in `afterRemoveMember`, such as freeing a seat, did not happen for someone who left.
+  
+  A `beforeRemoveMember` that throws now refuses the leave and keeps the membership.
+
+  Packages: `entro-auth`
+
+- 5756e2b: A provider sign-in whose account identifier is a number outside JavaScript's safe integer range is now refused with `OAUTH_ACCOUNT_SUBJECT_INVALID`, and the log says what to do. Such a number has already lost digits when the provider's JSON was parsed, so two accounts at the provider could arrive with one identifier, and the second person to sign in would be let into the first one's account.
+  
+  A provider with identifiers that large has to hand them over as strings: set `accountSubject` to return the string form. An identifier that is neither a string nor a number is refused as well.
+
+  Packages: `entro-auth`
+
+- 5756e2b: Refreshed provider tokens are now refused when the ID token that comes with them names someone other than the stored one does: another `sub` or `iss`, or another Entra ID `oid` or `tid`. `getAccessToken` then answers `FAILED_TO_GET_ACCESS_TOKEN` and `refreshToken` answers `FAILED_TO_REFRESH_ACCESS_TOKEN`, and the stored tokens are left as they were. A provider that answered a refresh with another person's tokens had them stored on the account and returned to its owner.
+
+  Packages: `entro-auth`
+
+- 663e73e: `addMember` in the organization plugin holds the member limit and its hook more tightly. The limit is counted again after the member is written, so two requests for the last place can no longer both get it; the one that takes the organization over the limit is removed and refused. What `beforeAddMember` returns can no longer change which organization or user the member belongs to, a role it returns is normalized, the hook is not handed `teamId`, and required additional fields may come from the hook where the request leaves them out; a member that still lacks one is refused with `VALIDATION_ERROR`.
+  
+  A role list is stored without repeats: `"admin, member, admin"` is stored as `"admin,member"`. A required additional field that has a `defaultValue` may be left out of a request.
+
+  Packages: `entro-auth`
+
+- d59089c: An organization permission check now has limits, and refuses a request over them before it reads the organization's dynamic roles: 64 distinct roles for a member, 64 resources and 256 distinct actions in one check. A check over a limit answers `400` with `TOO_MANY_MEMBER_ROLES` or `PERMISSION_CHECK_LIMIT_EXCEEDED`, and `checkRolePermission` returns `false`. A signed-in member could send a check with a list of any length, which the server walked for every role.
+  
+  A resource or role named like a property of `Object.prototype`, such as `constructor`, is an unknown resource and no longer an error, and `/organization/has-permission` accepts the older `permission` key beside `permissions`. The three new codes are in every language pack.
+
+  Packages: `entro-auth`, `i18n`
+
+- 5756e2b: A secret version in `secrets` or `ENTRO_AUTH_SECRETS` has to be written as a plain non-negative integer. `1x:secret` was read as version 1, and a version past JavaScript's safe integer range was accepted; both are refused at startup now, and a stored value whose envelope carries such a version is not taken for ciphertext.
+
+  Packages: `entro-auth`
+
+- eb08293: An ID-JAG request that names this server's own issuer as the `audience` is now refused with `invalid_target`, even where `idJag.audiences` lists it, and the misconfiguration is logged. An assertion a server makes out to itself could be handed back to it as if a trusted issuer had made it.
+
+  Packages: `oauth-provider`
+
+- 312b8c9: A `private_key_jwt` assertion must now carry both `sub` and `iss`, as the same non-empty string of at most 255 characters, matching any `client_id` sent with it. They are checked before the database or client discovery is asked, so an unverified token can no longer send an arbitrary value there; an assertion with only one of the two claims was accepted before and is now refused with `400 invalid_client`, as RFC 7523 requires both.
+  
+  An extension's client-authentication strategy is held to the same rule: it must return a non-empty `clientId` that matches a `client_id` in the body.
+
+  Packages: `oauth-provider`
+
+- 312b8c9: A client's key set is now limited to 100 keys and 64 KiB of UTF-8 JSON, whether it is given inline as `jwks` or fetched from `jwks_uri`: at registration, on update, on key rotation and when an assertion is checked. A stored `jwks` that is not valid JSON, or is over a limit, now answers `400 invalid_client` where it answered a 500.
+  
+  A client whose stored inline `jwks` is over 100 keys or 64 KiB can no longer authenticate until its key set is replaced.
+
+  Packages: `oauth-provider`
+
+- 901fd1d: SCIM User and Group endpoints now check the bearer credential and its scope before they look at the media type or read the request body, and requests have size limits. A request without a valid token could make the server read, parse and normalize a body of any size.
   
   The limits, for each PATCH request: 1 MiB, 2,000 operations, 4,000 targets, and 1,024 UTF-16 code units for a path or a pathless attribute name. A body over the size answers with a SCIM `413`, also for a streamed request through `toNodeHandler`; an operation, target or path over its limit answers `400`. HTTP POST and PUT bodies are held to the larger of `patch.maxDocumentBytes` and 1 MiB. Paths and multi-valued attributes are processed in linear time, and a PATCH's changes and a Group's member ownership are checked before locks are taken.
   
@@ -54,21 +96,49 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `scim`
 
-- 4bf4d98: SCIM collection filters accept `or` between equality expressions, as well as `and`: `userName eq "a@example.com" or emails.value eq "b@example.com"`. Some directories look a person up that way and were answered `invalidFilter`. One filter uses `and` or `or`, not both, and parentheses are still refused.
+- 901fd1d: SCIM `GET` query parameters are bounded and checked before the database is read: `filter` up to 4,096 characters and 10 equality expressions, `startIndex` up to 100,000, and `attributes` or `excludedAttributes` up to 128 paths of 256 characters each, 8,192 characters in all. A request over a bound answers `400` in the SCIM error format. A connection with more than 100,000 resources uses filtered queries to reach the rest.
 
   Packages: `scim`
 
-- 4bf4d98: SCIM Users and Groups now answer `POST /.search` (RFC 7644 §3.4.3): the same query as a GET list, with its parameters in a JSON `SearchRequest` body. A directory that searches this way, to keep long filters out of the URL, was answered `404`. A search is a read: it needs the bearer token's `scim.users.read` or `scim.groups.read` scope, and `POST` to `/.search` grants nothing a GET does not. `sortBy` and `sortOrder` are accepted and ignored, as on a GET list.
+- 3a589b7: The SAML `saml.algorithms` policy now covers the XML signatures of an HTTP-POST response, including those of an assertion that arrives encrypted. `onDeprecated`, `allowedSignatureAlgorithms` and `allowedDigestAlgorithms` were only held against a `SigAlg` parameter, which a POST response does not carry, so a response signed with RSA-SHA1 or digested with SHA-1 was accepted whatever the policy said.
+  
+  The default `onDeprecated: "warn"` still accepts RSA-SHA1 and SHA-1 with a warning: a response is refused only where you set `onDeprecated: "reject"` or an allow-list, and with no allow-list a signature or digest algorithm the plugin does not know is refused. An allow-list may hold short names such as `rsa-sha256`. RSA-PSS with SHA-256 (`SignatureAlgorithm.RSA_SHA256_MGF1`) is now among the accepted signature algorithms.
+
+  Packages: `sso`
+
+- 663e73e: A person who signs in through an organization's identity provider is now added to the organization the way the organization plugin adds any member. The automatic assignment wrote the member row itself, so it went past `membershipLimit`, ran neither `beforeAddMember` nor `afterAddMember`, and left the member's additional fields empty.
+  
+  When the organization is full, or a hook refuses the member, the person is still signed in, without the membership, and a warning is logged. A role from `organizationProvisioning.getRole` is trimmed and its repeats dropped, as for any member.
+
+  Packages: `sso`
+
+### Minor Changes
+
+- ef7933e: The new `session.absoluteExpiresIn` ends a session a fixed number of seconds after it was made, however active it is. `expiresIn` and `updateAge` still decide when an idle session ends, but a refresh no longer extends a session, or its cookie, past the absolute limit. The option is off by default.
+  
+  A session that exists when you turn it on is no longer refreshed and ends at its stored expiry.
+
+  Packages: `core`, `entro-auth`
+
+- 6f5cda2: `sentinel()` checks Google One Tap, single sign-on (OpenID Connect and SAML, from `@entro-auth/sso`) and wallet sign-ins. They are checked like the other provider sign-ins: before the user is created or before the session is created, with the provider's address. A wallet has no address, so its check carries the one the request gave, or none. A blocked single sign-on redirects to the sign-in's `errorCallbackURL` or `callbackURL` with `error=SENTINEL_BLOCKED`; a blocked One Tap or wallet sign-in answers `403`.
+
+  Packages: `infra`
+
+- 1d2f934: SCIM collection filters accept `or` between equality expressions, as well as `and`: `userName eq "a@example.com" or emails.value eq "b@example.com"`. Some directories look a person up that way and were answered `invalidFilter`. One filter uses `and` or `or`, not both, and parentheses are still refused.
 
   Packages: `scim`
 
-- 4bf4d98: A SAML provider's sign-in request can now be shaped. `samlConfig.authnRequest` takes `nameIDPolicy: false`, for an identity provider that chooses the NameID format itself and refuses a request that names one; `requestedAuthnContext`, to ask for an authentication context such as an assurance level; and `forceAuthn: true`, to have the identity provider authenticate the person again on every sign-in. `signInSSO` also takes `forceAuthn: true` for a single sign-in.
+- c0e6ba9: SCIM Users and Groups now answer `POST /.search` (RFC 7644 §3.4.3): the same query as a GET list, with its parameters in a JSON `SearchRequest` body. A directory that searches this way, to keep long filters out of the URL, was answered `404`. A search is a read: it needs the bearer token's `scim.users.read` or `scim.groups.read` scope, and `POST` to `/.search` grants nothing a GET does not. `sortBy` and `sortOrder` are accepted and ignored, as on a GET list.
+
+  Packages: `scim`
+
+- 9b28931: A SAML provider's sign-in request can now be shaped. `samlConfig.authnRequest` takes `nameIDPolicy: false`, for an identity provider that chooses the NameID format itself and refuses a request that names one; `requestedAuthnContext`, to ask for an authentication context such as an assurance level; and `forceAuthn: true`, to have the identity provider authenticate the person again on every sign-in. `signInSSO` also takes `forceAuthn: true` for a single sign-in.
   
   Without `authnRequest`, the request is what it was. `forceAuthn` on an OpenID Connect provider is refused with `SSO_FORCE_AUTHN_SAML_ONLY`; pass `additionalParams: { prompt: "login" }` there.
 
   Packages: `sso`
 
-- 4bf4d98: An OpenID Connect provider's client secret can now be encrypted at rest. Set the new `storeClientSecret` option to `"encrypted"` to use a key derived from your Entro Auth secret, or pass `encrypt` and `decrypt` functions to use your own key management. The secret was always stored as given, inside the `oidcConfig` column, so a copy of the database held every customer's identity provider secret.
+- 97b4752: An OpenID Connect provider's client secret can now be encrypted at rest. Set the new `storeClientSecret` option to `"encrypted"` to use a key derived from your Entro Auth secret, or pass `encrypt` and `decrypt` functions to use your own key management. The secret was always stored as given, inside the `oidcConfig` column, so a copy of the database held every customer's identity provider secret.
   
   Secrets already stored keep working, and updating a provider's OIDC configuration stores its secret the way the option is set. The new server-only `auth.api.migrateSSOClientSecrets` stores the existing ones again without touching each provider: it works through the providers a page at a time and reports those it could not migrate. The default stays `"plain"`. `provisionUser` and `organizationProvisioning.getRole` receive providers as before.
 
@@ -76,7 +146,7 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
 ### Patch Changes
 
-- 4bf4d98: An application compiled with `exactOptionalPropertyTypes` can now list `agentAuth()`, `accountEvents()`, `auditLog()`, `samlIdp()` and `scimProvisioning()` in its plugins. Each declared a member that is present or absent as "this or `undefined`" (a hook's `matcher` parameter, hooks returned from `init`, the endpoints and tables of features that are off), which that compiler option refuses. `@entro-auth/core` exports the `DefinedProperties` type used for it.
+- 4cda0b5: An application compiled with `exactOptionalPropertyTypes` can now list `agentAuth()`, `accountEvents()`, `auditLog()`, `samlIdp()` and `scimProvisioning()` in its plugins. Each declared a member that is present or absent as "this or `undefined`" (a hook's `matcher` parameter, hooks returned from `init`, the endpoints and tables of features that are off), which that compiler option refuses. `@entro-auth/core` exports the `DefinedProperties` type used for it.
 
   Packages: `agent-auth`, `core`, `entro-auth`, `saml-idp`, `scim-provisioning`
 
@@ -84,73 +154,57 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `agent-cli`
 
-- 4bf4d98: The session of an API key without an expiry now ends after `session.expiresIn` seconds. The value was read as milliseconds, so with the default of seven days `expiresAt` was about ten minutes ahead.
+- 07bd70c: The session of an API key without an expiry now ends after `session.expiresIn` seconds. The value was read as milliseconds, so with the default of seven days `expiresAt` was about ten minutes ahead.
 
   Packages: `api-key`
-
-- 4bf4d98: With `enableSessionForAPIKeys` on, a request authenticated by an API key no longer gets session cookies. Routes that write the request's session back, such as `/update-user` and e-mail verification, answered such a request with a session cookie whose token is the API key itself, and with a cookie cache that kept working after the key was revoked. The session an API key stands for is now marked as one without a row in the session store, and no cookie is written for it.
-
-  Packages: `api-key`, `entro-auth`
 
 - @entro-auth/fetch@2.4.0
 
   Packages: `call`, `expo`
 
-- 4bf4d98: `adapter.delete` with an empty `where` now deletes nothing, as `adapter.update` already updated nothing. On the Kysely and Drizzle adapters it deleted every row of the table. Use `deleteMany` to delete in bulk on purpose. The shared adapter suite checks this.
+- 0db394a: `adapter.delete` with an empty `where` now deletes nothing, as `adapter.update` already updated nothing. On the Kysely and Drizzle adapters it deleted every row of the table. Use `deleteMany` to delete in bulk on purpose. The shared adapter suite checks this.
 
   Packages: `core`, `test-utils`
 
-- 4bf4d98: In production, a link that carries a credential is no longer sent on a base URL that was only inferred from the request. Without `baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`, the base URL is whatever host the request names, and whoever sends the request chooses it: a password reset requested with a forged `Host` header was emailed with a link to that host, which then received the token.
-  
-  **What to do:** set `baseURL` (or `ENTRO_AUTH_URL`), or `baseURL.allowedHosts` for an app served on several hosts. Until then, with `NODE_ENV=production`, these answer with a server error and the message "Configure baseURL or allowedHosts to send credential links in production": password reset requests, email verification (on sign-up, on sign-in, when asked for, and when changing an email), account deletion confirmation and magic links. A sign-up that would send a verification email is refused before the user is created. Loopback hosts such as `localhost` keep working, and so does everything outside production.
-
-  Packages: `core`, `entro-auth`
-
-- 4bf4d98: A DPoP-bound access token stays bound when the introspection endpoint is asked about it. `verifyAccessTokenRequest` with both a key set and `remoteVerify` replaced the payload it had verified with the introspection answer, and an answer without `cnf` turned the token into a plain bearer token: whoever held it could use it without the key. The verified `cnf.jkt` is now kept, and an answer that names another key is refused.
+- 0bac709: A DPoP-bound access token stays bound when the introspection endpoint is asked about it. `verifyAccessTokenRequest` with both a key set and `remoteVerify` replaced the payload it had verified with the introspection answer, and an answer without `cnf` turned the token into a plain bearer token: whoever held it could use it without the key. The verified `cnf.jkt` is now kept, and an answer that names another key is refused.
   
   The new `dpop.required` option refuses an access token that is not DPoP-bound. `requireMcpAuth` turns it on by itself for a resource whose entry in `oauthProvider({ resources })` or `mcp({ resources })` sets `dpopBoundAccessTokensRequired: true`, so an unbound token for such a resource is now refused there; pass `dpop: { required: true }` for a resource that carries the flag only in the database.
 
   Packages: `core`, `mcp`
 
-- 4bf4d98: A relative callback address whose dot segments leave a path starting with two slashes, such as `/..//other.example/`, is now refused. It was accepted as a path on your own site, and the redirect that followed went to `//other.example/`, which a browser opens on another site. This closes an open redirect on e-mail verification and on every other route that takes a relative `callbackURL`; `appendQueryParams` throws for such an address, and SAML error redirects keep it on your origin.
+- de7c772: A relative callback address whose dot segments leave a path starting with two slashes, such as `/..//other.example/`, is now refused. It was accepted as a path on your own site, and the redirect that followed went to `//other.example/`, which a browser opens on another site. This closes an open redirect on e-mail verification and on every other route that takes a relative `callbackURL`; `appendQueryParams` throws for such an address, and SAML error redirects keep it on your origin.
 
   Packages: `core`, `entro-auth`, `sso`
 
-- 4bf4d98: Password reset tokens are now stored as a hash. The token in the reset email no longer appears in the verification table or in secondary storage, so reading that data does not give anyone a working reset link. The emailed link, the `token` your `sendResetPassword` receives and the reset endpoints are unchanged.
-  
-  A link sent before the upgrade keeps working until it expires. Upgrade every server that shares the verification storage together: a server on an earlier version cannot redeem a token issued by this one. If your own code looks reset tokens up by `reset-password:<token>`, use `findResetPasswordVerification` from `@entro-auth/core/utils/reset-password-token`, as the infrastructure plugin now does.
-
-  Packages: `core`, `entro-auth`, `infra`
-
-- 4bf4d98: Listing a user's sessions, "sign out everywhere else", revoking a session by its id and the `delete` database hooks of a bulk delete now cover every row. Each read the rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default): an account with more sessions than that kept the rest signed in after `revokeOtherSessions`, `/revoke-session` answered `status: true` for a session past the limit without revoking it, and rows past the limit were deleted without their hooks running. A bulk delete on a model without `delete` hooks no longer reads the rows first.
+- 71bd169: Listing a user's sessions, "sign out everywhere else", revoking a session by its id and the `delete` database hooks of a bulk delete now cover every row. Each read the rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default): an account with more sessions than that kept the rest signed in after `revokeOtherSessions`, `/revoke-session` answered `status: true` for a session past the limit without revoking it, and rows past the limit were deleted without their hooks running. A bulk delete on a model without `delete` hooks no longer reads the rows first.
 
   Packages: `core`, `entro-auth`
 
-- 4bf4d98: `incrementOne` now counts from 0 when the counter holds no value. On SQL databases `NULL + 1` is `NULL`, so a nullable counter that was never written stayed empty however often it was incremented. For two-factor this meant the account lockout never triggered for a row created before `failedVerificationCount` existed: every wrong code left the count empty. A guard on the counter, such as `count > 0`, still does not match an empty one. The shared adapter suite checks this.
+- 222e1d9: `incrementOne` now counts from 0 when the counter holds no value. On SQL databases `NULL + 1` is `NULL`, so a nullable counter that was never written stayed empty however often it was incremented. For two-factor this meant the account lockout never triggered for a row created before `failedVerificationCount` existed: every wrong code left the count empty. A guard on the counter, such as `count > 0`, still does not match an empty one. The shared adapter suite checks this.
 
   Packages: `drizzle-adapter`, `kysely-adapter`, `test-utils`
 
-- 4bf4d98: An account is now found by its provider and account id only when both match exactly. The lookup trusted the database's comparison, and MySQL and SQL Server compare text without regard to case by default: an account id that differed from someone else's only in case, accents or trailing spaces resolved to their account, so a sign-in through a provider that issues such ids could land in the wrong user. Rows the database returns are now compared again, character for character. Two stored accounts whose ids differ only in case no longer make each other's sign-in fail with "Multiple accounts match".
+- 7dfd19c: An account is now found by its provider and account id only when both match exactly. The lookup trusted the database's comparison, and MySQL and SQL Server compare text without regard to case by default: an account id that differed from someone else's only in case, accents or trailing spaces resolved to their account, so a sign-in through a provider that issues such ids could land in the wrong user. Rows the database returns are now compared again, character for character. Two stored accounts whose ids differ only in case no longer make each other's sign-in fail with "Multiple accounts match".
 
   Packages: `entro-auth`
 
-- 4bf4d98: Someone with more linked accounts than `advanced.database.defaultFindManyLimit` (100 by default) now has all of them read. `listUserAccounts`, unlinking, and every check that looks through a person's accounts stopped at the first page.
+- 0873280: Someone with more linked accounts than `advanced.database.defaultFindManyLimit` (100 by default) now has all of them read. `listUserAccounts`, unlinking, and every check that looks through a person's accounts stopped at the first page.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The admin plugin now treats `adminRoles` written in another letter case, or as a comma-separated string with spaces, as the roles they name. Start-up accepted `adminRoles: ["Admin"]` for a role called `admin`, but the rule that an admin cannot be impersonated compared the names exactly, so it never applied and one admin could impersonate another. A string such as `"admin, superAdmin"` was refused at start-up because of the space. Each entry is now resolved once to the configured role name.
+- ab1faae: The admin plugin now treats `adminRoles` written in another letter case, or as a comma-separated string with spaces, as the roles they name. Start-up accepted `adminRoles: ["Admin"]` for a role called `admin`, but the rule that an admin cannot be impersonated compared the names exactly, so it never applied and one admin could impersonate another. A string such as `"admin, superAdmin"` was refused at start-up because of the space. Each entry is now resolved once to the configured role name.
 
   Packages: `entro-auth`
 
-- 4bf4d98: An IPv4 range pattern in `baseURL.allowedHosts`, such as `192.168.*.*`, now accepts IPv4 addresses only. It also accepted host names that start the same way, such as `192.168.other.test`, so a request naming such a host could set the base URL. `trustedOrigins` already applied this rule, and now applies it to a range pattern with a path too.
+- 4617748: An IPv4 range pattern in `baseURL.allowedHosts`, such as `192.168.*.*`, now accepts IPv4 addresses only. It also accepted host names that start the same way, such as `192.168.other.test`, so a request naming such a host could set the base URL. `trustedOrigins` already applied this rule, and now applies it to a range pattern with a path too.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The OpenAPI document for `/delete-anonymous-user` now lists the required `message` inside the schema of its 400 response. It sat beside the schema, where the specification does not allow it, and strict OpenAPI tools refused the document.
+- 8fb63c2: The OpenAPI document for `/delete-anonymous-user` now lists the required `message` inside the schema of its 400 response. It sat beside the schema, where the specification does not allow it, and strict OpenAPI tools refused the document.
 
   Packages: `entro-auth`
 
-- 4bf4d98: Signing in with a backup code no longer spends the code when the sign-in challenge has run out or been revoked. The code was removed and the failed-attempt count cleared before the challenge was checked, so a sign-in that ended in `INVALID_TWO_FACTOR_COOKIE`, for instance after a password reset ended the challenge, still cost the person a backup code.
+- f17d5cb: Signing in with a backup code no longer spends the code when the sign-in challenge has run out or been revoked. The code was removed and the failed-attempt count cleared before the challenge was checked, so a sign-in that ended in `INVALID_TWO_FACTOR_COOKIE`, for instance after a password reset ended the challenge, still cost the person a backup code.
   
   Two different backup codes used for the same account at the same moment now both succeed, where one was refused with `409`. When storing the remaining codes fails on the server, nothing is spent and the same sign-in can be tried again.
 
@@ -166,71 +220,49 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `entro-auth`, `scim`
 
-- 4bf4d98: With secondary storage, updating a user in the last second of one of their sessions no longer stores that session without an expiry. The remaining time rounded down to zero, which storage reads as "keep for good"; the entry is now removed.
+- c0bf6bd: With secondary storage, updating a user in the last second of one of their sessions no longer stores that session without an expiry. The remaining time rounded down to zero, which storage reads as "keep for good"; the entry is now removed.
 
   Packages: `entro-auth`
 
-- 4bf4d98: A provider sign-in whose profile lookup throws now sends the person back to the application with `error=unable_to_get_user_info`. A `getUserInfo` that rejected, such as a custom one whose request timed out, went through the callback as a 500, so the person was left on an error page of the auth server. A lookup that returned nothing was already handled this way.
+- bde65d6: A provider sign-in whose profile lookup throws now sends the person back to the application with `error=unable_to_get_user_info`. A `getUserInfo` that rejected, such as a custom one whose request timed out, went through the callback as a 500, so the person was left on an error page of the auth server. A lookup that returned nothing was already handled this way.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The client keeps notifying its other listeners after a successful call when one listener names a store that is not there. One missing store stopped every listener after it, so a session could stay stale after sign-in or sign-out when plugins were only partly set up.
+- a67daac: The client keeps notifying its other listeners after a successful call when one listener names a store that is not there. One missing store stopped every listener after it, so a session could stay stale after sign-in or sign-out when plugins were only partly set up.
 
   Packages: `entro-auth`
 
-- 4bf4d98: A cookie cache value that is not base64url, or whose signature is not, is now ignored and the session is read from the database. Reading it threw, so a browser holding a mangled `session_data` cookie got a server error from every session request until the cookie was cleared.
+- 3377feb: A cookie cache value that is not base64url, or whose signature is not, is now ignored and the session is read from the database. Reading it threw, so a browser holding a mangled `session_data` cookie got a server error from every session request until the cookie was cleared.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The JWT plugin keeps signing with its newest key, and `/jwks` keeps publishing it, however many keys the table holds. Keys were read with a plain `findMany`, which returns 100 rows in no particular order: a deployment that rotates its key could, past 100 keys, stop finding the live one, and then signed with an older key or made a new one on each request. Keys are now read newest first, the newest 1000 of them.
+- 651408d: The JWT plugin keeps signing with its newest key, and `/jwks` keeps publishing it, however many keys the table holds. Keys were read with a plain `findMany`, which returns 100 rows in no particular order: a deployment that rotates its key could, past 100 keys, stop finding the live one, and then signed with an older key or made a new one on each request. Keys are now read newest first, the newest 1000 of them.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The last login method plugin now records sign-ins by username and by phone number, as `"username"` and `"phone-number"`. Both left the previous method in place.
+- aa98816: The last login method plugin now records sign-ins by username and by phone number, as `"username"` and `"phone-number"`. Both left the previous method in place.
 
   Packages: `entro-auth`
 
-- 4bf4d98: `POST /organization/leave` now runs the `beforeRemoveMember` and `afterRemoveMember` hooks. Leaving deletes the membership but skipped both, so a rule in `beforeRemoveMember` that refuses a removal could be got around by leaving, and work done in `afterRemoveMember`, such as freeing a seat, did not happen for someone who left.
-  
-  A `beforeRemoveMember` that throws now refuses the leave and keeps the membership.
+- c1a0a58: A password reset request with a `redirectTo` that cannot be encoded, such as one holding half of a surrogate pair, is now refused the same way whether or not the email has an account. The address was encoded only after an account had been found, so the request failed with a server error for an email with an account and succeeded for one without, which told a caller which emails are registered. Such an address is refused before the account is looked up, and the origin check no longer trusts a callback address that is not well-formed text on any route.
 
   Packages: `entro-auth`
 
-- 4bf4d98: A password reset request with a `redirectTo` that cannot be encoded, such as one holding half of a surrogate pair, is now refused the same way whether or not the email has an account. The address was encoded only after an account had been found, so the request failed with a server error for an email with an account and succeeded for one without, which told a caller which emails are registered. Such an address is refused before the account is looked up, and the origin check no longer trusts a callback address that is not well-formed text on any route.
+- 446a077: On MySQL, `migrate` and `generate` now create a field with a list of allowed values as a bounded `varchar` when it is unique or indexed, as they do for a string field. It was always `text`, which MySQL cannot put a key on, so the migration failed with "BLOB/TEXT column used in key specification without a key length". A field with neither stays `text`.
 
   Packages: `entro-auth`
 
-- 4bf4d98: On MySQL, `migrate` and `generate` now create a field with a list of allowed values as a bounded `varchar` when it is unique or indexed, as they do for a string field. It was always `text`, which MySQL cannot put a key on, so the migration failed with "BLOB/TEXT column used in key specification without a key length". A field with neither stays `text`.
+- 901fd1d: `toNodeHandler` now answers `413 Payload Too Large` without stalling a client that is still uploading. It reads and throws away what is left of the body for up to a second, so the connection can be used again, and closes the connection when the body is locked, the upload stalls or the read fails.
 
   Packages: `entro-auth`
 
-- 4bf4d98: `toNodeHandler` now answers `413 Payload Too Large` without stalling a client that is still uploading. It reads and throws away what is left of the body for up to a second, so the connection can be used again, and closes the connection when the body is locked, the upload stalls or the read fails.
-
-  Packages: `entro-auth`
-
-- 4bf4d98: A provider sign-in whose account identifier is a number outside JavaScript's safe integer range is now refused with `OAUTH_ACCOUNT_SUBJECT_INVALID`, and the log says what to do. Such a number has already lost digits when the provider's JSON was parsed, so two accounts at the provider could arrive with one identifier, and the second person to sign in would be let into the first one's account.
-  
-  A provider with identifiers that large has to hand them over as strings: set `accountSubject` to return the string form. An identifier that is neither a string nor a number is refused as well.
-
-  Packages: `entro-auth`
-
-- 4bf4d98: Refreshed provider tokens are now refused when the ID token that comes with them names someone other than the stored one does: another `sub` or `iss`, or another Entra ID `oid` or `tid`. `getAccessToken` then answers `FAILED_TO_GET_ACCESS_TOKEN` and `refreshToken` answers `FAILED_TO_REFRESH_ACCESS_TOKEN`, and the stored tokens are left as they were. A provider that answered a refresh with another person's tokens had them stored on the account and returned to its owner.
-
-  Packages: `entro-auth`
-
-- 4bf4d98: When someone is removed from an organization, leaves it, or the organization is deleted, `activeOrganizationId` (and `activeTeamId` with teams) is now cleared on every stored session that named it. It was cleared only on the session that made the change, and only when that person removed themselves, so a member an administrator removed kept the organization as active on all their devices. An application that scopes data by `session.activeOrganizationId` went on treating them as inside.
+- efd6902: When someone is removed from an organization, leaves it, or the organization is deleted, `activeOrganizationId` (and `activeTeamId` with teams) is now cleared on every stored session that named it. It was cleared only on the session that made the change, and only when that person removed themselves, so a member an administrator removed kept the organization as active on all their devices. An application that scopes data by `session.activeOrganizationId` went on treating them as inside.
   
   The caller's cookie cache is rewritten at once, without extending the session cookie. A cached session on another device follows when `cookieCache.maxAge` runs out, so an application that must act on a removal at once reads the session with `disableCookieCache`, or checks membership.
 
   Packages: `entro-auth`
 
-- 4bf4d98: `addMember` in the organization plugin holds the member limit and its hook more tightly. The limit is counted again after the member is written, so two requests for the last place can no longer both get it; the one that takes the organization over the limit is removed and refused. What `beforeAddMember` returns can no longer change which organization or user the member belongs to, a role it returns is normalized, the hook is not handed `teamId`, and required additional fields may come from the hook where the request leaves them out; a member that still lacks one is refused with `VALIDATION_ERROR`.
-  
-  A role list is stored without repeats: `"admin, member, admin"` is stored as `"admin,member"`. A required additional field that has a `defaultValue` may be left out of a request.
-
-  Packages: `entro-auth`
-
-- 4bf4d98: The organization plugin's limits and checks now hold in large organizations. Several read their rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default), and then counted or searched that partial list:
+- 1d46ed6: The organization plugin's limits and checks now hold in large organizations. Several read their rows with a plain `findMany`, which stops at `advanced.database.defaultFindManyLimit` (100 by default), and then counted or searched that partial list:
   
   - `invitationLimit`, `teams.maximumTeams` and `organizationLimit` above 100 were never reached.
   - An owner could not leave, or change their own role, when another owner's membership lay past the first 100 members: the answer was "you cannot leave the organization as the only owner".
@@ -242,91 +274,65 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `entro-auth`
 
-- 4bf4d98: An organization permission check now has limits, and refuses a request over them before it reads the organization's dynamic roles: 64 distinct roles for a member, 64 resources and 256 distinct actions in one check. A check over a limit answers `400` with `TOO_MANY_MEMBER_ROLES` or `PERMISSION_CHECK_LIMIT_EXCEEDED`, and `checkRolePermission` returns `false`. A signed-in member could send a check with a list of any length, which the server walked for every role.
-  
-  A resource or role named like a property of `Object.prototype`, such as `constructor`, is an unknown resource and no longer an error, and `/organization/has-permission` accepts the older `permission` key beside `permissions`. The three new codes are in every language pack.
-
-  Packages: `entro-auth`, `i18n`
-
 - 6ae9524: A permission check refused because the member holds more than 64 distinct roles is now logged with the organization's ID. The caller reads `TOO_MANY_MEMBER_ROLES` and the member cannot fix it, so the log tells whoever runs the server where to remove roles.
 
   Packages: `entro-auth`
 
-- 4bf4d98: A wildcard pattern in `trustedOrigins` that ends in a path, such as `https://example.com/**`, now trusts only `https://example.com`. The pattern was matched against the whole origin, so it also trusted look-alike hosts such as `https://example.com.other.test` and other ports. For `http://` and `https://` the scheme and the host are now matched separately and the pattern's path is ignored, as the URL's path already was; `https://*.example.com/*` therefore matches `https://api.example.com`. If you list such a pattern, nothing needs changing.
+- 4617748: A wildcard pattern in `trustedOrigins` that ends in a path, such as `https://example.com/**`, now trusts only `https://example.com`. The pattern was matched against the whole origin, so it also trusted look-alike hosts such as `https://example.com.other.test` and other ports. For `http://` and `https://` the scheme and the host are now matched separately and the pattern's path is ignored, as the URL's path already was; `https://*.example.com/*` therefore matches `https://api.example.com`. If you list such a pattern, nothing needs changing.
 
   Packages: `entro-auth`
 
-- 4bf4d98: Concurrent `getAccessToken` and `refreshToken` calls for an account whose access token has run out no longer fail with `FAILED_TO_GET_ACCESS_TOKEN` or `FAILED_TO_REFRESH_ACCESS_TOKEN` on a provider that rotates refresh tokens. Each call used the stored refresh token on its own: the provider accepted the first and refused the rest, and some providers revoke every token of the grant when a refresh token is used twice.
+- 44a8921: Concurrent `getAccessToken` and `refreshToken` calls for an account whose access token has run out no longer fail with `FAILED_TO_GET_ACCESS_TOKEN` or `FAILED_TO_REFRESH_ACCESS_TOKEN` on a provider that rotates refresh tokens. Each call used the stored refresh token on its own: the provider accepted the first and refused the rest, and some providers revoke every token of the grant when a refresh token is used twice.
   
   One call now refreshes with the provider and the others take its result, across server instances that share a database too. This needs verification values in the database. A setup that keeps them in secondary storage only behaves as before, and the in-memory adapter coordinates calls within one process.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The warning that rate limiting could not find a client IP is no longer spent on a path a custom rule exempts. It is logged once, so a request to an exempt path used it up and the first limited path went without it.
+- 21abae0: The warning that rate limiting could not find a client IP is no longer spent on a path a custom rule exempts. It is logged once, so a request to an exempt path used it up and the first limited path went without it.
 
   Packages: `entro-auth`
 
-- 4bf4d98: A secret version in `secrets` or `ENTRO_AUTH_SECRETS` has to be written as a plain non-negative integer. `1x:secret` was read as version 1, and a version past JavaScript's safe integer range was accepted; both are refused at startup now, and a stored value whose envelope carries such a version is not taken for ciphertext.
-
-  Packages: `entro-auth`
-
-- 4bf4d98: A sign-in whose state cannot be written now answers with the error meant for it: `Unable to create verification` for social and OAuth sign-in, `SSO_STATE_NOT_CREATED` for SAML. The failure escaped the handler that reports it, so the database's own error went out instead.
+- c271ed9: A sign-in whose state cannot be written now answers with the error meant for it: `Unable to create verification` for social and OAuth sign-in, `SSO_STATE_NOT_CREATED` for SAML. The failure escaped the handler that reports it, so the database's own error went out instead.
 
   Packages: `entro-auth`, `sso`
 
-- 4bf4d98: A two-factor one-time code stored through your own `storeOTP.encrypt` now verifies when the stored value contains a colon, as many ciphertext formats do (`iv:ciphertext`). The stored value was cut at its first colon to separate the attempt counter, so `decrypt` received half of it and every code was refused. It is now cut at the last one.
+- a86f3b0: A two-factor one-time code stored through your own `storeOTP.encrypt` now verifies when the stored value contains a colon, as many ciphertext formats do (`iv:ciphertext`). The stored value was cut at its first colon to separate the attempt counter, so `decrypt` received half of it and every code was refused. It is now cut at the last one.
 
   Packages: `entro-auth`
 
-- 4bf4d98: `/two-factor/get-totp-uri` now names the `issuer` set on the two-factor plugin, as enrollment does. It named the app instead, so the address read again did not match the one first shown and an authenticator app could list the account twice.
+- facce0e: `/two-factor/get-totp-uri` now names the `issuer` set on the two-factor plugin, as enrollment does. It named the app instead, so the address read again did not match the one first shown and an authenticator app could list the account twice.
 
   Packages: `entro-auth`
 
-- 4bf4d98: The 23 language packs now carry the SAML identity provider's errors: 32 messages, from "Unknown SAML service provider" to the signing-key rotation refusals. A person stopped on the way into an application was shown them in English whatever language the rest of the page was in. Three of its codes (`ACCESS_DENIED`, `EMAIL_NOT_VERIFIED`, `INTERNAL_ERROR`) are shared with other parts of the library and keep the packs' existing wording.
+- 4762068: The 23 language packs now carry the SAML identity provider's errors: 32 messages, from "Unknown SAML service provider" to the signing-key rotation refusals. A person stopped on the way into an application was shown them in English whatever language the rest of the page was in. Three of its codes (`ACCESS_DENIED`, `EMAIL_NOT_VERIFIED`, `INTERNAL_ERROR`) are shared with other parts of the library and keep the packs' existing wording.
 
   Packages: `i18n`
 
-- 4bf4d98: A dashboard command is taken once. `dash()` records the id of each command it accepted in the app's `verification` table until the command's timestamp runs out, and answers a second request with the same id `409 replayed` without running it, a read included. Before, a copy of a signed request could be sent again for five minutes. The record needs verification values in the database: with secondary storage and without `verification.storeInDatabase`, commands are answered `503`.
+- f881899: A dashboard command is taken once. `dash()` records the id of each command it accepted in the app's `verification` table until the command's timestamp runs out, and answers a second request with the same id `409 replayed` without running it, a read included. Before, a copy of a signed request could be sent again for five minutes. The record needs verification values in the database: with secondary storage and without `verification.storeInDatabase`, commands are answered `503`.
 
   Packages: `infra`
 
-- 4bf4d98: On the Kysely adapter, the `contains`, `starts_with` and `ends_with` operators now find `%`, `_` and `\` in the value as characters. They were passed to `LIKE` as wildcards, so a search such as the admin plugin's user search for `_` matched every row, and a value from a request could widen a filter. The Drizzle adapter already escaped them. The shared adapter suite checks this.
+- 23a7e2c: On the Kysely adapter, the `contains`, `starts_with` and `ends_with` operators now find `%`, `_` and `\` in the value as characters. They were passed to `LIKE` as wildcards, so a search such as the admin plugin's user search for `_` matched every row, and a value from a request could widen a filter. The Drizzle adapter already escaped them. The shared adapter suite checks this.
 
   Packages: `kysely-adapter`, `test-utils`
 
-- 4bf4d98: The memory adapter now reads a list of conditions that mixes `AND` and `OR` as the SQL adapters do: every `AND` condition has to hold, and at least one `OR` condition. It folded the list left to right, so one matching `OR` condition let through a row that failed an `AND` condition, and `deleteMany` or `updateMany` with such a list touched rows it should not have.
+- fb8f0dc: The memory adapter now reads a list of conditions that mixes `AND` and `OR` as the SQL adapters do: every `AND` condition has to hold, and at least one `OR` condition. It folded the list left to right, so one matching `OR` condition let through a row that failed an `AND` condition, and `deleteMany` or `updateMany` with such a list touched rows it should not have.
 
   Packages: `memory-adapter`
 
-- 4bf4d98: An ID-JAG request that names this server's own issuer as the `audience` is now refused with `invalid_target`, even where `idJag.audiences` lists it, and the misconfiguration is logged. An assertion a server makes out to itself could be handed back to it as if a trusted issuer had made it.
+- b70aec0: Client registration now refuses an `http:` redirect URI such as `http://other.example\@localhost/callback`. Its text names an exact loopback host, so it was accepted for a native client, but a browser sends it to `other.example`: a self-registered client could have authorization codes delivered over plain HTTP to a host of its choice. A loopback redirect URI is now accepted only when the address it resolves to is that loopback host.
 
   Packages: `oauth-provider`
 
-- 4bf4d98: Client registration now refuses an `http:` redirect URI such as `http://other.example\@localhost/callback`. Its text names an exact loopback host, so it was accepted for a native client, but a browser sends it to `other.example`: a self-registered client could have authorization codes delivered over plain HTTP to a host of its choice. A loopback redirect URI is now accepted only when the address it resolves to is that loopback host.
+- 0873280: The OAuth client, consent and resource lists now return every matching record, in the order the records were made. They stopped at `advanced.database.defaultFindManyLimit` (100 by default). Introspection of an opaque token now merges the custom claims of every resource the token is bound to, where it read the first page of them.
 
   Packages: `oauth-provider`
 
-- 4bf4d98: A `private_key_jwt` assertion must now carry both `sub` and `iss`, as the same non-empty string of at most 255 characters, matching any `client_id` sent with it. They are checked before the database or client discovery is asked, so an unverified token can no longer send an arbitrary value there; an assertion with only one of the two claims was accepted before and is now refused with `400 invalid_client`, as RFC 7523 requires both.
-  
-  An extension's client-authentication strategy is held to the same rule: it must return a non-empty `clientId` that matches a `client_id` in the body.
+- 74de6e1: Signing out now revokes every OAuth access token of the session, and every refresh token without `offline_access`, however many there are. They were read with a plain `findMany`, which stops at 100 rows: a session with more unrevoked tokens than that left the rest valid after sign-out. The tokens are read page by page and revoked in batches, and so are the clients told of the logout.
 
   Packages: `oauth-provider`
 
-- 4bf4d98: A client's key set is now limited to 100 keys and 64 KiB of UTF-8 JSON, whether it is given inline as `jwks` or fetched from `jwks_uri`: at registration, on update, on key rotation and when an assertion is checked. A stored `jwks` that is not valid JSON, or is over a limit, now answers `400 invalid_client` where it answered a 500.
-  
-  A client whose stored inline `jwks` is over 100 keys or 64 KiB can no longer authenticate until its key set is replaced.
-
-  Packages: `oauth-provider`
-
-- 4bf4d98: The OAuth client, consent and resource lists now return every matching record, in the order the records were made. They stopped at `advanced.database.defaultFindManyLimit` (100 by default). Introspection of an opaque token now merges the custom claims of every resource the token is bound to, where it read the first page of them.
-
-  Packages: `oauth-provider`
-
-- 4bf4d98: Signing out now revokes every OAuth access token of the session, and every refresh token without `offline_access`, however many there are. They were read with a plain `findMany`, which stops at 100 rows: a session with more unrevoked tokens than that left the rest valid after sign-out. The tokens are read page by page and revoked in batches, and so are the clients told of the logout.
-
-  Packages: `oauth-provider`
-
-- 4bf4d98: An authorization request with `prompt=login` now always shows the login page. When the browser's session was due for a refresh (`session.updateAge`) or was given a new token, the session cookie was set again, which was taken for a new sign-in: the request went on with the account already signed in, and the person was never asked to sign in again. Only a sign-in made since the request, which creates a new session, answers `prompt=login` now.
+- b47afab: An authorization request with `prompt=login` now always shows the login page. When the browser's session was due for a refresh (`session.updateAge`) or was given a new token, the session cookie was set again, which was taken for a new sign-in: the request went on with the account already signed in, and the person was never asked to sign in again. Only a sign-in made since the request, which creates a new session, answers `prompt=login` now.
 
   Packages: `oauth-provider`
 
@@ -334,19 +340,19 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `oauth-provider`
 
-- 4bf4d98: Someone with more passkeys than `advanced.database.defaultFindManyLimit` (100 by default) now has all of them listed, offered when they sign in again from their session, and kept out of a new registration. Each of the three read the first page only.
+- 0873280: Someone with more passkeys than `advanced.database.defaultFindManyLimit` (100 by default) now has all of them listed, offered when they sign in again from their session, and kept out of a new registration. Each of the three read the first page only.
 
   Packages: `passkey`
 
-- 4bf4d98: The SCIM plugin now acts only on paths under the auth handler's `basePath`, matched on segment boundaries; a path of your own that merely contains `/scim/v2/` is left alone. `reconcileSCIMProjection` and `decommissionSCIMConnection` try again, up to three times, when a concurrent SCIM change gets in their way, where they used to fail with an internal error; contention that lasts still answers `409 Conflict`.
+- 901fd1d: The SCIM plugin now acts only on paths under the auth handler's `basePath`, matched on segment boundaries; a path of your own that merely contains `/scim/v2/` is left alone. `reconcileSCIMProjection` and `decommissionSCIMConnection` try again, up to three times, when a concurrent SCIM change gets in their way, where they used to fail with an internal error; contention that lasts still answers `409 Conflict`.
 
   Packages: `scim`
 
-- 4bf4d98: The managed-connection calls (`auth.api.createSCIMManagedConnection` and its siblings) now raise every error with a declared code, exported as `SCIM_ERROR_CODES` and on the plugin as `$ERROR_CODES`: `SCIM_MANAGED_CONNECTION_NOT_FOUND`, `SCIM_MANAGED_CREDENTIAL_LIMIT_REACHED` and ten more. They carried a message only, so code that called them had to compare text. The messages are unchanged.
+- cc3a868: The managed-connection calls (`auth.api.createSCIMManagedConnection` and its siblings) now raise every error with a declared code, exported as `SCIM_ERROR_CODES` and on the plugin as `$ERROR_CODES`: `SCIM_MANAGED_CONNECTION_NOT_FOUND`, `SCIM_MANAGED_CREDENTIAL_LIMIT_REACHED` and ten more. They carried a message only, so code that called them had to compare text. The messages are unchanged.
 
   Packages: `scim`
 
-- 4bf4d98: `scim()` can be listed in `plugins` by an application that compiles with `exactOptionalPropertyTypes`. Its schema was typed as "the managed connection table, or nothing", which TypeScript does not accept as a plugin schema under that option, so such an application had to cast the plugin.
+- 8f7ad8d: `scim()` can be listed in `plugins` by an application that compiles with `exactOptionalPropertyTypes`. Its schema was typed as "the managed connection table, or nothing", which TypeScript does not accept as a plugin schema under that option, so such an application had to cast the plugin.
 
   Packages: `scim`
 
@@ -354,43 +360,27 @@ Others that refuse or limit something 2.3 accepted, each described below:
 
   Packages: `scim`
 
-- 4bf4d98: SCIM `GET` query parameters are bounded and checked before the database is read: `filter` up to 4,096 characters and 10 equality expressions, `startIndex` up to 100,000, and `attributes` or `excludedAttributes` up to 128 paths of 256 characters each, 8,192 characters in all. A request over a bound answers `400` in the SCIM error format. A connection with more than 100,000 resources uses filtered queries to reach the rest.
-
-  Packages: `scim`
-
-- 4bf4d98: `auth.api.scimProvisioningDecommission` is now typed with everything it answers. Its type named `decommission` only, so the `accounts`, `groups` and `shared` of a preview, and the `forgotten` and `skipped` of `forget`, could be read only through a cast. The type is exported as `SCIMProvisioningDecommissionResult`; narrow it with `"accounts" in result` or `"forgotten" in result`.
+- 59f8bf3: `auth.api.scimProvisioningDecommission` is now typed with everything it answers. Its type named `decommission` only, so the `accounts`, `groups` and `shared` of a preview, and the `forgotten` and `skipped` of `forget`, could be read only through a cast. The type is exported as `SCIMProvisioningDecommissionResult`; narrow it with `"accounts" in result` or `"forgotten" in result`.
 
   Packages: `scim-provisioning`
 
-- 4bf4d98: Every error the outbound provisioning plugin raises now carries a declared code, such as `SCIM_PROVISIONING_TARGET_NOT_FOUND`, `SCIM_PROVISIONING_CREDENTIALS_UNREADABLE` or `SCIM_PROVISIONING_CONFIRMATION_REQUIRED`. They are exported as `SCIM_PROVISIONING_ERROR_CODES` and on the plugin as `$ERROR_CODES`. Its errors had a message only, so an administration screen could tell them apart by text alone. The messages are unchanged.
+- b31aa6c: Every error the outbound provisioning plugin raises now carries a declared code, such as `SCIM_PROVISIONING_TARGET_NOT_FOUND`, `SCIM_PROVISIONING_CREDENTIALS_UNREADABLE` or `SCIM_PROVISIONING_CONFIRMATION_REQUIRED`. They are exported as `SCIM_PROVISIONING_ERROR_CODES` and on the plugin as `$ERROR_CODES`. Its errors had a message only, so an administration screen could tell them apart by text alone. The messages are unchanged.
 
   Packages: `scim-provisioning`
 
-- 4bf4d98: The SAML `saml.algorithms` policy now covers the XML signatures of an HTTP-POST response, including those of an assertion that arrives encrypted. `onDeprecated`, `allowedSignatureAlgorithms` and `allowedDigestAlgorithms` were only held against a `SigAlg` parameter, which a POST response does not carry, so a response signed with RSA-SHA1 or digested with SHA-1 was accepted whatever the policy said.
-  
-  The default `onDeprecated: "warn"` still accepts RSA-SHA1 and SHA-1 with a warning: a response is refused only where you set `onDeprecated: "reject"` or an allow-list, and with no allow-list a signature or digest algorithm the plugin does not know is refused. An allow-list may hold short names such as `rsa-sha256`. RSA-PSS with SHA-256 (`SignatureAlgorithm.RSA_SHA256_MGF1`) is now among the accepted signature algorithms.
+- f7041e6: SSO now reports `oidc_endpoint_redirect` when an OpenID Connect endpoint answers with a redirect on Cloudflare Workers, Deno, or another runtime that hides the redirect's status, as it already did on Node.js. On those runtimes a redirecting discovery, token, UserInfo or JWKS endpoint came back as an unexplained failure, or as an empty answer that was read as a provider without keys.
 
   Packages: `sso`
 
-- 4bf4d98: SSO now reports `oidc_endpoint_redirect` when an OpenID Connect endpoint answers with a redirect on Cloudflare Workers, Deno, or another runtime that hides the redirect's status, as it already did on Node.js. On those runtimes a redirecting discovery, token, UserInfo or JWKS endpoint came back as an unexplained failure, or as an empty answer that was read as a provider without keys.
+- 0873280: `GET /sso/providers` now lists every provider the signed-in person may see, including those of organizations they administer. It read the first `advanced.database.defaultFindManyLimit` providers of the whole table (100 by default) and picked the caller's from those, so on an instance with more providers than that, a person's own could be missing from their list.
 
   Packages: `sso`
 
-- 4bf4d98: A person who signs in through an organization's identity provider is now added to the organization the way the organization plugin adds any member. The automatic assignment wrote the member row itself, so it went past `membershipLimit`, ran neither `beforeAddMember` nor `afterAddMember`, and left the member's additional fields empty.
-  
-  When the organization is full, or a hook refuses the member, the person is still signed in, without the membership, and a warning is logged. A role from `organizationProvisioning.getRole` is trimmed and its repeats dropped, as for any member.
+- 5af324b: An OpenID Connect sign-in whose UserInfo request fails outright, by timing out or losing the connection, now sends the person to the error page with `error=invalid_provider`, as a failed token request already did. The callback answered with a server error instead.
 
   Packages: `sso`
 
-- 4bf4d98: `GET /sso/providers` now lists every provider the signed-in person may see, including those of organizations they administer. It read the first `advanced.database.defaultFindManyLimit` providers of the whole table (100 by default) and picked the caller's from those, so on an instance with more providers than that, a person's own could be missing from their list.
-
-  Packages: `sso`
-
-- 4bf4d98: An OpenID Connect sign-in whose UserInfo request fails outright, by timing out or losing the connection, now sends the person to the error page with `error=invalid_provider`, as a failed token request already did. The callback answered with a server error instead.
-
-  Packages: `sso`
-
-- 4bf4d98: With `domainVerification` on, sign-in by e-mail address or domain now goes through the verified provider for that domain when an unverified provider names the same domain. The lookup took the first provider it found and then refused it as unverified, so anyone allowed to register a provider could block single sign-on for a domain they do not own by registering it first. When no provider for the domain is verified, the answer is still `SSO_DOMAIN_NOT_VERIFIED`.
+- 35b570e: With `domainVerification` on, sign-in by e-mail address or domain now goes through the verified provider for that domain when an unverified provider names the same domain. The lookup took the first provider it found and then refused it as unverified, so anyone allowed to register a provider could block single sign-on for a domain they do not own by registering it first. When no provider for the domain is verified, the answer is still `SSO_DOMAIN_NOT_VERIFIED`.
 
   Packages: `sso`
 
