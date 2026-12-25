@@ -338,6 +338,8 @@ export const uk: TranslationDictionary = {
 		"Неприпустима конфігурація OAuth. URL токена не знайдено.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Запит авторизації (pushed authorization request) завершився помилкою",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Відповідь UserInfo та ID-токен вказують на різних користувачів",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Недійсний код пристрою",
 	EXPIRED_DEVICE_CODE: "Термін дії коду пристрою минув",

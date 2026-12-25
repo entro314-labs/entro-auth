@@ -336,6 +336,8 @@ export const id: TranslationDictionary = {
 		"Konfigurasi OAuth tidak valid. URL token tidak ditemukan.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Permintaan otorisasi (pushed authorization request) gagal",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Respons UserInfo dan token ID merujuk ke pengguna yang berbeda",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Kode perangkat tidak valid",
 	EXPIRED_DEVICE_CODE: "Kode perangkat telah kedaluwarsa",

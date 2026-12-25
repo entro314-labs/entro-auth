@@ -273,6 +273,7 @@ export const zh: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "OAuth 配置无效",
 	TOKEN_URL_NOT_FOUND: "OAuth 配置无效。令牌 URL 未找到",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "推送授权请求失败",
+	USER_INFO_SUBJECT_MISMATCH: "UserInfo 响应与 ID 令牌指向不同的用户",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "设备代码无效",
 	EXPIRED_DEVICE_CODE: "设备代码已过期",

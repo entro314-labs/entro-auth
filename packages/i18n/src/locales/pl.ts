@@ -347,6 +347,8 @@ export const pl: TranslationDictionary = {
 		"Nieprawidłowa konfiguracja OAuth. Adres URL tokenu nie znaleziony.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Wypchnięte żądanie autoryzacji nie powiodło się",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Odpowiedź UserInfo i token ID wskazują różnych użytkowników",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Nieprawidłowy kod urządzenia",
 	EXPIRED_DEVICE_CODE: "Kod urządzenia wygasł",

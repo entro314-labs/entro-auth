@@ -326,6 +326,8 @@ export const vi: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND: "Cấu hình OAuth không hợp lệ. Không tìm thấy URL token.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Yêu cầu ủy quyền (pushed authorization request) thất bại",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Phản hồi UserInfo và token ID chỉ đến những người dùng khác nhau",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Mã thiết bị không hợp lệ",
 	EXPIRED_DEVICE_CODE: "Mã thiết bị đã hết hạn",

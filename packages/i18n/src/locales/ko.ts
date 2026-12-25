@@ -314,6 +314,8 @@ export const ko: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND:
 		"유효하지 않은 OAuth 설정입니다. 토큰 URL을 찾을 수 없습니다.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "푸시된 인가 요청이 실패했습니다",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo 응답과 ID 토큰이 서로 다른 사용자를 가리킵니다",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "유효하지 않은 기기 코드",
 	EXPIRED_DEVICE_CODE: "기기 코드가 만료되었습니다",

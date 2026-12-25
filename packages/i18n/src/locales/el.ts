@@ -342,6 +342,8 @@ export const el: TranslationDictionary = {
 		"Οι ρυθμίσεις OAuth δεν είναι έγκυρες. Δεν βρέθηκε το URL του διακριτικού.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Το προωθημένο αίτημα εξουσιοδότησης απέτυχε",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Η απόκριση UserInfo και το ID token αναφέρονται σε διαφορετικούς χρήστες",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Ο κωδικός συσκευής δεν είναι έγκυρος",
 	EXPIRED_DEVICE_CODE: "Ο κωδικός συσκευής έληξε",

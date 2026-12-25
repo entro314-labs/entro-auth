@@ -315,6 +315,8 @@ export const fa: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "پیکربندی OAuth نامعتبر است",
 	TOKEN_URL_NOT_FOUND: "پیکربندی OAuth نامعتبر است. URL توکن یافت نشد.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "درخواست مجوزدهی ارسال‌شده ناموفق بود",
+	USER_INFO_SUBJECT_MISMATCH:
+		"پاسخ UserInfo و توکن ID به کاربران متفاوتی اشاره می‌کنند",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "کد دستگاه نامعتبر است",
 	EXPIRED_DEVICE_CODE: "کد دستگاه منقضی شده است",

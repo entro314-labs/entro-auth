@@ -307,6 +307,8 @@ export const bn: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "অবৈধ OAuth কনফিগারেশন",
 	TOKEN_URL_NOT_FOUND: "অবৈধ OAuth কনফিগারেশন। টোকেন URL পাওয়া যায়নি।",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "পুশ করা অনুমোদন অনুরোধ ব্যর্থ হয়েছে",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo প্রতিক্রিয়া এবং ID টোকেন ভিন্ন ভিন্ন ব্যবহারকারীকে নির্দেশ করে",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "অবৈধ ডিভাইস কোড",
 	EXPIRED_DEVICE_CODE: "ডিভাইস কোডের মেয়াদ শেষ হয়ে গেছে",

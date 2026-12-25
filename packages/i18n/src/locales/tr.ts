@@ -320,6 +320,8 @@ export const tr: TranslationDictionary = {
 		"Geçersiz OAuth yapılandırması. Token URL'si bulunamadı.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Gönderilmiş yetkilendirme isteği başarısız oldu",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo yanıtı ile kimlik (ID) token'ı farklı kullanıcıları gösteriyor",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Geçersiz cihaz kodu",
 	EXPIRED_DEVICE_CODE: "Cihaz kodunun süresi doldu",

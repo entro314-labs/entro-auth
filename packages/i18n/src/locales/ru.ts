@@ -339,6 +339,8 @@ export const ru: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND: "Недопустимая конфигурация OAuth. URL токена не найден.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Запрос авторизации (pushed authorization request) завершился ошибкой",
+	USER_INFO_SUBJECT_MISMATCH:
+		"Ответ UserInfo и ID-токен указывают на разных пользователей",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Недействительный код устройства",
 	EXPIRED_DEVICE_CODE: "Срок действия кода устройства истёк",

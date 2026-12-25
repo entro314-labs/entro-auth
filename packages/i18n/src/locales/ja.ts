@@ -325,6 +325,8 @@ export const ja: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "OAuth 設定が無効です",
 	TOKEN_URL_NOT_FOUND: "OAuth 設定が無効です。トークン URL が見つかりません。",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "プッシュ認可リクエストに失敗しました",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo レスポンスと ID トークンが異なるユーザーを示しています",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "デバイスコードが無効です",
 	EXPIRED_DEVICE_CODE: "デバイスコードの有効期限が切れています",

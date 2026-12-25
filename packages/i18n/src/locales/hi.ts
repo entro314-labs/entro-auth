@@ -315,6 +315,8 @@ export const hi: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "अमान्य OAuth कॉन्फ़िगरेशन",
 	TOKEN_URL_NOT_FOUND: "अमान्य OAuth कॉन्फ़िगरेशन। टोकन URL नहीं मिला।",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "पुश किया गया प्राधिकरण अनुरोध विफल रहा",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo प्रतिक्रिया और ID टोकन अलग-अलग उपयोगकर्ताओं को दर्शाते हैं",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "अमान्य डिवाइस कोड",
 	EXPIRED_DEVICE_CODE: "डिवाइस कोड की समय-सीमा समाप्त हो गई है",

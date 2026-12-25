@@ -554,12 +554,33 @@ export const genericOAuth = <const ID extends string>(
 						});
 				if (!raw) return null;
 
+				// OpenID Connect Core 1.0 §5.3.2: a UserInfo response for another
+				// subject than the ID token's must not be used. This holds for an ID
+				// token that no key set verified too. A plain OAuth provider may leave
+				// `sub` out, or send an ID token that is not a JWT: nothing to compare.
+				const idTokenSubject = (
+					idTokenClaims ??
+					(tokens.idToken ? readIdTokenClaims(tokens.idToken) : null)
+				)?.sub;
+				if (
+					idTokenSubject !== undefined &&
+					raw.sub != null &&
+					String(raw.sub) !== String(idTokenSubject)
+				) {
+					const { code, message } =
+						GENERIC_OAUTH_ERROR_CODES.USER_INFO_SUBJECT_MISMATCH;
+					ctx.logger.error(
+						`Provider "${c.providerId}": ${message}. The profile was refused.`,
+						{ code },
+					);
+					return null;
+				}
+				// With a verified ID token, a UserInfo response must name its subject.
 				// Custom profiles may use a different identifier and omit `sub`.
-				const requiresSubjectMatch = !c.getUserInfo || raw.sub != null;
 				if (
 					idTokenClaims?.sub !== undefined &&
-					requiresSubjectMatch &&
-					String(raw.sub) !== idTokenClaims.sub
+					raw.sub == null &&
+					!c.getUserInfo
 				) {
 					return null;
 				}

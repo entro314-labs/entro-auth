@@ -330,6 +330,8 @@ export const sv: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND: "Ogiltig OAuth-konfiguration. Token-URL hittades inte.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Pushed authorization request misslyckades",
+	USER_INFO_SUBJECT_MISMATCH:
+		"UserInfo-svaret och ID-token anger olika användare",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Ogiltig enhetskod",
 	EXPIRED_DEVICE_CODE: "Enhetskoden har gått ut",

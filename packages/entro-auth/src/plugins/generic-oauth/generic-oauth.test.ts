@@ -6318,6 +6318,143 @@ describe("oauth2", async () => {
 			expect(session.data?.user.email).toBe("forged@test.com");
 		});
 
+		/**
+		 * @see https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse
+		 */
+		describe("UserInfo subject against an ID token that is not verified", () => {
+			/**
+			 * Signs in with endpoints set by hand, so no key set verifies the ID
+			 * token. It has no `email` unless `claims` adds one, so the profile
+			 * comes from UserInfo or `getUserInfo`.
+			 */
+			async function signIn(
+				providerId: string,
+				claims: Record<string, unknown>,
+				config: Partial<GenericOAuthConfig> = {},
+			) {
+				const { privateKey } = await generateKeyPair("RS256");
+				const idToken = await new SignJWT(claims)
+					.setProtectedHeader({ alg: "RS256" })
+					.setIssuedAt()
+					.setExpirationTime("1h")
+					.sign(privateKey);
+				const log = vi.fn();
+				const { client, customFetchImpl, cookieSetter, auth } =
+					await getTestInstance({
+						logger: { log },
+						plugins: [
+							genericOAuth({
+								config: [
+									{
+										providerId,
+										authorizationUrl: `http://localhost:${port}/authorize`,
+										tokenUrl: `http://localhost:${port}/token`,
+										userInfoUrl: `http://localhost:${port}/userinfo`,
+										clientId,
+										clientSecret,
+										accountSubject: ({ profile }) =>
+											String(profile.sub ?? profile.id),
+										getToken: async () => ({
+											accessToken: "opaque-access-token",
+											idToken,
+											tokenType: "bearer",
+										}),
+										...config,
+									},
+								],
+							}),
+						],
+					});
+				const headers = new Headers();
+				const res = await client.signIn.social({
+					provider: providerId,
+					callbackURL: "http://localhost:3000/dashboard",
+					newUserCallbackURL: "http://localhost:3000/new_user",
+					fetchOptions: { onSuccess: cookieSetter(headers) },
+				});
+				const { callbackURL } = await simulateOAuthFlow(
+					res.data?.url || "",
+					headers,
+					customFetchImpl,
+				);
+				const ctx = await auth.$context;
+				const accounts = await ctx.adapter.findMany<Account>({
+					model: "account",
+					where: [{ field: "providerId", value: providerId }],
+				});
+				const errors = log.mock.calls
+					.filter(([level]) => level === "error")
+					.map((call) => JSON.stringify(call));
+				return { callbackURL, accounts, errors, idToken };
+			}
+
+			const answerUserInfo = (claims: Record<string, unknown>) =>
+				server.service.once("beforeUserinfo", (userInfoResponse) => {
+					userInfoResponse.body = {
+						email: "manual-endpoints@test.com",
+						name: "Manual Endpoints",
+						email_verified: true,
+						...claims,
+					};
+					userInfoResponse.statusCode = 200;
+				});
+
+			it("refuses a UserInfo response for another subject and logs why", async () => {
+				answerUserInfo({ sub: "userinfo-subject" });
+				const { callbackURL, accounts, errors, idToken } = await signIn(
+					"manual-sub-mismatch",
+					{ sub: "id-token-subject" },
+				);
+				expect(callbackURL).toContain("error=unable_to_get_user_info");
+				expect(accounts).toHaveLength(0);
+				const reason = errors.filter((entry) =>
+					entry.includes("USER_INFO_SUBJECT_MISMATCH"),
+				);
+				expect(reason).toHaveLength(1);
+				expect(reason[0]).toContain("manual-sub-mismatch");
+				expect(errors.join()).not.toContain(idToken);
+				expect(errors.join()).not.toContain("opaque-access-token");
+			});
+
+			it("refuses a custom profile for another subject", async () => {
+				const { callbackURL, accounts, errors } = await signIn(
+					"manual-custom-sub-mismatch",
+					{ sub: "id-token-subject" },
+					{
+						getUserInfo: async () => ({
+							sub: "other-subject",
+							email: "manual-custom@test.com",
+							name: "Manual Custom",
+							emailVerified: true,
+						}),
+					},
+				);
+				expect(callbackURL).toContain("error=unable_to_get_user_info");
+				expect(accounts).toHaveLength(0);
+				expect(errors.join()).toContain("USER_INFO_SUBJECT_MISMATCH");
+			});
+
+			it.for([
+				["the same subject", { sub: "same" }, { sub: "same" }, "same"],
+				["the same number", { sub: 42 }, { sub: 42 }, "42"],
+				["no sub in UserInfo", { sub: "same" }, { id: "plain-id" }, "plain-id"],
+				["no sub in the ID token", {}, { sub: "user" }, "user"],
+			] as const)(
+				"signs in with %s",
+				async ([name, claims, userInfo, accountId]) => {
+					answerUserInfo(userInfo);
+					const { callbackURL, accounts } = await signIn(
+						`manual-${name.replaceAll(" ", "-").toLowerCase()}`,
+						claims,
+					);
+					expect(callbackURL).toBe("http://localhost:3000/new_user");
+					expect(accounts.map((account) => account.accountId)).toEqual([
+						accountId,
+					]);
+				},
+			);
+		});
+
 		it("skips a provider when required ID token verification metadata is unavailable", async () => {
 			const discoveryServer = createServer((_req, res) => {
 				res.setHeader("content-type", "application/json");

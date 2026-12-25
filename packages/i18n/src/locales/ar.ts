@@ -309,6 +309,8 @@ export const ar: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND:
 		"إعدادات OAuth غير صالحة. عنوان URL للرمز المميز غير موجود.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "فشل طلب التفويض المُرسَل مسبقاً",
+	USER_INFO_SUBJECT_MISMATCH:
+		"تشير استجابة UserInfo ورمز ID المميز إلى مستخدمَين مختلفين",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "رمز الجهاز غير صالح",
 	EXPIRED_DEVICE_CODE: "انتهت صلاحية رمز الجهاز",

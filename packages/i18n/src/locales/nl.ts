@@ -326,6 +326,8 @@ export const nl: TranslationDictionary = {
 	TOKEN_URL_NOT_FOUND: "Ongeldige OAuth-configuratie. Token-URL niet gevonden.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"Het pushed authorization request is mislukt",
+	USER_INFO_SUBJECT_MISMATCH:
+		"De UserInfo-respons en het ID-token verwijzen naar verschillende gebruikers",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Ongeldige apparaatcode",
 	EXPIRED_DEVICE_CODE: "De apparaatcode is verlopen",

@@ -358,6 +358,8 @@ export const fr: TranslationDictionary = {
 		"Configuration OAuth invalide. URL du jeton non trouvée.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"La demande d'autorisation poussée a échoué",
+	USER_INFO_SUBJECT_MISMATCH:
+		"La réponse UserInfo et le jeton d'identité désignent des utilisateurs différents",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Code d'appareil invalide",
 	EXPIRED_DEVICE_CODE: "Le code d'appareil a expiré",

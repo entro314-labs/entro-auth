@@ -348,6 +348,8 @@ export const pt: TranslationDictionary = {
 		"Configuração de OAuth inválida. URL do token não encontrada.",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED:
 		"A solicitação de autorização por push falhou",
+	USER_INFO_SUBJECT_MISMATCH:
+		"A resposta UserInfo e o token de ID identificam usuários diferentes",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "Código de dispositivo inválido",
 	EXPIRED_DEVICE_CODE: "O código de dispositivo expirou",

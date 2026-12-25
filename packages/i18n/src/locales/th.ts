@@ -291,6 +291,7 @@ export const th: TranslationDictionary = {
 	INVALID_OAUTH_CONFIGURATION: "การกำหนดค่า OAuth ไม่ถูกต้อง",
 	TOKEN_URL_NOT_FOUND: "การกำหนดค่า OAuth ไม่ถูกต้อง ไม่พบ URL ของโทเคน",
 	PUSHED_AUTHORIZATION_REQUEST_FAILED: "คำขอการให้สิทธิ์แบบพุชไม่สำเร็จ",
+	USER_INFO_SUBJECT_MISMATCH: "การตอบกลับ UserInfo และโทเคน ID ระบุผู้ใช้คนละคนกัน",
 	// Device authorization plugin
 	INVALID_DEVICE_CODE: "รหัสอุปกรณ์ไม่ถูกต้อง",
 	EXPIRED_DEVICE_CODE: "รหัสอุปกรณ์หมดอายุแล้ว",
