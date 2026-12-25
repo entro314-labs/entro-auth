@@ -542,6 +542,8 @@ Przechowuje dane konta dostawcy po przepływie OAuth w zaszyfrowanym pliku cooki
 
 Plik cookie konta ma maksymalny czas życia pięciu minut i jest odświeżany, gdy Entro Auth zapisuje zaktualizowane dane konta dostawcy, np. po tym, jak `getAccessToken` lub `/refresh-token` odświeży tokeny dostawcy. Jeśli dzieje się to w kodzie po stronie serwera, przekaż zwrócony nagłówek `Set-Cookie` do przeglądarki, aby odświeżony plik cookie konta został zachowany.
 
+Ten plik cookie liczy się tylko w sesji użytkownika, którego wskazuje. Plik wskazujący innego użytkownika, pozostały po innym logowaniu, jest ignorowany i usuwany przy następnym odczycie. Bez bazy danych jest to zapisywane w logach jako ostrzeżenie, a osoba loguje się przez dostawcę ponownie, aby jego tokeny były dostępne: każda instancja serwera nadaje temu, kto się na niej loguje, własny identyfikator użytkownika.
+
 Przekaż `useAccountCookie: true` do `getAccessToken`, `refreshToken` lub `accountInfo`, gdy konto ma zostać wybrane na podstawie podpisanego pliku cookie. Te API wymagają jawnego `accountId` lub `useAccountCookie: true`; pominięcie obu selektorów jest nieprawidłowe.
 
 Entro Auth dzieli zbyt duże pliki cookie konta na części, ale przeglądarki i proxy mogą nadal narzucać limity łącznego rozmiaru plików cookie lub nagłówków. Dla dostawców wydających duże tokeny JWT oraz dla produkcyjnych przepływów, które potrzebują trwałego przechowywania tokenów, wybierz przechowywanie kont w bazie danych.

@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import { BASE_ERROR_CODES } from "@entro-auth/core/error";
 import type {
 	OAuth2Tokens,
@@ -3293,8 +3294,15 @@ describe("account resolution in stateless mode", async () => {
 
 	beforeEach(() => server.use(...idpHandlers));
 
-	const makeStatelessAuth = () =>
+	const makeStatelessAuth = (
+		logger?: EntroAuthOptions["logger"],
+		advanced?: EntroAuthOptions["advanced"],
+		databaseHooks?: EntroAuthOptions["databaseHooks"],
+	) =>
 		entroAuth({
+			logger,
+			advanced,
+			databaseHooks,
 			secret: STATELESS_SECRET,
 			baseURL: "http://localhost:3000",
 			trustedOrigins: ["http://localhost:3000"],
@@ -3350,12 +3358,18 @@ describe("account resolution in stateless mode", async () => {
 			host: "localhost:3000",
 		});
 
-	const signIn = async (auth: ReturnType<typeof makeStatelessAuth>) => {
-		const jar: Jar = new Map();
+	const signIn = async (
+		auth: ReturnType<typeof makeStatelessAuth>,
+		jar: Jar = new Map(),
+	) => {
 		let res = await auth.handler(
 			new Request("http://localhost:3000/api/auth/sign-in/social", {
 				method: "POST",
-				headers: { "content-type": "application/json" },
+				headers: {
+					"content-type": "application/json",
+					cookie: cookieHeader(jar),
+					origin: "http://localhost:3000",
+				},
 				body: JSON.stringify({
 					provider: "idp",
 					callbackURL: "/",
@@ -3375,12 +3389,19 @@ describe("account resolution in stateless mode", async () => {
 			),
 		);
 		collectCookies(res, jar);
+		const { name: accountCookie } = (await auth.$context).authCookies
+			.accountData;
+		const accountMaxAges = [
+			...parseSetCookieHeader(res.headers.get("set-cookie") ?? ""),
+		]
+			.filter(([name, { value }]) => value && name.startsWith(accountCookie))
+			.map(([, cookie]) => Number(cookie["max-age"]));
 
 		const session = (await auth.api.getSession({
 			headers: requestHeaders(jar),
 		})) as { user: { id: string } } | null;
 		assert(session?.user.id, "expected OAuth sign-in to create a session");
-		return { jar, userId: session.user.id };
+		return { jar, userId: session.user.id, accountMaxAges };
 	};
 
 	const signInOnTwoInstances = async () => {
@@ -3452,71 +3473,127 @@ describe("account resolution in stateless mode", async () => {
 	});
 
 	/**
+	 * Each instance without a database makes an id of its own for whoever signs
+	 * in on it. A sign-in sets the session and the account together, so the two
+	 * name different users only when they come from different sign-ins.
+	 *
 	 * @see https://github.com/better-auth/better-auth/issues/9978
 	 */
-	it("resolves getAccessToken with a valid account cookie whose userId differs from the session user", async () => {
-		const { mixed, sessionUserId } = await signInOnTwoInstances();
+	describe("with an account cookie whose userId differs from the session user", () => {
+		const refusals = (logged: { level: string; message: string }[]) =>
+			logged.filter(
+				({ level, message }) =>
+					level === "warn" && message.includes("account cookie"),
+			);
 
-		const result = await makeStatelessAuth().api.getAccessToken({
-			body: { useAccountCookie: true, userId: sessionUserId },
-			headers: requestHeaders(mixed),
+		const withLog = () => {
+			const logged: { level: string; message: string }[] = [];
+			const auth = makeStatelessAuth({
+				log: (level, message, ...args) =>
+					logged.push({ level, message: [message, ...args].join(" ") }),
+			});
+			return { auth, logged };
+		};
+
+		const expectRefused = (logged: { level: string; message: string }[]) => {
+			const [refusal, ...more] = refusals(logged);
+			expect(refusal?.message).toContain('"idp"');
+			expect(more).toEqual([]);
+			const everything = logged.map(({ message }) => message).join();
+			expect(everything).not.toContain("idp-access-token");
+			expect(everything).not.toContain("idp-refresh-token");
+		};
+
+		it("refuses getAccessToken", async () => {
+			const { mixed, sessionUserId } = await signInOnTwoInstances();
+			const { auth, logged } = withLog();
+
+			await expect(
+				auth.api.getAccessToken({
+					body: { useAccountCookie: true, userId: sessionUserId },
+					headers: requestHeaders(mixed),
+				}),
+			).rejects.toMatchObject({ body: { code: "ACCOUNT_NOT_FOUND" } });
+			expectRefused(logged);
 		});
 
-		expect(result.accessToken).toBe("idp-access-token");
-	});
+		it("refuses accountInfo", async () => {
+			const { mixed, sessionUserId } = await signInOnTwoInstances();
+			const { auth, logged } = withLog();
 
-	/**
-	 * @see https://github.com/better-auth/better-auth/issues/9978
-	 */
-	it("resolves accountInfo with a valid account cookie whose userId differs from the session user", async () => {
-		const { mixed, sessionUserId } = await signInOnTwoInstances();
-
-		const info = await makeStatelessAuth().api.accountInfo({
-			query: { useAccountCookie: true, userId: sessionUserId },
-			headers: requestHeaders(mixed),
+			await expect(
+				auth.api.accountInfo({
+					query: { useAccountCookie: true, userId: sessionUserId },
+					headers: requestHeaders(mixed),
+				}),
+			).rejects.toMatchObject({ body: { code: "ACCOUNT_NOT_FOUND" } });
+			expectRefused(logged);
 		});
 
-		assert(info, "expected accountInfo to resolve from the account cookie");
-		expect(info.account).toMatchObject({
-			accountId: "shared-idp-user",
-			providerId: "idp",
-		});
-		expect(info.data).toMatchObject({ accessTokenSeen: "idp-access-token" });
-	});
+		it("refuses to refresh its tokens", async () => {
+			const { mixed, sessionUserId } = await signInOnTwoInstances();
+			const { auth, logged } = withLog();
 
-	/**
-	 * @see https://github.com/better-auth/better-auth/issues/9978
-	 */
-	it("refreshes a valid account cookie whose userId differs from the session user", async () => {
-		const { mixed, sessionUserId } = await signInOnTwoInstances();
-
-		const result = await makeStatelessAuth().api.refreshToken({
-			body: { useAccountCookie: true, userId: sessionUserId },
-			headers: requestHeaders(mixed),
+			await expect(
+				auth.api.refreshToken({
+					body: { useAccountCookie: true, userId: sessionUserId },
+					headers: requestHeaders(mixed),
+				}),
+			).rejects.toMatchObject({ body: { code: "ACCOUNT_NOT_FOUND" } });
+			expectRefused(logged);
 		});
 
-		expect(result.accessToken).toBe("idp-refreshed-access-token");
-		expect(result.refreshToken).toBe("idp-rotated-refresh-token");
+		it("clears it when the session is read or refreshed", async () => {
+			const { accountCookieName, mixed } = await signInOnTwoInstances();
+			const { auth, logged } = withLog();
+
+			const res = await auth.handler(
+				new Request("http://localhost:3000/api/auth/get-session", {
+					headers: requestHeaders(mixed),
+				}),
+			);
+			expect((await res.json())?.user.email).toBe("user@stateless.test");
+
+			const cookies = parseSetCookieHeader(res.headers.get("set-cookie") || "");
+			const cleared = [...cookies].filter(([name]) =>
+				name.startsWith(accountCookieName),
+			);
+			expect(cleared.length).toBeGreaterThan(0);
+			for (const [, { value, "max-age": maxAge }] of cleared) {
+				expect(value).toBe("");
+				expect(maxAge).toBe(0);
+			}
+			expectRefused(logged);
+		});
+
+		it("takes the account of the next sign-in, on whichever instance", async () => {
+			const { mixed } = await signInOnTwoInstances();
+			const { jar } = await signIn(makeStatelessAuth(), mixed);
+
+			const result = await makeStatelessAuth().api.getAccessToken({
+				body: { useAccountCookie: true },
+				headers: requestHeaders(jar),
+			});
+			expect(result.accessToken).toBe("idp-access-token");
+		});
 	});
 
-	/**
-	 * @see https://github.com/better-auth/better-auth/issues/9978
-	 */
-	it("preserves a valid mismatched account cookie during stateless session refresh", async () => {
-		const { accountCookieName, mixed } = await signInOnTwoInstances();
+	it.each(["serial", "uuid"] as const)(
+		"takes the account cookie of its own sign-in with %s ids",
+		async (generateId) => {
+			const advanced = { database: { generateId } };
+			const { jar } = await signIn(makeStatelessAuth(undefined, advanced));
 
-		const res = await makeStatelessAuth().handler(
-			new Request("http://localhost:3000/api/auth/get-session", {
-				headers: requestHeaders(mixed),
-			}),
-		);
-		expect(res.status).toBe(200);
-
-		const cookies = parseSetCookieHeader(res.headers.get("set-cookie") || "");
-		const accountCookie = cookies.get(accountCookieName);
-		expect(accountCookie?.value).toBeTruthy();
-		expect(accountCookie?.maxAge).not.toBe(0);
-	});
+			const result = await makeStatelessAuth(
+				undefined,
+				advanced,
+			).api.getAccessToken({
+				body: { useAccountCookie: true },
+				headers: requestHeaders(jar),
+			});
+			expect(result.accessToken).toBe("idp-access-token");
+		},
+	);
 });
 
 /**

@@ -462,6 +462,29 @@ describe("provider sign-out with the account cookie", () => {
 		},
 	);
 
+	it("does not use the account cookie of another user without a database", async () => {
+		const issued = await useKeycloak();
+		const first = await signIn(await startServer({ stateless: true }), issued);
+		const second = await signIn(await startServer({ stateless: true }), issued);
+		const pairs = (headers: Headers, ofAccount: boolean) =>
+			(headers.get("cookie") ?? "")
+				.split("; ")
+				.filter((pair) => pair.includes(".account_data") === ofAccount);
+		const mixed = new Headers({
+			cookie: [
+				...pairs(first.headers, false),
+				...pairs(second.headers, true),
+			].join("; "),
+		});
+
+		const { data } = await signOut(
+			await startServer({ stateless: true }),
+			mixed,
+		);
+
+		expect(data).toEqual({ success: true });
+	});
+
 	it("does not use the account cookie when the database no longer has the session", async () => {
 		const issued = await useKeycloak();
 		const instance = await startServer();

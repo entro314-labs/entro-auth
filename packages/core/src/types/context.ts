@@ -481,6 +481,8 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 						 * put in `renewed`.
 						 */
 						bearer?: { renewed?: string | undefined } | undefined;
+						/** Whether an account cookie was refused, and that was logged. */
+						accountCookieRefused?: boolean | undefined;
 				  }
 				| undefined;
 			setNewSession: (

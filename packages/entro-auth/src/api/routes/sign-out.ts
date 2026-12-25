@@ -1,10 +1,13 @@
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import * as z from "zod";
-import { shouldBindAccountCookieToSessionUser } from "../../context/store-capabilities";
+import { hasServerAccountStore } from "../../context/store-capabilities";
 import {
 	deleteSessionCookie,
 	getSignedCookie,
-	getAccountCookie,
+	decodeCookieCache,
+	getChunkedCookie,
+	readAccountCookieOf,
 } from "../../cookies";
 import { decryptOAuthToken } from "../../oauth2/utils";
 import { isSessionAccepted } from "./session";
@@ -39,6 +42,18 @@ const signOutResponse = (
 	url: providerLogout?.url,
 	redirect: providerLogout?.redirect,
 });
+
+/** Whose session it is by the cookie cache, where no store has it. */
+async function getCachedUserId(
+	ctx: GenericEndpointContext,
+	sessionToken: string,
+) {
+	const value = getChunkedCookie(ctx, ctx.context.authCookies.sessionData.name);
+	const cache = value ? await decodeCookieCache(ctx, value) : null;
+	return cache?.session.session.token === sessionToken
+		? cache.session.user.id
+		: undefined;
+}
 
 export const signOut = createAuthEndpoint(
 	"/sign-out",
@@ -146,9 +161,13 @@ export const signOut = createAuthEndpoint(
 					logoutAccounts.length === 0 &&
 					sessionCookieToken &&
 					ctx.context.options.account?.storeAccountCookie &&
-					!shouldBindAccountCookieToSessionUser(ctx.context.options)
+					!hasServerAccountStore(ctx.context.options)
 				) {
-					const accountCookie = await getAccountCookie(ctx);
+					const userId =
+						currentSession?.user.id ??
+						(await getCachedUserId(ctx, sessionCookieToken));
+					const accountCookie =
+						userId && (await readAccountCookieOf(ctx, userId))?.account;
 					if (
 						accountCookie &&
 						providersById.get(accountCookie.providerId)?.createEndSessionURL

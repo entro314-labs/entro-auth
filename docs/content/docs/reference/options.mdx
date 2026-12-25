@@ -542,6 +542,8 @@ Store provider account data after an OAuth flow in an encrypted cookie. This is 
 
 The account cookie has a five-minute max age and is refreshed when Entro Auth writes updated provider account data, for example after `getAccessToken` or `/refresh-token` refreshes provider tokens. When this happens in server-side code, forward the returned `Set-Cookie` header to the browser so the refreshed account cookie is retained.
 
+The cookie counts only in the session of the user it names. One that names another user, left by another sign-in, is ignored and cleared on the next read. Without a database that is logged as a warning, and the person signs in with the provider again to have its tokens: each server instance gives whoever signs in on it a user id of its own.
+
 Pass `useAccountCookie: true` to `getAccessToken`, `refreshToken`, or `accountInfo` when the signed cookie should select the account. These APIs require an explicit `accountId` or `useAccountCookie: true`; omitting both selectors is invalid.
 
 Entro Auth chunks oversized account cookies, but browsers and proxies can still enforce total cookie or header limits. Prefer database-backed account storage for providers that issue large JWTs or for production flows that need durable token storage.

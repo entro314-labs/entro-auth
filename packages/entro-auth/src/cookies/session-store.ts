@@ -6,7 +6,6 @@ import type { InternalLogger } from "@entro-auth/core/env";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import { getVerificationSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
-import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import { symmetricDecodeJWT, symmetricEncodeJWT } from "../crypto";
 import { capSessionExpiresAt, getDate } from "../utils/date";
 import { parseCookies } from "./cookie-utils";
@@ -276,7 +275,7 @@ export async function setAccountCookie(
 	accountStore.setCookies(accountStore.chunk(data, options));
 }
 
-interface AccountCookie {
+export interface AccountCookie {
 	account: Account & { exp?: number };
 	/** Whether the current secret encrypted it. */
 	current: boolean;
@@ -303,23 +302,6 @@ export async function getAccountCookie(
 	c: GenericEndpointContext,
 ): Promise<Account | null> {
 	return (await readAccountCookie(c))?.account ?? null;
-}
-
-/**
- * Whether the account cookie may be used in a session of this user. Without a
- * database each instance gives a person who signs in an id of its own, so a
- * cookie the current secret made is taken whatever user it names. An earlier
- * secret may be known to somebody, so its word for that is not enough.
- */
-export function isAccountCookieOfUser(
-	c: GenericEndpointContext,
-	{ account, current }: AccountCookie,
-	userId: string,
-): boolean {
-	return (
-		account.userId === userId ||
-		(current && !shouldBindAccountCookieToSessionUser(c.context.options))
-	);
 }
 
 export const getSessionQuerySchema = z.optional(

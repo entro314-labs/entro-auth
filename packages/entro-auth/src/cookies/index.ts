@@ -22,6 +22,7 @@ import {
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { isSessionOutsideStore } from "../api/state/session-source";
 import { buildSecretConfig, parseSecretsEnv } from "../context/secret-utils";
+import { hasServerAccountStore } from "../context/store-capabilities";
 import { makeSignature } from "../crypto";
 import {
 	signJWT as signSecretJWT,
@@ -55,7 +56,6 @@ import { verifySessionCookieJwtWithJwks } from "./jwt";
 import {
 	createAccountStore,
 	createSessionStore,
-	isAccountCookieOfUser,
 	readAccountCookie,
 	setAccountCookie,
 } from "./session-store";
@@ -418,11 +418,9 @@ export async function setCookieCache(
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
 	) {
-		const cookie = await readAccountCookie(ctx);
-		if (cookie && isAccountCookieOfUser(ctx, cookie, session.user.id)) {
+		const cookie = await readAccountCookieOf(ctx, session.user.id);
+		if (cookie) {
 			await setAccountCookie(ctx, cookie.account, session.session.expiresAt);
-		} else if (cookie) {
-			expireAccountCookie(ctx);
 		}
 	}
 }
@@ -615,10 +613,8 @@ export async function renewSignedSessionCookies(
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, authCookies.accountData.name)
 	) {
-		const cookie = await readAccountCookie(ctx);
-		if (cookie && !isAccountCookieOfUser(ctx, cookie, cookies.userId)) {
-			expireAccountCookie(ctx);
-		} else if (cookie && !cookie.current && cookie.account.exp) {
+		const cookie = await readAccountCookieOf(ctx, cookies.userId);
+		if (cookie && !cookie.current && cookie.account.exp) {
 			await setAccountCookie(
 				ctx,
 				cookie.account,
@@ -947,6 +943,45 @@ export function expireCookie(
 		...cookie.attributes,
 		maxAge: 0,
 	});
+}
+
+/**
+ * The account cookie of this user. One that names somebody else is refused and
+ * cleared: it holds a provider's tokens, and came from another sign-in than
+ * the session did.
+ *
+ * With a database that is what switching accounts leaves behind. Without one
+ * the tokens are kept nowhere else, so the refusal is logged.
+ *
+ * @internal
+ */
+export async function readAccountCookieOf(
+	ctx: GenericEndpointContext,
+	userId: string,
+) {
+	const cookie = await readAccountCookie(ctx);
+	// Some databases number their rows, and the cookie carries what they gave.
+	if (!cookie || String(cookie.account.userId) === String(userId)) {
+		return cookie;
+	}
+	const record = ctx.context.sessionCookieRecord;
+	if (
+		!hasServerAccountStore(ctx.context.options) &&
+		!record?.accountCookieRefused
+	) {
+		ctx.context.logger.warn(
+			`The account cookie of provider "${cookie.account.providerId}" was refused and cleared: it names another user than the session. The person has to sign in with the provider again for its tokens.`,
+		);
+	}
+	if (record) record.accountCookieRefused = true;
+	// Beside a bearer token, the cookies are another session's.
+	if (
+		!record?.bearer &&
+		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
+	) {
+		expireAccountCookie(ctx);
+	}
+	return null;
 }
 
 /** Expires the account cookie, and each part of one that was split. */

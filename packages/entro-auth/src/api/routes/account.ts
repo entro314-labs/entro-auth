@@ -13,15 +13,9 @@ import { SocialProviderListEnum } from "@entro-auth/core/social-providers";
 
 import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";
-import {
-	hasServerAccountStore,
-	shouldBindAccountCookieToSessionUser,
-} from "../../context/store-capabilities";
-import {
-	isAccountCookieOfUser,
-	readAccountCookie,
-	setAccountCookie,
-} from "../../cookies/session-store";
+import { hasServerAccountStore } from "../../context/store-capabilities";
+import { readAccountCookieOf } from "../../cookies";
+import { setAccountCookie } from "../../cookies/session-store";
 import { symmetricEncrypt } from "../../crypto";
 import { deriveEncryptionKey } from "../../crypto/purpose";
 import { parseAccountOutput } from "../../db/schema";
@@ -134,10 +128,9 @@ export const listUserAccounts = createAuthEndpoint(
 			!hasServerAccountStore(c.context.options) &&
 			c.context.options.account?.storeAccountCookie
 		) {
-			const cookie = await readAccountCookie(c);
+			const cookie = await readAccountCookieOf(c, session.user.id);
 			if (
 				cookie &&
-				isAccountCookieOfUser(c, cookie, session.user.id) &&
 				!accounts.some((account) => account.id === cookie.account.id)
 			) {
 				accounts.push(cookie.account);
@@ -663,7 +656,6 @@ const accountSelectionQuerySchema = z.union([
 type AccountSelection = { accountId: string } | { useAccountCookie: true };
 
 function matchesAccountSelection(
-	ctx: GenericEndpointContext,
 	account: Account,
 	{
 		resolvedUserId,
@@ -673,11 +665,8 @@ function matchesAccountSelection(
 		selection: AccountSelection;
 	},
 ) {
-	const matchesSessionUser =
-		!shouldBindAccountCookieToSessionUser(ctx.context.options) ||
-		account.userId === resolvedUserId;
 	return (
-		matchesSessionUser &&
+		String(account.userId) === String(resolvedUserId) &&
 		("accountId" in selection ? account.id === selection.accountId : true)
 	);
 }
@@ -707,8 +696,8 @@ async function resolveUserAccount(
 		);
 		if (account) return { account, accountCookie: null };
 	} else if (ctx.context.options.account?.storeAccountCookie) {
-		const cookie = await readAccountCookie(ctx);
-		if (cookie && isAccountCookieOfUser(ctx, cookie, resolvedUserId)) {
+		const cookie = await readAccountCookieOf(ctx, resolvedUserId);
+		if (cookie) {
 			return { account: cookie.account, accountCookie: cookie.account };
 		}
 	}
@@ -748,7 +737,7 @@ async function getValidAccessToken(
 			})
 		).account;
 	if (
-		!matchesAccountSelection(ctx, account, {
+		!matchesAccountSelection(account, {
 			resolvedUserId,
 			selection,
 		})

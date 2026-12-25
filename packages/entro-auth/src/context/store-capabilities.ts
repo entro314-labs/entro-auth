@@ -7,9 +7,3 @@ export function hasServerSessionStore(options: EntroAuthOptions): boolean {
 export function hasServerAccountStore(options: EntroAuthOptions): boolean {
 	return !!options.database;
 }
-
-export function shouldBindAccountCookieToSessionUser(
-	options: EntroAuthOptions,
-): boolean {
-	return hasServerAccountStore(options);
-}
