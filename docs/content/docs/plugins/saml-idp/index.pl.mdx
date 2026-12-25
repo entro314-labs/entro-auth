@@ -74,7 +74,7 @@ Wtyczka waliduje każdy przychodzący komunikat SAML względem schematów OASIS 
     IdP podpisuje każdą odpowiedź kluczem RSA, a dostawcy usług ufają jego certyfikatowi. Certyfikat samopodpisany (self-signed) jest w SAML czymś normalnym: dostawcy usług ufają samemu certyfikatowi, a nie urzędowi certyfikacji.
 
     ```bash
-    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    npx @entro-auth/cli@latest saml-idp keygen --bits 2048 --days 365 --cn idp --key-out idp.key --cert-out idp.crt
     ```
 
     Przechowuj `idp.key` w swoim menedżerze sekretów i przekaż oba pliki do wtyczki jako ciągi PEM. Aby to wtyczka generowała i przechowywała klucz oraz przeprowadzała jego rotację, użyj [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).

@@ -74,7 +74,7 @@ description: Κάντε τον διακομιστή Entro Auth σας πάροχ
     Ο IdP υπογράφει κάθε απόκριση με ένα κλειδί RSA, και οι πάροχοι υπηρεσιών εμπιστεύονται το πιστοποιητικό του. Ένα αυτοϋπογεγραμμένο (self-signed) πιστοποιητικό είναι φυσιολογικό στο SAML: οι πάροχοι υπηρεσιών εμπιστεύονται το ίδιο το πιστοποιητικό, όχι μια αρχή πιστοποίησης.
 
     ```bash
-    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    npx @entro-auth/cli@latest saml-idp keygen --bits 2048 --days 365 --cn idp --key-out idp.key --cert-out idp.crt
     ```
 
     Αποθηκεύστε το `idp.key` στον διαχειριστή μυστικών (secret manager) σας και περάστε και τα δύο αρχεία στο plugin ως strings PEM. Για να αφήσετε το plugin να δημιουργεί, να αποθηκεύει και να εναλλάσσει το κλειδί, χρησιμοποιήστε αντί γι' αυτό το [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).

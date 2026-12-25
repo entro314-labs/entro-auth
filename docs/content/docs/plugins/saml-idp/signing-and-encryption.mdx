@@ -22,10 +22,10 @@ samlIdp({
 })
 ```
 
-To create a key and a self-signed certificate:
+To create a key and a self-signed certificate, run this in the project that has the plugin:
 
 ```bash
-openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+npx @entro-auth/cli@latest saml-idp keygen --bits 2048 --days 365 --cn idp --key-out idp.key --cert-out idp.crt
 ```
 
 At startup, the plugin parses the key, checks that it is RSA with at least 2048 bits, and checks that it matches the certificate. An expired certificate, or one that expires within 30 days, only logs a warning, so an expiring certificate never takes your whole site down.

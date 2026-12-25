@@ -74,7 +74,7 @@ The plugin validates every inbound SAML message against the OASIS schemas with a
     The IdP signs every Response with an RSA key, and service providers trust its certificate. A self-signed certificate is normal for SAML: service providers trust the certificate itself, not a certificate authority.
 
     ```bash
-    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+    npx @entro-auth/cli@latest saml-idp keygen --bits 2048 --days 365 --cn idp --key-out idp.key --cert-out idp.crt
     ```
 
     Store `idp.key` in your secret manager, and pass both files to the plugin as PEM strings. To let the plugin generate, store, and rotate the key instead, use [`signing: { managed: true }`](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).

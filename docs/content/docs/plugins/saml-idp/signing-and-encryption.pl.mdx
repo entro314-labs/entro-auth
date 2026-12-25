@@ -22,10 +22,10 @@ samlIdp({
 })
 ```
 
-Aby utworzyć klucz i certyfikat samopodpisany (self-signed):
+Aby utworzyć klucz i certyfikat samopodpisany (self-signed), uruchom to w projekcie, który ma tę wtyczkę:
 
 ```bash
-openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj "/CN=idp" -keyout idp.key -out idp.crt
+npx @entro-auth/cli@latest saml-idp keygen --bits 2048 --days 365 --cn idp --key-out idp.key --cert-out idp.crt
 ```
 
 Przy starcie wtyczka parsuje klucz, sprawdza, czy jest to RSA o długości co najmniej 2048 bitów, i sprawdza, czy pasuje do certyfikatu. Certyfikat, który wygasł lub wygasa w ciągu 30 dni, powoduje tylko ostrzeżenie w logach, więc wygasający certyfikat nigdy nie wyłączy całej twojej witryny.
