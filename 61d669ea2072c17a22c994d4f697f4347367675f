@@ -1,0 +1,1 @@
+BREAKING CHANGE: POST /organization/leave runs beforeRemoveMember and afterRemoveMember. A hook that refuses a removal now also refuses the leave, and work done in afterRemoveMember now also runs when a member leaves.
