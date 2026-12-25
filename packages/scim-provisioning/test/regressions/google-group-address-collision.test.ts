@@ -85,7 +85,7 @@ it("two roles whose addresses come out the same both get a group: the second at 
 	// Once the first role's group is gone, its address is free. The second is still found at its
 	// spare address, not made again at the free one; the first is made again at its own.
 	h.google.groups.delete(first.id);
-	h.db
+	await h.db
 		.prepare('DELETE FROM "scimProvisioningGroupLink" WHERE "remoteId" = ?')
 		.run(first.id);
 	const di = await join("Di Dunn", "billing-admin");

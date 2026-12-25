@@ -21,7 +21,9 @@ const deliveries = async (h: Host) => (await h.jobs()).filter((j) => !j.kind);
 /** Everything queued, run now (the confirm checks included), until nothing is left. */
 async function drain(h: Host) {
 	for (let i = 0; i < 6 && (await h.jobs()).some((j) => !j.failed); i++) {
-		h.db.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0').run();
+		await h.db
+			.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
+			.run();
 		await h.auth.api.scimProvisioningRun({ body: {} });
 		await h.settle();
 	}
@@ -352,7 +354,7 @@ describe("Entra ID", () => {
 			new Date((await h.jobs())[0]!.nextAttemptAt as Date).getTime();
 		expect(await next()).toBeLessThan(Date.now() + 120_000);
 		const runOnce = async () => {
-			h.db
+			await h.db
 				.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
 				.run();
 			await h.auth.api.scimProvisioningRun({ body: {} });
@@ -451,7 +453,9 @@ describe("Entra ID", () => {
 		const u = await h.user("Ada Lovelace");
 		const id = atGraph(h)[0]!.id;
 		// As after a lost reply: the link is pending (made, but its id never came back).
-		h.db.prepare('UPDATE "scimProvisioningLink" SET "remoteId" = \'\'').run();
+		await h.db
+			.prepare('UPDATE "scimProvisioningLink" SET "remoteId" = \'\'')
+			.run();
 		// A new address too: only the immutableId conflicts, so the account is found by it.
 		await h.ctx.internalAdapter.updateUser(u.id, {
 			name: "Ada Byron",
@@ -544,7 +548,7 @@ describe("Entra ID", () => {
 		]);
 		expect(atGraph(h)).toHaveLength(1);
 		for (let i = 0; i < 5 && (await h.jobs()).length; i++) {
-			h.db
+			await h.db
 				.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
 				.run();
 			await h.auth.api.scimProvisioningRun({ body: {} });
@@ -639,7 +643,9 @@ describe("Entra ID", () => {
 			lastError: expect.stringContaining("manager's Entra account"),
 		});
 		h.graph.users.set(bossAccount.id, bossAccount);
-		h.db.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0').run();
+		await h.db
+			.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
+			.run();
 		await h.auth.api.scimProvisioningRun({ body: {} });
 		await h.settle();
 		expect(
@@ -720,7 +726,9 @@ describe("Entra ID", () => {
 			h.ctx.adapter as unknown as Adapter,
 			{ warn() {}, error() {} },
 		);
-		h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+		await h.db
+			.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?')
+			.run(u.id);
 		await box.enqueue("entra", u.id);
 		expect(await box.runFor("entra", u.id)).toBe("retry");
 		expect(atGraph(h)[0]!.accountEnabled).toBe(true);

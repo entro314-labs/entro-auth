@@ -275,7 +275,7 @@ describe("holding up", () => {
 	it("a failure to queue never fails the user's own write", async () => {
 		const h = await createHost();
 		const u = await h.user();
-		h.db.exec('DROP TABLE "scimProvisioningJob"');
+		await h.db.exec('DROP TABLE "scimProvisioningJob"');
 		const updated = await h.ctx.internalAdapter.updateUser(u.id, {
 			name: "Still Saved",
 		});

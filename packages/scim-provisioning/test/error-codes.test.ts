@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SCIM_PROVISIONING_ERROR_CODES } from "../src/error-codes";
-import { createHost } from "./support/host";
+import { createHost, onWorkers } from "./support/host";
 
 const source = (file: string) =>
 	readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
@@ -14,7 +14,8 @@ describe("provisioning error codes", () => {
 		}
 	});
 
-	it("raises no error without a declared code", () => {
+	// These two read the source tree, which workerd has no access to.
+	it.skipIf(onWorkers)("raises no error without a declared code", () => {
 		// Each file builds its errors in one helper that takes a declared code.
 		for (const [file, helper] of [
 			["index.ts", "new APIError(status, { code: error.code, message })"],
@@ -26,7 +27,7 @@ describe("provisioning error codes", () => {
 		}
 	});
 
-	it("uses every declared code", () => {
+	it.skipIf(onWorkers)("uses every declared code", () => {
 		const text = source("index.ts") + source("registry-endpoints.ts");
 		for (const key of Object.keys(SCIM_PROVISIONING_ERROR_CODES)) {
 			expect(text, key).toContain(`SCIM_PROVISIONING_ERROR_CODES.${key}`);

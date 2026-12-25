@@ -9,7 +9,7 @@ import { DOMParser as DOMParser09 } from "@xmldom/xmldom";
 // and the "strict parse" promise itself are not.
 import { describe, expect, it } from "vitest";
 import { parseXmlStrict } from "../../src/saml/xml";
-import { isWorkerd } from "../support/host";
+import { onWorkers } from "../support/host";
 
 const SEPARATORS: Record<string, string> = {
 	"LINE SEPARATOR": "\u2028",
@@ -33,7 +33,7 @@ describe("R4-1: duplicate expanded attribute names hidden by non-XML whitespace"
 		});
 	}
 
-	it.skipIf(isWorkerd)(
+	it.skipIf(onWorkers)(
 		"context (passes today): the two xmldom versions read different attribute sets from such a document",
 		async () => {
 			// Documented so the next reviewer sees why the scanner must refuse it, not merely why xmldom does.

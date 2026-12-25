@@ -65,7 +65,7 @@ it("a user with only a department: a rename still goes at a strict app", async (
 		h.ctx.adapter as unknown as Adapter,
 		quiet,
 	);
-	h.db
+	await h.db
 		.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?')
 		.run("Edward Elric", ed.id);
 	await box.enqueue("app", ed.id);
@@ -132,7 +132,7 @@ it("the same at a strict app for the plain paths `attributes` removes (title, ph
 		known,
 	);
 	// A rename with no phone: the remove of phoneNumbers is refused, the change still goes, the title stays.
-	h.db
+	await h.db
 		.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?')
 		.run("Edward Elric", ed.id);
 	await box.enqueue("app", ed.id);

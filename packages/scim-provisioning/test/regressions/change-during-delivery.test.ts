@@ -48,7 +48,7 @@ it("a change whose job is deleted between read and bump is still queued and deli
 	const release = h.app.hold();
 	const delivery = box.runFor("app", u.id); // reads "Before Change"; its PUT waits at the app
 	await new Promise((r) => setTimeout(r, 30));
-	h.db
+	await h.db
 		.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?')
 		.run("After Change", u.id);
 	holdNext = true;

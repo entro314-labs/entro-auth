@@ -13,8 +13,13 @@ import type { TestSamlOptions } from "./config";
 export const BASE_URL = "https://auth.test";
 export const AUTH_BASE = `${BASE_URL}/api/auth`;
 
-/** Kept for tests that branch on the runtime: this suite runs on Node only. */
+/**
+ * Always false. Kept for tests whose branches are about the host they were first written for, not
+ * about the runtime: they run in workerd too. A test that needs Node uses `onWorkers`.
+ */
 export const isWorkerd = false;
+/** Whether this is the Workers run (`test:workers`): no source tree, child processes or `require.resolve`. */
+export const onWorkers = navigator.userAgent === "Cloudflare-Workers";
 
 export interface HostOptions {
 	saml?: TestSamlOptions | undefined;

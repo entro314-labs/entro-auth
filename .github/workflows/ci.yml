@@ -143,6 +143,20 @@ jobs:
       # with more the timing-bound race tests run out of their time limits.
       - run: pnpm test --concurrency=2
 
+  test-workers:
+    name: Test on Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      # The suites of saml-idp and scim-provisioning inside workerd, on D1. The
+      # databases of the Test job are not needed: Miniflare serves D1 locally.
+      - run: pnpm test:workers
+
   docs:
     name: Docs
     runs-on: ubuntu-latest

@@ -12,7 +12,7 @@ it("two duplicate jobs for one user are never delivered at the same time", async
 	const h = await createHost();
 	const u = await h.user();
 	// Rebuild the job table without its UNIQUE key, as a lazily indexed database can be.
-	h.db.exec(
+	await h.db.exec(
 		`CREATE TABLE "jobs_copy" AS SELECT * FROM "scimProvisioningJob" WHERE 0; DROP TABLE "scimProvisioningJob"; ALTER TABLE "jobs_copy" RENAME TO "scimProvisioningJob"`,
 	);
 	const adapter = h.ctx.adapter as unknown as Adapter;

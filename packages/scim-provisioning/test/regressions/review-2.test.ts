@@ -158,16 +158,14 @@ describe("upgrading from 0.3", () => {
 		const insert = h.db.prepare(
 			'INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES (?, ?, ?, 1, ?, ?)',
 		);
-		h.db.exec("BEGIN");
 		for (let i = 0; i < 501; i++)
-			insert.run(
+			await insert.run(
 				`u${String(i).padStart(3, "0")}`,
 				`Person ${i}`,
 				`p${i}@example.com`,
 				Date.now(),
 				Date.now(),
 			);
-		h.db.exec("COMMIT");
 		// As a 0.3 caller does it: no limit, no cursor, next ignored.
 		await h.auth.api.scimProvisioningReconcile({ body: {} });
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("after: next"));

@@ -79,7 +79,9 @@ const writesTo = (h: Host, id: string) =>
 	);
 /** Everything queued, run now. */
 async function run(h: Host) {
-	h.db.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0').run();
+	await h.db
+		.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
+		.run();
 	await h.auth.api.scimProvisioningRun({ body: {} });
 	await h.settle();
 }

@@ -35,10 +35,10 @@ describe("a rename while a create is pending", () => {
 			"Acme",
 		]);
 		// As after a lost reply: the link is pending.
-		h.db
+		await h.db
 			.prepare('UPDATE "scimProvisioningGroupLink" SET "remoteId" = \'\'')
 			.run();
-		h.db
+		await h.db
 			.prepare('UPDATE "organization" SET "name" = ? WHERE "id" = ?')
 			.run("Acme Corp", org.id);
 		await h.auth.api.scimProvisioningReconcile({ body: {} });

@@ -28,9 +28,9 @@ async function count(enterprise: unknown) {
 	await h.ctx.internalAdapter.updateUser(u.id, { name: "Ada King" });
 	await h.settle();
 	for (const s of spies) s.mockRestore();
-	const plan = h.db
+	const plan = (await h.db
 		.prepare('EXPLAIN QUERY PLAN SELECT * FROM "user" WHERE "managerId" = ?')
-		.all("x") as { detail: string }[];
+		.all("x")) as { detail: string }[];
 	return { calls, plan: plan.map((p) => p.detail).join("; ") };
 }
 

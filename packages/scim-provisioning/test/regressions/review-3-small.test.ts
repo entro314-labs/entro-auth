@@ -36,8 +36,10 @@ describe("F5: onFailure", () => {
 			});
 			const error = vi.spyOn(h.ctx.logger, "error");
 			h.app.fail({ status: 400 });
-			const pending = h.user("Ada Lovelace");
-			await vi.advanceTimersByTimeAsync(6_000);
+			let done = false;
+			const pending = h.user("Ada Lovelace").finally(() => (done = true));
+			// Until it's done, not once: D1 answers in real time, so the hook's timer may start late.
+			while (!done) await vi.advanceTimersByTimeAsync(1_000);
 			await pending;
 			expect(error).toHaveBeenCalledWith(
 				expect.stringContaining("onFailure threw: no answer within 5 s"),

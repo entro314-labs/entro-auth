@@ -18,7 +18,7 @@ import {
 	unseal,
 } from "../src/registry";
 import type { StoredCredentials, StoredSettings } from "../src/registry";
-import { createHost } from "./support/host";
+import { createHost, onWorkers } from "./support/host";
 import { mockScim } from "./support/mock-scim";
 
 const KEY = "test-secret-that-is-at-least-32-characters-long";
@@ -535,43 +535,64 @@ describe("publicUrl", () => {
 		).toBeNull();
 	});
 
-	it("a name that resolves to a private address, or doesn't resolve, is refused when the request is made", async () => {
-		const answers: Record<string, string[]> = {
-			"inside.example.com": ["93.184.216.34", "10.0.0.7"],
-			"public.example.com": ["93.184.216.34"],
-		};
-		const real = process.getBuiltinModule;
-		const lookup = vi.fn(async (host: string) => {
-			const a = answers[host];
-			if (!a)
-				throw Object.assign(new Error("not found"), { code: "ENOTFOUND" });
-			return a.map((address) => ({ address }));
-		});
-		const spy = vi
-			.spyOn(process, "getBuiltinModule")
-			.mockImplementation(((id: string) =>
-				id === "node:dns"
-					? { promises: { lookup } }
-					: real(id)) as typeof real);
-		try {
+	it.runIf(onWorkers)(
+		"on Workers names aren't looked up, only the URL is checked: node:dns there would be a request of its own, and its fetch can't reach private networks",
+		async () => {
+			const builtin = vi.spyOn(process, "getBuiltinModule");
 			const inner = vi.fn(async () => new Response(null));
+			await guardedFetch([], inner)("https://nowhere.example.com/scim/v2");
+			expect(inner).toHaveBeenCalledOnce();
+			expect(builtin).not.toHaveBeenCalled();
 			await expect(
-				guardedFetch([], inner)("https://inside.example.com/scim/v2/Users"),
-			).rejects.toThrow(/resolves to a private address/);
-			await expect(
-				guardedFetch([], inner)("https://nowhere.example.com/scim/v2/Users"),
-			).rejects.toThrow(/could not be resolved \(ENOTFOUND\)/);
-			expect(inner).not.toHaveBeenCalled();
-			await guardedFetch([], inner)("https://public.example.com/scim/v2/Users");
-			await guardedFetch(
-				["inside.example.com"],
-				inner,
-			)("https://inside.example.com/scim/v2/Users");
-			expect(inner).toHaveBeenCalledTimes(2);
-		} finally {
-			spy.mockRestore();
-		}
-	});
+				guardedFetch([], inner)("https://10.0.0.7/scim/v2"),
+			).rejects.toThrow(/refused to send/);
+			expect(inner).toHaveBeenCalledOnce();
+		},
+	);
+
+	it.skipIf(onWorkers)(
+		"a name that resolves to a private address, or doesn't resolve, is refused when the request is made",
+		async () => {
+			const answers: Record<string, string[]> = {
+				"inside.example.com": ["93.184.216.34", "10.0.0.7"],
+				"public.example.com": ["93.184.216.34"],
+			};
+			const real = process.getBuiltinModule;
+			const lookup = vi.fn(async (host: string) => {
+				const a = answers[host];
+				if (!a)
+					throw Object.assign(new Error("not found"), { code: "ENOTFOUND" });
+				return a.map((address) => ({ address }));
+			});
+			const spy = vi
+				.spyOn(process, "getBuiltinModule")
+				.mockImplementation(((id: string) =>
+					id === "node:dns"
+						? { promises: { lookup } }
+						: real(id)) as typeof real);
+			try {
+				const inner = vi.fn(async () => new Response(null));
+				await expect(
+					guardedFetch([], inner)("https://inside.example.com/scim/v2/Users"),
+				).rejects.toThrow(/resolves to a private address/);
+				await expect(
+					guardedFetch([], inner)("https://nowhere.example.com/scim/v2/Users"),
+				).rejects.toThrow(/could not be resolved \(ENOTFOUND\)/);
+				expect(inner).not.toHaveBeenCalled();
+				await guardedFetch(
+					[],
+					inner,
+				)("https://public.example.com/scim/v2/Users");
+				await guardedFetch(
+					["inside.example.com"],
+					inner,
+				)("https://inside.example.com/scim/v2/Users");
+				expect(inner).toHaveBeenCalledTimes(2);
+			} finally {
+				spy.mockRestore();
+			}
+		},
+	);
 
 	it("the URL rules are applied again when the request is made: a row allowed once, or written outside the API, reaches nothing inside", async () => {
 		const inner = vi.fn(async () => new Response(null));

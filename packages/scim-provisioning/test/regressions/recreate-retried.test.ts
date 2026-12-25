@@ -43,7 +43,7 @@ it("a rename whose old group's delete failed once completes on the retry, with o
 		headers: await owner(h),
 	});
 	await h.settle();
-	h.db
+	await h.db
 		.prepare('UPDATE "organization" SET "name" = ? WHERE "id" = ?')
 		.run("Acme Corp", org!.id);
 	let failed = false;

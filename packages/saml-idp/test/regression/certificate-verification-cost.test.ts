@@ -20,7 +20,7 @@ import {
 import { serviceProviderFromMetadata } from "../../src/saml/sp-metadata";
 import { createSpMetadataCache } from "../../src/saml/sp-metadata-refresh";
 import { libxml2Validator } from "../../src/saml/validator";
-import { isWorkerd } from "../support/host";
+import { onWorkers } from "../support/host";
 
 const keys = inject("keys");
 const ALG = {
@@ -103,7 +103,7 @@ const metadataWith = (certs: string[]) =>
 	`<md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://sp.test/acs" index="0"/>` +
 	`</md:SPSSODescriptor></md:EntityDescriptor>`;
 
-describe.skipIf(isWorkerd)(
+describe.skipIf(onWorkers)(
 	"R4-2: signed-POST verification cost × certificates",
 	() => {
 		it("checking N certificates costs about the same as checking one (canonicalize once, verify each key)", async () => {

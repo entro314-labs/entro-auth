@@ -72,7 +72,7 @@ describe("organization delete and reconcile scale", () => {
 
 	it("a database error while deprovisioning doesn't fail the organization delete (F-10)", async () => {
 		const { h, cookie } = await orgWithMembers(1);
-		h.db.exec('DROP TABLE "scimProvisioningLink"');
+		await h.db.exec('DROP TABLE "scimProvisioningLink"');
 		await expect(
 			h.auth.api.deleteOrganization({
 				body: { organizationId: ORG },
@@ -87,10 +87,9 @@ describe("organization delete and reconcile scale", () => {
 		const insert = h.db.prepare(
 			'INSERT INTO "scimProvisioningLink" ("id", "key", "targetId", "userId", "remoteId", "userName", "active", "syncedAt") VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
 		);
-		h.db.exec("BEGIN");
 		for (let i = 0; i < 10_001; i++) {
 			const userId = `gone-${String(i).padStart(5, "0")}`;
-			insert.run(
+			await insert.run(
 				`link-${i}`,
 				`app:${userId}`,
 				"app",
@@ -100,7 +99,6 @@ describe("organization delete and reconcile scale", () => {
 				Date.now(),
 			);
 		}
-		h.db.exec("COMMIT");
 		let queued = 0;
 		let next: string | null = null;
 		do {

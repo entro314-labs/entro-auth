@@ -43,7 +43,9 @@ const federated = (over: Partial<GraphStoredUser> = {}): GraphStoredUser => ({
 /** Everything queued, run now, until nothing is left that can run. */
 async function drain(h: Host) {
 	for (let i = 0; i < 6 && (await h.jobs()).some((j) => !j.failed); i++) {
-		h.db.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0').run();
+		await h.db
+			.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
+			.run();
 		await h.auth.api.scimProvisioningRun({ body: {} });
 		await h.settle();
 	}
@@ -51,7 +53,7 @@ async function drain(h: Host) {
 
 /** The user's job, run once more from the start (as a reconcile or their next change would). */
 async function again(h: Host, userId: string) {
-	h.db
+	await h.db
 		.prepare(
 			'UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0, "failed" = 0, "attempts" = 0 WHERE "userId" = ?',
 		)
@@ -227,7 +229,7 @@ describe("Entra ID: an account holding our immutableId that this server didn't m
 		);
 		await box.resume("entra");
 		for (let i = 0; i < 6 && (await h.jobs()).length; i++) {
-			h.db
+			await h.db
 				.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
 				.run();
 			await box.runDue(200);
@@ -248,7 +250,7 @@ describe("Entra ID: an account holding our immutableId that this server didn't m
 			for (let i = 0; i < 30; i++) {
 				const s = await state();
 				if (s?.phase === phase && s.state === "complete") return;
-				h.db
+				await h.db
 					.prepare('UPDATE "scimProvisioningJob" SET "nextAttemptAt" = 0')
 					.run();
 				await h.auth.api.scimProvisioningRun({ body: { limit: 200 } });
@@ -298,7 +300,9 @@ describe("Entra ID: an account holding our immutableId that this server didn't m
 		const u = await h.user("Ada Lovelace");
 		const id = [...h.graph.users.keys()][0]!;
 		// As after a lost reply: the link is pending, and the account went to the bin meanwhile.
-		h.db.prepare('UPDATE "scimProvisioningLink" SET "remoteId" = \'\'').run();
+		await h.db
+			.prepare('UPDATE "scimProvisioningLink" SET "remoteId" = \'\'')
+			.run();
 		h.graph.bin.set(id, {
 			...h.graph.users.get(id)!,
 			binnedUpn: EMAIL,

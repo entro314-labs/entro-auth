@@ -27,7 +27,9 @@ describe("a 404 is only 'gone' when the app's list agrees", () => {
 			h.ctx.adapter as unknown as Adapter,
 			log,
 		);
-		h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+		await h.db
+			.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?')
+			.run(u.id);
 		await wrong.enqueue("app", u.id);
 		expect(await wrong.runFor("app", u.id)).toBe("retry");
 		expect(await h.links()).toEqual([
@@ -60,7 +62,7 @@ describe("a 404 is only 'gone' when the app's list agrees", () => {
 			h.ctx.adapter as unknown as Adapter,
 			log,
 		);
-		h.db
+		await h.db
 			.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?')
 			.run("Ada King", u.id);
 		await wrong.enqueue("app", u.id);

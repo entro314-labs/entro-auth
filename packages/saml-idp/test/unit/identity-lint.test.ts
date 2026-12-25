@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isWorkerd } from "../support/host";
+import { onWorkers } from "../support/host";
 
 const SRC = fileURLToPath(new URL("../../src", import.meta.url));
 // sp-metadata.ts: its own `options.entityId` picks an SP out of an EntitiesDescriptor.
@@ -28,7 +28,7 @@ function sources(dir: string): string[] {
 	});
 }
 
-describe.skipIf(isWorkerd)(
+describe.skipIf(onWorkers)(
 	"IdpIdentity is the only source of the IdP's entity ID and signing key",
 	() => {
 		it("the pattern catches what it should, and nothing it shouldn't", () => {
@@ -69,7 +69,7 @@ describe.skipIf(isWorkerd)(
 // audit row aren't read as the root IdP's. Every `fail(ctx, state, …, { spId: … })` spreads tenantOf.
 const FAIL_WITH_SP = /\bfail\(ctx, state,[^;]*?\{ spId:([^}]*)\}/g;
 
-describe.skipIf(isWorkerd)("refusals naming an SP carry its tenant", () => {
+describe.skipIf(onWorkers)("refusals naming an SP carry its tenant", () => {
 	it("the pattern finds a call with spId and no tenantOf, and accepts one with it", () => {
 		const bad = 'return fail(ctx, state, "X", "SP", { spId: sp.id });';
 		const good =

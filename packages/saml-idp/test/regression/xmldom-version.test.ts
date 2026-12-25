@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseXmlStrict } from "../../src/saml/xml";
-import { isWorkerd } from "../support/host";
+import { onWorkers } from "../support/host";
 
 describe("xmldsig: two xmldom versions can't disagree about a document we accept", () => {
 	// xml-crypto 6 ships its own @xmldom/xmldom 0.8 while the plugin uses 0.9, and a consumer's
@@ -38,7 +38,7 @@ describe("xmldsig: two xmldom versions can't disagree about a document we accept
 		).not.toThrow(); // default ns doesn't apply to attributes
 	});
 
-	it.skipIf(isWorkerd)(
+	it.skipIf(onWorkers)(
 		"documents the two versions (update D-025 if this ever changes)",
 		() => {
 			const require = createRequire(import.meta.url);

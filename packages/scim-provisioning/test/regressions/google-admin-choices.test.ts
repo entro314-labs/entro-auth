@@ -38,7 +38,7 @@ it("orgUnitPath places new users and never moves an existing one", async () => {
 		h.ctx.adapter as unknown as Adapter,
 		quiet,
 	);
-	h.db
+	await h.db
 		.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?')
 		.run("Ada Byron", u.id);
 	await box.enqueue("workspace", u.id);

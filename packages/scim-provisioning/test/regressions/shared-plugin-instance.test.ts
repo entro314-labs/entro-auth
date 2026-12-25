@@ -37,9 +37,9 @@ it("one plugin object in two Entro Auth instances: each queues and delivers thro
 			while (pending.size) await Promise.allSettled(pending);
 		};
 		const links = () =>
-			db.prepare('SELECT "userId" FROM "scimProvisioningLink"').all() as {
-				userId: string;
-			}[];
+			ctx.adapter.findMany<{ userId: string }>({
+				model: "scimProvisioningLink",
+			});
 		return { auth, ctx, settle, links };
 	};
 	const a = await make();
@@ -51,16 +51,16 @@ it("one plugin object in two Entro Auth instances: each queues and delivers thro
 	);
 	await a.settle();
 	await b.settle();
-	expect(a.links().map((l) => l.userId)).toEqual([ada.id]);
-	expect(b.links()).toEqual([]);
+	expect((await a.links()).map((l) => l.userId)).toEqual([ada.id]);
+	expect(await b.links()).toEqual([]);
 
 	const bea = await b.ctx.internalAdapter.createUser(
 		{ email: "bea@example.com", name: "Bea Berg", emailVerified: true },
 		{ method: "admin" } as never,
 	);
 	await b.settle();
-	expect(b.links().map((l) => l.userId)).toEqual([bea.id]);
-	expect(a.links().map((l) => l.userId)).toEqual([ada.id]);
+	expect((await b.links()).map((l) => l.userId)).toEqual([bea.id]);
+	expect((await a.links()).map((l) => l.userId)).toEqual([ada.id]);
 	// The endpoints too: each instance runs its own queue.
 	expect(await a.auth.api.scimProvisioningReconcile({ body: {} })).toEqual({
 		queued: 1,

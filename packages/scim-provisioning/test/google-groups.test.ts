@@ -152,7 +152,7 @@ describe("Google Workspace groups", () => {
 			name: "Someone's",
 			members: new Set(["x"]),
 		});
-		h.db.prepare('DELETE FROM "scimProvisioningGroupLink"').run();
+		await h.db.prepare('DELETE FROM "scimProvisioningGroupLink"').run();
 		await h.auth.api.updateOrganization({
 			body: { organizationId: org!.id, data: { name: "Acme 2" } },
 			headers: o.headers,

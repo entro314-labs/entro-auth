@@ -138,7 +138,9 @@ describe("webhook targets", () => {
 			h.ctx.adapter as unknown as Adapter,
 			{ warn() {}, error() {} },
 		);
-		h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+		await h.db
+			.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?')
+			.run(u.id);
 		await wrong.enqueue("hook", u.id);
 		expect(await wrong.runFor("hook", u.id)).toBe("retry");
 		expect(await h.links()).toEqual([

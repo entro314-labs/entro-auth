@@ -42,7 +42,7 @@ it("a user banned after a lost webhook reply is still deactivated at the receive
 	await box.enqueue("hook", u.id);
 	expect(await box.runFor("hook", u.id)).toBe("retry");
 	expect(wh.users.get(u.id)?.active).toBe(true);
-	h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+	await h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
 	await box.enqueue("hook", u.id);
 	await box.runFor("hook", u.id);
 	expect(wh.users.get(u.id)?.active).toBe(false);

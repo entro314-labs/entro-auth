@@ -9,7 +9,7 @@ it("reconcile never sends an `in` list longer than D1 allows", async () => {
 		'INSERT INTO "scimProvisioningLink" ("id", "key", "targetId", "userId", "remoteId", "userName", "active", "syncedAt") VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
 	);
 	for (let i = 0; i < 150; i++)
-		insert.run(
+		await insert.run(
 			`link-${i}`,
 			`app:gone-${i}`,
 			"app",

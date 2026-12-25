@@ -211,7 +211,9 @@ describe("Google Workspace", () => {
 			h.ctx.adapter as unknown as Adapter,
 			{ warn() {}, error() {} },
 		);
-		h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+		await h.db
+			.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?')
+			.run(u.id);
 		await box.enqueue("workspace", u.id);
 		expect(await box.runFor("workspace", u.id)).toBe("retry");
 		expect(atGoogle(h)[0]!.suspended).toBe(false);

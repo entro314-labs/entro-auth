@@ -35,6 +35,7 @@
     "postcoverage": "pnpm coverage:collect && pnpm coverage:merge && pnpm coverage:report",
     "release": "release-kit --dist-tag latest",
     "test": "turbo test --continue --filter=./packages/* --filter=./test --filter=./directory",
+    "test:workers": "pnpm --workspace-concurrency=1 --filter @entro-auth/saml-idp --filter @entro-auth/scim-provisioning run test:workers",
     "typecheck": "tsc --build --force",
     "typecheck:consumers": "turbo run typecheck:consumer",
     "typecheck:dist": "tsc --project tsconfig.dist-check.json",
@@ -43,6 +44,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
     "@changesets/cli": "^3.2.0",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@entro314labs/release-kit": "3.0.4",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",

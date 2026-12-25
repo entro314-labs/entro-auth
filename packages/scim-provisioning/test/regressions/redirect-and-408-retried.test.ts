@@ -58,7 +58,9 @@ describe("transient answers don't fail a deprovisioning", () => {
 			h.ctx.adapter as unknown as Adapter,
 			{ warn() {}, error() {} },
 		);
-		h.db.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?').run(u.id);
+		await h.db
+			.prepare('UPDATE "user" SET "banned" = 1 WHERE "id" = ?')
+			.run(u.id);
 		await box.enqueue("first", u.id);
 		expect(await box.runFor("first", u.id)).toBe("retry");
 		expect(await box.runFor("first", u.id)).toBe("done");

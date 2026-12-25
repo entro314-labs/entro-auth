@@ -19,6 +19,9 @@ import { mockGraph } from "./mock-graph";
 import { mockScim } from "./mock-scim";
 import { mockWebhook } from "./mock-webhook";
 
+/** Whether this is the Workers run (`test:workers`), for what only Node or only workerd can show. */
+export const onWorkers = navigator.userAgent === "Cloudflare-Workers";
+
 type TargetSpec = Omit<TargetOptions, "fetch"> &
 	Pick<ScimTarget, "update" | "compat"> & {
 		type?: "scim" | "google-workspace" | "entra-id" | "webhook";
