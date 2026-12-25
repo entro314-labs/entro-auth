@@ -1,5 +1,7 @@
+import { base64Url } from "@entro-auth/core/utils/base64";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeSignature } from "../crypto";
+import { makeSignature, signJWT, symmetricEncodeJWT } from "../crypto";
 import type { Deployment } from "../test-utils/secret-rotation";
 import {
 	createRotation,
@@ -325,5 +327,246 @@ describe("refreshing the cookie cache of a session that is not to be remembered"
 		const cache = cookiesSetBy(response).get("entro-auth.session_data");
 		expect(cache?.value).toBeTruthy();
 		expect(cache?.["max-age"]).toBeUndefined();
+	});
+});
+
+/**
+ * Whoever knows an earlier secret can make both cookies of a session that
+ * never was. Accepting them ends with that secret, so nothing they claim may
+ * come back under the current one.
+ */
+describe.each(["compact", "jwt", "jwe"] as const)(
+	"a %s cookie cache forged with an earlier secret",
+	(strategy) => {
+		const session = {
+			cookieCache: { enabled: true, strategy, maxAge: 300 },
+		} satisfies EntroAuthOptions["session"];
+		const YEAR = 365 * DAY * 1000;
+		const inAYear = () => new Date(Date.now() + YEAR);
+
+		interface Forged {
+			token: string;
+			user: object;
+			expiresAt?: Date;
+			rememberMe?: boolean;
+		}
+		/** Both cookies, signed with the earlier secret. */
+		async function forge({
+			token,
+			user,
+			expiresAt = inAYear(),
+			rememberMe = true,
+		}: Forged) {
+			const payload = {
+				session: {
+					id: "forged",
+					token,
+					userId: "victim",
+					createdAt: new Date(),
+					updatedAt: new Date(),
+					expiresAt: inAYear(),
+				},
+				user: {
+					id: "victim",
+					email: "victim@test.com",
+					name: "Victim",
+					emailVerified: true,
+					createdAt: new Date(),
+					updatedAt: new Date(),
+					...user,
+				},
+				updatedAt: Date.now(),
+				version: "1",
+			};
+			const seconds = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
+			let cache: string;
+			if (strategy === "jwt") {
+				cache = await signJWT(payload, secretA.value, seconds);
+			} else if (strategy === "jwe") {
+				cache = await symmetricEncodeJWT(
+					payload,
+					secretA.value,
+					"entro-auth-session",
+					seconds,
+				);
+			} else {
+				const expires = expiresAt.getTime();
+				cache = base64Url.encode(
+					JSON.stringify({
+						session: payload,
+						expiresAt: expires,
+						signature: await createHMAC("SHA-256", "base64urlnopad").sign(
+							secretA.value,
+							JSON.stringify({ ...payload, expiresAt: expires }),
+						),
+					}),
+					{ padding: false },
+				);
+			}
+			const signed = async (value: string) =>
+				encodeURIComponent(await signedWith(value, secretA.value));
+			return new Headers({
+				cookie: [
+					`entro-auth.session_token=${await signed(token)}`,
+					`entro-auth.session_data=${cache}`,
+					...(rememberMe
+						? []
+						: [`entro-auth.dont_remember=${await signed("true")}`]),
+				].join("; "),
+			});
+		}
+		const secondaryStorage = () => {
+			const store = new Map<string, string>();
+			return {
+				get: (key: string) => store.get(key) ?? null,
+				set: (key: string, value: string) => {
+					store.set(key, value);
+				},
+				delete: (key: string) => {
+					store.delete(key);
+				},
+				getAndDelete: (key: string) => {
+					const value = store.get(key) ?? null;
+					store.delete(key);
+					return value;
+				},
+				increment: (key: string) => {
+					const count = Number(store.get(key) ?? 0) + 1;
+					store.set(key, String(count));
+					return count;
+				},
+			};
+		};
+
+		describe.each(["database", "secondary storage"] as const)(
+			"with sessions in the %s",
+			(kind) => {
+				const setup = () => {
+					const shared = secondaryStorage();
+					return createRotation(() => ({
+						session,
+						...(kind === "database"
+							? {}
+							: { database: undefined, secondaryStorage: shared }),
+					}));
+				};
+
+				it("is refused, and nothing is signed for it", async () => {
+					const { rotated, dropped } = await setup();
+					const headers = await forge({ token: "never-stored", user: {} });
+
+					const response = await getSession(rotated, headers);
+					expect(await response.json()).toBeNull();
+					for (const { value } of cookiesSetBy(response).values()) {
+						expect(value).toBe("");
+					}
+					const after = withCookies(response, headers);
+					expect(await (await getSession(dropped, after)).json()).toBeNull();
+				});
+
+				it("cannot say who a stored session belongs to", async () => {
+					const { before, rotated } = await setup();
+					for (const rememberMe of [true, false]) {
+						const own = await signIn(before, rememberMe);
+						const { session: stored } = await (
+							await getSession(before, own)
+						).json();
+						const headers = await forge({
+							token: stored.token,
+							user: { role: "admin" },
+							rememberMe,
+						});
+
+						const response = await getSession(rotated, headers);
+						expect((await response.json())?.user.email).toBe(PERSON.email);
+						const renewed = await getCookieCache(
+							withCookies(response, headers),
+							{ strategy, secret: secretB.value },
+						);
+						expect(renewed?.user.email).toBe(PERSON.email);
+					}
+				});
+
+				it("does not keep a real session from surviving the rotation", async () => {
+					const { before, rotated, dropped } = await setup();
+					const headers = await signIn(before);
+
+					const response = await getSession(rotated, headers);
+					expect((await response.json())?.user.email).toBe(PERSON.email);
+					const kept = await getSession(
+						dropped,
+						withCookies(response, headers),
+					);
+					expect((await kept.json())?.user.email).toBe(PERSON.email);
+				});
+			},
+		);
+
+		it.each([false, { updateAge: 60 }])(
+			"lasts no longer than a new one without a session store (refreshCache: %o)",
+			async (refreshCache) => {
+				const { rotated, dropped } = await createRotation(() => ({
+					database: undefined,
+					session: {
+						cookieCache: { ...session.cookieCache, refreshCache },
+					},
+				}));
+				for (const expiresAt of [
+					inAYear(),
+					// Due to be refreshed.
+					new Date(Date.now() + 30_000),
+				]) {
+					const headers = await forge({
+						token: "never-stored",
+						user: {},
+						expiresAt,
+					});
+					const response = await getSession(rotated, headers);
+					// Its cookies are all there is to go by, while the secret counts.
+					expect(await response.json()).not.toBeNull();
+					const cookies = cookiesSetBy(response);
+					expect(
+						Number(cookies.get("entro-auth.session_data")?.["max-age"]),
+					).toBeLessThanOrEqual(300);
+					expect(
+						Number(cookies.get("entro-auth.session_token")?.["max-age"]),
+					).toBeLessThanOrEqual(7 * DAY);
+
+					const renewed = withCookies(response, headers);
+					const cached = await getCookieCache(renewed, {
+						strategy,
+						secret: secretB.value,
+					});
+					expect(
+						new Date(cached?.session.expiresAt ?? 0).getTime(),
+					).toBeLessThanOrEqual(Date.now() + 7 * DAY * 1000);
+
+					vi.useFakeTimers({ now: Date.now() + 330_000 });
+					expect(await (await getSession(dropped, renewed)).json()).toBeNull();
+					vi.useRealTimers();
+				}
+			},
+		);
+	},
+);
+
+describe("a caller that asks for no refresh", () => {
+	it("is given the session and no cookie", async () => {
+		for (const cookieCache of [undefined, { enabled: true }]) {
+			for (const rememberMe of [true, false]) {
+				const { before, rotated } = await createRotation(() => ({
+					session: { cookieCache },
+				}));
+				const headers = await signIn(before, rememberMe);
+
+				const response = await send(
+					rotated,
+					"/get-session?disableRefresh=true",
+					{ headers },
+				);
+				expect((await response.json())?.user.email).toBe(PERSON.email);
+				expect(response.headers.getSetCookie()).toEqual([]);
+			}
+		}
 	});
 });

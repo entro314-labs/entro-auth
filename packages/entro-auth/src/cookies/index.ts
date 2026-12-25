@@ -20,9 +20,11 @@ import {
 	verifyWithSecrets,
 } from "@entro-auth/core/utils/secrets";
 import type { JSONWebKeySet, JWTPayload } from "jose";
+import { getSessionCookieState } from "../api/state/session-cookie";
 import { isSessionOutsideStore } from "../api/state/session-source";
 import { buildSecretConfig, parseSecretsEnv } from "../context/secret-utils";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
+import { makeSignature } from "../crypto";
 import {
 	signJWT as signSecretJWT,
 	symmetricDecodeJWT,
@@ -32,7 +34,11 @@ import {
 import { parseUserOutput } from "../db/schema";
 import type { Session, User } from "../types";
 import { isActorSession } from "../utils/actor-session";
-import { getDate, getSessionExpiryLimit } from "../utils/date";
+import {
+	capSessionExpiresAt,
+	getDate,
+	getSessionExpiryLimit,
+} from "../utils/date";
 import { isPromise } from "../utils/is-promise";
 import { sec } from "../utils/time";
 import {
@@ -52,6 +58,7 @@ import {
 	createAccountStore,
 	createSessionStore,
 	getAccountCookie,
+	renewAccountCookie,
 	setAccountCookie,
 } from "./session-store";
 
@@ -305,6 +312,11 @@ type SignedCookieContext = Pick<
 /** A signed value that was accepted, and whether the current secret signed it. */
 type Verified<T> = T & { current: boolean };
 
+type DecodedCookieCache = Verified<{
+	session: CookieCachePayload;
+	expiresAt: number;
+}>;
+
 /**
  * {@link getSignedCookie}, with whether the current secret signed the cookie.
  *
@@ -492,10 +504,51 @@ async function writeCookieCache(
 }
 
 /**
+ * Holds a cookie cache made with an earlier secret to what a new one would
+ * get: `cookieCache.maxAge` for itself and `session.expiresIn` for its session.
+ * Whoever knows that secret may have made it up, and it is about to be signed
+ * with the current one.
+ *
+ * @internal
+ */
+export function limitEarlierCookieCache(
+	ctx: GenericEndpointContext,
+	cache: DecodedCookieCache,
+): DecodedCookieCache {
+	const { session } = cache.session;
+	const sessionExpiresAt = Math.min(
+		new Date(session.expiresAt).getTime(),
+		capSessionExpiresAt(
+			ctx.context.options,
+			session.createdAt,
+			getDate(ctx.context.sessionConfig.expiresIn, "sec"),
+		).getTime(),
+	);
+	const maxAge =
+		ctx.context.authCookies.sessionData.attributes.maxAge || 60 * 5;
+	return {
+		...cache,
+		session: {
+			...cache.session,
+			session: { ...session, expiresAt: new Date(sessionExpiresAt) },
+		},
+		expiresAt: Math.min(
+			cache.expiresAt,
+			getDate(maxAge, "sec").getTime(),
+			sessionExpiresAt,
+		),
+	};
+}
+
+/**
  * Signs the session's cookies again with the current secret where an earlier
  * one signed them, so that the earlier secret can be removed later without
- * signing the person out. For a session that was accepted only. Nothing lives
- * longer than it would have, and a cookie this response sets is left alone.
+ * signing the person out. Nothing lives longer than it would have, and a cookie
+ * this response sets is left alone.
+ *
+ * An earlier secret may be known to somebody, so what it signed is no proof.
+ * Call this only for a session that the session store confirmed, and pass a
+ * `cookieCache` only where there is no store.
  *
  * @internal
  */
@@ -504,13 +557,23 @@ export async function renewSignedSessionCookies(
 	cookies: {
 		sessionToken: Verified<{ value: string }>;
 		dontRememberMe: Verified<{ value: string }> | false | null;
-		cookieCache: Awaited<ReturnType<typeof decodeCookieCache>>;
+		cookieCache: DecodedCookieCache | null;
+		userId: string;
 		/** When the session ends. */
 		expiresAt: Date | string | number;
 	},
 ) {
 	const { sessionToken, dontRememberMe, cookieCache } = cookies;
 	const { authCookies } = ctx.context;
+	const state = await getSessionCookieState();
+	if (state.bearer) {
+		// The client holds a token, not a cookie: the bearer plugin hands it on.
+		if (!sessionToken.current) {
+			const { value } = sessionToken;
+			state.bearer.renewed = `${value}.${await makeSignature(value, ctx.context.secret)}`;
+		}
+		return;
+	}
 	const secondsUntil = (time: Date | string | number) =>
 		Math.floor((new Date(time).getTime() - Date.now()) / 1000);
 
@@ -532,6 +595,7 @@ export async function renewSignedSessionCookies(
 				maxAge: dontRememberMe ? undefined : sessionMaxAge,
 			},
 		);
+		state.reissued = sessionToken.value;
 	}
 	if (
 		dontRememberMe &&
@@ -559,6 +623,12 @@ export async function renewSignedSessionCookies(
 				!!dontRememberMe,
 			);
 		}
+	}
+	if (
+		ctx.context.options.account?.storeAccountCookie &&
+		!hasPendingSetCookie(ctx, authCookies.accountData.name)
+	) {
+		await renewAccountCookie(ctx, cookies.userId);
 	}
 }
 
@@ -634,10 +704,7 @@ async function decryptCookieCache(
 export async function decodeCookieCache(
 	ctx: GenericEndpointContext,
 	value: string,
-): Promise<Verified<{
-	session: CookieCachePayload;
-	expiresAt: number;
-}> | null> {
+): Promise<DecodedCookieCache | null> {
 	const strategy =
 		ctx.context.options.session?.cookieCache?.strategy || "compact";
 
@@ -771,6 +838,7 @@ export async function setSessionCookie(
 		// keep this persistent session from being refreshed.
 		expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
 	}
+	(await getSessionCookieState()).reissued = undefined;
 	await setCookieCache(ctx, session, dontRememberMe);
 	ctx.context.setNewSession(session);
 }

@@ -473,6 +473,7 @@ export {
 export * from "./middlewares";
 export * from "./routes";
 export { addOAuthServerContext, getOAuthState } from "./state/oauth";
+export { isSessionCookieReissued } from "./state/session-cookie";
 export { markSessionOutsideStore } from "./state/session-source";
 export {
 	getShouldSkipSessionRefresh,

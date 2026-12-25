@@ -70,6 +70,61 @@ describe("values signed before a secret rotation", () => {
 		expect((await kept.json())?.user.email).toBe(PERSON.email);
 	});
 
+	it.each([true, false])(
+		"a bearer token does not turn into a cookie (rememberMe: %s)",
+		async (rememberMe) => {
+			const { before, rotated, dropped } = await createRotation(() => ({
+				// A refresh that is due sets the cookie whatever secret signed it.
+				session: { disableSessionRefresh: true },
+			}));
+			const signedIn = await signIn(before, { rememberMe });
+			const token = signedIn.headers.get("set-auth-token");
+			const authorization = `Bearer ${token}`;
+
+			for (const path of ["/get-session", "/list-sessions"]) {
+				const response = await send(rotated, path, {
+					headers: new Headers({ authorization }),
+				});
+				expect(response.status).toBe(200);
+				expect(response.headers.getSetCookie()).toEqual([]);
+				const renewed = response.headers.get("set-auth-token");
+				expect(renewed).toBeTruthy();
+				expect(response.headers.get("access-control-expose-headers")).toContain(
+					"set-auth-token",
+				);
+				const kept = await send(dropped, "/get-session", {
+					headers: new Headers({ authorization: `Bearer ${renewed}` }),
+				});
+				expect((await kept.json())?.user.email).toBe(PERSON.email);
+			}
+
+			// Nor does it replace the session of a browser that has another one.
+			const other = await signIn(before);
+			const headers = withCookies(other);
+			headers.set("authorization", authorization);
+			const mixed = await send(rotated, "/get-session", { headers });
+			expect(cookieSetBy(mixed, "session_token")).toBeUndefined();
+			expect(mixed.headers.get("set-auth-token")).toBeTruthy();
+
+			// The same session in both: its cookie moves on too.
+			const both = withCookies(signedIn);
+			both.set("authorization", authorization);
+			const same = await send(rotated, "/get-session", { headers: both });
+			expect(cookieSetBy(same, "session_token")?.value).toBeTruthy();
+
+			// A session that has ended is handed nothing.
+			await send(rotated, "/sign-out", {
+				headers: new Headers({ authorization }),
+				body: {},
+			});
+			const ended = await send(rotated, "/get-session", {
+				headers: new Headers({ authorization }),
+			});
+			expect(await ended.json()).toBeNull();
+			expect(ended.headers.get("set-auth-token")).toBeNull();
+		},
+	);
+
 	describe("two-factor", () => {
 		async function setup() {
 			const sent = { otp: "" };
@@ -644,6 +699,43 @@ describe("a provider sign-in started before a secret rotation", async () => {
 			});
 		},
 	);
+
+	it("without a database, leaves the provider's account with the session", async () => {
+		const { before, rotated, dropped } = await createRotation(() => ({
+			database: undefined,
+			plugins: options("cookie")().plugins,
+		}));
+		const started = await send(before, "/sign-in/social", {
+			body: { provider: "test", callbackURL: `${origin}/home` },
+		});
+		const { url } = await started.clone().json();
+		const headers = withCookies(
+			await finish(before, url, withCookies(started)),
+		);
+		const providers = async (instance: Deployment, cookies: Headers) => {
+			const listed = await send(instance, "/list-accounts", {
+				headers: cookies,
+			});
+			const accounts: { providerId: string }[] | null = await listed.json();
+			return Array.isArray(accounts)
+				? accounts.map(({ providerId }) => providerId)
+				: null;
+		};
+		expect(await providers(rotated, headers)).toEqual(["test"]);
+
+		const renewed = await send(rotated, "/get-session", { headers });
+		const account = cookieSetBy(renewed, "account_data.0");
+		expect(account?.value).toBeTruthy();
+		// For no longer than it had left.
+		expect(Number(account?.["max-age"])).toBeLessThanOrEqual(60 * 60 * 24 * 7);
+		expect(await providers(dropped, withCookies(renewed, headers))).toEqual([
+			"test",
+		]);
+		const again = await send(rotated, "/get-session", {
+			headers: withCookies(renewed, headers),
+		});
+		expect(cookieSetBy(again, "account_data.0")).toBeUndefined();
+	});
 
 	it("in a popup, hands the session to the page that opened it", async () => {
 		const { before, rotated, dropped } = await createRotation(

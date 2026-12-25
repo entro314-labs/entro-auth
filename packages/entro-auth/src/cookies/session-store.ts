@@ -1,10 +1,12 @@
 import type { CookieOptions } from "@entro-auth/call";
 import { serializeCookie } from "@entro-auth/call";
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { GenericEndpointContext, SecretConfig } from "@entro-auth/core";
 import type { Account } from "@entro-auth/core/db";
 import type { InternalLogger } from "@entro-auth/core/env";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { getVerificationSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
+import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import { symmetricDecodeJWT, symmetricEncodeJWT } from "../crypto";
 import { parseCookies } from "./cookie-utils";
 
@@ -240,11 +242,14 @@ export function getChunkedCookie(
 export async function setAccountCookie(
 	c: GenericEndpointContext,
 	accountData: Record<string, any>,
+	/** In seconds, where it is to last less than a new one. */
+	maxAge?: number | undefined,
 ) {
 	const accountDataCookie = c.context.authCookies.accountData;
 	const options = {
 		maxAge: 60 * 5,
 		...accountDataCookie.attributes,
+		...(maxAge !== undefined && { maxAge }),
 	};
 	const data = await symmetricEncodeJWT(
 		accountData,
@@ -257,25 +262,47 @@ export async function setAccountCookie(
 	accountStore.setCookies(accountStore.chunk(data, options));
 }
 
-export async function getAccountCookie(c: GenericEndpointContext) {
-	const accountCookie = getChunkedCookie(
-		c,
-		c.context.authCookies.accountData.name,
+const decodeAccountCookie = async (
+	value: string,
+	secret: string | SecretConfig,
+) =>
+	safeJSONParse<Account & { exp?: number }>(
+		await symmetricDecodeJWT(value, secret, "entro-auth-account"),
 	);
-	if (accountCookie) {
-		const accountData = safeJSONParse<Account>(
-			await symmetricDecodeJWT(
-				accountCookie,
-				c.context.secretConfig,
-				"entro-auth-account",
-			),
-		);
-		if (accountData) {
-			return accountData;
-		}
-	}
 
-	return null;
+export async function getAccountCookie(
+	c: GenericEndpointContext,
+): Promise<Account | null> {
+	const value = getChunkedCookie(c, c.context.authCookies.accountData.name);
+	return value ? decodeAccountCookie(value, c.context.secretConfig) : null;
+}
+
+/**
+ * Encrypts the account cookie of this user again with the current secret when
+ * an earlier one encrypted it, for no longer than it had left. Without a
+ * database it is the only place the provider's tokens are kept.
+ */
+export async function renewAccountCookie(
+	c: GenericEndpointContext,
+	userId: string,
+) {
+	const { secretConfig, authCookies, options } = c.context;
+	const value = getChunkedCookie(c, authCookies.accountData.name);
+	if (!value) return;
+	const [current, ...earlier] = getVerificationSecrets(secretConfig);
+	if (!earlier.length || (await decodeAccountCookie(value, current))) return;
+	const account = await decodeAccountCookie(value, secretConfig);
+	if (
+		!account?.exp ||
+		(shouldBindAccountCookieToSessionUser(options) && account.userId !== userId)
+	) {
+		return;
+	}
+	const maxAge = Math.min(
+		account.exp - Math.ceil(Date.now() / 1000),
+		authCookies.accountData.attributes.maxAge || 60 * 5,
+	);
+	if (maxAge > 0) await setAccountCookie(c, account, maxAge);
 }
 
 export const getSessionQuerySchema = z.optional(

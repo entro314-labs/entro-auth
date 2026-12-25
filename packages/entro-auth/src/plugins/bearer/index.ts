@@ -3,7 +3,8 @@ import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
-import { parseSetCookieHeader } from "../../cookies";
+import { getSessionCookieState } from "../../api/state/session-cookie";
+import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
 
@@ -98,6 +99,12 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						}
 						const existingHeaders = (c.request?.headers ||
 							c.headers) as Headers;
+						const cookie = parseCookies(
+							existingHeaders.get("cookie") ?? "",
+						).get(c.context.authCookies.sessionToken.name);
+						if (cookie?.split(".")[0] !== value) {
+							(await getSessionCookieState()).bearer = {};
+						}
 						const headers = new Headers(
 							Object.fromEntries(existingHeaders?.entries()),
 						);
@@ -120,21 +127,18 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						return true;
 					},
 					handler: createAuthMiddleware(async (ctx) => {
-						const setCookie = ctx.context.responseHeaders?.get("set-cookie");
-						if (!setCookie) {
+						const sessionCookie = parseSetCookieHeader(
+							ctx.context.responseHeaders?.get("set-cookie") ?? "",
+						).get(ctx.context.authCookies.sessionToken.name);
+						if (sessionCookie?.["max-age"] === 0) {
 							return;
 						}
-						const parsedCookies = parseSetCookieHeader(setCookie);
-						const cookieName = ctx.context.authCookies.sessionToken.name;
-						const sessionCookie = parsedCookies.get(cookieName);
-						if (
-							!sessionCookie ||
-							!sessionCookie.value ||
-							sessionCookie["max-age"] === 0
-						) {
+						const token = sessionCookie
+							? sessionCookie.value
+							: (await getSessionCookieState()).bearer?.renewed;
+						if (!token) {
 							return;
 						}
-						const token = sessionCookie.value;
 						const exposedHeaders =
 							ctx.context.responseHeaders?.get(
 								"access-control-expose-headers",
