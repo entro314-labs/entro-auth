@@ -175,6 +175,7 @@ async function boot({
 	rasProvider = {},
 	rasGrant = {},
 	rasPlugins = [],
+	otherIssuers = [],
 	idpAudience = {},
 	idpPlugins = [],
 	agentCredentials,
@@ -195,6 +196,8 @@ async function boot({
 	/** Extra ID-JAG grant options at the RAS. */
 	rasGrant?: Partial<OAuthIdentityAssertionGrantOptions>;
 	rasPlugins?: EntroAuthPlugin[];
+	/** Issuers the RAS trusts besides the IdP. */
+	otherIssuers?: OAuthTrustedIdJagIssuer[];
 	/** Extra settings of the RAS as an audience of the IdP. */
 	idpAudience?: Partial<OAuthIdJagAudience>;
 	idpPlugins?: EntroAuthPlugin[];
@@ -252,6 +255,7 @@ async function boot({
 			oauthIdentityAssertionGrant({
 				trustedIssuers: [
 					{ issuer: idpIssuer, jwksUri, providerId, ...trusted },
+					...otherIssuers,
 				],
 				...rasGrant,
 			}),
@@ -448,8 +452,7 @@ async function boot({
 }
 
 /** A key pair this test signs its own ID-JAGs with, served at a fresh URL. */
-async function craftingIssuer() {
-	const issuer = "https://crafted-idp.example.com";
+async function craftingIssuer(issuer = "https://crafted-idp.example.com") {
 	const jwksUri = `${issuer}/keys/${generateRandomString(12)}`;
 	const { publicKey, privateKey } = await generateKeyPair("ES256");
 	const jwk = { ...(await exportJWK(publicKey)), kid: "crafted", alg: "ES256" };
@@ -1311,11 +1314,13 @@ describe("ID-JAG", () => {
 				async function bootPublic({
 					trusted = { publicClients: "dpop-bound" },
 					client: registration = {},
+					otherIssuers,
 				}: {
 					trusted?: Partial<OAuthTrustedIdJagIssuer>;
 					client?: Record<string, unknown>;
+					otherIssuers?: OAuthTrustedIdJagIssuer[];
 				} = {}) {
-					const booted = await bootCrafted({ trusted });
+					const booted = await bootCrafted({ trusted, otherIssuers });
 					const app = await booted.createRasClient({
 						token_endpoint_auth_method: "none",
 						grant_types: [JWT_DPOP_GRANT_TYPE],
@@ -1418,6 +1423,118 @@ describe("ID-JAG", () => {
 						});
 					},
 				);
+
+				/**
+				 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.7
+				 */
+				it("does not tell a caller without credentials which other issuers are trusted, or fetch anything", async () => {
+					const known = await craftingIssuer("https://known-idp.example.com");
+					const discovered = "https://discovered-idp.example.com";
+					const { app, key, sign, present, claims, crafted, createRasClient } =
+						await bootPublic({
+							otherIssuers: [
+								{ issuer: known.issuer, jwksUri: known.jwksUri, providerId },
+								{ issuer: discovered, providerId },
+							],
+						});
+					vi.restoreAllMocks();
+					const fetchSpy = routeFetch({ ...crafted.route, ...known.route });
+					const from = (iss: string) => ({
+						...claims,
+						iss,
+						client_id: app.client_id,
+						cnf: { jkt: key.jkt },
+					});
+					const forger = await craftingIssuer();
+					const requests = {
+						"an unknown issuer": await forger.sign(
+							from("https://unknown-idp.example.com"),
+						),
+						"a trusted issuer without the option": await known.sign(
+							from(known.issuer),
+						),
+						"a forged ID-JAG of that issuer": await forger.sign(
+							from(known.issuer),
+						),
+						"a trusted issuer whose keys are discovered": await forger.sign(
+							from(discovered),
+						),
+						"an ID-JAG without iss": await forger.sign({ sub: "someone" }),
+						"a token of another type": await forger.sign(from(known.issuer), {
+							typ: "JWT",
+						}),
+						"no JWT at all": "not-a-jwt",
+					};
+					const identified: Record<string, string>[] = [
+						{},
+						{ client_id: app.client_id },
+					];
+					for (const [name, assertion] of Object.entries(requests)) {
+						for (const extra of identified) {
+							expect((await present(assertion, extra)).error, name).toEqual({
+								error: "invalid_client",
+								error_description: "Missing required client credentials",
+								status: 400,
+								statusText: "BAD_REQUEST",
+							});
+						}
+					}
+					expect(fetchSpy).not.toHaveBeenCalled();
+
+					// The issuer with the option still works for the same client.
+					expect((await present(await sign())).error).toBeNull();
+					// An authenticated client keeps the specific answers.
+					const confidential = await createRasClient({
+						grant_types: [JWT_DPOP_GRANT_TYPE],
+					});
+					const credentials = {
+						client_id: confidential.client_id,
+						client_secret: confidential.client_secret!,
+					};
+					for (const [name, error_description] of [
+						["an unknown issuer", "the ID-JAG issuer is not trusted"],
+						["a forged ID-JAG of that issuer", "the ID-JAG is invalid"],
+						["no JWT at all", "assertion is not a JWT"],
+					] as const) {
+						expect(
+							(await present(requests[name], credentials)).error,
+							name,
+						).toMatchObject({ error: "invalid_grant", error_description });
+					}
+				});
+
+				it("refuses another issuer's ID-JAG that would pass every other check", async () => {
+					const other = await craftingIssuer("https://other-idp.example.com");
+					const trusted = {
+						issuer: other.issuer,
+						jwksUri: other.jwksUri,
+						providerId,
+					};
+					for (const publicClients of ["dpop-bound", false] as const) {
+						const { app, key, present, claims, rasUser } = await bootPublic({
+							otherIssuers: [{ ...trusted, publicClients }],
+						});
+						vi.restoreAllMocks();
+						routeFetch(other.route);
+						const { data, error } = await present(
+							await other.sign({
+								...claims,
+								iss: other.issuer,
+								client_id: app.client_id,
+								cnf: { jkt: key.jkt },
+							}),
+						);
+						if (publicClients) {
+							expect(error).toBeNull();
+							expect(decodeJwt(data!.access_token).sub).toBe(rasUser.id);
+						} else {
+							expect(error).toMatchObject({
+								error: "invalid_client",
+								error_description: "Missing required client credentials",
+							});
+						}
+					}
+				});
 
 				it("never applies to the JWT bearer grant, even for a bound ID-JAG", async () => {
 					const { app, sign, present } = await bootPublic({

@@ -358,6 +358,7 @@ await auth.api.adminCreateOAuthClient({
 
 Klient wysyła to samo żądanie co powyżej, bez danych uwierzytelniających. `client_id` z ID-JAG wskazuje klienta, a wszystkie poniższe warunki nadal obowiązują:
 
+* ID-JAG pochodzi od IdP z tą opcją. Każde inne żądanie bez danych uwierzytelniających dostaje ten sam `invalid_client`, który nie zdradza wywołującemu, czy ufasz temu IdP.
 * ID-JAG jest powiązany z kluczem DPoP, a żądanie udowadnia ten klucz. Niepowiązany wymaga uwierzytelnienia klienta (`invalid_client`).
 * Klient jest zarejestrowany jako publiczny, nie jest wyłączony (`invalid_client`) i jest zarejestrowany dla grantu (`unauthorized_client`). Klient poufny musi zawsze wysyłać swoje dane uwierzytelniające.
 * Klient dostaje tylko zakresy i zasoby, dla których jest zarejestrowany.

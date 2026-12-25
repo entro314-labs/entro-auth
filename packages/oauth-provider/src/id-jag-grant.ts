@@ -500,6 +500,15 @@ function allowsPublicClients(trusted: OAuthTrustedIdJagIssuer): boolean {
 	return trusted.publicClients === "dpop-bound";
 }
 
+/** The `iss` an assertion claims, or `undefined` when it cannot be read. */
+function claimedIssuer(assertion: string): string | undefined {
+	try {
+		return decodeJwt(assertion).iss;
+	} catch {
+		return undefined;
+	}
+}
+
 async function redeemIdJag(
 	input: OAuthExtensionGrantHandlerInput,
 	options: OAuthIdentityAssertionGrantOptions,
@@ -524,6 +533,24 @@ async function redeemIdJag(
 		options.trustedIssuers.some(allowsPublicClients) &&
 		!(await normalizeClientAuthenticationParameters(ctx.request, { ...body }))
 			.detected;
+	// Without credentials, only an ID-JAG of an issuer that allows it is looked
+	// at. Any other gets one answer and causes no fetch, so a caller cannot find
+	// out which other issuers this server trusts (§9.7). The claim is unverified
+	// here; `verifyIdJag` then checks the ID-JAG against that same issuer.
+	if (mayOmitCredentials) {
+		const issuer = claimedIssuer(assertion);
+		if (
+			!options.trustedIssuers.some(
+				(trusted) => trusted.issuer === issuer && allowsPublicClients(trusted),
+			)
+		) {
+			tokenError(
+				"BAD_REQUEST",
+				"invalid_client",
+				"Missing required client credentials",
+			);
+		}
+	}
 	const authenticated = mayOmitCredentials
 		? undefined
 		: await provider.authenticateClient();
@@ -542,7 +569,7 @@ async function redeemIdJag(
 		authenticated ??
 		(await provider.authenticateClient({
 			clientId: claims.client_id,
-			requireCredentials: !(dpopBound && allowsPublicClients(trusted)),
+			requireCredentials: !dpopBound,
 		}));
 	if (claims.client_id !== client.clientId) {
 		invalidGrant("the ID-JAG was issued for another client");

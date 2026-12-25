@@ -358,6 +358,7 @@ await auth.api.adminCreateOAuthClient({
 
 The client sends the same request as above, without credentials. The ID-JAG's `client_id` names the client, and all of these still hold:
 
+* The ID-JAG comes from an IdP with this option. Any other request without credentials gets the same `invalid_client`, which does not tell the caller whether you trust the IdP.
 * The ID-JAG is bound to a DPoP key and the request proves that key. One that is not needs client authentication (`invalid_client`).
 * The client is registered as a public client, is not disabled (`invalid_client`), and is registered for the grant (`unauthorized_client`). A confidential client must always send its credentials.
 * The client gets only scopes and resources it is registered for.
