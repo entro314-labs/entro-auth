@@ -177,6 +177,40 @@ ${EXIT_CODES}`,
 		),
 	);
 
+const smoke = new Command("smoke")
+	.description(
+		"send a running identity provider requests it must refuse, and check that it does",
+	)
+	.argument(
+		"<idp-url>",
+		"the identity provider's origin, such as https://auth.example.com, or its metadata URL",
+	)
+	.requiredOption(
+		"--sp <entity-id>",
+		"the entity ID of a service provider registered there",
+	)
+	.requiredOption("--acs <url>", "one of that service provider's ACS URLs")
+	.option(...basePath)
+	.option(...allowPrivate)
+	.option(...json)
+	.addHelpText(
+		"after",
+		`
+What it sends: about 20 requests, all to <idp-url>. They read the metadata, then
+play the service provider: valid AuthnRequests, which end at the login page, and
+broken ones (replayed, out of date, malformed, a compression bomb of 5 MB). None
+carries a session, so nobody is signed in or out and no user data is read. They
+leave rows in the identity provider's database that expire within minutes, and
+its log and audit events show the refusals. The service provider is never
+contacted. Run it only against a server you operate.
+${EXIT_CODES}`,
+	)
+	.action((idp: string, options: { json?: boolean }) =>
+		print(options.json === true, async () =>
+			(await import("./smoke")).smoke(idp, options),
+		),
+	);
+
 export const samlIdp = new Command("saml-idp")
 	.description(
 		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
@@ -184,4 +218,5 @@ export const samlIdp = new Command("saml-idp")
 	.addCommand(decode)
 	.addCommand(inspect)
 	.addCommand(keygen)
-	.addCommand(spFromMetadata);
+	.addCommand(spFromMetadata)
+	.addCommand(smoke);

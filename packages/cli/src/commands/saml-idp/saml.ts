@@ -124,7 +124,7 @@ const withoutSlashes = (path: string) => path.replace(/^\/+|(?<!\/)\/+$/g, "");
  */
 export function metadataUrl(idp: URL, basePath: string): URL {
 	const path = withoutSlashes(idp.pathname);
-	if (/(^|\/)metadata(\/[^/]+)?$/.test(path)) return idp;
+	if (/(^|\/)(metadata|saml2\/idp\/metadata\/[^/]+)$/.test(path)) return idp;
 	const base = withoutSlashes(basePath);
 	const mounted =
 		path === base || path.endsWith(`/${base}`)

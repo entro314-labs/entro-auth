@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { selfSignedCertificate } from "@entro-auth/saml-idp/tools";
 import { describe, expect, it } from "vitest";
+import { metadataUrl } from "../src/commands/saml-idp/saml";
 import {
 	keys,
 	reportOf,
@@ -21,6 +22,21 @@ const serveMetadata = (xml: string) =>
 
 const inspect = (...args: string[]) =>
 	reportOf(["inspect", ...args, "--allow-private"]);
+
+describe("saml-idp inspect: which metadata a URL stands for", () => {
+	const root = "https://a.test/api/auth/saml2/idp/metadata";
+	it.each([
+		["https://a.test", "/api/auth", root],
+		["https://a.test/", "api/auth/", root],
+		["https://a.test/api/auth/", "/api/auth", root],
+		[root, "/api/auth", root],
+		[`${root}/acme`, "/api/auth", `${root}/acme`],
+		["https://a.test/app", "/api/auth", root.replace("/api", "/app/api")],
+		["https://a.test", "/", "https://a.test/saml2/idp/metadata"],
+	])("%s with base path %s", (url, basePath, expected) => {
+		expect(metadataUrl(new URL(url), basePath).href).toBe(expected);
+	});
+});
 
 describe("saml-idp inspect", () => {
 	it("reports the entity ID, the URLs and the certificate, from the origin or the metadata URL", async () => {
