@@ -275,6 +275,22 @@ describe("dbsc", () => {
 		expect(session).not.toBeNull();
 	});
 
+	it("refuses a bound cookie made for another session", async () => {
+		const { signInAndBind, getSession } = await setup();
+		const { browser: victim } = await signInAndBind();
+		const { browser: other } = await signInAndBind();
+		const name = boundCookieName(victim.jar)!;
+		const own = victim.jar.get(name)!;
+
+		// Signed by this server and not expired: only the session it names is wrong.
+		victim.jar.set(name, other.jar.get(boundCookieName(other.jar)!)!);
+		expect(await getSession(victim)).toBeNull();
+		expect(await getSession(other)).not.toBeNull();
+
+		victim.jar.set(name, own);
+		expect(await getSession(victim)).not.toBeNull();
+	});
+
 	it("still enforces the binding when the cookie cache is on", async () => {
 		const { signInAndBind, auth } = await setup({
 			session: { cookieCache: { enabled: true, maxAge: 300 } },
@@ -495,6 +511,31 @@ describe("dbsc", () => {
 			await other.sign(readRefreshChallenge(replayed)!),
 		);
 		expect(forged.status).toBe(403);
+	});
+
+	it("keeps a challenge usable after another key signed it", async () => {
+		const { signInAndBind, refresh } = await setup();
+		const { browser, sessionIdentifier } = await signInAndBind();
+		const challenge = readRefreshChallenge(
+			await refresh(browser, sessionIdentifier),
+		)!;
+
+		const other = await createBrowser();
+		const forged = await refresh(
+			browser,
+			sessionIdentifier,
+			await other.sign(challenge),
+		);
+		expect(forged.status).toBe(403);
+
+		// The forged proof did not use the challenge up, so nobody can keep the
+		// device from renewing its cookie by answering first.
+		const signed = await refresh(
+			browser,
+			sessionIdentifier,
+			await browser.sign(challenge),
+		);
+		expect(signed.status).toBe(200);
 	});
 
 	it("ends the browser's session when the session is gone", async () => {
