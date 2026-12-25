@@ -35,6 +35,7 @@
     "postcoverage": "pnpm coverage:collect && pnpm coverage:merge && pnpm coverage:report",
     "release": "release-kit --dist-tag latest",
     "test": "turbo test --continue --filter=./packages/* --filter=./test --filter=./directory",
+    "test:bun": "pnpm --workspace-concurrency=1 --filter @entro-auth/saml-idp --filter @entro-auth/scim-provisioning run test:bun",
     "test:workers": "pnpm --workspace-concurrency=1 --filter @entro-auth/saml-idp --filter @entro-auth/scim-provisioning run test:workers",
     "typecheck": "tsc --build --force",
     "typecheck:consumers": "turbo run typecheck:consumer",

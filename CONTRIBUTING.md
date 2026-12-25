@@ -204,6 +204,7 @@ repository root:
 | Dependencies | `pnpm lint:dependencies` (knip, then knip in production mode) |
 | Test | `docker compose up -d postgres postgres-kysely mysql mysql-kysely`, `pnpm build`, then `pnpm test --concurrency=2` |
 | Test on Workers | `pnpm build`, then `pnpm test:workers` |
+| Test on Bun | `pnpm build`, then `pnpm test:bun` (with the Bun version the job pins) |
 | Docs | `pnpm build`, then `pnpm -F docs build`, `pnpm -F docs validate:docs` and `pnpm vitest run --project docs` |
 
 Without those containers some database tests fail and others skip themselves,

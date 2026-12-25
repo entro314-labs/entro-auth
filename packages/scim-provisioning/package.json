@@ -52,6 +52,7 @@
     "lint:package": "publint run --strict --pack false",
     "lint:types": "attw --profile esm-only --pack .",
     "test": "vitest",
+    "test:bun": "bun --bun vitest run --config vitest.bun.config.ts",
     "test:workers": "vitest run --config vitest.workers.config.ts",
     "typecheck": "tsc --project tsconfig.json"
   },

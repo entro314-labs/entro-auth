@@ -157,6 +157,25 @@ jobs:
       # databases of the Test job are not needed: Miniflare serves D1 locally.
       - run: pnpm test:workers
 
+  test-bun:
+    name: Test on Bun
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # An exact version, so that a Bun release cannot turn main red on its own.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun --version
+      - run: pnpm build
+      # The suites of saml-idp and scim-provisioning. Each test process fails
+      # unless it is Bun's (test/support/require-bun.ts).
+      - run: pnpm test:bun
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
