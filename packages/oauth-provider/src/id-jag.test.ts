@@ -648,6 +648,18 @@ describe("ID-JAG", () => {
 			});
 		});
 
+		it("refuses authorization_details rather than leave them out of the ID-JAG", async () => {
+			const { requestIdJag } = await boot();
+			const { error } = await requestIdJag({
+				authorization_details: JSON.stringify([{ type: "chat_read" }]),
+			});
+			expect(error).toMatchObject({
+				error: "invalid_request",
+				error_description:
+					"authorization_details is not supported for an ID-JAG",
+			});
+		});
+
 		it("refuses with access_denied when the policy denies", async () => {
 			const allowIssuance = vi.fn(() => false);
 			const { requestIdJag, rasAgent } = await boot({
@@ -1058,6 +1070,23 @@ describe("ID-JAG", () => {
 						"the ID-JAG must name only this server as its audience",
 				});
 			});
+
+			it.each([
+				["authorization_details", [{ type: "chat_read" }]],
+				["act", { sub: "an-actor" }],
+			])(
+				"rejects an ID-JAG with %s, which it would otherwise ignore",
+				async (claim, value) => {
+					const { crafted, claims, redeem } = await bootCrafted();
+					const { error } = await redeem(
+						await crafted.sign({ ...claims, [claim]: value }),
+					);
+					expect(error).toMatchObject({
+						error: "invalid_grant",
+						error_description: `the ID-JAG ${claim} claim is not supported`,
+					});
+				},
+			);
 
 			it.each([
 				["a certificate thumbprint", { "x5t#S256": "thumbprint" }],
