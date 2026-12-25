@@ -210,17 +210,14 @@ so a local run is comparable with CI only when they are up.
 
 ### Branch Targeting
 
-- **`main` is the stable track.** It ships bug fixes, security work, additive
-  improvements, and behavior changes that do not require user action. New
-  capabilities can land here too as long as they are well-tested, non-breaking,
-  and safe to adopt immediately.
-- **`next` is the beta track.** It ships new features, refactors, and breaking
-  changes, after a beta cycle that gives users a window to adapt. Target
-  `next` directly when fixing behavior that exists only on that branch. Such
-  a fix can carry a patch changeset.
+Every pull request targets `main`: there is one release line and no beta
+branch. `main` takes bug fixes, security work, new capabilities and, when a
+maintainer agrees, breaking changes.
 
-Automation moves PRs with `minor` or `major` changesets from `main` to `next`
-for you.
+A breaking change may ship in a minor release. It is marked as one (see
+[Changesets](#changesets)), listed in the Breaking Changes section of the
+release notes, and where the library can tell that an application runs into
+it, it says so in the log.
 
 ### Changesets
 
