@@ -1137,6 +1137,11 @@ describe("SCIM PATCH bounds, early authentication, and linear processing", () =>
 });
 
 describe("a before hook that reads the body of a SCIM write", () => {
+	const userNameOf = (body: unknown): unknown =>
+		typeof body === "object" && body !== null
+			? Reflect.get(body, "userName")
+			: undefined;
+
 	const createUserRequest = (userName: string) =>
 		new Request(`${BASE_URL}/api/auth/scim/v2/Users`, {
 			method: "POST",
@@ -1164,7 +1169,7 @@ describe("a before hook that reads the body of a SCIM write", () => {
 		const { auth, data, warnings } = createAuthWithHook(
 			createAuthMiddleware(async (ctx) => {
 				if (!ctx.path.startsWith("/scim/v2/")) return;
-				seen.push(ctx.body?.userName);
+				seen.push(userNameOf(ctx.body));
 			}),
 		);
 
@@ -1224,7 +1229,7 @@ describe("a before hook that reads the body of a SCIM write", () => {
 		const seen: unknown[] = [];
 		const { auth, warnings } = createAuthWithHook(
 			createAuthMiddleware(async (ctx) => {
-				if (ctx.path === "/scim/v2/Users") seen.push(ctx.body?.userName);
+				if (ctx.path === "/scim/v2/Users") seen.push(userNameOf(ctx.body));
 			}),
 		);
 
