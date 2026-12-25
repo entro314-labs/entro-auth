@@ -214,6 +214,7 @@ await authClient.signIn.sso({
 * Το `loginHint` στέλνεται στους παρόχους OIDC ως [`login_hint`](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest) και, αν λείπει, χρησιμοποιείται το `email`. Το SAML το αγνοεί.
 * Το `providerType` επιλέγει το πρωτόκολλο όταν ένας πάροχος έχει και τις δύο διαμορφώσεις, με προεπιλογή το OIDC. Αν ζητήσετε πρωτόκολλο που ο πάροχος δεν έχει, επιστρέφεται 400.
 * Το `additionalParams` προσθέτει παραμέτρους στο αίτημα εξουσιοδότησης OIDC. Οι δεσμευμένες παράμετροι, όπως `state`, `client_id` και `redirect_uri`, απορρίπτονται, και οι πάροχοι SAML το απορρίπτουν με 400.
+* Το `forceAuthn: true` ζητά από έναν IdP SAML να ελέγξει ξανά την ταυτότητα του χρήστη αντί να χρησιμοποιήσει τη δική του συνεδρία, στέλνοντας `ForceAuthn="true"` στο AuthnRequest. Οι πάροχοι OIDC το απορρίπτουν με 400· περάστε αντί γι' αυτό `additionalParams: { prompt: "login" }`. Δείτε την ενότητα [Επιλογές AuthnRequest](/docs/plugins/sso/saml#authnrequest-options).
 * Για να δημιουργηθεί νέος χρήστης ακόμη και όταν το `disableImplicitSignUp` είναι ενεργό, περάστε `requestSignUp: true`. Μπορεί να το ορίσει οποιοσδήποτε καλών, και το SAML το αγνοεί. Για να απορρίπτετε χρήστες για τους οποίους δεν έχετε κάνει provisioning, δείτε την ενότητα [Αποκλεισμός νέων χρηστών](/docs/plugins/sso/provisioning#block-new-users).
 
 <APIMethod path="/sign-in/sso" method="POST">
@@ -263,6 +264,10 @@ await authClient.signIn.sso({
        * Create a new user even when `disableImplicitSignUp` is on. OIDC only.
        */
       requestSignUp?: boolean = true
+      /**
+       * Ask the IdP to authenticate the user again (`ForceAuthn="true"`). SAML only.
+       */
+      forceAuthn?: boolean = true
       /**
        * Protocol to use when the provider has both configurations. Defaults to `oidc`.
        */

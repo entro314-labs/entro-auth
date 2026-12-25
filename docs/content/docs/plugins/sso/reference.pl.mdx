@@ -83,7 +83,7 @@ Zwraca klucz podpisujący dla `private_key_jwt`, dzięki czemu klucze nie trafia
 
 `storeClientSecret` <span className="opacity-70">`"plain" | "encrypted" | { encrypt, decrypt }`</span>
 
-Sposób przechowywania client secretów OIDC. `"encrypted"` używa klucza wyprowadzonego z sekretu Entro Auth, a `{ encrypt, decrypt }` Twoich własnych funkcji. Domyślnie `"plain"`. Zobacz [Szyfrowanie client secretów](/docs/plugins/sso/oidc#encrypt-client-secrets). `auth.api.migrateSSOClientSecrets`, bez trasy HTTP, zapisuje istniejące sekrety ponownie tak, jak ustawia ta opcja.
+Sposób przechowywania client secretów OIDC. `"encrypted"` używa klucza wyprowadzonego z sekretu Entro Auth, a `{ encrypt, decrypt }` twoich własnych funkcji. Domyślnie `"plain"`. Zobacz [Szyfrowanie client secretów](/docs/plugins/sso/oidc#encrypt-client-secrets).
 
 `guardProviderMutation` <span className="opacity-70">`(input, context) => Awaitable<void>`</span>
 
@@ -413,6 +413,10 @@ Klucz podpisujący SP, używany, gdy nie ustawiono `spMetadata.privateKey`.
 
 Nazwy atrybutów do odczytu. Zobacz [Mapowanie atrybutów](/docs/plugins/sso/saml#attribute-mapping).
 
+`authnRequest` <span className="opacity-70">`object`</span>
+
+Kształtuje AuthnRequest: `nameIDPolicy` (`boolean`, domyślnie `true`), `forceAuthn` (`boolean`, domyślnie `false`) i `requestedAuthnContext` (`{ comparison?: "exact" | "minimum" | "maximum" | "better"; authnContextClassRefs: string[] }`). Zobacz [Opcje AuthnRequest](/docs/plugins/sso/saml#authnrequest-options).
+
 <Accordions>
   <Accordion title="samlConfig.idpMetadata">
     `metadata` <span className="opacity-70">`string`</span>
@@ -517,6 +521,8 @@ Nazwy atrybutów do odczytu. Zobacz [Mapowanie atrybutów](/docs/plugins/sso/sam
 | `POST`       | `/sso/delete-provider`               | Sesja                       | Usuwa dostawcę i powiązane z nim konta.                           |
 | `POST`       | `/sso/request-domain-verification`   | Sesja                       | Pobiera token weryfikacji DNS, przy włączonej weryfikacji domeny. |
 | `POST`       | `/sso/verify-domain`                 | Sesja                       | Sprawdza rekord DNS, przy włączonej weryfikacji domeny.           |
+
+`auth.api.migrateSSOClientSecrets` nie ma trasy HTTP. Wywołaj tę metodę na serwerze, aby zapisać istniejące client secrety OIDC tak, jak ustawia `storeClientSecret`. Zobacz [Migracja zapisanych sekretów](/docs/plugins/sso/oidc#migrate-stored-secrets).
 
 Kody błędów opisują sekcje [Błędy discovery](/docs/plugins/sso/oidc#discovery-errors) i [Bezpieczeństwo SAML](/docs/plugins/sso/saml-security).
 

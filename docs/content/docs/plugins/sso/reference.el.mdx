@@ -83,7 +83,7 @@ description: Επιλογές του plugin SSO, διαμόρφωση παρόχ
 
 `storeClientSecret` <span className="opacity-70">`"plain" | "encrypted" | { encrypt, decrypt }`</span>
 
-Πώς αποθηκεύονται τα OIDC client secrets. Το `"encrypted"` χρησιμοποιεί κλειδί που παράγεται από το secret του Entro Auth και το `{ encrypt, decrypt }` τις δικές σας συναρτήσεις. Προεπιλογή `"plain"`. Δείτε [Κρυπτογράφηση των client secrets](/docs/plugins/sso/oidc#encrypt-client-secrets). Το `auth.api.migrateSSOClientSecrets`, χωρίς HTTP route, αποθηκεύει ξανά τα υπάρχοντα secrets όπως ορίζει η επιλογή.
+Πώς αποθηκεύονται τα OIDC client secrets. Το `"encrypted"` χρησιμοποιεί κλειδί που παράγεται από το secret του Entro Auth και το `{ encrypt, decrypt }` τις δικές σας συναρτήσεις. Προεπιλογή `"plain"`. Δείτε την ενότητα [Κρυπτογράφηση των client secrets](/docs/plugins/sso/oidc#encrypt-client-secrets).
 
 `guardProviderMutation` <span className="opacity-70">`(input, context) => Awaitable<void>`</span>
 
@@ -413,6 +413,10 @@ URI αλγορίθμου σύνοψης (digest) ή σύντομη μορφή, �
 
 Τα ονόματα των attributes που διαβάζονται. Δείτε την ενότητα [Αντιστοίχιση attributes](/docs/plugins/sso/saml#attribute-mapping).
 
+`authnRequest` <span className="opacity-70">`object`</span>
+
+Διαμορφώνει το AuthnRequest: `nameIDPolicy` (`boolean`, προεπιλογή `true`), `forceAuthn` (`boolean`, προεπιλογή `false`) και `requestedAuthnContext` (`{ comparison?: "exact" | "minimum" | "maximum" | "better"; authnContextClassRefs: string[] }`). Δείτε την ενότητα [Επιλογές AuthnRequest](/docs/plugins/sso/saml#authnrequest-options).
+
 <Accordions>
   <Accordion title="samlConfig.idpMetadata">
     `metadata` <span className="opacity-70">`string`</span>
@@ -517,6 +521,8 @@ URI αλγορίθμου σύνοψης (digest) ή σύντομη μορφή, �
 | `POST`       | `/sso/delete-provider`               | Συνεδρία                 | Διαγραφή παρόχου και των συνδεδεμένων λογαριασμών του.         |
 | `POST`       | `/sso/request-domain-verification`   | Συνεδρία                 | Λήψη token επαλήθευσης DNS, με επαλήθευση domain.              |
 | `POST`       | `/sso/verify-domain`                 | Συνεδρία                 | Έλεγχος της εγγραφής DNS, με επαλήθευση domain.                |
+
+Το `auth.api.migrateSSOClientSecrets` δεν έχει διαδρομή HTTP. Καλέστε το από τον διακομιστή για να αποθηκευτούν τα υπάρχοντα OIDC client secrets όπως ορίζει το `storeClientSecret`. Δείτε την ενότητα [Μεταφορά αποθηκευμένων secrets](/docs/plugins/sso/oidc#migrate-stored-secrets).
 
 Για τους κωδικούς σφάλματος, δείτε τις ενότητες [Σφάλματα discovery](/docs/plugins/sso/oidc#discovery-errors) και [Ασφάλεια SAML](/docs/plugins/sso/saml-security).
 

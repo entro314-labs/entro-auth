@@ -5,7 +5,7 @@ title: Dostawcy OIDC
 description: Rejestruj dostawców tożsamości OpenID Connect i konfiguruj discovery, uwierzytelnianie klienta oraz callbacki.
 ---
 
-Dostawca OIDC loguje użytkowników przepływem z kodem autoryzacji (authorization code), domyślnie z PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)). Gdy odpowiedź tokenu zawiera ID token, Entro Auth go waliduje ([OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) i wymaga, aby `sub` z UserInfo był z nim zgodny. Konto jest identyfikowane przez ID dostawcy razem z `sub`.
+Dostawca OIDC loguje użytkowników przepływem z kodem autoryzacji (authorization code), domyślnie z PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)). Gdy odpowiedź tokenu zawiera ID token, Entro Auth go waliduje ([OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) i wymaga, aby `sub` z UserInfo był z nim zgodny. ID token musi być podpisany jednym z algorytmów asymetrycznych, które Entro Auth weryfikuje: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `EdDSA`, `Ed25519` ([RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)) lub ML-DSA (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`), jeśli udostępnia go Web Crypto API środowiska uruchomieniowego. Token podpisany dowolnym innym algorytmem, takim jak `none` lub `HS256`, nie przechodzi walidacji. Konto jest identyfikowane przez ID dostawcy razem z `sub`.
 
 ## Zarejestruj dostawcę OIDC \[#register-an-oidc-provider]
 
@@ -184,7 +184,7 @@ do {
 } while (cursor);
 ```
 
-Dostawcy, których nie udało się zmigrować, są wymienieni w `failed`. Powód `client_secret_unreadable` oznacza, że wersja sekretu lub funkcja `decrypt`, która zapisała sekret, nie jest już skonfigurowana. Jeśli w trakcie migracji dostawcy zostaną dodani lub usunięci, wywołanie kończy się błędem `SSO_CLIENT_SECRET_MIGRATION_CURSOR_STALE`: uruchom skrypt ponownie bez `cursor`; sekrety już zmigrowane są pomijane. Metoda nie ma trasy HTTP.
+Dostawcy, których nie udało się zmigrować, są wymienieni w `failed`. Powód `client_secret_unreadable` oznacza, że wersja sekretu lub funkcja `decrypt`, która zapisała sekret, nie jest już skonfigurowana. Jeśli w trakcie migracji dostawcy zostaną dodani lub usunięci, wywołanie kończy się błędem `SSO_CLIENT_SECRET_MIGRATION_CURSOR_STALE`. Uruchom skrypt ponownie bez ustawionego `cursor`; sekrety już zmigrowane są pomijane. Ta metoda tylko konwertuje sekrety między formatami `storeClientSecret` i pomija te, które są już zapisane w skonfigurowanym formacie, dlatego pozostaw skonfigurowane starsze wersje sekretu Entro Auth lub własne klucze, dopóki te sekrety nie zostaną zapisane ponownie. Metoda nie ma trasy HTTP.
 
 ## Wspólny redirect URI \[#shared-redirect-uri]
 

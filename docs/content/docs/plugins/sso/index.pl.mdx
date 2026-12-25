@@ -214,6 +214,7 @@ Inne pola logowania:
 * `loginHint` jest wysyłane do dostawców OIDC jako [`login_hint`](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), a domyślnie przyjmuje wartość `email`. SAML je ignoruje.
 * `providerType` wybiera protokół, gdy dostawca ma obie konfiguracje; domyślnie jest to OIDC. Żądanie protokołu, którego dostawca nie ma, zwraca 400.
 * `additionalParams` dodaje parametry do żądania autoryzacji OIDC. Zarezerwowane parametry, takie jak `state`, `client_id` i `redirect_uri`, są odrzucane, a dostawcy SAML odrzucają to pole z kodem 400.
+* `forceAuthn: true` prosi IdP SAML o ponowne uwierzytelnienie użytkownika zamiast użycia własnej sesji IdP, wysyłając `ForceAuthn="true"` w AuthnRequest. Dostawcy OIDC odrzucają to pole z kodem 400; przekaż zamiast niego `additionalParams: { prompt: "login" }`. Zobacz [Opcje AuthnRequest](/docs/plugins/sso/saml#authnrequest-options).
 * Aby utworzyć nowego użytkownika nawet przy włączonym `disableImplicitSignUp`, przekaż `requestSignUp: true`. Może je ustawić każdy wywołujący, a SAML je ignoruje. Jak odmawiać użytkownikom, których nie aprowizowano, opisuje sekcja [Blokowanie nowych użytkowników](/docs/plugins/sso/provisioning#block-new-users).
 
 <APIMethod path="/sign-in/sso" method="POST">
@@ -263,6 +264,10 @@ Inne pola logowania:
        * Create a new user even when `disableImplicitSignUp` is on. OIDC only.
        */
       requestSignUp?: boolean = true
+      /**
+       * Ask the IdP to authenticate the user again (`ForceAuthn="true"`). SAML only.
+       */
+      forceAuthn?: boolean = true
       /**
        * Protocol to use when the provider has both configurations. Defaults to `oidc`.
        */

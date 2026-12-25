@@ -265,7 +265,7 @@ Twój IdP musi publikować `SingleLogoutService` w swoim XML-u metadanych albo w
 Przy wylogowaniu zainicjowanym przez IdP Entro Auth dopasowuje dostawcę i `NameID`, a `SessionIndex` w żądaniu decyduje, które sesje się kończą:
 
 * **Jedna lub więcej wartości.** Kończą się sesje o pasującym indeksie. Jeśli jedyna zapisana sesja nie ma indeksu, ona też się kończy.
-* **Pusty element.** Jawne `<samlp:SessionIndex/>` nie kończy żadnej sesji i nie rusza ciasteczka przeglądarki.
+* **Pusty element.** Jawne `<samlp:SessionIndex/>` nie kończy żadnej sesji i nie rusza pliku cookie przeglądarki.
 * **Brak elementu.** Kończy się najnowsza zapisana sesja, a także sesja bieżącej przeglądarki, jeśli należy do tego samego dostawcy i `NameID`. Z `saml.wantLogoutRequestSigned` podpis żądania jest weryfikowany i kończą się wszystkie zapisane sesje tego dostawcy i `NameID`.
 
 Wylogowanie dostrajają te opcje wtyczki:
