@@ -6,6 +6,7 @@ export default defineConfig({
 	entry: {
 		index: "./src/index.ts",
 		client: "./src/client.ts",
+		tools: "./src/tools.ts",
 		// The two loaders of the schema validator's WebAssembly module. They keep
 		// their depth under dist/ so that "../../../wasm/xsd.wasm" names the
 		// package's wasm/ directory from the build as it does from the source.

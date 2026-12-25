@@ -35,6 +35,9 @@
       ],
       "client": [
         "./dist/client.d.mts"
+      ],
+      "tools": [
+        "./dist/tools.d.mts"
       ]
     }
   },
@@ -55,6 +58,11 @@
       "dev-source": "./src/client.ts",
       "types": "./dist/client.d.mts",
       "default": "./dist/client.mjs"
+    },
+    "./tools": {
+      "dev-source": "./src/tools.ts",
+      "types": "./dist/tools.d.mts",
+      "default": "./dist/tools.mjs"
     }
   },
   "publishConfig": {

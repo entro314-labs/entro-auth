@@ -9,14 +9,17 @@ import { X509Certificate } from "node:crypto";
 import { checkEncryptionCertificate } from "../options";
 import type { ResolvedServiceProvider } from "../types";
 import type { AssertionEncryption } from "./encrypt";
+import {
+	fetchMetadata,
+	MAX_METADATA_BYTES,
+	METADATA_FETCH_TIMEOUT_MS,
+} from "./fetch-metadata";
 import { serviceProviderFromMetadata } from "./sp-metadata";
 import { precheckXml } from "./validator";
 import type { SchemaValidator } from "./validator";
 import { parseXmlStrict } from "./xml";
 import { verifyEnvelopedSignature } from "./xmldsig";
 
-const MAX_BYTES = 1024 * 1024;
-const FETCH_TIMEOUT_MS = 5000;
 /** First retry after a failure; doubles up to the refresh interval. */
 const MIN_BACKOFF_MS = 5 * 60_000;
 /** After this long, an unsettled refresh counts as abandoned. */
@@ -51,31 +54,6 @@ export interface MetadataStatus {
 	certificates: number;
 	encryptionFromMetadata: boolean;
 	lastError?: string | undefined;
-}
-
-/** Read at most `max` bytes of a body (a server may omit or lie about Content-Length). */
-async function readLimited(res: Response, max: number): Promise<string> {
-	if (!res.body) return "";
-	const reader = res.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let total = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		total += value.byteLength;
-		if (total > max) {
-			await reader.cancel().catch(() => {});
-			throw new Error(`larger than ${max} bytes`);
-		}
-		chunks.push(value);
-	}
-	const all = new Uint8Array(total);
-	let at = 0;
-	for (const c of chunks) {
-		all.set(c, at);
-		at += c.byteLength;
-	}
-	return new TextDecoder("utf-8", { fatal: true }).decode(all);
 }
 
 const fingerprint = (pem: string) => new X509Certificate(pem).fingerprint256;
@@ -149,7 +127,9 @@ export function createSpMetadataCache(
 			else
 				await Promise.race([
 					entry.inflight,
-					new Promise<void>((r) => setTimeout(r, FETCH_TIMEOUT_MS + 1000)),
+					new Promise<void>((r) =>
+						setTimeout(r, METADATA_FETCH_TIMEOUT_MS + 1000),
+					),
 				]);
 		}
 		return merge(sp, entry.learned);
@@ -225,26 +205,8 @@ export function createSpMetadataCache(
 		sp: ResolvedServiceProvider,
 		md: NonNullable<ResolvedServiceProvider["metadata"]>,
 	): Promise<Learned> {
-		// Redirects are not followed: "manual" returns the 3xx, which fails the status check below.
-		// (workerd rejects redirect: "error" outright; found by the live test, D-026.)
-		const res = await fetch(md.url, {
-			redirect: "manual",
-			headers: {
-				accept:
-					"application/samlmetadata+xml, application/xml;q=0.9, text/xml;q=0.8",
-			},
-			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-		});
-		if (res.status !== 200)
-			throw new Error(
-				res.status >= 300 && res.status < 400
-					? `HTTP ${res.status} redirect (not followed)`
-					: `HTTP ${res.status}`,
-			);
-		const declared = Number(res.headers.get("content-length") ?? 0);
-		if (declared > MAX_BYTES) throw new Error(`larger than ${MAX_BYTES} bytes`);
-		const xml = await readLimited(res, MAX_BYTES);
-		const pre = precheckXml(xml, MAX_BYTES);
+		const { xml } = await fetchMetadata(md.url);
+		const pre = precheckXml(xml, MAX_METADATA_BYTES);
 		if (pre.length) throw new Error(pre.join("; "));
 
 		// Schema first, then the signature: never hand an unvalidated document to the verifier.
