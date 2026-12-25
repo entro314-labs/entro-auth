@@ -25,6 +25,7 @@ import {
 	Send,
 	ShieldAlert,
 	ShieldCheck,
+	SquareTerminal,
 	Target,
 	Ticket,
 	UserCircle,
@@ -272,6 +273,7 @@ export const pluginIcons = {
 	pluginsSAMLIdPMultiTenant: () => <Building2 className="size-4" />,
 	pluginsSAMLIdPSecurity: () => <ShieldAlert className="size-4" />,
 	pluginsSAMLIdPServiceProviderGuides: () => <BookOpen className="size-4" />,
+	pluginsSAMLIdPCommandLine: () => <SquareTerminal className="size-4" />,
 	pluginsSAMLIdPReference: () => <Book className="size-4" />,
 	pluginsSCIM: () => (
 		<svg

@@ -54,6 +54,16 @@ instance.
 npx @entro-auth/cli@latest secret
 ```
 
+### **SAML identity provider**
+
+The `saml-idp` commands decode SAML messages, inspect and test an identity
+provider built with `@entro-auth/saml-idp`, create its signing key, and turn a
+service provider's metadata into configuration.
+
+```bash title="terminal"
+npx @entro-auth/cli@latest saml-idp --help
+```
+
 ## License
 
 MIT

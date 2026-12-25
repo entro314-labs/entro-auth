@@ -1,0 +1,100 @@
+---
+icon: pluginsSAMLIdPCommandLine
+sidebarTitle: "Wiersz poleceń"
+title: Wiersz poleceń SAML IdP
+description: Dekoduj komunikaty SAML, sprawdzaj i testuj dostawcę tożsamości SAML, twórz jego klucz podpisujący i dodawaj dostawców usług z terminala.
+---
+
+Polecenia `saml-idp` z [CLI](/docs/concepts/cli) pomagają skonfigurować dostawcę tożsamości zbudowanego na tej wtyczce i ustalić, dlaczego logowanie się nie udaje. Nie potrzebują projektu ani pliku konfiguracyjnego: uruchamiaj je gdziekolwiek.
+
+| Polecenie                                     | Co robi                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| [`decode`](#decode-a-message)                 | Objaśnia przechwycony `SAMLRequest` lub `SAMLResponse` i go sprawdza.    |
+| [`inspect`](#inspect-the-metadata)            | Odczytuje metadane dostawcy tożsamości i je sprawdza.                    |
+| [`keygen`](#create-a-signing-key)             | Tworzy klucz podpisujący i jego certyfikat.                              |
+| [`sp-from-metadata`](#add-a-service-provider) | Wypisuje wpis `serviceProviders` na podstawie metadanych dostawcy usług. |
+| [`smoke`](#test-a-deployment)                 | Wysyła działającemu dostawcy tożsamości żądania, które musi odrzucić.    |
+
+Dodaj `--help` do polecenia, aby zobaczyć wszystkie jego opcje.
+
+## Dekodowanie komunikatu \[#decode-a-message]
+
+Skopiuj komunikat z panelu sieci przeglądarki. `decode` przyjmuje cały adres URL, treść formularza, wartość base64 albo XML, jako argument, w pliku lub ze standardowego wejścia:
+
+```bash
+# A Response, checked as its service provider would check it
+npx @entro-auth/cli@latest saml-idp decode response.txt --idp https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+
+# An encrypted assertion, with the service provider's private key
+npx @entro-auth/cli@latest saml-idp decode response.txt --cert idp.crt --key sp.key --xml
+
+# A signed request, with the service provider's certificate
+npx @entro-auth/cli@latest saml-idp decode request.txt --cert sp.crt
+```
+
+Dla odpowiedzi pokazuje status, NameID, atrybuty, odbiorcę (audience) i daty oraz weryfikuje podpisy certyfikatami z `--cert` albo z metadanych `--idp`. Odpowiedź, która wygasła, daje tylko ostrzeżenie, bo przechwycona zawsze już wygasła. Dla AuthnRequest wykonuje kontrole dostawcy tożsamości według czasu wysłania żądania.
+
+<Callout type="warn">
+  Dopóki nie wygaśnie, `SAMLResponse` pozwala się zalogować i zawiera dane użytkownika. Podawaj go w pliku lub na standardowym wejściu, a nie jako argument, który powłoka zachowuje w historii. Komunikat nie jest nigdzie wysyłany: tylko `--idp` wykonuje żądanie, po metadane.
+</Callout>
+
+## Sprawdzanie metadanych \[#inspect-the-metadata]
+
+`inspect` odczytuje metadane tak jak dostawca usług:
+
+```bash
+npx @entro-auth/cli@latest saml-idp inspect https://auth.example.com
+```
+
+Podaj mu origin swojego serwera albo adres URL metadanych, na przykład dzierżawy. Pokazuje entity ID, adresy URL i każdy certyfikat. Kończy się niepowodzeniem, gdy metadane nie są zgodne ze schematem SAML, gdy ich podpis się nie weryfikuje oraz gdy certyfikat wygasł lub ma klucz RSA krótszy niż 2048 bitów. Certyfikat, który wygasa w ciągu 30 dni, daje ostrzeżenie. Z `--cert` metadane muszą być podpisane tym certyfikatem.
+
+## Tworzenie klucza podpisującego \[#create-a-signing-key]
+
+```bash
+npx @entro-auth/cli@latest saml-idp keygen --cert-out idp.crt --key-out idp.key
+```
+
+Zapisuje to klucz RSA o długości 3072 bitów, który tylko ty możesz odczytać, i certyfikat samopodpisany ważny przez 730 dni. Zmień to opcjami `--bits`, `--days` i `--cn`. Istniejące pliki pozostają bez zmian, chyba że dodasz `--force`.
+
+Klucz nigdy nie jest wypisywany, chyba że poprosisz o to opcją `--print-key`. Wtedy jest jedyną treścią na standardowym wyjściu, więc możesz przekazać go potokiem do magazynu sekretów bez zapisywania na dysku:
+
+```bash
+npx @entro-auth/cli@latest saml-idp keygen --cert-out idp.crt --print-key | npx wrangler secret put SAML_IDP_PRIVATE_KEY
+```
+
+Aby to wtyczka przechowywała klucz i przeprowadzała jego rotację, zobacz [Zarządzany klucz podpisujący](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+
+## Dodawanie dostawcy usług \[#add-a-service-provider]
+
+```bash
+npx @entro-auth/cli@latest saml-idp sp-from-metadata https://app.example.com/saml/metadata --id my-app > my-app.json
+```
+
+Zamienia to metadane dostawcy usług, z adresu URL, pliku lub standardowego wejścia, we wpis `serviceProviders`, tak jak [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata). Wpis trafia na standardowe wyjście, a to, co trzeba w nim sprawdzić, na standardowe wyjście błędów. Inaczej niż funkcja, polecenie włącza też szyfrowanie, gdy metadane mają przeznaczony do niego certyfikat. Usuń `encryption` z wpisu, aby wysyłać asercje bez szyfrowania.
+
+Wpis decyduje, dokąd trafiają asercje, a podpis samych metadanych nie jest sprawdzany, więc przejrzyj go przed użyciem.
+
+## Testowanie wdrożenia \[#test-a-deployment]
+
+```bash
+npx @entro-auth/cli@latest saml-idp smoke https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+```
+
+`smoke` odgrywa rolę dostawcy usług zarejestrowanego na twoim serwerze. Wysyła około 20 żądań i sprawdza każdą odpowiedź:
+
+* Żądania, które muszą zostać odrzucone: od nieznanego dostawcy usług, dla adresu URL ACS spoza listy, wysłane dwa razy, z powtórzonymi parametrami, ze zbyt długim `RelayState`, nieaktualne, niepoprawne lub będące bombą kompresyjną o rozmiarze 5 MB.
+* Żądania, na które musi nadejść odpowiedź: poprawne, które kończą się na stronie logowania, jedno przez HTTP-POST i jedno z `IsPassive`, którego podpisana odpowiedź musi się weryfikować certyfikatami z metadanych.
+
+Nikt nie zostaje zalogowany ani wylogowany, a z dostawcą usług nic się nie łączy. Żądania zostawiają wiersze, które wygasają w ciągu kilku minut, a odmowy widać w twoich logach i w zdarzeniach `denied`. Uruchamiaj je tylko na serwerze, którym zarządzasz. Nie może odegrać dostawcy usług, który musi podpisywać swoje żądania.
+
+## Serwery lokalne i skrypty \[#local-servers-and-scripts]
+
+Polecenia, które łączą się z serwerem, przyjmują tylko adresy URL `https` pod publicznymi adresami, nigdy nie podążają za przekierowaniem i ograniczają czas oraz rozmiar odpowiedzi. Dla serwera na twoim komputerze lub w twojej sieci dodaj `--allow-private`, co zezwala też na `http`:
+
+```bash
+npx @entro-auth/cli@latest saml-idp inspect http://localhost:3000 --allow-private
+```
+
+Jeśli Entro Auth nie działa pod `/api/auth`, podaj jego ścieżkę opcją `--base-path`.
+
+Każde polecenie oprócz `sp-from-metadata` przyjmuje `--json`. Kod wyjścia to `0`, gdy wszystkie kontrole się powiodły, `1`, gdy któraś się nie powiodła, i `2`, gdy polecenie nie mogło się wykonać, na przykład dlatego, że dane wejściowe nie są SAML.

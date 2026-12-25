@@ -61,7 +61,7 @@ Open:
 
 What changed from the source:
 
-- Left out: the CLI (`keygen`, `inspect`, `decode`, `smoke`, `sp-from-metadata`), the examples, the browser end-to-end suite, the Workers and D1 test project, the adapter matrix (Prisma, MongoDB, MySQL, PostgreSQL) and the fuzz suite.
+- Left out: the examples, the browser end-to-end suite, the Workers and D1 test project and the adapter matrix (Prisma, MongoDB, MySQL, PostgreSQL). Of its CLI, `request` (builds an AuthnRequest to open in a browser) and `check-config`; `keygen`, `inspect`, `decode`, `smoke` and `sp-from-metadata` are `saml-idp` commands of `@entro-auth/cli` since 2026-12-25, and the fuzz suite is in `packages/saml-idp/test/fuzz`.
 - `Buffer` replaced by `Uint8Array` in `saml/certificate.ts` and `saml/xmldsig.ts`.
 - The test host runs on plain Entro Auth with node:sqlite in place of a Cloudflare host.
 - A banned user: the admin plugin here refuses the session when it is looked up (`validateSession`), so the plugin sees nobody signed in and redirects to the sign-in page (401 on the registry API) where the source answered 403 `ACCOUNT_INACTIVE`. The plugin's own check stays as a second line.

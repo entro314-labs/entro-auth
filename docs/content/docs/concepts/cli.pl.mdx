@@ -194,6 +194,10 @@ CLI pozwala też wygenerować klucz tajny dla twojej instancji Entro Auth.
 npx @entro-auth/cli@latest secret
 ```
 
+## SAML IdP \[#saml-idp]
+
+Polecenia `saml-idp` pomagają prowadzić dostawcę tożsamości SAML zbudowanego na [wtyczce SAML IdP](/docs/plugins/saml-idp): `decode` objaśnia przechwycony komunikat SAML, `inspect` sprawdza metadane dostawcy tożsamości, `keygen` tworzy klucz podpisujący, `sp-from-metadata` zapisuje wpis dostawcy usług, a `smoke` testuje wdrożenie. Zobacz [Wiersz poleceń SAML IdP](/docs/plugins/saml-idp/command-line).
+
 ## Skrypty i CI \[#scripts-and-ci]
 
 Bez interaktywnego terminala, na przykład w CI, CLI nie może o nic zapytać. Zamiast tego przekaż odpowiedzi jako flagi, na przykład `--yes` do potwierdzenia:

@@ -356,6 +356,8 @@ From `@entro-auth/saml-idp`:
 
 From `@entro-auth/saml-idp/client`: `samlIdpClient` and `SAML_IDP_ERROR_CODES`.
 
+`@entro-auth/saml-idp/tools` has the parsers and checks behind the [command line](/docs/plugins/saml-idp/command-line). It is for tools, not for applications, and may change in any release.
+
 ## Schema
 
 The tables depend on the options you enable. Run `npx @entro-auth/cli@latest migrate`, or `npx @entro-auth/cli@latest generate` for your adapter's schema, after you change them. Entro Auth adds the primary `id` field to each table.

@@ -1,0 +1,100 @@
+---
+icon: pluginsSAMLIdPCommandLine
+sidebarTitle: "Command line"
+title: SAML IdP command line
+description: Decode SAML messages, inspect and test a SAML identity provider, create its signing key, and add service providers from the terminal.
+---
+
+The `saml-idp` commands of the [CLI](/docs/concepts/cli) help you set up an identity provider built with this plugin, and find out why a sign-in fails. They need no project and no configuration file: run them anywhere.
+
+| Command                                       | What it does                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| [`decode`](#decode-a-message)                 | Explains a captured `SAMLRequest` or `SAMLResponse` and checks it.    |
+| [`inspect`](#inspect-the-metadata)            | Reads an identity provider's metadata and checks it.                  |
+| [`keygen`](#create-a-signing-key)             | Creates a signing key and its certificate.                            |
+| [`sp-from-metadata`](#add-a-service-provider) | Prints a `serviceProviders` entry from a service provider's metadata. |
+| [`smoke`](#test-a-deployment)                 | Sends a running identity provider requests it must refuse.            |
+
+Add `--help` to a command for all its options.
+
+## Decode a message
+
+Copy the message from the browser's network panel. `decode` takes the whole URL, the form body, the base64 value, or XML, as an argument, in a file, or on standard input:
+
+```bash
+# A Response, checked as its service provider would check it
+npx @entro-auth/cli@latest saml-idp decode response.txt --idp https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+
+# An encrypted assertion, with the service provider's private key
+npx @entro-auth/cli@latest saml-idp decode response.txt --cert idp.crt --key sp.key --xml
+
+# A signed request, with the service provider's certificate
+npx @entro-auth/cli@latest saml-idp decode request.txt --cert sp.crt
+```
+
+For a Response, it shows the status, the NameID, the attributes, the audience and the dates, and verifies the signatures with the certificates from `--cert` or from the metadata of `--idp`. A Response that has expired is only a warning, since a captured one always has. For an AuthnRequest, it runs the checks of the identity provider, as of the time the request was sent.
+
+<Callout type="warn">
+  Until it expires, a `SAMLResponse` signs somebody in, and it holds their data. Pass it in a file or on standard input rather than as an argument, which your shell keeps in its history. The message is not sent anywhere: only `--idp` makes a request, for the metadata.
+</Callout>
+
+## Inspect the metadata
+
+`inspect` reads the metadata as a service provider does:
+
+```bash
+npx @entro-auth/cli@latest saml-idp inspect https://auth.example.com
+```
+
+Give it the origin of your server, or a metadata URL, such as a tenant's. It shows the entity ID, the URLs, and each certificate. It fails when the metadata does not follow the SAML schema, when its signature does not verify, and when a certificate has expired or has an RSA key under 2048 bits. A certificate that expires within 30 days is a warning. With `--cert`, the metadata must be signed with that certificate.
+
+## Create a signing key
+
+```bash
+npx @entro-auth/cli@latest saml-idp keygen --cert-out idp.crt --key-out idp.key
+```
+
+This writes an RSA key of 3072 bits, which only you can read, and a self-signed certificate valid for 730 days. Change them with `--bits`, `--days`, and `--cn`. Files that exist are left alone unless you add `--force`.
+
+The key is never printed unless you ask for it with `--print-key`. Then it is alone on standard output, so you can pipe it into a secret store without writing it to disk:
+
+```bash
+npx @entro-auth/cli@latest saml-idp keygen --cert-out idp.crt --print-key | npx wrangler secret put SAML_IDP_PRIVATE_KEY
+```
+
+To let the plugin keep and rotate the key instead, see [Managed signing key](/docs/plugins/saml-idp/signing-and-encryption#managed-signing-key).
+
+## Add a service provider
+
+```bash
+npx @entro-auth/cli@latest saml-idp sp-from-metadata https://app.example.com/saml/metadata --id my-app > my-app.json
+```
+
+This turns a service provider's metadata, from a URL, a file, or standard input, into an entry for `serviceProviders`, as [`serviceProviderFromMetadata`](/docs/plugins/saml-idp/service-providers#from-metadata) does. The entry goes to standard output, and what to review in it to standard error. Unlike the function, the command also turns encryption on when the metadata has a certificate for it. Remove `encryption` from the entry to send assertions in the clear.
+
+The entry decides where assertions go, and the metadata's own signature is not checked, so review it before you use it.
+
+## Test a deployment
+
+```bash
+npx @entro-auth/cli@latest saml-idp smoke https://auth.example.com --sp https://app.example.com/metadata --acs https://app.example.com/acs
+```
+
+`smoke` plays a service provider that is registered on your server. It sends about 20 requests and checks each answer:
+
+* Requests that must be refused: from an unknown service provider, for an ACS URL that is not listed, sent twice, with repeated parameters, with a `RelayState` that is too long, out of date, malformed, or a compression bomb of 5 MB.
+* Requests that must be answered: valid ones, which end at the login page, one over HTTP-POST, and one with `IsPassive`, whose signed answer must verify with the certificates in the metadata.
+
+Nobody is signed in or out, and the service provider is never contacted. The requests leave rows that expire within minutes, and the refusals show in your logs and in `denied` events. Run it only against a server you operate. It cannot play a service provider that must sign its requests.
+
+## Local servers and scripts
+
+Commands that contact a server accept only `https` URLs at public addresses, never follow a redirect, and limit the time and size of an answer. For a server on your machine or your network, add `--allow-private`, which also allows `http`:
+
+```bash
+npx @entro-auth/cli@latest saml-idp inspect http://localhost:3000 --allow-private
+```
+
+If Entro Auth is not mounted at `/api/auth`, pass its path with `--base-path`.
+
+Every command except `sp-from-metadata` takes `--json`. The exit code is `0` when every check passed, `1` when one failed, and `2` when the command could not run, for example because the input is not SAML.

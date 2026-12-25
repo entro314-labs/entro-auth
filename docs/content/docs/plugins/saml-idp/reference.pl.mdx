@@ -356,6 +356,8 @@ Z `@entro-auth/saml-idp`:
 
 Z `@entro-auth/saml-idp/client`: `samlIdpClient` i `SAML_IDP_ERROR_CODES`.
 
+`@entro-auth/saml-idp/tools` zawiera parsery i kontrole, na których opiera się [wiersz poleceń](/docs/plugins/saml-idp/command-line). Jest przeznaczony dla narzędzi, a nie dla aplikacji, i może się zmienić w każdym wydaniu.
+
 ## Schemat \[#schema]
 
 Tabele zależą od włączonych opcji. Po ich zmianie uruchom `npx @entro-auth/cli@latest migrate` albo `npx @entro-auth/cli@latest generate`, aby uzyskać schemat dla swojego adaptera. Entro Auth dodaje do każdej tabeli główne pole `id`.

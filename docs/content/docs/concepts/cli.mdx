@@ -194,6 +194,10 @@ The CLI also provides a way to generate a secret key for your Entro Auth instanc
 npx @entro-auth/cli@latest secret
 ```
 
+## SAML IdP
+
+The `saml-idp` commands help you run a SAML identity provider built with the [SAML IdP plugin](/docs/plugins/saml-idp): `decode` explains a captured SAML message, `inspect` checks an identity provider's metadata, `keygen` creates a signing key, `sp-from-metadata` writes the entry of a service provider, and `smoke` tests a deployment. See [SAML IdP command line](/docs/plugins/saml-idp/command-line).
+
 ## Scripts and CI
 
 Without an interactive terminal, such as in CI, the CLI can't prompt. Pass the answers as flags instead, such as `--yes` to confirm:

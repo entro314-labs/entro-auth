@@ -52,7 +52,7 @@ const { serviceProvider, encryptionCertificates, warnings } =
   });
 ```
 
-The second argument is merged last, so it sets `id` and can override any value taken from the metadata. For a federation aggregate (an `EntitiesDescriptor`), pass `{ entityId }` as the third argument to pick one entity.
+The second argument is merged last, so it sets `id` and can override any value taken from the metadata. For a federation aggregate (an `EntitiesDescriptor`), pass `{ entityId }` as the third argument to pick one entity. To do this from a terminal, see [`sp-from-metadata`](/docs/plugins/saml-idp/command-line#add-a-service-provider).
 
 | From the metadata                                                                | Becomes                                                         |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
