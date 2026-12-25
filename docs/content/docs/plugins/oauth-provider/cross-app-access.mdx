@@ -261,11 +261,15 @@ curl https://auth.chat.example/api/auth/oauth2/token \
   --data-urlencode "assertion=$ID_JAG"
 ```
 
-The access token is bound to the same key, and `token_type` is `DPoP`. Register the client with `JWT_DPOP_GRANT_TYPE`, and with `JWT_BEARER_GRANT_TYPE` too if it also presents ID-JAGs without `cnf`. The request is refused when:
+The access token is bound to the same key, and `token_type` is `DPoP`. Register the client with `JWT_DPOP_GRANT_TYPE`, and with `JWT_BEARER_GRANT_TYPE` too if it also presents ID-JAGs without `cnf`.
 
-* It has no DPoP proof, or a proof of another key (`invalid_grant`). The ID-JAG is not used up, so the client can present it again with the right proof.
+The JWT bearer grant takes a bound ID-JAG as well, with the same proof and the same result. The draft says a server must refuse it there. This server departs from the draft on purpose, so that clients written for other implementations, which send it that way, keep working. A client can use only the grants it is registered for.
+
+The request is refused when:
+
+* It has no DPoP proof, or a proof of another key, with either grant (`invalid_grant`). The server logs why. The ID-JAG is not used up, so the client can present it again with the right proof.
 * The proof is invalid or was used before (`invalid_dpop_proof`).
-* An ID-JAG with `cnf` comes with the JWT bearer grant, even with its proof, or one without `cnf` comes with this grant (`invalid_grant`).
+* An ID-JAG without `cnf` comes with the `jwt-dpop` grant (`invalid_grant`).
 * `cnf` names anything other than one DPoP key, such as an mTLS certificate (`invalid_grant`).
 
 ### Match users

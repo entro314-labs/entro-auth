@@ -261,11 +261,15 @@ curl https://auth.chat.example/api/auth/oauth2/token \
   --data-urlencode "assertion=$ID_JAG"
 ```
 
-Token dostępu jest powiązany z tym samym kluczem, a `token_type` ma wartość `DPoP`. Zarejestruj klienta z `JWT_DPOP_GRANT_TYPE`, a także z `JWT_BEARER_GRANT_TYPE`, jeśli przedstawia również ID-JAG bez `cnf`. Żądanie jest odrzucane, gdy:
+Token dostępu jest powiązany z tym samym kluczem, a `token_type` ma wartość `DPoP`. Zarejestruj klienta z `JWT_DPOP_GRANT_TYPE`, a także z `JWT_BEARER_GRANT_TYPE`, jeśli przedstawia również ID-JAG bez `cnf`.
 
-* Nie ma dowodu DPoP albo ma dowód innego klucza (`invalid_grant`). ID-JAG nie zostaje zużyty, więc klient może przedstawić go ponownie z właściwym dowodem.
+Grant JWT bearer również przyjmuje powiązany ID-JAG, z tym samym dowodem i tym samym wynikiem. Według draftu serwer musi go tam odrzucić. Ten serwer celowo odstępuje od draftu, aby klienci napisani dla innych implementacji, którzy wysyłają go w ten sposób, nadal działali. Klient może używać tylko tych grantów, dla których jest zarejestrowany.
+
+Żądanie jest odrzucane, gdy:
+
+* Nie ma dowodu DPoP albo ma dowód innego klucza, przy dowolnym z obu grantów (`invalid_grant`). Serwer zapisuje przyczynę w logu. ID-JAG nie zostaje zużyty, więc klient może przedstawić go ponownie z właściwym dowodem.
 * Dowód jest nieprawidłowy albo został już użyty (`invalid_dpop_proof`).
-* ID-JAG z `cnf` przychodzi z grantem JWT bearer, nawet ze swoim dowodem, albo ID-JAG bez `cnf` przychodzi z tym grantem (`invalid_grant`).
+* ID-JAG bez `cnf` przychodzi z grantem `jwt-dpop` (`invalid_grant`).
 * `cnf` wskazuje cokolwiek innego niż jeden klucz DPoP, na przykład certyfikat mTLS (`invalid_grant`).
 
 ### Dopasowywanie użytkowników \[#match-users]

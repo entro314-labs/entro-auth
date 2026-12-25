@@ -1082,22 +1082,76 @@ describe("ID-JAG", () => {
 					expect(await retry.json()).toMatchObject({ token_type: "DPoP" });
 				});
 
-				it("refuses it with the JWT bearer grant, even with its proof, and logs why", async () => {
+				/**
+				 * The draft has the server refuse this. It is accepted on purpose, so
+				 * that clients of other implementations, which send it, keep working.
+				 */
+				it("accepts it with the JWT bearer grant too, with its proof", async () => {
+					const { redeem, redeemBound, rasAgent, rasUser, key, idJag } =
+						await bootBound();
+					const proof = () => createDpopProof(key, { url: rasTokenUrl });
+					const { data, error } = await redeem(
+						idJag,
+						rasAgent,
+						{},
+						{ DPoP: await proof() },
+					);
+					expect(error).toBeNull();
+					expect(data).toMatchObject({ token_type: "DPoP", scope: "read" });
+					expect(data?.refresh_token).toBeUndefined();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						sub: rasUser.id,
+						aud: mcp,
+						cnf: { jkt: key.jkt },
+					});
+					// Used with one grant, it is used for the other.
+					expect((await redeemBound(idJag, await proof())).error).toMatchObject(
+						{
+							error: "invalid_grant",
+							error_description: "the ID-JAG has already been used",
+						},
+					);
+				});
+
+				it("refuses it with the JWT bearer grant without a proof of its key, and logs why", async () => {
 					const { redeem, rasAgent, rasContext, key, idJag } =
 						await bootBound();
 					const warn = vi.spyOn(rasContext.logger, "warn");
-					const downgraded = {
+					const present = (proof: string) =>
+						redeem(idJag, rasAgent, {}, { DPoP: proof });
+
+					expect((await redeem(idJag)).error).toMatchObject({
 						error: "invalid_grant",
-						error_description: `the ID-JAG is bound to a DPoP key; present it with grant_type ${JWT_DPOP_GRANT_TYPE}`,
-					};
-					expect((await redeem(idJag)).error).toMatchObject(downgraded);
-					const proof = await createDpopProof(key, { url: rasTokenUrl });
-					expect(
-						(await redeem(idJag, rasAgent, {}, { DPoP: proof })).error,
-					).toMatchObject(downgraded);
-					expect(warn).toHaveBeenCalledWith(
-						expect.stringContaining(rasAgent.client_id),
+						error_description:
+							"the ID-JAG requires a DPoP proof of the key it is bound to",
+					});
+					expect(warn).toHaveBeenLastCalledWith(
+						expect.stringMatching(
+							`${rasAgent.client_id}.*the request has no DPoP proof`,
+						),
 					);
+
+					const stolen = await createDpopProof(await createDpopKey(), {
+						url: rasTokenUrl,
+					});
+					expect((await present(stolen)).error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG is bound to another DPoP key",
+					});
+					expect(warn).toHaveBeenLastCalledWith(
+						expect.stringMatching(
+							`${rasAgent.client_id}.*the request proves another key`,
+						),
+					);
+
+					const elsewhere = await createDpopProof(key, { url: idpTokenUrl });
+					expect((await present(elsewhere)).error).toMatchObject({
+						error: "invalid_dpop_proof",
+					});
+
+					// None of the refusals spent it.
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await present(proof)).error).toBeNull();
 				});
 
 				it("refuses an ID-JAG without cnf with the grant for bound ones", async () => {
@@ -1112,16 +1166,30 @@ describe("ID-JAG", () => {
 					});
 				});
 
-				it("requires the client to be registered for the grant", async () => {
-					const { redeemBound, key, idJag } = await bootBound({
-						rasGrantTypes: [JWT_BEARER_GRANT_TYPE],
-					});
-					const { error } = await redeemBound(
-						idJag,
-						await createDpopProof(key, { url: rasTokenUrl }),
-					);
-					expect(error).toMatchObject({ error: "unauthorized_client" });
-				});
+				it.each([
+					["JWT bearer", JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+					["DPoP", JWT_DPOP_GRANT_TYPE, JWT_BEARER_GRANT_TYPE],
+				])(
+					"lets a client registered for the %s grant alone use only that one",
+					async (_, registered, other) => {
+						const { redeem, rasAgent, key, idJag } = await bootBound({
+							rasGrantTypes: [registered],
+						});
+						const present = async (grant_type: string) =>
+							redeem(
+								idJag,
+								rasAgent,
+								{ grant_type },
+								{ DPoP: await createDpopProof(key, { url: rasTokenUrl }) },
+							);
+						expect((await present(other)).error).toMatchObject({
+							error: "unauthorized_client",
+						});
+						expect((await present(registered)).data).toMatchObject({
+							token_type: "DPoP",
+						});
+					},
+				);
 
 				it("still requires client authentication", async () => {
 					const { ras, rasAgent, key, idJag } = await bootBound();

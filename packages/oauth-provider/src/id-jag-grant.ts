@@ -408,19 +408,33 @@ function boundKeyThumbprint(cnf: unknown): string | undefined {
 
 /**
  * Requires the request's DPoP proof to use the key the ID-JAG is bound to. A
- * missing proof and another key are `invalid_grant` (draft §9.11.1.2), and an
- * invalid proof is `invalid_dpop_proof` (RFC 9449 §5).
+ * missing proof and another key are `invalid_grant` (draft §9.11.1.2) and are
+ * logged, and an invalid proof is `invalid_dpop_proof` (RFC 9449 §5).
  */
 async function proveBoundKey(
 	{ ctx, provider }: OAuthExtensionGrantHandlerInput,
 	jkt: string,
+	issuer: string,
+	clientId: string,
 ) {
+	const refuse = (reason: string, description: string): never => {
+		ctx.context.logger.warn(
+			`oauthIdentityAssertionGrant: refused an ID-JAG from ${issuer} for client ${clientId}: it is bound to a DPoP key, and ${reason}`,
+		);
+		invalidGrant(description);
+	};
 	if (!getDpopProofJwt(ctx)) {
-		invalidGrant("the ID-JAG requires a DPoP proof of the key it is bound to");
+		refuse(
+			"the request has no DPoP proof",
+			"the ID-JAG requires a DPoP proof of the key it is bound to",
+		);
 	}
 	const proof = await provider.verifyDpopProof({ required: true });
 	if (proof.jkt !== jkt) {
-		invalidGrant("the ID-JAG is bound to another DPoP key");
+		refuse(
+			"the request proves another key",
+			"the ID-JAG is bound to another DPoP key",
+		);
 	}
 }
 
@@ -453,21 +467,19 @@ async function redeemIdJag(
 		invalidGrant("the ID-JAG was issued for another client");
 	}
 
-	// An ID-JAG bound to a key has a grant type of its own (draft §4.4), and
-	// the bearer grant refuses it with or without a proof
-	// (draft-parecki-oauth-jwt-dpop-grant §5.2). The key is proven before the
-	// user is resolved, which can link an account.
+	// A bound ID-JAG needs a proof of its key with either grant. The drafts give
+	// it a grant type of its own (§4.4) and have a server refuse it with the JWT
+	// bearer grant, proof or not (draft-parecki-oauth-jwt-dpop-grant §5.2). This
+	// server departs from that on purpose, so that clients of other
+	// implementations, which send it with the bearer grant and a proof, keep
+	// working. What that rule prevents, a bound ID-JAG redeemed without its key,
+	// stays refused. The key is proven before the user is resolved, which can
+	// link an account.
 	const jkt = boundKeyThumbprint(claims.cnf);
-	if (grantType === JWT_DPOP_GRANT_TYPE) {
-		if (!jkt) invalidGrant("the ID-JAG is not bound to a DPoP key");
-		await proveBoundKey(input, jkt);
-	} else if (jkt) {
-		ctx.context.logger.warn(
-			`oauthIdentityAssertionGrant: refused an ID-JAG from ${trusted.issuer} for client ${client.clientId}: it is bound to a DPoP key, so the client must present it with grant_type ${JWT_DPOP_GRANT_TYPE}, which it must be registered for`,
-		);
-		invalidGrant(
-			`the ID-JAG is bound to a DPoP key; present it with grant_type ${JWT_DPOP_GRANT_TYPE}`,
-		);
+	if (jkt) {
+		await proveBoundKey(input, jkt, trusted.issuer, client.clientId);
+	} else if (grantType === JWT_DPOP_GRANT_TYPE) {
+		invalidGrant("the ID-JAG is not bound to a DPoP key");
 	}
 
 	// Each resource the identity provider granted must be one this server
@@ -558,10 +570,11 @@ async function redeemIdJag(
  * client and resources allow, never `openid` or `offline_access`, and comes
  * without a refresh token or ID token.
  *
- * An ID-JAG whose `cnf` binds it to a DPoP key is accepted only with
- * `grant_type=urn:ietf:params:oauth:grant-type:jwt-dpop` and a DPoP proof of
- * that key, and the access token is bound to the same key. The client must be
- * registered for that grant.
+ * An ID-JAG whose `cnf` binds it to a DPoP key is accepted only with a DPoP
+ * proof of that key, and the access token is bound to the same key. Its grant
+ * is `urn:ietf:params:oauth:grant-type:jwt-dpop`; the JWT bearer grant takes
+ * it too, which the draft does not allow, for clients that send it that way.
+ * A client can use only the grants it is registered for.
  *
  * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
  *
