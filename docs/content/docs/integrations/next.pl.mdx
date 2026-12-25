@@ -329,7 +329,7 @@ export const config = {
   ```
 </Callout>
 
-Możesz też użyć funkcji pomocniczej `getCookieCache`, aby pobrać obiekt sesji z pamięci podręcznej w pliku cookie. Sprawdza ona tę pamięć sekretami, które `entroAuth()` znajduje w środowisku (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); jeśli ustawiasz je w opcjach, przekaż jej te same `secrets` lub `secret`.
+Możesz też użyć funkcji pomocniczej `getCookieCache`, aby pobrać obiekt sesji z pamięci podręcznej w pliku cookie. Sprawdza ona tę pamięć sekretami, które `entroAuth()` znajduje w środowisku (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); jeśli ustawiasz je w opcjach, przekaż jej te same `secrets` lub `secret`. To optymistyczny odczyt, który pozwala zdecydować, dokąd skierować odwiedzającego, a nie sprawdzenie autoryzacji: funkcja nie pyta, czy sesja nadal istnieje, i ufa pamięci podręcznej utworzonej dowolnym z podanych jej sekretów, więc usuń z listy sekret, który wyciekł. Na każdej stronie i trasie sprawdzaj sesję za pomocą `auth.api.getSession`.
 
 ```ts title="middleware.ts"
 import { getCookieCache } from "entro-auth/cookies";

@@ -562,7 +562,7 @@ if (cached?.claims?.org) {
 Claimy są obliczane przy każdym zapisie pamięci podręcznej: przy logowaniu, gdy sesja się zmienia (na przykład przy przełączeniu organizacji), oraz gdy wygasła pamięć podręczna jest ponownie wypełniana z bazy danych. Między dwoma zapisami plik cookie mówi to, co było prawdą w chwili pierwszego z nich.
 
 <Callout type="warn">
-  `maxAge` określa, jak bardzo nieaktualny może być claim i jak długo unieważniona sesja lub zmieniona rola nadal przechodzi sprawdzenie, które czyta tylko plik cookie. Ustaw go na krótko, a wszystko, co musi być aktualne, niech wywołuje `auth.api.getSession`. Gdy `getCookieCache` zwraca `null`, pamięć podręczna wygasła: przejdź wtedy na `getSession`, które czyta bazę danych i ponownie zapisuje pamięć podręczną.
+  `maxAge` określa, jak bardzo nieaktualny może być claim i jak długo unieważniona sesja lub zmieniona rola nadal przechodzi sprawdzenie, które czyta tylko plik cookie. Ustaw go na krótko, a wszystko, co musi być aktualne, niech wywołuje `auth.api.getSession`. Gdy `getCookieCache` zwraca `null`, pamięć podręczna wygasła: przejdź wtedy na `getSession`, które czyta bazę danych i ponownie zapisuje pamięć podręczną. Ta funkcja pomocnicza to optymistyczny odczyt na potrzeby routingu, a nie sprawdzenie autoryzacji: ufa pamięci podręcznej utworzonej dowolnym z podanych jej sekretów, więc usuń z listy sekret, który wyciekł.
 </Callout>
 
 ### Wersjonowanie sesji bezstanowych \[#versioning-stateless-sessions]

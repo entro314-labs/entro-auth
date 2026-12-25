@@ -329,7 +329,7 @@ export const config = {
   ```
 </Callout>
 
-Alternatively, you can use the `getCookieCache` helper to get the session object from the cookie cache. It checks the cache with the secrets `entroAuth()` finds in the environment (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); if you set them in the options instead, pass the same `secrets` or `secret` to it.
+Alternatively, you can use the `getCookieCache` helper to get the session object from the cookie cache. It checks the cache with the secrets `entroAuth()` finds in the environment (`ENTRO_AUTH_SECRETS`, `ENTRO_AUTH_SECRET`, `AUTH_SECRET`); if you set them in the options instead, pass the same `secrets` or `secret` to it. This is an optimistic read to decide where to send a visitor, not an authorization check: it does not ask whether the session still exists, and it trusts a cache made with any secret it is given, so remove a secret that has leaked from the list. Check the session with `auth.api.getSession` in each page or route.
 
 ```ts title="middleware.ts"
 import { getCookieCache } from "entro-auth/cookies";

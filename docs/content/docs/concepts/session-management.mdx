@@ -562,7 +562,7 @@ if (cached?.claims?.org) {
 The claims are computed each time the cache is written: at sign in, when the session changes (switching organization, for example), and when a cache that ran out is filled from the database again. Between two writes the cookie says what was true at the first one.
 
 <Callout type="warn">
-  `maxAge` is how stale a claim can get, and how long a revoked session or a changed role still passes a check that reads only the cookie. Keep it short, and have anything that must be current call `auth.api.getSession` instead. When `getCookieCache` answers `null` the cache has run out: fall back to `getSession`, which reads the database and writes the cache again.
+  `maxAge` is how stale a claim can get, and how long a revoked session or a changed role still passes a check that reads only the cookie. Keep it short, and have anything that must be current call `auth.api.getSession` instead. When `getCookieCache` answers `null` the cache has run out: fall back to `getSession`, which reads the database and writes the cache again. The helper is an optimistic read for routing, not an authorization check: it trusts a cache made with any secret it is given, so remove a secret that has leaked from the list.
 </Callout>
 
 ### Versioning Stateless Sessions

@@ -1088,6 +1088,17 @@ function resolveCookieCacheSecret(
 	return secret;
 }
 
+/**
+ * Reads the session from the cookie cache, without a request or a query, for
+ * code that decides where to send a visitor, such as a middleware.
+ *
+ * It is an optimistic read and not an authorization check. It does not ask
+ * whether the session still exists or belongs to the session cookie, and does
+ * not know the `cookieCache.maxAge` of the instance. A cache made with any
+ * secret it is given is taken at its word, so a secret that has leaked has to be
+ * removed from the list. Use `auth.api.getSession` for whatever needs a person
+ * to be signed in.
+ */
 export const getCookieCache = async <
 	S extends CookieCachePayload = CookieCachePayload,
 >(
