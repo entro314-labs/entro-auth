@@ -1607,6 +1607,48 @@ describe("base context creation", () => {
 			vi.unstubAllEnvs();
 		});
 
+		it.each([
+			{ isProduction: true, saysEmailsAreRefused: true },
+			{ isProduction: false, saysEmailsAreRefused: false },
+		])(
+			"warns at startup that emails with a link are refused without a base URL (production: $isProduction)",
+			async ({ isProduction, saysEmailsAreRefused }) => {
+				vi.stubEnv("ENTRO_AUTH_URL", "");
+				vi.doMock("@entro-auth/core/env", async () => {
+					const actual = await vi.importActual("@entro-auth/core/env");
+					return { ...actual, isProduction, isTest: () => false };
+				});
+				vi.resetModules();
+
+				const { createAuthContext } = await import("../context/create-context");
+				const { getAdapter } = await import("../db/adapter-kysely");
+				const log = vi.fn();
+				const opts: EntroAuthOptions = {
+					secret: "a-secret-of-at-least-32-characters-0123456789",
+					database: new DatabaseSync(":memory:"),
+					logger: { level: "warn", log },
+				};
+				await createAuthContext(await getAdapter(opts), opts);
+
+				const baseURLWarnings = log.mock.calls.filter(
+					([level, message]) =>
+						level === "warn" &&
+						typeof message === "string" &&
+						message.includes("Base URL is not set"),
+				);
+				expect(baseURLWarnings).toHaveLength(1);
+				expect(
+					String(baseURLWarnings[0]?.[1]).includes(
+						"In production, emails that carry a link",
+					),
+				).toBe(saysEmailsAreRefused);
+
+				vi.doUnmock("@entro-auth/core/env");
+				vi.resetModules();
+				vi.unstubAllEnvs();
+			},
+		);
+
 		it("should log a warning when secret is too short", async () => {
 			vi.stubEnv("ENTRO_AUTH_SECRET", "");
 			vi.stubEnv("AUTH_SECRET", "");

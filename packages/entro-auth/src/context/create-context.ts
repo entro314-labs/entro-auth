@@ -158,7 +158,11 @@ export async function createAuthContext<Options extends EntroAuthOptions>(
 
 	if (!baseURL && !isDynamicConfig) {
 		logger.warn(
-			`[entro-auth] Base URL is not set. Set the baseURL option or ENTRO_AUTH_URL env, or use a dynamic baseURL with allowedHosts for multi-host setups. Without it the origin is derived from the incoming request, and callbacks and redirects may not work correctly.`,
+			`[entro-auth] Base URL is not set. Set the baseURL option or ENTRO_AUTH_URL env, or use a dynamic baseURL with allowedHosts for multi-host setups. Without it the origin is derived from the incoming request, and callbacks and redirects may not work correctly.${
+				isProduction
+					? " In production, emails that carry a link (password reset, email verification, account deletion, magic link) are refused until it is set, because the link's host would be whatever the request names."
+					: ""
+			}`,
 		);
 	}
 
