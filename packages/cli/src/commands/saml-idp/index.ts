@@ -125,9 +125,35 @@ const inspect = new Command("inspect")
 		),
 	);
 
+const keygen = new Command("keygen")
+	.description(
+		"make an RSA signing key and a self-signed certificate for an identity provider",
+	)
+	.requiredOption("--cert-out <file>", "where to write the certificate")
+	.option(
+		"--key-out <file>",
+		"where to write the private key, readable by you only (mode 0600)",
+	)
+	.option(
+		"--print-key",
+		"print the private key on standard output instead, alone, to pipe it into a secret store",
+	)
+	.option("--cn <name>", "the certificate's common name", "saml-idp")
+	.option("--days <days>", "how long the certificate is valid", "730")
+	.option("--bits <bits>", "the key's size: 2048, 3072 or 4096", "3072")
+	.option("--force", "replace files that exist")
+	.option(...json)
+	.addHelpText("after", EXIT_CODES)
+	.action((options: { json?: boolean }) =>
+		print(options.json === true, async () =>
+			(await import("./keygen")).keygen(options),
+		),
+	);
+
 export const samlIdp = new Command("saml-idp")
 	.description(
 		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
 	)
 	.addCommand(decode)
-	.addCommand(inspect);
+	.addCommand(inspect)
+	.addCommand(keygen);
