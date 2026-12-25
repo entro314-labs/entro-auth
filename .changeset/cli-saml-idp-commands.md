@@ -1,0 +1,9 @@
+---
+"@entro-auth/cli": minor
+---
+
+New commands for a SAML identity provider built with `@entro-auth/saml-idp`, under `npx @entro-auth/cli@latest saml-idp`:
+
+- `decode` explains a captured SAMLRequest or SAMLResponse, from a URL, a form body, base64 or XML, and checks its signatures, dates and addressees as its receiver would. It decrypts an encrypted assertion when given the service provider's key.
+
+Commands that contact a server refuse private and local addresses unless given `--allow-private`, and never follow a redirect. Each takes `--json`, and exits with 1 when a check failed and 2 when it could not run.

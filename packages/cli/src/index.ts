@@ -11,6 +11,7 @@ import { init } from "./commands/init";
 import { login, logout } from "./commands/login";
 import { mcp } from "./commands/mcp";
 import { migrate } from "./commands/migrate";
+import { samlIdp } from "./commands/saml-idp";
 import { generateSecret } from "./commands/secret";
 import { upgrade } from "./commands/upgrade";
 import { cliVersion } from "./version";
@@ -36,6 +37,7 @@ async function main() {
 		.addCommand(login)
 		.addCommand(logout)
 		.addCommand(mcp)
+		.addCommand(samlIdp)
 		.addCommand(upgrade)
 		.version(cliVersion)
 		.description("Entro Auth CLI")

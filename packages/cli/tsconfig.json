@@ -12,6 +12,9 @@
     },
     {
       "path": "../drizzle-adapter/tsconfig.json"
+    },
+    {
+      "path": "../saml-idp/tsconfig.json"
     }
   ],
   "include": ["**/*.ts", "package.json"]

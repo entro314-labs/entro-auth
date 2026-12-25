@@ -60,6 +60,7 @@
     "@clack/prompts": "^1.9.0",
     "@entro-auth/core": "workspace:*",
     "@entro-auth/drizzle-adapter": "workspace:*",
+    "@entro-auth/saml-idp": "workspace:*",
     "c12": "^4.0.0-rc.4",
     "chalk": "^6.0.1",
     "commander": "^15.1.0",

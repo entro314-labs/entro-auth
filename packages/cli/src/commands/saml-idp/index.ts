@@ -1,0 +1,109 @@
+import chalk from "chalk";
+import { Command } from "commander";
+import type { Report } from "./report";
+
+/** What a command hands back to be printed. */
+interface Result {
+	report: Report;
+	/** Printed after the report. */
+	appendix?: string;
+	/** What the command is for, alone on standard output; the report then goes to standard error. */
+	output?: string;
+}
+
+/**
+ * Prints a command's result. Exit codes: 0 when every check passed, 1 when one failed, and 2 when
+ * the command could not do its work.
+ */
+async function print(json: boolean, run: () => Promise<Result>): Promise<void> {
+	// Loaded with the commands: the other commands of the CLI start without the SAML code.
+	const { hasFailed, renderJson, renderText } = await import("./report");
+	const { isInputError } = await import("./input");
+	let result: Result;
+	try {
+		result = await run();
+	} catch (e) {
+		if (!isInputError(e)) throw e;
+		const { logSafe } = await import("@entro-auth/saml-idp/tools");
+		console.error(chalk.red(`Error: ${logSafe(e.message, 1000)}`));
+		process.exitCode = 2;
+		return;
+	}
+	const { report, appendix, output } = result;
+	const rendered = json ? renderJson(report) : renderText(report);
+	if (output === undefined) console.log(rendered);
+	else {
+		console.error(rendered);
+		console.log(output);
+	}
+	if (appendix && !json) console.log(`\n${appendix}`);
+	process.exitCode = hasFailed(report) ? 1 : 0;
+}
+
+const collect = (value: string, previous: string[] = []) => [
+	...previous,
+	value,
+];
+
+const EXIT_CODES =
+	"\nExit codes: 0 every check passed, 1 a check failed, 2 the command could not run.";
+
+const basePath = [
+	"--base-path <path>",
+	"where Entro Auth is mounted on the identity provider",
+	"/api/auth",
+] as const;
+const allowPrivate = [
+	"--allow-private",
+	"allow http:// URLs and private or local addresses, such as localhost",
+] as const;
+const json = ["--json", "print the report as JSON"] as const;
+
+const decode = new Command("decode")
+	.description(
+		"explain a captured SAMLRequest or SAMLResponse, and check it as its receiver would",
+	)
+	.argument(
+		"[input]",
+		"a URL, a form body, base64 or XML; a file that holds it; or - for standard input",
+	)
+	.option(
+		"--cert <file>",
+		"certificate to verify with: the identity provider's for a Response, the service provider's for a request (repeatable)",
+		collect,
+	)
+	.option(
+		"--idp <url>",
+		"take the certificates of a Response from this identity provider's metadata",
+	)
+	.option(
+		"--key <file>",
+		"the service provider's private key, to decrypt an encrypted assertion",
+	)
+	.option("--sp <entity-id>", "check that the assertion is for this audience")
+	.option("--acs <url>", "check that the Response was sent to this ACS URL")
+	.option("--request-id <id>", "check that the Response answers this request")
+	.option("--sso <url>", "check that the request was sent to this SSO URL")
+	.option("--xml", "also print the message, and the decrypted assertion")
+	.option(...basePath)
+	.option(...allowPrivate)
+	.option(...json)
+	.addHelpText(
+		"after",
+		`
+A SAMLResponse signs somebody in until it expires, and holds their data: prefer
+standard input or a file to an argument, which the shell keeps in its history.
+Only --idp makes a request, for the metadata; the message is not sent anywhere.
+${EXIT_CODES}`,
+	)
+	.action((input: string | undefined, options: { json?: boolean }) =>
+		print(options.json === true, async () =>
+			(await import("./decode")).decode(input, options),
+		),
+	);
+
+export const samlIdp = new Command("saml-idp")
+	.description(
+		"inspect, debug and set up a SAML identity provider (@entro-auth/saml-idp)",
+	)
+	.addCommand(decode);
