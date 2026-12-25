@@ -1,0 +1,1 @@
+BREAKING CHANGE: the saml.algorithms policy now covers the XML signatures of an HTTP-POST response. With onDeprecated: "reject" or an allow-list, a response signed with RSA-SHA1 or digested with SHA-1 is refused; with no allow-list, an algorithm the plugin does not know is refused.
