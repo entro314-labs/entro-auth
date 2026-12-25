@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "entro-auth";
+import type { GenericEndpointContext, Session } from "entro-auth";
 import { isStateful } from "entro-auth/api";
 import { warnUserWritableFields } from "../attributes";
 import { ERROR_STATUS, SAML_IDP_ERROR_CODES } from "../errors";
@@ -33,7 +33,7 @@ import {
 import type { SpDirectory } from "../saml/sp-directory";
 import type { SpMetadataCache } from "../saml/sp-metadata-refresh";
 import type { TenantDirectory } from "../saml/tenant-directory";
-import { TenantKeyError } from "../saml/tenant-keys";
+import { isTenantKeyError } from "../saml/tenant-keys";
 import type { KeySecret, TenantKeyStore } from "../saml/tenant-keys";
 import { recordExchangeable } from "../storage/exchange-record";
 import { recordParticipant, sessionIndexOf } from "../storage/participants";
@@ -104,7 +104,7 @@ function spIdentity(
 ): Promise<IdpIdentity | undefined> {
 	return identityFor(
 		state,
-		ctx.context.adapter as any,
+		ctx.context.adapter,
 		keySecrets(ctx, state),
 		ctx.context.baseURL,
 		sp,
@@ -124,7 +124,7 @@ export async function reachableIdentity(
 	try {
 		return await spIdentity(ctx, state, sp);
 	} catch (e) {
-		if (!(e instanceof TenantKeyError)) throw e;
+		if (!isTenantKeyError(e)) throw e;
 		ctx.context.logger.error(`[saml-idp] ${e.message}`);
 		return undefined;
 	}
@@ -144,18 +144,18 @@ export async function routeIdentity(
 	if (tenantKey === undefined)
 		return resolveRootIdentity(
 			state,
-			ctx.context.adapter as any,
+			ctx.context.adapter,
 			keySecrets(ctx, state),
 			base,
 			warn,
 		);
 	const tenant =
 		state.tenants &&
-		(await state.tenants.byKey(ctx.context.adapter as any, tenantKey));
+		(await state.tenants.byKey(ctx.context.adapter, tenantKey));
 	return tenant
 		? resolveTenantIdentity(
 				state,
-				ctx.context.adapter as any,
+				ctx.context.adapter,
 				keySecrets(ctx, state),
 				base,
 				tenant,
@@ -174,7 +174,7 @@ export function spById(
 	state: PluginState,
 	id: string,
 ) {
-	return state.directory.byId(ctx.context.adapter as any, id, lookupLog(ctx));
+	return state.directory.byId(ctx.context.adapter, id, lookupLog(ctx));
 }
 
 /** The SP with certificates from its metadata URL merged in (D-026); unchanged without one. */
@@ -193,14 +193,11 @@ export function prepareSp(
 	);
 }
 
+/** A session row, with the admin plugin's field. */
+type SessionRow = Session & { impersonatedBy?: unknown };
+
 type SessionWithUser = {
-	session: {
-		id: string;
-		token: string;
-		createdAt: Date;
-		expiresAt: Date;
-		impersonatedBy?: unknown;
-	};
+	session: SessionRow;
 	user: { id: string };
 };
 
@@ -302,7 +299,7 @@ async function eligiblePrincipal(
 	state: PluginState,
 	session: SessionWithUser,
 	now: Date,
-): Promise<{ user: SamlIdpUser; session: Record<string, unknown> } | Refusal> {
+): Promise<{ user: SamlIdpUser; session: Session } | Refusal> {
 	const user = (await ctx.context.internalAdapter.findUserById(
 		session.user.id,
 	)) as SamlIdpUser | null;
@@ -323,25 +320,16 @@ async function eligiblePrincipal(
 	const sessionsInDatabase =
 		!opts.secondaryStorage || opts.session?.storeSessionInDatabase === true;
 	let impersonatedBy = session.session.impersonatedBy;
-	let current:
-		| ({ expiresAt: Date | string; impersonatedBy?: unknown } & Record<
-				string,
-				unknown
-		  >)
-		| null
-		| undefined;
+	let current: SessionRow | null | undefined;
 	if (sessionsInDatabase) {
-		current = (await ctx.context.adapter.findOne({
+		current = await ctx.context.adapter.findOne<SessionRow>({
 			model: "session",
 			where: [{ field: "token", value: session.session.token }],
-		})) as typeof current;
+		});
 	} else if (isStateful(ctx)) {
 		current =
-			(
-				(await ctx.context.internalAdapter.findSession(
-					session.session.token,
-				)) as { session: NonNullable<typeof current> } | null
-			)?.session ?? null;
+			(await ctx.context.internalAdapter.findSession(session.session.token))
+				?.session ?? null;
 	}
 	if (current !== undefined) {
 		if (!current)
@@ -362,7 +350,7 @@ async function eligiblePrincipal(
 	// not the copy from the start of the request.
 	return {
 		user,
-		session: (current ?? session.session) as Record<string, unknown>,
+		session: current ?? session.session,
 	};
 }
 
@@ -438,7 +426,7 @@ export async function issueResponse(
 		identity = await spIdentity(ctx, state, sp);
 	} catch (e) {
 		// The tenant's own key can't be used (D-058): refuse, never sign with another key.
-		if (!(e instanceof TenantKeyError)) throw e;
+		if (!isTenantKeyError(e)) throw e;
 		return fail(ctx, state, "INTERNAL_ERROR", e.message, {
 			spId: sp.id,
 			...tenantOf(sp),
@@ -489,14 +477,10 @@ export async function issueResponse(
 	if (orgPlugin)
 		warnClaimableOrganizations(
 			ctx.context.logger,
-			ctx.context.options.plugins as any,
+			ctx.context.options.plugins,
 			sp,
 		);
-	warnUserWritableFields(
-		ctx.context.logger,
-		ctx.context.options.user as any,
-		sp,
-	);
+	warnUserWritableFields(ctx.context.logger, ctx.context.options.user, sp);
 	if (sp.organization && !orgPlugin)
 		return fail(
 			ctx,
@@ -508,10 +492,7 @@ export async function issueResponse(
 	let organizations: OrganizationMembership[] = [];
 	if (orgPlugin) {
 		try {
-			organizations = await loadMemberships(
-				ctx.context.adapter as any,
-				user.id,
-			);
+			organizations = await loadMemberships(ctx.context.adapter, user.id);
 		} catch (e) {
 			ctx.context.logger.error(
 				`[saml-idp] could not load organization memberships for SP ${sp.id}`,
@@ -536,7 +517,7 @@ export async function issueResponse(
 	try {
 		verdict = await sp.authorize({
 			user,
-			session: principal.session as any,
+			session: principal.session,
 			serviceProvider: serviceProviderInfo(sp),
 			organizations,
 		});
@@ -601,7 +582,7 @@ export async function issueResponse(
 		try {
 			achievedClass = await levels.current({
 				user,
-				session: principal.session as any,
+				session: principal.session,
 				serviceProvider: serviceProviderInfo(sp),
 				...(asked
 					? {
@@ -678,7 +659,7 @@ export async function issueResponse(
 	const fieldProblem =
 		sp.nameIdField === undefined
 			? undefined
-			: nameIdFieldProblem(sp.nameIdField, ctx.context.options as any);
+			: nameIdFieldProblem(sp.nameIdField, ctx.context.options);
 	if (fieldProblem) {
 		ctx.context.logger.error(
 			`[saml-idp] SP ${sp.id}: ${fieldProblem}; not issuing`,
@@ -814,7 +795,7 @@ export async function issueResponse(
 		// would skip this SP and still report Success.
 		try {
 			await recordParticipant(
-				ctx.context.adapter as any,
+				ctx.context.adapter,
 				session.session.id,
 				user.id,
 				{ spId: sp.id, nameId, nameIdFormat: sp.nameIdFormat, sessionIndex },

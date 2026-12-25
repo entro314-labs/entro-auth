@@ -23,6 +23,7 @@ import {
 	X509Certificate,
 } from "node:crypto";
 import type { KeyObject } from "node:crypto";
+import type { Where } from "@entro-auth/core/db/adapter";
 import { symmetricDecrypt, symmetricEncrypt } from "entro-auth/crypto";
 import type { ResolvedSigning, ResolvedSigningSettings } from "../types";
 import { selfSignedCertificate } from "./certificate";
@@ -100,7 +101,20 @@ export interface TenantKeyRow {
 /** The secret that encrypts tenant keys: `tenants.keyEncryptionSecret`, else Entro Auth's. */
 export type KeySecret = Parameters<typeof symmetricEncrypt>[0]["key"];
 
-export class TenantKeyError extends Error {}
+const TENANT_KEY_ERROR = Symbol.for("@entro-auth/saml-idp:TenantKeyError");
+
+/** A stored or given signing key that can't be used. */
+function tenantKeyError(message: string): Error {
+	const error = new Error(message);
+	Object.defineProperty(error, TENANT_KEY_ERROR, { value: true });
+	return error;
+}
+
+export function isTenantKeyError(e: unknown): e is Error {
+	return (
+		e instanceof Error && TENANT_KEY_ERROR in e && e[TENANT_KEY_ERROR] === true
+	);
+}
 
 /** `next`/`active` rows collide on this; other states get a unique value. */
 export function stateKeyOf(tenantId: string, state: TenantKeyState): string {
@@ -148,7 +162,7 @@ export async function decryptTenantKey(
 			await symmetricDecrypt({ key: secret, data: row.encryptedPrivateKey }),
 		);
 	} catch (e) {
-		throw new TenantKeyError(
+		throw tenantKeyError(
 			`${ownerLabel(row.tenantId)}, key ${row.kid}: can't be decrypted (${(e as Error).message})`,
 		);
 	}
@@ -159,7 +173,7 @@ export async function decryptTenantKey(
 		plain.kid !== row.kid ||
 		typeof plain.privateKeyPem !== "string"
 	)
-		throw new TenantKeyError(
+		throw tenantKeyError(
 			`${ownerLabel(row.tenantId)}, key ${row.kid}: the stored key belongs to another row`,
 		);
 	return plain.privateKeyPem;
@@ -176,20 +190,18 @@ export function checkKeyPair(
 		key = createPrivateKey(privateKeyPem);
 		cert = new X509Certificate(certificatePem);
 	} catch (e) {
-		throw new TenantKeyError(
+		throw tenantKeyError(
 			`the key or certificate can't be parsed (${(e as Error).message})`,
 		);
 	}
 	if (key.asymmetricKeyType !== "rsa")
-		throw new TenantKeyError(
-			`the key must be RSA, got ${key.asymmetricKeyType}`,
-		);
+		throw tenantKeyError(`the key must be RSA, got ${key.asymmetricKeyType}`);
 	if ((key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048)
-		throw new TenantKeyError("the key must be at least 2048 bits");
+		throw tenantKeyError("the key must be at least 2048 bits");
 	const spki = (k: KeyObject) =>
 		k.export({ type: "spki", format: "pem" }).toString();
 	if (spki(cert.publicKey) !== spki(createPublicKey(key)))
-		throw new TenantKeyError("the certificate doesn't match the key");
+		throw tenantKeyError("the certificate doesn't match the key");
 	return { key, notAfter: new Date(cert.validTo) };
 }
 
@@ -231,7 +243,7 @@ export const newKid = () =>
 type Adapter = {
 	findMany(args: {
 		model: string;
-		where: { field: string; value: unknown }[];
+		where: Where[];
 		limit?: number;
 		sortBy?: { field: string; direction: "asc" | "desc" };
 	}): Promise<unknown[]>;
@@ -241,10 +253,7 @@ export type WritableKeyAdapter = Adapter & {
 		model: string;
 		data: Record<string, unknown>;
 	}): Promise<unknown>;
-	delete(args: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	delete(args: { model: string; where: Where[] }): Promise<unknown>;
 };
 type Signing = ResolvedSigning;
 
@@ -255,38 +264,24 @@ export interface SigningBase {
 	shared?: (() => Promise<Signing>) | undefined;
 }
 
+/** An owner's first key: the certificate's name when generated, or an existing key brought along. */
+interface FirstKey {
+	commonName: string;
+	initial?: { privateKeyPem: string; certificate: string } | undefined;
+}
+
 /**
  * A tenant's keys, and the signing configuration they give, per isolate. Rows are cached for
  * `cacheMs` like tenants (a rotation reaches other isolates within that time); a decrypted key
  * is cached by row, so a rotation or a re-read never reuses another row's key.
  */
-export class TenantKeyStore {
-	private readonly rows = new Map<
-		string,
-		{ rows: TenantKeyRow[]; expires: number }
-	>();
-	private readonly keys = new Map<string, { key: KeyObject; pem: string }>();
-	private readonly generating = new Map<string, Promise<boolean>>();
-	private readonly failed = new Map<
-		string,
-		{ until: number; error: unknown }
-	>();
+export interface TenantKeyStore {
 	/** Told when `ensureFirstKey` stores a key (the `signing-key.changed` event, D-080). */
 	onGenerated:
 		| ((tenantId: string, kid: string, imported: boolean) => void)
 		| undefined;
-
-	constructor(
-		private readonly cacheMs: number,
-		private readonly now: () => number = Date.now,
-	) {}
-
 	/** Forget cached rows: one owner's, or every owner's. */
-	invalidate(tenantId?: string): void {
-		if (tenantId === undefined) this.rows.clear();
-		else this.rows.delete(tenantId);
-	}
-
+	invalidate(tenantId?: string): void;
 	/**
 	 * An owner with no key rows at all gets its first key, active at once (the root's managed key,
 	 * D-080): `initial` when given (an existing key brought along), else a generated one. Made once
@@ -295,25 +290,59 @@ export class TenantKeyStore {
 	 * first key keeps the earliest and deletes the others, so the last writer always leaves one. A failure that isn't a lost race is remembered for FAILED_RETRY_MS, so a
 	 * broken table doesn't cost a key generation on every request. True when this call stored the key.
 	 */
-	async ensureFirstKey(
+	ensureFirstKey(
 		adapter: WritableKeyAdapter,
 		secret: KeySecret,
 		tenantId: string,
-		first: {
-			commonName: string;
-			initial?: { privateKeyPem: string; certificate: string } | undefined;
-		},
-		now: () => Date = () => new Date(this.now()),
+		first: FirstKey,
+		now?: () => Date,
+	): Promise<boolean>;
+	/** The tenant's rows, exactly its own (a case-insensitive collation must not widen them). */
+	load(adapter: Adapter, tenantId: string): Promise<TenantKeyRow[]>;
+	/**
+	 * What the owner signs with, and the certificates its metadata publishes: its active key with
+	 * its next and previous certificates, or, for a tenant before it has one, the shared key with
+	 * its next. Throws a tenant key error when its active key can't be used; the caller refuses the request.
+	 */
+	signing(
+		adapter: Adapter,
+		secret: KeySecret,
+		tenantId: string,
+		base: SigningBase,
+		warn?: (message: string) => void,
+	): Promise<Signing>;
+}
+
+export function createTenantKeyStore(
+	cacheMs: number,
+	clock: () => number = Date.now,
+): TenantKeyStore {
+	const cached = new Map<string, { rows: TenantKeyRow[]; expires: number }>();
+	const keys = new Map<string, { key: KeyObject; pem: string }>();
+	const generating = new Map<string, Promise<boolean>>();
+	const failures = new Map<string, { until: number; error: unknown }>();
+
+	function invalidate(tenantId?: string): void {
+		if (tenantId === undefined) cached.clear();
+		else cached.delete(tenantId);
+	}
+
+	async function ensureFirstKey(
+		adapter: WritableKeyAdapter,
+		secret: KeySecret,
+		tenantId: string,
+		first: FirstKey,
+		now: () => Date = () => new Date(clock()),
 	): Promise<boolean> {
-		if ((await this.load(adapter, tenantId)).length > 0) return false;
-		const failed = this.failed.get(tenantId);
-		if (failed && failed.until > this.now()) throw failed.error;
-		let pending = this.generating.get(tenantId);
+		if ((await load(adapter, tenantId)).length > 0) return false;
+		const failed = failures.get(tenantId);
+		if (failed && failed.until > clock()) throw failed.error;
+		let pending = generating.get(tenantId);
 		if (!pending) {
 			pending = (async () => {
 				// A fresh read: the cached empty list may predate another instance's key.
-				this.invalidate(tenantId);
-				if ((await this.load(adapter, tenantId)).length > 0) return false;
+				invalidate(tenantId);
+				if ((await load(adapter, tenantId)).length > 0) return false;
 				const { privateKeyPem, certificate } =
 					first.initial ?? generateSigningKey(first.commonName, now());
 				const { notAfter } = checkKeyPair(privateKeyPem, certificate);
@@ -343,24 +372,20 @@ export class TenantKeyStore {
 					});
 				} catch (e) {
 					// Another isolate or instance stored one first: use it. Anything else is a real failure.
-					this.invalidate(tenantId);
-					if (
-						(await this.load(adapter, tenantId)).some(
-							(r) => r.state === "active",
-						)
-					)
+					invalidate(tenantId);
+					if ((await load(adapter, tenantId)).some((r) => r.state === "active"))
 						return false;
-					this.failed.set(tenantId, {
-						until: this.now() + FAILED_RETRY_MS,
+					failures.set(tenantId, {
+						until: clock() + FAILED_RETRY_MS,
 						error: e,
 					});
 					throw e;
 				}
-				this.invalidate(tenantId);
+				invalidate(tenantId);
 				// Without the UNIQUE index (a hand-written schema), several writers can get in. Any writer
 				// that sees more than one first key (active, made by no one) keeps the earliest and deletes
 				// the others: every writer re-reads after its own write, so the last one always sees them all.
-				const firsts = (await this.load(adapter, tenantId))
+				const firsts = (await load(adapter, tenantId))
 					.filter((r) => r.state === "active" && (r.updatedBy ?? null) === null)
 					.sort(
 						(a, b) =>
@@ -374,21 +399,23 @@ export class TenantKeyStore {
 							model: TENANT_KEY_MODEL,
 							where: [{ field: "id", value: extra.id }],
 						});
-					this.invalidate(tenantId);
+					invalidate(tenantId);
 					if (firsts[0]?.kid !== kid) return false;
 				}
-				this.onGenerated?.(tenantId, kid, first.initial !== undefined);
+				store.onGenerated?.(tenantId, kid, first.initial !== undefined);
 				return true;
-			})().finally(() => this.generating.delete(tenantId));
-			this.generating.set(tenantId, pending);
+			})().finally(() => generating.delete(tenantId));
+			generating.set(tenantId, pending);
 		}
 		return pending;
 	}
 
-	/** The tenant's rows, exactly its own (a case-insensitive collation must not widen them). */
-	async load(adapter: Adapter, tenantId: string): Promise<TenantKeyRow[]> {
-		const hit = this.rows.get(tenantId);
-		if (hit && hit.expires > this.now()) return hit.rows;
+	async function load(
+		adapter: Adapter,
+		tenantId: string,
+	): Promise<TenantKeyRow[]> {
+		const hit = cached.get(tenantId);
+		if (hit && hit.expires > clock()) return hit.rows;
 		// Newest first: with retired rows pruned (KEEP_RETIRED) a tenant has at most nine rows.
 		const found = (await adapter.findMany({
 			model: TENANT_KEY_MODEL,
@@ -397,35 +424,28 @@ export class TenantKeyStore {
 			sortBy: { field: "createdAt", direction: "desc" },
 		})) as TenantKeyRow[];
 		const rows = found.filter((r) => r.tenantId === tenantId);
-		if (this.cacheMs > 0) {
-			if (this.rows.size >= MAX_CACHE_ENTRIES) this.rows.clear();
-			this.rows.set(tenantId, { rows, expires: this.now() + this.cacheMs });
+		if (cacheMs > 0) {
+			if (cached.size >= MAX_CACHE_ENTRIES) cached.clear();
+			cached.set(tenantId, { rows, expires: clock() + cacheMs });
 		}
 		return rows;
 	}
 
-	/**
-	 * What the owner signs with, and the certificates its metadata publishes: its active key with
-	 * its next and previous certificates, or, for a tenant before it has one, the shared key with
-	 * its next. Throws TenantKeyError when its active key can't be used; the caller refuses the request.
-	 */
-	async signing(
+	async function signing(
 		adapter: Adapter,
 		secret: KeySecret,
 		tenantId: string,
 		base: SigningBase,
 		warn?: (message: string) => void,
 	): Promise<Signing> {
-		const rows = await this.load(adapter, tenantId);
+		const rows = await load(adapter, tenantId);
 		const of = (state: TenantKeyState) => rows.filter((r) => r.state === state);
 		const active = of("active");
 		const published = [...of("next"), ...of("previous")].map(
 			(r) => r.certificate,
 		);
 		if (active.length > 1)
-			throw new TenantKeyError(
-				`${ownerLabel(tenantId)}: more than one active key`,
-			);
+			throw tenantKeyError(`${ownerLabel(tenantId)}: more than one active key`);
 		const own = active[0];
 		if (!own) {
 			// Only a tenant that has never had a key of its own signs with the shared one. Once it has
@@ -435,9 +455,7 @@ export class TenantKeyStore {
 				!base.shared ||
 				rows.some((r) => r.kid !== SHARED_KID && r.state !== "next")
 			)
-				throw new TenantKeyError(
-					`${ownerLabel(tenantId)}: no active signing key`,
-				);
+				throw tenantKeyError(`${ownerLabel(tenantId)}: no active signing key`);
 			const shared = await base.shared();
 			return {
 				...shared,
@@ -448,15 +466,15 @@ export class TenantKeyStore {
 			};
 		}
 		const cacheKey = `${own.id}\u0000${own.kid}\u0000${own.encryptedPrivateKey.length}`;
-		let loaded = this.keys.get(cacheKey);
+		let loaded = keys.get(cacheKey);
 		if (!loaded) {
 			const pem = await decryptTenantKey(secret, own);
 			loaded = { key: checkKeyPair(pem, own.certificate).key, pem };
 			// Once per key and isolate, when it is loaded.
 			const expiring = expiryWarning(own);
 			if (expiring) warn?.(`[saml-idp] ${ownerLabel(tenantId)}: ${expiring}`);
-			if (this.keys.size >= MAX_CACHE_ENTRIES) this.keys.clear();
-			this.keys.set(cacheKey, loaded);
+			if (keys.size >= MAX_CACHE_ENTRIES) keys.clear();
+			keys.set(cacheKey, loaded);
 		}
 		return {
 			...base.settings,
@@ -466,4 +484,13 @@ export class TenantKeyStore {
 			additionalCertificates: published.filter((c) => c !== own.certificate),
 		};
 	}
+
+	const store: TenantKeyStore = {
+		onGenerated: undefined,
+		invalidate,
+		ensureFirstKey,
+		load,
+		signing,
+	};
+	return store;
 }

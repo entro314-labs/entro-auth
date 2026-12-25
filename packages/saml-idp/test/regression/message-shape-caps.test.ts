@@ -9,7 +9,7 @@ import {
 	MAX_MESSAGE_ELEMENTS,
 	MAX_REQUEST_BYTES,
 	parseAuthnRequest,
-	SamlRequestError,
+	isSamlRequestError,
 } from "../../src/saml/request";
 import { libxml2Validator } from "../../src/saml/validator";
 
@@ -72,7 +72,7 @@ describe("R4-4: protocol messages are capped in elements and attributes before s
 			);
 			const t = performance.now();
 			const err = await parseAuthnRequest(xml, validator, opts).catch((e) => e);
-			expect(err).toBeInstanceOf(SamlRequestError);
+			expect(isSamlRequestError(err)).toBe(true);
 			expect((err as Error).message).toMatch(
 				/more than \d+ (elements|attributes)/,
 			);

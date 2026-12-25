@@ -11,13 +11,13 @@ export const listSessionParticipantsEndpoint = (state: PluginState) =>
 		{ method: "POST", body: z.object({ userId: z.string().min(1).max(255) }) },
 		async (ctx) => {
 			const { participants: rows, truncated } = await listUserParticipants(
-				ctx.context.adapter as any,
+				ctx.context.adapter,
 				ctx.body.userId,
 			);
 			const participants = await Promise.all(
 				rows.map(async (p) => {
 					const sp = await state.directory.byId(
-						ctx.context.adapter as any,
+						ctx.context.adapter,
 						p.spId,
 						lookupLog(ctx),
 					);

@@ -1,13 +1,14 @@
 // Entro Auth organization plugin integration (D-031): memberships for per-SP access rules,
 // attribute maps ({ organization: "slugs" | … }) and authorize(). Read through the adapter with
 // the plugin's model keys ("member", "organization"), so renamed tables work.
+import type { Where } from "@entro-auth/core/db/adapter";
 import { findManyIn } from "./storage/find-in";
 import type { OrganizationMembership } from "./types";
 
 type Adapter = {
 	findMany(a: {
 		model: string;
-		where: { field: string; value: unknown; operator?: "in" }[];
+		where: Where[];
 		limit?: number;
 	}): Promise<unknown[]>;
 };

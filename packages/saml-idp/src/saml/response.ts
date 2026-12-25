@@ -199,9 +199,7 @@ export function signElement(
 	const sig = new SignedXml({
 		privateKey: signing.keyObject,
 		publicCert: signing.certificate,
-		signatureAlgorithm: SIGNATURE_ALGORITHM_URI[
-			signing.signatureAlgorithm
-		] as any,
+		signatureAlgorithm: SIGNATURE_ALGORITHM_URI[signing.signatureAlgorithm],
 		canonicalizationAlgorithm: EXC_C14N,
 	});
 	sig.addReference({
@@ -221,9 +219,7 @@ function sign(
 	const sig = new SignedXml({
 		privateKey: signing.keyObject,
 		publicCert: signing.certificate,
-		signatureAlgorithm: SIGNATURE_ALGORITHM_URI[
-			signing.signatureAlgorithm
-		] as any,
+		signatureAlgorithm: SIGNATURE_ALGORITHM_URI[signing.signatureAlgorithm],
 		canonicalizationAlgorithm: EXC_C14N,
 	});
 	sig.addReference({

@@ -31,7 +31,7 @@ import {
 	newKid,
 	ROOT_KEY_OWNER,
 	TENANT_KEY_MODEL,
-	TenantKeyError,
+	isTenantKeyError,
 } from "../saml/tenant-keys";
 import type { TenantKeyRow, TenantKeyState } from "../saml/tenant-keys";
 import { findManyIn } from "../storage/find-in";
@@ -580,7 +580,7 @@ export function tenantEndpoints(state: PluginState) {
 									user.id,
 								);
 							} catch (e) {
-								if (e instanceof TenantKeyError)
+								if (isTenantKeyError(e))
 									throw fail("BAD_REQUEST", "INVALID_TENANT_SIGNING_KEY", {
 										issues: [e.message],
 									});
@@ -667,7 +667,7 @@ export function tenantEndpoints(state: PluginState) {
 								const shared = (
 									await rootSigning(
 										state,
-										adapterOf(ctx) as any,
+										adapterOf(ctx),
 										keySecrets(ctx, state),
 										(m) => ctx.context.logger.warn(m),
 									)

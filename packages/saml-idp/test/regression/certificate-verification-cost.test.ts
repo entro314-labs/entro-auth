@@ -18,7 +18,7 @@ import {
 	MAX_REQUEST_BYTES,
 } from "../../src/saml/request";
 import { serviceProviderFromMetadata } from "../../src/saml/sp-metadata";
-import { SpMetadataCache } from "../../src/saml/sp-metadata-refresh";
+import { createSpMetadataCache } from "../../src/saml/sp-metadata-refresh";
 import { libxml2Validator } from "../../src/saml/validator";
 import { isWorkerd } from "../support/host";
 
@@ -153,7 +153,7 @@ describe.skipIf(isWorkerd)(
 			globalThis.fetch = (async () =>
 				new Response(xml, { status: 200 })) as unknown as typeof fetch;
 			try {
-				const cache = new SpMetadataCache(libxml2Validator());
+				const cache = createSpMetadataCache(libxml2Validator());
 				const sp = {
 					id: "sp",
 					entityId: "https://sp.test/metadata",

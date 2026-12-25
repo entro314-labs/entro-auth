@@ -182,7 +182,7 @@ const initialChecked = new WeakSet<TenantKeyStore>();
 
 /**
  * The root IdP's key: the one in the options, or the managed one (D-080), generated and stored
- * the first time it's needed. Throws TenantKeyError when the stored key can't be used: the
+ * the first time it's needed. Throws a tenant key error when the stored key can't be used: the
  * caller refuses, and nothing else ever signs instead.
  */
 export async function rootSigning(
@@ -249,7 +249,7 @@ export async function resolveRootIdentity(
 
 /**
  * A tenant's identity, signing with its own key when tenants have keys (D-058), else with the
- * root's (shared) key. Throws TenantKeyError when that key can't be used: the caller refuses,
+ * root's (shared) key. Throws a tenant key error when that key can't be used: the caller refuses,
  * never signs with another key.
  */
 export async function resolveTenantIdentity(

@@ -16,11 +16,12 @@ import {
 	parseAuthnRequest,
 	parseRedirectQuery,
 	REQUEST_MAX_AGE_SECONDS,
-	SamlRequestError,
+	isSamlRequestError,
+	samlRequestError,
 } from "../saml/request";
 import type { RawAuthnRequest } from "../saml/request";
 import { resolveAcsUrl } from "../saml/sp-registry";
-import { TenantKeyError } from "../saml/tenant-keys";
+import { isTenantKeyError } from "../saml/tenant-keys";
 import {
 	consumeContinuation,
 	newOpaqueToken,
@@ -123,7 +124,7 @@ async function proceed(
 	// The session store, not the cookie cache: a revoked session must not get an assertion.
 	const session = await getAuthoritativeSessionFromCtx(ctx);
 	if (session && !req.forceAuthn)
-		return issueResponse(ctx, state, sp, session as any, req);
+		return issueResponse(ctx, state, sp, session, req);
 	if (req.isPassive)
 		return samlError(ctx, state, identity, req, {
 			code: "Responder",
@@ -177,12 +178,8 @@ export async function parkForLogin(
 	);
 	const tenant =
 		req.tenantId !== undefined && state.tenants
-			? (
-					await state.tenants.byOrganization(
-						ctx.context.adapter as any,
-						req.tenantId,
-					)
-				)?.tenantKey
+			? (await state.tenants.byOrganization(ctx.context.adapter, req.tenantId))
+					?.tenantKey
 			: undefined;
 	throw ctx.redirect(
 		loginRedirectUrl(ctx, state, rid, {
@@ -206,7 +203,7 @@ async function handleSso(
 ) {
 	const { options } = state;
 	await sweepExpired(
-		ctx.context.adapter as any,
+		ctx.context.adapter,
 		(what, e) =>
 			ctx.context.logger.warn(
 				`[saml-idp] cleanup of expired ${what} failed`,
@@ -224,7 +221,7 @@ async function handleSso(
 	try {
 		route = await routeIdentity(ctx, state, tenantKey);
 	} catch (e) {
-		if (!(e instanceof TenantKeyError)) throw e;
+		if (!isTenantKeyError(e)) throw e;
 		return fail(ctx, state, "INTERNAL_ERROR", e.message);
 	}
 	if (!route)
@@ -290,7 +287,7 @@ async function handleSso(
 			ssoUrl: route.ssoUrl,
 		});
 		sp = await state.directory.byEntityId(
-			ctx.context.adapter as any,
+			ctx.context.adapter,
 			info.issuer,
 			lookupLog(ctx),
 			routeTenant,
@@ -312,7 +309,7 @@ async function handleSso(
 		// A signed request must say where it was meant to go, or it can be replayed to another
 		// endpoint (Bindings §3.4.5.2 / §3.5.5.2; SLO already required it).
 		if (signed && info.destination === undefined)
-			throw new SamlRequestError(
+			throw samlRequestError(
 				"INVALID_SAML_REQUEST",
 				"a signed AuthnRequest must carry Destination",
 			);
@@ -339,8 +336,7 @@ async function handleSso(
 			...(route.tenantId ? { tenantId: route.tenantId } : {}),
 		};
 	} catch (e) {
-		if (e instanceof SamlRequestError)
-			return fail(ctx, state, e.code, e.detail);
+		if (isSamlRequestError(e)) return fail(ctx, state, e.code, e.detail);
 		throw e;
 	}
 
@@ -349,14 +345,7 @@ async function handleSso(
 		now.getTime() +
 			(REQUEST_MAX_AGE_SECONDS + 2 * options.clockSkewSeconds) * 1000,
 	);
-	if (
-		!(await recordRequestId(
-			ctx.context.adapter as any,
-			sp.id,
-			info.id,
-			expiresAt,
-		))
-	)
+	if (!(await recordRequestId(ctx.context.adapter, sp.id, info.id, expiresAt)))
 		return fail(ctx, state, "DUPLICATE_REQUEST_ID", `SP ${sp.id}`, {
 			spId: sp.id,
 			...tenantOf(sp),

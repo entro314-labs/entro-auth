@@ -8,6 +8,7 @@
  *    flow (consume and find both treat them as absent), so deleting them is safe.
  * Throttled per isolate/process; failures are logged, never fatal.
  */
+import type { Where } from "@entro-auth/core/db/adapter";
 import { AUDIT_MODEL } from "../events";
 import { PARTICIPANT_MODEL } from "./participants";
 import { SEEN_MODEL } from "./seen";
@@ -16,10 +17,7 @@ const INTERVAL_MS = 60_000;
 let last = 0;
 
 type Adapter = {
-	deleteMany(args: {
-		model: string;
-		where: { field: string; value: unknown; operator?: "lt" }[];
-	}): Promise<unknown>;
+	deleteMany(args: { model: string; where: Where[] }): Promise<unknown>;
 };
 
 export async function sweepExpired(

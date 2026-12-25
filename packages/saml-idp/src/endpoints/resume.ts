@@ -85,6 +85,6 @@ export const resumeEndpoint = (state: PluginState) =>
 					...tenantOf(sp),
 				});
 
-			return issueResponse(ctx, state, sp, session as any, pending);
+			return issueResponse(ctx, state, sp, session, pending);
 		},
 	);

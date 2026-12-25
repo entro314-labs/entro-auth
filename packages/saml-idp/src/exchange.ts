@@ -8,6 +8,7 @@
  * The capability is published on Entro Auth's context as `samlIdpExchange` (version 1), only when
  * exchange is on; `getSamlIdpExchange(ctx)` reads it. Verification never fetches anything.
  */
+import type { Element, Node, Text } from "@xmldom/xmldom";
 import type { GenericEndpointContext } from "entro-auth";
 import {
 	isBanned,
@@ -25,9 +26,10 @@ import {
 import type { IdpIdentity } from "./saml/identity";
 import { idpBaseURL, METADATA_PATH } from "./saml/idp";
 import { checkMessageShape, logSafe, MAX_SAML_ID_LENGTH } from "./saml/request";
-import { TenantKeyError } from "./saml/tenant-keys";
+import { isTenantKeyError } from "./saml/tenant-keys";
 import { precheckXml } from "./saml/validator";
-import { parseXmlStrict } from "./saml/xml";
+import { isElement, parseXmlStrict } from "./saml/xml";
+import type { XmlDocument } from "./saml/xml";
 import { verifyEnvelopedSignature } from "./saml/xmldsig";
 import { consumeExchangeable } from "./storage/exchange-record";
 import { trimSlashes } from "./url";
@@ -114,12 +116,15 @@ const refuse = (code: AssertionExchangeErrorCode, detail: string) =>
 	new AssertionExchangeError(code, logSafe(detail, 300));
 const malformed = (detail: string) => refuse("MALFORMED", detail);
 
+const isText = (node: Node): node is Text =>
+	node.nodeType === 3 || node.nodeType === 4;
+
 /** Element children; any non-whitespace text between them is refused (none of ours carry mixed content). */
-function elements(el: any): any[] {
-	const out: any[] = [];
+function elements(el: Element): Element[] {
+	const out: Element[] = [];
 	for (let c = el.firstChild; c; c = c.nextSibling) {
-		if (c.nodeType === 1) out.push(c);
-		else if ((c.nodeType === 3 || c.nodeType === 4) && /\S/.test(c.data ?? ""))
+		if (isElement(c)) out.push(c);
+		else if (isText(c) && /\S/.test(c.data ?? ""))
 			throw malformed(`text inside ${el.localName}`);
 		else if (c.nodeType !== 3 && c.nodeType !== 8)
 			throw malformed(`unexpected node inside ${el.localName}`);
@@ -128,7 +133,10 @@ function elements(el: any): any[] {
 }
 
 /** Exactly these children, in this order (`?` marks an optional last one). */
-function expectChildren(el: any, names: readonly string[]): any[] {
+function expectChildren<const Names extends readonly string[]>(
+	el: Element,
+	names: Names,
+): { [K in keyof Names]: Element } {
 	const kids = elements(el);
 	const required = names.filter((n) => !n.endsWith("?"));
 	const fits =
@@ -145,19 +153,23 @@ function expectChildren(el: any, names: readonly string[]): any[] {
 		throw malformed(
 			`${el.localName} has children ${kids.map((k) => k.localName).join(",") || "(none)"}; expected ${names.join(",")}`,
 		);
-	return kids;
+	return kids as { [K in keyof Names]: Element };
 }
 
 /** Only these attributes (namespace declarations aside). */
-function expectAttributes(el: any, allowed: readonly string[]): void {
-	for (const a of Array.from(el.attributes as ArrayLike<any>)) {
+function expectAttributes(el: Element, allowed: readonly string[]): void {
+	for (const a of Array.from(el.attributes)) {
 		if (a.name === "xmlns" || a.prefix === "xmlns") continue;
-		if (a.namespaceURI || !allowed.includes(a.localName))
+		if (
+			a.namespaceURI ||
+			a.localName === null ||
+			!allowed.includes(a.localName)
+		)
 			throw malformed(`${el.localName} has attribute ${a.name}`);
 	}
 }
 
-function instantAttr(el: any, name: string): Date {
+function instantAttr(el: Element, name: string): Date {
 	const v = el.getAttribute(name);
 	const t = typeof v === "string" && INSTANT.test(v) ? new Date(v) : undefined;
 	if (!t || Number.isNaN(t.getTime()))
@@ -165,7 +177,7 @@ function instantAttr(el: any, name: string): Date {
 	return t;
 }
 
-const text = (el: any): string => String(el.textContent ?? "");
+const text = (el: Element): string => String(el.textContent ?? "");
 
 /** The identity the Issuer names: the root, or an enabled tenant (its own key under per-tenant keys). */
 async function issuerIdentity(
@@ -178,7 +190,7 @@ async function issuerIdentity(
 		root = await routeIdentity(ctx, state, undefined);
 	} catch (e) {
 		// The managed key can't be used (D-080): nothing it signed is recognized.
-		if (!(e instanceof TenantKeyError)) throw e;
+		if (!isTenantKeyError(e)) throw e;
 	}
 	if (root && issuer === root.entityId) return root;
 	if (!state.tenants) return undefined;
@@ -193,7 +205,7 @@ async function issuerIdentity(
 		return identity?.entityId === issuer ? identity : undefined;
 	} catch (e) {
 		// The tenant's own key can't be used (D-058): nothing it signed is recognized.
-		if (e instanceof TenantKeyError) return undefined;
+		if (isTenantKeyError(e)) return undefined;
 		throw e;
 	}
 }
@@ -235,7 +247,7 @@ async function verify(
 	if (typeof xml !== "string" || xml === "") throw malformed("empty");
 	const pre = precheckXml(xml, MAX_ASSERTION_BYTES);
 	if (pre.length) throw malformed(pre.join("; "));
-	let doc: any;
+	let doc: XmlDocument;
 	try {
 		doc = parseXmlStrict(xml);
 		checkMessageShape(doc);
@@ -276,6 +288,9 @@ async function verify(
 	const [issuerEl, subject, conditions, authn] = signed
 		? [kids[0], ...kids.slice(2)]
 		: kids;
+	// expectChildren has just required all four; the compiler can't follow the optional Signature.
+	if (!issuerEl || !subject || !conditions || !authn)
+		throw malformed("an element is missing");
 	expectAttributes(issuerEl, ["Format"]);
 	const issuerFormat = issuerEl.getAttribute("Format");
 	if (issuerFormat && issuerFormat !== ENTITY)
@@ -351,7 +366,7 @@ async function verify(
 	// 7. The audience's SP, in the issuing identity's tenant: it must have opted in, for this client.
 	// Never prepareSp: no metadata fetch.
 	const sp = await state.directory.byEntityId(
-		ctx.context.adapter as any,
+		ctx.context.adapter,
 		audience,
 		lookupLog(ctx),
 		identity.tenantId ?? "",
@@ -454,7 +469,7 @@ async function verify(
 			throw inactive("the organization plugin isn't installed");
 		if (
 			!matchOrganization(
-				await loadMemberships(ctx.context.adapter as any, user.id),
+				await loadMemberships(ctx.context.adapter, user.id),
 				sp.organization,
 			)
 		)

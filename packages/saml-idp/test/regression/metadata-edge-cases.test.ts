@@ -7,7 +7,7 @@ import {
 	resolveStoredServiceProvider,
 } from "../../src/options";
 import { serviceProviderFromMetadata } from "../../src/saml/sp-metadata";
-import { SpMetadataCache } from "../../src/saml/sp-metadata-refresh";
+import { createSpMetadataCache } from "../../src/saml/sp-metadata-refresh";
 import { libxml2Validator } from "../../src/saml/validator";
 import { baseOptions, SP_ACS, SP_ENTITY_ID } from "../support/config";
 
@@ -79,7 +79,7 @@ describe("metadata edge cases", () => {
 					}),
 				),
 		);
-		const cache = new SpMetadataCache(libxml2Validator());
+		const cache = createSpMetadataCache(libxml2Validator());
 		const before = await cache.prepare(
 			stored(keys.idpNext.certificate),
 			log,

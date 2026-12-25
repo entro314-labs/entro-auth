@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveOptions } from "../../src/options";
-import { lookupKeyOf, SpDirectory } from "../../src/saml/sp-directory";
-import { TenantDirectory } from "../../src/saml/tenant-directory";
+import { lookupKeyOf, createSpDirectory } from "../../src/saml/sp-directory";
+import { createTenantDirectory } from "../../src/saml/tenant-directory";
 import { baseOptions } from "../support/config";
 
 const log = { error: () => {} };
@@ -35,7 +35,7 @@ describe("SpDirectory lookups", () => {
 					? row
 					: null,
 		};
-		const dir = new SpDirectory([], options);
+		const dir = createSpDirectory([], options);
 		expect(
 			await dir.byEntityId(adapter, "https://sp.example/md", log, ""),
 		).toMatchObject({ id: "s" });
@@ -83,7 +83,7 @@ describe("SpDirectory with tenants (D-052)", () => {
 			tenantId: "org-a",
 			lookupKey: await lookupKeyOf("org-b", entityId),
 		};
-		const dir = new SpDirectory([], options);
+		const dir = createSpDirectory([], options);
 		expect(
 			await dir.byEntityId(holding(forged), entityId, log, "org-b"),
 		).toBeUndefined();
@@ -111,7 +111,7 @@ describe("SpDirectory with tenants (D-052)", () => {
 			tenantId: "org-b",
 			lookupKey: await lookupKeyOf("org-a", entityId),
 		};
-		const dir = new SpDirectory([], options);
+		const dir = createSpDirectory([], options);
 		expect(dir.fromRow(edited, log)).toBeUndefined();
 		expect(await dir.byId(holding(edited), "s", log)).toBeUndefined();
 	});
@@ -136,7 +136,7 @@ describe("SpDirectory with tenants (D-052)", () => {
 				],
 			}),
 		);
-		const dir = new SpDirectory(withCode.serviceProviders, withCode);
+		const dir = createSpDirectory(withCode.serviceProviders, withCode);
 		expect(dir.inCode("x", entityId, "org-a")).toBe(true);
 		expect(dir.inCode("x", entityId, "org-b")).toBe(false);
 		expect(dir.inCode("x", entityId, "")).toBe(false);
@@ -184,7 +184,7 @@ describe("TenantDirectory (D-052)", () => {
 
 	it("only an exactly matching, enabled row is a tenant (case-insensitive / PAD SPACE collations, disabled rows)", async () => {
 		const adapter = adapterWith({ id: "org-a", createdAt: born });
-		const dir = new TenantDirectory(0);
+		const dir = createTenantDirectory(0);
 		expect(await dir.byKey(adapter, "acme")).toEqual({
 			organizationId: "org-a",
 			tenantKey: "acme",
@@ -193,7 +193,7 @@ describe("TenantDirectory (D-052)", () => {
 		expect(await dir.byKey(adapter, "acme ")).toBeUndefined();
 		expect(await dir.byOrganization(adapter, "ORG-A")).toBeUndefined();
 		expect(
-			await new TenantDirectory(0).byKey(
+			await createTenantDirectory(0).byKey(
 				adapterWith(
 					{ id: "org-a", createdAt: born },
 					{ ...tenantRow, enabled: 0 },
@@ -204,7 +204,7 @@ describe("TenantDirectory (D-052)", () => {
 	});
 
 	it("only while its organization is the one it was made for: same id and same createdAt (review 6 R6-1, D-053)", async () => {
-		const dir = new TenantDirectory(0);
+		const dir = createTenantDirectory(0);
 		// Dates come back as Date, ISO text or epoch milliseconds, depending on the database.
 		for (const createdAt of [born, born.toISOString(), born.getTime()])
 			expect(

@@ -10,6 +10,7 @@ import { nameIdFromField } from "./nameid";
 import type { AssertionEncryption } from "./saml/encrypt";
 import { defaultSchemaValidator } from "./saml/validator";
 import type {
+	AuthnContextOptions,
 	ResolvedSamlIdpOptions,
 	ResolvedServiceProvider,
 	SamlIdpOptions,
@@ -43,7 +44,7 @@ export class SamlIdpConfigError extends Error {
 	}
 }
 
-const fn = <T extends (...args: any[]) => any>() =>
+const fn = <T extends (...args: never[]) => unknown>() =>
 	z.custom<T>((v) => typeof v === "function", {
 		message: "must be a function",
 	});
@@ -438,13 +439,7 @@ const optionsSchema = z
 					.refine((l) => new Set(l).size === l.length, {
 						message: "levels must be unique",
 					}),
-				current:
-					fn<
-						(ctx: {
-							user: SamlIdpUser;
-							session: any;
-						}) => string | Promise<string>
-					>(),
+				current: fn<AuthnContextOptions["current"]>(),
 			})
 			.strict()
 			.optional(),
@@ -717,7 +712,8 @@ const optionsSchema = z
 				(v) =>
 					typeof v === "object" &&
 					v !== null &&
-					typeof (v as any).validate === "function",
+					"validate" in v &&
+					typeof v.validate === "function",
 				{ message: "must be an object with a validate(xml, kind) method" },
 			)
 			.optional(),

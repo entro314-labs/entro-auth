@@ -26,11 +26,12 @@ import {
 	decodeAuthnRequest,
 	isSigned,
 	parseRedirectQuery,
-	SamlRequestError,
+	isSamlRequestError,
+	samlRequestError,
 	verifyMessageSignature,
 } from "../saml/request";
 import type { RawAuthnRequest } from "../saml/request";
-import { TenantKeyError } from "../saml/tenant-keys";
+import { isTenantKeyError } from "../saml/tenant-keys";
 import {
 	consumeEndingBySlo,
 	forgetParticipants,
@@ -137,7 +138,7 @@ async function participantsOf(
 	sessionId: string,
 ): Promise<{ participants: Participant[]; partial: boolean }> {
 	try {
-		const r = await listParticipants(ctx.context.adapter as any, sessionId);
+		const r = await listParticipants(ctx.context.adapter, sessionId);
 		if (r.truncated)
 			ctx.context.logger.warn(
 				"[saml-idp] logout: more participants than can be notified; reporting PartialLogout",
@@ -162,7 +163,7 @@ async function endSession(
 	session: { id: string; token: string },
 	thisBrowser: boolean,
 ): Promise<{ participants: Participant[]; partial: boolean }> {
-	const adapter = ctx.context.adapter as any;
+	const adapter = ctx.context.adapter;
 	const { participants, partial } = await participantsOf(ctx, session.id);
 	// The session-delete hook must not report these SPs as "not told" (D-043): they're next.
 	markEndingBySlo(session.id);
@@ -199,11 +200,7 @@ async function sessionByIndex(
 ): Promise<{ id: string; token: string; userId: string } | null> {
 	// An SP sends one; a request can't make the IdP look up an unbounded number.
 	for (const index of sessionIndexes.slice(0, 3)) {
-		const userId = await userOfSessionIndex(
-			ctx.context.adapter as any,
-			sp.id,
-			index,
-		);
+		const userId = await userOfSessionIndex(ctx.context.adapter, sp.id, index);
 		if (!userId) continue;
 		const now = Date.now();
 		const sessions = await ctx.context.internalAdapter.listSessions(userId, {
@@ -473,7 +470,7 @@ async function handleSlo(
 ) {
 	const { options } = state;
 	await sweepExpired(
-		ctx.context.adapter as any,
+		ctx.context.adapter,
 		(what, e) =>
 			ctx.context.logger.warn(
 				`[saml-idp] cleanup of expired ${what} failed`,
@@ -491,7 +488,7 @@ async function handleSlo(
 		route = await routeIdentity(ctx, state, tenantKey);
 	} catch (e) {
 		// This tenant's own key can't be used (D-058): it can neither check nor answer here.
-		if (!(e instanceof TenantKeyError)) throw e;
+		if (!isTenantKeyError(e)) throw e;
 		return fail(ctx, state, "INTERNAL_ERROR", e.message);
 	}
 	const now = new Date();
@@ -609,7 +606,7 @@ async function handleSlo(
 			parseOpts,
 		);
 		const found = await state.directory.byEntityId(
-			ctx.context.adapter as any,
+			ctx.context.adapter,
 			info.issuer,
 			lookupLog(ctx),
 			routeTenant,
@@ -635,13 +632,13 @@ async function handleSlo(
 		const signed = isSigned(raw, xml);
 		if (mustSign(sp)) {
 			if (!signed)
-				throw new SamlRequestError(
+				throw samlRequestError(
 					"UNSIGNED_SAML_REQUEST",
 					"LogoutRequest must be signed",
 				);
 			// Certificates from a metadata URL that failed to load: fail closed, as for AuthnRequests.
 			if (sp.spCertificates.length === 0)
-				throw new SamlRequestError(
+				throw samlRequestError(
 					"UNSIGNED_SAML_REQUEST",
 					"no SP certificate available to verify the LogoutRequest",
 				);
@@ -649,7 +646,7 @@ async function handleSlo(
 		}
 		// Bindings sections 3.4.5.2 and 3.5.5.2: a signed message must say where it's going.
 		if (signed && info.destination === undefined)
-			throw new SamlRequestError(
+			throw samlRequestError(
 				"INVALID_SAML_REQUEST",
 				"a signed LogoutRequest needs a Destination",
 			);
@@ -658,7 +655,7 @@ async function handleSlo(
 		);
 		if (
 			!(await recordRequestId(
-				ctx.context.adapter as any,
+				ctx.context.adapter,
 				sp.id,
 				`logout:${info.id}`,
 				expiresAt,
@@ -692,8 +689,7 @@ async function handleSlo(
 		}
 		return await handleLogoutRequest(ctx, state, sp, req);
 	} catch (e) {
-		if (e instanceof SamlRequestError)
-			return fail(ctx, state, e.code, e.detail);
+		if (isSamlRequestError(e)) return fail(ctx, state, e.code, e.detail);
 		throw e;
 	}
 }

@@ -13,7 +13,7 @@ import {
 	ROOT_KEY_OWNER,
 	stateKeyOf,
 	TENANT_KEY_MODEL,
-	TenantKeyStore,
+	createTenantKeyStore,
 } from "../../src/saml/tenant-keys";
 import { baseOptions } from "../support/config";
 import type { TestSamlOptions } from "../support/config";
@@ -611,7 +611,7 @@ describe("managed signing key: the store (D-080)", () => {
 
 	it("one isolate makes the first key once, however many requests ask for it at the same time", async () => {
 		const t = table({ unique: false });
-		const store = new TenantKeyStore(0);
+		const store = createTenantKeyStore(0);
 		await Promise.all(
 			Array.from({ length: 5 }, () =>
 				store.ensureFirstKey(t.adapter, SECRET, ROOT_KEY_OWNER, {
@@ -626,7 +626,7 @@ describe("managed signing key: the store (D-080)", () => {
 
 	it("without the UNIQUE index, two writers that both get in end with one active key", async () => {
 		const t = table({ unique: false });
-		const [a, b] = [new TenantKeyStore(0), new TenantKeyStore(0)];
+		const [a, b] = [createTenantKeyStore(0), createTenantKeyStore(0)];
 		const made = await Promise.all(
 			[a, b].map((s) =>
 				s.ensureFirstKey(t.adapter, SECRET, ROOT_KEY_OWNER, {
@@ -646,14 +646,14 @@ describe("managed signing key: the store (D-080)", () => {
 		const t = table({ unique: false });
 		const slow = t.slow();
 		// B's key is made first (an earlier clock) but written last; A writes in between and sees only its own.
-		const b = new TenantKeyStore(0, () => 1_000).ensureFirstKey(
+		const b = createTenantKeyStore(0, () => 1_000).ensureFirstKey(
 			slow.adapter,
 			SECRET,
 			ROOT_KEY_OWNER,
 			{ commonName: "saml-idp", initial },
 		);
 		await slow.reached;
-		await new TenantKeyStore(0, () => 2_000).ensureFirstKey(
+		await createTenantKeyStore(0, () => 2_000).ensureFirstKey(
 			t.adapter,
 			SECRET,
 			ROOT_KEY_OWNER,
@@ -668,7 +668,7 @@ describe("managed signing key: the store (D-080)", () => {
 	it("a write that fails for another reason isn't retried on every request: only after a while", async () => {
 		const t = table({ failCreate: true });
 		let now = 1_000_000;
-		const store = new TenantKeyStore(0, () => now);
+		const store = createTenantKeyStore(0, () => now);
 		const ensure = () =>
 			store.ensureFirstKey(t.adapter, SECRET, ROOT_KEY_OWNER, {
 				commonName: "saml-idp",

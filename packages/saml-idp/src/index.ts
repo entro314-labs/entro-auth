@@ -33,10 +33,10 @@ import {
 import { managedKeyPolicy } from "./saml/identity";
 import { idpCache, SSO_PATH, tenantIdpCache, withBasePath } from "./saml/idp";
 import { SLO_PATH } from "./saml/logout";
-import { SpDirectory } from "./saml/sp-directory";
-import { SpMetadataCache } from "./saml/sp-metadata-refresh";
-import { TenantDirectory } from "./saml/tenant-directory";
-import { TenantKeyStore } from "./saml/tenant-keys";
+import { createSpDirectory } from "./saml/sp-directory";
+import { createSpMetadataCache } from "./saml/sp-metadata-refresh";
+import { createTenantDirectory } from "./saml/tenant-directory";
+import { createTenantKeyStore } from "./saml/tenant-keys";
 import { samlIdpSchema } from "./schema";
 import {
 	consumeEndingBySlo,
@@ -135,10 +135,10 @@ export type {
 
 export const samlIdp = (options: SamlIdpOptions) => {
 	const resolved = resolveOptions(options);
-	const directory = new SpDirectory(resolved.serviceProviders, resolved);
+	const directory = createSpDirectory(resolved.serviceProviders, resolved);
 	const getIdp = idpCache(resolved);
 	const tenants = resolved.tenants
-		? new TenantDirectory(resolved.tenants.cacheMs)
+		? createTenantDirectory(resolved.tenants.cacheMs)
 		: undefined;
 	// The registry API exists for host managers, and with delegation (D-059) for tenants' administrators.
 	const managed =
@@ -147,16 +147,16 @@ export const samlIdp = (options: SamlIdpOptions) => {
 			resolved.registry.permissions ||
 			resolved.tenants?.delegation !== undefined);
 	const tenantKeys = resolved.tenants?.perTenantKeys
-		? new TenantKeyStore(resolved.tenants.cacheMs)
+		? createTenantKeyStore(resolved.tenants.cacheMs)
 		: undefined;
 	// The root's managed key (D-080): cached like stored SPs, so a rotation reaches other isolates within that time.
 	const rootKeys = managedKeyPolicy(resolved)
-		? new TenantKeyStore(resolved.registry?.cacheMs ?? 60_000)
+		? createTenantKeyStore(resolved.registry?.cacheMs ?? 60_000)
 		: undefined;
 	const state = {
 		options: resolved,
 		directory,
-		metadata: new SpMetadataCache(resolved.schemaValidator),
+		metadata: createSpMetadataCache(resolved.schemaValidator),
 		tenants,
 		tenantKeys,
 		rootKeys,
@@ -219,15 +219,15 @@ export const samlIdp = (options: SamlIdpOptions) => {
 					"[saml-idp] persistent NameIDs and SessionIndex values are derived from the oldest of Entro Auth's secrets (the legacy `secret`, else the lowest version in `secrets`). Removing that secret changes them for every user at every service provider. Set samlIdp({ identifierSecret }) to keep them.",
 				);
 			for (const sp of resolved.serviceProviders) {
-				warnClaimableOrganizations(ctx.logger, ctx.options.plugins as any, sp);
-				warnUserWritableFields(ctx.logger, ctx.options.user as any, sp);
+				warnClaimableOrganizations(ctx.logger, ctx.options.plugins, sp);
+				warnUserWritableFields(ctx.logger, ctx.options.user, sp);
 			}
 			// Stored SPs are checked when saved and again at issuance.
 			const nameIdIssues = resolved.serviceProviders.flatMap((sp) => {
 				const problem =
 					sp.nameIdField === undefined
 						? undefined
-						: nameIdFieldProblem(sp.nameIdField, ctx.options as any);
+						: nameIdFieldProblem(sp.nameIdField, ctx.options);
 				return problem ? [`serviceProviders (${sp.id}): ${problem}`] : [];
 			});
 			if (nameIdIssues.length) throw new SamlIdpConfigError(nameIdIssues);
@@ -282,7 +282,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 				);
 			const sink = {
 				logger: ctx.logger,
-				adapter: ctx.adapter as any,
+				adapter: ctx.adapter,
 				runInBackground: (p: Promise<unknown>) => ctx.runInBackground(p),
 			};
 			// The managed key's first generation happens inside a request's identity lookup, which has no
@@ -303,14 +303,12 @@ export const samlIdp = (options: SamlIdpOptions) => {
 								delete: {
 									after: async (user: { id?: string }) => {
 										if (!user?.id) return;
-										await forgetUserParticipants(
-											ctx.adapter as any,
-											user.id,
-										).catch((e) =>
-											ctx.logger.error(
-												"[saml-idp] could not remove a deleted user's SAML participant rows",
-												e,
-											),
+										await forgetUserParticipants(ctx.adapter, user.id).catch(
+											(e) =>
+												ctx.logger.error(
+													"[saml-idp] could not remove a deleted user's SAML participant rows",
+													e,
+												),
 										);
 									},
 								},
@@ -326,7 +324,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 									}) => {
 										if (!session?.id || !session.expiresAt) return;
 										await extendParticipants(
-											ctx.adapter as any,
+											ctx.adapter,
 											session.id,
 											new Date(session.expiresAt),
 										).catch((e) =>
@@ -354,11 +352,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 												return;
 											const now = new Date();
 											const { participants: ended, truncated } =
-												await endParticipants(
-													ctx.adapter as any,
-													session.id,
-													now,
-												);
+												await endParticipants(ctx.adapter, session.id, now);
 											if (ended.length === 0) return;
 											const reason =
 												session.expiresAt &&
@@ -371,7 +365,7 @@ export const samlIdp = (options: SamlIdpOptions) => {
 											const participants = await Promise.all(
 												ended.map(async (p) => {
 													const sp = await directory.byId(
-														ctx.adapter as any,
+														ctx.adapter,
 														p.spId,
 														log,
 													);

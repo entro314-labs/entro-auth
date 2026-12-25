@@ -1,5 +1,6 @@
 // Logout participants (D-028): which SPs received an assertion in which IdP session.
 import { createHmac } from "node:crypto";
+import type { Where } from "@entro-auth/core/db/adapter";
 import { base64url, sha256b64url } from "./pending";
 
 export const PARTICIPANT_MODEL = "samlIdpSessionParticipant";
@@ -13,27 +14,21 @@ export interface Participant {
 
 type Adapter = {
 	create(a: { model: string; data: Record<string, unknown> }): Promise<unknown>;
-	findOne(a: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	findOne(a: { model: string; where: Where[] }): Promise<unknown>;
 	findMany(a: {
 		model: string;
-		where: { field: string; value: unknown }[];
+		where: Where[];
 		limit?: number;
 	}): Promise<unknown[]>;
 	update(a: {
 		model: string;
-		where: { field: string; value: unknown }[];
+		where: Where[];
 		update: Record<string, unknown>;
 	}): Promise<unknown>;
-	deleteMany(a: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	deleteMany(a: { model: string; where: Where[] }): Promise<unknown>;
 	updateMany(a: {
 		model: string;
-		where: { field: string; value: unknown }[];
+		where: Where[];
 		update: Record<string, unknown>;
 	}): Promise<unknown>;
 };

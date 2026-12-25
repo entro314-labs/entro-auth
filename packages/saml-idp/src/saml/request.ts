@@ -1,9 +1,11 @@
 import { createPublicKey, verify as cryptoVerify } from "node:crypto";
+import type { Element, Node } from "@xmldom/xmldom";
 import { NAMEID_FORMAT } from "../types";
 import type { ResolvedServiceProvider } from "../types";
 import { precheckXml } from "./validator";
 import type { SchemaValidator } from "./validator";
-import { parseXmlStrict } from "./xml";
+import { isElement, parseXmlStrict } from "./xml";
+import type { XmlDocument } from "./xml";
 import { verifyEnvelopedSignature } from "./xmldsig";
 
 export const NS_PROTOCOL = "urn:oasis:names:tc:SAML:2.0:protocol";
@@ -25,41 +27,56 @@ export const MAX_MESSAGE_ELEMENTS = 200;
 export const MAX_MESSAGE_ATTRIBUTES = 1000;
 
 /** Refuse a parsed protocol message with more elements or attributes than any real one has. */
-export function checkMessageShape(doc: { documentElement: unknown }): void {
+export function checkMessageShape(doc: XmlDocument): void {
 	let elements = 0;
 	let attributes = 0;
-	const stack: any[] = [doc.documentElement];
-	while (stack.length) {
-		const el = stack.pop();
+	const stack = [doc.documentElement];
+	for (let el = stack.pop(); el; el = stack.pop()) {
 		if (++elements > MAX_MESSAGE_ELEMENTS)
 			throw invalid(`more than ${MAX_MESSAGE_ELEMENTS} elements`);
 		attributes += el.attributes?.length ?? 0;
 		if (attributes > MAX_MESSAGE_ATTRIBUTES)
 			throw invalid(`more than ${MAX_MESSAGE_ATTRIBUTES} attributes`);
 		for (let c = el.firstChild; c; c = c.nextSibling)
-			if (c.nodeType === 1) stack.push(c);
+			if (isElement(c)) stack.push(c);
 	}
 }
 /** How old an AuthnRequest's IssueInstant may be (plus clock skew). */
 export const REQUEST_MAX_AGE_SECONDS = 300;
 
-export class SamlRequestError extends Error {
-	constructor(
-		readonly code:
-			| "INVALID_SAML_REQUEST"
-			| "UNSIGNED_SAML_REQUEST"
-			| "RELAY_STATE_TOO_LONG",
-		/** For debug logs. May quote short, sanitized fragments of the request (see `logSafe`). */
-		readonly detail: string,
-	) {
-		super(detail);
-	}
+/** A protocol message this IdP refuses, with the error code to answer with. */
+interface SamlRequestError extends Error {
+	readonly code:
+		| "INVALID_SAML_REQUEST"
+		| "UNSIGNED_SAML_REQUEST"
+		| "RELAY_STATE_TOO_LONG";
+	/** For debug logs. May quote short, sanitized fragments of the request (see `logSafe`). */
+	readonly detail: string;
+}
+
+const SAML_REQUEST_ERROR = Symbol.for("@entro-auth/saml-idp:SamlRequestError");
+
+export function samlRequestError(
+	code: SamlRequestError["code"],
+	detail: string,
+): SamlRequestError {
+	const error = Object.assign(new Error(detail), { code, detail });
+	Object.defineProperty(error, SAML_REQUEST_ERROR, { value: true });
+	return error;
+}
+
+export function isSamlRequestError(e: unknown): e is SamlRequestError {
+	return (
+		e instanceof Error &&
+		SAML_REQUEST_ERROR in e &&
+		e[SAML_REQUEST_ERROR] === true
+	);
 }
 
 const BINDING_REDIRECT_URI =
 	"urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect";
 export const invalid = (detail: string) =>
-	new SamlRequestError("INVALID_SAML_REQUEST", detail);
+	samlRequestError("INVALID_SAML_REQUEST", detail);
 
 /** Attacker-controlled text in debug logs: bounded length, no control characters. */
 export function logSafe(s: string, max = 120): string {
@@ -209,7 +226,7 @@ async function inflateRawLimited(
 			chunks.push(value);
 		}
 	} catch (e) {
-		if (e instanceof SamlRequestError) throw e;
+		if (isSamlRequestError(e)) throw e;
 		throw invalid("SAMLRequest is not valid DEFLATE data");
 	}
 	const out = new Uint8Array(total);
@@ -264,7 +281,7 @@ export function checkRelayState(
 ) {
 	if (relayState === undefined) return;
 	if (new TextEncoder().encode(relayState).byteLength > maxBytes)
-		throw new SamlRequestError(
+		throw samlRequestError(
 			"RELAY_STATE_TOO_LONG",
 			`RelayState exceeds ${maxBytes} bytes`,
 		);
@@ -300,16 +317,17 @@ export interface AuthnRequestInfo {
 	requestedAuthnContext: RequestedAuthnContext | undefined;
 }
 
-function childElements(node: { childNodes: ArrayLike<any> }) {
-	return Array.from(node.childNodes).filter(
-		(n: any) => n.nodeType === 1,
-	) as any[];
+/** `parent` is undefined only when an element the schema requires is missing: an error, not "no children". */
+export function child(
+	parent: Element | undefined,
+	ns: string,
+	name: string,
+): Element[] {
+	if (!parent) throw new TypeError(`no parent element for ${name}`);
+	return Array.from(parent.childNodes)
+		.filter(isElement)
+		.filter((e) => e.namespaceURI === ns && e.localName === name);
 }
-
-export const child = (parent: any, ns: string, name: string) =>
-	childElements(parent).filter(
-		(e) => e.namespaceURI === ns && e.localName === name,
-	);
 
 /** xs:boolean after whitespace collapse. */
 function xsBoolean(v: string | null): boolean {
@@ -338,7 +356,7 @@ export async function parseAuthnRequest(
 			`schema: ${logSafe(schema.errors.slice(0, 2).join("; "), 300)}`,
 		);
 
-	let doc: ReturnType<typeof parseXmlStrict>;
+	let doc: XmlDocument;
 	try {
 		doc = parseXmlStrict(xml);
 	} catch (e) {
@@ -353,9 +371,10 @@ export async function parseAuthnRequest(
 		throw invalid("Version must be 2.0");
 
 	const issuers = child(root, NS_ASSERTION, "Issuer");
-	if (issuers.length !== 1)
+	const [issuerEl] = issuers;
+	if (issuers.length !== 1 || !issuerEl)
 		throw invalid("AuthnRequest must have exactly one Issuer");
-	const issuer = (issuers[0].textContent ?? "").trim();
+	const issuer = (issuerEl.textContent ?? "").trim();
 	if (!issuer) throw invalid("empty Issuer");
 
 	// xs:ID: whitespace-collapsed, so " _abc" and "_abc" are the same ID (and one replay key).
@@ -651,9 +670,9 @@ export function verifyMessageSignature(
 }
 
 const unsigned = (detail: string) =>
-	new SamlRequestError("UNSIGNED_SAML_REQUEST", detail);
+	samlRequestError("UNSIGNED_SAML_REQUEST", detail);
 
-function hasComments(node: any): boolean {
+function hasComments(node: Node): boolean {
 	for (let n = node.firstChild; n; n = n.nextSibling)
 		if (n.nodeType === 8 || (n.nodeType === 1 && hasComments(n))) return true;
 	return false;

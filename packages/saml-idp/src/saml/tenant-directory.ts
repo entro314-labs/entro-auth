@@ -5,6 +5,7 @@
 // organization is still the one it was made for (D-053): same id and same
 // `createdAt`. An organization deleted, even straight from the database, and an id handed out
 // again to a new organization (serial ids on SQLite and D1 do that) both leave the tenant unused.
+import type { Where } from "@entro-auth/core/db/adapter";
 import { isEnabled } from "./sp-directory";
 
 export const TENANT_MODEL = "samlIdpTenant";
@@ -33,58 +34,43 @@ export interface Tenant {
 }
 
 type Adapter = {
-	findOne(args: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	findOne(args: { model: string; where: Where[] }): Promise<unknown>;
 };
 
-export class TenantDirectory {
-	private readonly cache = new Map<
+export interface TenantDirectory {
+	/** The enabled tenant whose key is in the URL; undefined for unknown, disabled or malformed keys alike. */
+	byKey(adapter: Adapter, tenantKey: string): Promise<Tenant | undefined>;
+	/** The enabled tenant of an organization (an SP's `tenant`). */
+	byOrganization(
+		adapter: Adapter,
+		organizationId: string,
+	): Promise<Tenant | undefined>;
+	/** After a write in this isolate; other isolates see it within `cacheSeconds`. */
+	invalidate(): void;
+}
+
+export function createTenantDirectory(
+	cacheMs: number,
+	now: () => number = Date.now,
+): TenantDirectory {
+	const cache = new Map<
 		string,
 		{ tenant: Tenant | undefined; expires: number }
 	>();
-
-	constructor(
-		private readonly cacheMs: number,
-		private readonly now: () => number = Date.now,
-	) {}
-
-	/** The enabled tenant whose key is in the URL; undefined for unknown, disabled or malformed keys alike. */
-	async byKey(
-		adapter: Adapter,
-		tenantKey: string,
-	): Promise<Tenant | undefined> {
-		if (!TENANT_KEY.test(tenantKey)) return undefined;
-		return this.tenant(adapter, "tenantKey", tenantKey);
-	}
-
-	/** The enabled tenant of an organization (an SP's `tenant`). */
-	async byOrganization(
-		adapter: Adapter,
-		organizationId: string,
-	): Promise<Tenant | undefined> {
-		return this.tenant(adapter, "organizationId", organizationId);
-	}
-
-	/** After a write in this isolate; other isolates see it within `cacheSeconds`. */
-	invalidate(): void {
-		this.cache.clear();
-	}
 
 	/**
 	 * The row whose column is exactly `value`: a case-insensitive or PAD SPACE collation (MySQL)
 	 * would otherwise return tenant "acme" for the key "ACME " (as for stored SPs). Then
 	 * the tenant only if it's enabled and its organization is the one it was made for.
 	 */
-	private async tenant(
+	async function findTenant(
 		adapter: Adapter,
 		field: "tenantKey" | "organizationId",
 		value: string,
 	): Promise<Tenant | undefined> {
 		const key = `${field}\u0000${value}`;
-		const hit = this.cache.get(key);
-		if (hit && hit.expires > this.now()) return hit.tenant;
+		const hit = cache.get(key);
+		if (hit && hit.expires > now()) return hit.tenant;
 		const found = (await adapter.findOne({
 			model: TENANT_MODEL,
 			where: [{ field, value }],
@@ -97,12 +83,22 @@ export class TenantDirectory {
 			row && (await sameOrganization(adapter, row))
 				? { organizationId: row.organizationId, tenantKey: row.tenantKey }
 				: undefined;
-		if (this.cacheMs > 0) {
-			if (this.cache.size >= MAX_CACHE_ENTRIES) this.cache.clear();
-			this.cache.set(key, { tenant, expires: this.now() + this.cacheMs });
+		if (cacheMs > 0) {
+			if (cache.size >= MAX_CACHE_ENTRIES) cache.clear();
+			cache.set(key, { tenant, expires: now() + cacheMs });
 		}
 		return tenant;
 	}
+
+	return {
+		async byKey(adapter, tenantKey) {
+			if (!TENANT_KEY.test(tenantKey)) return undefined;
+			return findTenant(adapter, "tenantKey", tenantKey);
+		},
+		byOrganization: async (adapter, organizationId) =>
+			findTenant(adapter, "organizationId", organizationId),
+		invalidate: () => cache.clear(),
+	};
 }
 
 /** A date column as milliseconds; NaN for anything unreadable (which then matches nothing). */

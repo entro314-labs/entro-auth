@@ -1,8 +1,9 @@
+import type { Element } from "@xmldom/xmldom";
 import { NAMEID_FORMAT } from "../types";
 import type { ServiceProviderConfig } from "../types";
 import { defaultSchemaValidator, precheckXml } from "./validator";
 import type { SchemaValidator } from "./validator";
-import { parseXmlStrict } from "./xml";
+import { isElement, parseXmlStrict } from "./xml";
 
 const NS_MD = "urn:oasis:names:tc:SAML:2.0:metadata";
 const NS_DS = "http://www.w3.org/2000/09/xmldsig#";
@@ -38,13 +39,12 @@ export interface SpFromMetadataOptions {
 	schemaValidator?: SchemaValidator | undefined;
 }
 
-const children = (el: any, ns: string, name: string): any[] =>
-	Array.from(el.childNodes as ArrayLike<any>).filter(
-		(n: any) =>
-			n.nodeType === 1 && n.namespaceURI === ns && n.localName === name,
-	);
-const descendants = (el: any, ns: string, name: string): any[] =>
-	Array.from(el.getElementsByTagNameNS(ns, name) as ArrayLike<any>);
+const children = (el: Element, ns: string, name: string): Element[] =>
+	Array.from(el.childNodes)
+		.filter(isElement)
+		.filter((n) => n.namespaceURI === ns && n.localName === name);
+const descendants = (el: Element, ns: string, name: string): Element[] =>
+	Array.from(el.getElementsByTagNameNS(ns, name));
 
 function toPem(b64: string): string {
 	const body = b64.replace(/\s+/g, "");
@@ -79,8 +79,8 @@ export async function serviceProviderFromMetadata(
 		);
 
 	const doc = parseXmlStrict(xml);
-	const root = doc.documentElement as any;
-	let entity: any;
+	const root = doc.documentElement;
+	let entity: Element | undefined;
 	if (root.namespaceURI === NS_MD && root.localName === "EntityDescriptor")
 		entity = root;
 	else if (
@@ -102,7 +102,7 @@ export async function serviceProviderFromMetadata(
 			"root element is not md:EntityDescriptor or md:EntitiesDescriptor",
 		);
 
-	const entityId = entity.getAttribute("entityID");
+	const entityId = entity.getAttribute("entityID") as string;
 	const sp = children(entity, NS_MD, "SPSSODescriptor").find((d) =>
 		(d.getAttribute("protocolSupportEnumeration") ?? "")
 			.split(/\s+/)

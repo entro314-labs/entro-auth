@@ -1,6 +1,29 @@
 import { DOMParser } from "@xmldom/xmldom";
+import type { Document, Element, Node } from "@xmldom/xmldom";
 
-class XmlParseError extends Error {}
+const XML_PARSE_ERROR = Symbol.for("@entro-auth/saml-idp:XmlParseError");
+
+/** A document refused by the scanner or the parser. */
+function xmlParseError(message: string): Error {
+	const error = new Error(message);
+	Object.defineProperty(error, XML_PARSE_ERROR, { value: true });
+	return error;
+}
+
+function isXmlParseError(e: unknown): e is Error {
+	return (
+		e instanceof Error && XML_PARSE_ERROR in e && e[XML_PARSE_ERROR] === true
+	);
+}
+
+/** A parsed document: `parseXmlStrict` refuses one without a root element. */
+export interface XmlDocument extends Document {
+	readonly documentElement: Element;
+}
+
+const hasRoot = (doc: Document): doc is XmlDocument => !!doc.documentElement;
+
+export const isElement = (node: Node): node is Element => node.nodeType === 1;
 
 /**
  * Deepest element nesting accepted. SAML messages nest about 10 deep, and federation metadata
@@ -35,7 +58,7 @@ function assertUniqueExpandedAttributes(xml: string): void {
 	const NOT_IN_NAME = /[\u0000-\u001f\u007f-\u009f\s]/;
 	const skip = (from: number, close: string, what: string) => {
 		const j = xml.indexOf(close, from);
-		if (j === -1) throw new XmlParseError(`unterminated ${what}`);
+		if (j === -1) throw xmlParseError(`unterminated ${what}`);
 		return j + close.length;
 	};
 	let pos = 0;
@@ -61,12 +84,12 @@ function assertUniqueExpandedAttributes(xml: string): void {
 			)
 				k++;
 			if (k === i + 1 || NOT_IN_NAME.test(xml.slice(i + 1, k)))
-				throw new XmlParseError("malformed start tag");
+				throw xmlParseError("malformed start tag");
 			const attrs: [string, string][] = [];
 			let selfClosing = false;
 			for (;;) {
 				while (k < n && isSpace(xml.charCodeAt(k))) k++;
-				if (k >= n) throw new XmlParseError("unterminated start tag");
+				if (k >= n) throw xmlParseError("unterminated start tag");
 				if (xml[k] === ">") break;
 				if (xml.startsWith("/>", k)) {
 					selfClosing = true;
@@ -86,15 +109,14 @@ function assertUniqueExpandedAttributes(xml: string): void {
 				const name = xml.slice(nameStart, k);
 				while (k < n && isSpace(xml.charCodeAt(k))) k++;
 				if (name === "" || NOT_IN_NAME.test(name) || xml[k] !== "=")
-					throw new XmlParseError("malformed attribute");
+					throw xmlParseError("malformed attribute");
 				k++;
 				while (k < n && isSpace(xml.charCodeAt(k))) k++;
 				const quote = xml[k];
 				if (quote !== '"' && quote !== "'")
-					throw new XmlParseError("unquoted attribute value");
+					throw xmlParseError("unquoted attribute value");
 				const close = xml.indexOf(quote, k + 1);
-				if (close === -1)
-					throw new XmlParseError("unterminated attribute value");
+				if (close === -1) throw xmlParseError("unterminated attribute value");
 				attrs.push([name, xml.slice(k + 1, close)]);
 				k = close + 1;
 				// XML requires whitespace between attributes (and allows none before ">" or "/>").
@@ -104,7 +126,7 @@ function assertUniqueExpandedAttributes(xml: string): void {
 					xml[k] !== ">" &&
 					xml[k] !== "/"
 				)
-					throw new XmlParseError("no whitespace between attributes");
+					throw xmlParseError("no whitespace between attributes");
 			}
 			pos = k + 1;
 			const decl = new Map<string, string>();
@@ -127,14 +149,14 @@ function assertUniqueExpandedAttributes(xml: string): void {
 						? `\u0000${name}`
 						: `${resolve(name.slice(0, c)) ?? `?${name.slice(0, c)}`}\u0000${name.slice(c + 1)}`;
 				if (seen.has(key))
-					throw new XmlParseError(
+					throw xmlParseError(
 						`attribute ${name} duplicates another attribute's expanded name`,
 					);
 				seen.add(key);
 			}
 			if (!selfClosing) {
 				if (scopes.length >= MAX_XML_DEPTH)
-					throw new XmlParseError(`elements nest deeper than ${MAX_XML_DEPTH}`);
+					throw xmlParseError(`elements nest deeper than ${MAX_XML_DEPTH}`);
 				scopes.push(decl);
 				for (const [prefix, uri] of decl) {
 					const bound = bindings.get(prefix);
@@ -151,21 +173,21 @@ function assertUniqueExpandedAttributes(xml: string): void {
  * the parser, reject the document. Callers must run `precheckXml` first; this does not re-check
  * size or DOCTYPE.
  */
-export function parseXmlStrict(xml: string) {
+export function parseXmlStrict(xml: string): XmlDocument {
 	assertUniqueExpandedAttributes(xml);
 	// `onError` is the 0.9 runtime option; the bundled .d.ts only declares the deprecated
 	// `errorHandler`, hence the cast.
 	const parser = new DOMParser({
 		onError(level: string, message: string) {
-			throw new XmlParseError(`${level}: ${message}`);
+			throw xmlParseError(`${level}: ${message}`);
 		},
 	} as ConstructorParameters<typeof DOMParser>[0]);
 	try {
 		const doc = parser.parseFromString(xml, "text/xml");
-		if (!doc.documentElement) throw new XmlParseError("no document element");
+		if (!hasRoot(doc)) throw xmlParseError("no document element");
 		return doc;
 	} catch (e) {
-		if (e instanceof XmlParseError) throw e;
-		throw new XmlParseError((e as Error)?.message ?? String(e));
+		if (isXmlParseError(e)) throw e;
+		throw xmlParseError((e as Error)?.message ?? String(e));
 	}
 }

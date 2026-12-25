@@ -9,8 +9,8 @@ import {
 	generateTenantKey,
 	stateKeyOf,
 	TENANT_KEY_MODEL,
-	TenantKeyError,
-	TenantKeyStore,
+	isTenantKeyError,
+	createTenantKeyStore,
 } from "../../src/saml/tenant-keys";
 import type { ServiceProviderConfig } from "../../src/types";
 import type { TestSamlOptions } from "../support/config";
@@ -226,7 +226,7 @@ describe("tenant signing keys: storage (D-058)", () => {
 				kid: "k1",
 				encryptedPrivateKey: sealed,
 			}),
-		).rejects.toThrow(TenantKeyError);
+		).rejects.toSatisfy(isTenantKeyError);
 		await expect(
 			decryptTenantKey(SECRET, {
 				tenantId: "org-a",
@@ -260,7 +260,7 @@ describe("tenant signing keys: storage (D-058)", () => {
 		const rows: any[] = [];
 		const adapter = { findMany: async () => rows.map((r) => ({ ...r })) };
 		let now = 1_000_000;
-		const store = new TenantKeyStore(60_000, () => now);
+		const store = createTenantKeyStore(60_000, () => now);
 		const shared = {
 			settings: {} as any,
 			shared: async () =>
@@ -733,7 +733,9 @@ describe("tenant signing keys: moving from the shared key (D-058)", () => {
 			where: [{ field: "tenantId", value: w.orgA.id }],
 		})) as any[];
 		expect(await decryptTenantKey(own, row)).toContain("PRIVATE KEY");
-		await expect(decryptTenantKey(SECRET, row)).rejects.toThrow(TenantKeyError);
+		await expect(decryptTenantKey(SECRET, row)).rejects.toSatisfy(
+			isTenantKeyError,
+		);
 	});
 
 	it("deleting a tenant deletes its keys", async () => {

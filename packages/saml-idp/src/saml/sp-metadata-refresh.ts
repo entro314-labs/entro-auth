@@ -98,42 +98,49 @@ function cacheKey(sp: ResolvedServiceProvider): string {
 	]);
 }
 
-export class SpMetadataCache {
-	private readonly entries = new Map<string, Entry>();
-
-	constructor(
-		private readonly validator: SchemaValidator,
-		private readonly now: () => number = Date.now,
-	) {}
-
+export interface SpMetadataCache {
 	/**
 	 * The SP with certificates learned from its metadata merged in. Waits for the first fetch in
 	 * this isolate (at most the fetch timeout); after that, a due refresh runs in the background.
 	 */
-	async prepare(
+	prepare(
+		sp: ResolvedServiceProvider,
+		log: MetadataLogger,
+		background: (p: Promise<unknown>) => void,
+	): Promise<ResolvedServiceProvider>;
+	status(sp: ResolvedServiceProvider): MetadataStatus | undefined;
+}
+
+export function createSpMetadataCache(
+	validator: SchemaValidator,
+	now: () => number = Date.now,
+): SpMetadataCache {
+	const entries = new Map<string, Entry>();
+
+	async function prepare(
 		sp: ResolvedServiceProvider,
 		log: MetadataLogger,
 		background: (p: Promise<unknown>) => void,
 	): Promise<ResolvedServiceProvider> {
 		if (!sp.metadata) return sp;
 		const key = cacheKey(sp);
-		let entry = this.entries.get(key);
+		let entry = entries.get(key);
 		if (!entry) {
-			if (this.entries.size >= 1000) this.entries.clear();
+			if (entries.size >= 1000) entries.clear();
 			entry = { nextAttempt: 0, backoff: MIN_BACKOFF_MS };
-			this.entries.set(key, entry);
+			entries.set(key, entry);
 		}
 		// A refresh "in flight" for too long was abandoned: on Workers, background work can be
 		// cancelled once a response has gone out, and its promise then never settles. Start afresh.
-		if (entry.inflight && this.now() - (entry.inflightSince ?? 0) > STUCK_MS)
+		if (entry.inflight && now() - (entry.inflightSince ?? 0) > STUCK_MS)
 			entry.inflight = undefined;
-		const due = this.now() >= entry.nextAttempt;
+		const due = now() >= entry.nextAttempt;
 		if (due && !entry.inflight) {
-			const run = this.refresh(sp, entry, log).finally(() => {
+			const run = refresh(sp, entry, log).finally(() => {
 				if (entry.inflight === run) entry.inflight = undefined;
 			});
 			entry.inflight = run;
-			entry.inflightSince = this.now();
+			entry.inflightSince = now();
 		}
 		if (entry.inflight) {
 			if (entry.learned) background(entry.inflight);
@@ -145,12 +152,12 @@ export class SpMetadataCache {
 					new Promise<void>((r) => setTimeout(r, FETCH_TIMEOUT_MS + 1000)),
 				]);
 		}
-		return this.merge(sp, entry.learned);
+		return merge(sp, entry.learned);
 	}
 
-	status(sp: ResolvedServiceProvider): MetadataStatus | undefined {
+	function status(sp: ResolvedServiceProvider): MetadataStatus | undefined {
 		if (!sp.metadata) return undefined;
-		const e = this.entries.get(cacheKey(sp));
+		const e = entries.get(cacheKey(sp));
 		return {
 			url: sp.metadata.url,
 			fetchedAt: e?.learned ? new Date(e.learned.fetchedAt) : undefined,
@@ -160,7 +167,7 @@ export class SpMetadataCache {
 		};
 	}
 
-	private merge(
+	function merge(
 		sp: ResolvedServiceProvider,
 		learned: Learned | undefined,
 	): ResolvedServiceProvider {
@@ -187,7 +194,7 @@ export class SpMetadataCache {
 		return { ...sp, spCertificates: certs, encryption, requestSignatures };
 	}
 
-	private async refresh(
+	async function refresh(
 		sp: ResolvedServiceProvider,
 		entry: Entry,
 		log: MetadataLogger,
@@ -195,7 +202,7 @@ export class SpMetadataCache {
 		const md = sp.metadata;
 		if (!md) return;
 		try {
-			const learned = await this.load(sp, md);
+			const learned = await load(sp, md);
 			if (learned.fingerprints !== entry.learned?.fingerprints)
 				log.info(
 					`[saml-idp] SP ${sp.id}: certificates from metadata ${entry.learned ? "changed" : "loaded"} (${learned.signingCertificates.length} signing${learned.encryption ? ", 1 encryption" : ""})`,
@@ -203,10 +210,10 @@ export class SpMetadataCache {
 			entry.learned = learned;
 			entry.lastError = undefined;
 			entry.backoff = MIN_BACKOFF_MS;
-			entry.nextAttempt = this.now() + md.refreshSeconds * 1000;
+			entry.nextAttempt = now() + md.refreshSeconds * 1000;
 		} catch (e) {
 			entry.lastError = (e as Error).message;
-			entry.nextAttempt = this.now() + entry.backoff;
+			entry.nextAttempt = now() + entry.backoff;
 			entry.backoff = Math.min(entry.backoff * 2, md.refreshSeconds * 1000);
 			log.warn(
 				`[saml-idp] SP ${sp.id}: metadata refresh from ${md.url} failed (${entry.lastError}); ${entry.learned ? "keeping the last good copy" : "using the configured certificates"}`,
@@ -214,7 +221,7 @@ export class SpMetadataCache {
 		}
 	}
 
-	private async load(
+	async function load(
 		sp: ResolvedServiceProvider,
 		md: NonNullable<ResolvedServiceProvider["metadata"]>,
 	): Promise<Learned> {
@@ -241,13 +248,13 @@ export class SpMetadataCache {
 		if (pre.length) throw new Error(pre.join("; "));
 
 		// Schema first, then the signature: never hand an unvalidated document to the verifier.
-		const schema = await this.validator.validate(xml, "metadata");
+		const schema = await validator.validate(xml, "metadata");
 		if (!schema.valid)
 			throw new Error(
 				`metadata is not schema-valid: ${schema.errors.slice(0, 2).join("; ")}`,
 			);
 		const doc = parseXmlStrict(xml);
-		const root = doc.documentElement as any;
+		const root = doc.documentElement;
 		if (md.signingCertificates.length) {
 			const sig = verifyEnvelopedSignature(
 				xml,
@@ -271,18 +278,18 @@ export class SpMetadataCache {
 						root.getElementsByTagNameNS(
 							"urn:oasis:names:tc:SAML:2.0:metadata",
 							"EntityDescriptor",
-						) as ArrayLike<any>,
+						),
 					).find((e) => e.getAttribute("entityID") === sp.entityId);
 		for (const el of [root, entity]) {
 			const until = el?.getAttribute("validUntil");
-			if (until && !(new Date(until).getTime() > this.now()))
+			if (until && !(new Date(until).getTime() > now()))
 				throw new Error(`metadata expired (validUntil ${until})`);
 		}
 
 		const result = await serviceProviderFromMetadata(
 			xml,
 			{ id: sp.id },
-			{ entityId: sp.entityId, schemaValidator: this.validator },
+			{ entityId: sp.entityId, schemaValidator: validator },
 		);
 		if (result.serviceProvider.entityId !== sp.entityId)
 			throw new Error(
@@ -319,11 +326,13 @@ export class SpMetadataCache {
 				result.serviceProvider.requestSignatures === "require" &&
 				signing.length > 0,
 			encryption,
-			fetchedAt: this.now(),
+			fetchedAt: now(),
 			fingerprints: [
 				...signing.map(fingerprint),
 				encryption ? `enc:${encryption.certificateBase64.slice(-32)}` : "",
 			].join(","),
 		};
 	}
+
+	return { prepare, status };
 }

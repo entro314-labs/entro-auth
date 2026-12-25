@@ -8,7 +8,8 @@
 // say which tenant. The host's administrators manage every SP. With `tenants.delegation` (phase 3,
 // D-059, only on per-tenant keys) an organization's own owners and admins manage their tenant's
 // SPs too, and nothing else: its rows only, an allow-list of user fields, no `metadata.url`.
-import type { GenericEndpointContext } from "entro-auth";
+import type { Where } from "@entro-auth/core/db/adapter";
+import type { GenericEndpointContext, Session } from "entro-auth";
 import {
 	APIError,
 	createAuthEndpoint,
@@ -30,7 +31,11 @@ import { loadMemberships } from "../organizations";
 import { isEnabled, lookupKeyOf, SP_MODEL } from "../saml/sp-directory";
 import type { StoredSpRow } from "../saml/sp-directory";
 import { TENANT_MODEL } from "../saml/tenant-directory";
-import type { ResolvedServiceProvider, ServiceProviderRecord } from "../types";
+import type {
+	ResolvedServiceProvider,
+	SamlIdpUser,
+	ServiceProviderRecord,
+} from "../types";
 import { isBanned } from "./issue";
 import type { PluginState } from "./issue";
 
@@ -41,34 +46,25 @@ const MAX_AUDIT = 500;
 
 export type Adapter = {
 	create(a: { model: string; data: Record<string, unknown> }): Promise<unknown>;
-	findOne(a: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	findOne(a: { model: string; where: Where[] }): Promise<unknown>;
 	findMany(a: {
 		model: string;
-		where?: { field: string; value: unknown; operator?: "in" | "lt" }[];
+		where?: Where[];
 		limit?: number;
 		offset?: number;
 		sortBy?: { field: string; direction: "asc" | "desc" };
 	}): Promise<unknown[]>;
 	update(a: {
 		model: string;
-		where: { field: string; value: unknown }[];
+		where: Where[];
 		update: Record<string, unknown>;
 	}): Promise<unknown>;
-	delete(a: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<void>;
-	deleteMany(a: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<number>;
+	delete(a: { model: string; where: Where[] }): Promise<void>;
+	deleteMany(a: { model: string; where: Where[] }): Promise<number>;
 };
 
-export const adapterOf = (ctx: GenericEndpointContext) =>
-	ctx.context.adapter as unknown as Adapter;
+export const adapterOf = (ctx: GenericEndpointContext): Adapter =>
+	ctx.context.adapter;
 export const fail = (
 	status: "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT" | "NOT_FOUND",
 	code: keyof typeof SAML_IDP_ERROR_CODES,
@@ -88,8 +84,8 @@ export interface Actor {
 async function hostManager(
 	ctx: GenericEndpointContext,
 	state: PluginState,
-	user: Record<string, unknown>,
-	session: unknown,
+	user: SamlIdpUser,
+	session: Session,
 	action: SamlServiceProviderAction,
 	resource: SamlIdpResource,
 ) {
@@ -97,20 +93,15 @@ async function hostManager(
 	if (!reg || (!reg.canManage && !reg.permissions)) return false;
 	if (
 		reg.permissions &&
-		!adminAllows(
-			ctx.context.options.plugins as any,
-			user as any,
-			action,
-			resource,
-		)
+		!adminAllows(ctx.context.options.plugins, user, action, resource)
 	)
 		return false;
 	if (reg.canManage) {
 		try {
 			return (
 				(await reg.canManage({
-					user: user as any,
-					session: session as any,
+					user,
+					session,
 				})) === true
 			);
 		} catch (e) {
@@ -135,7 +126,7 @@ export async function access(
 	resource: SamlIdpResource = "samlServiceProvider",
 	o: { delegated?: boolean } = {},
 ): Promise<Actor> {
-	const s = (ctx.context as { session?: { user: any; session: any } }).session;
+	const s = ctx.context.session;
 	if (!s || !state.options.registry)
 		throw fail("FORBIDDEN", "REGISTRY_NOT_ALLOWED");
 	// An admin acting as another user must not manage SPs under that identity.
@@ -144,32 +135,29 @@ export async function access(
 	// storage, the session's copy of the user can predate a ban or a demotion.
 	const user = (await ctx.context.internalAdapter.findUserById(
 		s.user.id,
-	)) as Record<string, unknown> | null;
+	)) as SamlIdpUser | null;
 	if (!user || isBanned(user, new Date()))
 		throw fail("FORBIDDEN", "REGISTRY_NOT_ALLOWED");
 	if (await hostManager(ctx, state, user, s.session, action, resource))
-		return { user: user as { id: string }, tenants: null };
+		return { user, tenants: null };
 	const delegation = state.options.tenants?.delegation;
 	if (!o.delegated || !delegation || !state.tenants)
 		throw fail("FORBIDDEN", "REGISTRY_NOT_ALLOWED");
 	const tenants = new Set<string>();
-	for (const m of await loadMemberships(
-		ctx.context.adapter as any,
-		String(user.id),
-	)) {
+	for (const m of await loadMemberships(ctx.context.adapter, String(user.id))) {
 		if (!m.roles.some((r) => delegation.roles.includes(r))) continue;
 		// Only an enabled tenant whose organization is still the one it was made for (D-053), and
 		// that signs with its own key: one still on the shared key would let its administrator have
 		// assertions for another identity's SPs signed with that key.
-		if (!(await state.tenants.byOrganization(ctx.context.adapter as any, m.id)))
+		if (!(await state.tenants.byOrganization(ctx.context.adapter, m.id)))
 			continue;
 		const keys = state.tenantKeys
-			? await state.tenantKeys.load(ctx.context.adapter as any, m.id)
+			? await state.tenantKeys.load(ctx.context.adapter, m.id)
 			: [];
 		if (keys.some((k) => k.state === "active")) tenants.add(m.id);
 	}
 	if (tenants.size === 0) throw fail("FORBIDDEN", "REGISTRY_NOT_ALLOWED");
-	return { user: user as { id: string }, tenants };
+	return { user, tenants };
 }
 
 /** Host managers only: tenants and their keys, and the root IdP's SPs. */
@@ -351,7 +339,7 @@ function parsed(row: StoredSpRow, state: PluginState) {
 function view(
 	row: StoredSpRow,
 	state: PluginState,
-	authOptions: unknown,
+	authOptions: GenericEndpointContext["context"]["options"],
 	others: readonly Overlappable[] = [],
 ): ServiceProviderRecord {
 	const { config, r } = parsed(row, state);
@@ -386,9 +374,7 @@ function view(
 	// Issuance refuses it too (issue.ts), so it isn't used for sign-in.
 	const field = r?.config?.nameId?.field;
 	const fieldProblem =
-		field === undefined
-			? undefined
-			: nameIdFieldProblem(field, authOptions as any);
+		field === undefined ? undefined : nameIdFieldProblem(field, authOptions);
 	if (fieldProblem) issues.push(fieldProblem);
 	return {
 		id: row.spId,
@@ -425,7 +411,7 @@ async function validate(
 		throw fail("BAD_REQUEST", "INVALID_SERVICE_PROVIDER", { issues: r.issues });
 	const fieldProblem =
 		r.config.nameId &&
-		nameIdFieldProblem(r.config.nameId.field, ctx.context.options as any);
+		nameIdFieldProblem(r.config.nameId.field, ctx.context.options);
 	if (fieldProblem)
 		throw fail("BAD_REQUEST", "INVALID_SERVICE_PROVIDER", {
 			issues: [`serviceProvider: ${fieldProblem}`],
@@ -485,8 +471,8 @@ async function entityTaken(
 	ctx: GenericEndpointContext,
 	keys: Awaited<ReturnType<typeof keyColumns>>,
 ) {
-	const where =
-		"lookupKey" in keys
+	const where: Where[] =
+		keys.lookupKey !== undefined
 			? [{ field: "lookupKey", value: keys.lookupKey }]
 			: [{ field: "entityId", value: keys.entityId }];
 	return (await adapterOf(ctx).findOne({
@@ -949,11 +935,7 @@ export function registryEndpoints(state: PluginState) {
 										issues: ["tenantId: one of the tenants you administer"],
 									});
 							}
-							const where: {
-								field: string;
-								value: unknown;
-								operator?: "lt";
-							}[] = [];
+							const where: Where[] = [];
 							if (tenantId !== undefined)
 								where.push({
 									field: "tenantId",

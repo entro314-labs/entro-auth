@@ -12,7 +12,7 @@ import {
 	generateSigningKey,
 	newKid,
 	ROOT_KEY_OWNER,
-	TenantKeyError,
+	isTenantKeyError,
 } from "../saml/tenant-keys";
 import type { TenantKeyRow } from "../saml/tenant-keys";
 import type { TenantSigningKeyInfo } from "../types";
@@ -54,7 +54,7 @@ export function signingKeyEndpoints(state: PluginState) {
 	/** The first key, if the IdP hasn't needed one yet: every route works on a key that exists. */
 	const ensure = (ctx: GenericEndpointContext) =>
 		store.ensureFirstKey(
-			adapterOf(ctx) as any,
+			adapterOf(ctx),
 			keySecrets(ctx, state).root,
 			owner,
 			policy.first,
@@ -133,7 +133,7 @@ export function signingKeyEndpoints(state: PluginState) {
 						user.id,
 					);
 				} catch (e) {
-					if (e instanceof TenantKeyError)
+					if (isTenantKeyError(e))
 						throw fail("BAD_REQUEST", "INVALID_SIGNING_KEY", {
 							issues: [e.message],
 						});

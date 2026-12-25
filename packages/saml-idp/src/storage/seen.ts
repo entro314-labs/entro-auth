@@ -1,3 +1,4 @@
+import type { Where } from "@entro-auth/core/db/adapter";
 import { sha256b64url } from "./pending";
 
 /**
@@ -16,10 +17,7 @@ type Adapter = {
 		model: string;
 		data: Record<string, unknown>;
 	}): Promise<unknown>;
-	findOne(args: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	findOne(args: { model: string; where: Where[] }): Promise<unknown>;
 };
 
 async function seenRequestKey(spId: string, requestId: string) {

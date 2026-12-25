@@ -20,6 +20,7 @@ import { escapeXml, newSamlId, signElement } from "./response";
 import { precheckXml } from "./validator";
 import type { SchemaValidator } from "./validator";
 import { parseXmlStrict } from "./xml";
+import type { XmlDocument } from "./xml";
 
 export const SLO_PATH = "/saml2/idp/slo";
 const STATUS = "urn:oasis:names:tc:SAML:2.0:status:";
@@ -42,8 +43,6 @@ export interface LogoutResponseInfo {
 	status: string[];
 }
 
-type Doc = ReturnType<typeof parseXmlStrict>;
-
 /** Shared checks: size, DOCTYPE, XSD, strict parse, root element, Version, Issuer, ID, time, Destination. */
 async function parseMessage(
 	xml: string,
@@ -58,22 +57,23 @@ async function parseMessage(
 		throw invalid(
 			`schema: ${logSafe(schema.errors.slice(0, 2).join("; "), 300)}`,
 		);
-	let doc: Doc;
+	let doc: XmlDocument;
 	try {
 		doc = parseXmlStrict(xml);
 	} catch (e) {
 		throw invalid(`not well-formed: ${logSafe((e as Error).message)}`);
 	}
 	checkMessageShape(doc);
-	const root = doc.documentElement as any;
+	const root = doc.documentElement;
 	if (!root || root.namespaceURI !== NS_PROTOCOL || root.localName !== rootName)
 		throw invalid(`root element is not samlp:${rootName}`);
 	if ((root.getAttribute("Version") ?? "").trim() !== "2.0")
 		throw invalid("Version must be 2.0");
 	const issuers = child(root, NS_ASSERTION, "Issuer");
-	if (issuers.length !== 1)
+	const [issuerEl] = issuers;
+	if (issuers.length !== 1 || !issuerEl)
 		throw invalid(`${rootName} must have exactly one Issuer`);
-	const issuer = (issuers[0].textContent ?? "").trim();
+	const issuer = (issuerEl.textContent ?? "").trim();
 	if (!issuer) throw invalid("empty Issuer");
 	const id = (root.getAttribute("ID") ?? "").trim();
 	if (!id || id.length > MAX_SAML_ID_LENGTH)
@@ -119,15 +119,16 @@ export async function parseLogoutRequest(
 	)
 		throw invalid("BaseID/EncryptedID in LogoutRequest is not supported");
 	const nameIds = child(root, NS_ASSERTION, "NameID");
-	if (nameIds.length !== 1)
+	const [nameIdEl] = nameIds;
+	if (nameIds.length !== 1 || !nameIdEl)
 		throw invalid("LogoutRequest must have exactly one NameID");
 	return {
 		id,
 		destination,
 		issuer,
-		nameId: (nameIds[0].textContent ?? "").trim(),
-		nameIdFormat: nameIds[0].getAttribute("Format")?.trim() || undefined,
-		sessionIndexes: child(root, NS_PROTOCOL, "SessionIndex").map((e: any) =>
+		nameId: (nameIdEl.textContent ?? "").trim(),
+		nameIdFormat: nameIdEl.getAttribute("Format")?.trim() || undefined,
+		sessionIndexes: child(root, NS_PROTOCOL, "SessionIndex").map((e) =>
 			(e.textContent ?? "").trim(),
 		),
 	};

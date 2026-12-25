@@ -7,6 +7,7 @@
 // SP is then found by `lookupKey` (a hash of tenant and entity ID), and the row's tenant is
 // checked against the route's after loading, so tenant B's URL can never reach tenant A's SP,
 // whatever the SP's Issuer says.
+import type { Where } from "@entro-auth/core/db/adapter";
 import { resolveStoredServiceProvider } from "../options";
 import { sha256b64url } from "../storage/pending";
 import type { ResolvedSamlIdpOptions, ResolvedServiceProvider } from "../types";
@@ -31,10 +32,7 @@ export interface StoredSpRow {
 }
 
 export type DirectoryAdapter = {
-	findOne(args: {
-		model: string;
-		where: { field: string; value: unknown }[];
-	}): Promise<unknown>;
+	findOne(args: { model: string; where: Where[] }): Promise<unknown>;
 };
 
 export interface DirectoryLogger {
@@ -49,68 +47,49 @@ export const isEnabled = (v: StoredSpRow["enabled"]) =>
 export const lookupKeyOf = (tenantId: string, entityId: string) =>
 	sha256b64url(`saml-idp:sp\u0000${tenantId}\u0000${entityId}`);
 
-export class SpDirectory {
-	private readonly code;
-	private readonly cache = new Map<
-		string,
-		{ sp: ResolvedServiceProvider | undefined; expires: number }
-	>();
-
-	constructor(
-		codeSps: ResolvedServiceProvider[],
-		private readonly options: ResolvedSamlIdpOptions,
-		private readonly now: () => number = Date.now,
-	) {
-		this.code = createSpRegistry(codeSps);
-	}
-
-	get registryEnabled(): boolean {
-		return this.options.registry !== undefined;
-	}
-
-	codeSps(): readonly ResolvedServiceProvider[] {
-		return this.code.all();
-	}
-
+export interface SpDirectory {
+	readonly registryEnabled: boolean;
+	codeSps(): readonly ResolvedServiceProvider[];
 	/** Is this id (global), or this entity ID in this tenant, taken by an SP defined in code? */
-	inCode(id: string, entityId: string, tenantId: string): boolean {
-		return (
-			this.code.byId(id) !== undefined ||
-			this.code.byEntityId(entityId, tenantId) !== undefined
-		);
-	}
-
+	inCode(id: string, entityId: string, tenantId: string): boolean;
 	/** The SP with this entity ID in one tenant: "" for the root IdP, else the tenant's organization id. */
 	byEntityId(
 		adapter: DirectoryAdapter,
 		entityId: string,
 		log: DirectoryLogger,
 		tenantId: string,
-	): Promise<ResolvedServiceProvider | undefined> {
-		const sp = this.code.byEntityId(entityId, tenantId);
-		if (sp || !this.registryEnabled) return Promise.resolve(sp);
-		if (!this.options.tenants)
-			return this.stored(adapter, "entityId", entityId, log);
-		return this.storedInTenant(adapter, tenantId, entityId, log);
-	}
-
+	): Promise<ResolvedServiceProvider | undefined>;
 	byId(
 		adapter: DirectoryAdapter,
 		id: string,
 		log: DirectoryLogger,
-	): Promise<ResolvedServiceProvider | undefined> {
-		const sp = this.code.byId(id);
-		if (sp || !this.registryEnabled) return Promise.resolve(sp);
-		return this.stored(adapter, "spId", id, log);
-	}
-
+	): Promise<ResolvedServiceProvider | undefined>;
 	/** After a write in this isolate; other isolates see it within `cacheSeconds`. */
-	invalidate(): void {
-		this.cache.clear();
-	}
-
+	invalidate(): void;
 	/** Validate a stored row into an SP; undefined (and logged) if it no longer passes. */
 	fromRow(
+		row: StoredSpRow | null | undefined,
+		log: DirectoryLogger,
+	): ResolvedServiceProvider | undefined;
+}
+
+export function createSpDirectory(
+	codeSps: ResolvedServiceProvider[],
+	options: ResolvedSamlIdpOptions,
+	now: () => number = Date.now,
+): SpDirectory {
+	const code = createSpRegistry(codeSps);
+	const cache = new Map<
+		string,
+		{ sp: ResolvedServiceProvider | undefined; expires: number }
+	>();
+	const registryEnabled = () => options.registry !== undefined;
+
+	const inCode: SpDirectory["inCode"] = (id, entityId, tenantId) =>
+		code.byId(id) !== undefined ||
+		code.byEntityId(entityId, tenantId) !== undefined;
+
+	function fromRow(
 		row: StoredSpRow | null | undefined,
 		log: DirectoryLogger,
 	): ResolvedServiceProvider | undefined {
@@ -126,8 +105,8 @@ export class SpDirectory {
 		}
 		const r = resolveStoredServiceProvider(
 			config,
-			this.options,
-			this.options.registry?.authorize,
+			options,
+			options.registry?.authorize,
 		);
 		if (!r.serviceProvider) {
 			log.error(
@@ -147,7 +126,7 @@ export class SpDirectory {
 		}
 		// So must the tenant column (D-052): it is what tenant lookups filter on.
 		if (
-			this.options.tenants &&
+			options.tenants &&
 			(row.tenantId ?? "") !== (r.serviceProvider.tenantId ?? "")
 		) {
 			log.error(
@@ -156,7 +135,7 @@ export class SpDirectory {
 			return undefined;
 		}
 		if (
-			this.inCode(
+			inCode(
 				r.serviceProvider.id,
 				r.serviceProvider.entityId,
 				r.serviceProvider.tenantId ?? "",
@@ -166,31 +145,31 @@ export class SpDirectory {
 		return r.serviceProvider;
 	}
 
-	private async stored(
+	async function stored(
 		adapter: DirectoryAdapter,
 		field: "entityId" | "spId",
 		value: string,
 		log: DirectoryLogger,
 	) {
 		const key = `${field}\u0000${value}`;
-		const cacheMs = this.options.registry?.cacheMs ?? 0;
-		const hit = this.cache.get(key);
-		if (hit && hit.expires > this.now()) return hit.sp;
+		const cacheMs = options.registry?.cacheMs ?? 0;
+		const hit = cache.get(key);
+		if (hit && hit.expires > now()) return hit.sp;
 		const row = (await adapter.findOne({
 			model: SP_MODEL,
 			where: [{ field, value }],
 		})) as StoredSpRow | null;
-		let sp = this.fromRow(row, log);
+		let sp = fromRow(row, log);
 		// Exact match only: a case-insensitive or PAD SPACE collation (e.g. MySQL) could return a row
 		// for "HTTPS://SP.example " when "https://sp.example" was stored.
 		if (sp && (field === "entityId" ? sp.entityId : sp.id) !== value)
 			sp = undefined;
-		this.remember(key, sp, cacheMs);
+		remember(key, sp, cacheMs);
 		return sp;
 	}
 
 	/** A stored SP of one tenant, by its lookup key; the loaded row must be of that tenant (D-052). */
-	private async storedInTenant(
+	async function storedInTenant(
 		adapter: DirectoryAdapter,
 		tenantId: string,
 		entityId: string,
@@ -198,30 +177,50 @@ export class SpDirectory {
 	) {
 		const lookupKey = await lookupKeyOf(tenantId, entityId);
 		const key = `lookupKey\u0000${lookupKey}`;
-		const cacheMs = this.options.registry?.cacheMs ?? 0;
-		const hit = this.cache.get(key);
-		if (hit && hit.expires > this.now()) return hit.sp;
+		const cacheMs = options.registry?.cacheMs ?? 0;
+		const hit = cache.get(key);
+		if (hit && hit.expires > now()) return hit.sp;
 		const row = (await adapter.findOne({
 			model: SP_MODEL,
 			where: [{ field: "lookupKey", value: lookupKey }],
 		})) as StoredSpRow | null;
-		let sp =
-			row && row.lookupKey === lookupKey ? this.fromRow(row, log) : undefined;
+		let sp = row && row.lookupKey === lookupKey ? fromRow(row, log) : undefined;
 		// Never trust the key alone: the SP found must be of the route's tenant, with exactly this
 		// entity ID (a hand-edited row, or a collation surprise, must not cross tenants).
 		if (sp && (sp.entityId !== entityId || (sp.tenantId ?? "") !== tenantId))
 			sp = undefined;
-		this.remember(key, sp, cacheMs);
+		remember(key, sp, cacheMs);
 		return sp;
 	}
 
-	private remember(
+	function remember(
 		key: string,
 		sp: ResolvedServiceProvider | undefined,
 		cacheMs: number,
 	) {
 		if (cacheMs <= 0) return;
-		if (this.cache.size >= MAX_CACHE_ENTRIES) this.cache.clear();
-		this.cache.set(key, { sp, expires: this.now() + cacheMs });
+		if (cache.size >= MAX_CACHE_ENTRIES) cache.clear();
+		cache.set(key, { sp, expires: now() + cacheMs });
 	}
+
+	return {
+		get registryEnabled() {
+			return registryEnabled();
+		},
+		codeSps: () => code.all(),
+		inCode,
+		byEntityId(adapter, entityId, log, tenantId) {
+			const sp = code.byEntityId(entityId, tenantId);
+			if (sp || !registryEnabled()) return Promise.resolve(sp);
+			if (!options.tenants) return stored(adapter, "entityId", entityId, log);
+			return storedInTenant(adapter, tenantId, entityId, log);
+		},
+		byId(adapter, id, log) {
+			const sp = code.byId(id);
+			if (sp || !registryEnabled()) return Promise.resolve(sp);
+			return stored(adapter, "spId", id, log);
+		},
+		invalidate: () => cache.clear(),
+		fromRow,
+	};
 }

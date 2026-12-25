@@ -3,7 +3,7 @@ import type { IdpIdentity } from "../saml/identity";
 import { METADATA_PATH } from "../saml/idp";
 import type { Idp } from "../saml/idp";
 import { newSamlId, signElement } from "../saml/response";
-import { TenantKeyError } from "../saml/tenant-keys";
+import { isTenantKeyError } from "../saml/tenant-keys";
 import type { ResolvedSamlIdpOptions } from "../types";
 import { routeIdentity } from "./issue";
 import type { PluginState } from "./issue";
@@ -101,7 +101,7 @@ export const tenantMetadataEndpoint = (
 				);
 			} catch (e) {
 				// Its own key can't be used (D-058): publish nothing rather than another key's certificate.
-				if (!(e instanceof TenantKeyError)) throw e;
+				if (!isTenantKeyError(e)) throw e;
 				ctx.context.logger.error(`[saml-idp] tenant metadata: ${e.message}`);
 				return new Response("Internal Server Error", {
 					status: 500,
@@ -142,7 +142,7 @@ export const metadataEndpoint = (
 				identity = await routeIdentity(ctx, state, undefined);
 			} catch (e) {
 				// The managed key can't be used (D-080): publish nothing rather than a certificate that signs nothing.
-				if (!(e instanceof TenantKeyError)) throw e;
+				if (!isTenantKeyError(e)) throw e;
 				ctx.context.logger.error(`[saml-idp] metadata: ${e.message}`);
 				return new Response("Internal Server Error", {
 					status: 500,

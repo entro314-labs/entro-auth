@@ -12,7 +12,10 @@
 //  - only the given certificates verify it: KeyInfo in the message is ignored.
 import { createPublicKey, verify as verifyRaw } from "node:crypto";
 import { base64 } from "@entro-auth/core/utils/base64";
+import type { Element } from "@xmldom/xmldom";
 import { SignedXml } from "xml-crypto";
+import { isElement } from "./xml";
+import type { XmlDocument } from "./xml";
 
 const DS = "http://www.w3.org/2000/09/xmldsig#";
 
@@ -55,20 +58,27 @@ export interface EnvelopedSignatureResult {
 	problem?: string;
 }
 
-const children = (el: any, ns: string, name: string): any[] =>
-	Array.from((el?.childNodes ?? []) as ArrayLike<any>).filter(
-		(n: any) =>
-			n.nodeType === 1 && n.namespaceURI === ns && n.localName === name,
-	);
+const children = (
+	el: Element | undefined,
+	ns: string,
+	name: string,
+): Element[] =>
+	Array.from(el?.childNodes ?? [])
+		.filter(isElement)
+		.filter((n) => n.namespaceURI === ns && n.localName === name);
+
+/** xml-crypto declares the browser's `Node` for the signature, and works on xmldom's. */
+interface SignatureLoader {
+	loadSignature(signatureNode: unknown): void;
+}
+const loadSignature = (into: SignatureLoader, signature: Element) =>
+	into.loadSignature(signature);
 
 /** Every element carrying `value` in an ID-like attribute (any namespace). */
-function elementsWithId(doc: any, value: string): number {
+function elementsWithId(doc: XmlDocument, value: string): number {
 	let count = 0;
-	const all = doc.getElementsByTagName("*") as ArrayLike<any>;
-	for (let i = 0; i < all.length; i++) {
-		const attrs = all[i].attributes as ArrayLike<any>;
-		for (let j = 0; j < attrs.length; j++) {
-			const a = attrs[j];
+	for (const element of doc.getElementsByTagName("*")) {
+		for (const a of element.attributes) {
 			if (
 				(a.localName === "ID" ||
 					a.localName === "Id" ||
@@ -85,13 +95,14 @@ function elementsWithId(doc: any, value: string): number {
 
 export function verifyEnvelopedSignature(
 	xml: string,
-	doc: any,
-	el: any,
+	doc: XmlDocument,
+	el: Element | undefined,
 	certs: string[],
 	policy: { allowSha1: boolean },
 ): EnvelopedSignatureResult {
 	const sigs = children(el, DS, "Signature");
-	if (sigs.length === 0) return { present: false, valid: undefined };
+	const [sigEl] = sigs;
+	if (!el || !sigEl) return { present: false, valid: undefined };
 	const fail = (
 		problem: string,
 		extra: Partial<EnvelopedSignatureResult> = {},
@@ -102,7 +113,6 @@ export function verifyEnvelopedSignature(
 		...extra,
 	});
 	if (sigs.length > 1) return fail(`${sigs.length} Signature elements`);
-	const sigEl = sigs[0];
 	const signedInfo = children(sigEl, DS, "SignedInfo")[0];
 	if (!signedInfo) return fail("no SignedInfo");
 
@@ -125,17 +135,18 @@ export function verifyEnvelopedSignature(
 		digest: digest?.name ?? digestUri ?? "?",
 	};
 
-	if (!C14N.has(c14n))
+	if (!c14n || !C14N.has(c14n))
 		return fail(`canonicalization ${c14n} is not allowed`, names);
 	if (!sig) return fail(`signature algorithm ${sigUri} is not allowed`, names);
 	if (!digest)
 		return fail(`digest algorithm ${digestUri} is not allowed`, names);
 	if ((sig.sha1 || digest.sha1) && !policy.allowSha1)
 		return fail("SHA-1 is not accepted", names);
-	if (refs.length !== 1)
+	const [ref] = refs;
+	if (refs.length !== 1 || !ref)
 		return fail(`${refs.length} References (expected exactly 1)`, names);
 	const id = el.getAttribute("ID");
-	const uri = refs[0].getAttribute("URI");
+	const uri = ref.getAttribute("URI");
 	if (!id || uri !== `#${id}`)
 		return fail(
 			`Reference URI ${uri} does not point at the signed element (ID ${id})`,
@@ -148,11 +159,11 @@ export function verifyEnvelopedSignature(
 			names,
 		);
 	const transforms = children(
-		children(refs[0], DS, "Transforms")[0],
+		children(ref, DS, "Transforms")[0],
 		DS,
 		"Transform",
 	).map((t) => t.getAttribute("Algorithm"));
-	const bad = transforms.find((t) => !TRANSFORMS.has(t));
+	const bad = transforms.find((t) => t === null || !TRANSFORMS.has(t));
 	if (bad !== undefined) return fail(`transform ${bad} is not allowed`, names);
 	if (
 		!transforms.includes(
@@ -175,7 +186,7 @@ export function verifyEnvelopedSignature(
 			...(certs[0] === undefined ? {} : { publicCert: certs[0] }),
 			getCertFromKeyInfo: () => null,
 		});
-		probe.loadSignature(sigEl);
+		loadSignature(probe, sigEl);
 		const canon = (
 			probe as unknown as { getCanonSignedInfoXml(doc: unknown): string }
 		).getCanonSignedInfoXml(doc);
@@ -203,7 +214,7 @@ export function verifyEnvelopedSignature(
 				publicCert: cert,
 				getCertFromKeyInfo: () => null,
 			});
-			v.loadSignature(sigEl);
+			loadSignature(v, sigEl);
 			if (v.checkSignature(xml))
 				return { present: true, valid: true, certIndex: i, ...names };
 		} catch (e) {

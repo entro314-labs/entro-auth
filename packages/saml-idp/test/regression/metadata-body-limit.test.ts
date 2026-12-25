@@ -5,7 +5,7 @@
 // which on Workers exceeds the isolate memory limit.
 import { afterEach, describe, expect, inject, it, vi } from "vitest";
 import { resolveOptions } from "../../src/options";
-import { SpMetadataCache } from "../../src/saml/sp-metadata-refresh";
+import { createSpMetadataCache } from "../../src/saml/sp-metadata-refresh";
 import { libxml2Validator } from "../../src/saml/validator";
 import { baseOptions, SP_ACS, SP_ENTITY_ID } from "../support/config";
 
@@ -45,7 +45,7 @@ describe("SP metadata refresh: body size cap", () => {
 				headers: { "content-type": "application/samlmetadata+xml" },
 			});
 		});
-		const cache = new SpMetadataCache(libxml2Validator());
+		const cache = createSpMetadataCache(libxml2Validator());
 		const logs: string[] = [];
 		const out = await cache.prepare(
 			sp,

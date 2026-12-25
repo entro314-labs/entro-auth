@@ -81,7 +81,7 @@ export const initEndpoint = (state: PluginState) =>
 		async (ctx) => {
 			const { options } = state;
 			await sweepExpired(
-				ctx.context.adapter as any,
+				ctx.context.adapter,
 				(what, e) =>
 					ctx.context.logger.warn(
 						`[saml-idp] cleanup of expired ${what} failed`,
@@ -154,7 +154,7 @@ export const initEndpoint = (state: PluginState) =>
 			};
 			// The session store, not the cookie cache: a revoked session must not get an assertion.
 			const session = await getAuthoritativeSessionFromCtx(ctx);
-			if (session) return issueResponse(ctx, state, sp, session as any, req);
+			if (session) return issueResponse(ctx, state, sp, session, req);
 			return parkForLogin(ctx, state, req);
 		},
 	);

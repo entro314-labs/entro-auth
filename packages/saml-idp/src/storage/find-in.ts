@@ -1,9 +1,11 @@
 // `field IN (values)` in batches. D1 allows 100 bound parameters per statement and SQLite builds
 // can be lower, so a list of tenants or a user's organizations is read in slices well under that.
+import type { Where } from "@entro-auth/core/db/adapter";
+
 type Adapter = {
 	findMany(a: {
 		model: string;
-		where: { field: string; value: unknown; operator?: "in" }[];
+		where: Where[];
 		limit?: number;
 	}): Promise<unknown[]>;
 };
