@@ -561,6 +561,36 @@ describe("a live bearer token beside the cookie of another session", () => {
 		]);
 	});
 
+	it("lists a session signed in to on the device, after the token's was handed on", async () => {
+		const secret = "a-secret-that-is-at-least-32-characters-long";
+		const { instance, headers } = await mixed(
+			"after",
+			{
+				secret,
+				emailVerification: { autoSignInAfterVerification: true },
+				plugins: [multiSession()],
+			},
+			// Due for a refresh, so the first read hands the token on.
+			false,
+		);
+		const only = new Headers({
+			authorization: headers.get("authorization") ?? "",
+		});
+		const token = await createEmailVerificationToken(secret, OTHER.email);
+
+		const verified = await send(instance, `/verify-email?token=${token}`, {
+			headers: only,
+		});
+
+		const cookies = withCookies(verified);
+		expect(cookies.get("cookie")).toContain("session_token=");
+		const listed = await send(instance, "/multi-session/list-device-sessions", {
+			headers: cookies,
+		});
+		const sessions: { user: { email: string } }[] = await listed.json();
+		expect(sessions.map(({ user }) => user.email)).toEqual([OTHER.email]);
+	});
+
 	it.each(["the same user", "another user"])(
 		"leaves the browser's account cookie alone, of %s",
 		async (whose) => {

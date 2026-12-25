@@ -371,8 +371,14 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 						if (!cookieString) return;
 						const newSession = ctx.context.newSession;
 						if (!newSession) return;
-						// A bearer client keeps its sessions itself.
-						if (ctx.context.sessionCookieRecord?.bearer?.handedOn) return;
+						// A bearer client keeps the session of its token itself. One it
+						// signs in to is set as a cookie, and listed.
+						if (
+							newSession.session.id ===
+							ctx.context.sessionCookieRecord?.bearer?.sessionId
+						) {
+							return;
+						}
 
 						const sessionCookieConfig = ctx.context.authCookies.sessionToken;
 						const sessionToken = newSession.session.token;
