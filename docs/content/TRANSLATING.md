@@ -439,6 +439,60 @@ recur on every upgrade note, so they are fixed here too.
 A `<Tab value>` label that is prose is translated the same way in the `items` list of its `<Tabs>`; labels that are
 names (Auth.js, Postgres, TanStack Query) stay as they are.
 
+### Terms from the SCIM, outbound provisioning, SAML identity provider and audit log pages
+
+These pages were translated by several hands in one pass; the rows record where they were made to agree. Where a
+word here also has a row above ("tenant", "provisioning", "assertion", "impersonation"), the row above holds.
+
+| English                                       | Greek (el)                                    | Polish (pl)                                     |
+| --------------------------------------------- | --------------------------------------------- | ----------------------------------------------- |
+| connection (SCIM)                             | connection (EN), το connection                | połączenie                                      |
+| directory (the customer's identity directory) | κατάλογος                                     | katalog (directory)                             |
+| connection catalog / role catalog             | κατάλογος connections / κατάλογος ρόλων       | katalog połączeń / katalog ról                  |
+| registry (of targets, service providers)      | μητρώο                                        | rejestr                                         |
+| target (outbound provisioning)                | προορισμός (target)                           | cel (target)                                    |
+| deprovisioning                                | deprovisioning (EN)                           | deaprowizacja (deprovisioning)                  |
+| reconcile / reconciliation                    | εναρμόνιση (reconcile)                        | uzgadnianie (reconcile)                         |
+| drift                                         | αποκλίσεις (drift)                            | rozbieżności (drift)                            |
+| decommission (a target, a connection)         | παροπλισμός (decommission)                    | wycofanie z użytku (decommission)               |
+| retire (a key, a credential)                  | απόσυρση / αποσύρω                            | wycofanie / wycofać                             |
+| purge                                         | εκκαθάριση (purge)                            | trwałe usunięcie (purge)                        |
+| adopt, take over (an account)                 | ανάληψη / αναλαμβάνω                          | przejęcie / przejąć (adopt)                     |
+| fence                                         | φραγή (fence)                                 | bariera (fence)                                 |
+| tombstone                                     | tombstone (EN)                                | znacznik usunięcia (tombstone)                  |
+| grant (of a role)                             | εκχώρηση (grant)                              | przyznanie (roli)                               |
+| job / queue                                   | εργασία / ουρά                                | zadanie / kolejka                               |
+| delivery / attempt                            | παράδοση / απόπειρα                           | dostarczenie / próba                            |
+| backoff                                       | καθυστέρηση (backoff)                         | odstęp (backoff)                                |
+| scheduled run                                 | προγραμματισμένη εκτέλεση                     | zaplanowane uruchomienie                        |
+| host administrator, host manager              | κεντρικός διαχειριστής (host administrator)   | administrator hosta                             |
+| stored target                                 | αποθηκευμένος προορισμός                      | zapisany cel                                    |
+| audit history                                 | ιστορικό ελέγχου                              | historia audytu                                 |
+| service account                               | λογαριασμός υπηρεσίας (service account)       | konto usługi (service account)                  |
+| root IdP                                      | ριζικός (root) IdP                            | główny IdP                                      |
+| managed (signing) key                         | διαχειριζόμενο κλειδί (υπογραφής)             | zarządzany klucz (podpisujący)                  |
+| per-tenant keys                               | κλειδιά ανά tenant                            | osobne klucze dla dzierżaw                      |
+| identifier secret                             | μυστικό αναγνωριστικών                        | sekret identyfikatorów                          |
+| persistent NameID                             | μόνιμο (persistent) NameID                    | NameID typu persistent                          |
+| self-signed certificate                       | αυτοϋπογεγραμμένο πιστοποιητικό               | certyfikat samopodpisany (self-signed)          |
+| pin (a certificate, an entity ID)             | δεσμεύω (pin)                                 | przypiąć                                        |
+| Single Logout                                 | Single Logout (EN)                            | Single Logout (EN)                              |
+| logout participant                            | συμμετέχων                                    | uczestnik (wylogowania)                         |
+| step-up authentication                        | έλεγχος ταυτότητας step-up                    | uwierzytelnianie step-up                        |
+| requested authentication context              | ζητούμενο πλαίσιο ελέγχου ταυτότητας          | żądany kontekst uwierzytelnienia                |
+| unsolicited response                          | αυτόκλητη (unsolicited) απόκριση              | niezamówiona (unsolicited) odpowiedź            |
+| resume link                                   | σύνδεσμος συνέχισης                           | link wznowienia                                 |
+| delegated administration                      | ανάθεση διαχείρισης                           | administracja delegowana                        |
+| account policy                                | πολιτική λογαριασμών                          | zasady dotyczące konta                          |
+| best effort                                   | κατά το δυνατόν (best effort)                 | w miarę możliwości (best effort)                |
+| fail closed                                   | αποτυγχάνει με κλειστή πρόσβαση (fail closed) | odmawia (fail closed)                           |
+| digest                                        | σύνοψη (digest)                               | skrót (digest)                                  |
+| unique constraint                             | περιορισμός μοναδικότητας                     | ograniczenie unikalności                        |
+| collation                                     | collation (EN)                                | sortowanie (collation)                          |
+| commit / roll back (a transaction)            | commit / rollback (EN)                        | zatwierdzić / wycofać                           |
+| proof of possession / proof of presence       | απόδειξη κατοχής / απόδειξη παρουσίας         | dowód posiadania / potwierdzenie obecności      |
+| retention / prune (audit log)                 | διατήρηση / εκκαθάριση                        | okres przechowywania / usuwanie starych wierszy |
+
 ## Checks before committing
 
 From `docs/`:
