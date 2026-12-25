@@ -4582,7 +4582,12 @@ describe("concurrent provider token refresh", async () => {
 			getLiveRefreshToken,
 		} = await setup("two-instances", { database });
 		const { auth: otherAuth } = await getTestInstance(
-			{ ...authOptions, database },
+			{
+				...authOptions,
+				database,
+				// As in `setup`: either instance may read what the other stored.
+				account: { ...authOptions.account, encryptOAuthTokens: false },
+			},
 			{ disableTestUser: true },
 		);
 
