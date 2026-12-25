@@ -1,0 +1,1 @@
+BREAKING CHANGE: SCIM User and Group writes check the bearer token before the body is read, so no before hook sees the body there; refuse or shape a write in the plugin's callbacks, or read the body in an after hook. Requests have limits (a PATCH: 1 MiB, 2,000 operations, 4,000 targets; a filter: 4,096 characters), raised with the patch option of scim().
