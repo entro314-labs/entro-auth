@@ -1,7 +1,7 @@
 import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
-import { getJwks } from "entro-auth/oauth2";
+import { getConfirmationJkt, getJwks } from "entro-auth/oauth2";
 import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import {
@@ -11,11 +11,13 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";
 import {
 	ID_JAG_GRANT_PROFILE,
 	ID_JAG_JWT_TYPE,
 	JWT_BEARER_GRANT_TYPE,
+	JWT_DPOP_GRANT_TYPE,
 } from "./id-jag";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import { getResource, resolveResourcePolicy } from "./resources";
@@ -24,7 +26,7 @@ import type {
 	OAuthProviderExtension,
 	OAuthTokenResponse,
 } from "./types";
-import { parseScopes, tokenError } from "./utils";
+import { isConfirmation, parseScopes, tokenError } from "./utils";
 import {
 	consumeSingleUseKey,
 	getAssertionClockTolerance,
@@ -119,7 +121,7 @@ const NON_GRANTABLE_SCOPES = new Set(["openid", "offline_access"]);
 
 // Claims this server does not implement. Ignoring one would grant more than
 // the identity provider meant, so the ID-JAG is refused instead.
-const UNSUPPORTED_CLAIMS = ["cnf", "act", "authorization_details"];
+const UNSUPPORTED_CLAIMS = ["act", "authorization_details"];
 
 const MAX_ASSERTION_LENGTH = 16 * 1024;
 const DISCOVERY_TTL_MS = 60 * 60 * 1000;
@@ -392,12 +394,42 @@ async function verifyIdJag(
 	return { trusted, claims: verified, clockTolerance };
 }
 
+/**
+ * The thumbprint of the DPoP key an ID-JAG is bound to (draft §9.11), or
+ * `undefined` for one without `cnf`. A `cnf` naming anything but exactly one
+ * key thumbprint cannot be verified here, so the ID-JAG is refused.
+ */
+function boundKeyThumbprint(cnf: unknown): string | undefined {
+	if (cnf === undefined) return undefined;
+	const jkt = isConfirmation(cnf) ? getConfirmationJkt(cnf) : undefined;
+	if (!jkt) invalidGrant("the ID-JAG cnf claim is not supported");
+	return jkt;
+}
+
+/**
+ * Requires the request's DPoP proof to use the key the ID-JAG is bound to. A
+ * missing proof and another key are `invalid_grant` (draft §9.11.1.2), and an
+ * invalid proof is `invalid_dpop_proof` (RFC 9449 §5).
+ */
+async function proveBoundKey(
+	{ ctx, provider }: OAuthExtensionGrantHandlerInput,
+	jkt: string,
+) {
+	if (!getDpopProofJwt(ctx)) {
+		invalidGrant("the ID-JAG requires a DPoP proof of the key it is bound to");
+	}
+	const proof = await provider.verifyDpopProof({ required: true });
+	if (proof.jkt !== jkt) {
+		invalidGrant("the ID-JAG is bound to another DPoP key");
+	}
+}
+
 async function redeemIdJag(
 	input: OAuthExtensionGrantHandlerInput,
 	options: OAuthIdentityAssertionGrantOptions,
 	resolveJwksUri: (trusted: OAuthTrustedIdJagIssuer) => Promise<string>,
 ): Promise<OAuthTokenResponse> {
-	const { ctx, opts, provider } = input;
+	const { ctx, opts, provider, grantType } = input;
 	const body = (ctx.body ?? {}) as Record<string, unknown>;
 	const assertion = body.assertion;
 	if (typeof assertion !== "string" || !assertion) {
@@ -406,8 +438,9 @@ async function redeemIdJag(
 	if (assertion.length > MAX_ASSERTION_LENGTH) {
 		invalidGrant("the ID-JAG is invalid");
 	}
-	// Only an authenticated client: this server binds no ID-JAG to a key, so
-	// client authentication is what stops a copied grant (draft §4.4).
+	// Only an authenticated client: that is what stops a copied ID-JAG that is
+	// bound to no key. The draft lets a bound one do without (§4.4), but
+	// recommends client authentication for it too.
 	const { client, confirmation } = await provider.authenticateClient();
 	const { trusted, claims, clockTolerance } = await verifyIdJag(
 		ctx,
@@ -418,6 +451,23 @@ async function redeemIdJag(
 	);
 	if (claims.client_id !== client.clientId) {
 		invalidGrant("the ID-JAG was issued for another client");
+	}
+
+	// An ID-JAG bound to a key has a grant type of its own (draft §4.4), and
+	// the bearer grant refuses it with or without a proof
+	// (draft-parecki-oauth-jwt-dpop-grant §5.2). The key is proven before the
+	// user is resolved, which can link an account.
+	const jkt = boundKeyThumbprint(claims.cnf);
+	if (grantType === JWT_DPOP_GRANT_TYPE) {
+		if (!jkt) invalidGrant("the ID-JAG is not bound to a DPoP key");
+		await proveBoundKey(input, jkt);
+	} else if (jkt) {
+		ctx.context.logger.warn(
+			`oauthIdentityAssertionGrant: refused an ID-JAG from ${trusted.issuer} for client ${client.clientId}: it is bound to a DPoP key, so the client must present it with grant_type ${JWT_DPOP_GRANT_TYPE}, which it must be registered for`,
+		);
+		invalidGrant(
+			`the ID-JAG is bound to a DPoP key; present it with grant_type ${JWT_DPOP_GRANT_TYPE}`,
+		);
 	}
 
 	// Each resource the identity provider granted must be one this server
@@ -470,7 +520,8 @@ async function redeemIdJag(
 		client,
 		scopes: effectiveScopes,
 		resources,
-		confirmation,
+		// The proven key, so the access token is bound to it too.
+		confirmation: jkt ? { jkt } : confirmation,
 	});
 	return provider.issueTokens({
 		client,
@@ -507,6 +558,11 @@ async function redeemIdJag(
  * client and resources allow, never `openid` or `offline_access`, and comes
  * without a refresh token or ID token.
  *
+ * An ID-JAG whose `cnf` binds it to a DPoP key is accepted only with
+ * `grant_type=urn:ietf:params:oauth:grant-type:jwt-dpop` and a DPoP proof of
+ * that key, and the access token is bound to the same key. The client must be
+ * registered for that grant.
+ *
  * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
  *
  * @example
@@ -540,11 +596,13 @@ export function oauthIdentityAssertionGrant(
 		discovered.set(trusted.issuer, { jwksUri, at: Date.now() });
 		return jwksUri;
 	};
+	const redeem = (input: OAuthExtensionGrantHandlerInput) =>
+		redeemIdJag(input, options, resolveJwksUri);
 	const extension: OAuthProviderExtension = {
 		name: "oauth-identity-assertion-grant",
 		grants: {
-			[JWT_BEARER_GRANT_TYPE]: (input) =>
-				redeemIdJag(input, options, resolveJwksUri),
+			[JWT_BEARER_GRANT_TYPE]: redeem,
+			[JWT_DPOP_GRANT_TYPE]: redeem,
 		},
 		// Draft §7.2. Trusted issuers stay private (§9.7).
 		metadata: () => ({

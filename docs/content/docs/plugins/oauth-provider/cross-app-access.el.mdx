@@ -191,7 +191,7 @@ export const auth = entroAuth({
 });
 ```
 
-Η εκχώρηση `urn:ietf:params:oauth:grant-type:jwt-bearer` δηλώνεται τότε στο `grant_types_supported` και το `urn:ietf:params:oauth:grant-profile:id-jag` στο `authorization_grant_profiles_supported`. Τα αξιόπιστα issuers δεν δημοσιεύονται.
+Οι εκχωρήσεις `urn:ietf:params:oauth:grant-type:jwt-bearer` και, για [ID-JAGs δεμένα με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key), `urn:ietf:params:oauth:grant-type:jwt-dpop` δηλώνονται τότε στο `grant_types_supported` και το `urn:ietf:params:oauth:grant-profile:id-jag` στο `authorization_grant_profiles_supported`. Τα αξιόπιστα issuers δεν δημοσιεύονται.
 
 Καταχωρίστε κάθε client που παρουσιάζει ID-JAGs ως εμπιστευτικό client με το `JWT_BEARER_GRANT_TYPE`, τα scopes που μπορεί να λαμβάνει και τους πόρους του:
 
@@ -242,11 +242,31 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 * Το `client_id` είναι ο client που πιστοποιήθηκε.
 * Κάθε πόρος στο `resource` είναι πόρος αυτού του διακομιστή. Ένα `resource` στο αίτημα μπορεί να τους περιορίσει.
 * Κάθε ID-JAG γίνεται δεκτό μία φορά: το `jti` του καταγράφεται ανά issuer μέχρι να λήξει το ID-JAG, στον ίδιο πίνακα με τα IDs των assertions `private_key_jwt`. Μια απόρριψη από το `beforeTokenIssuance` δεν το καταναλώνει.
-* Το ID-JAG δεν φέρει `cnf`, `act` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
+* Ένα ID-JAG με `cnf` παρουσιάζεται με απόδειξη του κλειδιού που ονομάζει. Δείτε [Αποδοχή ID-JAGs δεμένων με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key).
+* Το ID-JAG δεν φέρει `act` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
 
 Το access token λαμβάνει τα scopes του ID-JAG, περιορισμένα από ένα `scope` στο αίτημα, τα καταχωρισμένα scopes του client, τα `scopes` του παρόχου και τα επιτρεπόμενα scopes κάθε πόρου. Τα `openid` και `offline_access` δεν παραχωρούνται ποτέ. Το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) εκτελείται όπως σε κάθε εκχώρηση, για οποιαδήποτε δική σας πολιτική.
 
 Ένας αποτυχημένος έλεγχος επιστρέφει `invalid_grant`: ο client λαμβάνει νέο ID-JAG και δοκιμάζει ξανά. Ένα αίτημα για πόρο που δεν παραχωρεί το ID-JAG επιστρέφει `invalid_target`, και ένας χρήστης που δεν μπορεί να αντιστοιχιστεί επιστρέφει `access_denied`.
+
+### Αποδοχή ID-JAGs δεμένων με κλειδί DPoP \[#accept-id-jags-bound-to-a-dpop-key]
+
+Ένας IdP μπορεί να δέσει ένα ID-JAG με το κλειδί [DPoP](/docs/plugins/oauth-provider/tokens#dpop) του client. Το claim `cnf` περιέχει τότε το αποτύπωμα του κλειδιού ως `jkt`, και ένα αντίγραφο του ID-JAG δεν χρησιμεύει σε τίποτα χωρίς το κλειδί. Ο client το παρουσιάζει με την εκχώρηση `urn:ietf:params:oauth:grant-type:jwt-dpop` ([draft-parecki-oauth-jwt-dpop-grant](https://datatracker.ietf.org/doc/draft-parecki-oauth-jwt-dpop-grant/)), τα δικά του διαπιστευτήρια και μια απόδειξη DPoP υπογεγραμμένη με αυτό το κλειδί:
+
+```bash
+curl https://auth.chat.example/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -H "DPoP: $DPOP_PROOF" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:jwt-dpop \
+  --data-urlencode "assertion=$ID_JAG"
+```
+
+Το access token δένεται με το ίδιο κλειδί και το `token_type` είναι `DPoP`. Καταχωρίστε τον client με `JWT_DPOP_GRANT_TYPE`, και επιπλέον με `JWT_BEARER_GRANT_TYPE` αν παρουσιάζει και ID-JAGs χωρίς `cnf`. Το αίτημα απορρίπτεται όταν:
+
+* Δεν έχει απόδειξη DPoP ή έχει απόδειξη άλλου κλειδιού (`invalid_grant`). Το ID-JAG δεν αναλώνεται, οπότε ο client μπορεί να το παρουσιάσει ξανά με τη σωστή απόδειξη.
+* Η απόδειξη δεν είναι έγκυρη ή έχει ήδη χρησιμοποιηθεί (`invalid_dpop_proof`).
+* Ένα ID-JAG με `cnf` έρχεται με την εκχώρηση JWT bearer, ακόμη και με την απόδειξή του, ή ένα χωρίς `cnf` έρχεται με αυτή την εκχώρηση (`invalid_grant`).
+* Το `cnf` ονομάζει οτιδήποτε άλλο εκτός από ένα κλειδί DPoP, όπως ένα πιστοποιητικό mTLS (`invalid_grant`).
 
 ### Αντιστοίχιση χρηστών \[#match-users]
 

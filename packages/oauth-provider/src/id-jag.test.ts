@@ -24,10 +24,12 @@ import {
 	ID_JAG_TOKEN_TYPE,
 	ID_TOKEN_TYPE,
 	JWT_BEARER_GRANT_TYPE,
+	JWT_DPOP_GRANT_TYPE,
 } from "./id-jag";
 import type { OAuthTrustedIdJagIssuer } from "./id-jag-grant";
 import { oauthIdentityAssertionGrant } from "./id-jag-grant";
 import { oauthProvider } from "./oauth";
+import { createDpopKey, createDpopProof } from "./test-utils/dpop";
 import {
 	ACCESS_TOKEN_TYPE,
 	oauthTokenExchange,
@@ -40,6 +42,8 @@ const idpIssuer = "http://idp.example.com";
 const rasIssuer = "http://ras.example.com";
 const otherIssuer = "https://other-ras.example.com";
 const mcp = "https://mcp.example.com";
+const idpTokenUrl = `${idpIssuer}/api/auth/oauth2/token`;
+const rasTokenUrl = `${rasIssuer}/api/auth/oauth2/token`;
 const redirectUri = "https://agent.example.com/callback";
 const relyingPartyRedirectUri = "https://ras.example.com/api/auth/callback/idp";
 const providerId = "acme-idp";
@@ -66,7 +70,11 @@ function formPoster(client: {
 		},
 	) => Promise<{ data: T | null; error: unknown }>;
 }) {
-	return async <T>(path: string, body: Record<string, string | string[]>) => {
+	return async <T>(
+		path: string,
+		body: Record<string, string | string[]>,
+		headers: Record<string, string> = {},
+	) => {
 		const form = new URLSearchParams();
 		for (const [key, value] of Object.entries(body)) {
 			for (const v of [value].flat()) form.append(key, v);
@@ -74,7 +82,10 @@ function formPoster(client: {
 		const result = await client.$fetch<T>(path, {
 			method: "POST",
 			body: form,
-			headers: { "content-type": "application/x-www-form-urlencoded" },
+			headers: {
+				"content-type": "application/x-www-form-urlencoded",
+				...headers,
+			},
 		});
 		return { data: result.data, error: result.error as OAuthError };
 	};
@@ -113,6 +124,8 @@ async function boot({
 	idpKeys = { keyPairConfig: { alg: "ES256" } },
 	agentClient = {},
 	pairwise = false,
+	rasGrantTypes = [JWT_BEARER_GRANT_TYPE],
+	rasProvider = {},
 }: {
 	idJag?: Partial<OAuthIdJagIssuanceOptions>;
 	trusted?: Partial<OAuthTrustedIdJagIssuer>;
@@ -123,6 +136,10 @@ async function boot({
 	agentClient?: Record<string, unknown>;
 	/** Gives the IdP a pairwise secret, for clients that ask for pairwise subjects. */
 	pairwise?: boolean;
+	/** The grants the RAS's clients are registered for. */
+	rasGrantTypes?: string[];
+	/** Extra OAuth provider options at the RAS. */
+	rasProvider?: Partial<OAuthOptions<Scope[]>>;
 } = {}) {
 	const clientIds: Record<string, string> = {};
 	const idpOptions = {
@@ -159,6 +176,7 @@ async function boot({
 		scopes: ["openid", "profile", "email", "offline_access", "read", "write"],
 		resources: [mcp],
 		clientPrivileges: () => true,
+		...rasProvider,
 	} as OAuthOptions<Scope[]>;
 	const ras = await getTestInstance({
 		baseURL: rasIssuer,
@@ -212,7 +230,7 @@ async function boot({
 			headers: rasHeaders,
 			body: {
 				token_endpoint_auth_method: "client_secret_post",
-				grant_types: [JWT_BEARER_GRANT_TYPE],
+				grant_types: rasGrantTypes,
 				scope: "read write",
 				resources: [mcp],
 			},
@@ -279,33 +297,54 @@ async function boot({
 	};
 
 	/** The agent trades an ID token for an ID-JAG at the IdP. */
-	const requestIdJag = async (extra: Record<string, string | string[]> = {}) =>
-		postIdp<TokenResponse>("/oauth2/token", {
-			grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
-			requested_token_type: ID_JAG_TOKEN_TYPE,
-			client_id: agent.client_id,
-			client_secret: agent.client_secret!,
-			subject_token: (await idToken()).id_token!,
-			subject_token_type: ID_TOKEN_TYPE,
-			audience: rasIssuer,
-			resource: mcp,
-			scope: "read",
-			...extra,
-		});
+	const requestIdJag = async (
+		extra: Record<string, string | string[]> = {},
+		headers: Record<string, string> = {},
+	) =>
+		postIdp<TokenResponse>(
+			"/oauth2/token",
+			{
+				grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+				requested_token_type: ID_JAG_TOKEN_TYPE,
+				client_id: agent.client_id,
+				client_secret: agent.client_secret!,
+				subject_token: (await idToken()).id_token!,
+				subject_token_type: ID_TOKEN_TYPE,
+				audience: rasIssuer,
+				resource: mcp,
+				scope: "read",
+				...extra,
+			},
+			headers,
+		);
 
 	/** A client of the RAS presents an ID-JAG there. */
 	const redeem = (
 		assertion: string,
 		client: { client_id: string; client_secret?: string } = rasAgent,
 		extra: Record<string, string> = {},
+		headers: Record<string, string> = {},
 	) =>
-		postRas<TokenResponse>("/oauth2/token", {
-			grant_type: JWT_BEARER_GRANT_TYPE,
+		postRas<TokenResponse>(
+			"/oauth2/token",
+			{
+				grant_type: JWT_BEARER_GRANT_TYPE,
+				assertion,
+				client_id: client.client_id,
+				client_secret: client.client_secret!,
+				...extra,
+			},
+			headers,
+		);
+
+	/** Presents an ID-JAG with the grant for DPoP-bound ones, and a proof. */
+	const redeemBound = (assertion: string, proof?: string) =>
+		redeem(
 			assertion,
-			client_id: client.client_id,
-			client_secret: client.client_secret!,
-			...extra,
-		});
+			rasAgent,
+			{ grant_type: JWT_DPOP_GRANT_TYPE },
+			proof ? { DPoP: proof } : {},
+		);
 
 	return {
 		idp,
@@ -325,6 +364,7 @@ async function boot({
 		idToken,
 		requestIdJag,
 		redeem,
+		redeemBound,
 	};
 }
 
@@ -498,7 +538,12 @@ describe("ID-JAG", () => {
 		expect(rasMetadata).toMatchObject({
 			authorization_grant_profiles_supported: [ID_JAG_GRANT_PROFILE],
 		});
-		expect(rasMetadata.grant_types_supported).toContain(JWT_BEARER_GRANT_TYPE);
+		expect(rasMetadata.grant_types_supported).toEqual(
+			expect.arrayContaining([JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE]),
+		);
+		expect(idpMetadata.grant_types_supported).not.toContain(
+			JWT_DPOP_GRANT_TYPE,
+		);
 		expect(rasMetadata).not.toHaveProperty(
 			"identity_chaining_requested_token_types_supported",
 		);
@@ -786,9 +831,12 @@ describe("ID-JAG", () => {
 		});
 
 		describe("checks on the ID-JAG itself", () => {
-			async function bootCrafted() {
+			async function bootCrafted(
+				options: Omit<NonNullable<Parameters<typeof boot>[0]>, "trusted"> = {},
+			) {
 				const crafted = await craftingIssuer();
 				const booted = await boot({
+					...options,
 					trusted: { issuer: crafted.issuer, jwksUri: crafted.jwksUri },
 				});
 				vi.restoreAllMocks();
@@ -880,14 +928,272 @@ describe("ID-JAG", () => {
 				});
 			});
 
-			it("rejects a sender-constrained ID-JAG it cannot verify", async () => {
-				const { crafted, claims, redeem } = await bootCrafted();
-				const { error } = await redeem(
-					await crafted.sign({ ...claims, cnf: { jkt: "thumbprint" } }),
-				);
-				expect(error).toMatchObject({
-					error: "invalid_grant",
-					error_description: "the ID-JAG cnf claim is not supported",
+			it.each([
+				["a certificate thumbprint", { "x5t#S256": "thumbprint" }],
+				[
+					"two confirmation methods",
+					{ jkt: "thumbprint", "x5t#S256": "thumbprint" },
+				],
+				["a jkt that is not a string", { jkt: 1 }],
+				["an empty jkt", { jkt: "" }],
+				["no confirmation method", {}],
+				["a cnf that is not an object", "thumbprint"],
+				["a null cnf", null],
+			])(
+				"rejects %s, which it cannot verify, with either grant",
+				async (_, cnf) => {
+					const { crafted, claims, redeem, redeemBound } = await bootCrafted({
+						rasGrantTypes: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+					});
+					const idJag = await crafted.sign({ ...claims, cnf });
+					const key = await createDpopKey();
+					const unsupported = {
+						error: "invalid_grant",
+						error_description: "the ID-JAG cnf claim is not supported",
+					};
+					expect((await redeem(idJag)).error).toMatchObject(unsupported);
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await redeemBound(idJag, proof)).error).toMatchObject(
+						unsupported,
+					);
+				},
+			);
+
+			/**
+			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.1.2
+			 * @see https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-5
+			 */
+			describe("bound to a DPoP key", () => {
+				const bothGrants = {
+					rasGrantTypes: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+				};
+
+				async function bootBound(
+					options: Parameters<typeof bootCrafted>[0] = bothGrants,
+				) {
+					const booted = await bootCrafted(options);
+					const key = await createDpopKey();
+					const idJag = await booted.crafted.sign({
+						...booted.claims,
+						cnf: { jkt: key.jkt },
+					});
+					return { ...booted, key, idJag };
+				}
+
+				it("issues an access token bound to the same key", async () => {
+					const { redeemBound, key, idJag, rasUser } = await bootBound();
+					const { data, error } = await redeemBound(
+						idJag,
+						await createDpopProof(key, { url: rasTokenUrl }),
+					);
+					expect(error).toBeNull();
+					expect(data).toMatchObject({ token_type: "DPoP", scope: "read" });
+					expect(data?.refresh_token).toBeUndefined();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						sub: rasUser.id,
+						aud: mcp,
+						cnf: { jkt: key.jkt },
+					});
+					// Bound or not, an ID-JAG is accepted once.
+					const again = await redeemBound(
+						idJag,
+						await createDpopProof(key, { url: rasTokenUrl }),
+					);
+					expect(again.error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG has already been used",
+					});
+				});
+
+				it("refuses it without a proof, and does not spend it", async () => {
+					const { redeemBound, key, idJag } = await bootBound();
+					expect((await redeemBound(idJag)).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires a DPoP proof of the key it is bound to",
+					});
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await redeemBound(idJag, proof)).error).toBeNull();
+				});
+
+				it("refuses a proof of another key, and does not spend it", async () => {
+					const { redeemBound, key, idJag } = await bootBound();
+					const stolen = await createDpopProof(await createDpopKey(), {
+						url: rasTokenUrl,
+					});
+					expect((await redeemBound(idJag, stolen)).error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG is bound to another DPoP key",
+					});
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await redeemBound(idJag, proof)).error).toBeNull();
+				});
+
+				it("refuses an invalid or replayed proof with invalid_dpop_proof", async () => {
+					const { redeemBound, key, idJag, crafted, claims } =
+						await bootBound();
+					const elsewhere = await createDpopProof(key, { url: idpTokenUrl });
+					expect((await redeemBound(idJag, elsewhere)).error).toMatchObject({
+						error: "invalid_dpop_proof",
+					});
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await redeemBound(idJag, proof)).error).toBeNull();
+					const next = await crafted.sign({
+						...claims,
+						jti: generateRandomString(16),
+						cnf: { jkt: key.jkt },
+					});
+					expect((await redeemBound(next, proof)).error).toMatchObject({
+						error: "invalid_dpop_proof",
+					});
+				});
+
+				it("takes a nonce retry with the same ID-JAG", async () => {
+					const { ras, rasAgent, key, idJag } = await bootBound({
+						...bothGrants,
+						rasProvider: { dpop: { nonce: { required: true } } },
+					});
+					const present = async (nonce?: string) =>
+						ras.auth.handler(
+							new Request(rasTokenUrl, {
+								method: "POST",
+								headers: {
+									"content-type": "application/x-www-form-urlencoded",
+									DPoP: await createDpopProof(key, {
+										url: rasTokenUrl,
+										nonce,
+									}),
+								},
+								body: new URLSearchParams({
+									grant_type: JWT_DPOP_GRANT_TYPE,
+									assertion: idJag,
+									client_id: rasAgent.client_id,
+									client_secret: rasAgent.client_secret!,
+								}),
+							}),
+						);
+					const challenge = await present();
+					expect(challenge.status).toBe(400);
+					expect(await challenge.json()).toMatchObject({
+						error: "use_dpop_nonce",
+					});
+					const retry = await present(challenge.headers.get("DPoP-Nonce")!);
+					expect(retry.status).toBe(200);
+					expect(await retry.json()).toMatchObject({ token_type: "DPoP" });
+				});
+
+				it("refuses it with the JWT bearer grant, even with its proof, and logs why", async () => {
+					const { redeem, rasAgent, rasContext, key, idJag } =
+						await bootBound();
+					const warn = vi.spyOn(rasContext.logger, "warn");
+					const downgraded = {
+						error: "invalid_grant",
+						error_description: `the ID-JAG is bound to a DPoP key; present it with grant_type ${JWT_DPOP_GRANT_TYPE}`,
+					};
+					expect((await redeem(idJag)).error).toMatchObject(downgraded);
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect(
+						(await redeem(idJag, rasAgent, {}, { DPoP: proof })).error,
+					).toMatchObject(downgraded);
+					expect(warn).toHaveBeenCalledWith(
+						expect.stringContaining(rasAgent.client_id),
+					);
+				});
+
+				it("refuses an ID-JAG without cnf with the grant for bound ones", async () => {
+					const { redeemBound, crafted, claims, key } = await bootBound();
+					const { error } = await redeemBound(
+						await crafted.sign(claims),
+						await createDpopProof(key, { url: rasTokenUrl }),
+					);
+					expect(error).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG is not bound to a DPoP key",
+					});
+				});
+
+				it("requires the client to be registered for the grant", async () => {
+					const { redeemBound, key, idJag } = await bootBound({
+						rasGrantTypes: [JWT_BEARER_GRANT_TYPE],
+					});
+					const { error } = await redeemBound(
+						idJag,
+						await createDpopProof(key, { url: rasTokenUrl }),
+					);
+					expect(error).toMatchObject({ error: "unauthorized_client" });
+				});
+
+				it("still requires client authentication", async () => {
+					const { ras, rasAgent, key, idJag } = await bootBound();
+					const { error } = await formPoster(ras.client)<TokenResponse>(
+						"/oauth2/token",
+						{
+							grant_type: JWT_DPOP_GRANT_TYPE,
+							assertion: idJag,
+							client_id: rasAgent.client_id,
+						},
+						{ DPoP: await createDpopProof(key, { url: rasTokenUrl }) },
+					);
+					expect(error).toMatchObject({ error: "invalid_client" });
+				});
+
+				it("links no account before the key is proven", async () => {
+					const crafted = await craftingIssuer();
+					const booted = await boot({
+						...bothGrants,
+						linkUser: false,
+						trusted: {
+							issuer: crafted.issuer,
+							jwksUri: crafted.jwksUri,
+							trustEmail: true,
+						},
+					});
+					vi.restoreAllMocks();
+					routeFetch(crafted.route);
+					const key = await createDpopKey();
+					const now = Math.floor(Date.now() / 1000);
+					const idJag = await crafted.sign({
+						iss: crafted.issuer,
+						sub: "email-user",
+						aud: rasIssuer,
+						client_id: booted.rasAgent.client_id,
+						jti: generateRandomString(16),
+						iat: now,
+						exp: now + 120,
+						resource: mcp,
+						email: booted.rasUser.email,
+						cnf: { jkt: key.jkt },
+					});
+					const linked = async () =>
+						(
+							await booted.rasContext.internalAdapter.findAccounts(
+								booted.rasUser.id,
+							)
+						).some((account) => account.providerId === providerId);
+					expect((await booted.redeemBound(idJag)).error).toMatchObject({
+						error: "invalid_grant",
+					});
+					expect(await linked()).toBe(false);
+					const proof = await createDpopProof(key, { url: rasTokenUrl });
+					expect((await booted.redeemBound(idJag, proof)).error).toBeNull();
+					expect(await linked()).toBe(true);
+				});
+
+				it("binds the token of an unbound ID-JAG to a proof sent with the JWT bearer grant", async () => {
+					const { redeem, rasAgent, crafted, claims, key } = await bootBound(
+						{},
+					);
+					const { data, error } = await redeem(
+						await crafted.sign(claims),
+						rasAgent,
+						{},
+						{ DPoP: await createDpopProof(key, { url: rasTokenUrl }) },
+					);
+					expect(error).toBeNull();
+					expect(data).toMatchObject({ token_type: "DPoP" });
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						cnf: { jkt: key.jkt },
+					});
 				});
 			});
 

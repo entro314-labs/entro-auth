@@ -191,7 +191,7 @@ export const auth = entroAuth({
 });
 ```
 
-Grant `urn:ietf:params:oauth:grant-type:jwt-bearer` jest wtedy ogłaszany w `grant_types_supported`, a `urn:ietf:params:oauth:grant-profile:id-jag` w `authorization_grant_profiles_supported`. Zaufani wystawcy nie są publikowani.
+Granty `urn:ietf:params:oauth:grant-type:jwt-bearer` oraz, dla [ID-JAG powiązanych z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key), `urn:ietf:params:oauth:grant-type:jwt-dpop` są wtedy ogłaszane w `grant_types_supported`, a `urn:ietf:params:oauth:grant-profile:id-jag` w `authorization_grant_profiles_supported`. Zaufani wystawcy nie są publikowani.
 
 Zarejestruj każdego klienta, który przedstawia ID-JAG, jako klienta poufnego z `JWT_BEARER_GRANT_TYPE`, zakresami, które może otrzymać, i jego zasobami:
 
@@ -242,11 +242,31 @@ Odpowiedź to zwykła odpowiedź z tokenem, bez refresh tokenu i ID tokenu. Gdy 
 * `client_id` to uwierzytelniony klient.
 * Każdy zasób w `resource` jest zasobem tego serwera. `resource` w żądaniu może je zawęzić.
 * Każdy ID-JAG jest akceptowany tylko raz: jego `jti` jest zapisywane dla każdego wystawcy do wygaśnięcia ID-JAG, w tej samej tabeli co identyfikatory asercji `private_key_jwt`. Odmowa przez `beforeTokenIssuance` go nie zużywa.
-* ID-JAG nie niesie `cnf`, `act` ani `authorization_details`, których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
+* ID-JAG z `cnf` jest przedstawiany z dowodem klucza, który wskazuje. Zobacz [Przyjmowanie ID-JAG powiązanych z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key).
+* ID-JAG nie niesie `act` ani `authorization_details`, których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
 
 Token dostępu dostaje zakresy z ID-JAG, zawężone przez `scope` w żądaniu, zarejestrowane zakresy klienta, `scopes` dostawcy i dozwolone zakresy każdego zasobu. `openid` i `offline_access` nigdy nie są przyznawane. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) działa jak przy każdym grancie, na potrzeby twoich własnych zasad.
 
 Nieudane sprawdzenie zwraca `invalid_grant`: klient pobiera nowy ID-JAG i ponawia próbę. Żądanie zasobu, którego ID-JAG nie przyznaje, zwraca `invalid_target`, a użytkownik, którego nie da się dopasować, skutkuje `access_denied`.
+
+### Przyjmowanie ID-JAG powiązanych z kluczem DPoP \[#accept-id-jags-bound-to-a-dpop-key]
+
+IdP może powiązać ID-JAG z kluczem [DPoP](/docs/plugins/oauth-provider/tokens#dpop) klienta. Claim `cnf` zawiera wtedy odcisk klucza jako `jkt`, a kopia ID-JAG jest bezużyteczna bez klucza. Klient przedstawia go z grantem `urn:ietf:params:oauth:grant-type:jwt-dpop` ([draft-parecki-oauth-jwt-dpop-grant](https://datatracker.ietf.org/doc/draft-parecki-oauth-jwt-dpop-grant/)), własnymi danymi uwierzytelniającymi i dowodem DPoP podpisanym tym kluczem:
+
+```bash
+curl https://auth.chat.example/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -H "DPoP: $DPOP_PROOF" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:jwt-dpop \
+  --data-urlencode "assertion=$ID_JAG"
+```
+
+Token dostępu jest powiązany z tym samym kluczem, a `token_type` ma wartość `DPoP`. Zarejestruj klienta z `JWT_DPOP_GRANT_TYPE`, a także z `JWT_BEARER_GRANT_TYPE`, jeśli przedstawia również ID-JAG bez `cnf`. Żądanie jest odrzucane, gdy:
+
+* Nie ma dowodu DPoP albo ma dowód innego klucza (`invalid_grant`). ID-JAG nie zostaje zużyty, więc klient może przedstawić go ponownie z właściwym dowodem.
+* Dowód jest nieprawidłowy albo został już użyty (`invalid_dpop_proof`).
+* ID-JAG z `cnf` przychodzi z grantem JWT bearer, nawet ze swoim dowodem, albo ID-JAG bez `cnf` przychodzi z tym grantem (`invalid_grant`).
+* `cnf` wskazuje cokolwiek innego niż jeden klucz DPoP, na przykład certyfikat mTLS (`invalid_grant`).
 
 ### Dopasowywanie użytkowników \[#match-users]
 

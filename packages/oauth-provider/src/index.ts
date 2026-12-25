@@ -10,6 +10,7 @@ export {
 	ID_JAG_TOKEN_TYPE,
 	ID_TOKEN_TYPE,
 	JWT_BEARER_GRANT_TYPE,
+	JWT_DPOP_GRANT_TYPE,
 	type OAuthIdJagAudience,
 	type OAuthIdJagIssuanceOptions,
 	type OAuthIdJagIssuanceRequest,

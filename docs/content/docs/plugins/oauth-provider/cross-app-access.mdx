@@ -191,7 +191,7 @@ export const auth = entroAuth({
 });
 ```
 
-The grant `urn:ietf:params:oauth:grant-type:jwt-bearer` is then advertised in `grant_types_supported`, and `urn:ietf:params:oauth:grant-profile:id-jag` in `authorization_grant_profiles_supported`. The trusted issuers are not published.
+The grants `urn:ietf:params:oauth:grant-type:jwt-bearer` and, for [ID-JAGs bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key), `urn:ietf:params:oauth:grant-type:jwt-dpop` are then advertised in `grant_types_supported`, and `urn:ietf:params:oauth:grant-profile:id-jag` in `authorization_grant_profiles_supported`. The trusted issuers are not published.
 
 Register each client that presents ID-JAGs as a confidential client with `JWT_BEARER_GRANT_TYPE`, the scopes it may receive, and its resources:
 
@@ -242,11 +242,31 @@ The response is an ordinary token response, without a refresh token or ID token.
 * `client_id` is the authenticated client.
 * Each resource in `resource` is a resource of this server. A `resource` in the request may narrow them.
 * Each ID-JAG is accepted once: its `jti` is recorded per issuer until the ID-JAG expires, in the same table as `private_key_jwt` assertion IDs. A refusal by `beforeTokenIssuance` does not use it up.
-* The ID-JAG does not carry `cnf`, `act`, or `authorization_details`, which this server does not support. It refuses such an ID-JAG rather than ignore claims the IdP meant to restrict it.
+* An ID-JAG with `cnf` is presented with a proof of the key it names. See [Accept ID-JAGs bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key).
+* The ID-JAG does not carry `act` or `authorization_details`, which this server does not support. It refuses such an ID-JAG rather than ignore claims the IdP meant to restrict it.
 
 The access token gets the ID-JAG's scopes, narrowed by a `scope` in the request, the client's registered scopes, the provider's `scopes`, and each resource's allowed scopes. `openid` and `offline_access` are never granted. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) runs as for every grant, for any policy of your own.
 
 A failed check answers `invalid_grant`: the client gets a new ID-JAG and retries. A request for a resource the ID-JAG does not grant answers `invalid_target`, and a user who cannot be matched answers `access_denied`.
+
+### Accept ID-JAGs bound to a DPoP key
+
+An IdP can bind an ID-JAG to the client's [DPoP](/docs/plugins/oauth-provider/tokens#dpop) key. Its `cnf` claim then holds the key's thumbprint as `jkt`, and a copy of the ID-JAG is of no use without the key. The client presents it with the grant `urn:ietf:params:oauth:grant-type:jwt-dpop` ([draft-parecki-oauth-jwt-dpop-grant](https://datatracker.ietf.org/doc/draft-parecki-oauth-jwt-dpop-grant/)), its own credentials, and a DPoP proof signed with that key:
+
+```bash
+curl https://auth.chat.example/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -H "DPoP: $DPOP_PROOF" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:jwt-dpop \
+  --data-urlencode "assertion=$ID_JAG"
+```
+
+The access token is bound to the same key, and `token_type` is `DPoP`. Register the client with `JWT_DPOP_GRANT_TYPE`, and with `JWT_BEARER_GRANT_TYPE` too if it also presents ID-JAGs without `cnf`. The request is refused when:
+
+* It has no DPoP proof, or a proof of another key (`invalid_grant`). The ID-JAG is not used up, so the client can present it again with the right proof.
+* The proof is invalid or was used before (`invalid_dpop_proof`).
+* An ID-JAG with `cnf` comes with the JWT bearer grant, even with its proof, or one without `cnf` comes with this grant (`invalid_grant`).
+* `cnf` names anything other than one DPoP key, such as an mTLS certificate (`invalid_grant`).
 
 ### Match users
 

@@ -60,6 +60,14 @@ export const ID_JAG_GRANT_PROFILE =
 export const JWT_BEARER_GRANT_TYPE =
 	"urn:ietf:params:oauth:grant-type:jwt-bearer";
 
+/**
+ * Grant type for a JWT authorization grant bound to a DPoP key, such as an
+ * ID-JAG whose `cnf` names one.
+ *
+ * @see https://datatracker.ietf.org/doc/draft-parecki-oauth-jwt-dpop-grant/
+ */
+export const JWT_DPOP_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:jwt-dpop";
+
 /** RFC 8693 §3 token type identifier for an OpenID Connect ID token. */
 export const ID_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:id_token";
 
