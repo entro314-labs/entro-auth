@@ -13,7 +13,7 @@ import { base64Url } from "@entro-auth/core/utils/base64";
 import { filterOutputFields } from "@entro-auth/core/utils/db";
 import { createHash } from "@entro-auth/core/utils/hash";
 import { parseJSON } from "../../client/parser";
-import { setCookieCache } from "../../cookies";
+import { getSignedCookie, setCookieCache } from "../../cookies";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";
 import { getDate } from "../../utils/date";
@@ -794,9 +794,9 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 					patch,
 				);
 				if (updated && stored.token === current.session.token) {
-					const dontRememberMe = await ctx.getSignedCookie(
+					const dontRememberMe = await getSignedCookie(
+						ctx,
 						ctx.context.authCookies.dontRememberToken.name,
-						ctx.context.secret,
 					);
 					await setCookieCache(
 						ctx,

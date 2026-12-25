@@ -2,7 +2,7 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { getAuthStateVerificationIdentifier } from "@entro-auth/core/utils/state";
 import * as z from "zod";
-import { expireCookie } from "./cookies";
+import { expireCookie, getSignedCookie } from "./cookies";
 import {
 	generateRandomString,
 	symmetricDecrypt,
@@ -266,10 +266,7 @@ export async function parseGenericState(
 			settings?.cookieName ?? "state",
 		);
 
-		const stateCookieValue = await c.getSignedCookie(
-			stateCookie.name,
-			c.context.secret,
-		);
+		const stateCookieValue = await getSignedCookie(c, stateCookie.name);
 
 		/**
 		 * This is generally cause security issue and should only be used in

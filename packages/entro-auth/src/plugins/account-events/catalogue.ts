@@ -28,6 +28,7 @@ import { getIP } from "@entro-auth/core/utils/ip";
 import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
+import { getSignedCookie } from "../../cookies";
 
 /** Every event there is, in the order the docs list them. */
 export const ACCOUNT_EVENT_TYPES = [
@@ -475,14 +476,15 @@ function membershipChange(ctx: HookEndpointContext) {
 async function requestSession(
 	ctx: GenericEndpointContext | HookEndpointContext,
 ): Promise<SessionLike> {
-	if (ctx.context.session) return ctx.context.session;
-	if (!ctx.getSignedCookie) return null;
+	const { context, getSignedCookie: read } = ctx;
+	if (context.session) return context.session;
+	if (!read) return null;
 	try {
-		const token = await ctx.getSignedCookie(
-			ctx.context.authCookies.sessionToken.name,
-			ctx.context.secret,
+		const token = await getSignedCookie(
+			{ context, getSignedCookie: read },
+			context.authCookies.sessionToken.name,
 		);
-		return token ? await ctx.context.internalAdapter.findSession(token) : null;
+		return token ? await context.internalAdapter.findSession(token) : null;
 	} catch {
 		// Without a readable session the event names no actor; it still happens.
 		return null;

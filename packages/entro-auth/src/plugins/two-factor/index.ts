@@ -7,6 +7,7 @@ import {
 } from "@entro-auth/core/utils/auth-completion";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { createOTP } from "@entro-auth/core/utils/otp";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import * as z from "zod";
 import {
@@ -15,8 +16,12 @@ import {
 	sessionMiddleware,
 } from "../../api";
 import { asSignInGate } from "../../api/dispatch";
-import { deleteSessionCookie, expireCookie } from "../../cookies";
-import { symmetricEncrypt } from "../../crypto";
+import {
+	deleteSessionCookie,
+	expireCookie,
+	getSignedCookie,
+} from "../../cookies";
+import { constantTimeEqual, symmetricEncrypt } from "../../crypto";
 import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
 import { isAPIError } from "../../utils/is-api-error";
@@ -757,9 +762,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							maxAge: trustDeviceMaxAge,
 						},
 					);
-					const disableTrustValue = await ctx.getSignedCookie(
+					const disableTrustValue = await getSignedCookie(
+						ctx,
 						disableTrustCookie.name,
-						ctx.context.secret,
 					);
 					if (disableTrustValue) {
 						const [, trustId] = disableTrustValue.split("!");
@@ -860,9 +865,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					 */
 					matcher: (context) => ONE_FACTOR_RENEWALS.has(context.path ?? ""),
 					handler: createAuthMiddleware(async (ctx) => {
-						const token = await ctx.getSignedCookie(
+						const token = await getSignedCookie(
+							ctx,
 							ctx.context.authCookies.sessionToken.name,
-							ctx.context.secret,
 						);
 						if (!token) return;
 						const session =
@@ -899,23 +904,27 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							},
 						);
 						// Check for trust device cookie
-						const trustDeviceCookie = await ctx.getSignedCookie(
+						const trustDeviceCookie = await getSignedCookie(
+							ctx,
 							trustDeviceCookieAttrs.name,
-							ctx.context.secret,
 						);
 
 						if (trustDeviceCookie) {
 							const [token, trustIdentifier] = trustDeviceCookie.split("!");
 							if (token && trustIdentifier) {
-								const expectedToken = await createHMAC(
-									"SHA-256",
-									"base64urlnopad",
-								).sign(
-									ctx.context.secret,
-									`${data.user.id}!${trustIdentifier}`,
+								const trusted = await verifyWithSecrets(
+									ctx.context.secretConfig,
+									async (secret) =>
+										constantTimeEqual(
+											token,
+											await createHMAC("SHA-256", "base64urlnopad").sign(
+												secret,
+												`${data.user.id}!${trustIdentifier}`,
+											),
+										),
 								);
 
-								if (token === expectedToken) {
+								if (trusted) {
 									// HMAC is valid. Consuming the server-side record, rather
 									// than reading and then deleting it, lets only one sign-in
 									// skip the second factor with it; an expired record comes

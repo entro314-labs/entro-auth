@@ -11,7 +11,7 @@ import {
 	getOAuthState,
 	getSessionFromCtx,
 } from "../../api";
-import { expireCookie } from "../../cookies";
+import { expireCookie, getSignedCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
 import type { User } from "../../types";
@@ -128,7 +128,7 @@ export const waitlist = (options: WaitlistOptions) => {
 	 */
 	async function broughtToken(ctx: GenericEndpointContext) {
 		const cookie = ctx.context.createAuthCookie(INVITATION_COOKIE_NAME);
-		const opened = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+		const opened = await getSignedCookie(ctx, cookie.name);
 		if (opened) return opened;
 		const sent = ctx.headers?.get(INVITATION_TOKEN_HEADER);
 		return sent ? hashToken(sent) : null;

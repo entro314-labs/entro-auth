@@ -2,10 +2,11 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type { JWTPayload, JWTVerifyResult } from "jose";
 import { jwtVerify } from "jose";
-import { JWTExpired } from "jose/errors";
+import { JWSSignatureVerificationFailed, JWTExpired } from "jose/errors";
 import * as z from "zod";
 import { setSessionCookie } from "../../cookies";
 import { signJWT } from "../../crypto/jwt";
@@ -306,14 +307,17 @@ export const verifyEmail = createAuthEndpoint(
 			throw APIError.from("UNAUTHORIZED", error);
 		}
 		const { token } = ctx.query;
-		let jwt: JWTVerifyResult<JWTPayload>;
+		let verified: { value: JWTVerifyResult<JWTPayload> } | null;
 		try {
-			jwt = await jwtVerify(
-				token,
-				new TextEncoder().encode(ctx.context.secret),
-				{
+			verified = await verifyWithSecrets(ctx.context.secretConfig, (secret) =>
+				jwtVerify(token, new TextEncoder().encode(secret), {
 					algorithms: ["HS256"],
-				},
+				}).catch((e: unknown) => {
+					// The signature is checked before the claims, so a link that has
+					// expired says so for the secret that signed it.
+					if (e instanceof JWSSignatureVerificationFailed) return false;
+					throw e;
+				}),
 			);
 		} catch (e) {
 			if (e instanceof JWTExpired) {
@@ -321,6 +325,10 @@ export const verifyEmail = createAuthEndpoint(
 			}
 			return redirectOnError(BASE_ERROR_CODES.INVALID_TOKEN);
 		}
+		if (!verified) {
+			return redirectOnError(BASE_ERROR_CODES.INVALID_TOKEN);
+		}
+		const jwt = verified.value;
 		const schema = z.object({
 			email: z.email(),
 			updateTo: z.string().optional(),

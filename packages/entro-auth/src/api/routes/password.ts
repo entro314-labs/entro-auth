@@ -9,7 +9,9 @@ import {
 	getResetPasswordIdentifier,
 	RESET_PASSWORD_TOKEN_LENGTH,
 } from "@entro-auth/core/utils/reset-password-token";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
+import { constantTimeEqual } from "../../crypto";
 import type { Verification } from "../../types";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { getDate } from "../../utils/date";
@@ -70,11 +72,8 @@ function parseResetLink(verification: Verification) {
 	}
 }
 
-function digestPassword(ctx: AuthContext, password: string | null | undefined) {
-	return createHMAC("SHA-256", "base64urlnopad").sign(
-		ctx.secret,
-		password ?? "",
-	);
+function digestPassword(secret: string, password: string | null | undefined) {
+	return createHMAC("SHA-256", "base64urlnopad").sign(secret, password ?? "");
 }
 
 async function isResetLinkCurrent(
@@ -87,8 +86,14 @@ async function isResetLinkCurrent(
 	if (link.passwordDigest === undefined) {
 		return !account || link.issuedAt > account.updatedAt;
 	}
-	const passwordDigest = await digestPassword(ctx, account?.password);
-	return passwordDigest === link.passwordDigest;
+	const { passwordDigest } = link;
+	const current = await verifyWithSecrets(ctx.secretConfig, async (secret) =>
+		constantTimeEqual(
+			await digestPassword(secret, account?.password),
+			passwordDigest,
+		),
+	);
+	return current !== null;
 }
 
 export const requestPasswordReset = createAuthEndpoint(
@@ -209,7 +214,7 @@ export const requestPasswordReset = createAuthEndpoint(
 				account.accountId === user.user.id,
 		);
 		const passwordDigest = await digestPassword(
-			ctx.context,
+			ctx.context.secret,
 			credentialAccount?.password,
 		);
 		const verification =

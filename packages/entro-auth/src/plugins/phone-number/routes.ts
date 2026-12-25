@@ -7,7 +7,7 @@ import {
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api";
-import { expireCookie, setSessionCookie } from "../../cookies";
+import { expireCookie, getSignedCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { parseUserInput } from "../../db";
 import { parseUserOutput } from "../../db/schema";
@@ -91,7 +91,7 @@ async function hasPendingPhoneOwnership(
 	const session = await getAuthoritativeSessionFromCtx(ctx);
 	if (session) return session.user.id === userId;
 	const cookie = phoneCredentialProofCookie(ctx);
-	const identifier = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+	const identifier = await getSignedCookie(ctx, cookie.name);
 	if (
 		typeof identifier !== "string" ||
 		!identifier.startsWith(PHONE_CREDENTIAL_PROOF_PREFIX)

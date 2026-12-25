@@ -2,6 +2,7 @@ import { serializeSignedCookie } from "@entro-auth/call";
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
@@ -83,19 +84,16 @@ export const bearer = (options?: BearerOptions | undefined) => {
 							).replace("=", "");
 							decodedToken = tryDecode(signed);
 						}
-						try {
-							const isValid = await createHMAC(
-								"SHA-256",
-								"base64urlnopad",
-							).verify(
-								c.context.secret,
-								decodedToken.split(".")[0]!,
-								decodedToken.split(".")[1]!,
-							);
-							if (!isValid) {
-								return;
-							}
-						} catch {
+						const [value = "", signature = ""] = decodedToken.split(".");
+						const verified = await verifyWithSecrets(
+							c.context.secretConfig,
+							(secret) =>
+								createHMAC("SHA-256", "base64urlnopad")
+									.verify(secret, value, signature)
+									// Not base64: no secret made it.
+									.catch(() => null),
+						);
+						if (!verified) {
 							return;
 						}
 						const existingHeaders = (c.request?.headers ||
