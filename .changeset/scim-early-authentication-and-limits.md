@@ -9,4 +9,4 @@ The limits, for each PATCH request: 1 MiB, 2,000 operations, 4,000 targets, and 
 **What to do:**
 
 - If your directory sends larger batches, raise `patch.maxDocumentBytes`, `patch.maxOperations`, `patch.maxTargets` or `patch.maxPathLength`, the new `patch` option of `scim()`.
-- For HTTP User and Group writes, `options.hooks.before` and plugins registered before `scim()` now run before the body is read, so `ctx.body` is not set there. A hook that needs the parsed body goes in a plugin registered after `scim()`, or in an after hook. Direct `auth.api` calls still pass the body they were given.
+- For HTTP User and Group writes, `options.hooks.before` and plugins registered before `scim()` now run before the body is read, so they cannot see it: `ctx.body` is `undefined` in those plugins, and in `options.hooks.before` it is an object with no fields, whose first read logs a warning. A hook that needs the parsed body goes in a plugin registered after `scim()`, or in an after hook. Direct `auth.api` calls still pass the body they were given.

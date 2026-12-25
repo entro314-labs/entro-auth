@@ -1036,6 +1036,7 @@ export function createSCIMGroup(
 			body: APIGroupSchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1325,6 +1326,7 @@ export function replaceSCIMGroup(
 			body: APIGroupSchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1519,6 +1521,7 @@ export function patchSCIMGroup(
 			body: patchSCIMGroupBodySchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1864,6 +1867,7 @@ export function deleteSCIMGroup(
 			method: "DELETE",
 			disableBody: true,
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {

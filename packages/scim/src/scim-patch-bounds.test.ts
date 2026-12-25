@@ -8,6 +8,7 @@ import type {
 import { entroAuth } from "entro-auth";
 import type { MemoryDB } from "entro-auth/adapters/memory";
 import { memoryAdapter } from "entro-auth/adapters/memory";
+import { createAuthMiddleware } from "entro-auth/api";
 import { toNodeHandler } from "entro-auth/node";
 import { createHttpTestServer } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
@@ -122,6 +123,7 @@ function createAuth(
 		authentication?: SCIMOptions["authentication"];
 		patch?: SCIMPatchOptions;
 		logger?: EntroAuthOptions["logger"];
+		hooks?: EntroAuthOptions["hooks"];
 	} = {},
 ) {
 	const data = overrides.data ?? createEmptyData();
@@ -140,6 +142,7 @@ function createAuth(
 			baseURL: BASE_URL,
 			database: overrides.database ?? memoryAdapter(data),
 			...(overrides.logger ? { logger: overrides.logger } : {}),
+			...(overrides.hooks ? { hooks: overrides.hooks } : {}),
 			plugins: [
 				scim({
 					connections: overrides.connections ?? [
@@ -1130,5 +1133,107 @@ describe("SCIM PATCH bounds, early authentication, and linear processing", () =>
 		expect(
 			data.scimGroupMember.some((m) => m.scimUserId === doomedUser.id),
 		).toBe(false);
+	});
+});
+
+describe("a before hook that reads the body of a SCIM write", () => {
+	const createUserRequest = (userName: string) =>
+		new Request(`${BASE_URL}/api/auth/scim/v2/Users`, {
+			method: "POST",
+			headers: RW_HEADERS,
+			body: JSON.stringify({ schemas: [SCIM_USER_SCHEMA], userName }),
+		});
+
+	function createAuthWithHook(
+		before: NonNullable<EntroAuthOptions["hooks"]>["before"],
+	) {
+		const warnings: string[] = [];
+		const { auth, data } = createAuth({
+			hooks: { before },
+			logger: {
+				log: (level, message) => {
+					if (level === "warn") warnings.push(message);
+				},
+			},
+		});
+		return { auth, data, warnings };
+	}
+
+	it("is told once in the log, and the request goes on with its real body", async () => {
+		const seen: unknown[] = [];
+		const { auth, data, warnings } = createAuthWithHook(
+			createAuthMiddleware(async (ctx) => {
+				if (!ctx.path.startsWith("/scim/v2/")) return;
+				seen.push(ctx.body?.userName);
+			}),
+		);
+
+		for (const userName of ["first@example.com", "second@example.com"]) {
+			const response = await auth.handler(createUserRequest(userName));
+			expect(response.status).toBe(201);
+		}
+
+		// The body is not read before the hook runs, so the hook finds no field.
+		expect(seen).toEqual([undefined, undefined]);
+		expect(warnings).toEqual([
+			expect.stringMatching(
+				/hooks\.before read ctx\.body on \/scim\/v2\/Users.*checks nothing/,
+			),
+		]);
+		expect(data.user.map((user) => user.email).sort()).toEqual([
+			"first@example.com",
+			"second@example.com",
+		]);
+	});
+
+	it("hears nothing when the hook leaves the body alone", async () => {
+		const paths: string[] = [];
+		const { auth, data, warnings } = createAuthWithHook(
+			createAuthMiddleware(async (ctx) => {
+				paths.push(ctx.path);
+			}),
+		);
+
+		const response = await auth.handler(createUserRequest("quiet@example.com"));
+
+		expect(response.status).toBe(201);
+		expect(paths).toContain("/scim/v2/Users");
+		expect(warnings).toEqual([]);
+		expect(data.user.map((user) => user.email)).toEqual(["quiet@example.com"]);
+	});
+
+	it("does not let the stand-in become the request's body when the hook hands its context back", async () => {
+		const { auth, data, warnings } = createAuthWithHook(
+			createAuthMiddleware(async (ctx) => {
+				return { context: { body: ctx.body } };
+			}),
+		);
+
+		const response = await auth.handler(
+			createUserRequest("returned@example.com"),
+		);
+
+		expect(response.status).toBe(201);
+		expect(warnings).toEqual([]);
+		expect(data.user.map((user) => user.email)).toEqual([
+			"returned@example.com",
+		]);
+	});
+
+	it("gives the hook the body of a direct server call, with nothing logged", async () => {
+		const seen: unknown[] = [];
+		const { auth, warnings } = createAuthWithHook(
+			createAuthMiddleware(async (ctx) => {
+				if (ctx.path === "/scim/v2/Users") seen.push(ctx.body?.userName);
+			}),
+		);
+
+		await auth.api.createSCIMUser({
+			body: { schemas: [SCIM_USER_SCHEMA], userName: "direct@example.com" },
+			headers: { authorization: "Bearer rw-token" },
+		});
+
+		expect(seen).toEqual(["direct@example.com"]);
+		expect(warnings).toEqual([]);
 	});
 });

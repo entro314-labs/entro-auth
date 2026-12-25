@@ -63,6 +63,36 @@ const hooksSourceWeakMap = new WeakMap<
 
 const signInGates = new WeakSet<AuthMiddleware>();
 
+/** The `hooks.before` handlers already told that they read an unread body. */
+const warnedUnreadBodyReaders = new WeakSet<AuthMiddleware>();
+
+/**
+ * Stands in for `ctx.body` in the application's `hooks.before` on a route
+ * that reads its own body after the hooks (`metadata.bodyReadAfterHooks`):
+ * the body has not been read, so there is nothing to give. It reads as an
+ * object with no fields, and the first read from it calls `onRead`, so a hook
+ * that checks the body learns from the log that it checks nothing, where
+ * `undefined` would have let the request pass without a word.
+ */
+function createUnreadBody(onRead: () => void): object {
+	return new Proxy(Object.freeze({}), {
+		get(_target, key) {
+			// A promise resolved with the value looks for `then`; that is not a
+			// hook reading a field.
+			if (typeof key === "string" && key !== "then") onRead();
+			return undefined;
+		},
+		has() {
+			onRead();
+			return false;
+		},
+		ownKeys() {
+			onRead();
+			return [];
+		},
+	});
+}
+
 /**
  * Runs a plugin after hook ahead of every other plugin after hook, so a sign-in
  * it withholds (such as a pending two-factor challenge) is never observed as
@@ -223,6 +253,19 @@ async function runBeforeHooks(
 
 		const hookSource = hooksSourceWeakMap.get(hook.handler) ?? "unknown";
 		const route = endpoint.path ?? "/:virtual";
+		const unreadBody =
+			hookSource === "user" &&
+			endpoint.options.metadata?.bodyReadAfterHooks === true &&
+			context.request !== undefined &&
+			context.body === undefined
+				? createUnreadBody(() => {
+						if (warnedUnreadBodyReaders.has(hook.handler)) return;
+						warnedUnreadBodyReaders.add(hook.handler);
+						context.context.logger.warn(
+							`hooks.before read ctx.body on ${route}. This route reads and checks its request body after the before hooks have run, so ctx.body has no fields there and a check made on it checks nothing. Move the check to an after hook, or to a plugin registered after the one that owns the route.`,
+						);
+					})
+				: undefined;
 		// `returnHeaders: true` so headers the hook sets via `c.setHeader` /
 		// `c.setCookie` come back to us instead of being discarded; the hook's
 		// own return value arrives as `result.response`.
@@ -237,6 +280,7 @@ async function runBeforeHooks(
 			() =>
 				hook.handler({
 					...context,
+					...(unreadBody ? { body: unreadBody } : {}),
 					returnHeaders: true,
 				}),
 		).catch((e: unknown) => {
@@ -257,9 +301,15 @@ async function runBeforeHooks(
 				"context" in hookReturn &&
 				typeof (hookReturn as { context?: unknown }).context === "object"
 			) {
-				const { headers, ...rest } = (
+				const { headers, body, ...withoutBody } = (
 					hookReturn as { context: Partial<InternalContext> }
 				).context;
+				// The stand-in is for the hook's eyes only: handed back, it must
+				// not become the body the route goes on to use.
+				const rest =
+					body === undefined || body === unreadBody
+						? withoutBody
+						: { ...withoutBody, body };
 				if (headers instanceof Headers) {
 					if (modifiedContext.headers) {
 						headers.forEach((value, key) => {

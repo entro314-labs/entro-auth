@@ -790,6 +790,7 @@ export function createSCIMUser(
 			body: APIUserSchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1217,6 +1218,7 @@ export function replaceSCIMUser(
 			body: APIUserSchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1352,6 +1354,7 @@ export function patchSCIMUser(
 			body: patchSCIMUserBodySchema,
 			query: scimAttributeProjectionQuerySchema.optional(),
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
@@ -1607,6 +1610,7 @@ export function deleteSCIMUser(
 			method: "DELETE",
 			disableBody: true,
 			metadata: defineSCIMEndpointMetadata({
+				bodyReadAfterHooks: true,
 				...HIDE_METADATA,
 				allowedMediaTypes: SCIM_REQUEST_MEDIA_TYPES,
 				openapi: {
