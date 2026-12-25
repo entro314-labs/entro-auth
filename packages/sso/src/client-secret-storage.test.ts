@@ -87,7 +87,7 @@ async function createInstance(
 		{
 			database: memoryAdapter(db),
 			trustedOrigins: [issuer],
-			plugins: [sso(options)],
+			plugins: [sso({ ...options, allowedPrivateOrigins: [issuer] })],
 			...(config.log && { logger: { log: config.log } }),
 			...(config.secrets && { secrets: config.secrets }),
 		},

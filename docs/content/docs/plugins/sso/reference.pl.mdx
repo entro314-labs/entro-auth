@@ -73,6 +73,10 @@ Dostawcy zdefiniowani w kodzie. Przy logowaniu są sprawdzani przed bazą danych
 
 Maksymalna liczba dostawców, których może zarejestrować każdy użytkownik. `0` wyłącza rejestrację. Domyślnie może rejestrować każdy zalogowany użytkownik. Domyślnie `10`. Zobacz [Zarejestruj dostawcę](/docs/plugins/sso#register-a-provider).
 
+`allowedPrivateOrigins` <span className="opacity-70">`string[]`</span>
+
+Originy w twojej sieci prywatnej, które serwer może wywoływać dla dowolnego dostawcy OIDC, na przykład `https://idp.internal.example.com`. Bez wpisu endpoint, który jest adresem prywatnym lub się na taki rozwiązuje, jest odrzucany przy rejestracji, aktualizacji i logowaniu. Wpisy to dokładne originy, a przy każdej innej wartości `sso()` zgłasza błąd. Domyślnie `[]`. Zobacz [Sieci prywatne](/docs/plugins/sso/oidc#private-networks).
+
 `redirectURI` <span className="opacity-70">`string`</span>
 
 Jeden callback OIDC dla wszystkich dostawców, jako ścieżka albo pełny URL. Zobacz [Wspólny redirect URI](/docs/plugins/sso/oidc#shared-redirect-uri).

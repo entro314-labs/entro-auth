@@ -161,7 +161,13 @@ describe("SSO OIDC user resolution HTTP", () => {
 							kyselyAdapter(db, { type: "sqlite", transaction: true }),
 						)
 					: { db, type: "sqlite", transaction: true },
-				plugins: [sso({ ...options, defaultSSO: providers })],
+				plugins: [
+					sso({
+						allowedPrivateOrigins: [identityProvider.issuer.url!],
+						...options,
+						defaultSSO: providers,
+					}),
+				],
 				trustedOrigins: [identityProvider.issuer.url!],
 			},
 			{ disableTestUser: true, testWith: "sqlite" },

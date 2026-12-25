@@ -432,6 +432,8 @@ export const bn: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "SSO প্রদানকারী পাওয়া যায়নি",
 	SSO_DOMAIN_NOT_VERIFIED: "প্রদানকারীর ডোমেইন যাচাই করা হয়নি",
 	SSO_INVALID_PROVIDER: "SSO প্রদানকারী বৈধ নয়",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"এই SSO প্রদানকারী একটি ব্যক্তিগত নেটওয়ার্কে রয়েছে এবং ব্যবহার করা যাবে না",
 	SSO_PROVIDER_ACCESS_DENIED: "এই প্রদানকারীতে আপনার প্রবেশাধিকার নেই",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"সংযুক্ত অ্যাকাউন্ট থাকা অবস্থায় SSO প্রদানকারীর পরিচয়ের ক্ষেত্র পরিবর্তন করা যাবে না",

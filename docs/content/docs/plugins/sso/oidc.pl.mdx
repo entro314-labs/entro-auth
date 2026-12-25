@@ -65,12 +65,9 @@ Aby zapisać własne endpointy bez pobierania dokumentu, ustaw `skipDiscovery: t
 
 ### Zaufane originy \[#trusted-origins]
 
-Aby osoba rejestrująca nie mogła zmusić twojego serwera do wywoływania usług wewnętrznych lub adresu metadanych chmury, rejestracja sprawdza te adresy URL względem [`trustedOrigins`](/docs/reference/security#trusted-origins):
+Gdy rejestracja uruchamia discovery, adres URL discovery i każdy adres URL odkryty na jego podstawie muszą pasować do [`trustedOrigins`](/docs/reference/security#trusted-origins). Brak originu powoduje niepowodzenie rejestracji z błędem `discovery_untrusted_origin`.
 
-* Gdy rejestracja uruchamia discovery: adres URL discovery i każdy adres URL odkryty na jego podstawie. Brak originu powoduje niepowodzenie rejestracji z błędem `discovery_untrusted_origin`.
-* Każdy endpoint na hoście prywatnym lub nierutowalnym albo na hoście, który się na taki adres rozwiązuje, nawet przy `skipDiscovery: true`. Brak wpisu powoduje niepowodzenie rejestracji z błędem `discovery_private_host`. Nazwy hostów są rozwiązywane tylko tam, gdzie dostępny jest `node:dns`. W środowiskach uruchomieniowych bez niego sprawdzenie nadal blokuje prywatne i zarezerwowane adresy IP zapisane w adresie URL, nazwy `localhost` i `*.localhost` oraz znane nazwy hostów metadanych chmury, takie jak `metadata.google.internal`. Inne nazwy hostów nie są rozwiązywane, więc nazwa hosta wskazująca na adres prywatny nie zostanie zablokowana. Rozwiązany adres nie jest przypinany na potrzeby późniejszego żądania.
-
-`trustedOrigins` jest globalne. Wymieniony tam origin IdP jest też akceptowany jako `Origin` żądania i cel przekierowania, a wymieniony tam host prywatny jest osiągalny dla każdego dostawcy. Wymieniaj tylko sprawdzone przez siebie originy IdP, nigdy wartości podane przez osobę rejestrującą.
+`trustedOrigins` jest globalne. Wymieniony tam origin IdP jest też akceptowany jako `Origin` żądania i cel przekierowania. Wymieniaj tylko sprawdzone przez siebie originy IdP, nigdy wartości podane przez osobę rejestrującą. Wpis na tej liście nie pozwala serwerowi wywołać adresu prywatnego: zobacz [Sieci prywatne](/docs/plugins/sso/oidc#private-networks).
 
 ```ts title="auth.ts"
 export const auth = entroAuth({
@@ -79,7 +76,7 @@ export const auth = entroAuth({
 });
 ```
 
-Aby obsłużyć klientów, którzy przynoszą własnych IdP, przekaż funkcję, która dodaje zatwierdzone przez ciebie originy IdP na trasach rejestracji SSO, aktualizacji dostawcy, logowania i callbacku. Funkcja otrzymuje żądanie i zwraca originy, którym należy ufać. Na trasach, na których zwraca origin IdP, ten origin jest też akceptowany jako `Origin` żądania oraz jako `callbackURL`, `errorCallbackURL` lub `newUserCallbackURL`. Zwracaj tylko originy sprawdzone przez twój zespół, na przykład z utrzymywanej przez ciebie listy dozwolonych. Nigdy nie zwracaj wartości odczytanych z wierszy dostawców ani z żądań rejestracji, bo osoba rejestrująca mogłaby wtedy dodać własną stronę jako cel przekierowania albo host wewnętrzny, z którym połączy się serwer.
+Aby obsłużyć klientów, którzy przynoszą własnych IdP, przekaż funkcję, która dodaje zatwierdzone przez ciebie originy IdP na trasach rejestracji SSO, aktualizacji dostawcy, logowania i callbacku. Funkcja otrzymuje żądanie i zwraca originy, którym należy ufać. Na trasach, na których zwraca origin IdP, ten origin jest też akceptowany jako `Origin` żądania oraz jako `callbackURL`, `errorCallbackURL` lub `newUserCallbackURL`. Zwracaj tylko originy sprawdzone przez twój zespół, na przykład z utrzymywanej przez ciebie listy dozwolonych. Nigdy nie zwracaj wartości odczytanych z wierszy dostawców ani z żądań rejestracji, bo osoba rejestrująca mogłaby wtedy dodać własną stronę jako cel przekierowania.
 
 ```ts title="auth.ts"
 export const auth = entroAuth({
@@ -105,22 +102,49 @@ export const auth = entroAuth({
 
 Jeśli wywołujesz `auth.api.registerSSOProvider` bezpośrednio, ta funkcja nigdy nie widzi adresu URL endpointu. Sprawdzenie ścieżki nigdy wtedy nie pasuje. Rejestruj takich dostawców przez HTTP albo dodaj ich originy IdP do listy zwracanej dla każdego żądania.
 
+### Sieci prywatne \[#private-networks]
+
+Aby osoba rejestrująca nie mogła zmusić twojego serwera do wywoływania usług wewnętrznych lub adresu metadanych chmury, Entro Auth odrzuca każdy endpoint wywoływany przez sam serwer (discovery, token, UserInfo i JWKS), jeśli jego host jest adresem niepublicznym lub się na taki adres rozwiązuje: loopback, prywatnym (RFC 1918 i IPv6 unique local), link-local lub zarezerwowanym, także zapisanym jako adres IPv6 odwzorowujący IPv4 (IPv4-mapped). Sprawdzenie odbywa się dwa razy:
+
+* Gdy dostawca jest rejestrowany lub aktualizowany, nawet przy `skipDiscovery: true`. Żądanie kończy się błędem `discovery_private_host`.
+* Przed każdym żądaniem do IdP, ponieważ nazwa może później rozwiązywać się inaczej, a dostawca zapisany przez wcześniejszą wersję nie był tak sprawdzany. `signIn.sso` kończy się błędem `SSO_PROVIDER_PRIVATE_ADDRESS`, callback przekierowuje z tym kodem jako `error`, a serwer zapisuje w logach ostrzeżenie, które podaje dostawcę i origin do dopuszczenia.
+
+Jeśli twój IdP działa w twojej sieci prywatnej, dodaj jego origin do `allowedPrivateOrigins`. Przy discovery musi on być też w `trustedOrigins`:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: ["https://idp.internal.example.com"],
+	plugins: [
+		sso({
+			allowedPrivateOrigins: ["https://idp.internal.example.com"], // [!code highlight]
+		}),
+	],
+});
+```
+
+Każdy wpis to dokładny origin (schemat, host i port). `sso()` zgłasza błąd, gdy wpis zawiera ścieżkę lub wildcard. Wpis dotyczy każdego dostawcy, także tych rejestrowanych przez twoich klientów, więc wymieniaj tylko originy, które twój serwer może wywoływać na rzecz dowolnej osoby rejestrującej. Opcja istnieje tylko w kodzie twojego serwera: nie może jej ustawić ani żądanie, ani zapisany dostawca.
+
+W środowisku deweloperskim (`NODE_ENV` ma wartość `development` lub `dev`) origin loopback wymieniony w `trustedOrigins`, na przykład `http://localhost:8080`, nie wymaga wpisu. Przy `NODE_ENV=test` i w środowisku produkcyjnym go wymaga. `authorizationEndpoint` otwiera tylko przeglądarka, więc prywatny jest akceptowany także wtedy, gdy jego origin jest w `trustedOrigins`.
+
+Nazwy hostów są rozwiązywane tylko tam, gdzie dostępny jest `node:dns`. W środowiskach uruchomieniowych bez niego, takich jak Cloudflare Workers, sprawdzany jest tylko adres zapisany w adresie URL: prywatne i zarezerwowane adresy IP, nazwy `localhost` i `*.localhost` oraz znane nazwy hostów metadanych chmury, takie jak `metadata.google.internal`. Inna nazwa hosta wskazująca na adres prywatny nie zostanie tam zablokowana. Rozwiązany adres nie jest przypinany na potrzeby żądania, które następuje potem, więc tam, gdzie gwarancja musi być ścisła, ogranicz też ruch wychodzący swojego serwera.
+
 ### Błędy discovery \[#discovery-errors]
 
 Żądania OIDC po stronie serwera (discovery, token, UserInfo i JWKS) nigdy nie podążają za przekierowaniami, ponieważ przekierowanie mogłoby prowadzić do hosta prywatnego. Skonfiguruj docelowy adres URL każdego endpointu. Rejestracja i `signIn.sso` zwracają te kody błędów:
 
-| Kod                          | Status | Przyczyna                                                                                  | Rozwiązanie                                                                                                                                                                                |
-| ---------------------------- | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `issuer_mismatch`            | 400    | `issuer` w dokumencie różni się od `issuer` dostawcy.                                      | Ustaw `issuer` dostawcy dokładnie na `issuer` z dokumentu, łącznie z ewentualnym ukośnikiem na końcu.                                                                                      |
-| `discovery_incomplete`       | 400    | W dokumencie brakuje wymaganego pola, takiego jak `token_endpoint` lub `jwks_uri`.         | Ustaw `skipDiscovery: true` i podaj `authorizationEndpoint`, `tokenEndpoint` oraz `jwksEndpoint`. Ustaw też `userInfoEndpoint` i `tokenEndpointAuthentication`, jeśli twój IdP ich wymaga. |
-| `discovery_not_found`        | 400    | Adres URL discovery zwrócił 404.                                                           | Sprawdź `issuer` albo ustaw `oidcConfig.discoveryEndpoint` na adres URL dokumentu.                                                                                                         |
-| `discovery_timeout`          | 502    | IdP nie odpowiedział w ciągu 10 sekund albo zwrócił 408.                                   | Sprawdź, czy twój serwer może połączyć się z IdP, i spróbuj ponownie.                                                                                                                      |
-| `discovery_invalid_url`      | 400    | Adres URL wystawcy, discovery lub endpointu jest błędny albo nie używa `http` ani `https`. | Popraw adres URL tak, aby był prawidłowy i używał `http` lub `https`.                                                                                                                      |
-| `discovery_untrusted_origin` | 400    | Adres URL discovery lub odkryty adres URL nie pasuje do `trustedOrigins`.                  | Po sprawdzeniu IdP dodaj do `trustedOrigins` origin adresu URL podanego w komunikacie błędu.                                                                                               |
-| `discovery_private_host`     | 400    | Host endpointu jest prywatny lub nierutowalny i nie ma go w `trustedOrigins`.              | Jeśli IdP jest wewnętrzny i sprawdzony, dodaj jego origin do `trustedOrigins`.                                                                                                             |
-| `discovery_invalid_json`     | 400    | Odpowiedź jest pusta albo nie jest prawidłowym JSON-em.                                    | Skieruj adres URL discovery na dokument JSON.                                                                                                                                              |
-| `oidc_endpoint_redirect`     | 400    | Endpoint zwrócił odpowiedź `3xx`.                                                          | Skonfiguruj adres URL, na który wskazuje przekierowanie.                                                                                                                                   |
-| `discovery_unexpected_error` | 502    | Dowolny inny błąd HTTP lub niepowodzenie podczas pobierania dokumentu.                     | Odczytaj z komunikatu błędu status HTTP lub przyczynę.                                                                                                                                     |
+| Kod                            | Status | Przyczyna                                                                                            | Rozwiązanie                                                                                                                                                                                |
+| ------------------------------ | ------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `issuer_mismatch`              | 400    | `issuer` w dokumencie różni się od `issuer` dostawcy.                                                | Ustaw `issuer` dostawcy dokładnie na `issuer` z dokumentu, łącznie z ewentualnym ukośnikiem na końcu.                                                                                      |
+| `discovery_incomplete`         | 400    | W dokumencie brakuje wymaganego pola, takiego jak `token_endpoint` lub `jwks_uri`.                   | Ustaw `skipDiscovery: true` i podaj `authorizationEndpoint`, `tokenEndpoint` oraz `jwksEndpoint`. Ustaw też `userInfoEndpoint` i `tokenEndpointAuthentication`, jeśli twój IdP ich wymaga. |
+| `discovery_not_found`          | 400    | Adres URL discovery zwrócił 404.                                                                     | Sprawdź `issuer` albo ustaw `oidcConfig.discoveryEndpoint` na adres URL dokumentu.                                                                                                         |
+| `discovery_timeout`            | 502    | IdP nie odpowiedział w ciągu 10 sekund albo zwrócił 408.                                             | Sprawdź, czy twój serwer może połączyć się z IdP, i spróbuj ponownie.                                                                                                                      |
+| `discovery_invalid_url`        | 400    | Adres URL wystawcy, discovery lub endpointu jest błędny albo nie używa `http` ani `https`.           | Popraw adres URL tak, aby był prawidłowy i używał `http` lub `https`.                                                                                                                      |
+| `discovery_untrusted_origin`   | 400    | Adres URL discovery lub odkryty adres URL nie pasuje do `trustedOrigins`.                            | Po sprawdzeniu IdP dodaj do `trustedOrigins` origin adresu URL podanego w komunikacie błędu.                                                                                               |
+| `discovery_private_host`       | 400    | Przy rejestracji lub aktualizacji: host endpointu jest adresem prywatnym lub się na taki rozwiązuje. | Jeśli IdP jest wewnętrzny i sprawdzony, dodaj jego origin do [`allowedPrivateOrigins`](/docs/plugins/sso/oidc#private-networks).                                                           |
+| `SSO_PROVIDER_PRIVATE_ADDRESS` | 400    | Przy logowaniu: to samo, dla zapisanego dostawcy.                                                    | Dodaj do `allowedPrivateOrigins` origin podany w ostrzeżeniu serwera albo popraw dostawcę.                                                                                                 |
+| `discovery_invalid_json`       | 400    | Odpowiedź jest pusta albo nie jest prawidłowym JSON-em.                                              | Skieruj adres URL discovery na dokument JSON.                                                                                                                                              |
+| `oidc_endpoint_redirect`       | 400    | Endpoint zwrócił odpowiedź `3xx`.                                                                    | Skonfiguruj adres URL, na który wskazuje przekierowanie.                                                                                                                                   |
+| `discovery_unexpected_error`   | 502    | Dowolny inny błąd HTTP lub niepowodzenie podczas pobierania dokumentu.                               | Odczytaj z komunikatu błędu status HTTP lub przyczynę.                                                                                                                                     |
 
 ## Uwierzytelnianie w endpoincie tokenu \[#token-endpoint-authentication]
 

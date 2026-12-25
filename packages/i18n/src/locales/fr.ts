@@ -504,6 +504,8 @@ export const fr: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "Fournisseur SSO non trouvé",
 	SSO_DOMAIN_NOT_VERIFIED: "Le domaine du fournisseur n'a pas été vérifié",
 	SSO_INVALID_PROVIDER: "Fournisseur SSO invalide",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"Ce fournisseur SSO se trouve sur un réseau privé et ne peut pas être utilisé",
 	SSO_PROVIDER_ACCESS_DENIED: "Vous n'avez pas accès à ce fournisseur",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Impossible de modifier les champs d'identité du fournisseur SSO tant que des comptes y sont liés",

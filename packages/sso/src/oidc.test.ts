@@ -38,7 +38,10 @@ describe("SSO", async () => {
 	const { auth, signInWithTestUser, customFetchImpl, cookieSetter } =
 		await getTestInstance({
 			trustedOrigins: ["http://localhost:8080"],
-			plugins: [sso(), organization()],
+			plugins: [
+				sso({ allowedPrivateOrigins: ["http://localhost:8080"] }),
+				organization(),
+			],
 		});
 
 	const authClient = createAuthClient({
@@ -764,7 +767,13 @@ describe("SSO disable implicit sign in", async () => {
 	const { auth, signInWithTestUser, customFetchImpl, cookieSetter } =
 		await getTestInstance({
 			trustedOrigins: ["http://localhost:8080"],
-			plugins: [sso({ disableImplicitSignUp: true }), organization()],
+			plugins: [
+				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
+					disableImplicitSignUp: true,
+				}),
+				organization(),
+			],
 		});
 
 	const authClient = createAuthClient({
@@ -926,7 +935,10 @@ describe("provisioning", async (ctx) => {
 	const { auth, signInWithTestUser, customFetchImpl, cookieSetter } =
 		await getTestInstance({
 			trustedOrigins: ["http://localhost:8080"],
-			plugins: [sso(), organization()],
+			plugins: [
+				sso({ allowedPrivateOrigins: ["http://localhost:8080"] }),
+				organization(),
+			],
 		});
 
 	const authClient = createAuthClient({
@@ -1096,6 +1108,7 @@ describe("provisionUser should only be called for new users", async () => {
 			},
 			plugins: [
 				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
 					provisionUser: provisionUserFn,
 				}),
 				organization(),
@@ -1253,6 +1266,7 @@ describe("provisionUserOnEveryLogin should call provisionUser on every sign-in",
 			trustedOrigins: ["http://localhost:8080"],
 			plugins: [
 				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
 					provisionUser: provisionUserFn,
 					provisionUserOnEveryLogin: true,
 				}),
@@ -1389,6 +1403,7 @@ describe("SSO shared redirectURI", async () => {
 			trustedOrigins: ["http://localhost:8080"],
 			plugins: [
 				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
 					redirectURI: "/sso/callback",
 				}),
 				organization(),
@@ -1550,6 +1565,7 @@ describe("OIDC SSO with defaultSSO array", async () => {
 		trustedOrigins: ["http://localhost:8080"],
 		plugins: [
 			sso({
+				allowedPrivateOrigins: ["http://localhost:8080"],
 				defaultSSO: [
 					{
 						domain: "default-oidc.com",
@@ -1808,6 +1824,7 @@ describe("OIDC SSO with private_key_jwt", async () => {
 			trustedOrigins: ["http://localhost:8080"],
 			plugins: [
 				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
 					resolvePrivateKey,
 				}),
 				organization(),
@@ -2111,7 +2128,10 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 	const { auth, signInWithTestUser, customFetchImpl, cookieSetter } =
 		await getTestInstance({
 			trustedOrigins: ["http://localhost:8080"],
-			plugins: [sso(), organization()],
+			plugins: [
+				sso({ allowedPrivateOrigins: ["http://localhost:8080"] }),
+				organization(),
+			],
 		});
 
 	const authClient = createAuthClient({
@@ -2295,7 +2315,7 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 			});
 		});
 
-		it("should reject registration when jwksEndpoint points to a loopback port not in trustedOrigins", async () => {
+		it("should reject registration when jwksEndpoint points to a loopback port not in allowedPrivateOrigins", async () => {
 			const { headers } = await signInWithTestUser();
 
 			await expect(
@@ -2378,7 +2398,7 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 			});
 		});
 
-		it("should accept registration when endpoints match a trustedOrigins entry", async () => {
+		it("should accept registration when endpoints match an allowedPrivateOrigins entry", async () => {
 			const { headers } = await signInWithTestUser();
 
 			const provider = await auth.api.registerSSOProvider({
@@ -2508,7 +2528,7 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 			});
 		});
 
-		it("should accept update when oidcConfig endpoints are trusted", async () => {
+		it("should accept update when oidcConfig endpoints match an allowedPrivateOrigins entry", async () => {
 			const { headers } = await signInWithTestUser();
 
 			const provider = await auth.api.registerSSOProvider({
@@ -2574,7 +2594,7 @@ describe("SSO OIDC hook rejection redirect", async () => {
 	const { auth, signInWithTestUser, customFetchImpl, cookieSetter } =
 		await getTestInstance({
 			trustedOrigins: ["http://localhost:8090", "https://frontend.example.com"],
-			plugins: [sso()],
+			plugins: [sso({ allowedPrivateOrigins: ["http://localhost:8090"] })],
 			databaseHooks: {
 				session: {
 					create: {
@@ -2676,6 +2696,7 @@ describe("SSO OIDC IDP-initiated bounce", async () => {
 		trustedOrigins: ["http://localhost:8080"],
 		plugins: [
 			sso({
+				allowedPrivateOrigins: ["http://localhost:8080"],
 				defaultSSO: [
 					{
 						domain: "idp-initiated.com",
@@ -2760,6 +2781,7 @@ describe("SSO OIDC IDP-initiated bounce", async () => {
 				trustedOrigins: ["http://localhost:8080"],
 				plugins: [
 					sso({
+						allowedPrivateOrigins: ["http://localhost:8080"],
 						redirectURI: "/sso/callback",
 						defaultSSO: [
 							{
@@ -2834,6 +2856,7 @@ describe("OIDC providers without an email claim", async () => {
 				trustedOrigins: ["http://localhost:8080"],
 				plugins: [
 					sso({
+						allowedPrivateOrigins: ["http://localhost:8080"],
 						trustEmailVerified: true,
 						// Each test registers its own provider for the same test user.
 						providersLimit: 20,
@@ -3127,7 +3150,13 @@ describe("SSO OIDC: a first sign-in to an account with two-factor on", async () 
 			trustedOrigins: ["http://localhost:8080"],
 			// Linking by address needs the provider's word that the address is
 			// verified to count.
-			plugins: [sso({ trustEmailVerified: true }), twoFactor()],
+			plugins: [
+				sso({
+					allowedPrivateOrigins: ["http://localhost:8080"],
+					trustEmailVerified: true,
+				}),
+				twoFactor(),
+			],
 		});
 	const authClient = createAuthClient({
 		plugins: [ssoClient()],

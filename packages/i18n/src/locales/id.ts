@@ -472,6 +472,8 @@ export const id: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "Penyedia SSO tidak ditemukan",
 	SSO_DOMAIN_NOT_VERIFIED: "Domain penyedia belum diverifikasi",
 	SSO_INVALID_PROVIDER: "Penyedia SSO tidak valid",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"Penyedia SSO ini berada di jaringan privat dan tidak dapat digunakan",
 	SSO_PROVIDER_ACCESS_DENIED: "Anda tidak memiliki akses ke penyedia ini",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Kolom identitas penyedia SSO tidak dapat diubah selama masih ada akun yang tertaut",

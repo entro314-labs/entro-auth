@@ -60,8 +60,10 @@ export function mapDiscoveryErrorToAPIError(error: DiscoveryError): APIError {
 			});
 
 		case "discovery_private_host":
+			// The message of the error can hold what a name resolved to, which would
+			// let a registrant look names up on the server's own network.
 			return new APIError("BAD_REQUEST", {
-				message: error.message,
+				message: `The ${String(error.details?.endpoint)} host "${String(error.details?.hostname)}" is, or resolves to, an address that is not public. If this is an internal IdP, add its origin to allowedPrivateOrigins in sso().`,
 				code: error.code,
 			});
 

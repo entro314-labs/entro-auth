@@ -73,6 +73,10 @@ Providers defined in code. They are checked before the database, by `providerId`
 
 Maximum providers each user can register. `0` disables registration. Any signed-in user can register by default. Defaults to `10`. See [Register a provider](/docs/plugins/sso#register-a-provider).
 
+`allowedPrivateOrigins` <span className="opacity-70">`string[]`</span>
+
+Origins on your private network that the server may call for any OIDC provider, such as `https://idp.internal.example.com`. Without an entry, an endpoint that is, or resolves to, a private address is refused at registration, on update, and at sign-in. Entries are exact origins, and `sso()` throws on anything else. Defaults to `[]`. See [Private networks](/docs/plugins/sso/oidc#private-networks).
+
 `redirectURI` <span className="opacity-70">`string`</span>
 
 One OIDC callback for every provider, as a path or a full URL. See [Shared redirect URI](/docs/plugins/sso/oidc#shared-redirect-uri).

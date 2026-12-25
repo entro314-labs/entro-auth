@@ -211,6 +211,15 @@ export interface DiscoverOIDCConfigParams {
 	 * @returns {boolean} return true for urls that belong to a trusted origin and false otherwise
 	 */
 	isTrustedOrigin: (url: string) => boolean;
+
+	/**
+	 * Tells whether the server may request a URL whose host is, or resolves to,
+	 * a private or otherwise non-public address. Being a trusted origin does not
+	 * allow it.
+	 *
+	 * @default () => false
+	 */
+	isPrivateOriginAllowed?: (url: string) => boolean;
 }
 
 /**

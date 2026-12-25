@@ -115,7 +115,7 @@ sso({
 * `domain`: ένα σκέτο email domain, όπως `example.com`. Χωρίστε πολλά domains με κόμματα.
 * `oidcConfig`, `samlConfig` ή και τα δύο.
 
-Για να καταχωρίσετε έναν πάροχο OIDC που χρησιμοποιεί discovery, προσθέστε πρώτα το origin του IdP στο `trustedOrigins`. Η καταχώριση ανακτά το έγγραφο discovery του IdP και αποτυγχάνει με `discovery_untrusted_origin` όταν λείπει το origin. Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή, οπότε προσθέστε μόνο origins IdP που έχετε ελέγξει. Με `skipDiscovery: true` και όλα τα endpoints ορισμένα στο `oidcConfig`, η καταχώριση δεν ανακτά τίποτα. Δείτε τα [Αξιόπιστα origins](/docs/plugins/sso/oidc#trusted-origins).
+Για να καταχωρίσετε έναν πάροχο OIDC που χρησιμοποιεί discovery, προσθέστε πρώτα το origin του IdP στο `trustedOrigins`. Η καταχώριση ανακτά το έγγραφο discovery του IdP και αποτυγχάνει με `discovery_untrusted_origin` όταν λείπει το origin. Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή, οπότε προσθέστε μόνο origins IdP που έχετε ελέγξει. Με `skipDiscovery: true` και όλα τα endpoints ορισμένα στο `oidcConfig`, η καταχώριση δεν ανακτά τίποτα. Δείτε τα [Αξιόπιστα origins](/docs/plugins/sso/oidc#trusted-origins). Ένας IdP σε ιδιωτικό δίκτυο χρειάζεται και το `allowedPrivateOrigins`. Δείτε την ενότητα [Ιδιωτικά δίκτυα](/docs/plugins/sso/oidc#private-networks).
 
 Η απόκριση περιλαμβάνει το `redirectURI` και, όταν η επαλήθευση domain είναι ενεργή, το `domainVerificationToken`.
 

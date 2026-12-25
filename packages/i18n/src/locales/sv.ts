@@ -471,6 +471,8 @@ export const sv: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "SSO-leverantören hittades inte",
 	SSO_DOMAIN_NOT_VERIFIED: "Leverantörens domän har inte verifierats",
 	SSO_INVALID_PROVIDER: "Ogiltig SSO-leverantör",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"Den här SSO-leverantören finns i ett privat nätverk och kan inte användas",
 	SSO_PROVIDER_ACCESS_DENIED: "Du har inte åtkomst till den här leverantören",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"SSO-leverantörens identitetsfält kan inte ändras så länge det finns länkade konton",

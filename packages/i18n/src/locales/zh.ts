@@ -386,6 +386,7 @@ export const zh: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "SSO 提供商未找到",
 	SSO_DOMAIN_NOT_VERIFIED: "提供商的域名尚未验证",
 	SSO_INVALID_PROVIDER: "SSO 提供商无效",
+	SSO_PROVIDER_PRIVATE_ADDRESS: "此 SSO 提供商位于专用网络中，无法使用",
 	SSO_PROVIDER_ACCESS_DENIED: "您无权访问此提供商",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"存在关联账户时，无法更改 SSO 提供商的身份字段",

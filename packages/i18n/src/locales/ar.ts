@@ -433,6 +433,8 @@ export const ar: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "مزود SSO غير موجود",
 	SSO_DOMAIN_NOT_VERIFIED: "لم يتم التحقق من نطاق المزود",
 	SSO_INVALID_PROVIDER: "مزود SSO غير صالح",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"مزود SSO هذا موجود على شبكة خاصة ولا يمكن استخدامه",
 	SSO_PROVIDER_ACCESS_DENIED: "ليس لديك صلاحية الوصول إلى هذا المزود",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"لا يمكن تغيير حقول هوية مزود SSO ما دامت هناك حسابات مرتبطة به",

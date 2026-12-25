@@ -67,6 +67,7 @@ describe.each([
 							},
 						}),
 						sso({
+							allowedPrivateOrigins: [issuer],
 							redirectURI,
 							defaultSSO: [
 								{

@@ -80,7 +80,10 @@ describe("Iris UI SsoConnections on an Entro Auth client", () => {
 				trustedOrigins: [issuer],
 				plugins: [
 					organization(),
-					sso({ domainVerification: { enabled: true } }),
+					sso({
+						allowedPrivateOrigins: [issuer],
+						domainVerification: { enabled: true },
+					}),
 				],
 			},
 			{

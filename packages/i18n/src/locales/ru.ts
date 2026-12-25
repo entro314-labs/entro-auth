@@ -476,6 +476,8 @@ export const ru: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "Провайдер SSO не найден",
 	SSO_DOMAIN_NOT_VERIFIED: "Домен провайдера не подтверждён",
 	SSO_INVALID_PROVIDER: "Недопустимый провайдер SSO",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"Этот провайдер SSO находится в частной сети и не может использоваться",
 	SSO_PROVIDER_ACCESS_DENIED: "У вас нет доступа к этому провайдеру",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Нельзя изменить идентификационные поля провайдера SSO, пока существуют связанные учётные записи",

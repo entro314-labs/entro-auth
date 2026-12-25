@@ -117,6 +117,7 @@ describe("SSO OIDC callback: account events and audit log", () => {
 				plugins: [
 					admin(),
 					sso({
+						allowedPrivateOrigins: [identityProvider.issuer.url!],
 						// The provider's word on the address is taken.
 						trustEmailVerified: true,
 						defaultSSO: [
@@ -264,6 +265,7 @@ describe("SSO OIDC callback: account events and audit log", () => {
 				account: { accountLinking: { requireLocalEmailVerified: false } },
 				plugins: [
 					sso({
+						allowedPrivateOrigins: [identityProvider.issuer.url!],
 						trustEmailVerified: true,
 						defaultSSO: [
 							{

@@ -59,9 +59,9 @@ type OIDCEndpointFetchOptions = Omit<EntroFetchOption, "redirect">;
  * 5. Normalizes URLs
  * 6. Selects token endpoint auth method
  * 7. Merges with existing config (existing values take precedence)
+ * 8. Refuses endpoints on a private network that the server would request
  *
  * @param params - Discovery parameters
- * @param isTrustedOrigin - Origin verification tester function
  * @returns Hydrated OIDC configuration ready for persistence
  * @throws DiscoveryError on any failure
  */
@@ -72,6 +72,7 @@ export async function discoverOIDCConfig(
 		issuer,
 		existingConfig,
 		timeout = DEFAULT_DISCOVERY_TIMEOUT,
+		isPrivateOriginAllowed = () => false,
 	} = params;
 
 	const discoveryUrl =
@@ -84,7 +85,7 @@ export async function discoverOIDCConfig(
 	const discoveryDoc = await fetchDiscoveryDocument(
 		discoveryUrl,
 		timeout,
-		params.isTrustedOrigin,
+		isPrivateOriginAllowed,
 	);
 
 	validateDiscoveryDocument(discoveryDoc, issuer);
@@ -116,6 +117,11 @@ export async function discoverOIDCConfig(
 		scopesSupported:
 			existingConfig?.scopesSupported ?? normalizedDoc.scopes_supported,
 	};
+
+	await assertServerFetchedOIDCEndpointsAllowed(
+		hydratedConfig,
+		isPrivateOriginAllowed,
+	);
 
 	return hydratedConfig;
 }
@@ -159,10 +165,10 @@ export function validateDiscoveryUrl(
  * Validate that a user-supplied OIDC endpoint URL is safe to fetch.
  *
  * Layered checks (in order):
- *   1. URL parsing + http(s) scheme            → discovery_invalid_url
- *   2. Public-routable host (RFC 6890)         → allowed
- *   3. Operator-allowlisted via trustedOrigins → allowed (opt-in for internal IdPs)
- *   4. Otherwise                               → discovery_private_host
+ *   1. URL parsing + http(s) scheme              → discovery_invalid_url
+ *   2. Public-routable host (RFC 6890)           → allowed
+ *   3. Allowed by the operator (see the caller)  → allowed (opt-in for internal IdPs)
+ *   4. Otherwise                                 → discovery_private_host
  *
  * Step 2 rejects loopback, RFC 1918, link-local, ULA, shared-address,
  * cloud-metadata FQDNs (e.g. `169.254.169.254`, `metadata.google.internal`),
@@ -170,41 +176,44 @@ export function validateDiscoveryUrl(
  * `@entro-auth/core/utils/host`.
  *
  * Step 3 is the documented escape hatch for customers whose IdP runs on a
- * private network or behind a corporate VPN: they add the IdP origin to their
- * `trustedOrigins` configuration.
+ * private network or behind a corporate VPN: they add the IdP origin to the
+ * plugin's `allowedPrivateOrigins`. `trustedOrigins` is not that hatch, except
+ * for the authorization endpoint, which only the browser opens.
  *
  * @param name - The endpoint field name, used in error messages
  * @param endpoint - The URL to validate
- * @param isTrustedOrigin - Predicate matching the configured `trustedOrigins`
+ * @param isPrivateOriginAllowed - Tells whether a non-public host is allowed
  * @throws DiscoveryError(discovery_invalid_url)  — malformed URL or non-http(s) scheme
- * @throws DiscoveryError(discovery_private_host) — host is not publicly routable and not allowlisted
+ * @throws DiscoveryError(discovery_private_host) — host is not publicly routable and not allowed
  */
 function validateOIDCEndpointUrl(
 	name: OIDCConfigEndpointName,
 	endpoint: string,
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ): void {
 	const parsed = parseURL(name, endpoint);
 	if (isPublicRoutableHost(parsed.hostname)) return;
-	if (isTrustedOrigin(parsed.toString())) return;
+	if (isPrivateOriginAllowed(parsed.toString())) return;
 	throw new DiscoveryError(
 		"discovery_private_host",
-		`The ${name} URL (${parsed.toString()}) is not publicly routable: ${parsed.hostname}. If this is an internal IdP, add its origin to trustedOrigins.`,
+		`The ${name} host "${parsed.hostname}" is not publicly routable. If this is an internal IdP, add its origin to allowedPrivateOrigins in sso().`,
 		{ endpoint: name, url: endpoint, hostname: parsed.hostname },
 	);
 }
 
 /**
- * Validate every present OIDC endpoint URL in a registration or update body.
+ * Check every endpoint given in a registration or update body, so that the
+ * registrant hears of a refused address at once.
  *
- * Each provided URL is checked with {@link validateOIDCEndpointUrl}.
- * Omitted (undefined / null / empty) fields are skipped.
+ * The endpoints the server requests are also resolved, as they are before each
+ * request. Omitted (undefined / null / empty) fields are skipped.
  *
  * @param config - OIDC endpoint URLs from the request body
  * @param isTrustedOrigin - Predicate matching the configured `trustedOrigins`
+ * @param isPrivateOriginAllowed - Tells whether the server may request a non-public host
  * @throws DiscoveryError on the first invalid endpoint
  */
-export function validateOIDCEndpointUrls(
+export async function assertOIDCConfigEndpointsAllowed(
 	config: {
 		authorizationEndpoint?: string | null;
 		tokenEndpoint?: string | null;
@@ -213,16 +222,22 @@ export function validateOIDCEndpointUrls(
 		discoveryEndpoint?: string | null;
 	},
 	isTrustedOrigin: (url: string) => boolean,
-): void {
-	const fields: Array<[OIDCConfigEndpointName, string | null | undefined]> = [
-		["authorizationEndpoint", config.authorizationEndpoint],
-		["tokenEndpoint", config.tokenEndpoint],
-		["userInfoEndpoint", config.userInfoEndpoint],
-		["jwksEndpoint", config.jwksEndpoint],
-		["discoveryEndpoint", config.discoveryEndpoint],
-	];
-	for (const [name, url] of fields) {
-		if (url) validateOIDCEndpointUrl(name, url, isTrustedOrigin);
+	isPrivateOriginAllowed: (url: string) => boolean,
+): Promise<void> {
+	if (config.authorizationEndpoint) {
+		validateOIDCEndpointUrl(
+			"authorizationEndpoint",
+			config.authorizationEndpoint,
+			(url) => isPrivateOriginAllowed(url) || isTrustedOrigin(url),
+		);
+	}
+	await assertServerFetchedOIDCEndpointsAllowed(config, isPrivateOriginAllowed);
+	if (config.discoveryEndpoint) {
+		await assertOIDCEndpointAllowed(
+			"discoveryEndpoint",
+			config.discoveryEndpoint,
+			isPrivateOriginAllowed,
+		);
 	}
 }
 
@@ -237,8 +252,8 @@ export function validateOIDCEndpointUrls(
  * addresses the host actually resolves to, right before the server-side fetch.
  *
  * Best-effort by design:
- *   - Operator-allowlisted origins (trustedOrigins) are skipped — this is the
- *     documented escape hatch for internal IdPs.
+ *   - Origins the operator allowed (allowedPrivateOrigins) are skipped — this is
+ *     the documented escape hatch for internal IdPs.
  *   - IP-literal hosts are already fully covered by the synchronous check.
  *   - On runtimes without `node:dns` (e.g. Cloudflare Workers / edge), DNS
  *     resolution is unavailable; we fall back to the synchronous host check and
@@ -255,12 +270,12 @@ export function validateOIDCEndpointUrls(
 export async function assertEndpointResolvesPublic(
 	name: OIDCEndpointName,
 	endpoint: string,
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ): Promise<void> {
 	const parsed = parseURL(name, endpoint);
 
 	// Operator opt-in for internal IdPs (mirrors validateOIDCEndpointUrl).
-	if (isTrustedOrigin(parsed.toString())) return;
+	if (isPrivateOriginAllowed(parsed.toString())) return;
 
 	const host = parsed.hostname;
 	// IP literals are already classified synchronously; only FQDNs need resolving.
@@ -275,7 +290,7 @@ export async function assertEndpointResolvesPublic(
 		: "is not publicly routable";
 	throw new DiscoveryError(
 		"discovery_private_host",
-		`The ${name} host "${host}" ${reason}. If this is an internal IdP, add its origin to trustedOrigins.`,
+		`The ${name} host "${host}" ${reason}. If this is an internal IdP, add its origin to allowedPrivateOrigins in sso().`,
 		{
 			endpoint: name,
 			url: endpoint,
@@ -291,10 +306,10 @@ export async function assertEndpointResolvesPublic(
 export async function assertOIDCEndpointAllowed(
 	name: OIDCEndpointName,
 	endpoint: string,
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ): Promise<void> {
-	validateOIDCEndpointUrl(name, endpoint, isTrustedOrigin);
-	await assertEndpointResolvesPublic(name, endpoint, isTrustedOrigin);
+	validateOIDCEndpointUrl(name, endpoint, isPrivateOriginAllowed);
+	await assertEndpointResolvesPublic(name, endpoint, isPrivateOriginAllowed);
 }
 
 /**
@@ -308,7 +323,7 @@ export async function assertServerFetchedOIDCEndpointsAllowed(
 		userInfoEndpoint?: string | null;
 		jwksEndpoint?: string | null;
 	},
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ): Promise<void> {
 	const fields: Array<[OIDCEndpointName, string | null | undefined]> = [
 		["tokenEndpoint", config.tokenEndpoint],
@@ -317,7 +332,7 @@ export async function assertServerFetchedOIDCEndpointsAllowed(
 	];
 	for (const [name, url] of fields) {
 		if (!url) continue;
-		await assertOIDCEndpointAllowed(name, url, isTrustedOrigin);
+		await assertOIDCEndpointAllowed(name, url, isPrivateOriginAllowed);
 	}
 }
 
@@ -356,9 +371,9 @@ export async function fetchOIDCEndpoint<T>(
 	name: OIDCEndpointName,
 	endpoint: string,
 	options: OIDCEndpointFetchOptions,
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ) {
-	await assertOIDCEndpointAllowed(name, endpoint, isTrustedOrigin);
+	await assertOIDCEndpointAllowed(name, endpoint, isPrivateOriginAllowed);
 
 	let redirect: Response | undefined;
 	const { onError, timeout, signal, ...fetchOptions } = options;
@@ -400,9 +415,9 @@ export async function fetchOIDCEndpointResponse(
 	name: OIDCEndpointName,
 	endpoint: string,
 	init: RequestInit,
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ): Promise<Response> {
-	await assertOIDCEndpointAllowed(name, endpoint, isTrustedOrigin);
+	await assertOIDCEndpointAllowed(name, endpoint, isPrivateOriginAllowed);
 
 	const response = await fetch(endpoint, {
 		...init,
@@ -441,11 +456,16 @@ export async function validateOIDCIdToken(
 		audience: string;
 		issuer: string;
 	},
-	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean,
 ) {
 	const jwks = createRemoteJWKSet(new URL(jwksEndpoint), {
 		[customFetch]: (url, init) =>
-			fetchOIDCEndpointResponse("jwksEndpoint", url, init, isTrustedOrigin),
+			fetchOIDCEndpointResponse(
+				"jwksEndpoint",
+				url,
+				init,
+				isPrivateOriginAllowed,
+			),
 	});
 	const verified = await verifyIdToken(token, {
 		jwks,
@@ -463,13 +483,14 @@ export async function validateOIDCIdToken(
  *
  * @param url - The discovery endpoint URL
  * @param timeout - Request timeout in milliseconds
+ * @param isPrivateOriginAllowed - Tells whether the server may request a non-public host; none by default
  * @returns The parsed discovery document
  * @throws DiscoveryError on network errors, timeouts, or invalid responses
  */
 export async function fetchDiscoveryDocument(
 	url: string,
 	timeout: number = DEFAULT_DISCOVERY_TIMEOUT,
-	isTrustedOrigin: (url: string) => boolean = () => false,
+	isPrivateOriginAllowed: (url: string) => boolean = () => false,
 ): Promise<OIDCDiscoveryDocument> {
 	try {
 		const response = await fetchOIDCEndpoint<OIDCDiscoveryDocument>(
@@ -479,7 +500,7 @@ export async function fetchDiscoveryDocument(
 				method: "GET",
 				timeout,
 			},
-			isTrustedOrigin,
+			isPrivateOriginAllowed,
 		);
 
 		if (response.error) {
@@ -843,29 +864,34 @@ export function needsRuntimeDiscovery(
 /**
  * Runs runtime OIDC discovery when the stored config is missing required
  * endpoints, and merges the hydrated fields back into the config.
- * Throws if discovery fails.
+ * Throws if discovery fails, or if the server would have to request an
+ * endpoint on a private network that is not allowed.
  */
 export async function ensureRuntimeDiscovery(
 	config: OIDCConfig,
 	issuer: string,
 	isTrustedOrigin: (url: string) => boolean,
+	isPrivateOriginAllowed: (url: string) => boolean = () => false,
 ): Promise<OIDCConfig> {
-	let resolved = config;
-	if (needsRuntimeDiscovery(config)) {
-		const hydrated = await discoverOIDCConfig({
-			issuer,
-			existingConfig: config,
-			isTrustedOrigin,
-		});
-		resolved = {
-			...config,
-			authorizationEndpoint: hydrated.authorizationEndpoint,
-			tokenEndpoint: hydrated.tokenEndpoint,
-			tokenEndpointAuthentication: hydrated.tokenEndpointAuthentication,
-			userInfoEndpoint: hydrated.userInfoEndpoint,
-			jwksEndpoint: hydrated.jwksEndpoint,
-		};
+	if (!needsRuntimeDiscovery(config)) {
+		await assertServerFetchedOIDCEndpointsAllowed(
+			config,
+			isPrivateOriginAllowed,
+		);
+		return config;
 	}
-	await assertServerFetchedOIDCEndpointsAllowed(resolved, isTrustedOrigin);
-	return resolved;
+	const hydrated = await discoverOIDCConfig({
+		issuer,
+		existingConfig: config,
+		isTrustedOrigin,
+		isPrivateOriginAllowed,
+	});
+	return {
+		...config,
+		authorizationEndpoint: hydrated.authorizationEndpoint,
+		tokenEndpoint: hydrated.tokenEndpoint,
+		tokenEndpointAuthentication: hydrated.tokenEndpointAuthentication,
+		userInfoEndpoint: hydrated.userInfoEndpoint,
+		jwksEndpoint: hydrated.jwksEndpoint,
+	};
 }

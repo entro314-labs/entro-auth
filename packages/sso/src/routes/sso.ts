@@ -44,15 +44,18 @@ import type { BindingContext } from "samlify/types/src/entity";
 import type { RequestInfo } from "samlify/types/src/types";
 import * as z from "zod";
 import * as constants from "../constants";
+import { SSO_ERROR_CODES } from "../error-codes";
 import { assignOrganizationFromProvider } from "../linking";
 import type { HydratedOIDCConfig } from "../oidc";
 import {
+	assertOIDCConfigEndpointsAllowed,
+	computeDiscoveryUrl,
 	DiscoveryError,
 	discoverOIDCConfig,
 	ensureRuntimeDiscovery,
 	fetchOIDCEndpoint,
 	mapDiscoveryErrorToAPIError,
-	validateOIDCEndpointUrls,
+	needsRuntimeDiscovery,
 	validateOIDCIdToken,
 } from "../oidc";
 import {
@@ -60,6 +63,10 @@ import {
 	serializeOIDCConfig,
 	UNREADABLE_CLIENT_SECRET,
 } from "../oidc/client-secret";
+import {
+	createPrivateOriginCheck,
+	warnIfPrivateAddress,
+} from "../private-origins";
 import type { SSOProviderReference } from "../provider-reference";
 import {
 	computeSSOProviderReference,
@@ -543,36 +550,48 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 				});
 			}
 
-			if (body.oidcConfig) {
-				try {
-					validateOIDCEndpointUrls(body.oidcConfig, (url) =>
-						ctx.context.isTrustedOrigin(url),
-					);
-				} catch (error) {
-					if (error instanceof DiscoveryError) {
-						throw mapDiscoveryErrorToAPIError(error);
-					}
-					throw error;
-				}
-			}
-
 			let hydratedOIDCConfig: HydratedOIDCConfig | null = null;
-			if (body.oidcConfig && !body.oidcConfig.skipDiscovery) {
+			if (body.oidcConfig) {
+				const isTrustedOrigin = (url: string) =>
+					ctx.context.isTrustedOrigin(url);
+				const isPrivateOriginAllowed = createPrivateOriginCheck(
+					ctx.context,
+					options,
+				);
 				try {
-					hydratedOIDCConfig = await discoverOIDCConfig({
-						issuer: body.issuer,
-						existingConfig: {
-							discoveryEndpoint: body.oidcConfig.discoveryEndpoint,
-							authorizationEndpoint: body.oidcConfig.authorizationEndpoint,
-							tokenEndpoint: body.oidcConfig.tokenEndpoint,
-							jwksEndpoint: body.oidcConfig.jwksEndpoint,
-							userInfoEndpoint: body.oidcConfig.userInfoEndpoint,
-							tokenEndpointAuthentication:
-								body.oidcConfig.tokenEndpointAuthentication,
+					await assertOIDCConfigEndpointsAllowed(
+						{
+							...body.oidcConfig,
+							// Sign-in runs the discovery that is skipped here when an
+							// endpoint is missing.
+							discoveryEndpoint:
+								body.oidcConfig.discoveryEndpoint ||
+								(body.oidcConfig.skipDiscovery &&
+								needsRuntimeDiscovery(body.oidcConfig)
+									? computeDiscoveryUrl(body.issuer)
+									: undefined),
 						},
-						isTrustedOrigin: (url: string) => ctx.context.isTrustedOrigin(url),
-					});
+						isTrustedOrigin,
+						isPrivateOriginAllowed,
+					);
+					if (!body.oidcConfig.skipDiscovery) {
+						hydratedOIDCConfig = await discoverOIDCConfig({
+							issuer: body.issuer,
+							existingConfig: {
+								discoveryEndpoint: body.oidcConfig.discoveryEndpoint,
+								authorizationEndpoint: body.oidcConfig.authorizationEndpoint,
+								tokenEndpoint: body.oidcConfig.tokenEndpoint,
+								jwksEndpoint: body.oidcConfig.jwksEndpoint,
+								userInfoEndpoint: body.oidcConfig.userInfoEndpoint,
+								tokenEndpointAuthentication:
+									body.oidcConfig.tokenEndpointAuthentication,
+							},
+							isTrustedOrigin,
+							isPrivateOriginAllowed,
+						});
+					}
 				} catch (error) {
+					warnIfPrivateAddress(ctx.context.logger, body.providerId, error);
 					if (error instanceof DiscoveryError) {
 						throw mapDiscoveryErrorToAPIError(error);
 					}
@@ -1223,8 +1242,18 @@ export const signInSSO = (options?: SSOOptions) => {
 						provider.oidcConfig,
 						provider.issuer,
 						(url) => ctx.context.isTrustedOrigin(url),
+						createPrivateOriginCheck(ctx.context, options),
 					);
 				} catch (error) {
+					if (
+						warnIfPrivateAddress(ctx.context.logger, provider.providerId, error)
+					) {
+						throw new APIError("BAD_REQUEST", {
+							code: "SSO_PROVIDER_PRIVATE_ADDRESS",
+							message:
+								"This SSO provider is on a private network and cannot be used",
+						});
+					}
 					if (error instanceof DiscoveryError) {
 						throw mapDiscoveryErrorToAPIError(error);
 					}
@@ -1499,13 +1528,28 @@ async function handleOIDCCallback(
 		return redirectOIDCError("invalid_provider", "provider not found");
 	}
 
+	const isPrivateOriginAllowed = createPrivateOriginCheck(ctx.context, options);
+	const redirectEndpointError = (
+		error: DiscoveryError,
+		code = "invalid_provider",
+	): never => {
+		if (warnIfPrivateAddress(ctx.context.logger, provider.providerId, error)) {
+			const { code, message } = SSO_ERROR_CODES.SSO_PROVIDER_PRIVATE_ADDRESS;
+			return redirectOIDCError(code, message);
+		}
+		return redirectOIDCError(code, error.message);
+	};
+
 	try {
-		config = await ensureRuntimeDiscovery(config, provider.issuer, (url) =>
-			ctx.context.isTrustedOrigin(url),
+		config = await ensureRuntimeDiscovery(
+			config,
+			provider.issuer,
+			(url) => ctx.context.isTrustedOrigin(url),
+			isPrivateOriginAllowed,
 		);
 	} catch (error) {
 		if (error instanceof DiscoveryError) {
-			return redirectOIDCError("discovery_failed", error.message);
+			return redirectEndpointError(error, "discovery_failed");
 		}
 		return redirectOIDCError("discovery_failed", "unexpected_discovery_error");
 	}
@@ -1614,7 +1658,7 @@ async function handleOIDCCallback(
 				body,
 				headers,
 			},
-			(url) => ctx.context.isTrustedOrigin(url),
+			isPrivateOriginAllowed,
 		);
 		if (error) {
 			return redirectOIDCError(
@@ -1630,9 +1674,12 @@ async function handleOIDCCallback(
 		if (isAPIError(e)) {
 			throw e;
 		}
+		if (e instanceof DiscoveryError && e.code === "discovery_private_host") {
+			return redirectEndpointError(e);
+		}
 		ctx.context.logger.error("Error validating authorization code", e);
 		if (e instanceof DiscoveryError) {
-			return redirectOIDCError("invalid_provider", e.message);
+			return redirectEndpointError(e);
 		}
 		return redirectOIDCError(
 			"invalid_provider",
@@ -1681,10 +1728,10 @@ async function handleOIDCCallback(
 			tokenResponse.idToken,
 			jwksEndpoint,
 			{ audience: config.clientId, issuer: provider.issuer },
-			(url) => ctx.context.isTrustedOrigin(url),
+			isPrivateOriginAllowed,
 		).catch((error) => {
 			if (error instanceof DiscoveryError) {
-				return redirectOIDCError("invalid_provider", error.message);
+				return redirectEndpointError(error);
 			}
 			ctx.context.logger.error(error);
 			return null;
@@ -1713,10 +1760,10 @@ async function handleOIDCCallback(
 					Authorization: `Bearer ${tokenResponse.accessToken}`,
 				},
 			},
-			(url) => ctx.context.isTrustedOrigin(url),
+			isPrivateOriginAllowed,
 		).catch((e) => {
 			if (e instanceof DiscoveryError) {
-				return redirectOIDCError("invalid_provider", e.message);
+				return redirectEndpointError(e);
 			}
 			// A request that fails outright (a timeout, a closed connection) ends
 			// on the error page too, as a failed token request does.
@@ -2099,10 +2146,16 @@ async function bounceIfIdpInitiated(
 
 	let config = provider.oidcConfig;
 	try {
-		config = await ensureRuntimeDiscovery(config, provider.issuer, (url) =>
-			ctx.context.isTrustedOrigin(url),
+		config = await ensureRuntimeDiscovery(
+			config,
+			provider.issuer,
+			(url) => ctx.context.isTrustedOrigin(url),
+			createPrivateOriginCheck(ctx.context, options),
 		);
 	} catch (error) {
+		if (warnIfPrivateAddress(ctx.context.logger, provider.providerId, error)) {
+			return;
+		}
 		ctx.context.logger.error(
 			"IDP-initiated bounce skipped: OIDC discovery failed",
 			{ providerId: provider.providerId, issuer: provider.issuer, error },

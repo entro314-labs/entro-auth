@@ -4300,7 +4300,7 @@ describe("SSO Provider Config Parsing", () => {
 				trustedOrigins: ["http://localhost:8082"],
 				baseURL: "http://localhost:3000",
 				emailAndPassword: { enabled: true },
-				plugins: [sso()],
+				plugins: [sso({ allowedPrivateOrigins: ["http://localhost:8082"] })],
 			});
 
 			const authClient = createAuthClient({

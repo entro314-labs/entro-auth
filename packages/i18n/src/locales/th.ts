@@ -410,6 +410,8 @@ export const th: TranslationDictionary = {
 	SSO_PROVIDER_NOT_FOUND: "ไม่พบผู้ให้บริการ SSO",
 	SSO_DOMAIN_NOT_VERIFIED: "โดเมนของผู้ให้บริการยังไม่ได้รับการยืนยัน",
 	SSO_INVALID_PROVIDER: "ผู้ให้บริการ SSO ไม่ถูกต้อง",
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"ผู้ให้บริการ SSO นี้อยู่ในเครือข่ายส่วนตัวและไม่สามารถใช้งานได้",
 	SSO_PROVIDER_ACCESS_DENIED: "คุณไม่มีสิทธิ์เข้าถึงผู้ให้บริการนี้",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"ไม่สามารถเปลี่ยนฟิลด์ระบุตัวตนของผู้ให้บริการ SSO ได้ขณะที่ยังมีบัญชีที่เชื่อมโยงอยู่",

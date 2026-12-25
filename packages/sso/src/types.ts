@@ -772,6 +772,26 @@ export interface SSOOptions {
 		tokenPrefix?: string;
 	};
 	/**
+	 * Origins on your private network that the server may request for an OIDC
+	 * provider, such as `https://idp.internal.example.com`.
+	 *
+	 * The server itself requests a provider's discovery, token, UserInfo, and
+	 * JWKS endpoints. An endpoint that is, or resolves to, a loopback, private,
+	 * link-local, or otherwise non-public address is refused when a provider is
+	 * registered or updated and again before each request, unless its origin is
+	 * listed here. `trustedOrigins` does not allow it.
+	 *
+	 * An entry applies to every provider, so list only what every registrant may
+	 * make the server call. Each entry is an exact origin (scheme, host, and
+	 * port), without a path or a wildcard. `sso()` throws otherwise.
+	 *
+	 * In development (`NODE_ENV` is `development` or `dev`), a loopback origin in
+	 * `trustedOrigins` is allowed without an entry.
+	 *
+	 * @default []
+	 */
+	allowedPrivateOrigins?: string[] | undefined;
+	/**
 	 * A shared redirect URI used by all OIDC providers instead of
 	 * per-provider callback URLs. Can be a path or a full URL.
 	 */

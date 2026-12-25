@@ -4,6 +4,7 @@ import { XMLValidator } from "fast-xml-parser";
 import { SAML_SESSION_BY_ID_PREFIX } from "./constants";
 import { SSO_ERROR_CODES } from "./error-codes";
 import { assignOrganizationByDomain } from "./linking";
+import { resolveAllowedPrivateOrigins } from "./private-origins";
 import {
 	requestDomainVerification,
 	verifyDomain,
@@ -335,6 +336,7 @@ export function sso<O extends SSOOptions>(
 ): EntroAuthPlugin {
 	assertNoAdditionalFieldCollisions(options);
 	resolveSAMLClockSkew(options?.saml?.clockSkew);
+	resolveAllowedPrivateOrigins(options?.allowedPrivateOrigins);
 	const optionsWithStore = options as O;
 
 	let endpoints = {

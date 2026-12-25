@@ -28,7 +28,7 @@ describe("SSO sign-in during an oauth-provider authorization", async () => {
 				plugins: [
 					jwt(),
 					oauthProvider({ loginPage: "/login", consentPage: "/consent" }),
-					sso(),
+					sso({ allowedPrivateOrigins: [issuer] }),
 				],
 			},
 			{ clientOptions: { plugins: [oauthProviderClient(), ssoClient()] } },

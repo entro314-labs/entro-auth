@@ -47,6 +47,10 @@ export const SSO_ERROR_CODES = defineErrorCodes({
 	SSO_PROVIDER_NOT_FOUND: "SSO provider not found",
 	SSO_DOMAIN_NOT_VERIFIED: "Provider domain has not been verified",
 	SSO_INVALID_PROVIDER: "Invalid SSO provider",
+	// A stored provider at sign-in, and sent on by a callback as `error=<code>`.
+	// A registrant gets `discovery_private_host`, which names the endpoint.
+	SSO_PROVIDER_PRIVATE_ADDRESS:
+		"This SSO provider is on a private network and cannot be used",
 	SSO_PROVIDER_ACCESS_DENIED: "You don't have access to this provider",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Cannot change SSO provider identity fields while linked accounts exist",

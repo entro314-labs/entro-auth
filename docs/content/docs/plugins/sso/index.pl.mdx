@@ -115,7 +115,7 @@ Aby zarejestrować dostawcę, wywołaj `authClient.sso.register`. Metoda wywołu
 * `domain`: samej domeny e-mail, na przykład `example.com`. Kilka domen oddziel przecinkami.
 * `oidcConfig`, `samlConfig` lub obu.
 
-Aby zarejestrować dostawcę OIDC korzystającego z discovery, najpierw dodaj origin IdP do `trustedOrigins`. Rejestracja pobiera dokument discovery IdP i kończy się błędem `discovery_untrusted_origin`, gdy brakuje originu. `trustedOrigins` dotyczy całej aplikacji, więc wymieniaj tylko sprawdzone przez siebie originy IdP. Z `skipDiscovery: true` i wszystkimi endpointami ustawionymi w `oidcConfig` rejestracja niczego nie pobiera. Zobacz [Zaufane originy](/docs/plugins/sso/oidc#trusted-origins).
+Aby zarejestrować dostawcę OIDC korzystającego z discovery, najpierw dodaj origin IdP do `trustedOrigins`. Rejestracja pobiera dokument discovery IdP i kończy się błędem `discovery_untrusted_origin`, gdy brakuje originu. `trustedOrigins` dotyczy całej aplikacji, więc wymieniaj tylko sprawdzone przez siebie originy IdP. Z `skipDiscovery: true` i wszystkimi endpointami ustawionymi w `oidcConfig` rejestracja niczego nie pobiera. Zobacz [Zaufane originy](/docs/plugins/sso/oidc#trusted-origins). IdP w sieci prywatnej wymaga też `allowedPrivateOrigins`. Zobacz [Sieci prywatne](/docs/plugins/sso/oidc#private-networks).
 
 Odpowiedź zawiera `redirectURI`, a gdy weryfikacja domeny jest włączona, także `domainVerificationToken`.
 

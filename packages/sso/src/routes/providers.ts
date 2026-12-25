@@ -16,9 +16,9 @@ import {
 import * as z from "zod";
 import { DEFAULT_MAX_SAML_METADATA_SIZE } from "../constants";
 import {
+	assertOIDCConfigEndpointsAllowed,
 	DiscoveryError,
 	mapDiscoveryErrorToAPIError,
-	validateOIDCEndpointUrls,
 } from "../oidc";
 import {
 	migrateOIDCConfig,
@@ -26,6 +26,10 @@ import {
 	serializeOIDCConfig,
 	UNREADABLE_CLIENT_SECRET,
 } from "../oidc/client-secret";
+import {
+	createPrivateOriginCheck,
+	warnIfPrivateAddress,
+} from "../private-origins";
 import { computeSSOProviderReference } from "../provider-reference";
 import {
 	getSAMLPostAssertionConsumerServiceUrls,
@@ -890,6 +894,24 @@ export const updateSSOProvider = (options: SSOOptions) => {
 				ctx.context.adapter,
 			);
 
+			// Before the transaction: names are resolved, and the row is not kept
+			// locked for that.
+			if (body.oidcConfig) {
+				try {
+					await assertOIDCConfigEndpointsAllowed(
+						body.oidcConfig,
+						(url) => ctx.context.isTrustedOrigin(url),
+						createPrivateOriginCheck(ctx.context, options),
+					);
+				} catch (error) {
+					warnIfPrivateAddress(ctx.context.logger, providerId, error);
+					if (error instanceof DiscoveryError) {
+						throw mapDiscoveryErrorToAPIError(error);
+					}
+					throw error;
+				}
+			}
+
 			const fullProvider = await runWithTransaction(
 				ctx.context.adapter,
 				async () => {
@@ -979,17 +1001,6 @@ export const updateSSOProvider = (options: SSOOptions) => {
 					}
 
 					if (body.oidcConfig) {
-						try {
-							validateOIDCEndpointUrls(body.oidcConfig, (url) =>
-								ctx.context.isTrustedOrigin(url),
-							);
-						} catch (error) {
-							if (error instanceof DiscoveryError) {
-								throw mapDiscoveryErrorToAPIError(error);
-							}
-							throw error;
-						}
-
 						const currentOidcConfig = await readOIDCConfig(
 							ctx.context,
 							options,

@@ -158,6 +158,7 @@ describe("SCIM-provisioned SSO authentication over HTTP", () => {
 				plugins: [
 					createSCIMPlugin(),
 					sso({
+						allowedPrivateOrigins: [identityProvider.issuer.url!],
 						disableImplicitSignUp: true,
 						defaultSSO: [
 							{

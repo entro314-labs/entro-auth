@@ -115,7 +115,7 @@ To register a provider, call `authClient.sso.register`. It calls `POST /sso/regi
 * `domain`: a bare email domain such as `example.com`. Separate several domains with commas.
 * `oidcConfig`, `samlConfig`, or both.
 
-To register an OIDC provider that uses discovery, first add the IdP's origin to `trustedOrigins`. Registration fetches the IdP's discovery document and fails with `discovery_untrusted_origin` when the origin is missing. `trustedOrigins` applies to the whole app, so list only IdP origins you have vetted. With `skipDiscovery: true` and every endpoint set in `oidcConfig`, registration fetches nothing. See [Trusted origins](/docs/plugins/sso/oidc#trusted-origins).
+To register an OIDC provider that uses discovery, first add the IdP's origin to `trustedOrigins`. Registration fetches the IdP's discovery document and fails with `discovery_untrusted_origin` when the origin is missing. `trustedOrigins` applies to the whole app, so list only IdP origins you have vetted. With `skipDiscovery: true` and every endpoint set in `oidcConfig`, registration fetches nothing. See [Trusted origins](/docs/plugins/sso/oidc#trusted-origins). An IdP on a private network also needs `allowedPrivateOrigins`. See [Private networks](/docs/plugins/sso/oidc#private-networks).
 
 The response includes `redirectURI`, and `domainVerificationToken` when domain verification is enabled.
 

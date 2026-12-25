@@ -65,12 +65,9 @@ To store your own endpoints without fetching the document, set `skipDiscovery: t
 
 ### Trusted origins
 
-To stop a registrant from making your server call internal services or a cloud metadata address, registration checks these URLs against [`trustedOrigins`](/docs/reference/security#trusted-origins):
+When registration runs discovery, the discovery URL and every URL discovered from it must match [`trustedOrigins`](/docs/reference/security#trusted-origins). A missing origin fails registration with `discovery_untrusted_origin`.
 
-* When registration runs discovery, the discovery URL and every URL discovered from it. A missing origin fails registration with `discovery_untrusted_origin`.
-* Any endpoint on a private or non-routable host, or on a host that resolves to one, even with `skipDiscovery: true`. A missing entry fails registration with `discovery_private_host`. Hostnames are resolved only where `node:dns` is available. On runtimes without it, the check still blocks private and reserved IP addresses written in the URL, `localhost` and `*.localhost` names, and known cloud metadata hostnames such as `metadata.google.internal`. Other hostnames are not resolved, so a hostname that points to a private address is not blocked. The resolved address is not pinned for the later request.
-
-`trustedOrigins` is global. An IdP origin listed there is also accepted as a request `Origin` and a redirect target, and a private host listed there can be reached for any provider. List only IdP origins you have vetted, never values a registrant supplies.
+`trustedOrigins` is global. An IdP origin listed there is also accepted as a request `Origin` and a redirect target. List only IdP origins you have vetted, never values a registrant supplies. Listing an origin does not let the server call a private address: see [Private networks](/docs/plugins/sso/oidc#private-networks).
 
 ```ts title="auth.ts"
 export const auth = entroAuth({
@@ -79,7 +76,7 @@ export const auth = entroAuth({
 });
 ```
 
-To support customers who bring their own IdPs, pass a function that adds IdP origins you have approved on the SSO registration, provider update, sign-in, and callback routes. The function receives the request and returns the origins to trust. On the routes where it returns an IdP origin, that origin is also accepted as a request `Origin` and as a `callbackURL`, `errorCallbackURL`, or `newUserCallbackURL`. Return only origins your team has vetted, such as from an allowlist you maintain. Never return values read from provider rows or registration requests, because a registrant could then add their own site as a redirect target or an internal host for the server to call.
+To support customers who bring their own IdPs, pass a function that adds IdP origins you have approved on the SSO registration, provider update, sign-in, and callback routes. The function receives the request and returns the origins to trust. On the routes where it returns an IdP origin, that origin is also accepted as a request `Origin` and as a `callbackURL`, `errorCallbackURL`, or `newUserCallbackURL`. Return only origins your team has vetted, such as from an allowlist you maintain. Never return values read from provider rows or registration requests, because a registrant could then add their own site as a redirect target.
 
 ```ts title="auth.ts"
 export const auth = entroAuth({
@@ -105,22 +102,49 @@ export const auth = entroAuth({
 
 If you call `auth.api.registerSSOProvider` directly, this function never sees the endpoint's URL. The path check then never matches. Register those providers over HTTP, or add their IdP origins to the list returned for every request.
 
+### Private networks
+
+To stop a registrant from making your server call internal services or a cloud metadata address, Entro Auth refuses any endpoint the server calls itself (discovery, token, UserInfo, and JWKS) when its host is, or resolves to, an address that is not public: loopback, private (RFC 1918 and IPv6 unique local), link-local, or reserved, also when written as an IPv4-mapped IPv6 address. The check runs twice:
+
+* When a provider is registered or updated, even with `skipDiscovery: true`. The request fails with `discovery_private_host`.
+* Before each request to the IdP, because a name can resolve differently later, and a provider stored by an earlier version was never checked this way. `signIn.sso` fails with `SSO_PROVIDER_PRIVATE_ADDRESS`, the callback redirects with it as `error`, and the server logs a warning that names the provider and the origin to allow.
+
+If your IdP runs on your private network, add its origin to `allowedPrivateOrigins`. With discovery, it must be in `trustedOrigins` too:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: ["https://idp.internal.example.com"],
+	plugins: [
+		sso({
+			allowedPrivateOrigins: ["https://idp.internal.example.com"], // [!code highlight]
+		}),
+	],
+});
+```
+
+Each entry is an exact origin (scheme, host, and port). `sso()` throws on a path or a wildcard. An entry applies to every provider, including those your customers register, so list only origins that any registrant may make your server call. The option exists only in your server code: neither a request nor a stored provider can set it.
+
+In development (`NODE_ENV` is `development` or `dev`), a loopback origin listed in `trustedOrigins`, such as `http://localhost:8080`, needs no entry. Under `NODE_ENV=test` and in production it does. Only the browser opens `authorizationEndpoint`, so a private one is also accepted when its origin is in `trustedOrigins`.
+
+Hostnames are resolved only where `node:dns` is available. On runtimes without it, such as Cloudflare Workers, only the address written in the URL is checked: private and reserved IP addresses, `localhost` and `*.localhost` names, and known cloud metadata hostnames such as `metadata.google.internal`. Another hostname that points to a private address is not blocked there. The resolved address is not pinned for the request that follows, so where the guarantee must be strict, also restrict your server's outbound traffic.
+
 ### Discovery errors
 
 Server-side OIDC requests (discovery, token, UserInfo, and JWKS) never follow redirects, because a redirect could lead to a private host. Configure each endpoint's final URL. Registration and `signIn.sso` return these error codes:
 
-| Code                         | Status | Cause                                                                                 | Fix                                                                                                                                                                                       |
-| ---------------------------- | ------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issuer_mismatch`            | 400    | The document's `issuer` differs from the provider's `issuer`.                         | Set the provider's `issuer` to the document's `issuer` exactly, including any trailing slash.                                                                                             |
-| `discovery_incomplete`       | 400    | The document lacks a required field, such as `token_endpoint` or `jwks_uri`.          | Set `skipDiscovery: true` and provide `authorizationEndpoint`, `tokenEndpoint`, and `jwksEndpoint`. Also set `userInfoEndpoint` and `tokenEndpointAuthentication` if your IdP needs them. |
-| `discovery_not_found`        | 400    | The discovery URL returned 404.                                                       | Check `issuer`, or set `oidcConfig.discoveryEndpoint` to the document's URL.                                                                                                              |
-| `discovery_timeout`          | 502    | The IdP did not respond within 10 seconds, or returned 408.                           | Check that your server can reach the IdP, then retry.                                                                                                                                     |
-| `discovery_invalid_url`      | 400    | An issuer, discovery, or endpoint URL is malformed or does not use `http` or `https`. | Correct the URL so it is valid and uses `http` or `https`.                                                                                                                                |
-| `discovery_untrusted_origin` | 400    | A discovery or discovered URL does not match `trustedOrigins`.                        | After you vet the IdP, add the origin of the URL in the error message to `trustedOrigins`.                                                                                                |
-| `discovery_private_host`     | 400    | An endpoint host is private or non-routable and not in `trustedOrigins`.              | If the IdP is internal and vetted, add its origin to `trustedOrigins`.                                                                                                                    |
-| `discovery_invalid_json`     | 400    | The response is empty or not valid JSON.                                              | Point the discovery URL at the JSON document.                                                                                                                                             |
-| `oidc_endpoint_redirect`     | 400    | An endpoint returned a `3xx` response.                                                | Configure the URL that the redirect points to.                                                                                                                                            |
-| `discovery_unexpected_error` | 502    | Any other HTTP error or failure while fetching the document.                          | Read the error message for the HTTP status or cause.                                                                                                                                      |
+| Code                           | Status | Cause                                                                                 | Fix                                                                                                                                                                                       |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer_mismatch`              | 400    | The document's `issuer` differs from the provider's `issuer`.                         | Set the provider's `issuer` to the document's `issuer` exactly, including any trailing slash.                                                                                             |
+| `discovery_incomplete`         | 400    | The document lacks a required field, such as `token_endpoint` or `jwks_uri`.          | Set `skipDiscovery: true` and provide `authorizationEndpoint`, `tokenEndpoint`, and `jwksEndpoint`. Also set `userInfoEndpoint` and `tokenEndpointAuthentication` if your IdP needs them. |
+| `discovery_not_found`          | 400    | The discovery URL returned 404.                                                       | Check `issuer`, or set `oidcConfig.discoveryEndpoint` to the document's URL.                                                                                                              |
+| `discovery_timeout`            | 502    | The IdP did not respond within 10 seconds, or returned 408.                           | Check that your server can reach the IdP, then retry.                                                                                                                                     |
+| `discovery_invalid_url`        | 400    | An issuer, discovery, or endpoint URL is malformed or does not use `http` or `https`. | Correct the URL so it is valid and uses `http` or `https`.                                                                                                                                |
+| `discovery_untrusted_origin`   | 400    | A discovery or discovered URL does not match `trustedOrigins`.                        | After you vet the IdP, add the origin of the URL in the error message to `trustedOrigins`.                                                                                                |
+| `discovery_private_host`       | 400    | At registration or update: an endpoint host is, or resolves to, a private address.    | If the IdP is internal and vetted, add its origin to [`allowedPrivateOrigins`](/docs/plugins/sso/oidc#private-networks).                                                                  |
+| `SSO_PROVIDER_PRIVATE_ADDRESS` | 400    | At sign-in: the same, for a stored provider.                                          | Add the origin the server's warning names to `allowedPrivateOrigins`, or correct the provider.                                                                                            |
+| `discovery_invalid_json`       | 400    | The response is empty or not valid JSON.                                              | Point the discovery URL at the JSON document.                                                                                                                                             |
+| `oidc_endpoint_redirect`       | 400    | An endpoint returned a `3xx` response.                                                | Configure the URL that the redirect points to.                                                                                                                                            |
+| `discovery_unexpected_error`   | 502    | Any other HTTP error or failure while fetching the document.                          | Read the error message for the HTTP status or cause.                                                                                                                                      |
 
 ## Token endpoint authentication
 

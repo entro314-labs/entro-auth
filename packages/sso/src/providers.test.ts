@@ -3399,6 +3399,7 @@ kBGIJYs=
 					account: { storeAccountCookie: true },
 					plugins: [
 						sso({
+							allowedPrivateOrigins: [identityProvider.issuer.url!],
 							disableImplicitSignUp: true,
 							guardProviderMutation(input) {
 								if (input.action === "delete") {
@@ -3524,6 +3525,7 @@ kBGIJYs=
 					account: { storeAccountCookie: true },
 					plugins: [
 						sso({
+							allowedPrivateOrigins: [identityProvider.issuer.url!],
 							disableImplicitSignUp: true,
 							async guardProviderMutation(input) {
 								if (input.action !== "delete") return;

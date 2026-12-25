@@ -68,7 +68,10 @@ async function setup(domainVerification = true) {
 			trustedOrigins: [issuer],
 			plugins: [
 				organization(),
-				sso({ domainVerification: { enabled: domainVerification } }),
+				sso({
+					allowedPrivateOrigins: [issuer],
+					domainVerification: { enabled: domainVerification },
+				}),
 			],
 		},
 		{

@@ -7,6 +7,7 @@
  */
 
 export {
+	assertOIDCConfigEndpointsAllowed,
 	computeDiscoveryUrl,
 	discoverOIDCConfig,
 	ensureRuntimeDiscovery,
@@ -18,7 +19,6 @@ export {
 	selectTokenEndpointAuthMethod,
 	validateDiscoveryDocument,
 	validateDiscoveryUrl,
-	validateOIDCEndpointUrls,
 	validateOIDCIdToken,
 } from "./discovery";
 
