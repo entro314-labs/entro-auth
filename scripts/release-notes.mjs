@@ -17,6 +17,10 @@
  *                                               every version from that one on
  *
  * Running it again replaces the version's section; it never reorders others.
+ *
+ * What someone must know before they upgrade goes in
+ * `scripts/release-notes/<version>.md`: its text opens the version's section,
+ * above the entries, and so opens the tag's message and the GitHub release.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -105,6 +109,8 @@ function notesFor(version) {
 		...new Set([...KINDS, ...[...entries.values()].map((e) => e.kind)]),
 	];
 	const parts = [`## ${version}`];
+	const preface = `scripts/release-notes/${version}.md`;
+	if (existsSync(preface)) parts.push(readFileSync(preface, "utf8").trim());
 	for (const kind of kinds) {
 		const list = [...entries].filter(([, e]) => e.kind === kind);
 		if (list.length === 0) continue;
