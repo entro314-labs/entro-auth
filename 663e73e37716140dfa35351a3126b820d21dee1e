@@ -1,0 +1,1 @@
+BREAKING CHANGE: what beforeAddMember returns can no longer change the member's organization or user, and the hook is not handed teamId. A person who signs in through an organization's identity provider is added through addMember: when the organization is full or a hook refuses, they are signed in without the membership.
