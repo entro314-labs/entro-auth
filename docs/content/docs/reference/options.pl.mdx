@@ -190,7 +190,7 @@ Domyślnie Entro Auth szuka następujących zmiennych środowiskowych:
 
 Jeśli żadna z nich nie jest ustawiona, Entro Auth używa wbudowanego sekretu domyślnego. Ten domyślny sekret jest akceptowany tylko poza środowiskiem produkcyjnym: gdy `NODE_ENV` ma wartość `production`, Entro Auth odmawia uruchomienia z nim i rzuca błąd z prośbą o ustawienie `ENTRO_AUTH_SECRET` lub przekazanie `secret`.
 
-W środowisku produkcyjnym odrzucany jest też sekret krótszy niż 32 znaki, a także bieżący klucz `secrets` krótszy niż 32 znaki; poza produkcją zapisywane jest tylko ostrzeżenie. Starsze klucze `secrets` nie są odrzucane, ponieważ służą tylko do odczytu i weryfikacji tego, co utworzyły.
+W środowisku produkcyjnym odrzucany jest też sekret krótszy niż 32 znaki, a także bieżący klucz `secrets` krótszy niż 32 znaki; poza produkcją zapisywane jest tylko ostrzeżenie. Starsze klucze `secrets` nie są odrzucane, ponieważ służą tylko do odczytu i weryfikacji tego, co utworzyły, ale każdy zbyt krótki jest wymieniany w ostrzeżeniu przy uruchomieniu: nadal weryfikuje pliki cookie.
 
 Dobry sekret możesz wygenerować tym poleceniem:
 
