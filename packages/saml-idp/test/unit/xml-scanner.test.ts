@@ -5,9 +5,9 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MAX_XML_DEPTH, parseXmlStrict } from "../../src/saml/xml";
+import { fuzzRuns } from "../support/fuzz";
 
 const MiB = 1024 * 1024;
-const RUNS = Number(process.env.FUZZ_RUNS ?? 150);
 
 /** Milliseconds to parse (or refuse) `xml`. */
 function time(xml: string): number {
@@ -138,7 +138,7 @@ describe("xml scanner: never refuses a well-formed document", () => {
 			fc.property(tree, (body) => {
 				parseXmlStrict(`<?xml version="1.0"?><root>${body}</root>`);
 			}),
-			{ numRuns: RUNS * 2 },
+			fuzzRuns(2),
 		);
 	});
 });

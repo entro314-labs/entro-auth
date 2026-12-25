@@ -1,6 +1,6 @@
 # Notices
 
-This package is based on `better-auth-saml-idp` 1.8.1 by Mark McIntosh, used under the MIT license below, and ported to Entro Auth.
+This package is based on `better-auth-saml-idp` 1.8.1 by Mark McIntosh, used under the MIT license below, and ported to Entro Auth. So are its property-based tests, in `test/fuzz`.
 
 ```
 MIT License

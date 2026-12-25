@@ -10,7 +10,8 @@ function xmlParseError(message: string): Error {
 	return error;
 }
 
-function isXmlParseError(e: unknown): e is Error {
+/** Whether `e` is a refusal of `parseXmlStrict`. */
+export function isXmlParseError(e: unknown): e is Error {
 	return (
 		e instanceof Error && XML_PARSE_ERROR in e && e[XML_PARSE_ERROR] === true
 	);
