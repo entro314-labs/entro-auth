@@ -1,0 +1,1 @@
+BREAKING CHANGE: password reset tokens are stored as a hash. A server on an earlier version cannot redeem a token issued by this one, so upgrade every server that shares the verification storage together. Code that looks tokens up by reset-password:<token> must use findResetPasswordVerification.
