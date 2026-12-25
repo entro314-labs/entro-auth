@@ -1,0 +1,1 @@
+BREAKING CHANGE: a private_key_jwt assertion must carry both sub and iss, as the same non-empty string of at most 255 characters. A client's key set is limited to 100 keys and 64 KiB; a stored set over the limit stops its client from authenticating until it is replaced.
