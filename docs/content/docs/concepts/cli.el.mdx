@@ -55,7 +55,7 @@ export const schemaGeneratorOptions = {
 
 ## Migrate \[#migrate]
 
-Η εντολή migrate εφαρμόζει το σχήμα του Entro Auth απευθείας στη βάση δεδομένων σας. Είναι διαθέσιμη αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely. Για άλλους adapters, πρέπει να εφαρμόσετε το σχήμα με το εργαλείο migrations του ORM σας.
+Η εντολή migrate εφαρμόζει το σχήμα του Entro Auth απευθείας στη βάση δεδομένων σας. Είναι διαθέσιμη με τον ενσωματωμένο adapter Kysely και με τον [adapter Drizzle σε PostgreSQL](/docs/adapters/drizzle#migrations-on-postgresql). Για άλλους adapters, καθώς και για το Drizzle σε MySQL ή SQLite, πρέπει να εφαρμόσετε το σχήμα με το εργαλείο migrations του ORM σας.
 
 ```package-install title="Terminal"
 npx @entro-auth/cli@latest migrate

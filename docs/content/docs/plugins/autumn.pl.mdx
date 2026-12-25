@@ -133,7 +133,7 @@ description: Wtyczka Entro Auth dla Autumn Billing
   <Step>
     ### Dodaj `<AutumnProvider />` \[#add-autumnprovider-]
 
-    W pliku layoutu opakuj aplikację komponentem AutumnProvider i ustaw `useBetterAuth` na true.
+    W pliku layoutu opakuj aplikację komponentem AutumnProvider i ustaw `useBetterAuth` na `true`.
 
     ```tsx title="app/layout.tsx"
     import { AutumnProvider } from "autumn-js/react";
@@ -168,9 +168,9 @@ Jeśli jego metoda płatności jest już zapisana, zamiast tego otworzy się `At
 <Callout type="warn">
   {" "}
 
-  Upewnij się, że w [panelu
-  Autumn](https://app.useautumn.com/integrations/stripe) wkleiłeś swój [testowy klucz
-  tajny Stripe](https://dashboard.stripe.com/test/apikeys).
+  Upewnij się, że wkleiłeś swój [testowy klucz tajny
+  Stripe](https://dashboard.stripe.com/test/apikeys) w [panelu
+  Autumn](https://app.useautumn.com/integrations/stripe).
 </Callout>
 
 ```tsx

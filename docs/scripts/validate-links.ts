@@ -1,13 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { remarkHeading } from "fumadocs-core/mdx-plugins";
 import type { FileObject, PopulateParams } from "next-validate-link";
 import { printErrors, scanURLs, validateFiles } from "next-validate-link";
-import { remark } from "remark";
-import remarkMdx from "remark-mdx";
 import { visit } from "unist-util-visit";
 import { docsVersionSources } from "../lib/docs-version-sources.ts";
 import { docsVersions, versionedDocsHref } from "../lib/docs-versions.ts";
+import { getHeadingId, parseWithHeadingIds } from "../lib/heading-ids.ts";
 import type { Lang } from "../lib/i18n.ts";
 import { i18n, localizePath, prefixedLanguages } from "../lib/i18n.ts";
 import { scopeMarkdownLinks } from "../lib/markdown-links.ts";
@@ -15,8 +13,6 @@ import { scopeMarkdownLinks } from "../lib/markdown-links.ts";
 const routeEntries: NonNullable<PopulateParams[string]> = [];
 const localizedRouteEntries: NonNullable<PopulateParams[string]> = [];
 const files: FileObject[] = [];
-/** Gives headings the ids the site gives them: fumadocs' `remarkHeading`, with its `[#id]` custom ids. */
-const headingProcessor = remark().use(remarkMdx).use(remarkHeading);
 /** A translation file's language suffix: `introduction.el.mdx`. */
 const translationPattern = new RegExp(
 	`\\.(${prefixedLanguages.join("|")})(?=\\.mdx$)`,
@@ -24,13 +20,11 @@ const translationPattern = new RegExp(
 
 async function getHeadingIds(content: string) {
 	const headings: string[] = [];
-	// Frontmatter is not a heading; without a frontmatter plugin remark would read it as one.
-	const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
-	const tree = await headingProcessor.run(headingProcessor.parse(body));
+	const tree = await parseWithHeadingIds(content);
 	visit(tree, "heading", (node) => {
 		// A translated heading keeps its English anchor as `## Text [#anchor]` (content/TRANSLATING.md).
-		const id = node.data?.hProperties?.id;
-		if (typeof id === "string") headings.push(id);
+		const id = getHeadingId(node);
+		if (id !== undefined) headings.push(id);
 	});
 	visit(tree, ["mdxJsxFlowElement", "mdxJsxTextElement"] as const, (node) => {
 		if (!node.name || !/^h[1-6]$/.test(node.name)) return;

@@ -19,7 +19,7 @@
     "start:vinext": "vite preview",
     "sync-versions": "node scripts/sync-versions.ts",
     "typecheck:consumer": "git clean -xdf .next && pnpm sync-versions && next typegen && tsc --noEmit --incremental false",
-    "validate:docs": "node scripts/validate-meta.ts content/docs && pnpm validate:sidebar-icons && node scripts/validate-links.ts",
+    "validate:docs": "node scripts/validate-meta.ts content/docs && node scripts/validate-translations.ts && pnpm validate:sidebar-icons && node scripts/validate-links.ts",
     "validate:sidebar-icons": "pnpm sync-versions && node --import=tsx scripts/validate-sidebar-icons.ts"
   },
   "dependencies": {

@@ -50,8 +50,8 @@ endpointów callbacku i samodzielnego budowania adresów authorize, chyba że w 
 W DevTools przeglądarki → Network sprawdź żądanie callbacku:
 
 * Upewnij się, że callback URL zawiera `?state=...` (albo że treść żądania zawiera `state`, jeśli go tam oczekujesz).
-* Sprawdź, czy żądanie authorize zostało wcześniej wysłane z tej samej sesji i czy przed przekierowaniem z powrotem
-  istnieje plik cookie `state`.
+* Sprawdź, czy żądanie authorize zostało wcześniej wysłane z tej samej sesji i czy plik cookie `state` istnieje
+  przed przekierowaniem z powrotem.
 * Podczas lokalnego debugowania loguj pola query/body żądania w handlerze callbacku, aby potwierdzić, co faktycznie
   dociera do serwera.
 

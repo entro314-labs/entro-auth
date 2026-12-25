@@ -150,4 +150,4 @@ export async function handler(req, res) {
 
 **requireSignature** (boolean): Απαιτεί το token να είναι υπογεγραμμένο. Προεπιλογή: `false`.
 
-Η κεφαλίδα `set-auth-token` μεταφέρει το υπογεγραμμένο token (`<token>.<signature>`, την τιμή του cookie συνεδρίας), το οποίο γίνεται δεκτό σε κάθε περίπτωση. Με το `requireSignature` απενεργοποιημένο, γίνεται δεκτό και σκέτο το `session.token`, και το plugin το υπογράφει μόνο του· με το `requireSignature` ενεργοποιημένο, ένα σκέτο token αγνοείται, οπότε αποθηκεύστε την τιμή από το `set-auth-token` (ή από το `getBearerToken` του client Expo).
+Η κεφαλίδα `set-auth-token` μεταφέρει το υπογεγραμμένο token (`<token>.<signature>`, την τιμή του cookie συνεδρίας), το οποίο γίνεται δεκτό σε κάθε περίπτωση. Με το `requireSignature` απενεργοποιημένο, γίνεται δεκτό και σκέτο το `session.token`, και το plugin το υπογράφει μόνο του· όταν είναι ενεργοποιημένο, ένα σκέτο token αγνοείται, οπότε αποθηκεύστε την τιμή από το `set-auth-token` (ή από το `getBearerToken` του client Expo).

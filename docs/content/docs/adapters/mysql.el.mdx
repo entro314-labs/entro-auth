@@ -33,8 +33,8 @@ export const auth = entroAuth({
 </Callout>
 
 <Callout type="warn">
-  Ο adapter Kysely βασίζεται στο ότι ο driver της MySQL αναφέρει για το `UPDATE`
-  τις γραμμές που ταίριαξαν («rows matched») (το mysql2 ενεργοποιεί το flag `CLIENT_FOUND_ROWS`
+  Ο adapter Kysely βασίζεται στο ότι ο driver της MySQL αναφέρει τις γραμμές που ταίριαξαν («rows matched»)
+  για το `UPDATE` (το mysql2 ενεργοποιεί το flag `CLIENT_FOUND_ROWS`
   από προεπιλογή: αφήστε το ενεργό). Αν το απενεργοποιήσετε, για παράδειγμα περνώντας
   `flags: '-FOUND_ROWS'` στο `createPool`, η MySQL επιστρέφει στην αναφορά των γραμμών που άλλαξαν
   («rows changed»). Τότε ένα ταυτοδύναμο (idempotent) `UPDATE` (η νέα τιμή ίδια με την τρέχουσα)

@@ -930,8 +930,8 @@ Aby zaprosić użytkowników do organizacji, możesz użyć funkcji `invite` udo
 <Callout>
   * Jeśli użytkownik jest już członkiem organizacji, żądanie kończy się błędem
     `USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION` (400).
-  * Jeśli użytkownik jest już zaproszony do organizacji, zaproszenie nie zostanie wysłane
-    ponownie, chyba że `resend` ma wartość `true`.
+  * Jeśli użytkownik jest już zaproszony do organizacji, a `resend` nie ma
+    wartości `true`, zaproszenie nie zostanie wysłane ponownie.
   * Jeśli `cancelPendingInvitationsOnReInvite` ma wartość `true`, dotychczasowe zaproszenie
     zostanie anulowane, gdy użytkownik jest już zaproszony do organizacji i wysyłane jest nowe
     zaproszenie.

@@ -22,6 +22,11 @@ Translations are sibling files next to the English one, named with the language 
   update every `meta.<lang>.json` beside it.
 * Frontmatter: translate `title` and `description` (and `sidebarTitle` when the page has one). Keep every other key
   as it is.
+* A translation keeps the line count and the structure of its English page: each English line is translated on the same
+  line number (a paragraph written on one line stays on one line), with the same headings, inline code, link targets,
+  components and table cells. Code blocks, `import` and `export` lines are copied unchanged; only the `description`
+  strings of the fields in an `export` are translated, because `<DatabaseTable>` shows them. This makes drift visible,
+  and `validate-translations` checks it.
 
 ## How a missing translation is shown
 
@@ -500,9 +505,16 @@ From `docs/`:
 ```bash
 pnpm sync-versions   # validate-links reads the synced copy in content/_generated; without this it checks stale files
 node scripts/validate-meta.ts content/docs
+node scripts/validate-translations.ts
 node scripts/validate-links.ts
 pnpm vitest run
 ```
 
 `validate-meta` checks that every `meta.<lang>.json` lists the same pages as `meta.json`; `validate-links` checks the
 links and `[#anchor]` headings of translated pages as well as English ones.
+
+`validate-translations` compares every translation with its English page and reports, with line numbers, a different
+number of lines or a line whose structure differs: headings and their `[#anchor]`, inline code, link targets, component
+tags, table cells, frontmatter keys, and any change in code. It does not read the wording, so a changed English sentence
+with the same structure is still yours to translate. When the English page changes, change its translations on the same
+lines.

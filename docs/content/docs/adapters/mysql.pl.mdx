@@ -33,8 +33,8 @@ export const auth = entroAuth({
 </Callout>
 
 <Callout type="warn">
-  Adapter Kysely zakłada, że sterownik MySQL zwraca dla `UPDATE` liczbę
-  „dopasowanych wierszy” (mysql2 domyślnie włącza flagę klienta `CLIENT_FOUND_ROWS`
+  Adapter Kysely zakłada, że sterownik MySQL zwraca liczbę „dopasowanych wierszy”
+  dla `UPDATE` (mysql2 domyślnie włącza flagę klienta `CLIENT_FOUND_ROWS`
   — nie wyłączaj jej). Jeśli z niej zrezygnujesz — na przykład przekazując
   `flags: '-FOUND_ROWS'` do `createPool` — MySQL wraca do liczenia
   „zmienionych wierszy”. Idempotentny `UPDATE` (nowa wartość równa obecnej)

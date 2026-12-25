@@ -27,7 +27,7 @@ Ten sam błąd jest zwracany, gdy połączone konto zostało odłączone w czasi
 
 ### Typowe rozwiązania \[#typical-resolutions]
 
-* Poproś użytkownika, aby wybrał konto, które połączył. Przekazanie do `linkSocial` parametru `loginHint`
-  z adresem połączonego konta sprawia, że większość dostawców wybiera je domyślnie.
+* Poproś użytkownika, aby wybrał konto, które połączył. Przekazanie parametru `loginHint` z adresem połączonego
+  konta do `linkSocial` sprawia, że większość dostawców wybiera je domyślnie.
 * Aby połączyć drugie konto tego samego dostawcy, poproś użytkownika, by najpierw zalogował się ponownie, tak aby sesja
   była świeża, i dopiero wtedy wywołaj `linkSocial`.

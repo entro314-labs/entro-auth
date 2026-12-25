@@ -55,7 +55,7 @@ Jeśli pominiesz `--adapter`, CLI użyje adaptera skonfigurowanego w pliku konfi
 
 ## Migrate \[#migrate]
 
-Polecenie migrate stosuje schemat Entro Auth bezpośrednio w bazie danych. Jest dostępne, jeśli używasz wbudowanego adaptera Kysely. W przypadku innych adapterów musisz zastosować schemat narzędziem do migracji swojego ORM-a.
+Polecenie migrate stosuje schemat Entro Auth bezpośrednio w bazie danych. Jest dostępne z wbudowanym adapterem Kysely oraz z [adapterem Drizzle na PostgreSQL](/docs/adapters/drizzle#migrations-on-postgresql). W przypadku innych adapterów, a także Drizzle na MySQL lub SQLite, musisz zastosować schemat narzędziem do migracji swojego ORM-a.
 
 ```package-install title="Terminal"
 npx @entro-auth/cli@latest migrate

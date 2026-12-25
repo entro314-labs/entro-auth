@@ -162,7 +162,7 @@ Dlatego tam, gdzie logowanie przez dostawcę wymaga drugiego kroku, nie łączy 
 * Ten kod to nie `account_not_linked`, który strona błędu może już obsługiwać dla kont, których w ogóle nie da się połączyć. Obsłuż oba.
 
 <Callout type="warn">
-  Gdy loguje się użytkownik z włączonym 2FA, wtyczka zamiast dokończyć logowanie wystawia wyzwanie (challenge) 2FA. W ramach tego oczekująca sesja jest odrzucana, a `ctx.context.newSession` zostaje ustawione na `null` — dopóki użytkownik nie zweryfikuje drugiego składnika, nie ma uwierzytelnionej sesji. Hooki po stronie serwera (np. hooki `after` na endpointach logowania), które odczytują `ctx.context.newSession`, muszą sprawdzić, czy nie jest `null`, zanim sięgną po `newSession.user`; inaczej rzucą wyjątek, gdy trwa wyzwanie 2FA. Hooki `after` wtyczek na tych endpointach działają po sprawdzeniu 2FA, niezależnie od kolejności wtyczek.
+  Gdy loguje się użytkownik z włączonym 2FA, wtyczka zamiast dokończyć logowanie wystawia wyzwanie (challenge) 2FA. W ramach tego oczekująca sesja jest odrzucana, a `ctx.context.newSession` zostaje ustawione na `null` — dopóki użytkownik nie zweryfikuje drugiego składnika, nie ma uwierzytelnionej sesji. Hooki po stronie serwera (np. hooki `after` na endpointach logowania), które odczytują `ctx.context.newSession`, muszą sprawdzić, czy nie jest null, zanim sięgną po `newSession.user`; inaczej rzucą wyjątek, gdy trwa wyzwanie 2FA. Hooki `after` wtyczek na tych endpointach działają po sprawdzeniu 2FA, niezależnie od kolejności wtyczek.
 </Callout>
 
 Możesz to obsłużyć w callbacku `onSuccess` albo przez callback `onTwoFactorRedirect` w konfiguracji wtyczki.
