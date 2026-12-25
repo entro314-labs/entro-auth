@@ -130,7 +130,7 @@ describe("one entity ID in two tenants, stored (D-052)", () => {
 				plugins: [organization()],
 				saml: { registry: { enabled: true, canManage }, serviceProviders: [] },
 			});
-			(database.db as { exec(sql: string): void }).exec(
+			await (database.db as { exec(sql: string): void }).exec(
 				"ALTER TABLE samlIdpServiceProvider ADD COLUMN lookupKey TEXT",
 			);
 			const { getMigrations } = await import("entro-auth/db/migration");

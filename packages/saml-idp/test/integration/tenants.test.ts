@@ -2051,7 +2051,7 @@ describe("tenants: stored SPs through the registry API (D-052)", () => {
 		// migrator won't add a required column to a table with rows), then let the migrator add the
 		// rest (tenantId, the UNIQUE index, the tenant table). On D1, migration 0007 is those steps.
 		if (!isWorkerd) {
-			(database.db as { exec(sql: string): void }).exec(
+			await (database.db as { exec(sql: string): void }).exec(
 				"ALTER TABLE samlIdpServiceProvider ADD COLUMN lookupKey TEXT",
 			);
 			const { getMigrations } = await import("entro-auth/db/migration");
@@ -2137,7 +2137,7 @@ describe("tenants: stored SPs through the registry API (D-052)", () => {
 				tenants: { enabled: true },
 				serviceProviders: [],
 			};
-			(database.db as { exec(sql: string): void }).exec(
+			await (database.db as { exec(sql: string): void }).exec(
 				"ALTER TABLE samlIdpServiceProvider ADD COLUMN lookupKey TEXT",
 			);
 			const { getMigrations } = await import("entro-auth/db/migration");
@@ -2193,7 +2193,7 @@ describe("tenants: stored SPs through the registry API (D-052)", () => {
 			serviceProviders: [],
 		};
 		if (!isWorkerd) {
-			(database.db as { exec(sql: string): void }).exec(
+			await (database.db as { exec(sql: string): void }).exec(
 				"ALTER TABLE samlIdpServiceProvider ADD COLUMN lookupKey TEXT",
 			);
 			const { getMigrations } = await import("entro-auth/db/migration");

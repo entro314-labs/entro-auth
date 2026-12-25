@@ -27,7 +27,8 @@ export default defineConfig({
 	test: {
 		clearMocks: true,
 		restoreMocks: true,
-		testTimeout: 30_000,
+		// Twice Node's: D1 answers more slowly, and some tests make thousands of queries.
+		testTimeout: 60_000,
 		exclude: [
 			...configDefaults.exclude,
 			// The receiver is a node:http server on a local port, which a Worker can't open.

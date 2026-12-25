@@ -7,12 +7,10 @@
 // Two independent fixes, either of which makes the matching test pass: canonicalize once and check
 // the SignatureValue against every key (the cost test), and cap the certificates taken from
 // metadata (the cap test).
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, inject, it } from "vitest";
 import { SignedXml } from "xml-crypto";
+import { selfSignedCertificate } from "../../src/saml/certificate";
 import {
 	verifyMessageSignature,
 	MAX_REQUEST_BYTES,
@@ -20,7 +18,6 @@ import {
 import { serviceProviderFromMetadata } from "../../src/saml/sp-metadata";
 import { createSpMetadataCache } from "../../src/saml/sp-metadata-refresh";
 import { libxml2Validator } from "../../src/saml/validator";
-import { onWorkers } from "../support/host";
 
 const keys = inject("keys");
 const ALG = {
@@ -31,37 +28,14 @@ const ALG = {
 };
 const MAX_LEARNED_CERTIFICATES = 10; // the suggested cap; SPs publish one or two, at most a handful during rotation
 
-/** N distinct self-signed RSA-2048 certificates (openssl, as test/support/global-setup.ts does). */
-function certificates(n: number): string[] {
-	const dir = mkdtempSync(join(tmpdir(), "r4-2-"));
-	try {
-		return Array.from({ length: n }, (_, i) => {
-			execFileSync(
-				"openssl",
-				[
-					"req",
-					"-x509",
-					"-newkey",
-					"rsa:2048",
-					"-nodes",
-					"-sha256",
-					"-days",
-					"1",
-					"-subj",
-					`/CN=c${i}`,
-					"-keyout",
-					join(dir, "k.pem"),
-					"-out",
-					join(dir, `${i}.pem`),
-				],
-				{ stdio: "ignore" },
-			);
-			return readFileSync(join(dir, `${i}.pem`), "utf8");
-		});
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-}
+/** N distinct self-signed RSA-2048 certificates. */
+const certificates = (n: number) =>
+	Array.from({ length: n }, (_, i) =>
+		selfSignedCertificate(
+			generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey,
+			{ commonName: `c${i}`, days: 1 },
+		),
+	);
 
 function signedRequest(bytes: number): string {
 	const pad = Array.from(
@@ -103,91 +77,88 @@ const metadataWith = (certs: string[]) =>
 	`<md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://sp.test/acs" index="0"/>` +
 	`</md:SPSSODescriptor></md:EntityDescriptor>`;
 
-describe.skipIf(onWorkers)(
-	"R4-2: signed-POST verification cost × certificates",
-	() => {
-		it("checking N certificates costs about the same as checking one (canonicalize once, verify each key)", async () => {
-			const xml = signedRequest(52_000);
-			expect(new TextEncoder().encode(xml).byteLength).toBeLessThanOrEqual(
-				MAX_REQUEST_BYTES,
-			);
-			expect((await libxml2Validator().validate(xml, "protocol")).valid).toBe(
-				true,
-			);
-			const wrong = certificates(12);
-			const raw = {
-				binding: "post" as const,
-				samlRequest: "",
-				relayState: undefined,
-			};
-			const time = (certs: string[]) => {
-				const t0 = performance.now();
-				try {
-					verifyMessageSignature(raw, xml, certs, { allowInsecureSha1: false });
-				} catch {}
-				return performance.now() - t0;
-			};
-			time([keys.idp.certificate]); // warm up
-			const one = Math.min(
-				time([wrong[0]!]),
-				time([wrong[1]!]),
-				time([wrong[2]!]),
-			);
-			// The best of three, as for `one`: a single wall-clock sample fails under a loaded run.
-			const twelve = Math.min(time(wrong), time(wrong), time(wrong));
-			// Today: ~12x (each certificate re-parses and re-canonicalizes the whole document).
-			expect(twelve).toBeLessThan(one * 3);
-		});
-
-		it("caps the signing certificates learned from an SP's metadata URL", async () => {
-			const certs = certificates(MAX_LEARNED_CERTIFICATES + 2);
-			const xml = metadataWith(certs);
-			const parsed = await serviceProviderFromMetadata(xml, { id: "sp" });
-			const learned = [parsed.serviceProvider.spCertificates ?? []].flat();
-			expect(learned.length).toBeLessThanOrEqual(MAX_LEARNED_CERTIFICATES);
-
-			// And through the refresh path an SP ends up with at most that many certificates to try.
-			const realFetch = globalThis.fetch;
-			// Only the call's result matters here; the stand-in has none of the
-			// runtime's own additions to `fetch`.
-			globalThis.fetch = (async () =>
-				new Response(xml, { status: 200 })) as unknown as typeof fetch;
+describe("R4-2: signed-POST verification cost × certificates", () => {
+	it("checking N certificates costs about the same as checking one (canonicalize once, verify each key)", async () => {
+		const xml = signedRequest(52_000);
+		expect(new TextEncoder().encode(xml).byteLength).toBeLessThanOrEqual(
+			MAX_REQUEST_BYTES,
+		);
+		expect((await libxml2Validator().validate(xml, "protocol")).valid).toBe(
+			true,
+		);
+		const wrong = certificates(12);
+		const raw = {
+			binding: "post" as const,
+			samlRequest: "",
+			relayState: undefined,
+		};
+		const time = (certs: string[]) => {
+			const t0 = performance.now();
 			try {
-				const cache = createSpMetadataCache(libxml2Validator());
-				const sp = {
-					id: "sp",
-					entityId: "https://sp.test/metadata",
-					acsUrls: ["https://sp.test/acs"] as [string],
-					nameIdFormat: "x",
-					nameId: undefined,
-					attributes: () => ({}),
-					attributeMap: undefined,
-					organization: undefined,
-					singleLogoutService: undefined,
-					metadata: {
-						url: "https://sp.test/metadata",
-						refreshSeconds: 3600,
-						signingCertificates: [],
-					},
-					requestSignatures: "require",
-					spCertificates: [],
-					allowIdpInitiated: false,
-					idpInitiatedRelayState: undefined,
-					allowedRelayStates: [],
-					authorize: () => true,
-					sign: "both",
-				};
-				const prepared = await cache.prepare(
-					sp as any,
-					{ info() {}, warn() {} },
-					() => {},
-				);
-				expect(prepared.spCertificates.length).toBeLessThanOrEqual(
-					MAX_LEARNED_CERTIFICATES,
-				);
-			} finally {
-				globalThis.fetch = realFetch;
-			}
-		});
-	},
-);
+				verifyMessageSignature(raw, xml, certs, { allowInsecureSha1: false });
+			} catch {}
+			return performance.now() - t0;
+		};
+		time([keys.idp.certificate]); // warm up
+		const one = Math.min(
+			time([wrong[0]!]),
+			time([wrong[1]!]),
+			time([wrong[2]!]),
+		);
+		// The best of three, as for `one`: a single wall-clock sample fails under a loaded run.
+		const twelve = Math.min(time(wrong), time(wrong), time(wrong));
+		// Today: ~12x (each certificate re-parses and re-canonicalizes the whole document).
+		expect(twelve).toBeLessThan(one * 3);
+	});
+
+	it("caps the signing certificates learned from an SP's metadata URL", async () => {
+		const certs = certificates(MAX_LEARNED_CERTIFICATES + 2);
+		const xml = metadataWith(certs);
+		const parsed = await serviceProviderFromMetadata(xml, { id: "sp" });
+		const learned = [parsed.serviceProvider.spCertificates ?? []].flat();
+		expect(learned.length).toBeLessThanOrEqual(MAX_LEARNED_CERTIFICATES);
+
+		// And through the refresh path an SP ends up with at most that many certificates to try.
+		const realFetch = globalThis.fetch;
+		// Only the call's result matters here; the stand-in has none of the
+		// runtime's own additions to `fetch`.
+		globalThis.fetch = (async () =>
+			new Response(xml, { status: 200 })) as unknown as typeof fetch;
+		try {
+			const cache = createSpMetadataCache(libxml2Validator());
+			const sp = {
+				id: "sp",
+				entityId: "https://sp.test/metadata",
+				acsUrls: ["https://sp.test/acs"] as [string],
+				nameIdFormat: "x",
+				nameId: undefined,
+				attributes: () => ({}),
+				attributeMap: undefined,
+				organization: undefined,
+				singleLogoutService: undefined,
+				metadata: {
+					url: "https://sp.test/metadata",
+					refreshSeconds: 3600,
+					signingCertificates: [],
+				},
+				requestSignatures: "require",
+				spCertificates: [],
+				allowIdpInitiated: false,
+				idpInitiatedRelayState: undefined,
+				allowedRelayStates: [],
+				authorize: () => true,
+				sign: "both",
+			};
+			const prepared = await cache.prepare(
+				sp as any,
+				{ info() {}, warn() {} },
+				() => {},
+			);
+			expect(prepared.spCertificates.length).toBeLessThanOrEqual(
+				MAX_LEARNED_CERTIFICATES,
+			);
+		} finally {
+			globalThis.fetch = realFetch;
+		}
+	});
+});
