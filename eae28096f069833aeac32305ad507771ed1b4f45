@@ -1,0 +1,1 @@
+BREAKING CHANGE: in production, without baseURL, ENTRO_AUTH_URL or baseURL.allowedHosts, password reset, email verification, account deletion and magic link emails answer a server error, and a sign-up that would send a verification email is refused. Set one of the three.
