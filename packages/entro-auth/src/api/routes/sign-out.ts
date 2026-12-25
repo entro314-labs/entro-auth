@@ -1,7 +1,11 @@
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import * as z from "zod";
 import { shouldBindAccountCookieToSessionUser } from "../../context/store-capabilities";
-import { deleteSessionCookie, getAccountCookie } from "../../cookies";
+import {
+	deleteSessionCookie,
+	getSignedCookie,
+	getAccountCookie,
+} from "../../cookies";
 import { decryptOAuthToken } from "../../oauth2/utils";
 import { isSessionAccepted } from "./session";
 
@@ -78,9 +82,9 @@ export const signOut = createAuthEndpoint(
 		},
 	},
 	async (ctx) => {
-		const sessionCookieToken = await ctx.getSignedCookie(
+		const sessionCookieToken = await getSignedCookie(
+			ctx,
 			ctx.context.authCookies.sessionToken.name,
-			ctx.context.secret,
 		);
 		let currentSession: Awaited<
 			ReturnType<typeof ctx.context.internalAdapter.findSession>

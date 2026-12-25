@@ -14,6 +14,8 @@ import {
 	expireCookie,
 	getChunkedCookie,
 	getSessionCookieMaxAge,
+	readSignedCookie,
+	renewSignedSessionCookies,
 	setCookieCache,
 	setSessionCookie,
 } from "../../cookies";
@@ -131,10 +133,11 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 			try {
 				const cookieCacheEnabled =
 					ctx.context.options.session?.cookieCache?.enabled === true;
-				const sessionCookieToken = await ctx.getSignedCookie(
+				const sessionToken = await readSignedCookie(
+					ctx,
 					ctx.context.authCookies.sessionToken.name,
-					ctx.context.secret,
 				);
+				const sessionCookieToken = sessionToken && sessionToken.value;
 
 				if (!sessionCookieToken && cookieCacheEnabled) {
 					return null;
@@ -152,7 +155,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					);
 					sessionStore.setCookies(sessionStore.clean());
 				}
-				if (!sessionCookieToken) {
+				if (!sessionToken || !sessionCookieToken) {
 					return null;
 				}
 
@@ -166,10 +169,18 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					expireCookie(ctx, ctx.context.authCookies.sessionData);
 				}
 
-				const dontRememberMe = await ctx.getSignedCookie(
+				const dontRememberMe = await readSignedCookie(
+					ctx,
 					ctx.context.authCookies.dontRememberToken.name,
-					ctx.context.secret,
 				);
+				// Before each answer that gives the session.
+				const renewSignedCookies = (expiresAt: Date | string) =>
+					renewSignedSessionCookies(ctx, {
+						sessionToken,
+						dontRememberMe,
+						cookieCache: sessionDataPayload,
+						expiresAt,
+					});
 
 				/**
 				 * If session data is present in the cookie, check if it should be used or refreshed
@@ -246,6 +257,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 								ctx.context.options,
 								hydrated.user,
 							);
+							await renewSignedCookies(session.session.expiresAt);
 							return ctx.json({
 								session: parsedSession,
 								user: parsedUser,
@@ -270,7 +282,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							};
 
 							// Set the refreshed cookie cache
-							await setCookieCache(ctx, refreshedSession, false);
+							await setCookieCache(ctx, refreshedSession, !!dontRememberMe);
 
 							// Also refresh the session_token cookie expiry
 							const sessionTokenOptions =
@@ -308,6 +320,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 								session: parsedRefreshedSession,
 								user: parsedRefreshedUser,
 							};
+							await renewSignedCookies(session.session.expiresAt);
 							return ctx.json({
 								session: parsedRefreshedSession,
 								user: parsedRefreshedUser,
@@ -330,6 +343,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							session: parsedSession,
 							user: parsedUser,
 						};
+						await renewSignedCookies(session.session.expiresAt);
 						return ctx.json({
 							session: parsedSession,
 							user: parsedUser,
@@ -372,6 +386,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 						session.session,
 					);
 					const parsedUser = parseUserOutput(ctx.context.options, session.user);
+					await renewSignedCookies(session.session.expiresAt);
 					return ctx.json({
 						session: parsedSession,
 						user: parsedUser,
@@ -421,6 +436,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 						session.session,
 					);
 					const parsedUser = parseUserOutput(ctx.context.options, session.user);
+					await renewSignedCookies(session.session.expiresAt);
 					return ctx.json({
 						session: parsedSession,
 						user: parsedUser,
@@ -484,6 +500,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					session.session,
 				);
 				const parsedUser = parseUserOutput(ctx.context.options, session.user);
+				await renewSignedCookies(session.session.expiresAt);
 				return ctx.json({
 					session: parsedSession,
 					user: parsedUser,

@@ -6,6 +6,7 @@ import type {
 	EntroAuthCookies,
 	EntroAuthOptions,
 	GenericEndpointContext,
+	SecretConfig,
 } from "@entro-auth/core";
 import { env, isProduction } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
@@ -14,8 +15,13 @@ import { binary } from "@entro-auth/core/utils/binary";
 import { filterOutputFields } from "@entro-auth/core/utils/db";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
+import {
+	getVerificationSecrets,
+	verifyWithSecrets,
+} from "@entro-auth/core/utils/secrets";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { isSessionOutsideStore } from "../api/state/session-source";
+import { buildSecretConfig, parseSecretsEnv } from "../context/secret-utils";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import {
 	signJWT as signSecretJWT,
@@ -290,6 +296,52 @@ export function getCookies(
 	};
 }
 
+/** What reading a signed cookie takes from an endpoint's or a hook's context. */
+type SignedCookieContext = Pick<
+	GenericEndpointContext,
+	"context" | "getSignedCookie"
+>;
+
+/** A signed value that was accepted, and whether the current secret signed it. */
+type Verified<T> = T & { current: boolean };
+
+/**
+ * {@link getSignedCookie}, with whether the current secret signed the cookie.
+ *
+ * @internal
+ */
+export async function readSignedCookie(
+	ctx: SignedCookieContext,
+	name: string,
+): Promise<Verified<{ value: string }> | false | null> {
+	let unsigned = false;
+	const verified = await verifyWithSecrets(
+		ctx.context.secretConfig,
+		async (secret) => {
+			const value = await ctx.getSignedCookie(name, secret);
+			unsigned = value === null;
+			return value;
+		},
+	);
+	return verified ?? (unsigned ? null : false);
+}
+
+/**
+ * Reads a signed cookie, accepting the signature of any configured secret, so
+ * the cookie keeps working after a new secret is added.
+ * `ctx.getSignedCookie(name, ctx.context.secret)` accepts the current one only.
+ *
+ * @returns The cookie's value, `false` when no configured secret signed it, or
+ * `null` when it is missing or malformed.
+ */
+export async function getSignedCookie(
+	ctx: SignedCookieContext,
+	name: string,
+): Promise<string | false | null> {
+	const cookie = await readSignedCookie(ctx, name);
+	return cookie && cookie.value;
+}
+
 export async function setCookieCache(
 	ctx: GenericEndpointContext,
 	session: {
@@ -348,65 +400,7 @@ export async function setCookieCache(
 	// configured lifetime, which bounds how long a revoked session is served.
 	const configuredMaxAge =
 		ctx.context.authCookies.sessionData.attributes.maxAge;
-	const options = {
-		...ctx.context.authCookies.sessionData.attributes,
-		maxAge: dontRememberMe ? undefined : configuredMaxAge,
-	};
-
-	const expiresAtDate = getDate(configuredMaxAge || 60, "sec").getTime();
-	const strategy =
-		ctx.context.options.session?.cookieCache?.strategy || "compact";
-
-	let data: string;
-
-	if (strategy === "jwe") {
-		// Use JWE strategy (JSON Web Encryption) with A256CBC-HS512 + HKDF
-		data = await symmetricEncodeJWT(
-			sessionData,
-			ctx.context.secretConfig,
-			"entro-auth-session",
-			configuredMaxAge || 60 * 5,
-		);
-	} else if (strategy === "jwt") {
-		const cookieCacheSigner = ctx.context.sessionConfig.cookieCacheSigner;
-		data = cookieCacheSigner
-			? await cookieCacheSigner.sign(
-					ctx,
-					sessionData,
-					configuredMaxAge || 60 * 5,
-				)
-			: await signSecretJWT(
-					sessionData,
-					ctx.context.secret,
-					configuredMaxAge || 60 * 5,
-				);
-	} else {
-		// Use compact strategy (base64url + HMAC, no JWT spec overhead)
-		// Also handles legacy "base64-hmac" for backward compatibility
-		data = base64Url.encode(
-			JSON.stringify({
-				session: sessionData,
-				expiresAt: expiresAtDate,
-				signature: await createHMAC("SHA-256", "base64urlnopad").sign(
-					ctx.context.secret,
-					JSON.stringify({
-						...sessionData,
-						expiresAt: expiresAtDate,
-					}),
-				),
-			}),
-			{
-				padding: false,
-			},
-		);
-	}
-
-	const sessionStore = createSessionStore(
-		ctx.context.authCookies.sessionData.name,
-		options,
-		ctx,
-	);
-	sessionStore.setCookies(sessionStore.chunk(data, options));
+	await writeCookieCache(ctx, sessionData, configuredMaxAge, dontRememberMe);
 
 	// Keep the account cookie in sync, unless this response already set a
 	// fresh one that the stale request copy would downgrade or expire.
@@ -434,7 +428,144 @@ export async function setCookieCache(
 	}
 }
 
-async function verifyCompactCookieCache(value: string, secret: string) {
+/**
+ * Signs the cookie cache with the current secret and sets its cookie, both for
+ * `maxAge` seconds. The cookie of a session that is not to be remembered ends
+ * with the browser session instead.
+ */
+async function writeCookieCache(
+	ctx: GenericEndpointContext,
+	sessionData: CookieCachePayload,
+	maxAge: number | undefined,
+	dontRememberMe: boolean,
+) {
+	const options = {
+		...ctx.context.authCookies.sessionData.attributes,
+		maxAge: dontRememberMe ? undefined : maxAge,
+	};
+	const expiresAtDate = getDate(maxAge || 60, "sec").getTime();
+	const strategy =
+		ctx.context.options.session?.cookieCache?.strategy || "compact";
+
+	let data: string;
+
+	if (strategy === "jwe") {
+		// Use JWE strategy (JSON Web Encryption) with A256CBC-HS512 + HKDF
+		data = await symmetricEncodeJWT(
+			sessionData,
+			ctx.context.secretConfig,
+			"entro-auth-session",
+			maxAge || 60 * 5,
+		);
+	} else if (strategy === "jwt") {
+		const cookieCacheSigner = ctx.context.sessionConfig.cookieCacheSigner;
+		data = cookieCacheSigner
+			? await cookieCacheSigner.sign(ctx, sessionData, maxAge || 60 * 5)
+			: await signSecretJWT(sessionData, ctx.context.secret, maxAge || 60 * 5);
+	} else {
+		// Use compact strategy (base64url + HMAC, no JWT spec overhead)
+		// Also handles legacy "base64-hmac" for backward compatibility
+		data = base64Url.encode(
+			JSON.stringify({
+				session: sessionData,
+				expiresAt: expiresAtDate,
+				signature: await createHMAC("SHA-256", "base64urlnopad").sign(
+					ctx.context.secret,
+					JSON.stringify({
+						...sessionData,
+						expiresAt: expiresAtDate,
+					}),
+				),
+			}),
+			{
+				padding: false,
+			},
+		);
+	}
+
+	const sessionStore = createSessionStore(
+		ctx.context.authCookies.sessionData.name,
+		options,
+		ctx,
+	);
+	sessionStore.setCookies(sessionStore.chunk(data, options));
+}
+
+/**
+ * Signs the session's cookies again with the current secret where an earlier
+ * one signed them, so that the earlier secret can be removed later without
+ * signing the person out. For a session that was accepted only. Nothing lives
+ * longer than it would have, and a cookie this response sets is left alone.
+ *
+ * @internal
+ */
+export async function renewSignedSessionCookies(
+	ctx: GenericEndpointContext,
+	cookies: {
+		sessionToken: Verified<{ value: string }>;
+		dontRememberMe: Verified<{ value: string }> | false | null;
+		cookieCache: Awaited<ReturnType<typeof decodeCookieCache>>;
+		/** When the session ends. */
+		expiresAt: Date | string | number;
+	},
+) {
+	const { sessionToken, dontRememberMe, cookieCache } = cookies;
+	const { authCookies } = ctx.context;
+	const secondsUntil = (time: Date | string | number) =>
+		Math.floor((new Date(time).getTime() - Date.now()) / 1000);
+
+	const sessionMaxAge = Math.min(
+		ctx.context.sessionConfig.expiresIn,
+		secondsUntil(cookies.expiresAt),
+	);
+	if (
+		!sessionToken.current &&
+		sessionMaxAge > 0 &&
+		!hasPendingSetCookie(ctx, authCookies.sessionToken.name)
+	) {
+		await ctx.setSignedCookie(
+			authCookies.sessionToken.name,
+			sessionToken.value,
+			ctx.context.secret,
+			{
+				...authCookies.sessionToken.attributes,
+				maxAge: dontRememberMe ? undefined : sessionMaxAge,
+			},
+		);
+	}
+	if (
+		dontRememberMe &&
+		!dontRememberMe.current &&
+		!hasPendingSetCookie(ctx, authCookies.dontRememberToken.name)
+	) {
+		await ctx.setSignedCookie(
+			authCookies.dontRememberToken.name,
+			dontRememberMe.value,
+			ctx.context.secret,
+			authCookies.dontRememberToken.attributes,
+		);
+	}
+	if (
+		cookieCache &&
+		!cookieCache.current &&
+		!hasPendingSetCookie(ctx, authCookies.sessionData.name)
+	) {
+		const cacheMaxAge = secondsUntil(cookieCache.expiresAt);
+		if (cacheMaxAge > 0) {
+			await writeCookieCache(
+				ctx,
+				cookieCache.session,
+				cacheMaxAge,
+				!!dontRememberMe,
+			);
+		}
+	}
+}
+
+async function verifyCompactCookieCache(
+	value: string,
+	secret: string | SecretConfig,
+) {
 	// A value that does not decode is no cache at all, like one that is absent.
 	let text: string;
 	try {
@@ -457,38 +588,63 @@ async function verifyCompactCookieCache(value: string, secret: string) {
 		return null;
 	}
 
-	const valid = await createHMAC("SHA-256", "base64urlnopad").verify(
-		secret,
-		JSON.stringify({
-			...parsed.session,
-			expiresAt: parsed.expiresAt,
-		}),
-		parsed.signature,
+	const signed = JSON.stringify({
+		...parsed.session,
+		expiresAt: parsed.expiresAt,
+	});
+	const verified = await verifyWithSecrets(secret, (candidate) =>
+		createHMAC("SHA-256", "base64urlnopad").verify(
+			candidate,
+			signed,
+			parsed.signature,
+		),
 	);
-	return valid ? parsed : null;
+	return verified && { ...parsed, current: verified.current };
 }
 
+async function verifyJwtCookieCache(
+	value: string,
+	secret: string | SecretConfig,
+) {
+	return verifyWithSecrets(
+		secret,
+		async (candidate) =>
+			(await verifySecretJWT<JWTPayload>(value, candidate)) ?? false,
+	);
+}
+
+/** The current secret on its own first, which tells whether it was the one. */
+async function decryptCookieCache(
+	value: string,
+	secret: string | SecretConfig,
+) {
+	const decrypt = (key: string | SecretConfig) =>
+		symmetricDecodeJWT<JWTPayload>(value, key, "entro-auth-session");
+	const [current, ...earlier] = getVerificationSecrets(secret);
+	const payload = await decrypt(current);
+	if (payload) return { value: payload, current: true };
+	const rotated = earlier.length ? await decrypt(secret) : null;
+	return rotated && { value: rotated, current: false };
+}
+
+/**
+ * Verifies and decodes the cookie cache. `current` is `false` when it was made
+ * with a configured secret other than the current one.
+ */
 export async function decodeCookieCache(
 	ctx: GenericEndpointContext,
 	value: string,
-): Promise<{ session: CookieCachePayload; expiresAt: number } | null> {
+): Promise<Verified<{
+	session: CookieCachePayload;
+	expiresAt: number;
+}> | null> {
 	const strategy =
 		ctx.context.options.session?.cookieCache?.strategy || "compact";
 
 	if (strategy === "jwe") {
-		const decoded = await symmetricDecodeJWT<JWTPayload>(
-			value,
-			ctx.context.secretConfig,
-			"entro-auth-session",
+		return parseJwtCookieCache(
+			await decryptCookieCache(value, ctx.context.secretConfig),
 		);
-		const payload = parseCookieCachePayload(decoded);
-		if (!payload) {
-			return null;
-		}
-		return {
-			session: payload,
-			expiresAt: decoded?.exp ? decoded.exp * 1000 : Date.now(),
-		};
 	}
 
 	if (strategy === "jwt") {
@@ -501,24 +657,20 @@ export async function decodeCookieCache(
 			return {
 				session: verified.payload,
 				expiresAt: verified.expiresAt,
+				// The signer has keys of its own.
+				current: true,
 			};
 		}
 
-		const decoded = await verifySecretJWT<JWTPayload>(
-			value,
-			ctx.context.secret,
+		return parseJwtCookieCache(
+			await verifyJwtCookieCache(value, ctx.context.secretConfig),
 		);
-		const payload = parseCookieCachePayload(decoded);
-		if (!payload) {
-			return null;
-		}
-		return {
-			session: payload,
-			expiresAt: decoded?.exp ? decoded.exp * 1000 : Date.now(),
-		};
 	}
 
-	const parsed = await verifyCompactCookieCache(value, ctx.context.secret);
+	const parsed = await verifyCompactCookieCache(
+		value,
+		ctx.context.secretConfig,
+	);
 	if (!parsed) {
 		return null;
 	}
@@ -528,8 +680,24 @@ export async function decodeCookieCache(
 		? {
 				session: payload,
 				expiresAt: parsed.expiresAt,
+				current: parsed.current,
 			}
 		: null;
+}
+
+function parseJwtCookieCache(
+	verified: { value: JWTPayload; current: boolean } | null,
+) {
+	const payload = parseCookieCachePayload(verified?.value);
+	if (!verified || !payload) {
+		return null;
+	}
+	const { exp } = verified.value;
+	return {
+		session: payload,
+		expiresAt: exp ? exp * 1000 : Date.now(),
+		current: verified.current,
+	};
 }
 
 /**
@@ -568,9 +736,9 @@ export async function setSessionCookie(
 	if (await isSessionOutsideStore(session.session.token)) {
 		return;
 	}
-	const dontRememberMeCookie = await ctx.getSignedCookie(
+	const dontRememberMeCookie = await getSignedCookie(
+		ctx,
 		ctx.context.authCookies.dontRememberToken.name,
-		ctx.context.secret,
 	);
 	// if dontRememberMe is not set, use the cookie value
 	dontRememberMe =
@@ -820,6 +988,35 @@ async function matchesVersion(
 	return (payload.version || "1") === expectedVersion;
 }
 
+/**
+ * The secrets `getCookieCache` checks with, found as `entroAuth()` finds them:
+ * the options first, then the environment. A `secret` passed on its own is the
+ * only one that counts.
+ */
+function resolveCookieCacheSecret(
+	config:
+		| {
+				secret?: string;
+				secrets?: Array<{ version: number; value: string }>;
+		  }
+		| undefined,
+): string | SecretConfig {
+	const secret =
+		config?.secret || env.ENTRO_AUTH_SECRET || env.AUTH_SECRET || "";
+	const secrets =
+		config?.secrets ??
+		(config?.secret ? null : parseSecretsEnv(env.ENTRO_AUTH_SECRETS));
+	if (secrets?.length) {
+		return buildSecretConfig(secrets, secret);
+	}
+	if (!secret) {
+		throw new EntroAuthError(
+			"getCookieCache requires a secret to be provided. Either pass `secret` or `secrets` as an option or set the ENTRO_AUTH_SECRET or ENTRO_AUTH_SECRETS environment variable",
+		);
+	}
+	return secret;
+}
+
 export const getCookieCache = async <
 	S extends CookieCachePayload = CookieCachePayload,
 >(
@@ -830,6 +1027,13 @@ export const getCookieCache = async <
 				cookieName?: string;
 				isSecure?: boolean;
 				secret?: string;
+				/**
+				 * Versioned secrets, as given to `entroAuth({ secrets })`. A cache
+				 * made with any of them is accepted.
+				 *
+				 * @default the `ENTRO_AUTH_SECRETS` environment variable
+				 */
+				secrets?: Array<{ version: number; value: string }>;
 				strategy?: "compact" | "jwt" | "jwe"; // base64-hmac for backward compatibility
 				jwt?:
 					| {
@@ -889,12 +1093,7 @@ export const getCookieCache = async <
 		const strategy = config?.strategy || "compact";
 
 		if (strategy === "jwe") {
-			const secret = config?.secret || env.ENTRO_AUTH_SECRET;
-			if (!secret) {
-				throw new EntroAuthError(
-					"getCookieCache requires a secret to be provided. Either pass it as an option or set the ENTRO_AUTH_SECRET environment variable",
-				);
-			}
+			const secret = resolveCookieCacheSecret(config);
 			// Use JWE strategy (encrypted)
 			const decoded = await symmetricDecodeJWT<unknown>(
 				sessionData,
@@ -920,14 +1119,9 @@ export const getCookieCache = async <
 					audience: config?.jwt?.audience,
 				});
 			} else {
-				const secret = config?.secret || env.ENTRO_AUTH_SECRET;
-				if (!secret) {
-					throw new EntroAuthError(
-						"getCookieCache requires a secret to be provided. Either pass it as an option or set the ENTRO_AUTH_SECRET environment variable",
-					);
-				}
-				const decoded = await verifySecretJWT<unknown>(sessionData, secret);
-				payload = parseCookieCachePayload(decoded);
+				const secret = resolveCookieCacheSecret(config);
+				const verified = await verifyJwtCookieCache(sessionData, secret);
+				payload = parseCookieCachePayload(verified?.value);
 			}
 			if (!payload) return null;
 
@@ -939,12 +1133,7 @@ export const getCookieCache = async <
 
 			return payload as S;
 		} else {
-			const secret = config?.secret || env.ENTRO_AUTH_SECRET;
-			if (!secret) {
-				throw new EntroAuthError(
-					"getCookieCache requires a secret to be provided. Either pass it as an option or set the ENTRO_AUTH_SECRET environment variable",
-				);
-			}
+			const secret = resolveCookieCacheSecret(config);
 			// Use compact strategy (or legacy base64-hmac)
 			const sessionDataPayload = await verifyCompactCookieCache(
 				sessionData,

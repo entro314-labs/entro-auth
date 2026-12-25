@@ -653,14 +653,16 @@ export type EntroAuthOptions = {
 	/**
 	 * Versioned secrets for non-destructive secret rotation.
 	 * When set, encryption uses an envelope format with key IDs.
-	 * First entry is the current key used for new encryption.
-	 * Remaining entries are decryption-only (previous rotations).
+	 * First entry is the current key: it encrypts and signs every new value.
+	 * Remaining entries (previous rotations) decrypt and verify the values
+	 * made with them, session cookies included, until they are removed.
 	 *
 	 * Can also be set via ENTRO_AUTH_SECRETS env var:
 	 * `ENTRO_AUTH_SECRETS=2:base64secret,1:base64secret`
 	 *
-	 * When set, `secret` is only used as legacy fallback
-	 * for decrypting bare-hex payloads that predate the envelope format.
+	 * When set, `secret` is only used as legacy fallback: it decrypts bare-hex
+	 * payloads that predate the envelope format, and verifies values signed
+	 * before `secrets` was set.
 	 */
 	secrets?: Array<{ version: number; value: string }> | undefined;
 	/**

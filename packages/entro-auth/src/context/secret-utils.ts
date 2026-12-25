@@ -88,8 +88,8 @@ export function validateSecretsArray(
 		seen.add(version);
 	}
 	const current = secrets[0]!;
-	// Only the current key encrypts and signs; older ones may be short and
-	// still needed to read what they wrote, so they are not refused.
+	// Only the current key makes new values; older ones may be short and still
+	// needed to read and verify what they made, so they are not refused.
 	if (current.value.length < 32) {
 		if (isProduction) {
 			throw new EntroAuthError(
