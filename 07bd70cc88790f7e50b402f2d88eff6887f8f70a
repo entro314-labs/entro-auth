@@ -1,0 +1,1 @@
+BREAKING CHANGE: with enableSessionForAPIKeys on, a request authenticated by an API key gets no session cookie. Code that relied on the cookie written after such a request must send the API key on every request.
