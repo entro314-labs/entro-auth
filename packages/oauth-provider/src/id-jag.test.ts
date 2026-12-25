@@ -1054,6 +1054,21 @@ describe("ID-JAG", () => {
 			);
 		});
 
+		it("lets allowIssuance require a binding", async () => {
+			const { requestIdJag } = await boot({
+				...binding,
+				idJag: {
+					...fromProxy,
+					allowIssuance: ({ audience, confirmation }) =>
+						audience !== rasIssuer || confirmation !== undefined,
+				},
+			});
+			expect((await requestIdJag()).error).toMatchObject({
+				error: "access_denied",
+			});
+			expect((await requestIdJag({}, overTls(certificate))).error).toBeNull();
+		});
+
 		it("refuses getClientCertificateThumbprint that no audience uses at start-up", () => {
 			expect(() =>
 				oauthTokenExchange({

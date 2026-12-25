@@ -151,8 +151,12 @@ export interface OAuthIdJagAudience {
 	 * request without a certificate gets an unbound ID-JAG.
 	 *
 	 * Turn it on only for an authorization server that accepts such ID-JAGs.
-	 * One that does not must refuse them, and a client cannot leave its
-	 * certificate out of a connection the way it can leave out a DPoP proof.
+	 * One that does not must refuse them, and a client cannot ask for an
+	 * unbound ID-JAG on a connection that has its certificate.
+	 *
+	 * It binds, but does not require a binding: where mutual TLS is optional, a
+	 * client can connect without its certificate and get an unbound ID-JAG. To
+	 * require one, refuse a request without `confirmation` in `allowIssuance`.
 	 *
 	 * @default false
 	 */

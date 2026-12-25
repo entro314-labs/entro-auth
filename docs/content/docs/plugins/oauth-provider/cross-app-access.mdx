@@ -207,8 +207,16 @@ oauthTokenExchange({
 `getClientCertificateThumbprint` is the function described under [Accept ID-JAGs bound to a client certificate](#accept-id-jags-bound-to-a-client-certificate), with the same rule for headers. A client whose authentication strategy proves its certificate needs no function.
 
 * The ID-JAG carries the certificate's thumbprint in `cnf` as `x5t#S256`. The client presents it at the target with the JWT bearer grant, over a connection with the same certificate.
-* A request with a DPoP proof is bound to the proof's key instead, never to both. A request without a certificate gets an unbound ID-JAG.
+* A request with a DPoP proof is bound to the proof's key instead, never to both. A request without either gets an unbound ID-JAG, so where mutual TLS is optional, a client can connect without its certificate and get one.
 * A target that does not support certificates must refuse a bound ID-JAG, and its metadata does not say whether it does. Ask its operator before you turn this on.
+
+`bindClientCertificate` does not require a binding. To refuse an ID-JAG that would not be bound, check `confirmation` in `allowIssuance`:
+
+```ts title="auth.ts"
+allowIssuance: ({ audience, confirmation }) =>
+  audience !== "https://auth.chat.example" ||
+  confirmation !== undefined, // bound to a key or a certificate
+```
 
 ## Accept ID-JAGs
 

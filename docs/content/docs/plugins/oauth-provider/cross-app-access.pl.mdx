@@ -207,8 +207,16 @@ oauthTokenExchange({
 `getClientCertificateThumbprint` to funkcja opisana w sekcji [Przyjmowanie ID-JAG powiązanych z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate), z tą samą zasadą dotyczącą nagłówków. Klient, którego strategia uwierzytelniania udowadnia jego certyfikat, nie potrzebuje funkcji.
 
 * ID-JAG niesie odcisk certyfikatu w `cnf` jako `x5t#S256`. Klient przedstawia go na serwerze docelowym z grantem JWT bearer, przez połączenie z tym samym certyfikatem.
-* Żądanie z dowodem DPoP jest zamiast tego wiązane z kluczem dowodu, nigdy z obydwoma. Żądanie bez certyfikatu dostaje niepowiązany ID-JAG.
+* Żądanie z dowodem DPoP jest zamiast tego wiązane z kluczem dowodu, nigdy z obydwoma. Żądanie bez żadnego z nich dostaje niepowiązany ID-JAG, więc tam, gdzie mutual TLS jest opcjonalne, klient może połączyć się bez certyfikatu i taki otrzymać.
 * Serwer docelowy, który nie obsługuje certyfikatów, musi odrzucić powiązany ID-JAG, a jego metadane nie mówią, czy je obsługuje. Zapytaj jego operatora, zanim to włączysz.
+
+`bindClientCertificate` nie wymaga powiązania. Aby odrzucać ID-JAG, który nie byłby powiązany, sprawdź `confirmation` w `allowIssuance`:
+
+```ts title="auth.ts"
+allowIssuance: ({ audience, confirmation }) =>
+  audience !== "https://auth.chat.example" ||
+  confirmation !== undefined, // bound to a key or a certificate
+```
 
 ## Przyjmowanie ID-JAG \[#accept-id-jags]
 
