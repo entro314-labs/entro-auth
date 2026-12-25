@@ -269,6 +269,7 @@ Give the IdP this client's ID, so its ID-JAGs name it as `client_id`.
 | `trustedIssuers[].tenant`        | For an IdP issuer that serves several tenants: the tenant you trust. ID-JAGs must carry it as `tenant`                                                                                                           |
 | `trustedIssuers[].algorithms`    | JWS algorithms accepted. Default: the RS, PS, and ES families, `EdDSA`, `Ed25519`, and ML-DSA (where the runtime verifies it)                                                                                    |
 | `trustedIssuers[].trustEmail`    | Default `false`. See [Match users](#match-users)                                                                                                                                                                 |
+| `trustedIssuers[].publicClients` | Default `false`. `"dpop-bound"` lets public clients redeem this IdP's DPoP-bound ID-JAGs. See [Let public clients redeem ID-JAGs](#let-public-clients-redeem-id-jags)                                            |
 | `maxLifetime`                    | Longest `exp` minus `iat` accepted, in seconds. Default `300`                                                                                                                                                    |
 | `getClientCertificateThumbprint` | Finds the certificate a client presented over mutual TLS. Without it, no certificate and no header is trusted. See [Accept ID-JAGs bound to a client certificate](#accept-id-jags-bound-to-a-client-certificate) |
 
@@ -285,7 +286,7 @@ The response is an ordinary token response, without a refresh token or ID token.
 
 ### What is checked
 
-* The client authenticates and is registered for the grant.
+* The client authenticates, or is a public client you [allow to prove its key instead](#let-public-clients-redeem-id-jags), and is registered for the grant.
 * The ID-JAG has `typ: oauth-id-jag+jwt` and a trusted `iss`, checked before any key is fetched. An ID-JAG this server issued itself is not accepted.
 * The signature verifies with the IdP's keys and an accepted algorithm.
 * `aud` is this server's issuer, and only that. `exp` and `maxLifetime` hold, within the provider's `assertionClockTolerance`, and `iat` is at most a minute ahead of this server's clock beyond that.
@@ -321,6 +322,50 @@ The request is refused when:
 * The proof is invalid or was used before (`invalid_dpop_proof`).
 * An ID-JAG not bound to a DPoP key comes with the `jwt-dpop` grant (`invalid_grant`).
 * `cnf` names anything other than exactly one DPoP key or one client certificate (`invalid_grant`).
+
+### Let public clients redeem ID-JAGs
+
+A public client, such as a desktop app, has no secret to authenticate with. By default it cannot redeem an ID-JAG. For an ID-JAG [bound to a DPoP key](#accept-id-jags-bound-to-a-dpop-key), the draft lets the proof of that key take the place of client authentication. Allow it for each IdP you trust to do this right:
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers: [
+    {
+      issuer: "https://acme.idp.example",
+      providerId: "acme-sso",
+      publicClients: "dpop-bound", // [!code highlight]
+    },
+  ],
+});
+```
+
+Then register the client as a public client for the `jwt-dpop` grant:
+
+```ts title="register-client.ts"
+import { JWT_DPOP_GRANT_TYPE } from "@entro-auth/oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "Acme desktop agent",
+    grant_types: [JWT_DPOP_GRANT_TYPE],
+    token_endpoint_auth_method: "none",
+    scope: "chat.read",
+    resources: ["https://mcp.chat.example"],
+  },
+});
+```
+
+The client sends the same request as above, without credentials. The ID-JAG's `client_id` names the client, and all of these still hold:
+
+* The ID-JAG is bound to a DPoP key and the request proves that key. One that is not needs client authentication (`invalid_client`).
+* The client is registered as a public client, is not disabled (`invalid_client`), and is registered for the grant (`unauthorized_client`). A confidential client must always send its credentials.
+* The client gets only scopes and resources it is registered for.
+* The JWT bearer grant always needs client authentication, even for a bound ID-JAG with its proof.
+
+<Callout type="warn">
+  The draft recommends client authentication. Without it, you rely on the IdP alone to authenticate the client and to bind the ID-JAG to that client's key.
+</Callout>
 
 ### Accept ID-JAGs bound to a client certificate
 

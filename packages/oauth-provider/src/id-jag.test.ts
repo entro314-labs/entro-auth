@@ -1154,12 +1154,16 @@ describe("ID-JAG", () => {
 
 		describe("checks on the ID-JAG itself", () => {
 			async function bootCrafted(
-				options: Omit<NonNullable<Parameters<typeof boot>[0]>, "trusted"> = {},
+				options: NonNullable<Parameters<typeof boot>[0]> = {},
 			) {
 				const crafted = await craftingIssuer();
 				const booted = await boot({
 					...options,
-					trusted: { issuer: crafted.issuer, jwksUri: crafted.jwksUri },
+					trusted: {
+						...options.trusted,
+						issuer: crafted.issuer,
+						jwksUri: crafted.jwksUri,
+					},
 				});
 				vi.restoreAllMocks();
 				const fetchSpy = routeFetch(crafted.route);
@@ -1298,6 +1302,239 @@ describe("ID-JAG", () => {
 					);
 				},
 			);
+
+			/**
+			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.1
+			 */
+			describe('with publicClients: "dpop-bound" on the issuer', () => {
+				/** Boots a RAS with a public client whose ID-JAG is DPoP-bound. */
+				async function bootPublic({
+					trusted = { publicClients: "dpop-bound" },
+					client: registration = {},
+				}: {
+					trusted?: Partial<OAuthTrustedIdJagIssuer>;
+					client?: Record<string, unknown>;
+				} = {}) {
+					const booted = await bootCrafted({ trusted });
+					const app = await booted.createRasClient({
+						token_endpoint_auth_method: "none",
+						grant_types: [JWT_DPOP_GRANT_TYPE],
+						...registration,
+					});
+					const key = await createDpopKey();
+					const sign = (claims: JWTPayload = {}) =>
+						booted.crafted.sign({
+							...booted.claims,
+							jti: generateRandomString(16),
+							client_id: app.client_id,
+							cnf: { jkt: key.jkt },
+							...claims,
+						});
+					const postRas = formPoster(booted.ras.client);
+					/** Presents an ID-JAG without client authentication. */
+					const present = async (
+						assertion: string,
+						extra: Record<string, string> = {},
+						proofKey: typeof key | null = key,
+					) =>
+						postRas<TokenResponse>(
+							"/oauth2/token",
+							{ grant_type: JWT_DPOP_GRANT_TYPE, assertion, ...extra },
+							proofKey
+								? {
+										DPoP: await createDpopProof(proofKey, {
+											url: rasTokenUrl,
+										}),
+									}
+								: {},
+						);
+					return { ...booted, app, key, sign, present };
+				}
+
+				it("identifies the client by the ID-JAG's client_id", async () => {
+					const { app, key, sign, present, rasUser } = await bootPublic();
+					const idJag = await sign();
+					const { data, error } = await present(idJag);
+					expect(error).toBeNull();
+					expect(data).toMatchObject({ token_type: "DPoP", scope: "read" });
+					expect(data?.refresh_token).toBeUndefined();
+					expect(decodeJwt(data!.access_token)).toMatchObject({
+						sub: rasUser.id,
+						client_id: app.client_id,
+						aud: mcp,
+						cnf: { jkt: key.jkt },
+					});
+					expect((await present(idJag)).error).toMatchObject({
+						error_description: "the ID-JAG has already been used",
+					});
+					// Naming itself is not authentication, and is allowed.
+					const named = await present(await sign(), {
+						client_id: app.client_id,
+					});
+					expect(named.error).toBeNull();
+				});
+
+				it("is off by default", async () => {
+					const { app, sign, present } = await bootPublic({ trusted: {} });
+					expect((await present(await sign())).error).toMatchObject({
+						error: "invalid_request",
+						error_description: "Missing required client_id",
+					});
+					expect(
+						(await present(await sign(), { client_id: app.client_id })).error,
+					).toMatchObject({
+						error: "invalid_client",
+						error_description: "Missing required client credentials",
+					});
+				});
+
+				it("requires a proof of the bound key", async () => {
+					const { sign, present } = await bootPublic();
+					const idJag = await sign();
+					expect((await present(idJag, {}, null)).error).toMatchObject({
+						error: "invalid_grant",
+						error_description:
+							"the ID-JAG requires a DPoP proof of the key it is bound to",
+					});
+					expect(
+						(await present(idJag, {}, await createDpopKey())).error,
+					).toMatchObject({
+						error: "invalid_grant",
+						error_description: "the ID-JAG is bound to another DPoP key",
+					});
+					expect((await present(idJag)).error).toBeNull();
+				});
+
+				it.each([
+					["no key", undefined],
+					["a certificate", { "x5t#S256": certificate }],
+				])(
+					"requires client authentication for an ID-JAG bound to %s",
+					async (_, cnf) => {
+						const { sign, present } = await bootPublic();
+						expect((await present(await sign({ cnf }))).error).toMatchObject({
+							error: "invalid_client",
+							error_description: "Missing required client credentials",
+						});
+					},
+				);
+
+				it("never applies to the JWT bearer grant, even for a bound ID-JAG", async () => {
+					const { app, sign, present } = await bootPublic({
+						client: {
+							grant_types: [JWT_BEARER_GRANT_TYPE, JWT_DPOP_GRANT_TYPE],
+						},
+					});
+					const { error } = await present(await sign(), {
+						grant_type: JWT_BEARER_GRANT_TYPE,
+						client_id: app.client_id,
+					});
+					expect(error).toMatchObject({
+						error: "invalid_client",
+						error_description: "Missing required client credentials",
+					});
+				});
+
+				it("keeps confidential clients to their credentials", async () => {
+					const { app, sign, present } = await bootPublic({
+						client: { token_endpoint_auth_method: "client_secret_post" },
+					});
+					expect((await present(await sign())).error).toMatchObject({
+						error: "invalid_client",
+						error_description: expect.stringContaining("cannot use none"),
+					});
+					// A wrong secret does not fall back to the proof either.
+					expect(
+						(
+							await present(await sign(), {
+								client_id: app.client_id,
+								client_secret: "wrong",
+							})
+						).error,
+					).toMatchObject({
+						error: "invalid_client",
+						error_description: "invalid client_secret",
+					});
+					const { error } = await present(await sign(), {
+						client_id: app.client_id,
+						client_secret: app.client_secret!,
+					});
+					expect(error).toBeNull();
+				});
+
+				it("refuses an ID-JAG issued for another client", async () => {
+					const { app, sign, present, rasAgent, createRasClient } =
+						await bootPublic();
+					const stranger = await createRasClient({
+						token_endpoint_auth_method: "none",
+						grant_types: [JWT_DPOP_GRANT_TYPE],
+					});
+					expect(
+						(await present(await sign(), { client_id: stranger.client_id }))
+							.error,
+					).toMatchObject({
+						error: "invalid_client",
+						error_description: "client_id does not match the expected client",
+					});
+					// One that names a confidential client is not the app's to use.
+					expect(
+						(await present(await sign({ client_id: rasAgent.client_id })))
+							.error,
+					).toMatchObject({ error: "invalid_client" });
+					expect(
+						(await present(await sign({ client_id: "no-such-client" }))).error,
+					).toMatchObject({
+						error: "invalid_client",
+						error_description: "client not found",
+					});
+					expect(
+						(await present(await sign(), { client_id: app.client_id })).error,
+					).toBeNull();
+				});
+
+				it("refuses a client that is not registered for the grant", async () => {
+					const { sign, present } = await bootPublic({
+						client: { grant_types: [JWT_BEARER_GRANT_TYPE] },
+					});
+					expect((await present(await sign())).error).toMatchObject({
+						error: "unauthorized_client",
+					});
+				});
+
+				it("refuses a disabled client", async () => {
+					const { app, sign, present, rasContext } = await bootPublic();
+					await rasContext.adapter.update({
+						model: "oauthClient",
+						where: [{ field: "clientId", value: app.client_id }],
+						update: { disabled: true },
+					});
+					expect((await present(await sign())).error).toMatchObject({
+						error: "invalid_client",
+						error_description: "client is disabled",
+					});
+				});
+
+				it("grants no scope the client is not registered for", async () => {
+					const { sign, present } = await bootPublic({
+						client: { scope: "read" },
+					});
+					const { data } = await present(
+						await sign({ scope: "read write openid offline_access" }),
+					);
+					expect(data).toMatchObject({ scope: "read" });
+					expect(data?.refresh_token).toBeUndefined();
+					expect(data?.id_token).toBeUndefined();
+				});
+
+				it("grants no resource the client is not linked to", async () => {
+					const { sign, present } = await bootPublic({
+						client: { resources: [] },
+					});
+					expect((await present(await sign())).error).toMatchObject({
+						error: "invalid_target",
+					});
+				});
+			});
 
 			/**
 			 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.2.2

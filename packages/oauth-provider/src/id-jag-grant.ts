@@ -11,6 +11,7 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
+import { normalizeClientAuthenticationParameters } from "./client-authentication";
 import type { OAuthClientCertificateThumbprint } from "./client-certificate";
 import { resolveClientCertificate } from "./client-certificate";
 import { getDpopProofJwt } from "./dpop";
@@ -80,6 +81,22 @@ export interface OAuthTrustedIdJagIssuer {
 	 * @default false
 	 */
 	trustEmail?: boolean;
+	/**
+	 * Whether public clients (`token_endpoint_auth_method: "none"`) may redeem
+	 * this identity provider's ID-JAGs. With `"dpop-bound"`, a request without
+	 * client credentials is accepted with the `jwt-dpop` grant when it proves
+	 * the DPoP key the ID-JAG is bound to. The ID-JAG's `client_id` then names
+	 * the client (draft §4.4.1, §9.1), which must be registered as a public
+	 * client for that grant and gets only the scopes and resources it is
+	 * registered for. A confidential client must always authenticate.
+	 *
+	 * The draft recommends client authentication. Without it, this server
+	 * relies on the identity provider alone to have bound the ID-JAG to a key
+	 * of the client it names.
+	 *
+	 * @default false
+	 */
+	publicClients?: false | "dpop-bound";
 }
 
 /** Settings for accepting ID-JAGs with the JWT bearer grant. */
@@ -479,6 +496,10 @@ async function proveBinding(
 	}
 }
 
+function allowsPublicClients(trusted: OAuthTrustedIdJagIssuer): boolean {
+	return trusted.publicClients === "dpop-bound";
+}
+
 async function redeemIdJag(
 	input: OAuthExtensionGrantHandlerInput,
 	options: OAuthIdentityAssertionGrantOptions,
@@ -493,10 +514,19 @@ async function redeemIdJag(
 	if (assertion.length > MAX_ASSERTION_LENGTH) {
 		invalidGrant("the ID-JAG is invalid");
 	}
-	// Only an authenticated client: that is what stops a copied ID-JAG that is
-	// bound to no key. The draft lets a bound one do without (§4.4), but
-	// recommends client authentication for it too.
-	const { client, confirmation } = await provider.authenticateClient();
+	// An authenticated client is what stops a copied ID-JAG that is bound to no
+	// key. The draft lets the proof of a bound one stand in for it (§4.4, §9.1),
+	// which only `publicClients` allows here. That client is known only from the
+	// ID-JAG, so it is resolved once the ID-JAG is verified. A request that has
+	// credentials is always held to them.
+	const mayOmitCredentials =
+		grantType === JWT_DPOP_GRANT_TYPE &&
+		options.trustedIssuers.some(allowsPublicClients) &&
+		!(await normalizeClientAuthenticationParameters(ctx.request, { ...body }))
+			.detected;
+	const authenticated = mayOmitCredentials
+		? undefined
+		: await provider.authenticateClient();
 	const { trusted, claims, clockTolerance } = await verifyIdJag(
 		ctx,
 		opts,
@@ -504,6 +534,16 @@ async function redeemIdJag(
 		assertion,
 		resolveJwksUri,
 	);
+	const bound = readBinding(claims.cnf);
+	const dpopBound = bound !== undefined && "jkt" in bound;
+	// Without credentials, only a client registered as public passes, under
+	// every other rule of its registration.
+	const { client, confirmation } =
+		authenticated ??
+		(await provider.authenticateClient({
+			clientId: claims.client_id,
+			requireCredentials: !(dpopBound && allowsPublicClients(trusted)),
+		}));
 	if (claims.client_id !== client.clientId) {
 		invalidGrant("the ID-JAG was issued for another client");
 	}
@@ -516,8 +556,7 @@ async function redeemIdJag(
 	// working. What that rule prevents, a bound ID-JAG redeemed without its key,
 	// stays refused. The binding is proven before the user is resolved, which
 	// can link an account.
-	const bound = readBinding(claims.cnf);
-	if (grantType === JWT_DPOP_GRANT_TYPE && !(bound && "jkt" in bound)) {
+	if (grantType === JWT_DPOP_GRANT_TYPE && !dpopBound) {
 		invalidGrant("the ID-JAG is not bound to a DPoP key");
 	}
 	if (bound) {
@@ -609,8 +648,9 @@ async function redeemIdJag(
  * browser redirect. This is the authorization server side of MCP's
  * Enterprise-Managed Authorization.
  *
- * The client must authenticate and be registered for the JWT bearer grant,
- * and the ID-JAG must name it as `client_id`. Each ID-JAG is accepted once.
+ * The client must authenticate, unless `publicClients` lets a public client
+ * prove its DPoP key instead, and be registered for the grant, and the ID-JAG
+ * must name it as `client_id`. Each ID-JAG is accepted once.
  * The user is the owner of the account linking the ID-JAG's `sub` to the
  * issuer's `providerId`. The access token carries the granted scopes the
  * client and resources allow, never `openid` or `offline_access`, and comes

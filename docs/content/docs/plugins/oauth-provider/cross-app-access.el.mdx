@@ -269,6 +269,7 @@ await auth.api.adminCreateOAuthClient({
 | `trustedIssuers[].tenant`        | Για issuer IdP που εξυπηρετεί πολλά tenants: το tenant που εμπιστεύεστε. Τα ID-JAGs πρέπει να το φέρουν ως `tenant`                                                                                                                                      |
 | `trustedIssuers[].algorithms`    | Οι αλγόριθμοι JWS που γίνονται δεκτοί. Προεπιλογή: οι οικογένειες RS, PS και ES, το `EdDSA`, το `Ed25519` και το ML-DSA (όπου το runtime μπορεί να το επαληθεύσει)                                                                                       |
 | `trustedIssuers[].trustEmail`    | Προεπιλογή: `false`. Δείτε [Αντιστοίχιση χρηστών](#match-users)                                                                                                                                                                                          |
+| `trustedIssuers[].publicClients` | Προεπιλογή `false`. Το `"dpop-bound"` επιτρέπει σε δημόσιους clients να εξαργυρώνουν τα δεμένα με DPoP ID-JAGs αυτού του IdP. Δείτε [Εξαργύρωση ID-JAGs από δημόσιους clients](#let-public-clients-redeem-id-jags)                                       |
 | `maxLifetime`                    | Η μέγιστη αποδεκτή διαφορά `exp` μείον `iat`, σε δευτερόλεπτα. Προεπιλογή: `300`                                                                                                                                                                         |
 | `getClientCertificateThumbprint` | Βρίσκει το πιστοποιητικό που παρουσίασε ένας client μέσω mutual TLS. Χωρίς αυτήν, κανένα πιστοποιητικό και κανένα header δεν θεωρείται αξιόπιστο. Δείτε [Αποδοχή ID-JAGs δεμένων με πιστοποιητικό client](#accept-id-jags-bound-to-a-client-certificate) |
 
@@ -285,7 +286,7 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 
 ### Τι ελέγχεται \[#what-is-checked]
 
-* Ο client πιστοποιείται και είναι καταχωρισμένος για την εκχώρηση.
+* Ο client πιστοποιείται, ή είναι δημόσιος client στον οποίο [επιτρέπετε να αποδείξει το κλειδί του](#let-public-clients-redeem-id-jags), και είναι καταχωρισμένος για την εκχώρηση.
 * Το ID-JAG έχει `typ: oauth-id-jag+jwt` και αξιόπιστο `iss`, που ελέγχεται πριν ανακτηθεί οποιοδήποτε κλειδί. Ένα ID-JAG που εξέδωσε ο ίδιος αυτός ο διακομιστής δεν γίνεται δεκτό.
 * Η υπογραφή επαληθεύεται με τα κλειδιά του IdP και με αποδεκτό αλγόριθμο.
 * Το `aud` είναι το issuer αυτού του διακομιστή, και μόνο αυτό. Τα `exp` και `maxLifetime` ισχύουν, εντός του `assertionClockTolerance` του παρόχου, και το `iat` βρίσκεται το πολύ ένα λεπτό μπροστά από το ρολόι αυτού του διακομιστή, πέρα από αυτή την ανοχή.
@@ -321,6 +322,50 @@ curl https://auth.chat.example/api/auth/oauth2/token \
 * Η απόδειξη δεν είναι έγκυρη ή έχει ήδη χρησιμοποιηθεί (`invalid_dpop_proof`).
 * Ένα ID-JAG που δεν είναι δεμένο με κλειδί DPoP έρχεται με την εκχώρηση `jwt-dpop` (`invalid_grant`).
 * Το `cnf` ονομάζει οτιδήποτε άλλο εκτός από ακριβώς ένα κλειδί DPoP ή ένα πιστοποιητικό client (`invalid_grant`).
+
+### Εξαργύρωση ID-JAGs από δημόσιους clients \[#let-public-clients-redeem-id-jags]
+
+Ένας δημόσιος client, όπως μια εφαρμογή desktop, δεν έχει secret για να πιστοποιηθεί. Από προεπιλογή δεν μπορεί να εξαργυρώσει ένα ID-JAG. Για ένα ID-JAG [δεμένο με κλειδί DPoP](#accept-id-jags-bound-to-a-dpop-key), το draft επιτρέπει στην απόδειξη αυτού του κλειδιού να πάρει τη θέση της πιστοποίησης του client. Επιτρέψτε το για κάθε IdP που εμπιστεύεστε ότι το κάνει σωστά:
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers: [
+    {
+      issuer: "https://acme.idp.example",
+      providerId: "acme-sso",
+      publicClients: "dpop-bound", // [!code highlight]
+    },
+  ],
+});
+```
+
+Έπειτα καταχωρίστε τον client ως δημόσιο client για την εκχώρηση `jwt-dpop`:
+
+```ts title="register-client.ts"
+import { JWT_DPOP_GRANT_TYPE } from "@entro-auth/oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "Acme desktop agent",
+    grant_types: [JWT_DPOP_GRANT_TYPE],
+    token_endpoint_auth_method: "none",
+    scope: "chat.read",
+    resources: ["https://mcp.chat.example"],
+  },
+});
+```
+
+Ο client στέλνει το ίδιο αίτημα με παραπάνω, χωρίς διαπιστευτήρια. Το `client_id` του ID-JAG ονομάζει τον client, και εξακολουθούν να ισχύουν όλα τα παρακάτω:
+
+* Το ID-JAG είναι δεμένο με κλειδί DPoP και το αίτημα αποδεικνύει αυτό το κλειδί. Ένα που δεν είναι χρειάζεται πιστοποίηση του client (`invalid_client`).
+* Ο client είναι καταχωρισμένος ως δημόσιος client, δεν είναι απενεργοποιημένος (`invalid_client`) και είναι καταχωρισμένος για την εκχώρηση (`unauthorized_client`). Ένας εμπιστευτικός client πρέπει πάντα να στέλνει τα διαπιστευτήριά του.
+* Ο client λαμβάνει μόνο scopes και πόρους για τους οποίους είναι καταχωρισμένος.
+* Η εκχώρηση JWT bearer χρειάζεται πάντα πιστοποίηση του client, ακόμη και για ένα δεμένο ID-JAG με την απόδειξή του.
+
+<Callout type="warn">
+  Το draft συνιστά την πιστοποίηση του client. Χωρίς αυτήν, βασίζεστε μόνο στον IdP για να πιστοποιήσει τον client και να δέσει το ID-JAG με το κλειδί αυτού του client.
+</Callout>
 
 ### Αποδοχή ID-JAGs δεμένων με πιστοποιητικό client \[#accept-id-jags-bound-to-a-client-certificate]
 

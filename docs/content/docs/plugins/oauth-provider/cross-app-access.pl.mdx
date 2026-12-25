@@ -269,6 +269,7 @@ Przekaż IdP ID tego klienta, aby jego ID-JAG wskazywały go jako `client_id`.
 | `trustedIssuers[].tenant`        | Dla wystawcy IdP, który obsługuje kilka dzierżaw (tenants): dzierżawa, której ufasz. ID-JAG muszą ją nieść jako `tenant`                                                                                                                       |
 | `trustedIssuers[].algorithms`    | Akceptowane algorytmy JWS. Domyślnie: rodziny RS, PS i ES, `EdDSA`, `Ed25519` i ML-DSA (tam, gdzie środowisko uruchomieniowe je weryfikuje)                                                                                                    |
 | `trustedIssuers[].trustEmail`    | Domyślnie `false`. Zobacz [Dopasowywanie użytkowników](#match-users)                                                                                                                                                                           |
+| `trustedIssuers[].publicClients` | Domyślnie `false`. `"dpop-bound"` pozwala klientom publicznym realizować ID-JAG tego IdP powiązane z DPoP. Zobacz [Realizacja ID-JAG przez klientów publicznych](#let-public-clients-redeem-id-jags)                                           |
 | `maxLifetime`                    | Najdłuższa akceptowana różnica `exp` minus `iat`, w sekundach. Domyślnie `300`                                                                                                                                                                 |
 | `getClientCertificateThumbprint` | Znajduje certyfikat, który klient przedstawił przez mutual TLS. Bez tej funkcji żaden certyfikat ani nagłówek nie jest zaufany. Zobacz [Przyjmowanie ID-JAG powiązanych z certyfikatem klienta](#accept-id-jags-bound-to-a-client-certificate) |
 
@@ -285,7 +286,7 @@ Odpowiedź to zwykła odpowiedź z tokenem, bez refresh tokenu i ID tokenu. Gdy 
 
 ### Co jest sprawdzane \[#what-is-checked]
 
-* Klient uwierzytelnia się i jest zarejestrowany dla tego grantu.
+* Klient uwierzytelnia się albo jest klientem publicznym, któremu [pozwalasz zamiast tego udowodnić klucz](#let-public-clients-redeem-id-jags), i jest zarejestrowany dla grantu.
 * ID-JAG ma `typ: oauth-id-jag+jwt` i zaufany `iss`, sprawdzany przed pobraniem jakiegokolwiek klucza. ID-JAG wydany przez sam ten serwer nie jest akceptowany.
 * Podpis weryfikuje się kluczami IdP i akceptowanym algorytmem.
 * `aud` to wystawca tego serwera i tylko on. `exp` i `maxLifetime` są spełnione z tolerancją `assertionClockTolerance` dostawcy, a `iat` wyprzedza zegar tego serwera najwyżej o minutę ponad tę tolerancję.
@@ -321,6 +322,50 @@ Grant JWT bearer również przyjmuje powiązany ID-JAG, z tym samym dowodem i ty
 * Dowód jest nieprawidłowy albo został już użyty (`invalid_dpop_proof`).
 * ID-JAG niepowiązany z kluczem DPoP przychodzi z grantem `jwt-dpop` (`invalid_grant`).
 * `cnf` wskazuje cokolwiek innego niż dokładnie jeden klucz DPoP lub jeden certyfikat klienta (`invalid_grant`).
+
+### Realizacja ID-JAG przez klientów publicznych \[#let-public-clients-redeem-id-jags]
+
+Klient publiczny, taki jak aplikacja desktopowa, nie ma sekretu, którym mógłby się uwierzytelnić. Domyślnie nie może zrealizować ID-JAG. W przypadku ID-JAG [powiązanego z kluczem DPoP](#accept-id-jags-bound-to-a-dpop-key) draft pozwala, aby dowód tego klucza zastąpił uwierzytelnienie klienta. Zezwól na to dla każdego IdP, któremu ufasz, że robi to poprawnie:
+
+```ts title="auth.ts"
+oauthIdentityAssertionGrant({
+  trustedIssuers: [
+    {
+      issuer: "https://acme.idp.example",
+      providerId: "acme-sso",
+      publicClients: "dpop-bound", // [!code highlight]
+    },
+  ],
+});
+```
+
+Następnie zarejestruj klienta jako klienta publicznego dla grantu `jwt-dpop`:
+
+```ts title="register-client.ts"
+import { JWT_DPOP_GRANT_TYPE } from "@entro-auth/oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "Acme desktop agent",
+    grant_types: [JWT_DPOP_GRANT_TYPE],
+    token_endpoint_auth_method: "none",
+    scope: "chat.read",
+    resources: ["https://mcp.chat.example"],
+  },
+});
+```
+
+Klient wysyła to samo żądanie co powyżej, bez danych uwierzytelniających. `client_id` z ID-JAG wskazuje klienta, a wszystkie poniższe warunki nadal obowiązują:
+
+* ID-JAG jest powiązany z kluczem DPoP, a żądanie udowadnia ten klucz. Niepowiązany wymaga uwierzytelnienia klienta (`invalid_client`).
+* Klient jest zarejestrowany jako publiczny, nie jest wyłączony (`invalid_client`) i jest zarejestrowany dla grantu (`unauthorized_client`). Klient poufny musi zawsze wysyłać swoje dane uwierzytelniające.
+* Klient dostaje tylko zakresy i zasoby, dla których jest zarejestrowany.
+* Grant JWT bearer zawsze wymaga uwierzytelnienia klienta, nawet dla powiązanego ID-JAG z jego dowodem.
+
+<Callout type="warn">
+  Draft zaleca uwierzytelnianie klienta. Bez niego polegasz wyłącznie na IdP, że uwierzytelnił klienta i powiązał ID-JAG z kluczem tego klienta.
+</Callout>
 
 ### Przyjmowanie ID-JAG powiązanych z certyfikatem klienta \[#accept-id-jags-bound-to-a-client-certificate]
 
