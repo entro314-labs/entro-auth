@@ -1182,7 +1182,7 @@ describe("a before hook that reads the body of a SCIM write", () => {
 		expect(seen).toEqual([undefined, undefined]);
 		expect(warnings).toEqual([
 			expect.stringMatching(
-				/hooks\.before read ctx\.body on \/scim\/v2\/Users.*checks nothing/,
+				/hooks\.before\) read ctx\.body on \/scim\/v2\/Users.*no before hook can see it/,
 			),
 		]);
 		expect(data.user.map((user) => user.email).sort()).toEqual([
@@ -1222,6 +1222,66 @@ describe("a before hook that reads the body of a SCIM write", () => {
 		expect(warnings).toEqual([]);
 		expect(data.user.map((user) => user.email)).toEqual([
 			"returned@example.com",
+		]);
+	});
+
+	it("tells a plugin's before hook the same, wherever the plugin is listed, and gives it no body", async () => {
+		const warnings: string[] = [];
+		const seen: Record<string, unknown> = {};
+		const reader = (id: string) => ({
+			id,
+			hooks: {
+				before: [
+					{
+						matcher: (ctx: { path?: string }) => ctx.path === "/scim/v2/Users",
+						handler: createAuthMiddleware(async (ctx) => {
+							seen[id] = userNameOf(ctx.body);
+						}),
+					},
+				],
+			},
+		});
+		const data = createEmptyData();
+		const auth = entroAuth({
+			baseURL: BASE_URL,
+			database: memoryAdapter(data),
+			logger: {
+				log: (level, message) => {
+					if (level === "warn") warnings.push(message);
+				},
+			},
+			plugins: [
+				reader("listed-before"),
+				scim({
+					connections: [
+						{
+							id: "workforce",
+							credentials: [
+								{ type: "bearer", id: "rw-token", token: "rw-token" },
+							],
+						},
+					],
+				}),
+				reader("listed-after"),
+			],
+		});
+
+		const response = await auth.handler(
+			createUserRequest("plugins@example.com"),
+		);
+
+		expect(response.status).toBe(201);
+		// Neither plugin sees the body: it is read after every before hook.
+		expect(seen).toEqual({
+			"listed-before": undefined,
+			"listed-after": undefined,
+		});
+		expect(warnings).toEqual([
+			expect.stringMatching(/plugin:listed-before\) read ctx\.body/),
+			expect.stringMatching(/plugin:listed-after\) read ctx\.body/),
+		]);
+		expect(data.user.map((user) => user.email)).toEqual([
+			"plugins@example.com",
 		]);
 	});
 

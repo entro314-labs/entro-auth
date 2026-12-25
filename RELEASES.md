@@ -9,7 +9,7 @@ What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@
 Read **Breaking Changes** below before you upgrade: each entry there can stop something that works on 2.3. Two of them are the most likely to:
 
 - **Set a base URL in production.** Without `baseURL`, `ENTRO_AUTH_URL` or `baseURL.allowedHosts`, and with `NODE_ENV=production`, password reset, email verification, account deletion and magic link emails now answer a server error, and a sign-up that would send a verification email is refused. The link's host was whatever the request named, so a forged `Host` header sent the token to someone else's site. The server says so in its log when it starts.
-- **SCIM: `hooks.before` no longer sees the request body.** User and Group writes check the bearer token before the body is read, so `options.hooks.before` and plugins registered before `scim()` cannot see it. A hook that inspects the body there now sees nothing and may let the request through without any error: move it to a plugin registered after `scim()`, or to an after hook. In `options.hooks.before` the body reads as an object with no fields, and the server logs a warning the first time your hook reads from it; a plugin registered before `scim()` gets no warning.
+- **SCIM: no before hook sees the request body.** User and Group writes check the bearer token before the body is read, which is after every before hook has run: neither `options.hooks.before` nor a plugin's before hook can see it. A hook that inspects the body there sees nothing and may let the request through without any error. Refuse or shape a write in the plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or read the body in an after hook. In `options.hooks.before` the body reads as an object with no fields, and the server logs a warning the first time your hook reads from it. _Corrected on 2026-12-25: these notes first said the check could move to a plugin registered after `scim()`. It cannot; such a plugin sees no body either, and in 2.4.0 it gets `undefined` with no warning. The warning's own text in 2.4.0 repeats that advice and is fixed in 2.4.1._
 
 ### Breaking Changes
 
@@ -92,7 +92,7 @@ Read **Breaking Changes** below before you upgrade: each entry there can stop so
   **What to do:**
   
   - If your directory sends larger batches, raise `patch.maxDocumentBytes`, `patch.maxOperations`, `patch.maxTargets` or `patch.maxPathLength`, the new `patch` option of `scim()`.
-  - For HTTP User and Group writes, `options.hooks.before` and plugins registered before `scim()` now run before the body is read, so they cannot see it: `ctx.body` is `undefined` in those plugins, and in `options.hooks.before` it is an object with no fields, whose first read logs a warning. A hook that needs the parsed body goes in a plugin registered after `scim()`, or in an after hook. Direct `auth.api` calls still pass the body they were given.
+  - For HTTP User and Group writes, every before hook now runs before the body is read, so none can see it: `ctx.body` is `undefined` in a plugin's before hook, and in `options.hooks.before` it is an object with no fields, whose first read logs a warning. A check on the parsed body goes in the plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or in an after hook. Direct `auth.api` calls still pass the body they were given. _Corrected on 2026-12-25: this entry first said a plugin registered after `scim()` sees the parsed body. It does not._
 
   Packages: `scim`
 

@@ -306,7 +306,7 @@ The `upstream` remote should not fetch tags (`git config remote.upstream.tagOpt 
 
    - The subject must start with a lowercase letter.
    - Use `docs` when changes are confined to `docs/`.
-   - Append `!` for breaking changes (e.g. `feat(scope)!: description`). These go through `next`, not `main`.
+   - Append `!` for breaking changes (e.g. `feat(scope)!: description`). A breaking change may ship in a minor release, in the Breaking Changes section of its notes; a maintainer decides for each release.
    - A commit that makes a breaking change also ends with a section of its own, after a blank line: `BREAKING CHANGE:` followed by what stops working and what to do. `git log --grep='^BREAKING CHANGE:'` then lists every breaking commit.
 
      ```

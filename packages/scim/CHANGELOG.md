@@ -11,7 +11,7 @@
   **What to do:**
   
   - If your directory sends larger batches, raise `patch.maxDocumentBytes`, `patch.maxOperations`, `patch.maxTargets` or `patch.maxPathLength`, the new `patch` option of `scim()`.
-  - For HTTP User and Group writes, `options.hooks.before` and plugins registered before `scim()` now run before the body is read, so they cannot see it: `ctx.body` is `undefined` in those plugins, and in `options.hooks.before` it is an object with no fields, whose first read logs a warning. A hook that needs the parsed body goes in a plugin registered after `scim()`, or in an after hook. Direct `auth.api` calls still pass the body they were given.
+  - For HTTP User and Group writes, every before hook now runs before the body is read, so none can see it: `ctx.body` is `undefined` in a plugin's before hook, and in `options.hooks.before` it is an object with no fields, whose first read logs a warning. A check on the parsed body goes in the plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or in an after hook. Direct `auth.api` calls still pass the body they were given. _Corrected on 2026-12-25: this entry first said a plugin registered after `scim()` sees the parsed body. It does not._
 
 - 901fd1d: SCIM `GET` query parameters are bounded and checked before the database is read: `filter` up to 4,096 characters and 10 equality expressions, `startIndex` up to 100,000, and `attributes` or `excludedAttributes` up to 128 paths of 256 characters each, 8,192 characters in all. A request over a bound answers `400` in the SCIM error format. A connection with more than 100,000 resources uses filtered queries to reach the rest.
 

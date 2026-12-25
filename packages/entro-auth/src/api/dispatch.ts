@@ -63,16 +63,38 @@ const hooksSourceWeakMap = new WeakMap<
 
 const signInGates = new WeakSet<AuthMiddleware>();
 
-/** The `hooks.before` handlers already told that they read an unread body. */
+/** The before hook handlers already told that they read an unread body. */
 const warnedUnreadBodyReaders = new WeakSet<AuthMiddleware>();
 
+/** The plugin each endpoint belongs to, as `plugin:<id>`, found once an instance. */
+const endpointOwners = new WeakMap<object, Map<Endpoint, string>>();
+
+function endpointOwner(
+	authContext: AuthContext,
+	endpoint: Endpoint,
+): string | undefined {
+	const plugins = authContext.options.plugins ?? [];
+	let owners = endpointOwners.get(plugins);
+	if (!owners) {
+		owners = new Map();
+		for (const plugin of plugins) {
+			for (const owned of Object.values(plugin.endpoints ?? {})) {
+				owners.set(owned, `plugin:${plugin.id}`);
+			}
+		}
+		endpointOwners.set(plugins, owners);
+	}
+	return owners.get(endpoint);
+}
+
 /**
- * Stands in for `ctx.body` in the application's `hooks.before` on a route
- * that reads its own body after the hooks (`metadata.bodyReadAfterHooks`):
- * the body has not been read, so there is nothing to give. It reads as an
- * object with no fields, and the first read from it calls `onRead`, so a hook
- * that checks the body learns from the log that it checks nothing, where
- * `undefined` would have let the request pass without a word.
+ * Stands in for `ctx.body` in a before hook on a route that reads its own
+ * body after the hooks (`metadata.bodyReadAfterHooks`): the body has not been
+ * read, so there is nothing to give. It reads as an object with no fields,
+ * and the first read from it calls `onRead`, so a hook that checks the body
+ * learns from the log that it checks nothing, where `undefined` would have
+ * let the request pass without a word. The hooks of the plugin that owns the
+ * route get the request as it is: they are the ones that read the body.
  */
 function createUnreadBody(onRead: () => void): object {
 	return new Proxy(Object.freeze({}), {
@@ -254,15 +276,15 @@ async function runBeforeHooks(
 		const hookSource = hooksSourceWeakMap.get(hook.handler) ?? "unknown";
 		const route = endpoint.path ?? "/:virtual";
 		const unreadBody =
-			hookSource === "user" &&
 			endpoint.options.metadata?.bodyReadAfterHooks === true &&
+			hookSource !== endpointOwner(context.context, endpoint) &&
 			context.request !== undefined &&
 			context.body === undefined
 				? createUnreadBody(() => {
 						if (warnedUnreadBodyReaders.has(hook.handler)) return;
 						warnedUnreadBodyReaders.add(hook.handler);
 						context.context.logger.warn(
-							`hooks.before read ctx.body on ${route}. This route reads and checks its request body after the before hooks have run, so ctx.body has no fields there and a check made on it checks nothing. Move the check to an after hook, or to a plugin registered after the one that owns the route.`,
+							`A before hook (${hookSource === "user" ? "hooks.before" : hookSource}) read ctx.body on ${route}. This route reads and checks its request body after every before hook has run, so no before hook can see it: ctx.body has no fields there and a check made on it checks nothing. Check the request in the callbacks of the plugin that owns the route, or read the body in an after hook.`,
 						);
 					})
 				: undefined;
