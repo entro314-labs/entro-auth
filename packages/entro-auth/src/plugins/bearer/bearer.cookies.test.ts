@@ -1127,4 +1127,26 @@ describe("a session that takes the place of the bearer token's", () => {
 		});
 		expect((await read.json())?.user.email).toBe(PERSON.email);
 	});
+
+	it("is not another one of the device, once the token's is revoked there", async () => {
+		const { instance, headers, signedIn, token } = await setup();
+		const other = await send(instance, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+			headers: withCookies(signedIn),
+		});
+		const both = withCookies(other, withCookies(signedIn));
+		both.set("authorization", headers.get("authorization") ?? "");
+
+		const revoked = await send(instance, "/multi-session/revoke", {
+			headers: both,
+			body: { sessionToken: token.split(".")[0] },
+		});
+
+		expect(revoked.status).toBe(200);
+		const names = parseSetCookieHeader(
+			revoked.headers.get("set-cookie") ?? "",
+		).keys();
+		expect([...names]).toEqual([expect.stringContaining("_multi-")]);
+		expect(revoked.headers.get("set-auth-token")).toBeNull();
+	});
 });

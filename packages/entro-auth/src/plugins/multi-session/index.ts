@@ -320,6 +320,12 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 					});
 					const isActive = ctx.context.session?.session.token === sessionCookie;
 					if (!isActive) return ctx.json({ status: true });
+					// It was a bearer token's. The browser has a session of its own,
+					// and needs no other.
+					if (ctx.context.sessionCookieRecord?.bearer?.besideCookie) {
+						deleteSessionCookie(ctx);
+						return ctx.json({ status: true });
+					}
 
 					const cookieHeader = ctx.headers?.get("cookie");
 					if (cookieHeader) {
