@@ -248,3 +248,68 @@ describe("issueTokens with authorizationDetails", async () => {
 		expect(tokens.refresh_token).toBeUndefined();
 	});
 });
+
+/**
+ * @see https://www.rfc-editor.org/rfc/rfc9396.html#section-9.1
+ */
+it("leaves out details for another resource, whatever else a grant passes", async () => {
+	const resource = "https://api.example.com";
+	const grantType = "urn:entro-auth:test:details-grant";
+	const issues = {
+		id: "issues-details",
+		init(ctx) {
+			extendOAuthProvider(ctx, {
+				grants: {
+					[grantType]: async ({ provider }) => {
+						const { client } = await provider.authenticateClient();
+						// A parameter only the provider's own grants may set.
+						const params = {
+							client,
+							scopes: [],
+							resources: [resource],
+							authorizationDetails: [
+								{ type: "a", locations: [`${resource}/under`] },
+								{ type: "b", locations: [resource] },
+							],
+							detailLocationsMatched: true,
+						};
+						return provider.issueTokens(params);
+					},
+				},
+			});
+		},
+	} satisfies EntroAuthPlugin;
+	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({
+		baseURL,
+		plugins: [
+			jwt({ jwt: { issuer: baseURL } }),
+			oauthProvider({
+				loginPage: "/login",
+				consentPage: "/consent",
+				resources: [resource],
+			}),
+			issues,
+		],
+	});
+	const { headers } = await signInWithTestUser();
+	const client = await auth.api.adminCreateOAuthClient({
+		headers,
+		body: {
+			token_endpoint_auth_method: "client_secret_post",
+			grant_types: [grantType],
+			resources: [resource],
+		},
+	});
+	const response = await customFetchImpl(`${baseURL}/api/auth/oauth2/token`, {
+		method: "POST",
+		headers: { "content-type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			grant_type: grantType,
+			client_id: client.client_id,
+			client_secret: client.client_secret!,
+		}).toString(),
+	});
+	expect(await response.json()).toMatchObject({
+		authorization_details: [{ type: "b", locations: [resource] }],
+	});
+});

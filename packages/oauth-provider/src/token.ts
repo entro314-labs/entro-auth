@@ -263,7 +263,13 @@ export function getOAuthProviderApi(
 				});
 			}
 			assertConfirmation(params.confirmation, "issueTokens");
-			return createUserTokens(ctx, opts, { ...params, grantType });
+			return createUserTokens(ctx, opts, {
+				...params,
+				grantType,
+				// Only this package's own grants may skip the location check, and an
+				// object can carry more than its type says.
+				detailLocationsMatched: undefined,
+			});
 		},
 		resolveConfirmation: async (params) => {
 			assertConfirmation(params.confirmation, "resolveConfirmation");
