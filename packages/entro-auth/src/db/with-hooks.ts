@@ -20,6 +20,13 @@ export type DatabaseHooksEntry = {
 	hooks: Exclude<EntroAuthOptions["databaseHooks"], undefined>;
 };
 
+/** The rows a bulk delete found, as its `delete.before` hooks answered. */
+export type AskedOf<T> = {
+	/** Those a hook returned `false` for. */
+	kept: T[];
+	others: T[];
+};
+
 export function getWithHooks(
 	adapter: DBAdapter<EntroAuthOptions>,
 	ctx: {
@@ -458,12 +465,17 @@ export function getWithHooks(
 		return deleted;
 	}
 
+	/**
+	 * Deletes every row that matches. A `delete.before` hook that returns
+	 * `false` for a session keeps that session, and the others are deleted. For
+	 * any other model it keeps all of them.
+	 */
 	async function deleteManyWithHooks<T extends Record<string, any>>(
 		where: Where[],
 		model: BaseModelNames,
 		customDeleteFn?:
 			| {
-					fn: (where: Where[]) => void | Promise<any>;
+					fn: (where: Where[], rows: AskedOf<T>) => void | Promise<any>;
 					executeMainFn?: boolean;
 			  }
 			| undefined,
@@ -488,7 +500,8 @@ export function getWithHooks(
 				)
 			: [];
 
-		for (const entity of entitiesToDelete) {
+		const rows: AskedOf<T> = { kept: [], others: [] };
+		asking: for (const entity of entitiesToDelete) {
 			for (const { source, hooks } of hooksEntries) {
 				const toRun = hooks[model]?.delete?.before;
 				if (toRun) {
@@ -504,14 +517,28 @@ export function getWithHooks(
 							toRun(entity as any, context),
 					);
 					if (result === false) {
-						return null;
+						if (model !== "session") return null;
+						rows.kept.push(entity);
+						continue asking;
 					}
 				}
 			}
+			rows.others.push(entity);
 		}
+		if (rows.kept.length && !rows.others.length) return null;
+		const whereDeleted: Where[] = rows.kept.length
+			? [
+					...where,
+					{
+						field: "id",
+						operator: "not_in",
+						value: rows.kept.map(({ id }) => id),
+					},
+				]
+			: where;
 
 		const customDeleted = customDeleteFn
-			? await customDeleteFn.fn(where)
+			? await customDeleteFn.fn(whereDeleted, rows)
 			: null;
 
 		const deleted =
@@ -520,12 +547,12 @@ export function getWithHooks(
 						await getCurrentAdapter(adapter)
 					).deleteMany({
 						model,
-						where,
+						where: whereDeleted,
 					})
 				: customDeleted;
 
 		const afterHooks = afterHookQueue();
-		for (const entity of entitiesToDelete) {
+		for (const entity of rows.others) {
 			for (const { source, hooks } of hooksEntries) {
 				const toRun = hooks[model]?.delete?.after;
 				if (toRun) {

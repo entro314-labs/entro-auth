@@ -1521,6 +1521,63 @@ describe("a password change that is saved and not finished", () => {
 	});
 });
 
+/** `session.delete.before` returning `false` keeps the session it is asked of. */
+describe("a session that a hook keeps when the password is replaced", () => {
+	it.each(
+		([...resets, "/change-password"] as const).flatMap((path) =>
+			[
+				{ name: "the database", secondaryStorage: false, session: undefined },
+				{
+					name: "secondary storage with rows",
+					secondaryStorage: true,
+					session: { storeSessionInDatabase: true },
+				},
+				{
+					name: "secondary storage with rows that are preserved",
+					secondaryStorage: true,
+					session: {
+						storeSessionInDatabase: true,
+						preserveSessionInDatabase: true,
+					},
+				},
+			].map((storage) => ({ path, ...storage })),
+		),
+	)(
+		"is the only one that stays ($path, sessions in $name)",
+		async ({ path, secondaryStorage, session }) => {
+			let keep = "";
+			const asked: string[] = [];
+			const world = await setup({
+				secondaryStorage,
+				session,
+				databaseHooks: {
+					session: {
+						delete: {
+							before: async ({ token }) => {
+								asked.push(token);
+								return token === keep ? false : undefined;
+							},
+						},
+					},
+				},
+			});
+			const kept = await world.signIn();
+			keep = (await kept.clone().json()).token;
+			const attacker = withCookies(await world.signIn());
+
+			const answer = await world.routes[path]();
+
+			expect(answer.status).toBe(200);
+			expect(asked).toContain(keep);
+			expect(await world.isLive(attacker)).toBe(false);
+			expect(await world.isLive(world.cookies)).toBe(false);
+			expect(await world.isLive(withCookies(kept))).toBe(true);
+			const left = await world.internalAdapter.listSessions(world.user.id);
+			expect(left).toHaveLength(path === "/change-password" ? 2 : 1);
+		},
+	);
+});
+
 // Guards of the second revocation, which was there before these sign-ins were
 // looked at again. The first keeps it from running a session's hooks twice.
 describe("the delete hooks of the sessions a reset ends", () => {
