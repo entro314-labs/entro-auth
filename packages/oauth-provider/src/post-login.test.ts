@@ -2,6 +2,7 @@ import { generateCodeChallenge } from "@entro-auth/core/oauth2";
 import { APIError } from "entro-auth/api";
 import { applySetCookies } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
+import { bearer } from "entro-auth/plugins/bearer";
 import { jwt } from "entro-auth/plugins/jwt";
 import { organization } from "entro-auth/plugins/organization";
 import { getTestInstance } from "entro-auth/test";
@@ -224,12 +225,15 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 		cookieCache: boolean;
 		appCookies?: string;
 		rememberMe?: boolean;
+		/** Sends the earlier session as a bearer token, and no cookie of it. */
+		bearerToken?: boolean;
 	}) {
 		const seen: { gate: string; sessionId: string; headers: Headers }[] = [];
 		const { auth, testUser } = await getTestInstance({
 			baseURL,
 			session: { cookieCache: { enabled: options.cookieCache } },
 			plugins: [
+				bearer(),
 				jwt(),
 				oauthProvider({
 					loginPage: "/login",
@@ -292,27 +296,37 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 		const loginPage = new URL(login.headers.get("location") ?? "", baseURL);
 		expect(loginPage.pathname).toBe("/login");
 
-		const cookie = [previousCookies.get("cookie"), options.appCookies]
+		const cookie = [
+			options.bearerToken ? undefined : previousCookies.get("cookie"),
+			options.appCookies,
+		]
 			.filter(Boolean)
 			.join("; ");
-		const response = await auth.handler(
-			signInRequest(
-				loginPage,
-				{ email: "next-user@test.com", password: "password1234" },
-				cookie,
-			),
+		const request = signInRequest(
+			loginPage,
+			{ email: "next-user@test.com", password: "password1234" },
+			cookie,
 		);
+		if (options.bearerToken) {
+			request.headers.set(
+				"authorization",
+				`Bearer ${previousSignIn.headers.get("set-auth-token")}`,
+			);
+		}
+		const response = await auth.handler(request);
 		expect(response.status).toBe(200);
 
 		return { auth, seen, nextUser, response, cookie };
 	}
 
-	it.for([{ cookieCache: false }, { cookieCache: true }])(
-		"gives the gates headers of the session that just signed in (cookie cache $cookieCache)",
-		async ({ cookieCache }) => {
-			const { auth, seen, nextUser } = await signInWhileSignedIn({
-				cookieCache,
-			});
+	it.for([
+		{ cookieCache: false, bearerToken: false },
+		{ cookieCache: true, bearerToken: false },
+		{ cookieCache: false, bearerToken: true },
+	])(
+		"gives the gates headers of the session that just signed in (cookie cache $cookieCache, over a bearer token $bearerToken)",
+		async (options) => {
+			const { auth, seen, nextUser } = await signInWhileSignedIn(options);
 
 			const gates = await Promise.all(
 				seen.map(async ({ gate, sessionId, headers }) => {

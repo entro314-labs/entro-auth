@@ -1054,6 +1054,15 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							"cookie",
 							applyResponseCookies(headers.get("cookie") ?? "", setCookie),
 						);
+						// A bearer token would name the session the request came with,
+						// over the cookie of the one that signed in.
+						if (
+							parseSetCookieHeader(setCookie).get(
+								ctx.context.authCookies.sessionToken.name,
+							)?.value
+						) {
+							headers.delete("authorization");
+						}
 						return await runOAuth2Authorize(ctx, { headers });
 					}),
 				},
