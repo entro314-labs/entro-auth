@@ -7,8 +7,16 @@ import { memoryAdapter } from "../adapters/memory-adapter";
  * A database adapter as one written before `consumeOne` and `incrementOne`
  * existed: it has neither, so the adapter factory falls back to a look
  * followed by a guarded `updateMany` or `deleteMany`.
+ *
+ * @param aroundUpdateMany Runs each `updateMany`, and answers for it.
  */
-export function adapterWithoutAtomicMethods() {
+export function adapterWithoutAtomicMethods(
+	aroundUpdateMany: (
+		write: () => Promise<number>,
+		query: Parameters<DBAdapter["updateMany"]>[0],
+		database: DBAdapter<EntroAuthOptions>,
+	) => Promise<number> = (write) => write(),
+) {
 	const database = memoryAdapter({
 		user: [],
 		session: [],
@@ -47,7 +55,8 @@ export function adapterWithoutAtomicMethods() {
 						where,
 						update: update as Record<string, unknown>,
 					}),
-				updateMany: native.updateMany,
+				updateMany: (query) =>
+					aroundUpdateMany(() => native.updateMany(query), query, native),
 				delete: native.delete,
 				deleteMany: native.deleteMany,
 				count: native.count,

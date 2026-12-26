@@ -43,7 +43,7 @@ function indexById(rows: any[]): Map<unknown, any> {
 interface Claim {
 	model: string;
 	id: unknown;
-	holds: (row: any) => boolean;
+	holds: (row: Record<string, unknown>) => boolean;
 }
 
 /**
@@ -372,16 +372,16 @@ export const memoryAdapter = (
 				const claim = (
 					model: string,
 					where: CleanedWhere[],
-					record: any,
+					record: Record<string, unknown>,
 				): boolean => {
 					if (!transaction) return true;
 					const { live, base, claims } = transaction;
 					const { id } = record;
-					const own = (rows: any[] | undefined) =>
+					const own = (rows: Record<string, unknown>[] | undefined) =>
 						rows?.find((row) => row.id === id);
 					// One it made or changed itself is for nobody else to have changed.
 					if (rowChanged(own(base[model]), record)) return true;
-					const holds = (row: any) => matches(row, where);
+					const holds = (row: Record<string, unknown>) => matches(row, where);
 					const liveRow = own(live[model]);
 					if (!liveRow || !holds(liveRow)) return false;
 					claims.push({ model, id, holds });

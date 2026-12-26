@@ -6,6 +6,7 @@ import { emailOTP } from "../../plugins/email-otp";
 import { phoneNumber } from "../../plugins/phone-number";
 import { twoFactor } from "../../plugins/two-factor";
 import { nextTotpCode } from "../../plugins/two-factor/test-totp";
+import { adapterWithoutAtomicMethods } from "../../test-utils/legacy-adapter";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 
 const EMAIL = "person@test.com";
@@ -324,4 +325,129 @@ describe.each([
 			await isLive(withCookies(raced.answer ?? new Response(), held)),
 		).toBe(false);
 	});
+});
+
+/**
+ * An adapter without `incrementOne` is served by a look and a conditional
+ * `updateMany`, whose count says whether the password was written.
+ */
+describe("a new password with an adapter without incrementOne", () => {
+	const DOWN = new Error("the connection broke");
+	type Around = NonNullable<Parameters<typeof adapterWithoutAtomicMethods>[0]>;
+	const ofPassword = (query: Parameters<Around>[1]) =>
+		query.update.password === `hash:${NEW}`;
+	const saved: Record<string, Around> = {
+		"counts right": (write) => write(),
+		"counts none after a write": async (write, query) => {
+			const count = await write();
+			return ofPassword(query) ? 0 : count;
+		},
+		"counts two after a write": async (write, query) => {
+			const count = await write();
+			return ofPassword(query) ? 2 : count;
+		},
+		"fails after a write": async (write, query) => {
+			const count = await write();
+			if (ofPassword(query)) throw DOWN;
+			return count;
+		},
+	};
+	const setup = async (around: Around) => {
+		let link = "";
+		const failedWith: unknown[] = [];
+		const auth = entroAuth({
+			secret: "test-secret-that-is-at-least-32-chars-long!!",
+			baseURL: "http://localhost:3000",
+			rateLimit: { enabled: false },
+			database: adapterWithoutAtomicMethods(around),
+			onAPIError: {
+				onError: (error) => {
+					failedWith.push(error);
+				},
+			},
+			emailAndPassword: {
+				enabled: true,
+				password: {
+					hash: async (password) => `hash:${password}`,
+					verify: async ({ hash, password }) => hash === `hash:${password}`,
+				},
+				sendResetPassword: async ({ token }) => {
+					link = token;
+				},
+			},
+		});
+		const post = (path: string, body: object, headers?: Headers) =>
+			send({ auth }, path, { body, headers });
+		const joined = await post("/sign-up/email", {
+			email: EMAIL,
+			password: OLD,
+			name: "Person",
+		});
+		const cookies = withCookies(joined);
+		const signIn = (password: string) =>
+			post("/sign-in/email", { email: EMAIL, password });
+		const other = withCookies(await signIn(OLD));
+		return {
+			failedWith,
+			signIn,
+			isLive: async () =>
+				(await (
+					await send({ auth }, "/get-session", { headers: other })
+				).json()) !== null,
+			ways: {
+				"/change-password": () =>
+					post(
+						"/change-password",
+						{
+							currentPassword: OLD,
+							newPassword: NEW,
+							revokeOtherSessions: true,
+						},
+						cookies,
+					),
+				"/reset-password": async () => {
+					await post("/request-password-reset", { email: EMAIL });
+					return post("/reset-password", { newPassword: NEW, token: link });
+				},
+			},
+		};
+	};
+	const paths = ["/change-password", "/reset-password"] as const;
+
+	it.each(
+		paths.flatMap((path) => Object.keys(saved).map((how) => ({ path, how }))),
+	)("is told as saved when it $how ($path)", async ({ path, how }) => {
+		const world = await setup(saved[how] ?? ((write) => write()));
+		expect((await world.ways[path]()).status).toBe(200);
+		expect((await world.signIn(NEW)).status).toBe(200);
+		expect((await world.signIn(OLD)).status).toBe(401);
+		expect(await world.isLive()).toBe(false);
+	});
+
+	it.each(paths)(
+		"fails, and is not refused, when the row never holds still (%s)",
+		async (path) => {
+			let tries = 0;
+			const world = await setup(async (write, query, database) => {
+				if (ofPassword(query)) {
+					tries += 1;
+					await database.updateMany({
+						model: "account",
+						where: [],
+						update: { updatedAt: new Date(Date.now() + tries * 1000) },
+					});
+				}
+				return write();
+			});
+			expect((await world.ways[path]()).status).toBe(500);
+			expect(tries).toBe(5);
+			expect(world.failedWith).toEqual([
+				expect.objectContaining({
+					message: expect.stringContaining("due to contention"),
+				}),
+			]);
+			expect((await world.signIn(OLD)).status).toBe(200);
+			expect(await world.isLive()).toBe(true);
+		},
+	);
 });

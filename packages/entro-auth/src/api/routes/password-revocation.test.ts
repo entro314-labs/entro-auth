@@ -682,6 +682,27 @@ describe("a new password that a hook vetoes", () => {
 		},
 	);
 
+	it.each(resets)(
+		"ends no session at %s for a user who had none, by account.create.before",
+		async (path) => {
+			let refuse = false;
+			const world = await setup({
+				databaseHooks: {
+					account: {
+						create: { before: async () => (refuse ? false : undefined) },
+					},
+				},
+			});
+			const { internalAdapter, user } = world;
+			const [account] = await internalAdapter.findAccounts(user.id);
+			await internalAdapter.deleteAccount(String(account?.id));
+			refuse = true;
+			expect((await world.routes[path]()).status).toBe(200);
+			expect(await internalAdapter.findAccounts(user.id)).toEqual([]);
+			expect(await world.isLive(world.cookies)).toBe(true);
+		},
+	);
+
 	it.each([...resets, "/change-password"] as const)(
 		"is refused with the hook's own answer when it throws one (%s)",
 		async (path) => {
@@ -797,6 +818,29 @@ describe("a password whose write is misreported", () => {
 	);
 });
 
+it.each([...resets, "/change-password"] as const)(
+	"does not call a password refused when nobody can tell (%s)",
+	async (path) => {
+		const world = await setup();
+		const { adapter } = world.context;
+		const DOWN = new Error("the connection broke");
+		const { incrementOne } = adapter;
+		// It writes, reports that it found no row, and cannot be read again.
+		const broken: typeof adapter = {
+			...adapter,
+			incrementOne: async (query) => {
+				await incrementOne(query);
+				vi.spyOn(broken, "findOne").mockRejectedValue(DOWN);
+				return null;
+			},
+		};
+		vi.spyOn(adapter, "transaction").mockImplementation((work) => work(broken));
+		const answer = await world.routes[path]();
+		expect(answer.status).toBe(500);
+		expect(world.failedWith).toEqual([DOWN]);
+	},
+);
+
 /** A user can have several, from requests that made one at the same time. */
 describe("several credential accounts of one user", () => {
 	const OTHER = "another-password-1";
@@ -852,7 +896,7 @@ describe("several credential accounts of one user", () => {
 		expect(await hashes()).toEqual([`hash:${NEW}`, `hash:${NEW}`]);
 	});
 
-	it.each(resets.filter((path) => path !== "/reset-password"))(
+	it.each(resets)(
 		"do not come from %s beside a first password",
 		async (path) => {
 			const world = await setup();
@@ -873,7 +917,9 @@ describe("several credential accounts of one user", () => {
 			);
 			const refused = await world.routes[path]();
 			expect(refused.status).toBe(400);
-			expect((await refused.json()).code).toBe("INVALID_OTP");
+			expect((await refused.json()).code).toBe(
+				path === "/reset-password" ? "INVALID_TOKEN" : "INVALID_OTP",
+			);
 			const left = await internalAdapter.findAccounts(user.id);
 			expect(left.map(({ password }) => password)).toEqual([
 				"hash:the-owners-1",
@@ -1758,6 +1804,47 @@ describe("a session that a hook keeps when the password is replaced", () => {
 			expect(await world.isLive(withCookies(kept))).toBe(true);
 			const left = await world.internalAdapter.listSessions(world.user.id);
 			expect(left).toHaveLength(path === "/change-password" ? 2 : 1);
+		},
+	);
+
+	it.each([
+		{ copy: "is there", late: false },
+		// The limit: with a session kept, there is no cutoff to refuse it.
+		{ copy: "is written once more after it was ended", late: true },
+	])(
+		"does not hide one that the list in secondary storage has missed (its cached copy $copy)",
+		async ({ late }) => {
+			let keep = "";
+			const world = await setup({
+				secondaryStorage: true,
+				session: { storeSessionInDatabase: true },
+				databaseHooks: {
+					session: {
+						delete: {
+							before: async ({ token }) => (token === keep ? false : undefined),
+						},
+					},
+				},
+			});
+			const { memory, user } = world;
+			const kept = await world.signIn();
+			keep = (await kept.clone().json()).token;
+			const attacker = await world.signIn();
+			const { token } = await attacker.clone().json();
+			// As if a sign-in at the same moment had written the list over.
+			const key = `active-sessions-${user.id}`;
+			const list: { token: string }[] = JSON.parse(
+				memory.stored.get(key) ?? "",
+			);
+			memory.stored.set(
+				key,
+				JSON.stringify(list.filter((entry) => entry.token !== token)),
+			);
+			const copy = memory.stored.get(token) ?? "";
+			expect((await world.routes["/reset-password"]()).status).toBe(200);
+			if (late) memory.stored.set(token, copy);
+			expect(await world.isLive(withCookies(attacker))).toBe(late);
+			expect(await world.isLive(withCookies(kept))).toBe(true);
 		},
 	);
 });
