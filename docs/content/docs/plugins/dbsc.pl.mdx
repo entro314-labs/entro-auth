@@ -112,6 +112,8 @@ Niektóre logowania nie mogą przekazać oferty rejestracji bezpośrednio do prz
 
 Logowanie na twoim serwerze otrzymuje ofertę rejestracji tylko wtedy, gdy przekażesz nagłówki przychodzącego żądania, jak w `auth.api.signInEmail({ body, headers: await headers() })`. Bez nich Entro Auth nie może stwierdzić, że wywołanie pochodzi z przeglądarki, i sesja pozostaje niepowiązana.
 
+Sesja używana przez [token bearer](/docs/plugins/bearer) nigdy nie jest wiązana przez żądanie, które niosło ten token. Takie żądanie nie dostaje oferty rejestracji, a rejestracja wysłana razem z tokenem jest odrzucana, ponieważ klient może nie mieć gdzie przechować powiązanego pliku cookie. Żądanie, które zawiera też plik cookie tej samej sesji, jest traktowane jako żądanie przeglądarki.
+
 ## Czego wymaga powiązana sesja \[#what-a-bound-session-requires]
 
 Gdy sesja jest powiązana, każde wyszukanie sesji wymaga jej powiązanego pliku cookie. Dotyczy to:

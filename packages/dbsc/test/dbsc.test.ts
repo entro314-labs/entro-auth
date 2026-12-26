@@ -1002,6 +1002,164 @@ describe("dbsc error codes", () => {
 	});
 });
 
+/**
+ * A client that sends a bearer token may have no place for the bound cookie,
+ * and a browser it runs in may be signed in as somebody else.
+ */
+describe("dbsc and a session used through a bearer token", () => {
+	const X = "x@test.com";
+	const PASSWORD = "password1234";
+	type Db = Awaited<ReturnType<typeof setup>>["db"];
+
+	async function world() {
+		const instance = await setup({
+			plugins: [
+				bearer(),
+				multiSession(),
+				twoFactor({ skipVerificationOnEnable: true }),
+				dbsc(),
+			],
+			session: { cookieCache: { enabled: true } },
+		});
+		const { send, signIn, db } = instance;
+		const phone = await createBrowser();
+		const joined = await send(phone, "/sign-up/email", {
+			method: "POST",
+			body: { email: X, password: PASSWORD, name: "X" },
+		});
+		const { user } = await joined.clone().json();
+		const authorization = `Bearer ${joined.headers.get("set-auth-token")}`;
+		const browser = await createBrowser();
+		const y = await (await signIn(browser)).json();
+		await send(browser, "/get-session");
+		const stored = async (model: string, field: string, value: string) =>
+			JSON.stringify(
+				await (db as Db).findMany({ model, where: [{ field, value }] }),
+			);
+		const ofY = async () =>
+			(await stored("session", "userId", y.user.id)) +
+			(await stored("user", "id", y.user.id));
+		const keysOfX = async () =>
+			(
+				await (db as Db).findMany<{ dbscPublicKey?: string | null }>({
+					model: "session",
+					where: [{ field: "userId", value: user.id }],
+				})
+			).map(({ dbscPublicKey }) => dbscPublicKey ?? null);
+		return { ...instance, phone, joined, authorization, browser, ofY, keysOfX };
+	}
+
+	const changes = [
+		{
+			path: "/change-password",
+			body: {
+				currentPassword: PASSWORD,
+				newPassword: "another-password",
+				revokeOtherSessions: true,
+			},
+		},
+		{ path: "/renew-session", body: { password: PASSWORD } },
+		{ path: "/two-factor/enable", body: { password: PASSWORD } },
+		{ path: "/update-user", body: { name: "changed" } },
+		{ path: "/get-session", body: undefined },
+	];
+
+	it.each(changes)(
+		"offers no registration beside another session's cookies ($path)",
+		async ({ path, body }) => {
+			const { send, browser, authorization, ofY, keysOfX } = await world();
+			const names = [...browser.jar.keys()];
+			const before = await ofY();
+
+			const response = await send(browser, path, {
+				method: body ? "POST" : "GET",
+				headers: { authorization },
+				body,
+			});
+
+			expect(response.status).toBe(200);
+			expect(response.headers.get("secure-session-registration")).toBeNull();
+			const set = parseSetCookieHeader(
+				response.headers.get("set-cookie") ?? "",
+			);
+			expect([...set.keys()].filter((name) => names.includes(name))).toEqual(
+				[],
+			);
+			expect(set.has("entro-auth.dbsc_registration")).toBe(false);
+			expect(await ofY()).toBe(before);
+			expect(await keysOfX()).toEqual([null]);
+			const read = await send(browser, "/get-session");
+			expect((await read.json())?.user.email).not.toBe(X);
+		},
+	);
+
+	it.each(changes.slice(0, 3))(
+		"offers none to a client without cookies either, and offers it to a browser ($path)",
+		async ({ path, body }) => {
+			const { send, phone, authorization } = await world();
+			// A browser signed in with the same session, not bound yet.
+			const same = await createBrowser();
+			for (const [name, value] of phone.jar) same.jar.set(name, value);
+
+			const alone = await send(await createBrowser(), path, {
+				method: "POST",
+				headers: { authorization },
+				body,
+			});
+			expect(alone.status).toBe(200);
+			expect(alone.headers.get("secure-session-registration")).toBeNull();
+			expect(alone.headers.getSetCookie()).toEqual([]);
+
+			const again = await world();
+			const offered = await again.send(again.phone, path, {
+				method: "POST",
+				body,
+			});
+			expect(offered.status).toBe(200);
+			expect(readRegistrationChallenge(offered)).toEqual(expect.any(String));
+		},
+	);
+
+	it("leaves no offer for later where it cannot be made at once", async () => {
+		const { auth, authorization, browser } = await world();
+		const response = await auth.api.changePassword({
+			headers: new Headers({
+				authorization,
+				cookie: browser.cookieHeader(),
+				"sec-fetch-site": "same-origin",
+			}),
+			body: {
+				currentPassword: PASSWORD,
+				newPassword: "another-password",
+				revokeOtherSessions: true,
+			},
+			asResponse: true,
+		});
+		expect(response.status).toBe(200);
+		expect(response.headers.getSetCookie()).toEqual([]);
+	});
+
+	it("refuses a registration that comes with the token", async () => {
+		const { send, phone, joined, authorization, browser, ofY, keysOfX } =
+			await world();
+		const before = await ofY();
+		const challenge = readRegistrationChallenge(joined);
+		const response = await send(browser, "/dbsc/register", {
+			method: "POST",
+			headers: {
+				authorization,
+				"secure-session-response": await phone.sign(challenge ?? "", {
+					jwk: phone.publicJwk,
+				}),
+			},
+		});
+		expect(response.status).toBe(400);
+		expect(response.headers.getSetCookie()).toEqual([]);
+		expect(await keysOfX()).toEqual([null]);
+		expect(await ofY()).toBe(before);
+	});
+});
+
 describe("dbsc and a bearer token beside another session's cookies", () => {
 	it("leaves that session's pending registration for its own request", async () => {
 		const { auth, testUser, send } = await setup({

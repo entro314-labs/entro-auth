@@ -112,6 +112,8 @@ Some sign-ins cannot carry the registration offer to the browser directly: socia
 
 A sign-in on your server is offered registration only when you pass the incoming request's headers, as in `auth.api.signInEmail({ body, headers: await headers() })`. Without them, Entro Auth cannot tell the call came from a browser, and the session stays unbound.
 
+A session used through a [bearer token](/docs/plugins/bearer) is never bound by a request that carried the token. Such a request gets no registration offer, and a registration sent with the token is refused, because the client may have no place for the bound cookie. A request that also carries the cookie of the same session counts as the browser's.
+
 ## What a bound session requires
 
 Once a session is bound, every session lookup requires its bound cookie. This covers:

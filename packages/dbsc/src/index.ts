@@ -455,6 +455,8 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 							registrationIdentifier(registration.jti),
 						);
 					if (!offer) throw invalid();
+					const { bearer } = ctx.context.sessionCookieRecord ?? {};
+					if (offer.value === bearer?.sessionToken) throw invalid();
 					const found = await ctx.context.internalAdapter.findSession(
 						offer.value,
 					);
@@ -579,6 +581,10 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 							{ maxAge: REGISTRATION_WINDOW_SECONDS },
 						);
 
+						// The client of a bearer token may have no place for a bound
+						// cookie, and the browser it runs in may be signed in as somebody
+						// else: its session is not bound.
+						const bearer = ctx.context.sessionCookieRecord?.bearer;
 						const newSession = ctx.context.newSession?.session;
 						// A sign-in, or a renewal: the person just proved who they are
 						// with a password or a code. An offer made before a renewal names
@@ -586,6 +592,7 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						// cookie, cannot bind the renewed session.
 						const canBind =
 							!!newSession &&
+							newSession.id !== bearer?.sessionId &&
 							newSession.dbscPublicKey == null &&
 							!newSession.impersonatedBy &&
 							((await createdSessionTokens.get()).has(newSession.token) ||
@@ -618,9 +625,9 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						if (ctx.path === "/get-session" && ctx.query?.disableRefresh) {
 							return;
 						}
-						// So it does beside a bearer token: the offer is for the session of
-						// the browser's cookies, and this request is another one's.
-						if (ctx.context.sessionCookieRecord?.bearer?.besideCookie) return;
+						// So it does with a bearer token: the offer is for the session of
+						// the browser's cookies.
+						if (bearer?.sessionId) return;
 						const pending = await getSignedCookie(ctx, pendingCookie.name);
 						if (!pending) return;
 						offerRegistration(ctx, pending);
