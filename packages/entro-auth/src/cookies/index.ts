@@ -56,6 +56,7 @@ import { verifySessionCookieJwtWithJwks } from "./jwt";
 import {
 	createAccountStore,
 	createSessionStore,
+	parseCookieChunkIndex,
 	readAccountCookie,
 	setAccountCookie,
 } from "./session-store";
@@ -986,7 +987,8 @@ function removeSetCookieEntries(
  */
 function removeRequestCookie(headers: Headers, name: string): string[] {
 	const cookies = [...parseCookies(headers.get("cookie") || "")];
-	const isOfIt = (key: string) => key === name || key.startsWith(`${name}.`);
+	const isOfIt = (key: string) =>
+		key === name || parseCookieChunkIndex(name, key) !== null;
 	headers.set(
 		"cookie",
 		cookies

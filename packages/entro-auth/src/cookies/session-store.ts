@@ -45,7 +45,7 @@ interface Cookie {
 
 type Chunks = Record<string, string>;
 
-function parseCookieChunkIndex(
+export function parseCookieChunkIndex(
 	cookieName: string,
 	name: string,
 ): number | null {

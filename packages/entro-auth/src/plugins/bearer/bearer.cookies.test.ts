@@ -5,7 +5,7 @@ import {
 	getSessionFromCtx,
 } from "../../api";
 import { entroAuth } from "../../auth/full";
-import { parseSetCookieHeader } from "../../cookies";
+import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { signJWT, symmetricEncodeJWT } from "../../crypto";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
@@ -1186,4 +1186,53 @@ it("goes back from an impersonation to the administrator's own session", async (
 		stopped.headers.get("set-cookie") ?? "",
 	).get("entro-auth.session_token");
 	expect(cookie?.["max-age"]).toBeGreaterThan(0);
+});
+
+it("hides the browser's session from later hooks, and no other cookie", async () => {
+	const seen: string[] = [];
+	const instance = await getTestInstance({
+		plugins: [
+			{
+				id: "reads-cookies",
+				hooks: {
+					before: [
+						{
+							matcher: (ctx) => !!ctx.headers?.has("authorization"),
+							handler: createAuthMiddleware(async (ctx) => {
+								const cookies = parseCookies(ctx.headers?.get("cookie") ?? "");
+								seen.push(...cookies.keys());
+							}),
+						},
+					],
+				},
+			} satisfies EntroAuthPlugin,
+		],
+	});
+	const sent = await send(instance, "/sign-in/email", { body: PERSON });
+	const headers = withCookies(
+		await send(instance, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+		}),
+	);
+	const kept = [
+		// The OAuth provider names the state of a logout like this.
+		"entro-auth.session_token.oauth_logout_confirmation",
+		"entro-auth.dont_remember",
+		"app_theme",
+	];
+	headers.set(
+		"cookie",
+		[
+			headers.get("cookie"),
+			"entro-auth.session_data.0=a",
+			"entro-auth.session_data.1=b",
+			...kept.map((name) => `${name}=1`),
+		].join("; "),
+	);
+	headers.set("authorization", `Bearer ${sent.headers.get("set-auth-token")}`);
+
+	await send(instance, "/get-session", { headers });
+
+	// The session cookie is the bearer token's by now.
+	expect(seen.sort()).toEqual(["entro-auth.session_token", ...kept].sort());
 });
