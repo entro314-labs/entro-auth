@@ -1150,3 +1150,40 @@ describe("a session that takes the place of the bearer token's", () => {
 		expect(revoked.headers.get("set-auth-token")).toBeNull();
 	});
 });
+
+it("goes back from an impersonation to the administrator's own session", async () => {
+	const instance = await getTestInstance({ plugins: [admin()] });
+	await instance.db.update({
+		model: "user",
+		where: [{ field: "email", value: PERSON.email }],
+		update: { role: "admin" },
+	});
+	const target = await instance.auth.api.signUpEmail({
+		body: { email: "target@test.com", password: "password1234", name: "T" },
+	});
+	const other = { email: "other@test.com", password: "password1234" };
+	await send(instance, "/sign-up/email", { body: { ...other, name: "O" } });
+	const sent = await send(instance, "/sign-in/email", { body: PERSON });
+	// The browser's session is not to be remembered. The administrator's is.
+	const headers = withCookies(
+		await send(instance, "/sign-in/email", {
+			body: { ...other, rememberMe: false },
+		}),
+	);
+	headers.set("authorization", `Bearer ${sent.headers.get("set-auth-token")}`);
+
+	const started = await send(instance, "/admin/impersonate-user", {
+		headers,
+		body: { userId: target.user.id },
+	});
+	const stopped = await send(instance, "/admin/stop-impersonating", {
+		headers: withCookies(started),
+		body: {},
+	});
+
+	expect((await stopped.json()).user.email).toBe(PERSON.email);
+	const cookie = parseSetCookieHeader(
+		stopped.headers.get("set-cookie") ?? "",
+	).get("entro-auth.session_token");
+	expect(cookie?.["max-age"]).toBeGreaterThan(0);
+});

@@ -1414,10 +1414,16 @@ export const impersonateUser = (opts: AdminOptions) =>
 			}
 			const authCookies = ctx.context.authCookies;
 			deleteSessionCookie(ctx);
-			const dontRememberMeCookie = await getSignedCookie(
-				ctx,
-				ctx.context.authCookies.dontRememberToken.name,
-			);
+			// The way back to the administrator's session, a bearer token's
+			// included. The "remember me" marker beside such a token is that of the
+			// browser's session, and no part of it.
+			const dontRememberMeCookie = ctx.context.sessionCookieRecord?.bearer
+				?.besideCookie
+				? null
+				: await getSignedCookie(
+						ctx,
+						ctx.context.authCookies.dontRememberToken.name,
+					);
 			const adminCookieProp = ctx.context.createAuthCookie("admin_session");
 			await ctx.setSignedCookie(
 				adminCookieProp.name,
