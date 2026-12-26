@@ -19,6 +19,7 @@ import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import {
 	assertPasswordNotTooLong,
 	assertPasswordNotTooShort,
+	revokeOnceCommitted,
 } from "../../utils/password";
 import { originCheck } from "../middlewares";
 import { createEmailVerificationToken } from "./email-verification";
@@ -288,11 +289,23 @@ export const changePassword = createAuthEndpoint(
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
 		}
 		// Revoke before writing, in one transaction, so a failure never commits
-		// the new password while the other sessions stay valid.
+		// the new password while the other sessions stay valid. And again once it
+		// is committed, all but the one made here.
+		const { internalAdapter } = ctx.context;
+		let ownToken: string | undefined;
 		const newSession = await runWithTransaction(
 			ctx.context.adapter,
 			async () => {
 				if (revokeOtherSessions) {
+					await revokeOnceCommitted(async () => {
+						const sessions = await internalAdapter.listSessions(
+							session.user.id,
+						);
+						for (const { token } of sessions) {
+							if (token !== ownToken)
+								await internalAdapter.deleteSession(token);
+						}
+					});
 					await ctx.context.internalAdapter.deleteUserSessions(session.user.id);
 				}
 				await ctx.context.internalAdapter.updateAccount(account.id, {
@@ -312,6 +325,7 @@ export const changePassword = createAuthEndpoint(
 						BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
 					);
 				}
+				ownToken = created.token;
 				return created;
 			},
 		);

@@ -1,5 +1,8 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
-import { runWithTransaction } from "@entro-auth/core/context";
+import {
+	queueAfterTransactionHook,
+	runWithTransaction,
+} from "@entro-auth/core/context";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 
@@ -24,6 +27,26 @@ export function assertPasswordNotTooLong(
 }
 
 /**
+ * Revokes sessions a second time, once the new password is committed. Until
+ * then a sign-in with the old one still succeeds, and its session is not
+ * among those the first revocation found.
+ *
+ * Call it before that first revocation, and only once the change is known to
+ * be allowed: without real transactions it runs even if the change fails. It
+ * then comes ahead of the `delete.after` hooks of the sessions that were
+ * ended, so a session those hooks create stays.
+ */
+export async function revokeOnceCommitted(revoke: () => Promise<void>) {
+	await queueAfterTransactionHook(revoke, {
+		// Queued with onError so that the other hooks still run, then rethrown:
+		// the caller must not take the sessions for ended.
+		onError(error) {
+			throw error;
+		},
+	});
+}
+
+/**
  * Sets a user's credential password after a reset, revoking their sessions
  * when `emailAndPassword.revokeSessionsOnPasswordReset` is enabled.
  *
@@ -36,7 +59,8 @@ export function assertPasswordNotTooLong(
  * removed by an after-commit hook, so they can't roll back with the write.
  * Sessions are revoked before the write so that on an adapter without
  * transactions a failure still keeps the old password rather than committing a
- * new one while existing sessions stay valid.
+ * new one while existing sessions stay valid. They are revoked again after the
+ * commit, for a sign-in that got in between with the old password.
  *
  * Each plugin's `onPasswordReset` then runs, after the commit, so a plugin
  * that revokes its own credentials sees the new password and the revoked
@@ -56,6 +80,9 @@ export async function resetCredentialPassword(
 			ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset !==
 			false
 		) {
+			await revokeOnceCommitted(() =>
+				ctx.context.internalAdapter.deleteUserSessions(userId),
+			);
 			await ctx.context.internalAdapter.deleteUserSessions(userId);
 		}
 		const account =
