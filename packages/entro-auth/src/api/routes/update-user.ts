@@ -7,7 +7,11 @@ import { runWithTransaction } from "@entro-auth/core/context";
 import type { User } from "@entro-auth/core/db";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
-import { deleteSessionCookie, setSessionCookie } from "../../cookies";
+import {
+	deleteSessionCookie,
+	setReplacingSessionCookie,
+	setSessionCookie,
+} from "../../cookies";
 import { generateRandomString } from "../../crypto";
 import { parseUserInput, parseUserOutput } from "../../db/schema";
 import type { AdditionalUserFieldsInput } from "../../types";
@@ -313,8 +317,7 @@ export const changePassword = createAuthEndpoint(
 		);
 		let token = null;
 		if (newSession) {
-			// set the new session cookie
-			await setSessionCookie(ctx, {
+			await setReplacingSessionCookie(ctx, session.session, {
 				session: newSession,
 				user: session.user,
 			});

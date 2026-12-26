@@ -1101,3 +1101,30 @@ describe("a cookie cache in parts, signing in beside a bearer token", () => {
 		},
 	);
 });
+
+describe("a session that takes the place of the bearer token's", () => {
+	it("comes in the header alone when the others are revoked with a new password", async () => {
+		const { instance, headers, token } = await setup({
+			session: { cookieCache: { enabled: true } },
+		});
+
+		const changed = await send(instance, "/change-password", {
+			headers,
+			body: {
+				currentPassword: PERSON.password,
+				newPassword: "another-password",
+				revokeOtherSessions: true,
+			},
+		});
+
+		expect(changed.status).toBe(200);
+		expect(changed.headers.getSetCookie()).toEqual([]);
+		const next = changed.headers.get("set-auth-token") ?? "";
+		expect(next).toBeTruthy();
+		expect(next).not.toBe(token);
+		const read = await send(instance, "/get-session", {
+			headers: new Headers({ authorization: `Bearer ${next}` }),
+		});
+		expect((await read.json())?.user.email).toBe(PERSON.email);
+	});
+});
