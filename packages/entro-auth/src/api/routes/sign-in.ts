@@ -26,7 +26,10 @@ import { getOAuthCallbackPath } from "../../oauth2/utils";
 import { generateIdTokenNonce, generateState } from "../../utils";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
-import { rememberVerifiedPassword } from "../../utils/password-bound";
+import {
+	isVerifiedPasswordCurrent,
+	rememberVerifiedPassword,
+} from "../../utils/password-bound";
 import { safeCloneRequest } from "../../utils/request";
 import { formCsrfMiddleware } from "../middlewares/origin-check";
 import { createEmailVerificationToken } from "./email-verification";
@@ -630,6 +633,19 @@ export const signInEmail = <O extends EntroAuthOptions>() =>
 				throw APIError.from(
 					"UNAUTHORIZED",
 					BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
+				);
+			}
+			if (
+				!(await isVerifiedPasswordCurrent(ctx, user.id, {
+					hash: currentPassword,
+					password,
+				}))
+			) {
+				await ctx.context.internalAdapter.deleteSession(session.token);
+				ctx.context.logger.warn("Invalid password");
+				throw APIError.from(
+					"UNAUTHORIZED",
+					BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD,
 				);
 			}
 

@@ -88,3 +88,29 @@ export async function isPasswordCurrent(
 	);
 	return current !== null;
 }
+
+/**
+ * Whether a password that was checked against `hash` is still the user's. Ask
+ * it once more after a sign-in made its session: a password that was replaced
+ * in between revoked the sessions it found, and this one came too late.
+ *
+ * Another hash can be the same password's, where an application upgrades the
+ * hash as somebody signs in. The password is checked against it then.
+ */
+export async function isVerifiedPasswordCurrent(
+	ctx: GenericEndpointContext,
+	userId: string,
+	{ hash, password }: { hash: string; password: string },
+): Promise<boolean> {
+	const { internalAdapter, password: hasher } = ctx.context;
+	const value = await bindToPassword(ctx.context, userId, hash);
+	const bound = parsePasswordBound({ value, createdAt: new Date() });
+	if (await isPasswordCurrent(ctx.context, bound)) return true;
+	const current = (await internalAdapter.findCredentialAccount(userId))
+		?.password;
+	if (!current || !(await hasher.verify({ hash: current, password }))) {
+		return false;
+	}
+	rememberVerifiedPassword(ctx, current);
+	return true;
+}

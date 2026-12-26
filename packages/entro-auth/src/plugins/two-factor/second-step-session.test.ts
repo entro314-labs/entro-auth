@@ -648,12 +648,13 @@ describe("a password that changes during a sign-in with two steps", () => {
 				},
 			});
 			const { internalAdapter } = await instance.auth.$context;
-			const create = internalAdapter.createSession;
-			// After the check of the old password, before the second step.
-			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
-				async (...args) => {
+			const remove = internalAdapter.deleteSession;
+			// After the last look at the old password: the session of the first
+			// step is being taken back for the second.
+			vi.spyOn(internalAdapter, "deleteSession").mockImplementationOnce(
+				async (token) => {
 					await internalAdapter.updatePassword(person.id, NEW_HASH);
-					return create(...args);
+					return remove(token);
 				},
 			);
 			const held = await send(instance, path, {
