@@ -172,6 +172,10 @@ A user's password isn't stored in the user table. Instead, it's stored in the ac
   ```
 </APIMethod>
 
+* A wrong `currentPassword` answers `INVALID_PASSWORD`, and so does a request that a password reset got ahead of. The password stays as it is then, and no session is revoked.
+* With `revokeOtherSessions`, the caller gets a new session once the others are revoked. If that, or the revocation, fails after the password was saved, the answer is 500 `PASSWORD_CHANGED_BUT_NOT_FINISHED`: the new password is the one to sign in with, and other sessions may still be signed in. The caller stays signed in if the new session could be made, and is signed out if not. An `account.update.after` hook that fails has the same answer.
+* When an `account.update.before` hook returns `false`, nothing changes and no session is revoked. The answer is still 200, with `token: null`. Throw an `APIError` in the hook to refuse the request.
+
 ### Set Password
 
 If a user was registered using OAuth or other providers, they won't have a password or a credential account. In this case, you can use the `setPassword` action to set a password for the user. For security reasons, this function can only be called from the server. It checks only that the session is live, not that it is [fresh](/docs/concepts/session-management#session-freshness), so check freshness yourself before calling it (see the note under [Manually Linking Accounts](#manually-linking-accounts)). We recommend having users go through a 'forgot password' flow to set a password for their account.

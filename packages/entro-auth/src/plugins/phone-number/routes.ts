@@ -1033,23 +1033,28 @@ export const resetPasswordPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 					PHONE_NUMBER_ERROR_CODES.PHONE_NUMBER_PENDING_VERIFICATION,
 				);
 			}
+			// The password to replace: one that is saved from here on stays.
+			const account = await ctx.context.internalAdapter.findCredentialAccount(
+				user.id,
+			);
 			const hashedPassword = await ctx.context.password.hash(
 				ctx.body.newPassword,
 			);
-			await resetCredentialPassword(
-				ctx,
-				user,
-				hashedPassword,
-				opts.verifyOTP
-					? undefined
-					: () =>
-							verifyPhoneNumberOTP(
-								ctx,
-								opts,
-								phoneResetIdentifier,
-								ctx.body.otp,
-							),
-			);
+			await resetCredentialPassword(ctx, user, hashedPassword, {
+				missed: () =>
+					APIError.from("BAD_REQUEST", PHONE_NUMBER_ERROR_CODES.INVALID_OTP),
+				async consume() {
+					if (!opts.verifyOTP) {
+						await verifyPhoneNumberOTP(
+							ctx,
+							opts,
+							phoneResetIdentifier,
+							ctx.body.otp,
+						);
+					}
+					return account;
+				},
+			});
 
 			return ctx.json({
 				status: true,

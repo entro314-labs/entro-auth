@@ -4,7 +4,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { runWithTransaction } from "@entro-auth/core/context";
-import type { User } from "@entro-auth/core/db";
+import type { Account, Session, User } from "@entro-auth/core/db";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import {
@@ -19,8 +19,15 @@ import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import {
 	assertPasswordNotTooLong,
 	assertPasswordNotTooShort,
-	revokeOnceCommitted,
+	causeOf,
+	logFailure,
+	replacePassword,
 } from "../../utils/password";
+import {
+	deleteUnissuedSession,
+	isSessionToKeep,
+	isVerifiedPasswordCurrent,
+} from "../../utils/password-bound";
 import { originCheck } from "../middlewares";
 import { createEmailVerificationToken } from "./email-verification";
 import {
@@ -288,54 +295,93 @@ export const changePassword = createAuthEndpoint(
 		if (!verify) {
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
 		}
-		// Revoke before writing, in one transaction, so a failure never commits
-		// the new password while the other sessions stay valid. And again once it
-		// is committed, all but the one made here.
-		const { internalAdapter } = ctx.context;
-		let ownToken: string | undefined;
-		const newSession = await runWithTransaction(
-			ctx.context.adapter,
-			async () => {
-				if (revokeOtherSessions) {
-					await revokeOnceCommitted(async () => {
-						const sessions = await internalAdapter.listSessions(
-							session.user.id,
-						);
-						for (const { token } of sessions) {
-							if (token !== ownToken)
-								await internalAdapter.deleteSession(token);
-						}
+		const { adapter, internalAdapter } = ctx.context;
+		const userId = session.user.id;
+		const { written, unrevoked, failures } = await replacePassword(
+			ctx,
+			userId,
+			{
+				revoke: !!revokeOtherSessions,
+				write: async () => {
+					const updated = await replaceVerifiedPassword(ctx, account, {
+						currentPassword,
+						passwordHash,
 					});
-					await ctx.context.internalAdapter.deleteUserSessions(session.user.id);
-				}
-				await ctx.context.internalAdapter.updateAccount(account.id, {
-					password: passwordHash,
-				});
-				if (!revokeOtherSessions) return null;
-				const created = await ctx.context.internalAdapter.createSession(
-					session.user.id,
-					undefined,
-					undefined,
-					undefined,
-					{ deferSecondaryStorageWrites: true },
+					// Only a veto is `null`. A hook can write another hash in its place.
+					if (updated === null) return null;
+					return { hash: updated?.password ?? passwordHash };
+				},
+			},
+		);
+		let token = null;
+		// What went wrong since the password was saved. A revocation that failed
+		// comes first: other sessions may still be live.
+		const unfinished = [...unrevoked, ...failures];
+		if (written && revokeOtherSessions) {
+			// The caller's new session comes after both revocations, so that it
+			// is newer than what they end. A password that was replaced again in
+			// between has ended the ones it found, and this one came too late.
+			let own: Session | null = null;
+			try {
+				own = await runWithTransaction(
+					adapter,
+					() =>
+						internalAdapter.createSession(
+							userId,
+							undefined,
+							undefined,
+							undefined,
+							{ deferSecondaryStorageWrites: true },
+						),
+					{
+						onAfterCommitHookError(error) {
+							unfinished.push(error);
+						},
+					},
 				);
-				if (!created) {
+				if (
+					!own ||
+					!(await isSessionToKeep(ctx, own.token, () =>
+						isVerifiedPasswordCurrent(ctx, userId, {
+							hash: written.hash,
+							password: newPassword,
+						}),
+					))
+				) {
+					own = null;
 					throw APIError.from(
 						"INTERNAL_SERVER_ERROR",
 						BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
 					);
 				}
-				ownToken = created.token;
-				return created;
-			},
-		);
-		let token = null;
-		if (newSession) {
-			await setReplacingSessionCookie(ctx, session.session, {
-				session: newSession,
-				user: session.user,
-			});
-			token = newSession.token;
+				await setReplacingSessionCookie(ctx, session.session, {
+					session: own,
+					user: session.user,
+				});
+				token = own.token;
+			} catch (error) {
+				unfinished.push(error);
+				// Nobody gets the new session, and the one the caller had was
+				// revoked with the others.
+				if (own) await deleteUnissuedSession(ctx, own.token);
+				deleteSessionCookie(ctx);
+				ctx.context.setNewSession(null);
+			}
+		}
+		if (unfinished.length) {
+			// The password is changed, so an error of its own kind: nobody is to
+			// take the change for refused, or the other sessions for ended.
+			const cause = causeOf(unfinished);
+			logFailure(
+				ctx,
+				"The password was changed, but the request could not be finished",
+				cause,
+			);
+			throw APIError.from(
+				"INTERNAL_SERVER_ERROR",
+				BASE_ERROR_CODES.PASSWORD_CHANGED_BUT_NOT_FINISHED,
+				{ cause },
+			);
 		}
 
 		return ctx.json({
@@ -344,6 +390,58 @@ export const changePassword = createAuthEndpoint(
 		});
 	},
 );
+
+/**
+ * Puts a new password in the place of the one that `currentPassword` was
+ * checked against, and of no other: a reset that went through since the check
+ * wins over this request.
+ *
+ * @returns The account as written, or `null` when a hook vetoed the write.
+ */
+async function replaceVerifiedPassword(
+	ctx: GenericEndpointContext,
+	account: Account,
+	{
+		currentPassword,
+		passwordHash,
+	}: { currentPassword: string; passwordHash: string },
+): Promise<Account | null> {
+	const { internalAdapter, password } = ctx.context;
+	let missed = false;
+	const replace = (hash: string | null | undefined) =>
+		internalAdapter.updateAccount(
+			account.id,
+			{ password: passwordHash },
+			{
+				where: [{ field: "password", value: hash ?? null }],
+				missed: () => {
+					missed = true;
+					return APIError.from(
+						"BAD_REQUEST",
+						BASE_ERROR_CODES.INVALID_PASSWORD,
+					);
+				},
+			},
+		);
+	try {
+		return await replace(account.password);
+	} catch (error) {
+		if (!missed) throw error;
+		// Another hash can be the same password's, where an application upgrades
+		// the hash as a password is checked.
+		const current = await internalAdapter.findCredentialAccount(account.userId);
+		if (
+			!current?.password ||
+			!(await password.verify({
+				hash: current.password,
+				password: currentPassword,
+			}))
+		) {
+			throw error;
+		}
+		return replace(current.password);
+	}
+}
 
 /**
  * Gives an account that has no password its first one. A second call is
@@ -372,9 +470,16 @@ async function storeFirstPassword(
 		});
 		return;
 	}
-	await ctx.context.internalAdapter.updateAccount(account.id, {
-		password: passwordHash,
-	});
+	await ctx.context.internalAdapter.updateAccount(
+		account.id,
+		{ password: passwordHash },
+		{
+			// Still none: another request may have stored one since.
+			where: [{ field: "password", value: account.password ?? null }],
+			missed: () =>
+				APIError.from("BAD_REQUEST", BASE_ERROR_CODES.PASSWORD_ALREADY_SET),
+		},
+	);
 }
 
 const setPasswordBody = z.object({

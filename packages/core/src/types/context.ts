@@ -270,7 +270,16 @@ export interface InternalAdapter<
 		data: Partial<User & Record<string, any>>,
 	): Promise<User & T>;
 
-	updatePassword(userId: string, password: string): Promise<void>;
+	/**
+	 * @param guard - As for `updateUser`, but not told to hooks: it holds the
+	 * password that is replaced.
+	 * @returns How many accounts were written, or `null` when a hook vetoed it.
+	 */
+	updatePassword(
+		userId: string,
+		password: string,
+		guard?: { where: Where[]; missed: () => unknown },
+	): Promise<number | null>;
 
 	findAccounts(userId: string): Promise<Account[]>;
 
@@ -281,7 +290,12 @@ export interface InternalAdapter<
 
 	findAccountByUserId(userId: string): Promise<Account[]>;
 
-	updateAccount(id: string, data: Partial<Account>): Promise<Account>;
+	/** @param guard - As for `updatePassword`. */
+	updateAccount(
+		id: string,
+		data: Partial<Account>,
+		guard?: { where: Where[]; missed: () => unknown },
+	): Promise<Account>;
 
 	/**
 	 * Store a verification value. Resolves to `null` when a

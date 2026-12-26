@@ -3,7 +3,7 @@ import {
 	queueAfterTransactionHook,
 	runWithTransaction,
 } from "@entro-auth/core/context";
-import type { User } from "@entro-auth/core/db";
+import type { Account, User } from "@entro-auth/core/db";
 import {
 	APIError,
 	BASE_ERROR_CODES,
@@ -31,44 +31,124 @@ export function assertPasswordNotTooLong(
 	}
 }
 
+/** Logs a failure that is dealt with anyway: the logger can fail as well. */
+export function logFailure(
+	ctx: GenericEndpointContext,
+	message: string,
+	error: unknown,
+): void {
+	try {
+		ctx.context.logger.error(message, error);
+	} catch {
+		// Whoever calls goes on with the failure itself.
+	}
+}
+
+/** What to throw for several failures at once, or for the only one. */
+export function causeOf(errors: unknown[]): unknown {
+	return errors.length > 1
+		? new AggregateError(
+				errors,
+				"More than one step failed after the password was saved",
+			)
+		: errors[0];
+}
+
 /**
- * Revokes sessions a second time, once the new password is committed. Until
- * then a sign-in with the old one still succeeds, and its session is not
- * among those the first revocation found.
+ * Writes a new password and then ends the user's sessions, in one transaction,
+ * and ends them again once it is committed. Until then a sign-in with the old
+ * password still succeeds, and its session is not among those the first
+ * revocation found.
  *
- * Call it before that first revocation, and only once the change is known to
- * be allowed: without real transactions it runs even if the change fails. It
- * then comes ahead of the `delete.after` hooks of the sessions that were
- * ended, so a session those hooks create stays.
+ * The write comes first, so that a request that is refused by it, or whose
+ * write a hook vetoes, ends no session. Sessions in secondary storage are
+ * removed by an after-commit hook, so they can't roll back with the write.
  *
- * @param failed Told of a failure, which must not be taken for a success. It
- * is thrown once the other hooks have run, unless this keeps it for later.
+ * A failure of the write, of the first revocation or of the commit is thrown,
+ * and nothing is changed. On an adapter without transactions the password
+ * stays changed when the first revocation fails: that is returned then, like
+ * everything that fails after the commit.
+ *
+ * @param write Returns `null` when a hook vetoed it.
+ * @returns `written` is what `write` returned. `unrevoked` holds the failures
+ * of the revocations: sessions made with the old password may still be live.
+ * `failures` holds those of other hooks.
  */
-export async function revokeOnceCommitted(
-	revoke: () => Promise<void>,
-	failed: (error: unknown) => void = (error) => {
-		throw error;
-	},
-) {
-	// Queued with onError so that the other hooks still run.
-	await queueAfterTransactionHook(revoke, { onError: failed });
+export async function replacePassword<T>(
+	ctx: GenericEndpointContext,
+	userId: string,
+	{ write, revoke }: { write: () => Promise<T | null>; revoke: boolean },
+): Promise<{ written: T | null; unrevoked: unknown[]; failures: unknown[] }> {
+	const { adapter, internalAdapter } = ctx.context;
+	const unrevoked: unknown[] = [];
+	const revocationFailed = (error: unknown) => {
+		unrevoked.push(error);
+		logFailure(
+			ctx,
+			"Failed to revoke the sessions made with a password that was replaced",
+			error,
+		);
+	};
+	const state: {
+		saved?: { written: T } | undefined;
+		revoking?: { error: unknown } | undefined;
+		/** The work was committed, or cannot be taken back. */
+		kept: boolean;
+	} = { kept: false };
+	try {
+		await runWithTransaction(adapter, async () => {
+			state.saved = undefined;
+			state.revoking = undefined;
+			// Queued ahead of the hooks of the write and of the sessions, so a
+			// session that those create stays. With onError, so that it runs
+			// whatever they do, and they whatever it does. It runs only for work
+			// that was not rolled back.
+			await queueAfterTransactionHook(
+				async () => {
+					state.kept = true;
+					if (revoke && state.saved) {
+						await internalAdapter.deleteUserSessions(userId);
+					}
+				},
+				{ onError: revocationFailed },
+			);
+			const written = await write();
+			if (written === null) return;
+			state.saved = { written };
+			if (!revoke) return;
+			try {
+				await internalAdapter.deleteUserSessions(userId);
+			} catch (error) {
+				state.revoking = { error };
+				throw error;
+			}
+		});
+	} catch (error) {
+		if (!state.kept || !state.saved) throw error;
+		const { written } = state.saved;
+		if (state.revoking?.error !== error) {
+			return { written, unrevoked, failures: [error] };
+		}
+		revocationFailed(error);
+		return { written, unrevoked, failures: [] };
+	}
+	return { written: state.saved?.written ?? null, unrevoked, failures: [] };
 }
 
 /**
  * Sets a user's credential password after a reset, revoking their sessions
  * when `emailAndPassword.revokeSessionsOnPasswordReset` is enabled.
  *
- * `consumeResetToken` spends the single-use reset token or OTP and throws when
- * it is no longer valid. It runs first inside the same transaction as
- * revocation and the password write, so a failure in any of them leaves all
- * three unchanged and the user can retry. Verification values held only in
+ * `consume` spends the single-use reset token or OTP and throws when it is no
+ * longer valid. It runs first inside the same transaction as the password
+ * write and the revocation, so a failure in any of them leaves all three
+ * unchanged and the user can retry. Verification values held only in
  * secondary storage are consumed with `getAndDelete`, which can't roll back,
- * so a later failure there still spends the token. Secondary-storage sessions are
- * removed by an after-commit hook, so they can't roll back with the write.
- * Sessions are revoked before the write so that on an adapter without
- * transactions a failure still keeps the old password rather than committing a
- * new one while existing sessions stay valid. They are revoked again after the
- * commit, for a sign-in that got in between with the old password.
+ * so a later failure there still spends the token.
+ *
+ * It returns the account as it was when the reset was asked for. The write
+ * replaces that password and no other, so one that was saved in the meantime
+ * stays, and the reset is refused with `missed`.
  *
  * Each plugin's `onPasswordReset` then runs, after the commit, so a plugin
  * that revokes its own credentials sees the new password and the revoked
@@ -77,7 +157,7 @@ export async function revokeOnceCommitted(
  * revocation. The first error is rethrown after every plugin has run.
  * The application's `onPasswordReset` follows, and then `andThen`.
  *
- * All of them also run after a second revocation that failed: the password is
+ * All of them also run after a revocation that failed: the password is
  * replaced by then. That failure is what is thrown at the end, whatever else
  * failed after it.
  *
@@ -87,96 +167,64 @@ export async function resetCredentialPassword(
 	ctx: GenericEndpointContext,
 	user: User,
 	passwordHash: string,
-	consumeResetToken?: () => Promise<void>,
-	andThen?: () => Promise<unknown>,
+	{
+		consume,
+		missed,
+		andThen,
+	}: {
+		consume: () => Promise<Account | null>;
+		missed: () => unknown;
+		andThen?: () => Promise<unknown>;
+	},
 ) {
 	const userId = user.id;
-	const unrevoked: unknown[] = [];
-	const revocationFailed = (error: unknown) => {
-		// Before it is logged: the logger can fail too.
-		unrevoked.push(error);
-		try {
-			ctx.context.logger.error(
-				"Failed to revoke the sessions made with a password that is being reset",
-				error,
-			);
-		} catch {
-			// The failure is thrown at the end, with or without its log line.
-		}
-	};
-	let written = false;
-	const replacePassword = async () => {
-		written = false;
-		await consumeResetToken?.();
-		if (
-			ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset !==
-			false
-		) {
-			await revokeOnceCommitted(
-				() => ctx.context.internalAdapter.deleteUserSessions(userId),
-				revocationFailed,
-			);
-			await ctx.context.internalAdapter.deleteUserSessions(userId);
-		}
-		const account =
-			await ctx.context.internalAdapter.findCredentialAccount(userId);
-		if (account) {
-			await ctx.context.internalAdapter.updatePassword(userId, passwordHash);
-		} else {
-			await ctx.context.internalAdapter.createAccount({
+	const { options, internalAdapter } = ctx.context;
+	const { unrevoked, failures } = await replacePassword(ctx, userId, {
+		revoke: options.emailAndPassword?.revokeSessionsOnPasswordReset !== false,
+		write: async (): Promise<unknown> => {
+			const replaced = await consume();
+			if (await internalAdapter.findCredentialAccount(userId)) {
+				return internalAdapter.updatePassword(userId, passwordHash, {
+					where: [{ field: "password", value: replaced?.password ?? null }],
+					missed,
+				});
+			}
+			return internalAdapter.createAccount({
 				userId,
 				providerId: "credential",
 				accountId: userId,
 				password: passwordHash,
 			});
-		}
-		written = true;
-	};
-	try {
-		await runWithTransaction(ctx.context.adapter, replacePassword);
-	} catch (error) {
-		// With the store of the sessions down, what the first revocation left
-		// for after the commit fails like the second did.
-		if (!written || !unrevoked.length) throw error;
-		revocationFailed(error);
-	}
-	const failures: unknown[] = [];
-	for (const plugin of ctx.context.options.plugins ?? []) {
+		},
+	});
+	// A hook that failed after the commit stops what follows, unless the
+	// revocation failed as well: that is told once everybody else was.
+	if (failures.length && !unrevoked.length) throw failures[0];
+	const later: unknown[] = [];
+	for (const plugin of options.plugins ?? []) {
 		try {
 			await plugin.onPasswordReset?.({ userId }, ctx);
 		} catch (error) {
-			failures.push(error);
+			later.push(error);
 		}
 	}
-	if (!failures.length) {
+	if (!later.length) {
 		try {
-			await ctx.context.options.emailAndPassword?.onPasswordReset?.(
-				{ user },
-				ctx.request,
-			);
+			await options.emailAndPassword?.onPasswordReset?.({ user }, ctx.request);
 			await andThen?.();
 		} catch (error) {
-			failures.push(error);
+			later.push(error);
 		}
 	}
 	if (unrevoked.length) {
 		// Ahead of what failed later, which can be an answer of its own and read
 		// as a reset that was refused. The log may not have told of it.
-		const errors = [...unrevoked, ...failures];
 		throw new EntroAuthError(
 			"The password was reset, but sessions made with the old one may still be live",
-			{
-				cause:
-					errors.length > 1
-						? new AggregateError(
-								errors,
-								"More than one step failed after the password was saved",
-							)
-						: errors[0],
-			},
+			{ cause: causeOf([...unrevoked, ...failures, ...later]) },
 		);
 	}
-	if (failures.length) throw failures[0];
+	if (later.length) throw later[0];
 }
 
 export async function validatePassword(

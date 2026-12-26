@@ -19,6 +19,7 @@ import {
 } from "../../utils/password";
 import {
 	bindToPassword,
+	isBoundToPassword,
 	isPasswordCurrent,
 	parsePasswordBound,
 } from "../../utils/password-bound";
@@ -365,19 +366,24 @@ export const resetPassword = createAuthEndpoint(
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.USER_NOT_FOUND);
 		}
 		const hashedPassword = await ctx.context.password.hash(newPassword);
-		await resetCredentialPassword(ctx, user, hashedPassword, async () => {
-			// Consuming is the single-winner gate: of two concurrent requests with
-			// the same token, only the first gets the row back.
-			const consumed =
-				await ctx.context.internalAdapter.consumeVerificationValue(id);
-			if (!consumed) {
-				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
-			}
-			// Compared inside the transaction so it sees the password this write replaces.
-			const isCurrent = await isPasswordCurrent(ctx.context, link);
-			if (!isCurrent) {
-				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
-			}
+		const { internalAdapter } = ctx.context;
+		const refused = () =>
+			APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
+		await resetCredentialPassword(ctx, user, hashedPassword, {
+			missed: refused,
+			async consume() {
+				// Consuming is the single-winner gate: of two concurrent requests with
+				// the same token, only the first gets the row back.
+				if (!(await internalAdapter.consumeVerificationValue(id))) {
+					throw refused();
+				}
+				// The password the link was sent for is the one to replace.
+				const account = await internalAdapter.findCredentialAccount(userId);
+				if (!(await isBoundToPassword(ctx.context, link, account))) {
+					throw refused();
+				}
+				return account;
+			},
 		});
 
 		return ctx.json({

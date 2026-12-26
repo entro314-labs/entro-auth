@@ -65,6 +65,8 @@ type ActiveSessionReference = {
 
 const VERIFICATION_CLEANUP_INTERVAL_MS = 60_000;
 
+type UpdateGuard = { where: Where[]; missed: () => unknown };
+
 export const createInternalAdapter = (
 	adapter: DBAdapter<EntroAuthOptions>,
 	ctx: {
@@ -460,6 +462,32 @@ export const createInternalAdapter = (
 			}
 		});
 	}
+
+	/**
+	 * Writes to a row only while it still holds `guard.where`. The guard and
+	 * the write are one statement, so a write that lands after the row has
+	 * moved on changes nothing. It throws from inside the write: a miss that
+	 * came back empty would read as a hook's veto, and would still run the
+	 * hooks that follow a write.
+	 */
+	const guardedUpdate = <T extends Record<string, unknown>>(
+		model: "user" | "account",
+		byId: Where,
+		guard: UpdateGuard,
+	) => ({
+		async fn(actualData: Record<string, unknown>) {
+			const updated = await (
+				await getCurrentAdapter(adapter)
+			).incrementOne<T>({
+				model,
+				where: [byId, ...guard.where],
+				increment: {},
+				set: actualData,
+			});
+			if (!updated) throw guard.missed();
+			return updated;
+		},
+	});
 
 	return {
 		createOAuthUser: async (
@@ -1448,7 +1476,7 @@ export const createInternalAdapter = (
 		updateUser: async (
 			userId: string,
 			data: Partial<User> & Record<string, any>,
-			guard?: { where: Where[]; missed: () => unknown },
+			guard?: UpdateGuard,
 		) => {
 			assertUserImage(options, data);
 			const byId: Where = { field: "id", value: userId };
@@ -1460,27 +1488,7 @@ export const createInternalAdapter = (
 				// The conditions the write uses, guard included, as hooks see them.
 				guard ? [byId, ...guard.where] : [byId],
 				"user",
-				guard
-					? {
-							// The guard and the write are one statement, so a
-							// write that lands after the row has moved on changes
-							// nothing. It throws from in here: a miss that came
-							// back empty would read as a hook's veto, and would
-							// still run the hooks that follow a write.
-							async fn(actualData) {
-								const updated = await (
-									await getCurrentAdapter(adapter)
-								).incrementOne<User>({
-									model: "user",
-									where: [byId, ...guard.where],
-									increment: {},
-									set: actualData,
-								});
-								if (!updated) throw guard.missed();
-								return updated;
-							},
-						}
-					: undefined,
+				guard ? guardedUpdate<User>("user", byId, guard) : undefined,
 			);
 			await queueAfterTransactionHook(() => refreshUserSessions(user), {
 				onError(error) {
@@ -1521,27 +1529,47 @@ export const createInternalAdapter = (
 			});
 			return user;
 		},
-		updatePassword: async (userId: string, password: string) => {
-			await updateManyWithHooks(
+		updatePassword: async (
+			userId: string,
+			password: string,
+			guard?: UpdateGuard,
+		): Promise<number | null> => {
+			const where: Where[] = [
+				{
+					field: "userId",
+					value: userId,
+				},
+				{
+					field: "providerId",
+					value: "credential",
+				},
+				{
+					field: "accountId",
+					value: userId,
+				},
+			];
+			return updateManyWithHooks(
 				{
 					password,
 				},
-				[
-					{
-						field: "userId",
-						value: userId,
-					},
-					{
-						field: "providerId",
-						value: "credential",
-					},
-					{
-						field: "accountId",
-						value: userId,
-					},
-				],
+				// Without the guard: it holds the password that is replaced, which
+				// is not for hooks to see.
+				where,
 				"account",
-				undefined,
+				guard && {
+					// See `guardedUpdate`.
+					async fn(actualData) {
+						const updated = await (
+							await getCurrentAdapter(adapter)
+						).updateMany({
+							model: "account",
+							where: [...where, ...guard.where],
+							update: actualData,
+						});
+						if (!updated) throw guard.missed();
+						return updated;
+					},
+				},
 			);
 		},
 		/**
@@ -1588,12 +1616,18 @@ export const createInternalAdapter = (
 			});
 			return account;
 		},
-		updateAccount: async (id: string, data: Partial<Account>) => {
+		updateAccount: async (
+			id: string,
+			data: Partial<Account>,
+			guard?: UpdateGuard,
+		) => {
+			const byId: Where = { field: "id", value: id };
 			const account = await updateWithHooks<Account>(
 				data,
-				[{ field: "id", value: id }],
+				// Without the guard, as in `updatePassword`.
+				[byId],
 				"account",
-				undefined,
+				guard ? guardedUpdate<Account>("account", byId, guard) : undefined,
 			);
 			return account;
 		},

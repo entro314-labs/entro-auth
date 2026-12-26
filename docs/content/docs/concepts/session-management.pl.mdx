@@ -270,7 +270,7 @@ await authClient.changePassword({
 })
 ```
 
-W przypadku sesji przechowywanych w bazie danych zmiana hasła i unieważnienie sesji odbywają się w jednej transakcji, jeśli twój adapter ma włączone transakcje, a sesje są unieważniane jako pierwsze. Jeśli unieważnienie się nie powiedzie, żądanie zwraca błąd, a obecne hasło pozostaje bez zmian. Bez transakcji błąd podczas zapisywania nowego hasła pozostawia obecne hasło bez zmian, ale sesje są już unieważnione. Przy [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage) sesje są z niej usuwane po zatwierdzeniu transakcji. Błąd na tym etapie jest logowany, nowe hasło zostaje zachowane, a te sesje mogą pozostać ważne aż do wygaśnięcia.
+W przypadku sesji przechowywanych w bazie danych zmiana hasła i unieważnienie sesji odbywają się w jednej transakcji, jeśli twój adapter ma włączone transakcje, a hasło jest zapisywane jako pierwsze. Jeśli unieważnienie się nie powiedzie, żądanie zwraca błąd, a obecne hasło pozostaje bez zmian. Bez transakcji nowe hasło zostaje zachowane, gdy unieważnienie się nie powiedzie. Przy [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage) sesje są z niej usuwane po zatwierdzeniu transakcji. Błąd na tym etapie również zachowuje nowe hasło, a te sesje mogą pozostać ważne aż do wygaśnięcia. W obu przypadkach żądanie zwraca odpowiedź 500 z kodem [`PASSWORD_CHANGED_BUT_NOT_FINISHED`](/docs/concepts/users-accounts#change-password).
 
 ## Buforowanie sesji \[#session-caching]
 
