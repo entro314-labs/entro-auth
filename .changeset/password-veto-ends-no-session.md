@@ -1,7 +1,9 @@
 ---
-"entro-auth": patch
+"entro-auth": minor
 ---
 
-When an `account.update.before` hook vetoes a new password by returning `false`, no session is ended. `/change-password` with `revokeOtherSessions`, and a password reset, ended every session although the password stayed as it was.
+BREAKING: When an `account.update.before` hook vetoes a new password by returning `false`, no session is ended and none is made. `/change-password` with `revokeOtherSessions`, and a password reset, ended every session although the password stayed as it was, and `/change-password` gave its caller a new one.
 
-The answers are as before: both still say 200, and a reset still runs its `onPasswordReset` callbacks and marks the address as verified. `/change-password` returns `token: null` and the caller keeps their session, since no new one is made. To have such a request refused, throw an `APIError` in the hook.
+`/change-password` still answers 200, now with `token: null` and no cookie: the caller keeps the session they have. A reset still answers 200 as well, runs its `onPasswordReset` callbacks and marks the address as verified, as before.
+
+**What to do:** do not take `token` for given in the answer of `changePassword` if you have such a hook. To have the request refused, throw an `APIError` in the hook.
