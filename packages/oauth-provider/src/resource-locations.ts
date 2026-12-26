@@ -2,7 +2,11 @@ import { isLoopbackIP } from "@entro-auth/core/utils/host";
 
 // An absolute http(s) URL as written, without userinfo or fragment: the URL
 // parser would drop, move, or repair what this leaves out.
-const HTTP_URL = /^https?:\/\/[^/?#@\\]+((?:\/[^?#]*)?)(?:\?[^#]*)?$/i;
+const HTTP_URL = /^https?:\/\/([^/?#@\\]+)((?:\/[^?#]*)?)(?:\?[^#]*)?$/i;
+const DEFAULT_PORTS: Record<string, string> = {
+	"http:": ":80",
+	"https:": ":443",
+};
 // Characters the URL parser removes or rewrites.
 const REWRITTEN = /[\s\p{Cc}\\]/u;
 
@@ -25,12 +29,23 @@ function hasDotSegment(path: string): boolean {
  * It must use https, or http on a loopback host as redirect URIs may.
  */
 function parseUnambiguousUrl(value: string): URL | undefined {
-	const path = HTTP_URL.exec(value)?.[1];
-	if (path === undefined || REWRITTEN.test(value) || hasDotSegment(path)) {
+	const [, authority, path] = HTTP_URL.exec(value) ?? [];
+	if (
+		authority === undefined ||
+		path === undefined ||
+		REWRITTEN.test(value) ||
+		hasDotSegment(path) ||
+		!URL.canParse(value)
+	) {
 		return undefined;
 	}
-	if (!URL.canParse(value)) return undefined;
 	const url = new URL(value);
+	// The parser also decodes and maps hosts, such as `%2e` or a full-width dot
+	// to `.`. Only letter case and the default port may differ.
+	const host = authority.toLowerCase();
+	if (host !== url.host && host !== url.host + DEFAULT_PORTS[url.protocol]) {
+		return undefined;
+	}
 	const isLoopback = isLoopbackIP(url.hostname) || url.hostname === "localhost";
 	return url.protocol === "https:" || isLoopback ? url : undefined;
 }

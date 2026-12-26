@@ -13,11 +13,15 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
-import { parseAuthorizationDetails } from "./authorization-details";
+import {
+	exceedsAuthorizationDetailsLength,
+	parseAuthorizationDetails,
+} from "./authorization-details";
 import type { OAuthClientCertificateThumbprint } from "./client-certificate";
 import { resolveClientCertificate } from "./client-certificate";
 import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
 import {
+	assertDetailsTypes,
 	findUncoveredLocation,
 	grantIdJagDetails,
 	INVALID_DETAILS,
@@ -311,6 +315,10 @@ export function validateIdJagIssuanceOptions(
 			);
 		}
 		seen.add(audience.issuer);
+		assertDetailsTypes(
+			audience.authorizationDetailsTypes,
+			`${prefix}.audiences ${audience.issuer}`,
+		);
 	}
 	if (options.subjectTokenTypes) {
 		if (!options.subjectTokenTypes.length) {
@@ -637,7 +645,13 @@ async function grantRequestedDetails(
 	const refuse = (description: string): never =>
 		tokenError("BAD_REQUEST", "invalid_authorization_details", description);
 	const invalid = () => refuse(INVALID_DETAILS);
-	if (typeof requested !== "string") return invalid();
+	// Measured as sent, before anything parses it.
+	if (
+		typeof requested !== "string" ||
+		exceedsAuthorizationDetailsLength(requested)
+	) {
+		return invalid();
+	}
 	const { client, user, resources } = request;
 	const details = await grantIdJagDetails(
 		parseAuthorizationDetails(requested, invalid),

@@ -262,7 +262,7 @@ The granted details are in the ID-JAG's `authorization_details` claim, in the re
 * Each `type` is declared for the audience. Nothing is passed on unchecked.
 * `validate` returns the detail to grant, and only that value is used. Return nothing to refuse. The input comes from the client, so check every field and refuse unknown ones, as `z.strictObject` does. A returned value that leaves out a field the client sent refuses the request.
 * Each entry in `locations` is one of the audience's `resources`, or a URL under one: `https://api.chat.example/v1` covers `https://api.chat.example/v1/channels`, but not `https://api.chat.example/v10`. When the request names a `resource`, the location must be under that one. An audience without `resources` accepts no `locations`.
-* A location is an `https` URL without user name, fragment, or `.` and `..` path segments. `http` is accepted only on `localhost` and loopback addresses.
+* A location is an `https` URL without user name, fragment, or `.` and `..` path segments, with an international host name in its `xn--` form. `http` is accepted only on `localhost` and loopback addresses.
 * A request has at most 64 details, and at most 4096 characters once URL-encoded.
 
 ## Accept ID-JAGs

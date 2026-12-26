@@ -1,4 +1,5 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
 import {
 	exceedsAuthorizationDetailsLength,
 	readAuthorizationDetail,
@@ -42,6 +43,15 @@ export type OAuthIdJagAuthorizationDetailsTypes<Input> = Record<
 >;
 
 const MAX_DETAILS = 64;
+
+/** Throws when `authorizationDetailsTypes` is set but declares nothing. */
+export function assertDetailsTypes(types: object | undefined, option: string) {
+	if (types && Object.keys(types).length === 0) {
+		throw new EntroAuthError(
+			`${option}.authorizationDetailsTypes cannot be empty; leave it out to refuse authorization_details`,
+		);
+	}
+}
 
 /** What a request is told about details that fail a check. */
 export const INVALID_DETAILS =

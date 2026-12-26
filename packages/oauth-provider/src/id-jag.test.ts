@@ -3,6 +3,7 @@ import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
 } from "@entro-auth/core";
+import { APIError } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
 import { createAuthorizationURL } from "entro-auth/oauth2";
 import type { JwtOptions } from "entro-auth/plugins";
@@ -10,6 +11,7 @@ import { jwt } from "entro-auth/plugins/jwt";
 import { getTestInstance } from "entro-auth/test";
 import type { JWTPayload } from "jose";
 import {
+	CompactSign,
 	decodeJwt,
 	decodeProtectedHeader,
 	exportJWK,
@@ -494,11 +496,21 @@ async function craftingIssuer(issuer = "https://crafted-idp.example.com") {
 		new SignJWT(claims)
 			.setProtectedHeader({ alg: "ES256", kid: "crafted", ...header })
 			.sign(privateKey);
+	/** Signs claims given as JSON text, which {@link SignJWT} would copy. */
+	const signText = (claims: string) =>
+		new CompactSign(new TextEncoder().encode(claims))
+			.setProtectedHeader({
+				alg: "ES256",
+				kid: "crafted",
+				typ: ID_JAG_JWT_TYPE,
+			})
+			.sign(privateKey);
 	return {
 		issuer,
 		jwksUri,
 		route: { [jwksUri]: async () => Response.json({ keys: [jwk] }) },
 		sign,
+		signText,
 	};
 }
 
@@ -934,6 +946,15 @@ describe("ID-JAG", () => {
 			});
 			expect(
 				(await requestIdJag({ authorization_details: "[{" })).error,
+			).toMatchObject(invalidDetails);
+			// The limit is on what was sent, not on what is left after parsing.
+			const padded = `[${" ".repeat(4096)}${JSON.stringify(chatDetail)}]`;
+			expect(
+				(await requestIdJag({ authorization_details: padded })).error,
+			).toMatchObject(invalidDetails);
+			const nested = `[{"type":"chat_read","x":${"[".repeat(50_000)}${"]".repeat(50_000)}}]`;
+			expect(
+				(await requestIdJag({ authorization_details: nested })).error,
 			).toMatchObject(invalidDetails);
 			const text = JSON.stringify([chatDetail]);
 			expect(
@@ -1756,6 +1777,18 @@ describe("ID-JAG", () => {
 					expect((await present(details)).error).toMatchObject(invalidClaim);
 				});
 
+				it("refuses a field nested as deep as an ID-JAG has room for", async () => {
+					const { crafted, claims, redeem } = await bootDetails();
+					const nested = `${"[".repeat(5500)}${"]".repeat(5500)}`;
+					const payload = JSON.stringify({
+						...claims,
+						authorization_details: [{ type: "chat_read", x: "nested" }],
+					}).replace('"nested"', nested);
+					expect(
+						(await redeem(await crafted.signText(payload))).error,
+					).toMatchObject(invalidClaim);
+				});
+
 				it("does not spend a refused ID-JAG", async () => {
 					const validate = vi
 						.fn((detail: OAuthAuthorizationDetail) => detail)
@@ -1812,6 +1845,30 @@ describe("ID-JAG", () => {
 					expect((await present(undefined, {}, extra)).error).toMatchObject(
 						refused,
 					);
+				});
+
+				it("lets beforeTokenIssuance refuse the details without spending the ID-JAG", async () => {
+					const beforeTokenIssuance = vi
+						.fn()
+						.mockRejectedValueOnce(
+							new APIError("BAD_REQUEST", { error: "access_denied" }),
+						);
+					const { crafted, claims, redeem } = await bootDetails({
+						rasProvider: { beforeTokenIssuance },
+					});
+					const idJag = await crafted.sign({
+						...claims,
+						authorization_details: [chatDetail],
+					});
+					expect((await redeem(idJag)).error).toMatchObject({
+						error: "access_denied",
+					});
+					expect(beforeTokenIssuance).toHaveBeenCalledWith(
+						expect.objectContaining({ authorizationDetails: [chatDetail] }),
+					);
+					expect((await redeem(idJag)).data).toMatchObject({
+						authorization_details: [chatDetail],
+					});
 				});
 
 				it("lets no other source set the claim", async () => {
@@ -1901,7 +1958,10 @@ describe("ID-JAG", () => {
 						const refused = await present(at(`${files}/a`), {
 							resource: undefined,
 						});
-						expect(refused.error).toMatchObject({ error: "invalid_grant" });
+						expect(refused.error).toMatchObject({
+							error: "invalid_grant",
+							error_description: `the ID-JAG authorization_details location ${files}/a is not under a resource of the client`,
+						});
 					});
 
 					it("finds any served resource when clients are not linked to resources", async () => {
@@ -1914,29 +1974,39 @@ describe("ID-JAG", () => {
 						expect(decodeJwt(data!.access_token).aud).toBe(files);
 					});
 
-					it("refuses a disabled resource rather than fall back to a wider one", async () => {
-						const { present, createRasClient, rasContext } = await bootDetails({
-							rasProvider: { resources: [mcp, channels] },
-						});
-						const client = await createRasClient({
-							resources: [mcp, channels],
-						});
-						await rasContext.adapter.update({
-							model: "oauthResource",
-							where: [{ field: "identifier", value: channels }],
-							update: { disabled: true },
-						});
-						expect(
-							(
-								await present(
-									at(`${channels}/7`),
-									{ resource: undefined },
-									{},
-									client,
-								)
-							).error,
-						).toMatchObject({ error: "invalid_grant" });
-					});
+					it.each([true, false])(
+						"refuses a disabled resource rather than fall back to a wider one, with enforcePerClientResources %s",
+						async (enforcePerClientResources) => {
+							const { present, createRasClient, rasContext } =
+								await bootDetails({
+									rasProvider: {
+										resources: [mcp, channels],
+										enforcePerClientResources,
+									},
+								});
+							const client = await createRasClient({
+								resources: [mcp, channels],
+							});
+							await rasContext.adapter.update({
+								model: "oauthResource",
+								where: [{ field: "identifier", value: channels }],
+								update: { disabled: true },
+							});
+							expect(
+								(
+									await present(
+										at(`${channels}/7`),
+										{ resource: undefined },
+										{},
+										client,
+									)
+								).error,
+							).toMatchObject({
+								error: "invalid_grant",
+								error_description: `the ID-JAG resource ${channels} is not served here`,
+							});
+						},
+					);
 
 					it("refuses to narrow the token away from a detail", async () => {
 						const { present, createRasClient } = await bootDetails();
@@ -3294,6 +3364,19 @@ describe("ID-JAG", () => {
 		expect(() => oauthTokenExchange({ idJag: { audiences: [] } })).toThrow(
 			"idJag.audiences cannot be empty",
 		);
+		expect(() =>
+			oauthIdentityAssertionGrant({
+				trustedIssuers: [{ issuer: idpIssuer, providerId }],
+				authorizationDetailsTypes: {},
+			}),
+		).toThrow("authorizationDetailsTypes cannot be empty");
+		expect(() =>
+			oauthTokenExchange({
+				idJag: {
+					audiences: [{ issuer: rasIssuer, authorizationDetailsTypes: {} }],
+				},
+			}),
+		).toThrow("authorizationDetailsTypes cannot be empty");
 		expect(() =>
 			oauthTokenExchange({
 				idJag: { audiences: [{ issuer: rasIssuer }], expiresIn: 0 },

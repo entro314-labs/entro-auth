@@ -262,7 +262,7 @@ Przyznane szczegóły są w claimie `authorization_details` w ID-JAG, w odpowied
 * Każdy `type` jest zadeklarowany dla odbiorcy. Nic nie jest przekazywane bez sprawdzenia.
 * `validate` zwraca szczegół do przyznania i tylko ta wartość jest używana. Nie zwracaj nic, aby odmówić. Dane wejściowe pochodzą od klienta, więc sprawdź każde pole i odrzuć nieznane, jak robi to `z.strictObject`. Zwrócona wartość, która pomija pole wysłane przez klienta, powoduje odrzucenie żądania.
 * Każdy wpis w `locations` to jeden z `resources` odbiorcy albo adres URL pod nim: `https://api.chat.example/v1` obejmuje `https://api.chat.example/v1/channels`, ale nie `https://api.chat.example/v10`. Gdy żądanie wskazuje `resource`, lokalizacja musi być pod nim. Odbiorca bez `resources` nie przyjmuje żadnych `locations`.
-* Lokalizacja to adres URL `https` bez nazwy użytkownika, fragmentu oraz segmentów ścieżki `.` i `..`. `http` jest przyjmowane tylko dla `localhost` i adresów loopback.
+* Lokalizacja to adres URL `https` bez nazwy użytkownika, fragmentu oraz segmentów ścieżki `.` i `..`, z międzynarodową nazwą hosta w postaci `xn--`. `http` jest przyjmowane tylko dla `localhost` i adresów loopback.
 * Żądanie ma najwyżej 64 szczegóły i najwyżej 4096 znaków po zakodowaniu URL.
 
 ## Przyjmowanie ID-JAG \[#accept-id-jags]

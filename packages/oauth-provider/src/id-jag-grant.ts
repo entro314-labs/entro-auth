@@ -24,7 +24,11 @@ import {
 	JWT_DPOP_GRANT_TYPE,
 } from "./id-jag";
 import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
-import { findUncoveredLocation, grantIdJagDetails } from "./id-jag-details";
+import {
+	assertDetailsTypes,
+	findUncoveredLocation,
+	grantIdJagDetails,
+} from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import { findCoveringResource } from "./resource-locations";
 import {
@@ -278,6 +282,7 @@ function validateOptions(options: OAuthIdentityAssertionGrantOptions) {
 			);
 		}
 	}
+	assertDetailsTypes(options.authorizationDetailsTypes, prefix);
 	const maxLifetime = options.maxLifetime ?? 300;
 	if (!Number.isInteger(maxLifetime) || maxLifetime <= 0) {
 		throw new EntroAuthError(
