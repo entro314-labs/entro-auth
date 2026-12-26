@@ -42,6 +42,7 @@ export const fa: TranslationDictionary = {
 	VALIDATION_ERROR: "خطای اعتبارسنجی",
 	MISSING_FIELD: "این فیلد الزامی است",
 	PASSWORD_ALREADY_SET: "کاربر از قبل رمز عبور دارد",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED: "رمز عبور تغییر کرد، اما درخواست کامل نشد",
 	ID_TOKEN_NOT_SUPPORTED: "id_token پشتیبانی نمی‌شود",
 	INVALID_ID_TOKEN_NONCE:
 		"nonce مربوط به id_token وجود ندارد، منقضی شده یا ناشناخته است",

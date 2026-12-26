@@ -42,6 +42,8 @@ export const ru: TranslationDictionary = {
 	VALIDATION_ERROR: "Ошибка валидации",
 	MISSING_FIELD: "Это поле обязательно для заполнения",
 	PASSWORD_ALREADY_SET: "У пользователя уже установлен пароль",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Пароль изменён, но запрос не удалось завершить",
 	ID_TOKEN_NOT_SUPPORTED: "id_token не поддерживается",
 	INVALID_ID_TOKEN_NONCE:
 		"Значение nonce для id_token отсутствует, истекло или неизвестно",

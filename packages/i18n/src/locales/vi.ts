@@ -42,6 +42,8 @@ export const vi: TranslationDictionary = {
 	VALIDATION_ERROR: "Lỗi xác thực",
 	MISSING_FIELD: "Trường này là bắt buộc",
 	PASSWORD_ALREADY_SET: "Người dùng đã có mật khẩu được đặt",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Mật khẩu đã được thay đổi, nhưng không thể hoàn tất yêu cầu",
 	ID_TOKEN_NOT_SUPPORTED: "id_token không được hỗ trợ",
 	INVALID_ID_TOKEN_NONCE:
 		"Giá trị nonce của id_token bị thiếu, đã hết hạn hoặc không xác định",

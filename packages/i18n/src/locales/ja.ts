@@ -43,6 +43,8 @@ export const ja: TranslationDictionary = {
 	VALIDATION_ERROR: "バリデーションエラー",
 	MISSING_FIELD: "このフィールドは必須です",
 	PASSWORD_ALREADY_SET: "ユーザーにはすでにパスワードが設定されています",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"パスワードは変更されましたが、リクエストを完了できませんでした",
 	ID_TOKEN_NOT_SUPPORTED: "id_token はサポートされていません",
 	INVALID_ID_TOKEN_NONCE:
 		"id_token の nonce が存在しないか、有効期限切れか、不明です",

@@ -42,6 +42,8 @@ export const uk: TranslationDictionary = {
 	VALIDATION_ERROR: "Помилка валідації",
 	MISSING_FIELD: "Це поле є обов'язковим",
 	PASSWORD_ALREADY_SET: "У користувача вже встановлено пароль",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Пароль змінено, але запит не вдалося завершити",
 	ID_TOKEN_NOT_SUPPORTED: "id_token не підтримується",
 	INVALID_ID_TOKEN_NONCE:
 		"Значення nonce для id_token відсутнє, прострочене або невідоме",

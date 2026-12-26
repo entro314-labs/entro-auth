@@ -43,6 +43,8 @@ export const id: TranslationDictionary = {
 	VALIDATION_ERROR: "Kesalahan validasi",
 	MISSING_FIELD: "Kolom ini diperlukan",
 	PASSWORD_ALREADY_SET: "Pengguna sudah memiliki kata sandi yang ditetapkan",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Kata sandi telah diubah, tetapi permintaan tidak dapat diselesaikan",
 	ID_TOKEN_NOT_SUPPORTED: "id_token tidak didukung",
 	INVALID_ID_TOKEN_NONCE:
 		"Nilai nonce id_token tidak ada, kedaluwarsa, atau tidak dikenal",

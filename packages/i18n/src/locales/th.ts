@@ -39,6 +39,8 @@ export const th: TranslationDictionary = {
 	VALIDATION_ERROR: "ข้อผิดพลาดในการตรวจสอบ",
 	MISSING_FIELD: "ต้องกรอกฟิลด์นี้",
 	PASSWORD_ALREADY_SET: "ผู้ใช้มีรหัสผ่านที่ตั้งค่าไว้แล้ว",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"เปลี่ยนรหัสผ่านแล้ว แต่ดำเนินการตามคำขอไม่เสร็จสมบูรณ์",
 	ID_TOKEN_NOT_SUPPORTED: "ไม่รองรับ id_token",
 	INVALID_ID_TOKEN_NONCE:
 		"ไม่พบ nonce ของ id_token หรือ nonce หมดอายุหรือไม่เป็นที่รู้จัก",

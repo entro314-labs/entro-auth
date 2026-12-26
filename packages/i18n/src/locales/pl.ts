@@ -43,6 +43,8 @@ export const pl: TranslationDictionary = {
 	VALIDATION_ERROR: "Błąd walidacji",
 	MISSING_FIELD: "To pole jest wymagane",
 	PASSWORD_ALREADY_SET: "Użytkownik ma już ustawione hasło",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Hasło zostało zmienione, ale nie udało się dokończyć żądania",
 	ID_TOKEN_NOT_SUPPORTED: "id_token nie jest obsługiwany",
 	INVALID_ID_TOKEN_NONCE:
 		"Brakująca, wygasła lub nieznana wartość nonce dla id_token",
