@@ -1003,6 +1003,25 @@ describe("dbsc error codes", () => {
 });
 
 describe("dbsc and a read that asks for no refresh", () => {
+	it("leaves a pending registration for the next request", async () => {
+		const { auth, testUser, send } = await setup();
+		const browser = await createBrowser();
+		browser.store(
+			await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				headers: new Headers({ "sec-fetch-site": "same-origin" }),
+				asResponse: true,
+			}),
+		);
+
+		const read = await send(browser, "/get-session?disableRefresh=true");
+		expect(await read.json()).not.toBeNull();
+		expect(read.headers.getSetCookie()).toEqual([]);
+
+		const next = await send(browser, "/get-session");
+		expect(readRegistrationChallenge(next)).toEqual(expect.any(String));
+	});
+
 	it("leaves a cached copy from before the session was bound", async () => {
 		const { signIn, register, send, getSession } = await setup({
 			session: { cookieCache: { enabled: true } },

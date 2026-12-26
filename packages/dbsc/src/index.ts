@@ -613,6 +613,11 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						}
 
 						if (!canOfferHere) return;
+						// A read that asked for no refresh sets no cookie, so the offer
+						// waits for the next request.
+						if (ctx.path === "/get-session" && ctx.query?.disableRefresh) {
+							return;
+						}
 						const pending = await getSignedCookie(ctx, pendingCookie.name);
 						if (!pending) return;
 						offerRegistration(ctx, pending);
