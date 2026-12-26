@@ -12,6 +12,7 @@ import type { InferOptionSchema } from "../../types/plugins";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
 import {
+	isSessionToKeep,
 	isVerifiedPasswordCurrent,
 	rememberVerifiedPassword,
 } from "../../utils/password-bound";
@@ -571,12 +572,13 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						);
 					}
 					if (
-						!(await isVerifiedPasswordCurrent(ctx, user.id, {
-							hash: currentPassword,
-							password: ctx.body.password,
-						}))
+						!(await isSessionToKeep(ctx, session.token, () =>
+							isVerifiedPasswordCurrent(ctx, user.id, {
+								hash: currentPassword,
+								password: ctx.body.password,
+							}),
+						))
 					) {
-						await ctx.context.internalAdapter.deleteSession(session.token);
 						ctx.context.logger.warn("Invalid password");
 						throw APIError.from(
 							"UNAUTHORIZED",

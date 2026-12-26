@@ -933,6 +933,49 @@ describe("a fault of the server's after a right answer", () => {
 		},
 	);
 
+	it.each(["totp", "otp", "backup-code"])(
+		"gives it back, and leaves no session, when the last look at the password fails (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, sessionsOf } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const had = await sessionsOf(person);
+			const { internalAdapter } = await instance.auth.$context;
+			const create = internalAdapter.createSession;
+			let made = 0;
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					made = (await sessionsOf(person)).length;
+					vi.spyOn(
+						internalAdapter,
+						"findCredentialAccount",
+					).mockRejectedValueOnce(DOWN);
+					return session;
+				},
+			);
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const failed = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+			expect(made).toBe(had.length + 1);
+			expect(failed.status).toBe(500);
+			expect(cleared(failed)).toBeUndefined();
+			expect(await sessionsOf(person)).toEqual(had);
+			const again = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(again.status).toBe(200);
+		},
+	);
+
 	it("leaves no session of a hook that failed after it was written", async () => {
 		let down = false;
 		const { instance, join, holdSignIn, sessionsOf } = await setup({

@@ -3,7 +3,7 @@ import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
 import { constantTimeEqual } from "../crypto";
-import type { Verification } from "../types";
+import type { Account, Verification } from "../types";
 
 /**
  * A verification value for a user that ends with the user's password. It
@@ -73,7 +73,19 @@ export async function isPasswordCurrent(
 	ctx: AuthContext,
 	bound: ReturnType<typeof parsePasswordBound>,
 ): Promise<boolean> {
-	const account = await ctx.internalAdapter.findCredentialAccount(bound.userId);
+	return isBoundToPassword(
+		ctx,
+		bound,
+		await ctx.internalAdapter.findCredentialAccount(bound.userId),
+	);
+}
+
+/** The same for an account that was read already. */
+export async function isBoundToPassword(
+	ctx: AuthContext,
+	bound: ReturnType<typeof parsePasswordBound>,
+	account: Account | null,
+): Promise<boolean> {
 	// A legacy value has no digest, so it stands only if the password was not
 	// written after it was issued.
 	if (bound.passwordDigest === undefined) {
@@ -113,4 +125,33 @@ export async function isVerifiedPasswordCurrent(
 	}
 	rememberVerifiedPassword(ctx, current);
 	return true;
+}
+
+/**
+ * Takes a last look before a session that was just made is given out, and
+ * deletes it when it is not to be. That goes for a look that fails as well:
+ * nobody was given the session, and nothing else would end it.
+ */
+export async function isSessionToKeep(
+	ctx: GenericEndpointContext,
+	token: string,
+	look: () => Promise<boolean>,
+): Promise<boolean> {
+	const { internalAdapter, logger } = ctx.context;
+	let keep: boolean;
+	try {
+		keep = await look();
+	} catch (error) {
+		try {
+			await internalAdapter.deleteSession(token);
+		} catch (cause) {
+			logger.error(
+				"Failed to delete the session of a request that failed",
+				cause,
+			);
+		}
+		throw error;
+	}
+	if (!keep) await internalAdapter.deleteSession(token);
+	return keep;
 }

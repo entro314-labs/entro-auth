@@ -27,6 +27,7 @@ import { generateIdTokenNonce, generateState } from "../../utils";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
 import {
+	isSessionToKeep,
 	isVerifiedPasswordCurrent,
 	rememberVerifiedPassword,
 } from "../../utils/password-bound";
@@ -636,12 +637,13 @@ export const signInEmail = <O extends EntroAuthOptions>() =>
 				);
 			}
 			if (
-				!(await isVerifiedPasswordCurrent(ctx, user.id, {
-					hash: currentPassword,
-					password,
-				}))
+				!(await isSessionToKeep(ctx, session.token, () =>
+					isVerifiedPasswordCurrent(ctx, user.id, {
+						hash: currentPassword,
+						password,
+					}),
+				))
 			) {
-				await ctx.context.internalAdapter.deleteSession(session.token);
 				ctx.context.logger.warn("Invalid password");
 				throw APIError.from(
 					"UNAUTHORIZED",

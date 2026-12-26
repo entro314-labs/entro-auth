@@ -10,6 +10,7 @@ import { parseUserOutput } from "../../db/schema";
 import { isAPIError } from "../../utils/is-api-error";
 import {
 	isPasswordCurrent,
+	isSessionToKeep,
 	parsePasswordBound,
 } from "../../utils/password-bound";
 import type { TwoFactorClaim } from "./claim";
@@ -197,11 +198,14 @@ export async function verifyTwoFactor(
 						);
 					throw error;
 				});
-			// It led to its session, or a `session.create.before` hook refused
-			// one. Either way it is not given back.
-			settled = true;
-			consumedChallenge = null;
+			// Not given back from here on.
+			const settle = () => {
+				settled = true;
+				consumedChallenge = null;
+			};
 			if (!session) {
+				// A `session.create.before` hook refused one.
+				settle();
 				expireCookie(ctx, twoFactorCookie);
 				throw APIError.from("INTERNAL_SERVER_ERROR", {
 					message: "failed to create session",
@@ -215,10 +219,14 @@ export async function verifyTwoFactor(
 			// run as well, except where sessions are in secondary storage alone:
 			// ending one there runs none, whoever ends it. The code that was
 			// given stays spent: it was right, and is not to be used twice.
-			if (!(await isPasswordCurrent(ctx.context, challenge))) {
-				await ctx.context.internalAdapter.deleteSession(session.token);
-				throw over();
-			}
+			//
+			// When the password cannot be read, that is the server's fault like any
+			// other: the session is deleted, and the challenge given back.
+			const keep = await isSessionToKeep(ctx, session.token, () =>
+				isPasswordCurrent(ctx.context, challenge),
+			);
+			settle();
+			if (!keep) throw over();
 			await setSessionCookie(ctx, {
 				session,
 				user,
