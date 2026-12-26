@@ -273,6 +273,52 @@ if (installed.status !== 0) {
 	process.exit(installed.status ?? 1);
 }
 
+/**
+ * What is wrong with the declarations the application itself emitted.
+ *
+ * A package whose own declarations do not resolve does not fail the
+ * application's compile: library files are not checked, the types the
+ * compiler cannot work out become \`any\`, and no error is raised for an
+ * expression that involves one. The application then exports an instance
+ * whose \`api\` is untyped, and the only trace is in what it emits: a name
+ * that points nowhere. So the emitted files are checked as source, each on
+ * its own, without checking the libraries they import.
+ */
+function declarationProblems(project, output) {
+	const name = `tsconfig.${output}.declarations.json`;
+	writeFileSync(
+		join(app, name),
+		JSON.stringify({
+			extends: `./${project}`,
+			compilerOptions: {
+				noEmit: true,
+				declaration: false,
+				isolatedModules: false,
+				skipLibCheck: false,
+				rootDir: ".",
+				// The folder a project writes to is left out of what it reads.
+				outDir: "./declarations-check",
+			},
+			include: [`${output}/**/*.d.ts`],
+			exclude: [],
+		}),
+	);
+	const checked = run(resolve("node_modules/.bin/tsc"), ["-p", name], {
+		cwd: app,
+	});
+	// With library files checked, the compiler also reports what is wrong
+	// inside other people's packages. Only the application's own files count.
+	const lines = (checked.stdout + checked.stderr).split("\n");
+	// A line without a file is about the check itself: it did not run.
+	const broken = lines.filter((line) => line.startsWith("error TS"));
+	if (broken.length > 0) return broken;
+	return lines
+		.filter((line) => line.startsWith(`${output}/`))
+		.map((line) =>
+			line.replace(/\(\d+,\d+\): error TS\d+:/, " does not hold together:"),
+		);
+}
+
 const failures = [];
 for (const [project, output] of [
 	["tsconfig.json", "dist"],
@@ -302,6 +348,14 @@ for (const [project, output] of [
 				`${output}/${file} imports "${specifier}", which the application does not depend on`,
 			);
 		}
+	}
+	// One line a file is enough to say which package to look at.
+	const seen = new Set();
+	for (const problem of declarationProblems(project, output)) {
+		const file = problem.slice(0, problem.indexOf(" "));
+		if (seen.has(file)) continue;
+		seen.add(file);
+		failures.push(problem);
 	}
 }
 
