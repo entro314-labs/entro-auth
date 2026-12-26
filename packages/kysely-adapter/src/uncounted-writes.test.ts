@@ -71,7 +71,7 @@ describe("a dialect that does not count the rows of a write", () => {
 				where: [{ field: "name", value: from }],
 				update: { name: "c" },
 			});
-		return { rename };
+		return { adapter, rename };
 	};
 
 	it("does not have an update taken for one that matched nothing", async () => {
@@ -79,6 +79,32 @@ describe("a dialect that does not count the rows of a write", () => {
 		expect(await rename("a")).toBe(2);
 		expect(await rename("a")).toBe(0);
 	});
+
+	it("does not have a delete taken for one either", async () => {
+		const { adapter } = setup("sqlite");
+		const remove = () =>
+			adapter.deleteMany({
+				model: "thing",
+				where: [{ field: "name", value: "a" }],
+			});
+		expect(await remove()).toBe(2);
+		expect(await remove()).toBe(0);
+	});
+
+	it.each(["update", "deleteMany"] as const)(
+		"fails for %s too where the rows cannot be returned",
+		async (method) => {
+			const { adapter } = setup("mysql");
+			const query = {
+				model: "thing",
+				where: [{ field: "id", value: "1" }],
+				update: { name: "c" },
+			};
+			await expect(adapter[method](query)).rejects.toThrow(
+				"did not tell how many rows",
+			);
+		},
+	);
 
 	it("fails where the rows cannot be returned, and is not taken for 0", async () => {
 		const { rename } = setup("mysql");

@@ -416,7 +416,9 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			 * every SQLite driver tells a number (Durable Objects, sql.js, a proxy).
 			 */
 			const countWritten = async (
-				builder: any,
+				builder: PromiseLike<unknown> & {
+					returning: (fields?: Record<string, unknown>) => PromiseLike<unknown>;
+				},
 				operation: "updateMany" | "deleteMany",
 				{
 					model,

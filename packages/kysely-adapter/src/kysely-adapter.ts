@@ -18,6 +18,7 @@ import { logger } from "@entro-auth/core/env";
 import { EntroAuthError } from "@entro-auth/core/error";
 import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
 import type {
+	Compilable,
 	Expression,
 	InsertQueryBuilder,
 	Kysely,
@@ -177,18 +178,18 @@ export const kyselyAdapter = (
 				return encoded ?? values;
 			};
 			/**
-			 * Runs an update and tells how many rows it matched, by the driver's
-			 * number. Where it gives none, that is an error: taken for 0, a write
+			 * Runs an update or a delete and tells how many rows it matched, by the
+			 * driver's number. Where it gives none, that is an error: taken for 0, a write
 			 * that went through would read as one that found no row.
 			 */
-			const countUpdated = async (
-				query: UpdateQueryBuilder<any, any, any, any>,
-				executor: Kysely<any> = db,
+			const countMatched = async (
+				query: Compilable<unknown>,
+				executor: Pick<Kysely<unknown>, "executeQuery"> = db,
 			): Promise<number> => {
 				const { numAffectedRows } = await executor.executeQuery(query);
 				if (numAffectedRows === undefined) {
 					throw new EntroAuthError(
-						"The Kysely dialect did not tell how many rows an update changed. The write may have gone through.",
+						"The Kysely dialect did not tell how many rows a write changed. It may have gone through.",
 					);
 				}
 				return Number(numAffectedRows);
@@ -209,19 +210,12 @@ export const kyselyAdapter = (
 					// from reporting success after zero rows matched.
 					//
 					// The gate assumes "rows matched" semantics in
-					// `numUpdatedRows` (mysql2 default via `CLIENT_FOUND_ROWS`).
+					// the driver's number (mysql2 default via `CLIENT_FOUND_ROWS`).
 					// See `KyselyAdapterConfig.type` JSDoc. Disabling that
 					// flag swaps to "rows changed" and surfaces idempotent
 					// updates as null.
 					if (where.length > 0) {
-						type Builder = UpdateQueryBuilder<any, string, string, any>;
-						const updateResult = await (builder as Builder).executeTakeFirst();
-						if (
-							!updateResult ||
-							Number(updateResult.numUpdatedRows ?? 0) === 0
-						) {
-							return null;
-						}
+						if ((await countMatched(builder)) === 0) return null;
 
 						// The row count proves a match, not which row to return.
 						// Prefer a safe id equality from the update or guard
@@ -976,7 +970,7 @@ export const kyselyAdapter = (
 					// The rows are counted where the database can return them. Kysely
 					// reads a driver that tells no number as 0, and not every one does.
 					if (config?.type === "mysql" || config?.type === "mssql") {
-						return countUpdated(query);
+						return countMatched(query);
 					}
 					const id = getFieldName({ model: modelKey, field: "id" });
 					return (await query.returning(id).execute()).length;
@@ -1018,26 +1012,21 @@ export const kyselyAdapter = (
 				},
 				async deleteMany({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
-					const res = await deleteWithDependents(
-						model,
-						modelKey,
-						where,
-						async (exec) => {
-							let query = exec.deleteFrom(model);
-							if (and) {
-								query = query.where((eb) =>
-									eb.and(and.map((expr) => expr(eb))),
-								);
-							}
-							if (or) {
-								query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
-							}
-							return (await query.executeTakeFirst()).numDeletedRows;
-						},
-					);
-					return res > Number.MAX_SAFE_INTEGER
-						? Number.MAX_SAFE_INTEGER
-						: Number(res);
+					return deleteWithDependents(model, modelKey, where, async (exec) => {
+						let query = exec.deleteFrom(model);
+						if (and) {
+							query = query.where((eb) => eb.and(and.map((expr) => expr(eb))));
+						}
+						if (or) {
+							query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
+						}
+						// Counted as in `updateMany`.
+						if (config?.type === "mysql" || config?.type === "mssql") {
+							return countMatched(query, exec);
+						}
+						const id = getFieldName({ model: modelKey, field: "id" });
+						return (await query.returning(id).execute()).length;
+					});
 				},
 				async consumeOne({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
@@ -1065,8 +1054,7 @@ export const kyselyAdapter = (
 							.where(`${model}.${idField}`, "=", targetId);
 
 						if (config?.type === "mysql") {
-							const result = await query.executeTakeFirst();
-							return Number(result.numDeletedRows) > 0 ? row : null;
+							return (await countMatched(query, db)) > 0 ? row : null;
 						}
 
 						if (config?.type === "mssql") {
@@ -1164,7 +1152,7 @@ export const kyselyAdapter = (
 							if (!target) return null;
 							const targetId = target[idField] ?? target.id;
 							if (targetId === undefined || targetId === null) return null;
-							const updated = await countUpdated(
+							const updated = await countMatched(
 								applyWhere(trx.updateTable(model).set(assignments)).where(
 									`${model}.${idField}`,
 									"=",
