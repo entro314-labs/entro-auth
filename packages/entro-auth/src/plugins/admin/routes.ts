@@ -14,6 +14,7 @@ import {
 	deleteSessionCookie,
 	expireCookie,
 	getSignedCookie,
+	setReplacingSessionCookie,
 	setSessionCookie,
 } from "../../cookies";
 import { parseSessionOutput, parseUserOutput } from "../../db/schema";
@@ -1513,8 +1514,18 @@ export const stopImpersonating = () =>
 				throw APIError.fromStatus("UNAUTHORIZED");
 			}
 			await ctx.context.internalAdapter.deleteSession(session.session.token);
-			await setSessionCookie(ctx, adminSession, !!dontRememberMeCookie);
-			expireCookie(ctx, adminSessionCookie);
+			// A client that sent a bearer token gets the way back in the header.
+			await setReplacingSessionCookie(
+				ctx,
+				session.session,
+				adminSession,
+				!!dontRememberMeCookie,
+			);
+			// Beside another session's cookie this one is still needed: that
+			// session may be an impersonation too, by the same administrator.
+			if (!ctx.context.sessionCookieRecord?.bearer?.besideCookie) {
+				expireCookie(ctx, adminSessionCookie);
+			}
 			return ctx.json({
 				session: parseSessionOutput(ctx.context.options, adminSession.session),
 				user: parseUserOutput(ctx.context.options, adminSession.user),

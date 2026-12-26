@@ -918,12 +918,13 @@ export async function setReplacingSessionCookie(
 	ctx: GenericEndpointContext,
 	replaced: { id: string },
 	session: Parameters<typeof setSessionCookie>[1],
+	dontRememberMe?: boolean | undefined,
 ) {
 	const bearer = ctx.context.sessionCookieRecord?.bearer;
 	if (bearer && isBearerSession(ctx, replaced)) {
 		bearer.sessionId = session.session.id;
 	}
-	await setSessionCookie(ctx, session);
+	await setSessionCookie(ctx, session, dontRememberMe);
 }
 
 type CookieScrubView = GenericEndpointContext & {

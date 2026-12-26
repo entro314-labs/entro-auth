@@ -1296,3 +1296,87 @@ it.each([true, false])(
 		}
 	},
 );
+
+describe("an impersonation that a bearer token stops", () => {
+	async function impersonating() {
+		const instance = await getTestInstance({ plugins: [admin()] });
+		await instance.db.update({
+			model: "user",
+			where: [{ field: "email", value: PERSON.email }],
+			update: { role: "admin" },
+		});
+		const signedIn = await send(instance, "/sign-in/email", { body: PERSON });
+		const start = async (email: string) => {
+			const target = await instance.auth.api.signUpEmail({
+				body: { email, password: "password1234", name: "T" },
+			});
+			const started = await send(instance, "/admin/impersonate-user", {
+				headers: withCookies(signedIn),
+				body: { userId: target.user.id },
+			});
+			const token = started.headers.get("set-auth-token");
+			return { cookies: withCookies(started), token };
+		};
+		return { instance, start };
+	}
+	const administrator = async (
+		instance: Parameters<typeof send>[0],
+		response: Response,
+	) => {
+		const read = await send(instance, "/get-session", {
+			headers: new Headers({
+				authorization: `Bearer ${response.headers.get("set-auth-token")}`,
+			}),
+		});
+		return (await read.json())?.user.email;
+	};
+
+	it("leaves another one, by the same administrator, in the browser", async () => {
+		const { instance, start } = await impersonating();
+		const stopped = await start("first@test.com");
+		const browser = await start("second@test.com");
+		const headers = new Headers(browser.cookies);
+		headers.set("authorization", `Bearer ${stopped.token}`);
+
+		const response = await send(instance, "/admin/stop-impersonating", {
+			headers,
+			body: {},
+		});
+
+		expect((await response.clone().json()).user.email).toBe(PERSON.email);
+		expect(response.headers.getSetCookie()).toEqual([]);
+		expect(await administrator(instance, response)).toBe(PERSON.email);
+		// The browser goes on with its own, and can stop it.
+		const read = await send(instance, "/get-session", {
+			headers: browser.cookies,
+		});
+		expect((await read.json())?.user.email).toBe("second@test.com");
+		const own = await send(instance, "/admin/stop-impersonating", {
+			headers: browser.cookies,
+			body: {},
+		});
+		expect(own.status).toBe(200);
+	});
+
+	it("gives the administrator's session back in the header", async () => {
+		const { instance, start } = await impersonating();
+		const { cookies, token } = await start("first@test.com");
+		const name = "entro-auth.admin_session";
+		const value = parseCookies(cookies.get("cookie") ?? "").get(name);
+
+		const response = await send(instance, "/admin/stop-impersonating", {
+			headers: new Headers({
+				authorization: `Bearer ${token}`,
+				cookie: `${name}=${encodeURIComponent(value ?? "")}`,
+			}),
+			body: {},
+		});
+
+		expect(await administrator(instance, response)).toBe(PERSON.email);
+		// The way back is used, and nothing else in the browser needs it.
+		const set = parseSetCookieHeader(response.headers.get("set-cookie") ?? "");
+		expect([...set]).toEqual([
+			[name, expect.objectContaining({ value: "", "max-age": 0 })],
+		]);
+	});
+});
