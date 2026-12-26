@@ -1226,7 +1226,7 @@ describe("delete user when a database statement fails", () => {
 
 	it("fails and deletes nothing when the account delete fails", async () => {
 		const result = await deleteUserWithFailingStatement(
-			'delete from "account" where "account"."userId" = ?',
+			'delete from "account" where "account"."userId" = ? returning "id"',
 		);
 
 		expect(result.failed).toBe(true);
@@ -1238,7 +1238,7 @@ describe("delete user when a database statement fails", () => {
 
 	it("keeps the sessions and accounts when the user delete fails", async () => {
 		const result = await deleteUserWithFailingStatement(
-			'delete from "user" where "user"."id" = ?',
+			'delete from "user" where "user"."id" = ? returning "id"',
 		);
 
 		expect(result.failed).toBe(true);
