@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { EntroAuthError } from "@entro-auth/core/error";
+import { isRecord } from "@entro-auth/core/utils/is-record";
 import {
 	exceedsAuthorizationDetailsLength,
 	readAuthorizationDetail,
@@ -19,8 +20,19 @@ export interface OAuthIdJagAuthorizationDetailsType<Input> {
 	 * refuse unknown fields, invalid values, and missing required fields
 	 * (RFC 9396 §5).
 	 *
-	 * Only the returned value is granted. It must keep the `type` and every
-	 * field the detail has, so that nothing is left out unnoticed.
+	 * Only the returned value is granted, as plain JSON. The request is refused
+	 * when it leaves out anything the detail has: the `type` must be the same,
+	 * every field must be there at every depth and not turned into `null`, every
+	 * plain value of a list must be in the returned list, and an object or list
+	 * in a list must be matched by one at the same position. The value of a
+	 * field may differ, so a value you normalize is yours to keep equivalent.
+	 * You may add fields.
+	 *
+	 * Before the call, a detail is refused when it has a number JSON cannot
+	 * carry exactly (not finite, `-0`, or an integer beyond 2^53 - 1) or a field
+	 * named `__proto__`, `constructor` or `prototype`. So is one you return.
+	 * Digits past the precision of a double are already lost, so use strings
+	 * for amounts.
 	 *
 	 * @example
 	 * ```ts
@@ -42,6 +54,61 @@ export type OAuthIdJagAuthorizationDetailsTypes<Input> = Record<
 >;
 
 const MAX_DETAILS = 64;
+
+// Names that parsing or copying an object can lose or misplace.
+const UNSAFE_FIELDS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isExactNumber(value: number): boolean {
+	return (
+		Number.isFinite(value) &&
+		!Object.is(value, -0) &&
+		(!Number.isInteger(value) || Number.isSafeInteger(value))
+	);
+}
+
+/**
+ * Writes a value as JSON, or returns `undefined` when the text would not say
+ * what the value does: JSON turns `Infinity` into `null`, for example.
+ */
+function writeExactJson(value: unknown): string | undefined {
+	let isExact = true;
+	const text = JSON.stringify(value, (field, member: unknown) => {
+		if (
+			UNSAFE_FIELDS.has(field) ||
+			(typeof member === "number" && !isExactNumber(member))
+		) {
+			isExact = false;
+		}
+		return member;
+	});
+	return isExact ? text : undefined;
+}
+
+/** Whether `granted` still has everything the client sent, at every depth. */
+function keepsEverything(sent: unknown, granted: unknown): boolean {
+	if (Array.isArray(sent)) {
+		return (
+			Array.isArray(granted) &&
+			sent.every((entry, index) =>
+				typeof entry === "object" && entry !== null
+					? keepsEverything(entry, granted[index])
+					: granted.includes(entry),
+			)
+		);
+	}
+	if (isRecord(sent)) {
+		return (
+			isRecord(granted) &&
+			Object.entries(sent).every(
+				([field, value]) =>
+					Object.hasOwn(granted, field) &&
+					keepsEverything(value, granted[field]),
+			)
+		);
+	}
+	// A plain value may be normalized, but not taken away.
+	return sent === null || granted !== null;
+}
 
 /** Throws when `authorizationDetailsTypes` is set but declares nothing. */
 export function assertDetailsTypes(types: object | undefined, option: string) {
@@ -74,7 +141,9 @@ export async function grantIdJagDetails<Input>(
 		!Array.isArray(details) ||
 		details.length === 0 ||
 		details.length > MAX_DETAILS ||
-		exceedsAuthorizationDetailsLength(JSON.stringify(details))
+		// First, so nothing below walks a value nested thousands deep.
+		exceedsAuthorizationDetailsLength(JSON.stringify(details)) ||
+		writeExactJson(details) === undefined
 	) {
 		return rules.invalid();
 	}
@@ -88,15 +157,14 @@ export async function grantIdJagDetails<Input>(
 				rules.ctx,
 			);
 			if (!result) return undefined;
+			const written = writeExactJson(result);
+			if (written === undefined) return undefined;
 			// Read back as the plain JSON the token will carry.
-			const granted = readAuthorizationDetail(
-				JSON.parse(JSON.stringify(result)),
-			);
-			const keepsRequest =
-				granted?.type === detail.type &&
-				Object.keys(detail).every((field) => Object.hasOwn(granted, field));
-			// An empty list names no location, and leaving it out would name all.
-			return keepsRequest && granted.locations?.length !== 0
+			const granted = readAuthorizationDetail(JSON.parse(written));
+			return granted?.type === detail.type &&
+				keepsEverything(detail, granted) &&
+				// An empty list names no location; leaving it out would name all.
+				granted.locations?.length !== 0
 				? granted
 				: undefined;
 		},

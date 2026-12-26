@@ -186,6 +186,10 @@ export interface OAuthIdJagAudience {
 	 * a `resource`, it must name that one. List nested resources too, so a
 	 * location under one is not taken for a part of its parent.
 	 *
+	 * A client's registered `authorization_details_types` does not limit these:
+	 * it lists types this server's own grants issue. To limit a client, use
+	 * `validate` or `allowIssuance`.
+	 *
 	 * @default undefined, `authorization_details` is refused
 	 */
 	authorizationDetailsTypes?: OAuthIdJagAuthorizationDetailsTypes<{
@@ -659,12 +663,20 @@ async function grantRequestedDetails(
 	const details = await grantIdJagDetails(
 		parseAuthorizationDetails(requested, invalid),
 		{
+			// Not limited to the client's `authorization_details_types`: that
+			// registration lists types this server's own grants issue, and these
+			// are the audience's. `validate` and `allowIssuance` get the client.
 			types: target.authorizationDetailsTypes,
 			input: { client, user },
 			ctx,
 			invalid,
 		},
 	);
+	// What `validate` added counts too: this library's accepting side measures
+	// the claim the same way, and would refuse the ID-JAG.
+	if (exceedsAuthorizationDetailsLength(JSON.stringify(details))) {
+		return invalid();
+	}
 	for (const location of locationsOf(details)) {
 		const resource = findCoveringResource(location, target.resources ?? []);
 		if (!resource || (resources.length && !resources.includes(resource))) {

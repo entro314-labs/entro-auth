@@ -1047,6 +1047,133 @@ describe("ID-JAG", () => {
 			expect((await ask(channels, mcp)).error).toBeNull();
 		});
 
+		/** A type whose validator is given as is. */
+		const typeOf = (
+			validate: (detail: OAuthAuthorizationDetail) => unknown,
+		) => ({
+			authorizationDetailsTypes: {
+				payment: {
+					validate: (detail: OAuthAuthorizationDetail) =>
+						validate(detail) as OAuthAuthorizationDetail,
+				},
+			},
+		});
+		const payment = {
+			type: "payment",
+			amount: { currency: "EUR", max: "10" },
+			to: [
+				{ iban: "A", max: 1 },
+				{ iban: "B", max: 2 },
+			],
+			tags: ["x", "y"],
+		};
+
+		it.each([
+			["strips a nested field", { ...payment, amount: { currency: "EUR" } }],
+			["replaces an object by a value", { ...payment, amount: "EUR 10" }],
+			[
+				"sets a nested field to null",
+				{ ...payment, amount: { currency: "EUR", max: null } },
+			],
+			[
+				"strips a field inside a list",
+				{ ...payment, to: [{ iban: "A" }, { iban: "B", max: 2 }] },
+			],
+			[
+				"merges the objects of a list",
+				{ ...payment, to: [{ iban: "A", max: 1 }] },
+			],
+			["drops a value of a list", { ...payment, tags: ["x"] }],
+			["changes a value of a list", { ...payment, tags: ["x", "z"] }],
+			["empties a list", { ...payment, tags: [] }],
+		])("refuses the request when validate %s", async (_, granted) => {
+			const { requestIdJag } = await boot({
+				idpAudience: typeOf(() => granted),
+			});
+			expect((await requestIdJag(request([payment]))).error).toMatchObject(
+				invalidDetails,
+			);
+		});
+
+		it("lets validate add fields and normalize values", async () => {
+			const granted = {
+				...payment,
+				amount: { currency: "eur", max: "10.00", checked: true },
+				tags: ["y", "x", "added"],
+			};
+			const { requestIdJag } = await boot({
+				idpAudience: typeOf(() => granted),
+			});
+			const { data } = await requestIdJag(request([payment]));
+			expect(detailsOf(data!.access_token)).toEqual([granted]);
+		});
+
+		it.each([
+			["a number too large for a double", '{"type":"payment","max":1e999}'],
+			["one nested in a list", '{"type":"payment","a":[{"max":-1e999}]}'],
+			[
+				"an integer that loses digits",
+				'{"type":"payment","max":12345678901234567890}',
+			],
+			["negative zero", '{"type":"payment","max":-0}'],
+			["a __proto__ field", '{"type":"payment","__proto__":{"max":"10"}}'],
+			[
+				"a nested __proto__ field",
+				'{"type":"payment","a":{"__proto__":{"max":"10"}}}',
+			],
+			["a constructor field", '{"type":"payment","constructor":{"max":"10"}}'],
+			["a prototype field", '{"type":"payment","prototype":{"max":"10"}}'],
+		])("refuses %s before validate sees it", async (_, detail) => {
+			const validate = vi.fn((value: OAuthAuthorizationDetail) => value);
+			const { requestIdJag } = await boot({ idpAudience: typeOf(validate) });
+			expect(
+				(await requestIdJag({ authorization_details: `[${detail}]` })).error,
+			).toMatchObject(invalidDetails);
+			expect(validate).not.toHaveBeenCalled();
+		});
+
+		it("refuses a number validate returns that JSON would write as null", async () => {
+			const { requestIdJag } = await boot({
+				idpAudience: typeOf((detail) => ({
+					...detail,
+					limit: Number.POSITIVE_INFINITY,
+				})),
+			});
+			expect((await requestIdJag(request([payment]))).error).toMatchObject(
+				invalidDetails,
+			);
+		});
+
+		it("issues no details the accepting side would refuse as too long", async () => {
+			const { requestIdJag } = await boot({
+				idpAudience: typeOf((detail) => ({
+					...detail,
+					note: "a".repeat(4096),
+				})),
+			});
+			expect((await requestIdJag(request([payment]))).error).toMatchObject(
+				invalidDetails,
+			);
+		});
+
+		/**
+		 * The types belong to the audience. A client's registration here lists the
+		 * types this server's own grants issue.
+		 */
+		it("does not hold a client to the types registered here", async () => {
+			const { requestIdJag, idpContext, agent } = await boot({
+				idpAudience: chatTypes,
+			});
+			await idpContext.adapter.update({
+				model: "oauthClient",
+				where: [{ field: "clientId", value: agent.client_id }],
+				update: {
+					metadata: JSON.stringify({ authorization_details_types: ["other"] }),
+				},
+			});
+			expect((await requestIdJag(request([chatDetail]))).error).toBeNull();
+		});
+
 		it("refuses locations for an audience without registered resources", async () => {
 			const { requestIdJag } = await boot({
 				idpAudience: { ...chatTypes, resources: undefined },

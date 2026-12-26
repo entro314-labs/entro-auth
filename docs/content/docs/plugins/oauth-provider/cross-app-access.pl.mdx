@@ -260,10 +260,14 @@ Klient dodaje parametr do żądania jako jeden ciąg JSON:
 Przyznane szczegóły są w claimie `authorization_details` w ID-JAG, w odpowiedzi i w tym, co otrzymuje `allowIssuance`. Żądanie jest przyznawane w całości albo odrzucane w całości z `invalid_authorization_details`:
 
 * Każdy `type` jest zadeklarowany dla odbiorcy. Nic nie jest przekazywane bez sprawdzenia.
-* `validate` zwraca szczegół do przyznania i tylko ta wartość jest używana. Nie zwracaj nic, aby odmówić. Dane wejściowe pochodzą od klienta, więc sprawdź każde pole i odrzuć nieznane, jak robi to `z.strictObject`. Zwrócona wartość, która pomija pole wysłane przez klienta, powoduje odrzucenie żądania.
-* Każdy wpis w `locations` to jeden z `resources` odbiorcy albo adres URL pod nim: `https://api.chat.example/v1` obejmuje `https://api.chat.example/v1/channels`, ale nie `https://api.chat.example/v10`. Gdy żądanie wskazuje `resource`, lokalizacja musi być pod nim. Odbiorca bez `resources` nie przyjmuje żadnych `locations`.
-* Lokalizacja to adres URL `https` bez nazwy użytkownika, fragmentu oraz segmentów ścieżki `.` i `..`, z międzynarodową nazwą hosta w postaci `xn--`. `http` jest przyjmowane tylko dla `localhost` i adresów loopback.
-* Żądanie ma najwyżej 64 szczegóły i najwyżej 4096 znaków po zakodowaniu URL.
+* `validate` zwraca szczegół do przyznania i tylko ta wartość jest używana. Nie zwracaj nic, aby odmówić. Dane wejściowe pochodzą od klienta, więc sprawdź każde pole i odrzuć nieznane na każdym poziomie, jak robi to `z.strictObject`.
+* Zwrócona wartość, która pomija coś, co wysłał klient, powoduje odrzucenie żądania: pole na dowolnym poziomie, pole zamienione na `null`, wartość z listy lub obiekt z listy. Wartość pola może się różnić, więc zachowaj równoważność tego, co normalizujesz. Możesz dodawać pola.
+* Szczegół z liczbą, której JSON nie przeniesie dokładnie, taką jak `1e999` lub liczba całkowita powyżej 2^53 - 1, albo z polem o nazwie `__proto__`, `constructor` lub `prototype`, jest odrzucany przed uruchomieniem `validate`. Dla kwot używaj ciągów znaków.
+* Każdy wpis w `locations` to jeden z `resources` odbiorcy albo adres URL pod nim: `https://api.chat.example/v1` obejmuje `https://api.chat.example/v1/channels`, ale nie `https://api.chat.example/v10`. Odbiorca bez `resources` nie przyjmuje żadnych `locations`.
+* Lokalizacja należy do najbardziej szczegółowego zasobu, pod którym leży. Gdy na liście jest też `https://api.chat.example/v1/admin`, `https://api.chat.example/v1/admin/users` należy do niego, nigdy do zasobu nadrzędnego. Gdy żądanie wskazuje `resource`, musi wskazywać ten, do którego należy lokalizacja. Wymień zasoby zagnieżdżone, aby ten serwer je znał.
+* Lokalizacja musi mieć tylko jedno możliwe odczytanie. To adres URL `https` w ASCII, z międzynarodową nazwą hosta w postaci `xn--`, bez nazwy użytkownika i fragmentu. Jej ścieżka nie ma pustych segmentów ani segmentów `.` i `..`, nie ma `;`, zakodowanego ukośnika, ukośnika odwrotnego ani innego separatora, zakodowanej litery, cyfry, `-`, `.`, `_` ani `~`, ani niczego zakodowanego dwukrotnie. `http` jest przyjmowane tylko dla `localhost` i adresów loopback.
+* Żądanie ma najwyżej 64 szczegóły i najwyżej 4096 znaków po zakodowaniu URL, także z tym, co dodała `validate`.
+* Typy należą do serwera docelowego, więc `authorization_details_types` zarejestrowane przez klienta na tym serwerze ich nie ograniczają. Aby ograniczyć klienta, sprawdź go w `validate` lub `allowIssuance`.
 
 ## Przyjmowanie ID-JAG \[#accept-id-jags]
 
@@ -471,7 +475,7 @@ oauthIdentityAssertionGrant({
 Token dostępu i odpowiedź z tokenem niosą wtedy przyznane szczegóły jako `authorization_details`. Dla nieprzezroczystego (opaque) tokenu zwraca je introspekcja. Twoje API musi je sprawdzić, zanim wykona działanie. Refresh token nie jest wydawany.
 
 * ID-JAG z niezadeklarowanym typem albo ze szczegółem, który `validate` odrzuca, kończy się błędem `invalid_grant`, nawet od IdP, któremu ufasz. Tak samo ID-JAG z więcej niż 64 szczegółami albo ze szczegółami dłuższymi niż 4096 znaków po zakodowaniu URL.
-* Każdy wpis w `locations` musi być jedną z wartości `resource` w ID-JAG albo adresem URL pod nią, według tej samej zasady co po stronie wydającej. Gdy ID-JAG nie ma `resource`, przeszukiwane są zasoby klienta, a token jest wydawany dla tych, pod którymi leżą lokalizacje.
+* Każdy wpis w `locations` podlega najbardziej szczegółowemu ze wszystkich twoich zarejestrowanych zasobów, według tej samej zasady co po stronie wydającej. Ten zasób musi być włączony i być wśród wartości `resource` w ID-JAG. Lokalizacja pod zasobem zagnieżdżonym, którego ID-JAG lub klient nie ma, jest odrzucana, a nie traktowana jako część zasobu nadrzędnego. Gdy ID-JAG nie ma `resource`, musi to być zasób klienta, a token jest wydawany dla niego.
 * Klient, który zarejestrował `authorization_details_types`, dostaje tylko te typy.
 * Szczegóły nie dodają zakresów ani zasobów, dla których klient nie jest zarejestrowany.
 * Żądanie, które samo ma parametr `authorization_details`, jest odrzucane z `invalid_authorization_details`. Aby dostać mniej szczegółów, klient prosi IdP o ID-JAG z mniejszą ich liczbą. Parametr `resource`, który pomija zasób któregoś szczegółu, kończy się błędem `invalid_target`.

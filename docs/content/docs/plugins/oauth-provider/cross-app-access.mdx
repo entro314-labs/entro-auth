@@ -260,10 +260,14 @@ The client adds the parameter to its request, as one JSON string:
 The granted details are in the ID-JAG's `authorization_details` claim, in the response, and in what `allowIssuance` receives. A request is granted whole or refused whole with `invalid_authorization_details`:
 
 * Each `type` is declared for the audience. Nothing is passed on unchecked.
-* `validate` returns the detail to grant, and only that value is used. Return nothing to refuse. The input comes from the client, so check every field and refuse unknown ones, as `z.strictObject` does. A returned value that leaves out a field the client sent refuses the request.
-* Each entry in `locations` is one of the audience's `resources`, or a URL under one: `https://api.chat.example/v1` covers `https://api.chat.example/v1/channels`, but not `https://api.chat.example/v10`. When the request names a `resource`, the location must be under that one. An audience without `resources` accepts no `locations`.
-* A location is an `https` URL without user name, fragment, or `.` and `..` path segments, with an international host name in its `xn--` form. `http` is accepted only on `localhost` and loopback addresses.
-* A request has at most 64 details, and at most 4096 characters once URL-encoded.
+* `validate` returns the detail to grant, and only that value is used. Return nothing to refuse. The input comes from the client, so check every field and refuse unknown ones at every depth, as `z.strictObject` does.
+* A returned value that leaves out something the client sent refuses the request: a field at any depth, one turned into `null`, a value of a list, or an object of a list. The value of a field may differ, so keep what you normalize equivalent. You may add fields.
+* A detail with a number JSON cannot carry exactly, such as `1e999` or an integer beyond 2^53 - 1, or with a field named `__proto__`, `constructor` or `prototype`, is refused before `validate` runs. Use strings for amounts.
+* Each entry in `locations` is one of the audience's `resources`, or a URL under one: `https://api.chat.example/v1` covers `https://api.chat.example/v1/channels`, but not `https://api.chat.example/v10`. An audience without `resources` accepts no `locations`.
+* A location belongs to the most specific resource it is under. With `https://api.chat.example/v1/admin` listed too, `https://api.chat.example/v1/admin/users` belongs to that one, never to its parent. When the request names a `resource`, it must name the one the location belongs to. List nested resources, so that this server knows them.
+* A location must have only one possible reading. It is an `https` URL in ASCII, with an international host name in its `xn--` form, and without user name or fragment. Its path has no empty, `.` or `..` segments, no `;`, and no encoded slash, backslash or other delimiter, no encoded letter, digit, `-`, `.`, `_` or `~`, and nothing encoded twice. `http` is accepted only on `localhost` and loopback addresses.
+* A request has at most 64 details, and at most 4096 characters once URL-encoded, also after `validate` has added to them.
+* The types are the target's, so the `authorization_details_types` a client registered at this server do not limit them. To limit a client, check it in `validate` or `allowIssuance`.
 
 ## Accept ID-JAGs
 
@@ -471,7 +475,7 @@ oauthIdentityAssertionGrant({
 The access token and the token response then carry the granted details as `authorization_details`. For an opaque token, introspection returns them. Your API must check them before it acts. No refresh token is issued.
 
 * An ID-JAG with an undeclared type, or with a detail `validate` refuses, fails with `invalid_grant`, even from an IdP you trust. So does one with more than 64 details, or more than 4096 characters of them once URL-encoded.
-* Each entry in `locations` must be one of the ID-JAG's `resource` values or a URL under one, by the same rule as on the issuing side. When the ID-JAG has no `resource`, the resources of the client are searched, and the token is issued for those the locations are under.
+* Each entry in `locations` is held to the most specific of all your registered resources, by the same rule as on the issuing side. That resource must be enabled and among the ID-JAG's `resource` values. A location under a nested resource the ID-JAG or the client does not have is refused, not taken for a part of its parent. When the ID-JAG has no `resource`, it must be a resource of the client, and the token is issued for it.
 * A client that registered `authorization_details_types` gets only those types.
 * The details add no scopes and no resources the client is not registered for.
 * A request that has an `authorization_details` parameter itself is refused with `invalid_authorization_details`. To get fewer details, the client asks the IdP for an ID-JAG with fewer. A `resource` parameter that leaves out the resource of a detail fails with `invalid_target`.
