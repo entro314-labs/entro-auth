@@ -28,15 +28,17 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 		throw APIError.from("UNAUTHORIZED", TWO_FACTOR_ERROR_CODES[errorKey]);
 	};
 
-	const session = await getAuthoritativeSessionFromCtx(ctx);
+	const twoFactorCookie = ctx.context.createAuthCookie(TWO_FACTOR_COOKIE_NAME);
+	const signedTwoFactorCookie = await getSignedCookie(
+		ctx,
+		twoFactorCookie.name,
+	);
+	// A challenge says who is signing in. A session that comes with it, by
+	// cookie or by bearer token, may be somebody else's: it is not even read.
+	const session = signedTwoFactorCookie
+		? null
+		: await getAuthoritativeSessionFromCtx(ctx);
 	if (!session) {
-		const twoFactorCookie = ctx.context.createAuthCookie(
-			TWO_FACTOR_COOKIE_NAME,
-		);
-		const signedTwoFactorCookie = await getSignedCookie(
-			ctx,
-			twoFactorCookie.name,
-		);
 		if (!signedTwoFactorCookie) {
 			throw APIError.from(
 				"UNAUTHORIZED",
@@ -51,6 +53,8 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			!verificationToken ||
 			!(new Date(verificationToken.expiresAt).getTime() > Date.now())
 		) {
+			// Over, and in the way of a check of the session if it stayed.
+			expireCookie(ctx, twoFactorCookie);
 			throw APIError.from(
 				"UNAUTHORIZED",
 				TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,

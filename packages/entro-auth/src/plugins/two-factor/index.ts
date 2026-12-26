@@ -20,6 +20,7 @@ import {
 	deleteSessionCookie,
 	expireCookie,
 	getSignedCookie,
+	parseSetCookieHeader,
 } from "../../cookies";
 import { constantTimeEqual, symmetricEncrypt } from "../../crypto";
 import { generateRandomString } from "../../crypto/random";
@@ -1108,6 +1109,28 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						});
 					}),
 				}),
+				{
+					/**
+					 * A sign-in left at its second step is given up when this
+					 * browser gets a session in another way. Its challenge would
+					 * be taken for what a code is sent for, and not the session.
+					 */
+					matcher: () => true,
+					handler: createAuthMiddleware(async (ctx) => {
+						const challenge = ctx.context.createAuthCookie(
+							TWO_FACTOR_COOKIE_NAME,
+						);
+						if (!ctx.getCookie(challenge.name)) return;
+						const set = parseSetCookieHeader(
+							ctx.context.responseHeaders?.get("set-cookie") ?? "",
+						);
+						const { name } = ctx.context.authCookies.sessionToken;
+						const token = set.get(name)?.value.split(".")[0];
+						const isNew =
+							!!token && token !== ctx.getCookie(name)?.split(".")[0];
+						if (isNew && !set.has(challenge.name)) expireCookie(ctx, challenge);
+					}),
+				},
 			],
 		},
 		schema: mergeSchema(schema, {

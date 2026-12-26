@@ -524,7 +524,7 @@ const { data, error } = await authClient.twoFactor.verifyTotp({ code });
 // On success the session cookie carries the new token, and data.token is that token.
 ```
 
-A wrong code leaves the session as it was and counts toward the account's lockout, the same as a wrong code at sign-in.
+A wrong code leaves the session as it was and counts toward the account's lockout, the same as a wrong code at sign-in. A request that also carries the two-factor cookie of a pending sign-in is the second step of that sign-in and not a check. The session that comes with it, by cookie or as a bearer token, is neither used nor changed.
 
 It stays the same session under a new token: its id and expiry are kept, and what was issued in it, such as an OAuth access token from the [OAuth provider](/docs/plugins/oauth-provider) or `mcp`, stays valid. The old token stops working, so a client that stores the token itself takes the new one from the answer.
 
