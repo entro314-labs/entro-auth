@@ -476,7 +476,11 @@ async function keepAccountCookie(
 		ctx.context.options.account?.storeAccountCookie &&
 		!hasPendingSetCookie(ctx, ctx.context.authCookies.accountData.name)
 	) {
-		const cookie = await readAccountCookieOf(ctx, session.user.id);
+		const cookie = await readAccountCookieOf(
+			ctx,
+			session.user.id,
+			isBearerSession(ctx, session.session),
+		);
 		if (cookie) {
 			await setAccountCookie(ctx, cookie.account, session.session.expiresAt);
 		}
@@ -1090,7 +1094,8 @@ export function expireCookie(
  * The account cookie of this user. One that names somebody else is refused and
  * cleared: it holds a provider's tokens, and came from another sign-in than
  * the session did. For a bearer token's session it is refused only: the cookie
- * may be right for the browser's own.
+ * may be right for the browser's own. That is the session of the request,
+ * unless `ofBearer` tells of the one this response sets.
  *
  * With a database that is what switching accounts leaves behind. Without one
  * the tokens are kept nowhere else, so the refusal is logged.
@@ -1100,6 +1105,7 @@ export function expireCookie(
 export async function readAccountCookieOf(
 	ctx: GenericEndpointContext,
 	userId: string,
+	ofBearer = !!ctx.context.sessionCookieRecord?.bearer?.sessionId,
 ) {
 	const cookie = await readAccountCookie(ctx);
 	// Some databases number their rows, and the cookie carries what they gave.
@@ -1107,8 +1113,6 @@ export async function readAccountCookieOf(
 		return cookie;
 	}
 	const record = ctx.context.sessionCookieRecord;
-	// Beside a bearer token, the cookies are another session's.
-	const ofBearer = !!record?.bearer?.sessionId;
 	if (
 		!hasServerAccountStore(ctx.context.options) &&
 		!record?.accountCookieRefused

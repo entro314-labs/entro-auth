@@ -1236,3 +1236,63 @@ it("hides the browser's session from later hooks, and no other cookie", async ()
 	// The session cookie is the bearer token's by now.
 	expect(seen.sort()).toEqual(["entro-auth.session_token", ...kept].sort());
 });
+
+it.each([true, false])(
+	"clears the account cookie of a session that a sign-in replaces (database: %s)",
+	async (database) => {
+		const secret = "a-secret-that-is-at-least-32-characters-long";
+		const logged: string[] = [];
+		const instance = await getTestInstance({
+			secret,
+			...(database ? {} : { database: undefined }),
+			session: { cookieCache: { enabled: true, refreshCache: false } },
+			account: { storeAccountCookie: true },
+			logger: {
+				log(level, message) {
+					if (level === "warn") logged.push(message);
+				},
+			},
+		});
+		const next = { email: "next@test.com", password: "password1234" };
+		await send(instance, "/sign-up/email", { body: { ...next, name: "N" } });
+		const other = await send(instance, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+		});
+		const sent = await send(instance, "/sign-in/email", { body: PERSON });
+		const { user } = await other.clone().json();
+		const account = await symmetricEncodeJWT(
+			{ id: "a", providerId: "google", accountId: "g", userId: user.id },
+			secret,
+			"entro-auth-account",
+		);
+		const headers = withCookies(other);
+		headers.set(
+			"cookie",
+			`${headers.get("cookie")}; entro-auth.account_data=${account}`,
+		);
+		headers.set(
+			"authorization",
+			`Bearer ${sent.headers.get("set-auth-token")}`,
+		);
+		// As the person of the token too: it is the browser that signs in.
+		for (const body of [next, PERSON]) {
+			logged.length = 0;
+			const signedIn = await send(instance, "/sign-in/email", {
+				headers,
+				body,
+			});
+
+			const set = parseSetCookieHeader(
+				signedIn.headers.get("set-cookie") ?? "",
+			);
+			expect(set.get("entro-auth.account_data")).toMatchObject({
+				value: "",
+				"max-age": 0,
+			});
+			const about = logged.filter((line) => line.includes("account cookie"));
+			expect(about).toEqual(
+				database ? [] : [expect.stringContaining("refused and cleared")],
+			);
+		}
+	},
+);
