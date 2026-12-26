@@ -1,7 +1,6 @@
-import { serializeSignedCookie } from "@entro-auth/call";
+import { serializeSignedCookie, verifySignedValue } from "@entro-auth/call";
 import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
-import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { isSessionAccepted } from "../../api";
 import {
@@ -99,18 +98,16 @@ export const bearer = (options?: BearerOptions | undefined) => {
 							).replace("=", "");
 							decodedToken = tryDecode(signed);
 						}
-						const [value = "", signature = ""] = decodedToken.split(".");
+						// As the session cookie is read, so that no token is accepted here
+						// and refused there.
 						const verified = await verifyWithSecrets(
 							c.context.secretConfig,
-							(secret) =>
-								createHMAC("SHA-256", "base64urlnopad")
-									.verify(secret, value, signature)
-									// Not base64: no secret made it.
-									.catch(() => null),
+							(secret) => verifySignedValue(decodedToken, secret),
 						);
 						if (!verified) {
 							return;
 						}
+						const { value } = verified;
 						const existingHeaders = (c.request?.headers ||
 							c.headers) as Headers;
 						const cookie = parseCookies(

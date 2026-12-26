@@ -771,3 +771,56 @@ describe("a live bearer token beside the cookie of another session", () => {
 		);
 	});
 });
+
+/** The cookie reader wants one signature, in padded base64. */
+describe("a bearer token in a form the session cookie is not read in", () => {
+	const malformed: { name: string; of: (token: string) => string }[] = [
+		{ name: "a third part", of: (token) => `${token}.junk` },
+		{ name: "no padding", of: (token) => token.replace(/=$/, "") },
+		{
+			name: "base64url",
+			of: (token) =>
+				token.replace(/[^.]+$/, (signature) =>
+					signature.replace(/\+/g, "-").replace(/\//g, "_"),
+				),
+		},
+	];
+
+	async function beside(of: (token: string) => string) {
+		const instance = await getTestInstance({});
+		let token = "";
+		// Only a signature with one of the two differs in base64url.
+		while (!/[+/]/.test(token)) {
+			const sent = await send(instance, "/sign-in/email", { body: PERSON });
+			token = decodeURIComponent(sent.headers.get("set-auth-token") ?? "");
+		}
+		expect(of(token)).not.toBe(token);
+		const other = await send(instance, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+		});
+		const headers = withCookies(other);
+		headers.set("authorization", `Bearer ${of(token)}`);
+		return { instance, headers };
+	}
+
+	it.each(malformed)("reads the cookie's session ($name)", async ({ of }) => {
+		const { instance, headers } = await beside(of);
+		const read = await send(instance, "/get-session", { headers });
+		expect((await read.json())?.user.email).toBe("other@test.com");
+	});
+
+	it.each(malformed)(
+		"signs the cookie's session out ($name)",
+		async ({ of }) => {
+			const { instance, headers } = await beside(of);
+			const out = await send(instance, "/sign-out", { headers, body: {} });
+			expect(out.status).toBe(200);
+			expect(out.headers.get("set-cookie")).toContain(
+				"session_token=; Max-Age=0",
+			);
+			headers.delete("authorization");
+			const read = await send(instance, "/get-session", { headers });
+			expect(await read.json()).toBeNull();
+		},
+	);
+});

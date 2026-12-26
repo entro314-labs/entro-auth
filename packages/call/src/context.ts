@@ -211,6 +211,34 @@ export type InputContext<
 		context?: Record<string, any>;
 	};
 
+/**
+ * Verifies a signed cookie's value, `<value>.<signature>`, the signature being
+ * padded base64.
+ *
+ * @returns The value without its signature, `false` when the secret did not
+ * sign it, or `null` when it is not in that form.
+ */
+export const verifySignedValue = async (
+	signed: string,
+	secret: string | BufferSource,
+): Promise<string | false | null> => {
+	const signatureStartPos = signed.lastIndexOf(".");
+	if (signatureStartPos < 1) {
+		return null;
+	}
+	const value = signed.substring(0, signatureStartPos);
+	const signature = signed.substring(signatureStartPos + 1);
+	if (signature.length !== 44 || !signature.endsWith("=")) {
+		return null;
+	}
+	const isVerified = await verifySignature(
+		signature,
+		value,
+		await getCryptoKey(secret),
+	);
+	return isVerified ? value : false;
+};
+
 export const createInternalContext = async (
 	context: InputContext<any, any>,
 	{
@@ -285,22 +313,7 @@ export const createInternalContext = async (
 			if (!value) {
 				return null;
 			}
-			const signatureStartPos = value.lastIndexOf(".");
-			if (signatureStartPos < 1) {
-				return null;
-			}
-			const signedValue = value.substring(0, signatureStartPos);
-			const signature = value.substring(signatureStartPos + 1);
-			if (signature.length !== 44 || !signature.endsWith("=")) {
-				return null;
-			}
-			const secretKey = await getCryptoKey(secret);
-			const isVerified = await verifySignature(
-				signature,
-				signedValue,
-				secretKey,
-			);
-			return isVerified ? signedValue : false;
+			return verifySignedValue(value, secret);
 		},
 		setCookie: (key: string, value: string, options?: CookieOptions) => {
 			const cookie = serializeCookie(key, value, options);
