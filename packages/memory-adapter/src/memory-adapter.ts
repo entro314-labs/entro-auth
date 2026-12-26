@@ -5,6 +5,7 @@ import type {
 	JoinConfig,
 } from "@entro-auth/core/db/adapter";
 import { createAdapterFactory } from "@entro-auth/core/db/adapter";
+import { EntroAuthError } from "@entro-auth/core/error";
 import {
 	insensitiveCompare,
 	insensitiveContains,
@@ -36,6 +37,19 @@ function indexById(rows: any[]): Map<unknown, any> {
 }
 
 /**
+ * A row that a conditional write of a transaction chose while the transaction
+ * had not changed it yet, and the condition it chose it by.
+ */
+interface Claim {
+	model: string;
+	id: unknown;
+	holds: (row: any) => boolean;
+}
+
+/** How often a transaction is run again when a claim of its turns out stale. */
+const MAX_TRANSACTION_ATTEMPTS = 5;
+
+/**
  * Commit a transaction onto the live database with a three-way merge so a
  * concurrent write that interleaved at an `await` point survives.
  *
@@ -48,7 +62,9 @@ function indexById(rows: any[]): Map<unknown, any> {
  * concurrent edit to a different row is preserved. A row the transaction did
  * change wins last-writer-wins over a concurrent edit to the same row, which is
  * acceptable for an in-memory development adapter; isolation is guaranteed only
- * at row/table granularity.
+ * at row/table granularity. A conditional write is the exception: `claims` are
+ * the rows such writes chose, and one that no longer holds its condition on
+ * `target` means the write must not have happened. Nothing is applied then.
  *
  * `target` is mutated in place so any reference held elsewhere (for example the
  * `db` object the caller passed to `memoryAdapter`) stays valid.
@@ -57,7 +73,12 @@ function mergeTransactionInto(
 	target: MemoryDB,
 	base: MemoryDB,
 	clone: MemoryDB,
-): void {
+	claims: Claim[],
+): boolean {
+	for (const { model, id, holds } of claims) {
+		const liveRow = target[model]?.find((row) => row.id === id);
+		if (!liveRow || !holds(liveRow)) return false;
+	}
 	const models = new Set([...Object.keys(base), ...Object.keys(clone)]);
 
 	for (const model of models) {
@@ -105,6 +126,7 @@ function mergeTransactionInto(
 
 		target[model] = merged;
 	}
+	return true;
 }
 
 /**
@@ -157,10 +179,15 @@ export const memoryAdapter = (
 	 * row/table changes, so a concurrent write that interleaved at an `await`
 	 * point survives either outcome. Isolation is at row/table granularity:
 	 * the in-memory adapter does not serialize writes, so two operations that
-	 * edit the same row resolve last-writer-wins. It is built for development
-	 * and tests, not production concurrency control.
+	 * edit the same row resolve last-writer-wins, unless one of them wrote on a
+	 * condition (`incrementOne`, `updateMany`) that the other has made untrue:
+	 * its transaction is run again then. It is built for development and tests,
+	 * not production concurrency control.
 	 */
-	const buildAdapterFactory = (activeDb: MemoryDB) =>
+	const buildAdapterFactory = (
+		activeDb: MemoryDB,
+		transaction?: { base: MemoryDB; claims: Claim[] },
+	) =>
 		createAdapterFactory({
 			config: {
 				adapterId: "memory",
@@ -175,12 +202,21 @@ export const memoryAdapter = (
 					// pre-transaction state so the commit can apply only the rows the
 					// transaction changed, preserving writes that interleaved at an
 					// `await` point.
-					const base = structuredClone(activeDb);
-					const clone = structuredClone(activeDb);
-					const trxAdapter = buildAdapterFactory(clone)(lazyOptions!);
-					const result = await cb(trxAdapter);
-					mergeTransactionInto(activeDb, base, clone);
-					return result;
+					for (let i = 0; i < MAX_TRANSACTION_ATTEMPTS; i++) {
+						const base = structuredClone(activeDb);
+						const clone = structuredClone(activeDb);
+						const claims: Claim[] = [];
+						const trxAdapter = buildAdapterFactory(clone, { base, claims })(
+							lazyOptions!,
+						);
+						const result = await cb(trxAdapter);
+						if (mergeTransactionInto(activeDb, base, clone, claims)) {
+							return result;
+						}
+					}
+					throw new EntroAuthError(
+						"The transaction kept meeting other writes to the rows it changed. Try it again.",
+					);
 				},
 			},
 			adapter: ({ getFieldName, getDefaultFieldName, options }) => {
@@ -242,6 +278,116 @@ export const memoryAdapter = (
 					});
 				};
 
+				const evalClause = (record: any, clause: CleanedWhere): boolean => {
+					const { field, value, operator, mode = "sensitive" } = clause;
+					const isInsensitive =
+						mode === "insensitive" &&
+						(typeof value === "string" ||
+							(Array.isArray(value) &&
+								value.every((v) => typeof v === "string")));
+
+					switch (operator) {
+						case "in":
+							if (!Array.isArray(value)) {
+								throw new Error("Value must be an array");
+							}
+							if (isInsensitive) {
+								return insensitiveIn(record[field], value);
+							}
+							// @ts-expect-error
+							return value.includes(record[field]);
+						case "not_in":
+							if (!Array.isArray(value)) {
+								throw new Error("Value must be an array");
+							}
+							if (isInsensitive) {
+								return insensitiveNotIn(record[field], value);
+							}
+							// @ts-expect-error
+							return !value.includes(record[field]);
+						case "contains":
+							if (isInsensitive) {
+								return insensitiveContains(record[field], value);
+							}
+							return record[field]?.includes(value);
+						case "starts_with":
+							if (isInsensitive) {
+								return insensitiveStartsWith(record[field], value);
+							}
+							return record[field].startsWith(value);
+						case "ends_with":
+							if (isInsensitive) {
+								return insensitiveEndsWith(record[field], value);
+							}
+							return record[field].endsWith(value);
+						case "ne":
+							if (isInsensitive) {
+								return !insensitiveCompare(record[field], value);
+							}
+							// Mirror `eq null`: an unset field is null.
+							if (value === null) {
+								return record[field] != null;
+							}
+							return record[field] !== value;
+						case "gt":
+							return value != null && Boolean(record[field] > value);
+						case "gte":
+							return value != null && Boolean(record[field] >= value);
+						case "lt":
+							return value != null && Boolean(record[field] < value);
+						case "lte":
+							return value != null && Boolean(record[field] <= value);
+						default:
+							if (isInsensitive) {
+								return insensitiveCompare(record[field], value);
+							}
+							// Treat undefined and null as equivalent for `eq null`
+							// predicates. Rows created without a nullable field
+							// (the adapter factory's `transformInput` skips
+							// `undefined`) store the field as `undefined`; a
+							// CAS-style `WHERE field IS NULL` predicate from
+							// caller code must match those rows, mirroring SQL
+							// `IS NULL` and Mongo's missing-or-null semantics.
+							if (value === null) {
+								return record[field] == null;
+							}
+							return record[field] === value;
+					}
+				};
+
+				/** Whether a row meets every `AND` and, if there are any, one `OR`. */
+				const matches = (record: any, where: CleanedWhere[]): boolean => {
+					const orGroup = where.filter((clause) => clause.connector === "OR");
+					return (
+						where.every(
+							(clause) =>
+								clause.connector === "OR" || evalClause(record, clause),
+						) &&
+						(orGroup.length === 0 ||
+							orGroup.some((clause) => evalClause(record, clause)))
+					);
+				};
+
+				/** Notes the rows a conditional write is about to change. */
+				const claim = (
+					model: string,
+					where: CleanedWhere[],
+					records: any[],
+				) => {
+					if (!transaction) return;
+					const { base, claims } = transaction;
+					const baseById = indexById(base[model] ?? []);
+					for (const record of records) {
+						// One it changed or made itself is compared as it was then.
+						if (rowChanged(baseById.get(record.id), record)) continue;
+						claims.push({
+							model,
+							id: record.id,
+							holds: (row) => matches(row, where),
+						});
+					}
+				};
+
 				function convertWhereClause(
 					where: CleanedWhere[],
 					model: string,
@@ -252,104 +398,8 @@ export const memoryAdapter = (
 					const baseRecords = (() => {
 						const table = tableOf(model);
 
-						const evalClause = (record: any, clause: CleanedWhere): boolean => {
-							const { field, value, operator, mode = "sensitive" } = clause;
-							const isInsensitive =
-								mode === "insensitive" &&
-								(typeof value === "string" ||
-									(Array.isArray(value) &&
-										value.every((v) => typeof v === "string")));
-
-							switch (operator) {
-								case "in":
-									if (!Array.isArray(value)) {
-										throw new Error("Value must be an array");
-									}
-									if (isInsensitive) {
-										return insensitiveIn(record[field], value);
-									}
-									// @ts-expect-error
-									return value.includes(record[field]);
-								case "not_in":
-									if (!Array.isArray(value)) {
-										throw new Error("Value must be an array");
-									}
-									if (isInsensitive) {
-										return insensitiveNotIn(record[field], value);
-									}
-									// @ts-expect-error
-									return !value.includes(record[field]);
-								case "contains":
-									if (isInsensitive) {
-										return insensitiveContains(record[field], value);
-									}
-									return record[field]?.includes(value);
-								case "starts_with":
-									if (isInsensitive) {
-										return insensitiveStartsWith(record[field], value);
-									}
-									return record[field].startsWith(value);
-								case "ends_with":
-									if (isInsensitive) {
-										return insensitiveEndsWith(record[field], value);
-									}
-									return record[field].endsWith(value);
-								case "ne":
-									if (isInsensitive) {
-										return !insensitiveCompare(record[field], value);
-									}
-									// Mirror `eq null`: an unset field is null.
-									if (value === null) {
-										return record[field] != null;
-									}
-									return record[field] !== value;
-								case "gt":
-									return value != null && Boolean(record[field] > value);
-								case "gte":
-									return value != null && Boolean(record[field] >= value);
-								case "lt":
-									return value != null && Boolean(record[field] < value);
-								case "lte":
-									return value != null && Boolean(record[field] <= value);
-								default:
-									if (isInsensitive) {
-										return insensitiveCompare(record[field], value);
-									}
-									// Treat undefined and null as equivalent for `eq null`
-									// predicates. Rows created without a nullable field
-									// (the adapter factory's `transformInput` skips
-									// `undefined`) store the field as `undefined`; a
-									// CAS-style `WHERE field IS NULL` predicate from
-									// caller code must match those rows, mirroring SQL
-									// `IS NULL` and Mongo's missing-or-null semantics.
-									if (value === null) {
-										return record[field] == null;
-									}
-									return record[field] === value;
-							}
-						};
-
-						// Every `AND` condition has to hold, and with any `OR` condition
-						// at least one of those: the same reading the SQL adapters give.
-						const andGroup = where.filter(
-							(clause) => clause.connector === "AND" || !clause.connector,
-						);
-						const orGroup = where.filter((clause) => clause.connector === "OR");
-
-						let records = table.filter((record: any) => {
-							if (!where.length) {
-								return true;
-							}
-
-							const andMatches = andGroup.every((clause) =>
-								evalClause(record, clause),
-							);
-							const orMatches =
-								orGroup.length === 0 ||
-								orGroup.some((clause) => evalClause(record, clause));
-
-							return andMatches && orMatches;
-						});
+						// The same reading the SQL adapters give.
+						let records = table.filter((record: any) => matches(record, where));
 						if (select?.length && select.length > 0) {
 							records = records.map((record: any) =>
 								Object.fromEntries(
@@ -578,6 +628,7 @@ export const memoryAdapter = (
 					}) => {
 						const target = convertWhereClause(where, model, modelKey)[0];
 						if (!target) return null;
+						claim(model, where, [target]);
 						for (const [field, delta] of Object.entries(increment)) {
 							const current =
 								typeof target[field] === "number" ? target[field] : 0;
@@ -590,6 +641,7 @@ export const memoryAdapter = (
 					},
 					updateMany: async ({ model, modelKey = model, where, update }) => {
 						const res = convertWhereClause(where, model, modelKey);
+						claim(model, where, res);
 						res.forEach((record) => {
 							Object.assign(record, update);
 						});

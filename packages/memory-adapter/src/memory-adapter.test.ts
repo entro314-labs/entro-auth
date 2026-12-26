@@ -1,5 +1,8 @@
 import type { EntroAuthOptions } from "@entro-auth/core";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import type {
+	DBAdapter,
+	DBTransactionAdapter,
+} from "@entro-auth/core/db/adapter";
 import { describe, expect, it } from "vitest";
 import type { MemoryDB } from "./memory-adapter";
 import { memoryAdapter } from "./memory-adapter";
@@ -512,6 +515,101 @@ describe("memory adapter transaction isolation", () => {
  * @see https://www.sqlite.org/autoinc.html
  * @see https://www.postgresql.org/docs/current/functions-sequence.html
  */
+describe("memory adapter conditional writes in a transaction", () => {
+	const named = (name: string) => [
+		{ field: "id", value: "a" },
+		{ field: "name", value: name },
+	];
+	const rename = {
+		incrementOne: async (trx: DBTransactionAdapter, from: string) =>
+			(await trx.incrementOne({
+				model: "widget",
+				where: named(from),
+				increment: {},
+				set: { name: "from-tx" },
+			})) !== null,
+		updateMany: async (trx: DBTransactionAdapter, from: string) =>
+			(await trx.updateMany({
+				model: "widget",
+				where: named(from),
+				update: { name: "from-tx" },
+			})) === 1,
+	};
+
+	it.each(["incrementOne", "updateMany"] as const)(
+		"%s does not write over a row that another write has changed by the commit",
+		async (method) => {
+			const { adapter } = setup();
+			await seedWidget(adapter, "a", "original");
+			const wrote: boolean[] = [];
+			await adapter.transaction(async (trx) => {
+				wrote.push(await rename[method](trx, "original"));
+				if (wrote.length === 1) {
+					await adapter.update({
+						model: "widget",
+						where: [{ field: "id", value: "a" }],
+						update: { name: "from-outside" },
+					});
+				}
+			});
+			// Run again, it saw the other write and left it.
+			expect(wrote).toEqual([true, false]);
+			expect(
+				await adapter.findOne({
+					model: "widget",
+					where: [{ field: "id", value: "a" }],
+				}),
+			).toMatchObject({ name: "from-outside" });
+		},
+	);
+
+	it("runs once when the other write leaves the condition true, or its own change makes it so", async () => {
+		const { adapter } = setup();
+		await seedWidget(adapter, "a", "original");
+		let runs = 0;
+		await adapter.transaction(async (trx) => {
+			runs += 1;
+			await trx.update({
+				model: "widget",
+				where: [{ field: "id", value: "a" }],
+				update: { name: "mine" },
+			});
+			await seedWidget(adapter, "b", "other");
+			expect(await rename.incrementOne(trx, "mine")).toBe(true);
+		});
+		expect(runs).toBe(1);
+		expect(
+			await adapter.findOne({
+				model: "widget",
+				where: [{ field: "id", value: "a" }],
+			}),
+		).toMatchObject({ name: "from-tx" });
+	});
+
+	it("gives up when it never gets through, and changes nothing", async () => {
+		const { adapter } = setup();
+		await seedWidget(adapter, "a", "name-0");
+		let runs = 0;
+		await expect(
+			adapter.transaction(async (trx) => {
+				await rename.incrementOne(trx, `name-${runs}`);
+				runs += 1;
+				await adapter.update({
+					model: "widget",
+					where: [{ field: "id", value: "a" }],
+					update: { name: `name-${runs}` },
+				});
+			}),
+		).rejects.toThrow("kept meeting other writes");
+		expect(
+			await adapter.findOne({
+				model: "widget",
+				where: [{ field: "id", value: "a" }],
+			}),
+		).toMatchObject({ name: `name-${runs}` });
+	});
+});
+
 describe("memory adapter serial ids", () => {
 	it("does not reuse a stored serial id after a delete", async () => {
 		const db: MemoryDB = { widget: [] };
