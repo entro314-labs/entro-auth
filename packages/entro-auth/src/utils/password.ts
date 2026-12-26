@@ -4,7 +4,11 @@ import {
 	runWithTransaction,
 } from "@entro-auth/core/context";
 import type { User } from "@entro-auth/core/db";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+	EntroAuthError,
+} from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 
 export function assertPasswordNotTooShort(
@@ -74,7 +78,8 @@ export async function revokeOnceCommitted(
  * The application's `onPasswordReset` follows, and then `andThen`.
  *
  * All of them also run after a second revocation that failed: the password is
- * replaced by then. That failure is thrown at the end.
+ * replaced by then. That failure is what is thrown at the end, whatever else
+ * failed after it.
  *
  * @param andThen What else the caller does for a reset that went through.
  */
@@ -143,13 +148,35 @@ export async function resetCredentialPassword(
 			failures.push(error);
 		}
 	}
+	if (!failures.length) {
+		try {
+			await ctx.context.options.emailAndPassword?.onPasswordReset?.(
+				{ user },
+				ctx.request,
+			);
+			await andThen?.();
+		} catch (error) {
+			failures.push(error);
+		}
+	}
+	if (unrevoked.length) {
+		// Ahead of what failed later, which can be an answer of its own and read
+		// as a reset that was refused. The log may not have told of it.
+		const errors = [...unrevoked, ...failures];
+		throw new EntroAuthError(
+			"The password was reset, but sessions made with the old one may still be live",
+			{
+				cause:
+					errors.length > 1
+						? new AggregateError(
+								errors,
+								"More than one step failed after the password was saved",
+							)
+						: errors[0],
+			},
+		);
+	}
 	if (failures.length) throw failures[0];
-	await ctx.context.options.emailAndPassword?.onPasswordReset?.(
-		{ user },
-		ctx.request,
-	);
-	await andThen?.();
-	if (unrevoked.length) throw unrevoked[0];
 }
 
 export async function validatePassword(

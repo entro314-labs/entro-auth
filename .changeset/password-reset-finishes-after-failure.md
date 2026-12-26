@@ -1,5 +1,9 @@
 ---
-"entro-auth": patch
+"entro-auth": minor
 ---
 
-A password reset that was saved is announced even if the sessions could not be revoked afterwards, for example because the store that keeps them is down. Every plugin's `onPasswordReset`, your own `emailAndPassword.onPasswordReset` and, for a reset by email code, marking the address as verified run in that case too. The request still answers with the error.
+BREAKING: The `onPasswordReset` callbacks also run after a password reset that was saved when its second revocation of the sessions failed, for example because the store that keeps them is down. That goes for every plugin's, for your own `emailAndPassword.onPasswordReset` and, for a reset by email code, for marking the address as verified. They were skipped, although the password was changed. The request still answers 500, whatever the callbacks do.
+
+Sessions in secondary storage are removed there after the save by the first revocation too. If only that fails, the callbacks are skipped as before.
+
+**What to do:** if your callback assumes that every session of the user is gone, check that before you rely on it.
