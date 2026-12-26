@@ -1,12 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
+  // The tests are a project of their own (tsconfig.test.json). They import
+  // the main package, which this one does not depend on: in the same project,
+  // the declarations built for publishing took a copy of its types, and one
+  // name in the copy pointed nowhere.
   "include": ["./src", "./package.json"],
+  "exclude": ["./src/**/*.test.ts", "**/dist/**", "**/node_modules/**"],
   "references": [
     {
       "path": "../core/tsconfig.json"
-    },
-    {
-      "path": "../entro-auth/tsconfig.json"
     }
   ]
 }
