@@ -687,6 +687,9 @@ export async function getResourceIdentifiers(
 	opts: OAuthOptions<Scope[]>,
 	clientId: string,
 ): Promise<{ registered: string[]; permitted: string[] }> {
+	// As in `getResource`: a configured resource whose start-up seed failed
+	// would be missing here, and a place under it would pass as its parent's.
+	await seedResourcesOnce(ctx.context, opts);
 	const rows = await findEveryRow<OAuthResource>(ctx, {
 		model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
 	});

@@ -209,6 +209,7 @@ async function boot({
 	rasGrant = {},
 	rasPlugins = [],
 	otherIssuers = [],
+	rasClientResources = [mcp],
 	idpAudience = {},
 	idpPlugins = [],
 	agentCredentials,
@@ -229,6 +230,8 @@ async function boot({
 	/** Extra ID-JAG grant options at the RAS. */
 	rasGrant?: Partial<OAuthIdentityAssertionGrantOptions>;
 	rasPlugins?: EntroAuthPlugin[];
+	/** The resources the RAS's clients are linked to. */
+	rasClientResources?: string[];
 	/** Issuers the RAS trusts besides the IdP. */
 	otherIssuers?: OAuthTrustedIdJagIssuer[];
 	/** Extra settings of the RAS as an audience of the IdP. */
@@ -340,7 +343,7 @@ async function boot({
 				token_endpoint_auth_method: "client_secret_post",
 				grant_types: rasGrantTypes,
 				scope: "read write",
-				resources: [mcp],
+				resources: rasClientResources,
 				...extra,
 			},
 		});
@@ -1100,11 +1103,14 @@ describe("ID-JAG", () => {
 				...payment,
 				amount: { currency: "eur", max: "10.00", checked: true },
 				tags: ["y", "x", "added"],
+				to: [...payment.to, { iban: "C", max: 3 }],
 			};
 			const { requestIdJag } = await boot({
 				idpAudience: typeOf(() => granted),
 			});
-			const { data } = await requestIdJag(request([payment]));
+			const { data } = await requestIdJag(
+				request([{ ...payment, tags: ["x", "y", "x"] }]),
+			);
 			expect(detailsOf(data!.access_token)).toEqual([granted]);
 		});
 
@@ -2212,6 +2218,41 @@ describe("ID-JAG", () => {
 								).toBeNull();
 							},
 						);
+
+						it("knows a configured one whose seed failed at start-up", async () => {
+							let isReady = false;
+							const { present, rasContext } = await bootDetails({
+								rasClientResources: [],
+								rasProvider: {
+									resources: [mcp, admin],
+									enforcePerClientResources: false,
+									// Fails the start-up seed after the parent's row is made.
+									identifierValidator: (identifier) => {
+										if (identifier === admin && !isReady) {
+											throw new Error("the database is not ready");
+										}
+										return true;
+									},
+								},
+							});
+							const rows = () =>
+								rasContext.adapter.findMany<{ identifier: string }>({
+									model: "oauthResource",
+								});
+							expect((await rows()).map((row) => row.identifier)).toEqual([
+								mcp,
+							]);
+							isReady = true;
+							expect(
+								(await present(inAdmin, { resource: mcp })).error,
+							).toMatchObject({
+								error: "invalid_grant",
+								error_description: expect.stringContaining(
+									`location ${admin}/x is not under a resource`,
+								),
+							});
+							expect(await rows()).toHaveLength(2);
+						});
 
 						it("refuses to narrow the token to the parent", async () => {
 							const { present, createRasClient } = await bootDetails(nested);
