@@ -7,7 +7,7 @@ import { entroAuth } from "entro-auth";
 import { getMigrations } from "entro-auth/db/migration";
 import { createPool } from "mysql2/promise";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * A password change that meets another write of the same password, not yet
@@ -42,7 +42,12 @@ const mysqlPool = createPool({ uri: mysqlUrl.toString(), timezone: "Z" });
 
 afterAll(async () => {
 	await pgPool.end();
-	await pgAdmin.query(`drop database if exists ${name} with (force)`);
+	// The pool's connections close a moment after `end()` resolves; a forced
+	// drop would cut them off mid-close.
+	await vi.waitFor(() => pgAdmin.query(`drop database if exists ${name}`), {
+		timeout: 5_000,
+		interval: 50,
+	});
 	await pgAdmin.end();
 	await mysqlPool.end();
 	await mysqlAdmin.query(`drop database if exists ${name}`);
