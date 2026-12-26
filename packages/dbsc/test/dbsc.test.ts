@@ -1139,6 +1139,42 @@ describe("dbsc and a session used through a bearer token", () => {
 		expect(response.headers.getSetCookie()).toEqual([]);
 	});
 
+	it("refreshes the browser's own bound session, and tells the token's nothing", async () => {
+		const { send, signIn, register, authorization, ofY, keysOfX } =
+			await world();
+		const browser = await createBrowser();
+		const challenge = readRegistrationChallenge(await signIn(browser));
+		const { session_identifier: id } = await (
+			await register(browser, challenge ?? "")
+		).json();
+		const bound = boundCookieName(browser.jar);
+		const before = await ofY();
+		const refresh = (proof?: string) =>
+			send(browser, "/dbsc/refresh", {
+				method: "POST",
+				headers: {
+					authorization,
+					"sec-secure-session-id": `"${id}"`,
+					...(proof ? { "secure-session-response": proof } : {}),
+				},
+			});
+
+		const asked = await refresh();
+		expect(asked.status).toBe(403);
+		expect(asked.headers.getSetCookie()).toEqual([]);
+		const [, next = ""] =
+			/^"([^"]+)"/.exec(asked.headers.get("secure-session-challenge") ?? "") ??
+			[];
+		const refreshed = await refresh(await browser.sign(next));
+
+		// The device's key names the session, and nothing else in the request.
+		expect(refreshed.status).toBe(200);
+		const set = parseSetCookieHeader(refreshed.headers.get("set-cookie") ?? "");
+		expect([...set.keys()]).toEqual([bound]);
+		expect(await ofY()).toBe(before);
+		expect(await keysOfX()).toEqual([null]);
+	});
+
 	it("refuses a registration that comes with the token", async () => {
 		const { send, phone, joined, authorization, browser, ofY, keysOfX } =
 			await world();
