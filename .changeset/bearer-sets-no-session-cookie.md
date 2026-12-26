@@ -10,7 +10,7 @@ BREAKING: A request that brings its session as a bearer token no longer gets tha
 - Stopping an impersonation with a bearer token gives the administrator's session back in the header only. It used to replace the session cookie as well.
 - A request that also carries the cookie of the same session has it refreshed, as before.
 - The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
-- A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out. If the token cannot be looked up because the session store fails, the request answers 500 and leaves both sessions as they are.
+- A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
 
 Impersonating a user is the one place where a bearer token's session is still written to a cookie on purpose. The signed `admin_session` cookie holds the administrator's session while the impersonation lasts, because it is the only way back to it for `stopImpersonating`.
 
