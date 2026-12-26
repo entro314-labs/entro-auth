@@ -973,24 +973,19 @@ export const resetPasswordEmailOTP = (opts: RequiredEmailOTPOptions) =>
 				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.USER_NOT_FOUND);
 			}
 			const passwordHash = await ctx.context.password.hash(ctx.body.password);
-			await resetCredentialPassword(ctx, user.user.id, passwordHash, () =>
-				atomicVerifyOTP(ctx, opts, identifier, ctx.body.otp),
+			await resetCredentialPassword(
+				ctx,
+				user.user,
+				passwordHash,
+				() => atomicVerifyOTP(ctx, opts, identifier, ctx.body.otp),
+				async () => {
+					// The code came to the address, which proves it.
+					if (user.user.emailVerified) return;
+					await ctx.context.internalAdapter.updateUser(user.user.id, {
+						emailVerified: true,
+					});
+				},
 			);
-
-			if (ctx.context.options.emailAndPassword?.onPasswordReset) {
-				await ctx.context.options.emailAndPassword.onPasswordReset(
-					{
-						user: user.user,
-					},
-					ctx.request,
-				);
-			}
-
-			if (!user.user.emailVerified) {
-				await ctx.context.internalAdapter.updateUser(user.user.id, {
-					emailVerified: true,
-				});
-			}
 
 			return ctx.json({
 				success: true,

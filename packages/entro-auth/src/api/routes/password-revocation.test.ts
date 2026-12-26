@@ -1,14 +1,18 @@
+import { APIError } from "@entro-auth/core/error";
 import { base32 } from "@entro-auth/core/utils/base32";
 import { getResetPasswordIdentifier } from "@entro-auth/core/utils/reset-password-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailOTP } from "../../plugins/email-otp";
+import { phoneNumber } from "../../plugins/phone-number";
 import { twoFactor } from "../../plugins/two-factor";
 import { nextTotpCode } from "../../plugins/two-factor/test-totp";
+import { username } from "../../plugins/username";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
-import type { EntroAuthOptions } from "../../types";
+import type { EntroAuthOptions, EntroAuthPlugin } from "../../types";
 
 const EMAIL = "person@test.com";
+const PHONE = "+15550001";
 const OLD = "old-password-1";
 const NEW = "new-password-1";
 const OLD_LINK = "a".repeat(24);
@@ -17,9 +21,10 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function memoryStorage(
-	parsed = false,
-): NonNullable<EntroAuthOptions["secondaryStorage"]> {
+type SecondaryStorage = NonNullable<EntroAuthOptions["secondaryStorage"]>;
+
+/** Secondary storage in memory, whose content and calls a test can touch. */
+function memoryStorage(parsed = false) {
 	const stored = new Map<string, string>();
 	// Some clients hand JSON back as the object it was.
 	const read = (key: string) => {
@@ -27,23 +32,26 @@ function memoryStorage(
 		return parsed && value?.startsWith("{") ? JSON.parse(value) : value;
 	};
 	return {
-		get: read,
-		set: (key, value) => {
-			stored.set(key, value);
-		},
-		delete: (key) => {
-			stored.delete(key);
-		},
-		getAndDelete: (key) => {
-			const value = read(key);
-			stored.delete(key);
-			return value;
-		},
-		increment: (key) => {
-			const count = Number(stored.get(key) ?? 0) + 1;
-			stored.set(key, String(count));
-			return count;
-		},
+		stored,
+		storage: {
+			get: read,
+			set: (key, value) => {
+				stored.set(key, value);
+			},
+			delete: (key) => {
+				stored.delete(key);
+			},
+			getAndDelete: (key) => {
+				const value = read(key);
+				stored.delete(key);
+				return value;
+			},
+			increment: (key) => {
+				const count = Number(stored.get(key) ?? 0) + 1;
+				stored.set(key, String(count));
+				return count;
+			},
+		} satisfies SecondaryStorage,
 	};
 }
 
@@ -52,19 +60,52 @@ async function setup({
 	parsed = false,
 	transactions = false,
 	secondStep = false,
+	session,
+	databaseHooks,
+	onPasswordReset,
+	plugins = [],
+	verify,
+}: {
+	secondaryStorage?: boolean;
+	parsed?: boolean;
+	transactions?: boolean;
+	secondStep?: boolean;
+	session?: EntroAuthOptions["session"];
+	databaseHooks?: EntroAuthOptions["databaseHooks"];
+	onPasswordReset?: () => Promise<void>;
+	plugins?: EntroAuthPlugin[];
+	verify?: (data: { hash: string; password: string }) => Promise<boolean>;
 } = {}) {
+	const memory = memoryStorage(parsed);
 	let token = "";
 	let otp = "";
 	const instance = await getTestInstance(
 		{
-			...(secondaryStorage ? { secondaryStorage: memoryStorage(parsed) } : {}),
+			...(secondaryStorage ? { secondaryStorage: memory.storage } : {}),
+			session,
+			databaseHooks,
 			emailAndPassword: {
 				enabled: true,
+				onPasswordReset,
+				password: {
+					hash: async (password) => `hash:${password}`,
+					verify:
+						verify ??
+						(async ({ hash, password }) => hash === `hash:${password}`),
+				},
 				sendResetPassword: async (data) => {
 					token = data.token;
 				},
 			},
 			plugins: [
+				...plugins,
+				username(),
+				phoneNumber({
+					sendOTP: () => {},
+					sendPasswordResetOTP: ({ code }) => {
+						otp = code;
+					},
+				}),
 				twoFactor(),
 				emailOTP({
 					sendVerificationOTP: async (data) => {
@@ -84,6 +125,15 @@ async function setup({
 		body: { email: EMAIL, password: OLD, name: "Person" },
 	});
 	const { user } = await joined.clone().json();
+	await instance.db.update({
+		model: "user",
+		where: [{ field: "id", value: user.id }],
+		update: {
+			username: "person",
+			phoneNumber: PHONE,
+			phoneNumberVerified: true,
+		},
+	});
 	let cookies = withCookies(joined);
 	let secret = "";
 	if (secondStep) {
@@ -104,8 +154,9 @@ async function setup({
 		);
 	}
 	const { internalAdapter } = context;
-	const signIn = () =>
-		send(instance, "/sign-in/email", { body: { email: EMAIL, password: OLD } });
+	const signInWith = (password: string) =>
+		send(instance, "/sign-in/email", { body: { email: EMAIL, password } });
+	const signIn = () => signInWith(OLD);
 
 	/** The routes that end sessions with a new password. */
 	const routes = {
@@ -123,6 +174,14 @@ async function setup({
 			});
 			return send(instance, "/email-otp/reset-password", {
 				body: { email: EMAIL, otp, password: NEW },
+			});
+		},
+		"/phone-number/reset-password": async () => {
+			await send(instance, "/phone-number/request-password-reset", {
+				body: { phoneNumber: PHONE },
+			});
+			return send(instance, "/phone-number/reset-password", {
+				body: { phoneNumber: PHONE, otp, newPassword: NEW },
 			});
 		},
 		"/change-password": () =>
@@ -169,15 +228,32 @@ async function setup({
 	};
 	return {
 		instance,
+		memory,
+		context,
+		linkToken: () => token,
 		internalAdapter,
 		user,
 		cookies,
 		secret,
 		signIn,
+		signInWith,
 		routes,
 		beforeTheWrite,
 		isLive,
 	};
+}
+
+const storages = [
+	{ name: "the database", secondaryStorage: false },
+	{ name: "secondary storage", secondaryStorage: true },
+];
+
+/** Has a reset link sent, and returns its token. */
+async function requestLink(world: Awaited<ReturnType<typeof setup>>) {
+	await send(world.instance, "/request-password-reset", {
+		body: { email: EMAIL },
+	});
+	return { token: world.linkToken() };
 }
 
 /**
@@ -187,12 +263,10 @@ async function setup({
 describe.each([
 	"/reset-password",
 	"/email-otp/reset-password",
+	"/phone-number/reset-password",
 	"/change-password",
 ] as const)("a session made while %s replaces the password", (path) => {
-	it.each([
-		{ name: "the database", secondaryStorage: false },
-		{ name: "secondary storage", secondaryStorage: true },
-	])(
+	it.each(storages)(
 		"does not outlast it, by the password alone (sessions in $name)",
 		async ({ secondaryStorage }) => {
 			const world = await setup({ secondaryStorage });
@@ -268,6 +342,206 @@ describe("a password reset that is refused", () => {
 		expect(expired.status).toBe(400);
 		expect(await world.isLive(world.cookies)).toBe(true);
 	});
+
+	it("ends no session, for a link that another request spent first", async () => {
+		const world = await setup();
+		const { token } = await requestLink(world);
+		const { password } = world.context;
+		const { hash } = password;
+		let owner = new Headers();
+		// Both found the link good. The other one goes through, and its owner
+		// signs in, before this one gets to spend it.
+		vi.spyOn(password, "hash").mockImplementationOnce(async (value) => {
+			const first = await send(world.instance, "/reset-password", {
+				body: { newPassword: NEW, token },
+			});
+			expect(first.status).toBe(200);
+			owner = withCookies(await world.signInWith(NEW));
+			return hash(value);
+		});
+		const second = await send(world.instance, "/reset-password", {
+			body: { newPassword: "somebody-elses-1", token },
+		});
+		expect((await second.json()).code).toBe("INVALID_TOKEN");
+		expect(await world.isLive(owner)).toBe(true);
+		expect((await world.signInWith(NEW)).status).toBe(200);
+	});
+});
+
+describe("a second revocation that fails", () => {
+	const DOWN = new Error("the store is down");
+	/** The first goes through, the one after the commit does not. */
+	const failSecond = (world: Awaited<ReturnType<typeof setup>>) => {
+		const remove = world.internalAdapter.deleteUserSessions;
+		let calls = 0;
+		vi.spyOn(world.internalAdapter, "deleteUserSessions").mockImplementation(
+			async (...args) => {
+				calls += 1;
+				if (calls === 2) throw DOWN;
+				return remove(...args);
+			},
+		);
+		return () => calls;
+	};
+
+	it.each([
+		"/reset-password",
+		"/email-otp/reset-password",
+		"/phone-number/reset-password",
+	] as const)(
+		"does not keep a reset from being announced, and is told (%s)",
+		async (path) => {
+			const told: string[] = [];
+			const world = await setup({
+				plugins: [
+					{
+						id: "listens",
+						onPasswordReset: async () => {
+							told.push("plugin");
+						},
+					},
+				],
+				onPasswordReset: async () => {
+					told.push("application");
+				},
+			});
+			const calls = failSecond(world);
+			const reset = await world.routes[path]();
+			expect(calls()).toBe(2);
+			expect(reset.status).toBe(500);
+			expect(told).toEqual(["plugin", "application"]);
+			if (path === "/email-otp/reset-password") {
+				const user = await world.internalAdapter.findUserById(world.user.id);
+				expect(user?.emailVerified).toBe(true);
+			}
+		},
+	);
+
+	it("does not keep a reset from being announced with the whole store down", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			secondaryStorage: true,
+			session: { storeSessionInDatabase: true },
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		const { token } = await requestLink(world);
+		vi.spyOn(world.memory.storage, "delete").mockImplementation(() => {
+			throw DOWN;
+		});
+		const reset = await send(world.instance, "/reset-password", {
+			body: { newPassword: NEW, token },
+		});
+		expect(reset.status).toBe(500);
+		expect(told).toEqual(["application"]);
+	});
+
+	it.each([
+		{ revocation: "works", fails: false },
+		{ revocation: "fails as well", fails: true },
+	])(
+		"changes nothing for a plugin's own failure (the revocation $revocation)",
+		async ({ fails }) => {
+			const told: string[] = [];
+			const world = await setup({
+				plugins: [
+					{
+						id: "fails",
+						onPasswordReset: async () => {
+							throw new APIError("BAD_REQUEST", { code: "PLUGIN_FAILED" });
+						},
+					},
+					{
+						id: "listens",
+						onPasswordReset: async () => {
+							told.push("plugin");
+						},
+					},
+				],
+				onPasswordReset: async () => {
+					told.push("application");
+				},
+			});
+			if (fails) failSecond(world);
+			const reset = await world.routes["/email-otp/reset-password"]();
+			expect((await reset.json()).code).toBe("PLUGIN_FAILED");
+			// The other plugins are told. What follows them does not run.
+			expect(told).toEqual(["plugin"]);
+			const user = await world.internalAdapter.findUserById(world.user.id);
+			expect(user?.emailVerified).toBe(false);
+		},
+	);
+
+	it("is told of a reset as well when logging it fails", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		failSecond(world);
+		// The router logs the error it answers with too, which is not at issue.
+		let unlogged = 0;
+		vi.spyOn(world.context.logger, "error").mockImplementation((message) => {
+			if (!message.startsWith("Failed to revoke")) return;
+			unlogged += 1;
+			throw new Error("the logger is down");
+		});
+		const reset = await world.routes["/reset-password"]();
+		expect(reset.status).toBe(500);
+		expect(unlogged).toBe(1);
+		expect(told).toEqual(["application"]);
+	});
+});
+
+// The first holds with one revocation as well: it keeps the second from
+// running the hooks of a session again.
+describe("the delete hooks of the sessions a reset ends", () => {
+	it("run once for each", async () => {
+		const ended: string[] = [];
+		const world = await setup({
+			databaseHooks: {
+				session: {
+					delete: {
+						after: async (session) => {
+							ended.push(session.token);
+						},
+					},
+				},
+			},
+		});
+		const before = await world.internalAdapter.listSessions(world.user.id);
+		let raced = "";
+		world.beforeTheWrite(async () => {
+			raced = (await (await world.signIn()).json()).token;
+		});
+		expect((await world.routes["/reset-password"]()).status).toBe(200);
+		expect(ended.sort()).toEqual([...before.map((s) => s.token), raced].sort());
+	});
+
+	it.each(["/reset-password", "/change-password"] as const)(
+		"are asked twice when they keep one (%s)",
+		async (path) => {
+			let asked = 0;
+			const world = await setup({
+				databaseHooks: {
+					session: {
+						delete: {
+							before: async () => {
+								asked += 1;
+								return false;
+							},
+						},
+					},
+				},
+			});
+			asked = 0;
+			expect((await world.routes[path]()).status).toBe(200);
+			expect(asked).toBe(2);
+			expect(await world.isLive(world.cookies)).toBe(true);
+		},
+	);
 });
 
 /** Values kept there are JSON, in which a date is a string. */

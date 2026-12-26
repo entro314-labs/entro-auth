@@ -365,7 +365,7 @@ export const resetPassword = createAuthEndpoint(
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.USER_NOT_FOUND);
 		}
 		const hashedPassword = await ctx.context.password.hash(newPassword);
-		await resetCredentialPassword(ctx, userId, hashedPassword, async () => {
+		await resetCredentialPassword(ctx, user, hashedPassword, async () => {
 			// Consuming is the single-winner gate: of two concurrent requests with
 			// the same token, only the first gets the row back.
 			const consumed =
@@ -380,14 +380,6 @@ export const resetPassword = createAuthEndpoint(
 			}
 		});
 
-		if (ctx.context.options.emailAndPassword?.onPasswordReset) {
-			await ctx.context.options.emailAndPassword.onPasswordReset(
-				{
-					user,
-				},
-				ctx.request,
-			);
-		}
 		return ctx.json({
 			status: true,
 		});

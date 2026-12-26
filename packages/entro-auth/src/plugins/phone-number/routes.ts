@@ -1020,7 +1020,7 @@ export const resetPasswordPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 			);
 			await resetCredentialPassword(
 				ctx,
-				user.id,
+				user,
 				hashedPassword,
 				opts.verifyOTP
 					? undefined
@@ -1032,13 +1032,6 @@ export const resetPasswordPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 								ctx.body.otp,
 							),
 			);
-
-			if (ctx.context.options.emailAndPassword?.onPasswordReset) {
-				await ctx.context.options.emailAndPassword.onPasswordReset(
-					{ user },
-					ctx.request,
-				);
-			}
 
 			return ctx.json({
 				status: true,
