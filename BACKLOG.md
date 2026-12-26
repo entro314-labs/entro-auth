@@ -115,6 +115,13 @@ Shown every item that was not ported, open or deferred, the owner chose what to 
 - Delegated permissions failing closed (a fork's idea): this tree has no such plugin; `agent-auth` already refuses unknown constraint operators and token exchange unknown `may_act` members.
 - A translation-drift validator runs in `validate:docs` since the same day (`docs/scripts/validate-translations.ts`); it found 39 real differences in 21 older pages, now fixed.
 
+## Release 2.5.0 (2026-12-26)
+
+- Tag `v2.5.0` on `9b02eb3f5`, 31 packages published by the tag's workflow with provenance, `latest` = 2.5.0. Its notes open with four things to do before upgrading and 14 breaking changes; the owner was shown all of them in the question and chose to release and to upgrade the hosted service.
+- Checked from a clean install: the packages import, the CLI prints its version, `saml-idp keygen` writes its files where `@entro-auth/saml-idp` is installed and names the package to install where it is not, and the published declarations of `@entro-auth/infra` and `@entro-auth/cloudflare` hold together.
+- The hosted service runs on it since the same day (no table changes). Its flows were run on packed copies of the exact commit before the owner was asked: a burst of old-password sign-ins during a reset left 15 sessions alive on 2.4.0 and none on this version. The run also showed that the service counted a person as active for a session that was made and taken back in the same request; it counts at the end of the request now.
+- Not in this release: the rest of the password work, parked on `parked/password-rework` (next section).
+
 ## Before 2.5.0: what came after the owner's picks (2026-12-26)
 
 Everything the owner picked was on main; what follows came out of reviews of it and of a trial of the hosted service on the unreleased packages.
