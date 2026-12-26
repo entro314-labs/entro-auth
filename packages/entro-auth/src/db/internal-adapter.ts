@@ -49,7 +49,7 @@ import {
 	getStorageOption,
 	processIdentifier,
 } from "./verification-token-storage";
-import type { DatabaseHooksEntry } from "./with-hooks";
+import type { AskedOf, DatabaseHooksEntry } from "./with-hooks";
 import { getWithHooks } from "./with-hooks";
 
 function getTTLSeconds(expiresAt: Date | number, now = Date.now()): number {
@@ -175,14 +175,14 @@ export const createInternalAdapter = (
 	 */
 	const endPreservedSessions = (
 		where: Where[],
-		afterEnd?: () => Promise<void>,
+		afterEnd?: (sessions: AskedOf<Session>) => Promise<void>,
 	) => {
 		const liveSessions: Where[] = [
 			...where,
 			{ field: "expiresAt", value: new Date(), operator: "gt" },
 		];
-		return deleteManyWithHooks(liveSessions, "session", {
-			fn: async () => {
+		return deleteManyWithHooks<Session>(liveSessions, "session", {
+			fn: async (liveSessions, sessions) => {
 				await (
 					await getCurrentAdapter(adapter)
 				).updateMany({
@@ -190,7 +190,7 @@ export const createInternalAdapter = (
 					where: liveSessions,
 					update: { expiresAt: new Date() },
 				});
-				await afterEnd?.();
+				await afterEnd?.(sessions);
 			},
 			executeMainFn: false,
 		});
@@ -301,20 +301,27 @@ export const createInternalAdapter = (
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
 		revokedAt: number,
+		kept: readonly string[],
 	) {
 		if (!secondaryStorage) return;
 
-		const previousRevokedBefore = Number(
-			await secondaryStorage.get(revokedBeforeKey(userId)),
-		);
-		await secondaryStorage.set(
-			revokedBeforeKey(userId),
-			String(Math.max(revokedAt, previousRevokedBefore || 0)),
-			revokedBeforeTTL,
-		);
+		// The cutoff ends every session from before it, and would end one that a
+		// hook kept as well. The others are ended by their tokens then.
+		if (!kept.length) {
+			const previousRevokedBefore = Number(
+				await secondaryStorage.get(revokedBeforeKey(userId)),
+			);
+			await secondaryStorage.set(
+				revokedBeforeKey(userId),
+				String(Math.max(revokedAt, previousRevokedBefore || 0)),
+				revokedBeforeTTL,
+			);
+		}
 
 		const deletedTokens = new Set(
-			sessionReferences.map((session) => session.token),
+			sessionReferences
+				.map((session) => session.token)
+				.filter((token) => !kept.includes(token)),
 		);
 		for (const token of deletedTokens) {
 			await secondaryStorage.delete(token);
@@ -331,6 +338,7 @@ export const createInternalAdapter = (
 	async function queueCachedUserSessionDeletion(
 		userId: string,
 		sessionReferences?: readonly ActiveSessionReference[],
+		kept: readonly string[] = [],
 	) {
 		if (!secondaryStorage) return;
 
@@ -340,7 +348,7 @@ export const createInternalAdapter = (
 			sessionReferences ?? (await getActiveSessionReferences(userId));
 		const revokedAt = Date.now();
 		await queueAfterTransactionHook(
-			() => deleteCachedUserSessions(userId, references, revokedAt),
+			() => deleteCachedUserSessions(userId, references, revokedAt, kept),
 			{
 				// Queued with onError so it runs after another hook fails, then rethrown.
 				onError(error) {
@@ -366,31 +374,45 @@ export const createInternalAdapter = (
 	async function revokeCachedUserSessions(
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
+		asked?: AskedOf<Session>,
 	) {
 		const currentSessionReferences = await getActiveSessionReferences(userId);
-		await queueCachedUserSessionDeletion(userId, [
-			...sessionReferences,
-			...currentSessionReferences,
-		]);
+		await queueCachedUserSessionDeletion(
+			userId,
+			[
+				...sessionReferences,
+				...currentSessionReferences,
+				// The list can have missed one, which the rows did not.
+				...(asked?.others ?? []).map(({ token, expiresAt }) => ({
+					token,
+					expiresAt: new Date(expiresAt).getTime(),
+				})),
+			],
+			asked?.kept.map(({ token }) => token),
+		);
 	}
 
 	// Revoke before the delete.after hooks, which can throw.
 	async function deleteSessionRows(
 		userId: string,
-		onRowsDeleted: () => Promise<void>,
+		onRowsDeleted: (sessions: AskedOf<Session>) => Promise<void>,
 	) {
-		await deleteManyWithHooks([{ field: "userId", value: userId }], "session", {
-			fn: async (where) => {
-				const currentAdapter = await getCurrentAdapter(adapter);
-				const deleted = await currentAdapter.deleteMany({
-					model: "session",
-					where,
-				});
-				await onRowsDeleted();
-				return deleted;
+		await deleteManyWithHooks<Session>(
+			[{ field: "userId", value: userId }],
+			"session",
+			{
+				fn: async (where, sessions) => {
+					const currentAdapter = await getCurrentAdapter(adapter);
+					const deleted = await currentAdapter.deleteMany({
+						model: "session",
+						where,
+					});
+					await onRowsDeleted(sessions);
+					return deleted;
+				},
+				executeMainFn: false,
 			},
-			executeMainFn: false,
-		});
+		);
 	}
 
 	async function withVerificationConsumeLock<T>(
@@ -688,7 +710,7 @@ export const createInternalAdapter = (
 				await deleteWithHooks([{ field: "id", value: userId }], "user", {
 					fn: async (where) => {
 						if (!secondaryStorage || options.session?.storeSessionInDatabase) {
-							await deleteSessionRows(userId, revokeCachedSessions);
+							await deleteSessionRows(userId, () => revokeCachedSessions());
 						}
 						await deleteManyWithHooks(
 							[
@@ -1345,8 +1367,8 @@ export const createInternalAdapter = (
 			// active. The session index is read again at that point: a session
 			// created while delete.before hooks ran is missing from the first read,
 			// and its creation time can equal the cutoff.
-			const revokeCachedSessions = () =>
-				revokeCachedUserSessions(userId, sessionReferences);
+			const revokeCachedSessions = (sessions: AskedOf<Session>) =>
+				revokeCachedUserSessions(userId, sessionReferences, sessions);
 			if (ctx.options.session?.preserveSessionInDatabase) {
 				await endPreservedSessions(
 					[{ field: "userId", value: userId }],
@@ -1357,32 +1379,51 @@ export const createInternalAdapter = (
 			await deleteSessionRows(userId, revokeCachedSessions);
 		},
 		deleteSessions: async (sessionTokens: string[]) => {
-			if (secondaryStorage) {
+			let uncached = false;
+			// The cached copy of a session goes once its hook was asked: with rows
+			// that are preserved, nothing else serves a session that is kept.
+			const deleteCached = async (kept: Session[] = []) => {
+				uncached = true;
+				if (!secondaryStorage) return;
+				const stays = new Set(kept.map(({ token }) => token));
 				await Promise.all(
-					sessionTokens.map((token) => secondaryStorage.delete(token)),
+					sessionTokens
+						.filter((token) => !stays.has(token))
+						.map((token) => secondaryStorage.delete(token)),
 				);
-
-				if (!options.session?.storeSessionInDatabase) {
-					return;
-				}
-				if (ctx.options.session?.preserveSessionInDatabase) {
-					await endPreservedSessions([
-						{ field: "token", value: sessionTokens, operator: "in" },
-					]);
-					return;
-				}
+			};
+			if (secondaryStorage && !options.session?.storeSessionInDatabase) {
+				await deleteCached();
+				return;
 			}
-			await deleteManyWithHooks(
-				[
-					{
-						field: "token",
-						value: sessionTokens,
-						operator: "in",
+			const where: Where[] = [
+				{ field: "token", value: sessionTokens, operator: "in" },
+			];
+			try {
+				if (
+					secondaryStorage &&
+					ctx.options.session?.preserveSessionInDatabase
+				) {
+					await endPreservedSessions(where, ({ kept }) => deleteCached(kept));
+					return;
+				}
+				await deleteManyWithHooks<Session>(where, "session", {
+					fn: async (where, { kept }) => {
+						const currentAdapter = await getCurrentAdapter(adapter);
+						const deleted = await currentAdapter.deleteMany({
+							model: "session",
+							where,
+						});
+						await deleteCached(kept);
+						return deleted;
 					},
-				],
-				"session",
-				undefined,
-			);
+					executeMainFn: false,
+				});
+			} catch (error) {
+				// A hook or a database that fails has kept nothing.
+				if (!uncached) await deleteCached();
+				throw error;
+			}
 		},
 		findAccountOwnerByKey: async ({ providerId, accountId }) => {
 			const accountWithUser = await findAccountByExactKey<
