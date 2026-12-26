@@ -22,11 +22,12 @@ import { resolveClientCertificate } from "./client-certificate";
 import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
 import {
 	assertDetailsTypes,
-	findUncoveredLocation,
 	grantIdJagDetails,
 	INVALID_DETAILS,
+	locationsOf,
 } from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
+import { findCoveringResource } from "./resource-locations";
 import {
 	invalidateRefreshFamily,
 	isWithinRefreshTokenReuseInterval,
@@ -181,7 +182,9 @@ export interface OAuthIdJagAudience {
 	 * are never dropped or passed on unchecked.
 	 *
 	 * Each of a detail's `locations` must be one of `resources` or a URL under
-	 * one, and when the request names a `resource`, one of those or under it.
+	 * one. It belongs to the most specific of them, and when the request names
+	 * a `resource`, it must name that one. List nested resources too, so a
+	 * location under one is not taken for a part of its parent.
 	 *
 	 * @default undefined, `authorization_details` is refused
 	 */
@@ -662,13 +665,13 @@ async function grantRequestedDetails(
 			invalid,
 		},
 	);
-	const uncovered =
-		findUncoveredLocation(details, target.resources ?? []) ??
-		(resources.length ? findUncoveredLocation(details, resources) : undefined);
-	if (uncovered !== undefined) {
-		refuse(
-			`authorization_details location ${uncovered} is not under a resource of the audience${resources.length ? " that the request names" : ""}`,
-		);
+	for (const location of locationsOf(details)) {
+		const resource = findCoveringResource(location, target.resources ?? []);
+		if (!resource || (resources.length && !resources.includes(resource))) {
+			refuse(
+				`authorization_details location ${location} is not under a resource of the audience${resources.length ? " that the request names" : ""}`,
+			);
+		}
 	}
 	return details;
 }

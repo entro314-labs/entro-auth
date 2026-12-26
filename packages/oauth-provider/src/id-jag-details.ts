@@ -5,7 +5,6 @@ import {
 	readAuthorizationDetail,
 	validateAuthorizationDetails,
 } from "./authorization-details";
-import { findCoveringResource } from "./resource-locations";
 import type { OAuthAuthorizationDetail } from "./types";
 import type { Awaitable } from "./types/helpers";
 
@@ -105,12 +104,7 @@ export async function grantIdJagDetails<Input>(
 	});
 }
 
-/** The first location of `details` that no resource in `identifiers` covers. */
-export function findUncoveredLocation(
-	details: OAuthAuthorizationDetail[],
-	identifiers: readonly string[],
-): string | undefined {
-	return details
-		.flatMap((detail) => detail.locations ?? [])
-		.find((location) => !findCoveringResource(location, identifiers));
+/** Every location the details name. */
+export function locationsOf(details: OAuthAuthorizationDetail[]): string[] {
+	return details.flatMap((detail) => detail.locations ?? []);
 }

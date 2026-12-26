@@ -26,14 +26,14 @@ import {
 import type { OAuthIdJagAuthorizationDetailsTypes } from "./id-jag-details";
 import {
 	assertDetailsTypes,
-	findUncoveredLocation,
 	grantIdJagDetails,
+	locationsOf,
 } from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
 import { findCoveringResource } from "./resource-locations";
 import {
-	getClientResourceIdentifiers,
 	getResource,
+	getResourceIdentifiers,
 	resolveResourcePolicy,
 } from "./resources";
 import { createUserTokens, sameConfirmation } from "./token";
@@ -536,10 +536,12 @@ async function proveBinding(
 
 /**
  * Grants the `authorization_details` of an ID-JAG (draft §4.4.1): each detail
- * passes the check of a type this server declares and the client may use, and
- * each location lies under one of the ID-JAG's resources. Without a `resource`
- * claim, the client's resources are searched, and those the locations lie
- * under are returned for the token to be issued for.
+ * passes the check of a type this server declares and the client may use.
+ *
+ * Each location is held to the most specific of all registered resources, so
+ * one under a nested resource never passes as a part of its parent. That
+ * resource must be among those the ID-JAG names, or among the client's when it
+ * names none. `locations` maps each location to it.
  */
 async function grantClaimedDetails(
 	{ ctx, opts }: OAuthExtensionGrantHandlerInput,
@@ -547,7 +549,10 @@ async function grantClaimedDetails(
 	details: unknown,
 	client: SchemaClient<Scope[]>,
 	claimed: string[] | undefined,
-): Promise<{ details: OAuthAuthorizationDetail[]; resources: string[] }> {
+): Promise<{
+	details: OAuthAuthorizationDetail[];
+	locations: Map<string, string>;
+}> {
 	const granted = await grantIdJagDetails(details, {
 		types: options.authorizationDetailsTypes,
 		// RFC 9396 §10: a client that registered types is held to them.
@@ -561,21 +566,24 @@ async function grantClaimedDetails(
 				"the ID-JAG authorization_details claim is malformed, has an unsupported type, or is invalid for its type",
 			),
 	});
-	const locations = granted.flatMap((detail) => detail.locations ?? []);
-	if (!locations.length) return { details: granted, resources: claimed ?? [] };
-	const served =
-		claimed ?? (await getClientResourceIdentifiers(ctx, opts, client.clientId));
-	const resources = new Set<string>();
-	for (const location of locations) {
-		const resource = findCoveringResource(location, served);
-		if (!resource) {
+	const locations = new Map<string, string>();
+	const named = locationsOf(granted);
+	if (!named.length) return { details: granted, locations };
+	const { registered, permitted } = await getResourceIdentifiers(
+		ctx,
+		opts,
+		client.clientId,
+	);
+	for (const location of named) {
+		const resource = findCoveringResource(location, registered);
+		if (!resource || !(claimed ?? permitted).includes(resource)) {
 			invalidGrant(
 				`the ID-JAG authorization_details location ${location} is not under a resource ${claimed ? "it grants" : "of the client"}`,
 			);
 		}
-		resources.add(resource);
+		locations.set(location, resource);
 	}
-	return { details: granted, resources: claimed ?? [...resources] };
+	return { details: granted, locations };
 }
 
 function allowsPublicClients(trusted: OAuthTrustedIdJagIssuer): boolean {
@@ -691,9 +699,9 @@ async function redeemIdJag(
 	}
 
 	const claimedIdentifiers = claimedResources(claims.resource);
-	const { details, resources: granted } =
+	const grant =
 		claims.authorization_details === undefined
-			? { details: undefined, resources: claimedIdentifiers }
+			? undefined
 			: await grantClaimedDetails(
 					input,
 					options,
@@ -701,9 +709,10 @@ async function redeemIdJag(
 					client,
 					claimedIdentifiers,
 				);
+	const granted = claimedIdentifiers ?? [...new Set(grant?.locations.values())];
 	// Each resource the identity provider granted must be one this server
 	// governs, or the grant was not meant for it.
-	for (const identifier of granted ?? []) {
+	for (const identifier of granted) {
 		const resource = await getResource(ctx, opts, identifier);
 		if (!resource || resource.disabled) {
 			invalidGrant(`the ID-JAG resource ${identifier} is not served here`);
@@ -723,15 +732,16 @@ async function redeemIdJag(
 			"the ID-JAG does not grant the requested resource",
 		);
 	}
-	const resources = requested.length ? requested : (granted ?? []);
+	const resources = requested.length ? requested : granted;
 	// Refused, not dropped, when it narrows the token away from a detail.
-	const uncovered = details && findUncoveredLocation(details, resources);
-	if (uncovered !== undefined) {
-		tokenError(
-			"BAD_REQUEST",
-			"invalid_target",
-			`the ID-JAG grants authorization_details for ${uncovered}, which is not under the requested resource`,
-		);
+	for (const [location, resource] of grant?.locations ?? []) {
+		if (!resources.includes(resource)) {
+			tokenError(
+				"BAD_REQUEST",
+				"invalid_target",
+				`the ID-JAG grants authorization_details for ${location}, which belongs to the resource ${resource}, not to the requested one`,
+			);
+		}
 	}
 
 	// The identity provider's grant, narrowed by the request and by what this
@@ -772,7 +782,7 @@ async function redeemIdJag(
 		scopes: effectiveScopes,
 		resources: resources.length ? resources : undefined,
 		idToken: false,
-		authorizationDetails: details,
+		authorizationDetails: grant?.details,
 		detailLocationsMatched: true,
 		confirmation: binding,
 		// Spent only once every check and `beforeTokenIssuance` accepted it.

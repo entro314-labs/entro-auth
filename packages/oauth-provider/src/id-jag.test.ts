@@ -1026,6 +1026,27 @@ describe("ID-JAG", () => {
 			});
 		});
 
+		it("holds a location to the most specific resource of the audience", async () => {
+			const admin = `${mcp}/admin`;
+			const { requestIdJag } = await boot({
+				idpAudience: { ...chatTypes, resources: [mcp, admin] },
+			});
+			const ask = (location: string, resource: string | string[]) =>
+				requestIdJag({
+					...request([{ ...chatDetail, locations: [location] }]),
+					resource,
+				});
+			expect((await ask(`${admin}/x`, mcp)).error).toMatchObject({
+				error: "invalid_authorization_details",
+			});
+			expect((await ask(`${mcp}/%61dmin/x`, mcp)).error).toMatchObject({
+				error: "invalid_authorization_details",
+			});
+			expect((await ask(`${admin}/x`, admin)).error).toBeNull();
+			expect((await ask(`${admin}/x`, [mcp, admin])).error).toBeNull();
+			expect((await ask(channels, mcp)).error).toBeNull();
+		});
+
 		it("refuses locations for an audience without registered resources", async () => {
 			const { requestIdJag } = await boot({
 				idpAudience: { ...chatTypes, resources: undefined },
@@ -2007,6 +2028,95 @@ describe("ID-JAG", () => {
 							});
 						},
 					);
+
+					describe("under a nested resource", () => {
+						const admin = `${mcp}/admin`;
+						const nested = {
+							rasProvider: { resources: [mcp, admin] },
+						};
+						const inAdmin = at(`${admin}/x`);
+
+						it.each([true, false])(
+							"refuses one the client is not linked to, disabled: %s",
+							async (disabled) => {
+								const { present, rasContext } = await bootDetails(nested);
+								await rasContext.adapter.update({
+									model: "oauthResource",
+									where: [{ field: "identifier", value: admin }],
+									update: { disabled },
+								});
+								// The agent is linked to the parent only.
+								for (const resource of [undefined, mcp]) {
+									expect(
+										(await present(inAdmin, { resource })).error,
+									).toMatchObject({
+										error: "invalid_grant",
+										error_description: expect.stringContaining(
+											`location ${admin}/x is not under a resource`,
+										),
+									});
+								}
+								expect(
+									(await present(at(channels), { resource: mcp })).error,
+								).toBeNull();
+							},
+						);
+
+						it("refuses to narrow the token to the parent", async () => {
+							const { present, createRasClient } = await bootDetails(nested);
+							const client = await createRasClient({
+								resources: [mcp, admin],
+							});
+							const claims = { resource: [mcp, admin] };
+							expect(
+								(await present(inAdmin, claims, { resource: mcp }, client))
+									.error,
+							).toMatchObject({ error: "invalid_target" });
+							const { data } = await present(
+								inAdmin,
+								claims,
+								{ resource: admin },
+								client,
+							);
+							expect(decodeJwt(data!.access_token).aud).toBe(admin);
+						});
+
+						it("issues the token for the nested resource, under its rules", async () => {
+							const { present, createRasClient, rasContext } =
+								await bootDetails(nested);
+							const client = await createRasClient({
+								resources: [mcp, admin],
+							});
+							const claims = { resource: undefined };
+							const { data } = await present(inAdmin, claims, {}, client);
+							expect(decodeJwt(data!.access_token).aud).toBe(admin);
+							await rasContext.adapter.update({
+								model: "oauthResource",
+								where: [{ field: "identifier", value: admin }],
+								update: { dpopBoundAccessTokensRequired: true },
+							});
+							expect(
+								(await present(inAdmin, claims, {}, client)).error,
+							).toMatchObject({ error: "invalid_dpop_proof" });
+						});
+
+						it.each([
+							`${mcp}/%61dmin/x`,
+							`${mcp}/admin%2Fx`,
+							`${mcp}//admin/x`,
+							`${mcp}/admin;p=1/x`,
+						])("refuses the spelling %s", async (location) => {
+							const { present, createRasClient } = await bootDetails(nested);
+							const client = await createRasClient({
+								resources: [mcp, admin],
+							});
+							for (const resource of [undefined, mcp]) {
+								expect(
+									(await present(at(location), { resource }, {}, client)).error,
+								).toMatchObject({ error: "invalid_grant" });
+							}
+						});
+					});
 
 					it("refuses to narrow the token away from a detail", async () => {
 						const { present, createRasClient } = await bootDetails();

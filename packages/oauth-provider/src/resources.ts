@@ -676,29 +676,29 @@ export async function getResourceCustomClaims(
 }
 
 /**
- * The identifiers of the resources a client may get tokens for: those linked
- * to it, or every resource when `enforcePerClientResources` is off. Disabled
- * resources are included.
+ * Every registered resource identifier, disabled resources included, and the
+ * ones a client may get tokens for: those linked to it, or all of them when
+ * `enforcePerClientResources` is off.
  *
  * @internal
  */
-export async function getClientResourceIdentifiers(
+export async function getResourceIdentifiers(
 	ctx: GenericEndpointContext,
 	opts: OAuthOptions<Scope[]>,
 	clientId: string,
-): Promise<string[]> {
-	if (resolveEnforcePerClientResources(opts).value) {
-		const links = await findEveryRow<OAuthClientResource>(ctx, {
-			model:
-				opts.schema?.oauthClientResource?.modelName ?? "oauthClientResource",
-			where: [{ field: "clientId", value: clientId }],
-		});
-		return links.map((link) => link.resourceId);
-	}
+): Promise<{ registered: string[]; permitted: string[] }> {
 	const rows = await findEveryRow<OAuthResource>(ctx, {
 		model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
 	});
-	return rows.map((row) => row.identifier);
+	const registered = rows.map((row) => row.identifier);
+	if (!resolveEnforcePerClientResources(opts).value) {
+		return { registered, permitted: registered };
+	}
+	const links = await findEveryRow<OAuthClientResource>(ctx, {
+		model: opts.schema?.oauthClientResource?.modelName ?? "oauthClientResource",
+		where: [{ field: "clientId", value: clientId }],
+	});
+	return { registered, permitted: links.map((link) => link.resourceId) };
 }
 
 /**

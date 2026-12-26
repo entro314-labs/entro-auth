@@ -28,8 +28,9 @@ describe("authorization details locations", () => {
 			"https://api.example.com",
 		],
 		["an identifier that ends with a slash", `${api}/a`, `${api}/`],
-		["an encoded character that is no dot segment", `${api}/a%20b`, api],
-		["an encoded slash inside a segment", `${api}/group%2Fproject`, api],
+		["an encoded character that has no plain form", `${api}/a%20b`, api],
+		["an encoded character in either case", `${api}/caf%c3%A9`, api],
+		["the plain characters of a path", `${api}/a-b._~!$&'()*+,=:@/c`, api],
 		[
 			"loopback over http",
 			"http://localhost:3000/v1/a",
@@ -81,6 +82,43 @@ describe("authorization details locations", () => {
 			api,
 		],
 		["malformed percent encoding", `${api}/%zz`, api],
+		["a cut-off percent encoding", `${api}/a%2`, api],
+		["an encoded slash", `${api}/group%2Fproject`, api],
+		["an encoded backslash", `${api}/a%5Cb`, api],
+		["an encoded letter", `${api}/%61dmin`, api],
+		["an encoded digit", `${api}/a%31`, api],
+		["an encoded hyphen", `${api}/a%2Db`, api],
+		["an encoded dot inside a segment", `${api}/a%2eb`, api],
+		["an encoded underscore", `${api}/a%5fb`, api],
+		["an encoded tilde", `${api}/a%7eb`, api],
+		[
+			"an encoded letter in the identifier's path",
+			"https://api.example.com/%761/a",
+			api,
+		],
+		["dot segments encoded twice", `${api}/%252e%252e/admin`, api],
+		["a letter encoded twice", `${api}/%2561dmin`, api],
+		["a dot segment with a path parameter", `${api}/..;/admin`, api],
+		["a path parameter", `${api}/a;p=1/x`, api],
+		["an encoded semicolon", `${api}/a%3Bp=1/x`, api],
+		["an encoded question mark", `${api}/a%3Fb`, api],
+		["an encoded number sign", `${api}/a%23b`, api],
+		["an encoded control character", `${api}/a%00/x`, api],
+		["an empty segment", `${api}//admin`, api],
+		["an empty segment at the start", "https://api.example.com//v1", api],
+		["empty segments at the end", `${api}//`, api],
+		["a character outside ASCII", `${api}/caf\u00E9`, api],
+		["a character a URL may not have", `${api}/a|b`, api],
+		[
+			"a Kelvin sign in the host",
+			"https://\u212Ab.example.com/x",
+			"https://kb.example.com",
+		],
+		[
+			"a long s in the host",
+			"https://\u017F.example.com/x",
+			"https://s.example.com",
+		],
 		["an encoded dot in the host", "https://api%2eexample.com/v1", api],
 		["a full-width dot in the host", "https://api\uFF0Eexample.com/v1", api],
 		["a soft hyphen in the host", "https://api.exam\u00ADple.com/v1", api],
@@ -137,5 +175,70 @@ describe("authorization details locations", () => {
 			"https://api.example.com",
 		);
 		expect(findCoveringResource(api, [])).toBeUndefined();
+	});
+
+	it("never takes the parent for a place under a nested resource", () => {
+		const admin = `${api}/admin`;
+		const registered = [api, admin];
+		expect(findCoveringResource(`${admin}/x`, registered)).toBe(admin);
+		expect(findCoveringResource(`${api}/administrators`, registered)).toBe(api);
+		for (const spelling of [
+			"%61dmin/x",
+			"admin%2Fx",
+			"/admin/x",
+			"admin;p=1/x",
+			"admin%2f..%2fadmin/x",
+			"%2561dmin/x",
+			"Admin/x",
+			"ADMIN",
+		]) {
+			expect(
+				findCoveringResource(`${api}/${spelling}`, registered),
+				spelling,
+			).toBeUndefined();
+		}
+	});
+
+	it.each([
+		["encoded letters", `${api}/%61dmin`],
+		["a path parameter", `${api}/admin;v=2`],
+		["an empty segment", `${api}//admin`],
+		["a trailing slash", `${api}/admin/`],
+		["another letter case", `${api}/Admin`],
+		[
+			"a character outside ASCII in its host",
+			"https://\uFF41pi.example.com/v1/admin",
+		],
+	])(
+		"refuses a place that a nested identifier with %s may mean",
+		(_, nested) => {
+			expect(
+				findCoveringResource(`${api}/admin`, [api, nested]),
+			).toBeUndefined();
+			expect(findCoveringResource(`${api}/other`, [api, nested])).toBe(api);
+		},
+	);
+
+	it("does not take a wider resource for a query another one is registered with", () => {
+		const tenant = `${api}/admin?tenant=a`;
+		const registered = [api, tenant];
+		expect(findCoveringResource(tenant, registered)).toBe(tenant);
+		expect(
+			findCoveringResource(`${api}/admin?tenant=%61`, registered),
+		).toBeUndefined();
+		expect(
+			findCoveringResource(`${api}/admin?x=1&tenant=a`, registered),
+		).toBeUndefined();
+		expect(findCoveringResource(`${api}/admin`, registered)).toBe(api);
+		expect(findCoveringResource(`${api}/other?tenant=a`, registered)).toBe(api);
+	});
+
+	it("tells identifiers for the same place apart only by their exact text", () => {
+		const registered = [api, "https://API.example.com/v1", `${api}/`];
+		expect(findCoveringResource(api, registered)).toBe(api);
+		expect(findCoveringResource(`${api}/`, registered)).toBe(`${api}/`);
+		expect(
+			findCoveringResource(`${api}/a`, [api, "https://API.example.com/v1"]),
+		).toBeUndefined();
 	});
 });

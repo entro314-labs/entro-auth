@@ -1,53 +1,61 @@
 import { isLoopbackIP } from "@entro-auth/core/utils/host";
 
-// An absolute http(s) URL as written, without userinfo or fragment: the URL
-// parser would drop, move, or repair what this leaves out.
-const HTTP_URL = /^https?:\/\/([^/?#@\\]+)((?:\/[^?#]*)?)(?:\?[^#]*)?$/i;
+// An http(s) URL in printable ASCII without userinfo, fragment or backslash.
+const HTTP_URL = /^https?:\/\/([^/?#@\\]+)((?:\/[^?#\\]*)?)(?:\?[^#\\]*)?$/i;
+const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 const DEFAULT_PORTS: Record<string, string> = {
 	"http:": ":80",
 	"https:": ":443",
 };
-// Characters the URL parser removes or rewrites.
-const REWRITTEN = /[\s\p{Cc}\\]/u;
 
-/** Whether a path has a `.` or `..` segment, encoded or not. */
-function hasDotSegment(path: string): boolean {
-	let decoded: string;
-	try {
-		decoded = decodeURIComponent(path);
-	} catch {
-		// Malformed encoding is read differently by different servers.
-		return true;
-	}
-	return decoded
-		.split(/[\\/]/)
-		.some((segment) => segment === "." || segment === "..");
+// RFC 3986 §3.3 without `;`, which some servers cut a segment at. No segment
+// is empty; one `/` may end the path.
+const PATH = /^(?:\/(?:[\w.~!$&'()*+,=:@-]|%[\da-f]{2})+)*\/?$/i;
+// Encoded characters that servers disagree on: the unreserved ones, which have
+// a plain spelling (RFC 3986 §2.3), delimiters (`#`, `/`, `;`, `?`, `\`),
+// control characters, and a percent sign that starts another encoding.
+const AMBIGUOUS_ENCODING =
+	/%(?:2d|2e|3[\dbf]|4[1-9a-f]|5[0-9af]|6[1-9a-f]|7[0-9aef]|23|2f|5c|[01][\da-f]|25[\da-f]{2})/i;
+const DOT_SEGMENT = /\/\.{1,2}(?=\/|$)/;
+
+interface CanonicalUrl {
+	origin: string;
+	path: string;
+	search: string;
 }
 
 /**
- * Parses a URL that every reader understands alike, or returns `undefined`.
- * It must use https, or http on a loopback host as redirect URIs may.
+ * Reads a URL in its canonical form, or returns `undefined` for one that has a
+ * second reading: two servers must not disagree on what it names. It must use
+ * https, or http on a loopback host as redirect URIs may.
  */
-function parseUnambiguousUrl(value: string): URL | undefined {
+function parseCanonicalUrl(value: string): CanonicalUrl | undefined {
 	const [, authority, path] = HTTP_URL.exec(value) ?? [];
 	if (
 		authority === undefined ||
 		path === undefined ||
-		REWRITTEN.test(value) ||
-		hasDotSegment(path) ||
+		!PRINTABLE_ASCII.test(value) ||
+		!PATH.test(path) ||
+		AMBIGUOUS_ENCODING.test(path) ||
+		DOT_SEGMENT.test(path) ||
 		!URL.canParse(value)
 	) {
 		return undefined;
 	}
 	const url = new URL(value);
-	// The parser also decodes and maps hosts, such as `%2e` or a full-width dot
-	// to `.`. Only letter case and the default port may differ.
+	// The parser also decodes and repairs hosts, such as `%2e` to `.`. Only
+	// letter case and the default port may differ.
 	const host = authority.toLowerCase();
 	if (host !== url.host && host !== url.host + DEFAULT_PORTS[url.protocol]) {
 		return undefined;
 	}
 	const isLoopback = isLoopbackIP(url.hostname) || url.hostname === "localhost";
-	return url.protocol === "https:" || isLoopback ? url : undefined;
+	if (url.protocol !== "https:" && !isLoopback) return undefined;
+	return {
+		origin: url.origin,
+		path: (path || "/").replace(/%../g, (encoded) => encoded.toUpperCase()),
+		search: url.search,
+	};
 }
 
 /**
@@ -55,36 +63,84 @@ function parseUnambiguousUrl(value: string): URL | undefined {
  * and port, and the resource's path followed by the end or a `/`. A resource
  * identifier with a query covers only itself.
  */
-function covers(resource: URL, location: URL): boolean {
-	if (resource.search) return resource.href === location.href;
-	const directory = resource.pathname.endsWith("/")
-		? resource.pathname
-		: `${resource.pathname}/`;
-	return (
-		resource.origin === location.origin &&
-		(location.pathname === resource.pathname ||
-			location.pathname.startsWith(directory))
-	);
+function covers(resource: CanonicalUrl, location: CanonicalUrl): boolean {
+	if (resource.origin !== location.origin) return false;
+	if (resource.search) {
+		return (
+			resource.path === location.path && resource.search === location.search
+		);
+	}
+	const directory = resource.path.endsWith("/")
+		? resource.path
+		: `${resource.path}/`;
+	return location.path === resource.path || location.path.startsWith(directory);
 }
 
 /**
- * The resource identifier an RFC 9396 `locations` entry belongs to: the most
- * specific one that equals the location or that the location lies under.
- * `undefined` when there is none, or when the location is not an unambiguous
- * https URL.
+ * The segments of a path as the most lenient server could read them: decoded
+ * twice, without path parameters and empty segments, in one letter case.
+ */
+function looseSegments(path: string): string[] {
+	let decoded = path;
+	for (let round = 0; round < 2; round++) {
+		try {
+			decoded = decodeURIComponent(decoded);
+		} catch {
+			// Not an encoding any more: compared as it is.
+			break;
+		}
+	}
+	return decoded
+		.toLowerCase()
+		.split(/[\\/]/)
+		.map((segment) => segment.replace(/;.*/s, ""))
+		.filter(Boolean);
+}
+
+/**
+ * The resource an RFC 9396 `locations` entry belongs to: the most specific of
+ * `registered` that equals the location or that the location lies under.
+ *
+ * Pass every registered resource, not only those a request may use: a place
+ * under a nested resource must be held to that resource's rules, never to its
+ * parent's. For the same reason the answer is `undefined`, which refuses the
+ * location, when it is not a canonical https URL, or when a resource at least
+ * as specific matches only loosely: by letter case, a trailing slash, a query,
+ * or an identifier that has no canonical form itself.
  */
 export function findCoveringResource(
 	location: string,
-	identifiers: readonly string[],
+	registered: readonly string[],
 ): string | undefined {
-	const target = parseUnambiguousUrl(location);
+	const target = parseCanonicalUrl(location);
 	if (!target) return undefined;
-	let found: { identifier: string; length: number } | undefined;
-	for (const identifier of identifiers) {
-		const resource = parseUnambiguousUrl(identifier);
-		if (!resource || !covers(resource, target)) continue;
-		const { length } = resource.href;
-		if (!found || length > found.length) found = { identifier, length };
+	if (registered.includes(location)) return location;
+	const segments = looseSegments(target.path);
+	let best: { identifier?: string; depth: number; path: string } | undefined;
+	for (const identifier of registered) {
+		if (!URL.canParse(identifier)) continue;
+		const { origin, pathname, search } = new URL(identifier);
+		if (origin !== target.origin || (search && !target.search)) continue;
+		const loose = looseSegments(pathname);
+		if (!loose.every((segment, index) => segment === segments[index])) continue;
+		const resource = parseCanonicalUrl(identifier);
+		const matches = resource !== undefined && covers(resource, target);
+		const candidate = {
+			identifier: matches ? identifier : undefined,
+			depth: loose.length,
+			path: resource?.path ?? "",
+		};
+		if (!best || candidate.depth > best.depth) {
+			best = candidate;
+		} else if (candidate.depth === best.depth) {
+			// Two resources for one place: `/v1/` is more specific than `/v1`, and
+			// between any others there is no telling.
+			if (!best.identifier || !matches || candidate.path === best.path) {
+				best = { ...best, identifier: undefined };
+			} else if (candidate.path.length > best.path.length) {
+				best = candidate;
+			}
+		}
 	}
-	return found?.identifier;
+	return best?.identifier;
 }
