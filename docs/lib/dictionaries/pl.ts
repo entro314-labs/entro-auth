@@ -166,7 +166,7 @@ export const pl: Dictionary = {
 		install: "Instalacja",
 		themeLabel: "Zmień motyw kolorystyczny",
 		release: {
-			text: "Entro Auth 2.4 jest dostępne: wyszukiwanie i limity żądań w SCIM, bezwzględny czas życia sesji i szyfrowane sekrety dostawców tożsamości. Przed aktualizacją przeczytaj zmiany, które mogą coś zepsuć.",
+			text: "Entro Auth 2.5 jest dostępne: rotacja sekretów bez wylogowywania użytkowników, ściślejsze logowanie hasłem i drugim składnikiem oraz polecenia dostawcy tożsamości SAML w CLI. Przed aktualizacją przeczytaj zmiany, które mogą coś zepsuć.",
 			link: "Co nowego",
 			dismiss: "Zamknij ogłoszenie o wydaniu",
 		},

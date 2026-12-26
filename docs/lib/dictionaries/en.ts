@@ -151,7 +151,7 @@ export const en = {
 		install: "Install",
 		themeLabel: "Switch the colour theme",
 		release: {
-			text: "Entro Auth 2.4 is out: SCIM search and request limits, an absolute session lifetime and encrypted identity provider secrets. Read its breaking changes before you upgrade.",
+			text: "Entro Auth 2.5 is out: secret rotation that keeps people signed in, stricter password and two-factor sign-ins, and SAML identity provider commands in the CLI. Read its breaking changes before you upgrade.",
 			link: "What's new",
 			dismiss: "Dismiss the release announcement",
 		},
