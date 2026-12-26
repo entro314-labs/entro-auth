@@ -515,98 +515,85 @@ describe("memory adapter transaction isolation", () => {
  * @see https://www.sqlite.org/autoinc.html
  * @see https://www.postgresql.org/docs/current/functions-sequence.html
  */
-describe("memory adapter conditional writes in a transaction", () => {
-	const named = (name: string) => [
-		{ field: "id", value: "a" },
-		{ field: "name", value: name },
-	];
-	const rename = {
-		incrementOne: async (trx: DBTransactionAdapter, from: string) =>
-			(await trx.incrementOne({
-				model: "widget",
-				where: named(from),
-				increment: {},
-				set: { name: "from-tx" },
-			})) !== null,
-		updateMany: async (trx: DBTransactionAdapter, from: string) =>
-			(await trx.updateMany({
-				model: "widget",
-				where: named(from),
-				update: { name: "from-tx" },
-			})) === 1,
-	};
-
-	it.each(["incrementOne", "updateMany"] as const)(
-		"%s does not write over a row that another write has changed by the commit",
-		async (method) => {
-			const { adapter } = setup();
-			await seedWidget(adapter, "a", "original");
-			const wrote: boolean[] = [];
-			await adapter.transaction(async (trx) => {
-				wrote.push(await rename[method](trx, "original"));
-				if (wrote.length === 1) {
-					await adapter.update({
-						model: "widget",
-						where: [{ field: "id", value: "a" }],
-						update: { name: "from-outside" },
-					});
-				}
-			});
-			// Run again, it saw the other write and left it.
-			expect(wrote).toEqual([true, false]);
-			expect(
-				await adapter.findOne({
-					model: "widget",
-					where: [{ field: "id", value: "a" }],
-				}),
-			).toMatchObject({ name: "from-outside" });
-		},
-	);
-
-	it("runs once when the other write leaves the condition true, or its own change makes it so", async () => {
+describe("memory adapter guarded writes in a transaction", () => {
+	const only = [{ field: "id", value: "a" }];
+	const rename = async (trx: DBTransactionAdapter, from: string) =>
+		(await trx.incrementOne({
+			model: "widget",
+			where: [...only, { field: "name", value: from }],
+			increment: {},
+			set: { name: "from-tx" },
+		})) !== null;
+	const race = async (order: "before" | "after" | "never") => {
 		const { adapter } = setup();
 		await seedWidget(adapter, "a", "original");
-		let runs = 0;
-		await adapter.transaction(async (trx) => {
-			runs += 1;
+		await seedWidget(adapter, "b", "untouched");
+		const other = () =>
+			adapter.update({
+				model: "widget",
+				where: only,
+				update: { name: "from-outside" },
+			});
+		const wrote: boolean[] = [];
+		const transaction = adapter.transaction(async (trx) => {
 			await trx.update({
 				model: "widget",
-				where: [{ field: "id", value: "a" }],
-				update: { name: "mine" },
+				where: [{ field: "id", value: "b" }],
+				update: { name: "also-from-tx" },
 			});
-			await seedWidget(adapter, "b", "other");
-			expect(await rename.incrementOne(trx, "mine")).toBe(true);
+			if (order === "before") await other();
+			wrote.push(await rename(trx, "original"));
+			if (order === "after") await other();
 		});
-		expect(runs).toBe(1);
-		expect(
-			await adapter.findOne({
-				model: "widget",
-				where: [{ field: "id", value: "a" }],
-			}),
-		).toMatchObject({ name: "from-tx" });
+		const failure = await transaction.then(
+			() => null,
+			(error: Error) => error.message,
+		);
+		const rows = await adapter.findMany<{ id: string; name: string }>({
+			model: "widget",
+			sortBy: { field: "id", direction: "asc" },
+		});
+		return { wrote, failure, names: rows.map(({ name }) => name) };
+	};
+
+	it("find no row that another write has changed by then", async () => {
+		expect(await race("before")).toEqual({
+			wrote: [false],
+			failure: null,
+			names: ["from-outside", "also-from-tx"],
+		});
 	});
 
-	it("gives up when it never gets through, and changes nothing", async () => {
+	it("fail the transaction when another write comes after them, and run once", async () => {
+		expect(await race("after")).toEqual({
+			wrote: [true],
+			failure: expect.stringContaining("could not be applied"),
+			names: ["from-outside", "untouched"],
+		});
+	});
+
+	it("go through otherwise", async () => {
+		expect(await race("never")).toEqual({
+			wrote: [true],
+			failure: null,
+			names: ["from-tx", "also-from-tx"],
+		});
+	});
+
+	it("go through on a row the transaction has changed itself", async () => {
 		const { adapter } = setup();
-		await seedWidget(adapter, "a", "name-0");
-		let runs = 0;
-		await expect(
-			adapter.transaction(async (trx) => {
-				await rename.incrementOne(trx, `name-${runs}`);
-				runs += 1;
-				await adapter.update({
-					model: "widget",
-					where: [{ field: "id", value: "a" }],
-					update: { name: `name-${runs}` },
-				});
-			}),
-		).rejects.toThrow("kept meeting other writes");
-		expect(
-			await adapter.findOne({
+		await seedWidget(adapter, "a", "original");
+		await adapter.transaction(async (trx) => {
+			await trx.update({
 				model: "widget",
-				where: [{ field: "id", value: "a" }],
-			}),
-		).toMatchObject({ name: `name-${runs}` });
+				where: only,
+				update: { name: "mine" },
+			});
+			expect(await rename(trx, "mine")).toBe(true);
+		});
+		expect(
+			await adapter.findOne({ model: "widget", where: only }),
+		).toMatchObject({ name: "from-tx" });
 	});
 });
 

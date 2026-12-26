@@ -37,17 +37,14 @@ function indexById(rows: any[]): Map<unknown, any> {
 }
 
 /**
- * A row that a conditional write of a transaction chose while the transaction
- * had not changed it yet, and the condition it chose it by.
+ * A row that a guarded write (`incrementOne`) of a transaction chose while the
+ * transaction had not changed it yet, and the guard it chose it by.
  */
 interface Claim {
 	model: string;
 	id: unknown;
 	holds: (row: any) => boolean;
 }
-
-/** How often a transaction is run again when a claim of its turns out stale. */
-const MAX_TRANSACTION_ATTEMPTS = 5;
 
 /**
  * Commit a transaction onto the live database with a three-way merge so a
@@ -62,9 +59,9 @@ const MAX_TRANSACTION_ATTEMPTS = 5;
  * concurrent edit to a different row is preserved. A row the transaction did
  * change wins last-writer-wins over a concurrent edit to the same row, which is
  * acceptable for an in-memory development adapter; isolation is guaranteed only
- * at row/table granularity. A conditional write is the exception: `claims` are
- * the rows such writes chose, and one that no longer holds its condition on
- * `target` means the write must not have happened. Nothing is applied then.
+ * at row/table granularity. A guarded write is the exception: `claims` are the
+ * rows such writes chose. If one no longer meets its guard on `target`, the
+ * write must not happen: nothing is applied, and the transaction fails.
  *
  * `target` is mutated in place so any reference held elsewhere (for example the
  * `db` object the caller passed to `memoryAdapter`) stays valid.
@@ -74,10 +71,14 @@ function mergeTransactionInto(
 	base: MemoryDB,
 	clone: MemoryDB,
 	claims: Claim[],
-): boolean {
+): void {
 	for (const { model, id, holds } of claims) {
 		const liveRow = target[model]?.find((row) => row.id === id);
-		if (!liveRow || !holds(liveRow)) return false;
+		if (!liveRow || !holds(liveRow)) {
+			throw new EntroAuthError(
+				`The transaction could not be applied: another write has changed a row of "${model}" that it wrote on a condition. Try it again.`,
+			);
+		}
 	}
 	const models = new Set([...Object.keys(base), ...Object.keys(clone)]);
 
@@ -126,7 +127,6 @@ function mergeTransactionInto(
 
 		target[model] = merged;
 	}
-	return true;
 }
 
 /**
@@ -179,14 +179,14 @@ export const memoryAdapter = (
 	 * row/table changes, so a concurrent write that interleaved at an `await`
 	 * point survives either outcome. Isolation is at row/table granularity:
 	 * the in-memory adapter does not serialize writes, so two operations that
-	 * edit the same row resolve last-writer-wins, unless one of them wrote on a
-	 * condition (`incrementOne`, `updateMany`) that the other has made untrue:
-	 * its transaction is run again then. It is built for development and tests,
-	 * not production concurrency control.
+	 * edit the same row resolve last-writer-wins, unless one of them is a guarded
+	 * write (`incrementOne`) whose guard the other has made untrue. That one
+	 * finds no row, or fails its transaction if the other write came after it.
+	 * It is built for development and tests, not production concurrency control.
 	 */
 	const buildAdapterFactory = (
 		activeDb: MemoryDB,
-		transaction?: { base: MemoryDB; claims: Claim[] },
+		transaction?: { live: MemoryDB; base: MemoryDB; claims: Claim[] },
 	) =>
 		createAdapterFactory({
 			config: {
@@ -202,21 +202,17 @@ export const memoryAdapter = (
 					// pre-transaction state so the commit can apply only the rows the
 					// transaction changed, preserving writes that interleaved at an
 					// `await` point.
-					for (let i = 0; i < MAX_TRANSACTION_ATTEMPTS; i++) {
-						const base = structuredClone(activeDb);
-						const clone = structuredClone(activeDb);
-						const claims: Claim[] = [];
-						const trxAdapter = buildAdapterFactory(clone, { base, claims })(
-							lazyOptions!,
-						);
-						const result = await cb(trxAdapter);
-						if (mergeTransactionInto(activeDb, base, clone, claims)) {
-							return result;
-						}
-					}
-					throw new EntroAuthError(
-						"The transaction kept meeting other writes to the rows it changed. Try it again.",
-					);
+					const base = structuredClone(activeDb);
+					const clone = structuredClone(activeDb);
+					const claims: Claim[] = [];
+					const trxAdapter = buildAdapterFactory(clone, {
+						live: activeDb,
+						base,
+						claims,
+					})(lazyOptions!);
+					const result = await cb(trxAdapter);
+					mergeTransactionInto(activeDb, base, clone, claims);
+					return result;
 				},
 			},
 			adapter: ({ getFieldName, getDefaultFieldName, options }) => {
@@ -368,24 +364,28 @@ export const memoryAdapter = (
 					);
 				};
 
-				/** Notes the rows a conditional write is about to change. */
+				/**
+				 * Whether a guarded write may change a row of the transaction's copy:
+				 * not if another write has changed the live one so that the guard no
+				 * longer holds. If it may, the guard is noted for the end.
+				 */
 				const claim = (
 					model: string,
 					where: CleanedWhere[],
-					records: any[],
-				) => {
-					if (!transaction) return;
-					const { base, claims } = transaction;
-					const baseById = indexById(base[model] ?? []);
-					for (const record of records) {
-						// One it changed or made itself is compared as it was then.
-						if (rowChanged(baseById.get(record.id), record)) continue;
-						claims.push({
-							model,
-							id: record.id,
-							holds: (row) => matches(row, where),
-						});
-					}
+					record: any,
+				): boolean => {
+					if (!transaction) return true;
+					const { live, base, claims } = transaction;
+					const { id } = record;
+					const own = (rows: any[] | undefined) =>
+						rows?.find((row) => row.id === id);
+					// One it made or changed itself is for nobody else to have changed.
+					if (rowChanged(own(base[model]), record)) return true;
+					const holds = (row: any) => matches(row, where);
+					const liveRow = own(live[model]);
+					if (!liveRow || !holds(liveRow)) return false;
+					claims.push({ model, id, holds });
+					return true;
 				};
 
 				function convertWhereClause(
@@ -627,8 +627,7 @@ export const memoryAdapter = (
 						set,
 					}) => {
 						const target = convertWhereClause(where, model, modelKey)[0];
-						if (!target) return null;
-						claim(model, where, [target]);
+						if (!target || !claim(model, where, target)) return null;
 						for (const [field, delta] of Object.entries(increment)) {
 							const current =
 								typeof target[field] === "number" ? target[field] : 0;
@@ -641,7 +640,6 @@ export const memoryAdapter = (
 					},
 					updateMany: async ({ model, modelKey = model, where, update }) => {
 						const res = convertWhereClause(where, model, modelKey);
-						claim(model, where, res);
 						res.forEach((record) => {
 							Object.assign(record, update);
 						});
