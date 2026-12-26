@@ -15,6 +15,7 @@ import {
 import { generateRandomString } from "../../crypto";
 import { parseUserInput, parseUserOutput } from "../../db/schema";
 import type { AdditionalUserFieldsInput } from "../../types";
+import { keepsCredentialAccount } from "../../utils/credential-account";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import {
 	assertPasswordNotTooLong,
@@ -301,16 +302,13 @@ export const changePassword = createAuthEndpoint(
 			ctx,
 			userId,
 			{
+				passwordHash,
 				revoke: !!revokeOtherSessions,
-				write: async () => {
-					const updated = await replaceVerifiedPassword(ctx, account, {
+				write: () =>
+					replaceVerifiedPassword(ctx, account, {
 						currentPassword,
 						passwordHash,
-					});
-					// Only a veto is `null`. A hook can write another hash in its place.
-					if (updated === null) return null;
-					return { hash: updated?.password ?? passwordHash };
-				},
+					}),
 			},
 		);
 		let token = null;
@@ -462,12 +460,16 @@ async function storeFirstPassword(
 	}
 	const passwordHash = await ctx.context.password.hash(newPassword);
 	if (!account) {
-		await ctx.context.internalAdapter.linkAccount({
+		const made = await ctx.context.internalAdapter.linkAccount({
 			userId,
 			providerId: "credential",
 			accountId: userId,
 			password: passwordHash,
 		});
+		// Another request may have made one at the same time.
+		if (made && !(await keepsCredentialAccount(ctx, userId, made.id))) {
+			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.PASSWORD_ALREADY_SET);
+		}
 		return;
 	}
 	await ctx.context.internalAdapter.updateAccount(

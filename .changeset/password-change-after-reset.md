@@ -6,10 +6,12 @@ BREAKING: A new password is refused when the password was changed after the requ
 
 - `/change-password` answers `INVALID_PASSWORD`, unless the current password it was sent is good for the new hash as well.
 - `/reset-password` answers `INVALID_TOKEN`, and a reset by email or phone code `INVALID_OTP`. That includes a password whose hash your application upgraded during the reset, as somebody signed in.
-- `/set-password` answers `PASSWORD_ALREADY_SET` when the user's credential account got a password in the meantime.
+- `/set-password` answers `PASSWORD_ALREADY_SET` when another request stored a first password in the meantime.
 
-A request that is refused in this way ends no session.
+A request that is refused in this way ends no session, with one exception: a reset by code for a user who had no password, when another request stores the first one at the same moment.
 
-The adapters that come with Entro Auth compare the old password as part of the write: in the same statement, on MySQL with the row locked, and in the memory adapter when the transaction is applied. On PostgreSQL at `REPEATABLE READ`, a request that meets the other one at the same moment fails with a serialization error, answered with 500, and does not write either.
+Two requests that each store a first password at the same moment both make an account for it. The older account stays and the other is deleted. The one that was deleted can have been answered with success before, if the clocks of two servers differ or the database keeps whole seconds only.
+
+The adapters that come with Entro Auth compare the old password as part of the write: in the same statement, on MySQL with the row locked, and in the memory adapter at the write and again when the transaction is applied. On PostgreSQL at `REPEATABLE READ`, and with the memory adapter, a request that meets the other one at the same moment can fail with an error, answered with 500, and does not write either.
 
 **What to do:** nothing in most applications. Ask for a new link or code when a reset is refused, as for one that has expired.

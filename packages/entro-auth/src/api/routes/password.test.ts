@@ -865,7 +865,7 @@ describe("revoke sessions on password reset", async () => {
 			const { auth, testUser, resetPassword, signInWith, getExistingSession } =
 				await setup();
 			const ctx = await auth.$context;
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockRejectedValue(
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockRejectedValue(
 				new Error("database unavailable"),
 			);
 
@@ -927,7 +927,7 @@ describe("revoke sessions on password reset", async () => {
 				transaction: unknown;
 			};
 			adapterConfig.transaction = false;
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockRejectedValue(
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockRejectedValue(
 				new Error("database unavailable"),
 			);
 

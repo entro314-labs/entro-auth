@@ -34,6 +34,7 @@ import { getIP } from "@entro-auth/core/utils/ip";
 import { safeJSONParse } from "@entro-auth/core/utils/json";
 import type { Account, Session, User, Verification } from "../types";
 import { getActor } from "../utils/actor-session";
+import { credentialAccountsOf } from "../utils/credential-account";
 import { capSessionExpiresAt, getDate } from "../utils/date";
 import {
 	assertValidUserInfo,
@@ -510,6 +511,44 @@ export const createInternalAdapter = (
 			return updated;
 		},
 	});
+
+	/**
+	 * A guarded write of an account. A driver that is wrong about how many rows
+	 * it changed, or a connection that breaks before the answer comes, can leave
+	 * a password written and look like a miss or a failure. The row settles it:
+	 * a hash is salted, so the one it holds is this write's or somebody else's.
+	 */
+	const guardedAccountUpdate = (byId: Where, guard: UpdateGuard) => {
+		const { fn } = guardedUpdate<Account>("account", byId, {
+			where: guard.where,
+			missed: () => missed,
+		});
+		const missed = {};
+		return {
+			async fn(actualData: Record<string, unknown>) {
+				let failure: unknown;
+				try {
+					return await fn(actualData);
+				} catch (error) {
+					failure = error;
+				}
+				const { password } = actualData;
+				if (typeof password === "string") {
+					const current = await (
+						await getCurrentAdapter(adapter)
+					)
+						.findOne<Account>({ model: "account", where: [byId] })
+						.catch((error: unknown) => {
+							// Not known, so not a miss: that would read as a refusal. A
+							// transaction that failed cannot be read from, and is undone.
+							throw failure === missed ? error : failure;
+						});
+					if (current?.password === password) return current;
+				}
+				throw failure === missed ? guard.missed() : failure;
+			},
+		};
+	};
 
 	return {
 		createOAuthUser: async (
@@ -1551,47 +1590,27 @@ export const createInternalAdapter = (
 			});
 			return user;
 		},
-		updatePassword: async (
-			userId: string,
-			password: string,
-			guard?: UpdateGuard,
-		): Promise<number | null> => {
-			const where: Where[] = [
-				{
-					field: "userId",
-					value: userId,
-				},
-				{
-					field: "providerId",
-					value: "credential",
-				},
-				{
-					field: "accountId",
-					value: userId,
-				},
-			];
-			return updateManyWithHooks(
+		updatePassword: async (userId: string, password: string) => {
+			await updateManyWithHooks(
 				{
 					password,
 				},
-				// Without the guard: it holds the password that is replaced, which
-				// is not for hooks to see.
-				where,
-				"account",
-				guard && {
-					// See `guardedUpdate`.
-					async fn(actualData) {
-						const updated = await (
-							await getCurrentAdapter(adapter)
-						).updateMany({
-							model: "account",
-							where: [...where, ...guard.where],
-							update: actualData,
-						});
-						if (!updated) throw guard.missed();
-						return updated;
+				[
+					{
+						field: "userId",
+						value: userId,
 					},
-				},
+					{
+						field: "providerId",
+						value: "credential",
+					},
+					{
+						field: "accountId",
+						value: userId,
+					},
+				],
+				"account",
+				undefined,
 			);
 		},
 		/**
@@ -1612,7 +1631,9 @@ export const createInternalAdapter = (
 			);
 		},
 		findCredentialAccount: async (userId: string) => {
-			return (await getCurrentAdapter(adapter)).findOne<Account>({
+			const accounts = await (
+				await getCurrentAdapter(adapter)
+			).findMany<Account>({
 				model: "account",
 				where: [
 					{ field: "userId", value: userId },
@@ -1620,6 +1641,7 @@ export const createInternalAdapter = (
 					{ field: "accountId", value: userId },
 				],
 			});
+			return credentialAccountsOf(accounts, userId)[0] ?? null;
 		},
 		findAccountByKey: async ({ providerId, accountId }) => {
 			return findAccountByExactKey<Account>({ providerId, accountId });
@@ -1646,10 +1668,11 @@ export const createInternalAdapter = (
 			const byId: Where = { field: "id", value: id };
 			const account = await updateWithHooks<Account>(
 				data,
-				// Without the guard, as in `updatePassword`.
+				// Without the guard: it holds the password that is replaced, which
+				// is not for hooks to see.
 				[byId],
 				"account",
-				guard ? guardedUpdate<Account>("account", byId, guard) : undefined,
+				guard ? guardedAccountUpdate(byId, guard) : undefined,
 			);
 			return account;
 		},

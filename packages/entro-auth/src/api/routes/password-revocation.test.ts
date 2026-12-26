@@ -317,6 +317,26 @@ describe.each([...resets, "/change-password"] as const)(
 			},
 		);
 
+		// Without transactions the new password is there for everybody at once.
+		// Where it is not, `password-memory.test.ts` runs the real requests.
+		it("is refused to a real sign-in and second step without transactions", async () => {
+			const world = await setup({ secondStep: true });
+			const held = withCookies(await world.signIn());
+			const answers: Response[] = [];
+			const ran = world.afterTheFirstRevocation(async () => {
+				answers.push(
+					await world.signIn(),
+					await send(world.instance, "/two-factor/verify-totp", {
+						headers: held,
+						body: { code: await nextTotpCode(world.secret) },
+					}),
+				);
+			});
+			expect((await world.routes[path]()).status).toBe(200);
+			expect(ran()).toBe(true);
+			expect(answers.map(({ status }) => status)).toEqual([401, 401]);
+		});
+
 		it("does not outlast it where the change is one transaction", async () => {
 			const world = await setup({ transactions: true });
 			const { internalAdapter, user } = world;
@@ -557,12 +577,12 @@ describe.each(resets)("a password saved while %s is under way", (path) => {
 		async ({ secondaryStorage, before }) => {
 			const world = await setup({ secondaryStorage });
 			const { internalAdapter, context, user } = world;
-			const write = internalAdapter.updatePassword;
+			const { updateAccount, updatePassword } = internalAdapter;
 			let owner = new Headers();
 			let ran = 0;
 			const save = async () => {
 				ran += 1;
-				await write(user.id, "hash:the-owners-1");
+				await updatePassword(user.id, "hash:the-owners-1");
 				owner = withCookies(await world.signInWith("the-owners-1"));
 			};
 			if (before === "is hashed") {
@@ -574,10 +594,10 @@ describe.each(resets)("a password saved while %s is under way", (path) => {
 					},
 				);
 			} else {
-				vi.spyOn(internalAdapter, "updatePassword").mockImplementationOnce(
+				vi.spyOn(internalAdapter, "updateAccount").mockImplementationOnce(
 					async (...args) => {
 						await save();
-						return write(...args);
+						return updateAccount(...args);
 					},
 				);
 			}
@@ -593,11 +613,11 @@ describe.each(resets)("a password saved while %s is under way", (path) => {
 	it("is one a reset can be asked for again", async () => {
 		const world = await setup();
 		const { internalAdapter, user } = world;
-		const write = internalAdapter.updatePassword;
-		vi.spyOn(internalAdapter, "updatePassword").mockImplementationOnce(
+		const { updateAccount, updatePassword } = internalAdapter;
+		vi.spyOn(internalAdapter, "updateAccount").mockImplementationOnce(
 			async (...args) => {
-				await write(user.id, "hash:the-owners-1");
-				return write(...args);
+				await updatePassword(user.id, "hash:the-owners-1");
+				return updateAccount(...args);
 			},
 		);
 		expect((await world.routes[path]()).status).toBe(400);
@@ -701,6 +721,174 @@ describe("a new password that a hook vetoes", () => {
 	});
 });
 
+/**
+ * An adapter can be wrong about a write: a driver that tells no count, or a
+ * connection that breaks before its answer comes. The row says what is true.
+ */
+describe("a password whose write is misreported", () => {
+	const DOWN = new Error("the connection broke");
+	type Report = "found no row" | "failed";
+	const misreport = (
+		world: Awaited<ReturnType<typeof setup>>,
+		report: Report,
+		wrote: boolean,
+	) => {
+		const { adapter } = world.context;
+		const lie = <A extends unknown[], R>(
+			write: (...args: A) => Promise<R>,
+			none: R,
+		) =>
+			vi.fn(async (...args: A): Promise<R> => {
+				const [query] = args;
+				const result =
+					wrote || !JSON.stringify(query).includes("password")
+						? await write(...args)
+						: none;
+				if (!JSON.stringify(query).includes("password")) return result;
+				if (report === "failed") throw DOWN;
+				return none;
+			});
+		const { incrementOne, updateMany } = adapter;
+		const lying = {
+			...adapter,
+			incrementOne: lie(incrementOne, null) as typeof incrementOne,
+			updateMany: lie(updateMany, 0),
+		};
+		vi.spyOn(adapter, "incrementOne").mockImplementation(lying.incrementOne);
+		vi.spyOn(adapter, "updateMany").mockImplementation(lying.updateMany);
+		vi.spyOn(adapter, "transaction").mockImplementation((work) => work(lying));
+	};
+
+	it.each(
+		[...resets, "/change-password" as const].flatMap((path) =>
+			(["found no row", "failed"] as const).map((report) => ({ path, report })),
+		),
+	)(
+		"is saved when it was written ($path, $report)",
+		async ({ path, report }) => {
+			const told: string[] = [];
+			const world = await setup({
+				onPasswordReset: async () => {
+					told.push("application");
+				},
+			});
+			const other = withCookies(await world.signIn());
+			misreport(world, report, true);
+			const answer = await world.routes[path]();
+			expect(await world.passwordNow()).toBe(`hash:${NEW}`);
+			expect(answer.status).toBe(200);
+			expect(await world.isLive(other)).toBe(false);
+			expect(told).toEqual(path === "/change-password" ? [] : ["application"]);
+		},
+	);
+
+	it.each([...resets, "/change-password"] as const)(
+		"is not taken for a refusal when it was not written (%s)",
+		async (path) => {
+			const world = await setup();
+			misreport(world, "failed", false);
+			const answer = await world.routes[path]();
+			expect(answer.status).toBe(500);
+			expect(await answer.text()).toBe("");
+			expect(world.failedWith).toEqual([DOWN]);
+			expect(await world.passwordNow()).toBe(`hash:${OLD}`);
+			expect(await world.isLive(world.cookies)).toBe(true);
+		},
+	);
+});
+
+/** A user can have several, from requests that made one at the same time. */
+describe("several credential accounts of one user", () => {
+	const OTHER = "another-password-1";
+	const several = async () => {
+		const world = await setup();
+		const { internalAdapter, user } = world;
+		// The older one counts, whichever the database returns first.
+		await internalAdapter.linkAccount({
+			userId: user.id,
+			providerId: "credential",
+			accountId: user.id,
+			password: `hash:${OTHER}`,
+			createdAt: new Date(Date.now() - 60_000),
+		});
+		const hashes = async () =>
+			(await internalAdapter.findAccounts(user.id)).map(
+				({ password }) => password,
+			);
+		expect(await hashes()).toHaveLength(2);
+		return { ...world, hashes };
+	};
+
+	it.each([
+		["/sign-in/email", { email: EMAIL }],
+		["/sign-in/username", { username: "person" }],
+		["/sign-in/phone-number", { phoneNumber: PHONE }],
+	])("are read by one rule (%s)", async (path, person) => {
+		const { instance } = await several();
+		const by = async (password: string) =>
+			(await send(instance, path, { body: { ...person, password } })).status;
+		expect(await by(OTHER)).toBe(200);
+		expect(await by(OLD)).toBe(401);
+	});
+
+	it.each(resets)("all have the new password after %s", async (path) => {
+		const { routes, hashes, signInWith } = await several();
+		expect((await routes[path]()).status).toBe(200);
+		expect(await hashes()).toEqual([`hash:${NEW}`, `hash:${NEW}`]);
+		expect((await signInWith(NEW)).status).toBe(200);
+		expect((await signInWith(OLD)).status).toBe(401);
+		expect((await signInWith(OTHER)).status).toBe(401);
+	});
+
+	it("all have the new password after /change-password, which asks for the one that counts", async () => {
+		const { instance, cookies, hashes } = await several();
+		const change = (currentPassword: string) =>
+			send(instance, "/change-password", {
+				headers: cookies,
+				body: { currentPassword, newPassword: NEW },
+			});
+		expect((await change(OLD)).status).toBe(400);
+		expect((await change(OTHER)).status).toBe(200);
+		expect(await hashes()).toEqual([`hash:${NEW}`, `hash:${NEW}`]);
+	});
+
+	it.each(resets.filter((path) => path !== "/reset-password"))(
+		"do not come from %s beside a first password",
+		async (path) => {
+			const world = await setup();
+			const { internalAdapter, instance, user } = world;
+			const [account] = await internalAdapter.findAccounts(user.id);
+			await internalAdapter.deleteAccount(String(account?.id));
+			// The other request makes the account just ahead of this one.
+			const create = internalAdapter.createAccount;
+			vi.spyOn(internalAdapter, "createAccount").mockImplementationOnce(
+				async (data) => {
+					await internalAdapter.linkAccount({
+						...data,
+						password: "hash:the-owners-1",
+						createdAt: new Date(Date.now() - 1000),
+					});
+					return create(data);
+				},
+			);
+			const refused = await world.routes[path]();
+			expect(refused.status).toBe(400);
+			expect((await refused.json()).code).toBe("INVALID_OTP");
+			const left = await internalAdapter.findAccounts(user.id);
+			expect(left.map(({ password }) => password)).toEqual([
+				"hash:the-owners-1",
+			]);
+			expect(
+				(
+					await send(instance, "/sign-in/email", {
+						body: { email: EMAIL, password: "the-owners-1" },
+					})
+				).status,
+			).toBe(200);
+		},
+	);
+});
+
 /** The hash that is replaced decides whether to write. It goes no further. */
 describe("the hooks of an account whose password is replaced", () => {
 	it.each([...resets, "/change-password"] as const)(
@@ -727,11 +915,7 @@ describe("the hooks of an account whose password is replaced", () => {
 			expect(JSON.stringify(seen)).not.toContain(`hash:${OLD}`);
 			// What chose the account is there.
 			expect(seen[2]).toMatchObject({
-				where: expect.arrayContaining([
-					expect.objectContaining({
-						field: path === "/change-password" ? "id" : "userId",
-					}),
-				]),
+				where: [{ field: "id", value: expect.any(String) }],
 			});
 		},
 	);

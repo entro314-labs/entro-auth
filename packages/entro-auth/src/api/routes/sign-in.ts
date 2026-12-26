@@ -24,6 +24,7 @@ import {
 import { handleOAuthUserInfo } from "../../oauth2/link-account";
 import { getOAuthCallbackPath } from "../../oauth2/utils";
 import { generateIdTokenNonce, generateState } from "../../utils";
+import { credentialAccountsOf } from "../../utils/credential-account";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
 import {
@@ -548,11 +549,9 @@ export const signInEmail = <O extends EntroAuthOptions>() =>
 				email.toLowerCase(),
 				{ includeAccounts: true },
 			);
-			const credentialAccount = userRecord?.accounts.find(
-				(account) =>
-					account.providerId === "credential" &&
-					account.accountId === userRecord.user.id,
-			);
+			const credentialAccount =
+				userRecord &&
+				credentialAccountsOf(userRecord.accounts, userRecord.user.id)[0];
 
 			if (!userRecord || !credentialAccount) {
 				// Hash password to prevent timing attacks from revealing valid email addresses

@@ -143,6 +143,59 @@ describe("POST /set-password", () => {
 		expect(wheres).toEqual([[{ field: "id", value: expect.any(String) }]]);
 	});
 
+	it("keeps one of two first passwords for an account that has no row yet", async () => {
+		const { post, auth, email } = await withoutPassword(on);
+		const { internalAdapter, password } = await auth.$context;
+		const found = await internalAdapter.findUserByEmail(email);
+		if (!found) throw new Error("the person is there");
+		// Both have found none before either makes one, and both have made
+		// theirs before either looks again.
+		const gate = () => {
+			let waiting = 0;
+			let release = () => {};
+			const both = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			return () => {
+				waiting += 1;
+				if (waiting === 2) release();
+				return both;
+			};
+		};
+		const [hashed, made] = [gate(), gate()];
+		const { hash } = password;
+		const { linkAccount } = internalAdapter;
+		vi.spyOn(password, "hash").mockImplementation(async (value) => {
+			await hashed();
+			return hash(value);
+		});
+		const link = vi
+			.spyOn(internalAdapter, "linkAccount")
+			.mockImplementation(async (data) => {
+				const account = await linkAccount(data);
+				await made();
+				return account;
+			});
+		const passwords = ["a-first-password", "another-first-password"];
+		const answers = await Promise.all(
+			passwords.map((newPassword) => post({ newPassword })),
+		);
+		expect(link).toHaveBeenCalledTimes(2);
+		expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+		const won = answers.findIndex(({ status }) => status === 200);
+		expect(await answers[1 - won]?.json()).toMatchObject({
+			code: "PASSWORD_ALREADY_SET",
+		});
+		const accounts = await internalAdapter.findAccounts(found.user.id);
+		expect(accounts).toHaveLength(1);
+		expect(
+			await password.verify({
+				hash: accounts[0]?.password ?? "",
+				password: passwords[won] ?? "",
+			}),
+		).toBe(true);
+	});
+
 	it("refuses a session that signed in too long ago, and one that is not there", async () => {
 		const { post, auth, email } = await withoutPassword(on);
 

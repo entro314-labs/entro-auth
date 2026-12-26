@@ -217,7 +217,7 @@ describe.each(["ioredis", "upstash"] as const)(
 			const resetToken = await requestPasswordReset();
 			const ctx = await auth.$context;
 			// Fail the work after the cached sessions were queued for removal.
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockImplementationOnce(
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockImplementationOnce(
 				async () => {
 					await ctx.internalAdapter.deleteUserSessions(user.id);
 					throw new Error("database unavailable");

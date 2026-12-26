@@ -297,7 +297,14 @@ describe("updateUser", () => {
 				session: { storeSessionInDatabase: true },
 			});
 			const transaction = ctx.adapter.transaction;
-			const createSession = vi.spyOn(ctx.internalAdapter, "createSession");
+			const create = ctx.internalAdapter.createSession;
+			let keysBefore: string[] = [];
+			const createSession = vi
+				.spyOn(ctx.internalAdapter, "createSession")
+				.mockImplementation(async (...args) => {
+					keysBefore = [...store.keys()].sort();
+					return create(...args);
+				});
 			vi.spyOn(ctx.adapter, "transaction").mockImplementation(async (cb) => {
 				const result = await transaction(cb);
 				// The one that makes the session, not the one of the password.
@@ -314,6 +321,9 @@ describe("updateUser", () => {
 				await createSession.mock.results[0]?.value;
 			expect(made.token).toBeTruthy();
 			expect(store.has(made.token)).toBe(false);
+			// Nor is anything else of it: the store is as the revocation left it.
+			expect(keysBefore).not.toEqual([]);
+			expect([...store.keys()].sort()).toEqual(keysBefore);
 		});
 	});
 

@@ -9,6 +9,7 @@ import {
 	RESET_PASSWORD_TOKEN_LENGTH,
 } from "@entro-auth/core/utils/reset-password-token";
 import * as z from "zod";
+import { credentialAccountsOf } from "../../utils/credential-account";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { getDate } from "../../utils/date";
 import {
@@ -162,10 +163,9 @@ export const requestPasswordReset = createAuthEndpoint(
 			"sec",
 		);
 		const verificationToken = generateId(RESET_PASSWORD_TOKEN_LENGTH);
-		const credentialAccount = user.accounts.find(
-			(account) =>
-				account.providerId === "credential" &&
-				account.accountId === user.user.id,
+		const [credentialAccount] = credentialAccountsOf(
+			user.accounts,
+			user.user.id,
 		);
 		const verification =
 			await ctx.context.internalAdapter.createVerificationValue({

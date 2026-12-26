@@ -3,12 +3,13 @@
 "@entro-auth/core": minor
 ---
 
-BREAKING: `/change-password`, `/set-password` and password resets write the password with a condition on the old one, which custom database adapters and wrappers of the internal adapter get to see.
+BREAKING: `/change-password`, `/set-password` and password resets write the password with a condition on the old one, which custom database adapters, database hooks and wrappers of the internal adapter get to see.
 
-- `/change-password` and `/set-password` call the adapter's `incrementOne` with only a `set`, where they called `update`. An adapter that does not implement it is served through its `updateMany`.
-- Password resets call `updateMany` with one more condition, on `password`. Its result is read now: an adapter that does not return the number of rows it changed has every reset refused.
-- `internalAdapter.updateAccount` and `internalAdapter.updatePassword` take a third argument, the `guard` that `updateUser` has, and `updatePassword` resolves to the number of accounts written, or to `null` when a hook vetoed it. A wrapper that passes on two arguments drops the condition without an error, and the last write wins again.
+- They call the adapter's `incrementOne` with only a `set`, on the one account that counts, where they called `update` or, for a reset, `updateMany`. An adapter that does not implement `incrementOne` is served by a fallback that reads the row and calls `updateMany` with every value it read as a condition, `updatedAt` included. It tries again when the row has changed, and fails with an error after five times, which is answered with 500.
+- The number that `updateMany` returns there decides whether the password was written. An adapter built with `createAdapterFactory` already failed when that was not a number. When it is wrong, or the write fails after it went through, the account is read again and tells whether the new password is there.
+- `internalAdapter.updateAccount` takes a third argument, the `guard` that `updateUser` has. A wrapper that passes on two arguments drops the condition without an error, and the last write wins again.
+- A password reset calls `internalAdapter.updateAccount`, and no longer `updatePassword`. Its `account.update.after` hook is handed the account, where it was handed the number of rows, and a `where` with the account's id, where it had the user's.
 
-Database hooks are not told the condition: the `where` of an `account.update.after` hook only says which account was written.
+Database hooks are not told the condition on the password.
 
-**What to do:** return the number of changed rows from `updateMany`, as the adapter guide says, and check the conditions and write in one step. In a wrapper of these two functions, pass on every argument and return the result.
+**What to do:** in a wrapper of `updateAccount`, pass on every argument and return the result. If you wrap `updatePassword` to see password resets, wrap `updateAccount` too. In an `account.update.after` hook, read the user from the account's `userId`, or from `where` when you are handed a number.

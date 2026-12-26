@@ -10,6 +10,10 @@ import {
 	EntroAuthError,
 } from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
+import {
+	credentialAccountsOf,
+	keepsCredentialAccount,
+} from "./credential-account";
 
 export function assertPasswordNotTooShort(
 	ctx: GenericEndpointContext,
@@ -69,16 +73,32 @@ export function causeOf(errors: unknown[]): unknown {
  * stays changed when the first revocation fails: that is returned then, like
  * everything that fails after the commit.
  *
- * @param write Returns `null` when a hook vetoed it.
+ * The write is of the credential account that counts. A user can have others,
+ * from requests that made one at the same time: they get the same password. One
+ * that is made while this runs does not: whoever makes it settles that.
+ *
+ * @param write Returns the account as written, or `null` when a hook vetoed it.
  * @returns `written` is what `write` returned. `unrevoked` holds the failures
  * of the revocations: sessions made with the old password may still be live.
  * `failures` holds those of other hooks.
  */
-export async function replacePassword<T>(
+export async function replacePassword(
 	ctx: GenericEndpointContext,
 	userId: string,
-	{ write, revoke }: { write: () => Promise<T | null>; revoke: boolean },
-): Promise<{ written: T | null; unrevoked: unknown[]; failures: unknown[] }> {
+	{
+		passwordHash,
+		write,
+		revoke,
+	}: {
+		passwordHash: string;
+		write: () => Promise<Account | null>;
+		revoke: boolean;
+	},
+): Promise<{
+	written: { id: string; hash: string } | null;
+	unrevoked: unknown[];
+	failures: unknown[];
+}> {
 	const { adapter, internalAdapter } = ctx.context;
 	const unrevoked: unknown[] = [];
 	const revocationFailed = (error: unknown) => {
@@ -90,7 +110,7 @@ export async function replacePassword<T>(
 		);
 	};
 	const state: {
-		saved?: { written: T } | undefined;
+		saved?: { id: string; hash: string } | undefined;
 		revoking?: { error: unknown } | undefined;
 		/** The work was committed, or cannot be taken back. */
 		kept: boolean;
@@ -112,9 +132,22 @@ export async function replacePassword<T>(
 				},
 				{ onError: revocationFailed },
 			);
+			const accounts = credentialAccountsOf(
+				await internalAdapter.findAccounts(userId),
+				userId,
+			);
 			const written = await write();
 			if (written === null) return;
-			state.saved = { written };
+			// A hook can have written another hash in its place.
+			const hash = written?.password ?? passwordHash;
+			state.saved = { id: written?.id, hash };
+			for (const other of accounts) {
+				if (other.id !== written?.id && other.password !== hash) {
+					await internalAdapter.updateAccount(other.id, {
+						password: passwordHash,
+					});
+				}
+			}
 			if (!revoke) return;
 			try {
 				await internalAdapter.deleteUserSessions(userId);
@@ -125,14 +158,14 @@ export async function replacePassword<T>(
 		});
 	} catch (error) {
 		if (!state.kept || !state.saved) throw error;
-		const { written } = state.saved;
+		const written = state.saved;
 		if (state.revoking?.error !== error) {
 			return { written, unrevoked, failures: [error] };
 		}
 		revocationFailed(error);
 		return { written, unrevoked, failures: [] };
 	}
-	return { written: state.saved?.written ?? null, unrevoked, failures: [] };
+	return { written: state.saved ?? null, unrevoked, failures: [] };
 }
 
 /**
@@ -148,7 +181,9 @@ export async function replacePassword<T>(
  *
  * It returns the account as it was when the reset was asked for. The write
  * replaces that password and no other, so one that was saved in the meantime
- * stays, and the reset is refused with `missed`.
+ * stays, and the reset is refused with `missed`. So is one that made the
+ * user's first credential account while another request did the same, if the
+ * other's is the one that counts. The sessions are ended by then.
  *
  * Each plugin's `onPasswordReset` then runs, after the commit, so a plugin
  * that revokes its own credentials sees the new password and the revoked
@@ -179,24 +214,39 @@ export async function resetCredentialPassword(
 ) {
 	const userId = user.id;
 	const { options, internalAdapter } = ctx.context;
-	const { unrevoked, failures } = await replacePassword(ctx, userId, {
+	let created = false;
+	const { written, unrevoked, failures } = await replacePassword(ctx, userId, {
+		passwordHash,
 		revoke: options.emailAndPassword?.revokeSessionsOnPasswordReset !== false,
-		write: async (): Promise<unknown> => {
+		write: async () => {
 			const replaced = await consume();
-			if (await internalAdapter.findCredentialAccount(userId)) {
-				return internalAdapter.updatePassword(userId, passwordHash, {
-					where: [{ field: "password", value: replaced?.password ?? null }],
-					missed,
+			const current = await internalAdapter.findCredentialAccount(userId);
+			created = !current;
+			if (!current) {
+				return internalAdapter.createAccount({
+					userId,
+					providerId: "credential",
+					accountId: userId,
+					password: passwordHash,
 				});
 			}
-			return internalAdapter.createAccount({
-				userId,
-				providerId: "credential",
-				accountId: userId,
-				password: passwordHash,
-			});
+			return internalAdapter.updateAccount(
+				replaced?.id ?? current.id,
+				{ password: passwordHash },
+				{
+					where: [{ field: "password", value: replaced?.password ?? null }],
+					missed,
+				},
+			);
 		},
 	});
+	if (
+		created &&
+		written &&
+		!(await keepsCredentialAccount(ctx, userId, written.id))
+	) {
+		throw missed();
+	}
 	// A hook that failed after the commit stops what follows, unless the
 	// revocation failed as well: that is told once everybody else was.
 	if (failures.length && !unrevoked.length) throw failures[0];
