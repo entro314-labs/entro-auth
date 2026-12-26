@@ -1002,6 +1002,39 @@ describe("dbsc error codes", () => {
 	});
 });
 
+describe("dbsc and a bearer token beside another session's cookies", () => {
+	it("leaves that session's pending registration for its own request", async () => {
+		const { auth, testUser, send } = await setup({
+			plugins: [bearer(), dbsc()],
+		});
+		const other = await auth.api.signUpEmail({
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+			returnHeaders: true,
+		});
+		const browser = await createBrowser();
+		browser.store(
+			await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				headers: new Headers({ "sec-fetch-site": "same-origin" }),
+				asResponse: true,
+			}),
+		);
+		expect(browser.jar.has("entro-auth.dbsc_registration")).toBe(true);
+
+		const read = await send(browser, "/get-session", {
+			headers: {
+				authorization: `Bearer ${other.headers.get("set-auth-token")}`,
+			},
+		});
+		expect((await read.json())?.user.email).toBe("other@test.com");
+		expect(read.headers.getSetCookie()).toEqual([]);
+		expect(readRegistrationChallenge(read)).toBeFalsy();
+
+		const next = await send(browser, "/get-session");
+		expect(readRegistrationChallenge(next)).toEqual(expect.any(String));
+	});
+});
+
 describe("dbsc and a read that asks for no refresh", () => {
 	it("leaves a pending registration for the next request", async () => {
 		const { auth, testUser, send } = await setup();

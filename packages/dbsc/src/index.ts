@@ -618,6 +618,9 @@ export const dbsc = (options?: DbscOptions | undefined) => {
 						if (ctx.path === "/get-session" && ctx.query?.disableRefresh) {
 							return;
 						}
+						// So it does beside a bearer token: the offer is for the session of
+						// the browser's cookies, and this request is another one's.
+						if (ctx.context.sessionCookieRecord?.bearer?.besideCookie) return;
 						const pending = await getSignedCookie(ctx, pendingCookie.name);
 						if (!pending) return;
 						offerRegistration(ctx, pending);
