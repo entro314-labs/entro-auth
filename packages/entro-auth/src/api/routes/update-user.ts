@@ -334,7 +334,7 @@ export const changePassword = createAuthEndpoint(
 			if (!written || adapter.options?.adapterConfig.transaction !== false) {
 				throw error;
 			}
-			after.add(error);
+			after.add(unfinished(error));
 		}
 		let token = null;
 		if (revokeOtherSessions) {

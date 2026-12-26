@@ -370,6 +370,8 @@ describe("a session made while /change-password replaces the password", () => {
 });
 
 describe("a password reset that is refused", () => {
+	// The routes check these before the reset starts: it holds whatever the
+	// order of the steps inside is, which the next test is about.
 	it("ends no session, for a wrong code or link", async () => {
 		const world = await setup();
 		const { instance } = world;
@@ -758,8 +760,8 @@ describe("the sessions a password change ends in secondary storage", () => {
 			const { token } = sessionIn(raced);
 			memory.storage.set(token, memory.stored.get(token) ?? "");
 			dropFromList(raced);
-			// The cutoff is a time in milliseconds, and counts what is older. One
-			// from the same millisecond is the next test's.
+			// The cutoff is a time in milliseconds, and ends what is older. The
+			// next test is about the same millisecond.
 			await new Promise((resolve) => setTimeout(resolve, 5));
 		});
 
@@ -791,19 +793,37 @@ describe("the sessions a password change ends in secondary storage", () => {
 
 	it("do not include the caller's own, made in the same millisecond", async () => {
 		const world = await setup({ secondaryStorage: true });
+		const { memory, user } = world;
 		let raced = new Headers();
+		let unlisted = new Headers();
+		let release = () => {};
 		vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
 		try {
 			const ran = world.afterTheFirstRevocation(async () => {
 				raced = await world.sessionOfOldPassword();
+				unlisted = await world.sessionOfOldPassword();
+				release = memory.holdSessions();
+				const { token } = sessionIn(unlisted);
+				memory.storage.set(token, memory.stored.get(token) ?? "");
+				const key = `active-sessions-${user.id}`;
+				const list: { token: string }[] = JSON.parse(
+					memory.stored.get(key) ?? "[]",
+				);
+				memory.stored.set(
+					key,
+					JSON.stringify(list.filter((entry) => entry.token !== token)),
+				);
 			});
 			const changed = await world.routes["/change-password"]();
+			release();
 			expect(changed.status).toBe(200);
 			expect(ran()).toBe(true);
 			expect(await world.isLive(withCookies(changed))).toBe(true);
-			// Ended by the list. Off the list as well, one from this very
-			// millisecond would stay: it cannot be told from the caller's own.
+			// Ended by the list.
 			expect(await world.isLive(raced)).toBe(false);
+			// The limit of a cutoff in milliseconds: off the list as well, one from
+			// this very millisecond cannot be told from the caller's own.
+			expect(await world.isLive(unlisted)).toBe(true);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -955,21 +975,31 @@ describe("a second revocation that fails", () => {
 		expect(told).toEqual(["application"]);
 	});
 
-	it("says so too when it is the first, and the password cannot be taken back", async () => {
-		const world = await setup();
-		vi.spyOn(world.internalAdapter, "deleteUserSessions").mockRejectedValueOnce(
-			DOWN,
-		);
-		const changed = await world.routes["/change-password"]();
-		expect(changed.status).toBe(500);
-		expect((await changed.clone().json()).code).toBe(
-			"PASSWORD_CHANGED_BUT_NOT_FINISHED",
-		);
-		expect(await world.passwordNow()).toBe(`hash:${NEW}`);
-		expect(await world.isLive(withCookies(changed))).toBe(true);
-		// The second went through.
-		expect(await world.isLive(world.cookies)).toBe(false);
-	});
+	it.each([
+		{ thrown: "an error", error: DOWN },
+		{
+			thrown: "an answer of its own",
+			error: new APIError("FORBIDDEN", { code: "NOT_NOW" }),
+		},
+	])(
+		"says so too when it is the first, and the password cannot be taken back ($thrown)",
+		async ({ error }) => {
+			const world = await setup();
+			vi.spyOn(
+				world.internalAdapter,
+				"deleteUserSessions",
+			).mockRejectedValueOnce(error);
+			const changed = await world.routes["/change-password"]();
+			expect(changed.status).toBe(500);
+			expect((await changed.clone().json()).code).toBe(
+				"PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			);
+			expect(await world.passwordNow()).toBe(`hash:${NEW}`);
+			expect(await world.isLive(withCookies(changed))).toBe(true);
+			// The second went through.
+			expect(await world.isLive(world.cookies)).toBe(false);
+		},
+	);
 
 	it("still tries every session in secondary storage", async () => {
 		const world = await setup({ secondaryStorage: true });
