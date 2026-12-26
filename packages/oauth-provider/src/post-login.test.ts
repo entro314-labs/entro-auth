@@ -346,6 +346,93 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 		},
 	);
 
+	it.each([
+		{ path: "/renew-session", body: { password: "password1234" } },
+		{
+			path: "/change-password",
+			body: {
+				currentPassword: "password1234",
+				newPassword: "another-password",
+				revokeOtherSessions: true,
+			},
+		},
+	])(
+		"gives them the token a bearer client is handed, beside another session's cookie ($path)",
+		async ({ path, body }) => {
+			const seen: { sessionId: string; userId?: string; of?: string }[] = [];
+			const { auth, testUser } = await getTestInstance({
+				baseURL,
+				plugins: [
+					bearer(),
+					jwt(),
+					oauthProvider({
+						loginPage: "/login",
+						consentPage: "/consent",
+						postLogin: {
+							page: "/select-organization",
+							shouldRedirect: async ({ session, headers }) => {
+								const read = await auth.api.getSession({ headers });
+								seen.push({
+									sessionId: session.id,
+									userId: read?.user.id,
+									of: read?.session.id,
+								});
+								return false;
+							},
+							consentReferenceId: () => undefined,
+						},
+					}),
+				],
+			});
+			const browser = new Headers();
+			const signedIn = await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				asResponse: true,
+			});
+			applySetCookies(browser, signedIn.headers.getSetCookie());
+			const oauthClient = await auth.api.adminCreateOAuthClient({
+				headers: browser,
+				body: { redirect_uris: [redirectURI] },
+			});
+			const person = await auth.api.signUpEmail({
+				body: {
+					email: "bearer@test.com",
+					password: "password1234",
+					name: "Bearer",
+				},
+				returnHeaders: true,
+			});
+			const loginPage = await authorizeRedirect(auth, new Headers(), {
+				client_id: oauthClient.client_id,
+				scope: "openid",
+				state: "resume",
+			});
+			expect(loginPage.pathname).toBe("/login");
+
+			const response = await auth.handler(
+				new Request(`${baseURL}/api/auth${path}`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: baseURL,
+						cookie: browser.get("cookie") ?? "",
+						authorization: `Bearer ${person.headers.get("set-auth-token")}`,
+					},
+					body: JSON.stringify({
+						...body,
+						oauth_query: loginPage.search.slice(1),
+					}),
+				}),
+			);
+
+			expect(response.status).toBe(200);
+			expect((await response.json()).url).toContain("/consent");
+			expect(seen).toHaveLength(1);
+			expect(seen[0]?.userId).toBe(person.response.user.id);
+			expect(seen[0]?.of).toBe(seen[0]?.sessionId);
+		},
+	);
+
 	it("keeps the request's other cookies as sent and replaces only the cookies the sign-in sets", async () => {
 		const appCookies = [
 			"app_pref=a/b+c=",
