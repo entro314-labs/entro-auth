@@ -423,7 +423,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						);
 					}
 					// The challenge goes first: one that ran out or was revoked while
-					// the code was being checked (a password reset ends it) is refused
+					// the code was being checked (a new password ends it) is refused
 					// here, before a code is spent or the failure count is cleared.
 					await consumeChallenge(ctx);
 

@@ -6,6 +6,10 @@ import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, getSignedCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { parseUserOutput } from "../../db/schema";
+import {
+	isPasswordCurrent,
+	parsePasswordBound,
+} from "../../utils/password-bound";
 import type { TwoFactorClaim } from "./claim";
 import {
 	BACKUP_CODES_ONLY,
@@ -33,6 +37,15 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 		ctx,
 		twoFactorCookie.name,
 	);
+	// The challenge cannot be used any more. Its cookie would be in the way of
+	// a check of the session.
+	const over = () => {
+		expireCookie(ctx, twoFactorCookie);
+		return APIError.from(
+			"UNAUTHORIZED",
+			TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
+		);
+	};
 	// A challenge says who is signing in. A session that comes with it, by
 	// cookie or by bearer token, may be somebody else's: it is not even read.
 	const session = signedTwoFactorCookie
@@ -53,21 +66,17 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			!verificationToken ||
 			!(new Date(verificationToken.expiresAt).getTime() > Date.now())
 		) {
-			// Over, and in the way of a check of the session if it stayed.
-			expireCookie(ctx, twoFactorCookie);
-			throw APIError.from(
-				"UNAUTHORIZED",
-				TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
-			);
+			throw over();
 		}
+		const challenge = parsePasswordBound(verificationToken);
 		const user = (await ctx.context.internalAdapter.findUserById(
-			verificationToken.value,
-		)) as UserWithTwoFactor;
-		if (!user) {
-			throw APIError.from(
-				"UNAUTHORIZED",
-				TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
-			);
+			challenge.userId,
+		)) as UserWithTwoFactor | null;
+		if (
+			!user?.twoFactorEnabled ||
+			!(await isPasswordCurrent(ctx.context, challenge))
+		) {
+			throw over();
 		}
 		const dontRememberMe = await getSignedCookie(
 			ctx,
@@ -92,12 +101,12 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 				await ctx.context.internalAdapter.consumeVerificationValue(
 					signedTwoFactorCookie,
 				);
-			if (!consumed || consumed.value !== user.id) {
-				expireCookie(ctx, twoFactorCookie);
-				throw APIError.from(
-					"UNAUTHORIZED",
-					TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
-				);
+			// The password may have changed while the code was being checked.
+			if (
+				consumed?.value !== verificationToken.value ||
+				!(await isPasswordCurrent(ctx.context, challenge))
+			) {
+				throw over();
 			}
 			consumedChallenge = consumed;
 			return consumed;
@@ -117,9 +126,9 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			consumedChallenge = null;
 		};
 		const valid = async (ctx: GenericEndpointContext) => {
-			const consumed = await consumeChallenge(ctx);
+			await consumeChallenge(ctx);
 			const session = await ctx.context.internalAdapter.createSession(
-				consumed.value,
+				user.id,
 				!!dontRememberMe,
 			);
 			if (!session) {
@@ -206,7 +215,8 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			beginAttempt: async (allowedAttempts: number) => {
 				const identifier = `2fa-attempts-${signedTwoFactorCookie}`;
 				// Consume the precreated counter as the atomic race gate; a missing
-				// row means a lost race or an expired challenge.
+				// row means a lost race or an expired challenge. The cookie stays:
+				// in a race, the other request puts the counter back.
 				const consumed = await ctx.context.internalAdapter
 					.consumeVerificationValue(identifier)
 					.catch(() => null);
@@ -240,14 +250,18 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 						TWO_FACTOR_ERROR_CODES.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE,
 					);
 				}
-				const rearm = (count: number) =>
-					ctx.context.internalAdapter
+				// Without the counter nothing more can be tried, so a challenge
+				// whose counter could not be put back is over.
+				const rearm = async (count: number) => {
+					const armed = await ctx.context.internalAdapter
 						.createVerificationValue({
 							value: `${count}`,
 							identifier,
 							expiresAt: verificationToken.expiresAt,
 						})
-						.catch(() => {});
+						.catch(() => null);
+					if (!armed) expireCookie(ctx, twoFactorCookie);
+				};
 				return {
 					// recordFailure spends a slot; restore returns it on a server
 					// error. Both swallow write errors (fail closed).

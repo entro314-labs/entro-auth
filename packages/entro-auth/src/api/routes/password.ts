@@ -1,7 +1,6 @@
 import type { AuthContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { generateId } from "@entro-auth/core/utils/id";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 import {
@@ -9,10 +8,7 @@ import {
 	getResetPasswordIdentifier,
 	RESET_PASSWORD_TOKEN_LENGTH,
 } from "@entro-auth/core/utils/reset-password-token";
-import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
-import { constantTimeEqual } from "../../crypto";
-import type { Verification } from "../../types";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { getDate } from "../../utils/date";
 import {
@@ -21,6 +17,11 @@ import {
 	resetCredentialPassword,
 	validatePassword,
 } from "../../utils/password";
+import {
+	bindToPassword,
+	isPasswordCurrent,
+	parsePasswordBound,
+} from "../../utils/password-bound";
 import { originCheck } from "../middlewares";
 import { sensitiveSessionMiddleware } from "./session";
 
@@ -46,54 +47,6 @@ function redirectCallback(
 	if (query)
 		Object.entries(query).forEach(([k, v]) => url.searchParams.set(k, v));
 	return url.href;
-}
-
-// A reset link records the password it was issued to replace, so replacing
-// that password by any route voids every link issued before it.
-const resetLinkSchema = z
-	.object({
-		userId: z.string(),
-		passwordDigest: z.string(),
-	})
-	.strict();
-
-// Rows written before links recorded the password hold the bare user id.
-function parseResetLink(verification: Verification) {
-	const legacyLink = {
-		userId: verification.value,
-		passwordDigest: undefined,
-		issuedAt: verification.createdAt,
-	};
-	try {
-		const parsed = resetLinkSchema.safeParse(JSON.parse(verification.value));
-		return parsed.data ?? legacyLink;
-	} catch {
-		return legacyLink;
-	}
-}
-
-function digestPassword(secret: string, password: string | null | undefined) {
-	return createHMAC("SHA-256", "base64urlnopad").sign(secret, password ?? "");
-}
-
-async function isResetLinkCurrent(
-	ctx: AuthContext,
-	link: ReturnType<typeof parseResetLink>,
-) {
-	const account = await ctx.internalAdapter.findCredentialAccount(link.userId);
-	// A legacy link has no digest, so it stands only if the password was not
-	// written after it was issued.
-	if (link.passwordDigest === undefined) {
-		return !account || link.issuedAt > account.updatedAt;
-	}
-	const { passwordDigest } = link;
-	const current = await verifyWithSecrets(ctx.secretConfig, async (secret) =>
-		constantTimeEqual(
-			await digestPassword(secret, account?.password),
-			passwordDigest,
-		),
-	);
-	return current !== null;
 }
 
 export const requestPasswordReset = createAuthEndpoint(
@@ -213,16 +166,13 @@ export const requestPasswordReset = createAuthEndpoint(
 				account.providerId === "credential" &&
 				account.accountId === user.user.id,
 		);
-		const passwordDigest = await digestPassword(
-			ctx.context.secret,
-			credentialAccount?.password,
-		);
 		const verification =
 			await ctx.context.internalAdapter.createVerificationValue({
-				value: JSON.stringify({
-					userId: user.user.id,
-					passwordDigest,
-				}),
+				value: await bindToPassword(
+					ctx.context,
+					user.user.id,
+					credentialAccount?.password,
+				),
 				identifier: await getResetPasswordIdentifier(verificationToken),
 				expiresAt,
 			});
@@ -329,8 +279,8 @@ export const requestPasswordResetCallback = createAuthEndpoint(
 				redirectError(ctx.context, callbackURL, { error: "INVALID_TOKEN" }),
 			);
 		}
-		const link = parseResetLink(found.verification);
-		const isCurrent = await isResetLinkCurrent(ctx.context, link);
+		const link = parsePasswordBound(found.verification);
+		const isCurrent = await isPasswordCurrent(ctx.context, link);
 		if (!isCurrent) {
 			throw ctx.redirect(
 				redirectError(ctx.context, callbackURL, { error: "INVALID_TOKEN" }),
@@ -408,7 +358,7 @@ export const resetPassword = createAuthEndpoint(
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 		}
 		const { identifier: id, verification } = found;
-		const link = parseResetLink(verification);
+		const link = parsePasswordBound(verification);
 		const userId = link.userId;
 		const user = await ctx.context.internalAdapter.findUserById(userId);
 		if (!user) {
@@ -424,7 +374,7 @@ export const resetPassword = createAuthEndpoint(
 				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 			}
 			// Compared inside the transaction so it sees the password this write replaces.
-			const isCurrent = await isResetLinkCurrent(ctx.context, link);
+			const isCurrent = await isPasswordCurrent(ctx.context, link);
 			if (!isCurrent) {
 				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 			}

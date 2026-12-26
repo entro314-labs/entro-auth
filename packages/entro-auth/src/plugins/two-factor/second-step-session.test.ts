@@ -1,11 +1,16 @@
 import { base32 } from "@entro-auth/core/utils/base32";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
+import { admin } from "../admin";
 import { bearer } from "../bearer";
 import { twoFactor } from ".";
 import { nextTotpCode } from "./test-totp";
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 const PASSWORD = "password1234";
 const CHALLENGE = "entro-auth.two_factor";
@@ -15,9 +20,17 @@ type Session = { id: string; token: string; userId: string };
 
 async function setup() {
 	const sent: { to: string; otp: string }[] = [];
+	const resets: string[] = [];
 	const instance = await getTestInstance(
 		{
+			emailAndPassword: {
+				enabled: true,
+				sendResetPassword: async ({ token }) => {
+					resets.push(token);
+				},
+			},
 			plugins: [
+				admin(),
 				bearer(),
 				twoFactor({
 					otpOptions: {
@@ -95,6 +108,7 @@ async function setup() {
 	return {
 		instance,
 		sent,
+		resets,
 		join,
 		holdSignIn,
 		beside,
@@ -210,7 +224,9 @@ describe.each(["bearer", "cookie"] as const)(
 			const had = await world.sessionsOf(person);
 			await world.instance.db.deleteMany({
 				model: "verification",
-				where: [{ field: "value", value: person.id }],
+				where: [
+					{ field: "identifier", operator: "starts_with", value: "2fa-" },
+				],
 			});
 			const code = await nextTotpCode(person.secret);
 
@@ -294,4 +310,242 @@ describe("a code checked while signed in", () => {
 		const set = parseSetCookieHeader(read.headers.get("set-cookie") ?? "");
 		expect(set.has(CHALLENGE)).toBe(false);
 	});
+});
+
+const cleared = (response: Response) =>
+	parseSetCookieHeader(response.headers.get("set-cookie") ?? "").get(CHALLENGE);
+const CLEARED = { value: "", "max-age": 0 };
+
+describe("a sign-in left at its second step", () => {
+	it("is given up by a sign-in that the server makes without the request's headers", async () => {
+		const { instance, join, holdSignIn, failuresOf, sent } = await setup();
+		const alice = await join("alice@test.com");
+		const browser = await holdSignIn(alice.email);
+		await instance.auth.api.signUpEmail({
+			body: { email: "bob@test.com", password: PASSWORD, name: "Bob" },
+		});
+
+		const signedIn = await instance.auth.api.signInEmail({
+			body: { email: "bob@test.com", password: PASSWORD },
+			asResponse: true,
+		});
+
+		expect(cleared(signedIn)).toMatchObject(CLEARED);
+		// The browser is Bob's now, and so is the check of a code.
+		const headers = withCookies(signedIn, browser);
+		await send(instance, "/two-factor/send-otp", { headers, body: {} });
+		await send(instance, "/two-factor/verify-backup-code", {
+			headers,
+			body: { code: "wrong-code" },
+		});
+		expect(sent.map(({ to }) => to)).not.toContain(alice.email);
+		expect(await failuresOf(alice)).toBe(0);
+	});
+
+	it("is not given up by the sign-in that leaves it there", async () => {
+		const { instance, join } = await setup();
+		const { email } = await join("alice@test.com");
+		const held = await instance.auth.api.signInEmail({
+			body: { email, password: PASSWORD },
+			asResponse: true,
+		});
+		expect(cleared(held)?.value).toBeTruthy();
+	});
+
+	it.each(["is deleted", "turns two-factor off"])(
+		"is over when its account %s",
+		async (what) => {
+			const { instance, join, holdSignIn } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			if (what === "is deleted") {
+				await instance.db.delete({
+					model: "user",
+					where: [{ field: "id", value: person.id }],
+				});
+			} else {
+				const off = await send(instance, "/two-factor/disable", {
+					headers: person.cookies,
+					body: { password: PASSWORD },
+				});
+				expect(off.status).toBe(200);
+			}
+			const refused = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(refused.status).toBe(401);
+			expect((await refused.clone().json()).code).toBe(
+				"INVALID_TWO_FACTOR_COOKIE",
+			);
+			expect(cleared(refused)).toMatchObject(CLEARED);
+		},
+	);
+
+	it("is over when a wrong code cannot be counted", async () => {
+		const { instance, join, holdSignIn } = await setup();
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const { internalAdapter } = await instance.auth.$context;
+		vi.spyOn(internalAdapter, "createVerificationValue").mockRejectedValue(
+			new Error("the database is down"),
+		);
+		const wrong = { headers, body: { code: "wrong-code" } };
+		const path = "/two-factor/verify-backup-code";
+		const refused = await send(instance, path, wrong);
+		expect((await refused.clone().json()).code).toBe("INVALID_BACKUP_CODE");
+		expect(cleared(refused)).toMatchObject(CLEARED);
+	});
+
+	it("goes on after two wrong codes at once", async () => {
+		const { instance, join, holdSignIn } = await setup();
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const path = "/two-factor/verify-backup-code";
+		const both = await Promise.all(
+			["wrong-code-1", "wrong-code-2"].map((code) =>
+				send(instance, path, { headers, body: { code } }),
+			),
+		);
+		// One of them may find the attempt taken by the other. The challenge is
+		// still good, so neither answer takes it away.
+		expect(both.map(cleared)).toEqual([undefined, undefined]);
+		const right = await send(instance, path, {
+			headers,
+			body: { code: person.backupCode },
+		});
+		expect(right.status).toBe(200);
+	});
+});
+
+/** Somebody who knew the old password got as far as the second step with it. */
+describe("a sign-in left at its second step, and a new password", () => {
+	const NEXT = "another-password";
+	type World = Awaited<ReturnType<typeof setup>>;
+	type Person = Awaited<ReturnType<World["join"]>>;
+	const changes: Record<string, (w: World, p: Person) => Promise<unknown>> = {
+		"a reset": async ({ instance, resets }, { email }) => {
+			await send(instance, "/request-password-reset", { body: { email } });
+			return send(instance, "/reset-password", {
+				body: { newPassword: NEXT, token: resets[0] },
+			});
+		},
+		"a change": ({ instance }, { cookies }) =>
+			send(instance, "/change-password", {
+				headers: cookies,
+				body: { currentPassword: PASSWORD, newPassword: NEXT },
+			}),
+		"an administrator": async (world, { id }) => {
+			const boss = await world.join("boss@test.com");
+			await world.instance.db.update({
+				model: "user",
+				where: [{ field: "id", value: boss.id }],
+				update: { role: "admin" },
+			});
+			return send(world.instance, "/admin/set-user-password", {
+				headers: boss.cookies,
+				body: { userId: id, newPassword: NEXT },
+			});
+		},
+	};
+
+	it.each(
+		Object.keys(changes).flatMap((by) =>
+			["totp", "otp", "backup-code"].map((way) => ({ by, way })),
+		),
+	)("is over once $by set one ($way)", async ({ by, way }) => {
+		const world = await setup();
+		const { instance, sent } = world;
+		const person = await world.join("person@test.com");
+		const headers = await world.holdSignIn(person.email);
+		await send(instance, "/two-factor/send-otp", { headers, body: {} });
+		const had = await world.sessionsOf(person);
+		const changed = await changes[by]?.(world, person);
+		expect(changed).toMatchObject({ status: 200 });
+
+		const code = {
+			totp: await nextTotpCode(person.secret),
+			otp: sent[0]?.otp,
+			"backup-code": person.backupCode,
+		}[way];
+		const refused = await send(instance, `/two-factor/verify-${way}`, {
+			headers,
+			body: { code },
+		});
+
+		expect(refused.status).toBe(401);
+		expect((await refused.clone().json()).code).toBe(
+			"INVALID_TWO_FACTOR_COOKIE",
+		);
+		expect(cleared(refused)).toMatchObject(CLEARED);
+		expect((await world.sessionsOf(person)).length).toBeLessThanOrEqual(
+			had.length,
+		);
+		// The new password leads to a second step of its own.
+		const again = await send(instance, "/sign-in/email", {
+			body: { email: person.email, password: NEXT },
+		});
+		expect((await again.json()).twoFactorRedirect).toBe(true);
+	});
+
+	it("is over when the password changes while the code is checked", async () => {
+		const { instance, join, holdSignIn, sessionsOf } = await setup();
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const { internalAdapter } = await instance.auth.$context;
+		const consume = internalAdapter.consumeVerificationValue;
+		vi.spyOn(internalAdapter, "consumeVerificationValue").mockImplementation(
+			async (identifier) => {
+				if (/^2fa-(?!attempts-)/.test(identifier)) {
+					await internalAdapter.updatePassword(person.id, "a-new-hash");
+				}
+				return consume(identifier);
+			},
+		);
+		const refused = await send(instance, "/two-factor/verify-totp", {
+			headers,
+			body: { code: await nextTotpCode(person.secret) },
+		});
+		expect(refused.status).toBe(401);
+		expect(await sessionsOf(person)).toEqual(had);
+	});
+
+	it.each([
+		{ changed: false, status: 200 },
+		{ changed: true, status: 401 },
+	])(
+		"counts for one from before the update as well (password changed: $changed)",
+		async ({ changed, status }) => {
+			const { instance, join, holdSignIn } = await setup();
+			const person = await join("person@test.com");
+			await instance.db.update({
+				model: "account",
+				where: [{ field: "userId", value: person.id }],
+				update: { updatedAt: new Date(Date.now() - 60_000) },
+			});
+			const headers = await holdSignIn(person.email);
+			const identifier = (
+				parseCookies(headers.get("cookie") ?? "").get(CHALLENGE) ?? ""
+			).split(".")[0];
+			// It held the user's id and nothing else.
+			await instance.db.update({
+				model: "verification",
+				where: [{ field: "identifier", value: identifier ?? "" }],
+				update: {
+					value: person.id,
+					createdAt: new Date(Date.now() - 30_000),
+				},
+			});
+			if (changed) {
+				const { internalAdapter } = await instance.auth.$context;
+				await internalAdapter.updatePassword(person.id, "a-new-hash");
+			}
+			const verified = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(verified.status).toBe(status);
+		},
+	);
 });

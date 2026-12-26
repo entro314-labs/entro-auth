@@ -506,7 +506,7 @@ describe("two-factor security: 2FA challenge is single-use and expiry-bounded", 
 			model: "verification",
 			where: [{ field: "identifier", value: identifier }],
 		});
-		expect(row?.value).toBe(userId);
+		expect(JSON.parse(row?.value ?? "").userId).toBe(userId);
 		return row!;
 	}
 
@@ -958,7 +958,7 @@ describe("two-factor security: verifyBackupCode consumes challenge before spendi
 			model: "verification",
 			where: [{ field: "identifier", value: identifier }],
 		});
-		expect(verification?.value).toBe(userId);
+		expect(JSON.parse(verification?.value ?? "").userId).toBe(userId);
 		return verification!;
 	}
 

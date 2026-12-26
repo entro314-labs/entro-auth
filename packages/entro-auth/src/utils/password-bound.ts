@@ -1,0 +1,78 @@
+import type { AuthContext } from "@entro-auth/core";
+import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
+import * as z from "zod";
+import { constantTimeEqual } from "../crypto";
+import type { Verification } from "../types";
+
+/**
+ * A verification value for a user that ends with the user's password. It
+ * records the password it was issued under, so replacing that password by any
+ * route voids it, wherever verification values are stored: a password reset
+ * link, and the challenge of a sign-in that got past the password.
+ */
+const passwordBoundSchema = z
+	.object({
+		userId: z.string(),
+		passwordDigest: z.string(),
+	})
+	.strict();
+
+function digestPassword(secret: string, password: string | null | undefined) {
+	return createHMAC("SHA-256", "base64urlnopad").sign(secret, password ?? "");
+}
+
+/** The value to store for a user, bound to `password`: the hash they have now. */
+export async function bindToPassword(
+	ctx: AuthContext,
+	userId: string,
+	password: string | null | undefined,
+): Promise<string> {
+	return JSON.stringify({
+		userId: String(userId),
+		passwordDigest: await digestPassword(ctx.secret, password),
+	} satisfies z.infer<typeof passwordBoundSchema>);
+}
+
+/**
+ * Reads a stored value. Rows written before they recorded the password hold
+ * the bare user id.
+ */
+export function parsePasswordBound(
+	verification: Pick<Verification, "value" | "createdAt">,
+) {
+	const legacy = {
+		userId: verification.value,
+		passwordDigest: undefined,
+		issuedAt: verification.createdAt,
+	};
+	try {
+		const parsed = passwordBoundSchema.safeParse(
+			JSON.parse(verification.value),
+		);
+		return parsed.data ?? legacy;
+	} catch {
+		return legacy;
+	}
+}
+
+/** Whether the user still has the password the value was issued under. */
+export async function isPasswordCurrent(
+	ctx: AuthContext,
+	bound: ReturnType<typeof parsePasswordBound>,
+): Promise<boolean> {
+	const account = await ctx.internalAdapter.findCredentialAccount(bound.userId);
+	// A legacy value has no digest, so it stands only if the password was not
+	// written after it was issued.
+	if (bound.passwordDigest === undefined) {
+		return !account || bound.issuedAt > account.updatedAt;
+	}
+	const { passwordDigest } = bound;
+	const current = await verifyWithSecrets(ctx.secretConfig, async (secret) =>
+		constantTimeEqual(
+			await digestPassword(secret, account?.password),
+			passwordDigest,
+		),
+	);
+	return current !== null;
+}

@@ -27,6 +27,7 @@ import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
 import { isAPIError } from "../../utils/is-api-error";
 import { shouldRequirePassword, validatePassword } from "../../utils/password";
+import { bindToPassword } from "../../utils/password-bound";
 import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
 import { backupCode2fa, generateBackupCodes } from "./backup-codes";
@@ -1018,9 +1019,18 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 						const identifier = `2fa-${generateRandomString(20)}`;
 						const expiresAt = new Date(Date.now() + maxAge * 1000);
+						const credential =
+							await ctx.context.internalAdapter.findCredentialAccount(
+								data.user.id,
+							);
 						const challenge =
 							await ctx.context.internalAdapter.createVerificationValue({
-								value: data.user.id,
+								// A new password ends it: the old one led here.
+								value: await bindToPassword(
+									ctx.context,
+									data.user.id,
+									credential?.password,
+								),
 								identifier,
 								expiresAt,
 							});
@@ -1120,7 +1130,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						const challenge = ctx.context.createAuthCookie(
 							TWO_FACTOR_COOKIE_NAME,
 						);
-						if (!ctx.getCookie(challenge.name)) return;
+						// A call the server makes without the browser's headers cannot
+						// say whether there is one.
+						const canTell = !!(ctx.headers ?? ctx.request);
+						if (canTell && !ctx.getCookie(challenge.name)) return;
 						const set = parseSetCookieHeader(
 							ctx.context.responseHeaders?.get("set-cookie") ?? "",
 						);

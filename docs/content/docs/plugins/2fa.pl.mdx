@@ -524,7 +524,7 @@ const { data, error } = await authClient.twoFactor.verifyTotp({ code });
 // On success the session cookie carries the new token, and data.token is that token.
 ```
 
-Błędny kod zostawia sesję bez zmian i liczy się do blokady konta, tak samo jak błędny kod przy logowaniu. Żądanie, które niesie też plik cookie drugiego składnika oczekującego logowania, jest drugim krokiem tego logowania, a nie sprawdzeniem. Sesja, która przychodzi razem z nim, w pliku cookie lub jako token bearer, nie jest ani używana, ani zmieniana.
+Błędny kod zostawia sesję bez zmian i liczy się do blokady konta, tak samo jak błędny kod przy logowaniu. Żądanie, które niesie też plik cookie drugiego składnika oczekującego logowania, jest drugim krokiem tego logowania, a nie sprawdzeniem. Sesja, która przychodzi razem z nim, w pliku cookie lub jako token bearer, nie jest ani używana, ani zmieniana. Nowe hasło, tak samo jak wyłączenie 2FA, kończy logowania, które czekają na drugi krok. Wyzwanie, które zakończono lub które wygasło, jest odrzucane z `INVALID_TWO_FACTOR_COOKIE`, a odpowiedź usuwa jego plik cookie, więc następne żądanie sprawdza sesję. Jeśli wywołanie wykonuje Twój serwer, przekaż `Set-Cookie` z odmowy do przeglądarki. W przeciwnym razie odmowa powtarza się, dopóki plik cookie nie wygaśnie.
 
 To nadal ta sama sesja pod nowym tokenem: zachowuje swoje id i datę wygaśnięcia, a to, co w niej wydano, na przykład token dostępu OAuth z [dostawcy OAuth](/docs/plugins/oauth-provider) lub `mcp`, pozostaje ważne. Stary token przestaje działać, więc klient, który sam przechowuje token, bierze nowy z odpowiedzi.
 

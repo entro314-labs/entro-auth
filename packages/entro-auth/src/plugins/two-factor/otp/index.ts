@@ -325,7 +325,10 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			},
 		},
 		async (ctx) => {
-			const { session, key, proven, invalid } = await verifyTwoFactor(ctx);
+			const { session, key, proven, invalid } = await verifyTwoFactor(
+				ctx,
+				ctx.body,
+			);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
 			const verify = async (held?: () => void, claim?: TwoFactorClaim) => {
