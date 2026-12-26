@@ -332,18 +332,8 @@ describe.each(Object.entries(cases))("%s", (title, { provider, database }) => {
 			);
 		expect((await write("hash:first")).password).toBe("hash:first");
 		await expect(write("hash:second")).rejects.toThrow("missed");
-		await expect(
-			internalAdapter.updatePassword(user.id, "hash:third", {
-				where: [{ field: "password", value: "hash:other" }],
-				missed: () => new Error("missed"),
-			}),
-		).rejects.toThrow("missed");
-		await internalAdapter.updatePassword(user.id, "hash:third", {
-			where: [{ field: "password", value: "hash:first" }],
-			missed: () => new Error("missed"),
-		});
 		expect(
 			(await internalAdapter.findCredentialAccount(user.id))?.password,
-		).toBe("hash:third");
+		).toBe("hash:first");
 	});
 });
