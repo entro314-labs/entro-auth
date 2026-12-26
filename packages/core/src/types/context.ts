@@ -281,7 +281,21 @@ export interface InternalAdapter<
 
 	findAccountByUserId(userId: string): Promise<Account[]>;
 
-	updateAccount(id: string, data: Partial<Account>): Promise<Account>;
+	/**
+	 * @param guard - As for `updateUser`, but not told to hooks: it holds the
+	 * password that is replaced. When a write of a password fails and the row
+	 * cannot be read either, `uncertain` is called with that password before the
+	 * failure is thrown: it may have been written.
+	 */
+	updateAccount(
+		id: string,
+		data: Partial<Account>,
+		guard?: {
+			where: Where[];
+			missed: () => unknown;
+			uncertain?: ((password: string) => void) | undefined;
+		},
+	): Promise<Account>;
 
 	/**
 	 * Store a verification value. Resolves to `null` when a

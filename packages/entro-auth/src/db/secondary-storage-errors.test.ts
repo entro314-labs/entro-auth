@@ -205,13 +205,23 @@ describe.each(["ioredis", "upstash"] as const)(
 		});
 
 		it("keeps the session token out of the after-commit hook failure log", async () => {
-			const { auth, client, token, logs, startFailing, requestPasswordReset } =
-				await setup({ shape, failing: "delete", transactions: false });
+			const {
+				auth,
+				client,
+				user,
+				token,
+				logs,
+				startFailing,
+				requestPasswordReset,
+			} = await setup({ shape, failing: "delete", transactions: false });
 			const resetToken = await requestPasswordReset();
 			const ctx = await auth.$context;
 			// Fail the work after the cached sessions were queued for removal.
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockRejectedValueOnce(
-				new Error("database unavailable"),
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockImplementationOnce(
+				async () => {
+					await ctx.internalAdapter.deleteUserSessions(user.id);
+					throw new Error("database unavailable");
+				},
 			);
 
 			startFailing();

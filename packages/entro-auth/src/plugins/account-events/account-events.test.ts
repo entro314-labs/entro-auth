@@ -1162,6 +1162,46 @@ describe("account events: attributing a change to the right account", () => {
 		});
 	});
 
+	it("sends one event for a change that writes several credential accounts", async () => {
+		const deliveries = receiver();
+		const { auth, signInWithTestUser, testUser } = await getTestInstance({
+			plugins: [
+				accountEvents({
+					url: RECEIVER,
+					secret: SECRET,
+					events: ["user.password_changed"],
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		const { user } = (await auth.api.getSession({ headers }))!;
+		const { internalAdapter, password } = await auth.$context;
+		await internalAdapter.linkAccount({
+			userId: user.id,
+			providerId: "credential",
+			accountId: user.id,
+			password: await password.hash("another-password-123"),
+		});
+		deliveries.splice(0);
+
+		await auth.api.changePassword({
+			headers,
+			body: {
+				currentPassword: testUser.password,
+				newPassword: "a-new-password-123",
+			},
+		});
+
+		const hashes = (await internalAdapter.findAccounts(user.id)).map(
+			(account) => account.password,
+		);
+		expect(hashes).toHaveLength(2);
+		expect(new Set(hashes).size).toBe(1);
+		expect(deliveries.map(({ event }) => event.type)).toEqual([
+			"user.password_changed",
+		]);
+	});
+
 	describe("only what was stored", () => {
 		it("sends nothing for a password write that matched no account", async () => {
 			const deliveries = receiver();

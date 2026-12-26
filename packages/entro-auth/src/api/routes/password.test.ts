@@ -865,7 +865,7 @@ describe("revoke sessions on password reset", async () => {
 			const { auth, testUser, resetPassword, signInWith, getExistingSession } =
 				await setup();
 			const ctx = await auth.$context;
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockRejectedValue(
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockRejectedValue(
 				new Error("database unavailable"),
 			);
 
@@ -893,7 +893,7 @@ describe("revoke sessions on password reset", async () => {
 		/**
 		 * @see https://github.com/better-auth/better-auth/issues/11639
 		 */
-		it("removes cached sessions when the password write fails without a transaction", async () => {
+		it("keeps the sessions when the password write fails without a transaction", async () => {
 			const store = new Map<string, string>();
 			const { auth, testUser, resetPassword, signInWith, getExistingSession } =
 				await setup(undefined, {
@@ -927,14 +927,14 @@ describe("revoke sessions on password reset", async () => {
 				transaction: unknown;
 			};
 			adapterConfig.transaction = false;
-			vi.spyOn(ctx.internalAdapter, "updatePassword").mockRejectedValue(
+			vi.spyOn(ctx.internalAdapter, "updateAccount").mockRejectedValue(
 				new Error("database unavailable"),
 			);
 
 			const reset = await resetPassword("new-password");
 
 			expect(reset.error?.status).toBe(500);
-			expect(await getExistingSession()).toBeNull();
+			expect(await getExistingSession()).not.toBeNull();
 			expect((await signInWith(testUser.password)).data).not.toBeNull();
 		});
 	});

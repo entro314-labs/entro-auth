@@ -3,7 +3,8 @@ import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
 import { constantTimeEqual } from "../crypto";
-import type { Verification } from "../types";
+import type { Account, Verification } from "../types";
+import { logFailure } from "./password";
 
 /**
  * A verification value for a user that ends with the user's password. It
@@ -73,7 +74,19 @@ export async function isPasswordCurrent(
 	ctx: AuthContext,
 	bound: ReturnType<typeof parsePasswordBound>,
 ): Promise<boolean> {
-	const account = await ctx.internalAdapter.findCredentialAccount(bound.userId);
+	return isBoundToPassword(
+		ctx,
+		bound,
+		await ctx.internalAdapter.findCredentialAccount(bound.userId),
+	);
+}
+
+/** The same for an account that was read already. */
+export async function isBoundToPassword(
+	ctx: AuthContext,
+	bound: ReturnType<typeof parsePasswordBound>,
+	account: Account | null,
+): Promise<boolean> {
 	// A legacy value has no digest, so it stands only if the password was not
 	// written after it was issued.
 	if (bound.passwordDigest === undefined) {
@@ -134,14 +147,11 @@ export async function deleteUnissuedSession(
 			);
 		}
 	} catch (error) {
-		try {
-			logger.error(
-				"Failed to delete the session of a sign-in that was refused or failed",
-				error,
-			);
-		} catch {
-			// The logger can fail too.
-		}
+		logFailure(
+			ctx,
+			"Failed to delete the session of a sign-in that was refused or failed",
+			error,
+		);
 	}
 }
 

@@ -93,6 +93,56 @@ describe("POST /set-password", () => {
 		expect(await again.json()).toMatchObject({ code: "PASSWORD_ALREADY_SET" });
 	});
 
+	it("stores one of two first passwords that are sent at once", async () => {
+		const wheres: unknown[] = [];
+		const { post, auth } = await withoutPassword({
+			...on,
+			databaseHooks: {
+				account: {
+					update: {
+						after: async (_account, _context, { where }) => {
+							wheres.push(where);
+						},
+					},
+				},
+			},
+		});
+		const { internalAdapter, password } = await auth.$context;
+		const { user } = (await internalAdapter.findUserByEmail(
+			"no-password@example.com",
+		)) ?? { user: undefined };
+		if (!user) throw new Error("the person is there");
+		// An account that lost its password, or never had one.
+		await internalAdapter.linkAccount({
+			userId: user.id,
+			providerId: "credential",
+			accountId: user.id,
+		});
+		const { hash } = password;
+		let waiting = 0;
+		let release = () => {};
+		const both = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		vi.spyOn(password, "hash").mockImplementation(async (value) => {
+			waiting += 1;
+			if (waiting === 2) release();
+			await both;
+			return hash(value);
+		});
+		const answers = await Promise.all([
+			post({ newPassword: "a-first-password" }),
+			post({ newPassword: "another-first-password" }),
+		]);
+		expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+		const refused = answers.find(({ status }) => status === 400);
+		expect(await refused?.json()).toMatchObject({
+			code: "PASSWORD_ALREADY_SET",
+		});
+		// Hooks are told of the one that was written, and which account it was.
+		expect(wheres).toEqual([[{ field: "id", value: expect.any(String) }]]);
+	});
+
 	it("refuses a session that signed in too long ago, and one that is not there", async () => {
 		const { post, auth, email } = await withoutPassword(on);
 

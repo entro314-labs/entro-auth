@@ -172,6 +172,10 @@ Hasło użytkownika nie jest przechowywane w tabeli użytkowników, tylko w tabe
   ```
 </APIMethod>
 
+* Błędne `currentPassword` daje odpowiedź `INVALID_PASSWORD`, podobnie jak żądanie, które wyprzedziło resetowanie hasła. Hasło pozostaje wtedy bez zmian i żadna sesja nie jest unieważniana.
+* Z opcją `revokeOtherSessions` wywołujący dostaje nową sesję po unieważnieniu pozostałych. Jeśli to lub unieważnienie nie powiedzie się po zapisaniu hasła, odpowiedzią jest 500 `PASSWORD_CHANGED_BUT_NOT_FINISHED`: do logowania służy już nowe hasło, a inne sesje mogą być nadal aktywne. Wywołujący pozostaje zalogowany, jeśli udało się utworzyć nową sesję, a w przeciwnym razie zostaje wylogowany. Taka sama jest odpowiedź, gdy zawiedzie hook `account.update.after` oraz gdy połączenie z bazą danych zerwie się tak, że serwer nie wie, czy hasło zostało zapisane.
+* Gdy hook `account.update.before` zwróci `false`, nic się nie zmienia i żadna sesja nie jest unieważniana. Odpowiedź to nadal 200, z `token: null`. Aby odrzucić żądanie, zgłoś w hooku błąd `APIError`.
+
 ### Ustawienie hasła \[#set-password]
 
 Jeśli użytkownik zarejestrował się przez OAuth lub innego dostawcę, nie ma hasła ani konta z poświadczeniami (credential account). W takim przypadku możesz użyć akcji `setPassword`, aby ustawić mu hasło. Ze względów bezpieczeństwa tę funkcję można wywołać tylko z serwera. Sprawdza ona jedynie, czy sesja jest aktywna, a nie czy jest [świeża](/docs/concepts/session-management#session-freshness), więc przed jej wywołaniem sam sprawdź świeżość sesji (zobacz uwagę w sekcji [Ręczne łączenie kont](#manually-linking-accounts)). Zalecamy, aby użytkownicy ustawiali hasło do konta przez proces „nie pamiętam hasła”.

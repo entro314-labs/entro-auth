@@ -1,0 +1,16 @@
+---
+"entro-auth": minor
+"@entro-auth/core": minor
+---
+
+BREAKING: `/change-password`, `/set-password` and password resets write the password with a condition on the old one, which custom database adapters, database hooks and wrappers of the internal adapter get to see.
+
+- They call the adapter's `incrementOne` with only a `set`, on the one account that was checked, where they called `update` or, for a reset, `updateMany`. An adapter that does not implement `incrementOne` is served by a fallback that reads the row and calls `updateMany` with a condition on the id and on each field that it asks about or writes, `updatedAt` included, as it read them. It tries again when the row has changed, and fails with an error after five times, which is answered with 500.
+- When the write reports that it found no row, or fails, the account is read again and tells whether the new password is there. A driver that tells a wrong number of rows does not make a saved password look refused.
+- Other credential accounts of the same user are written with `updateMany`, by their ids. Hooks do not run for them.
+- `internalAdapter.updateAccount` takes a third argument, the `guard` that `updateUser` has. A wrapper that passes on two arguments drops the condition without an error, and the last write wins again.
+- A password reset calls `internalAdapter.updateAccount`, and no longer `updatePassword`. Its `account.update.after` hook is handed the account, where it was handed the number of rows, and a `where` with the account's id, where it had the user's.
+
+Database hooks are not told the condition on the password.
+
+**What to do:** in a wrapper of `updateAccount`, pass on every argument and return the result. If you wrap `updatePassword` to see password resets, wrap `updateAccount` too. In an `account.update.after` hook, read the user from the account's `userId`, or from `where` when you are handed a number.

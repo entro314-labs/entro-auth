@@ -149,12 +149,15 @@ describe("updateUser", () => {
 			const instance = await getTestInstance(options);
 			const { headers } = await instance.signInWithTestUser();
 			const ctx = await instance.auth.$context;
-			const changePassword = () =>
+			const changePassword = (onResponse?: (response: Response) => void) =>
 				instance.client.changePassword({
 					newPassword: "newPassword",
 					currentPassword: instance.testUser.password,
 					revokeOtherSessions: true,
-					fetchOptions: { headers },
+					fetchOptions: {
+						headers,
+						onResponse: ({ response }) => onResponse?.(response),
+					},
 				});
 			const signInWith = (password: string) =>
 				instance.client.signIn.email({
@@ -197,21 +200,39 @@ describe("updateUser", () => {
 			expect((await signInWith(testUser.password)).data).not.toBeNull();
 		});
 
-		it("keeps the old password and sessions when the replacement session cannot be created", async () => {
+		// The replacement session is made once the change is committed and the
+		// others are revoked, so that none of them can be newer than it.
+		it("signs everybody out, and says that the password is changed, when the replacement session cannot be created", async () => {
 			const { ctx, testUser, changePassword, signInWith, getExistingSession } =
 				await setup();
 			const createSession = vi
 				.spyOn(ctx.internalAdapter, "createSession")
 				.mockResolvedValue(null as never);
+			const cookies: string[] = [];
 
-			expect((await changePassword()).error?.status).toBe(500);
+			const changed = await changePassword((response) => {
+				cookies.push(...response.headers.getSetCookie());
+			});
+
+			expect(changed.error).toMatchObject({
+				status: 500,
+				code: "PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			});
+			expect(createSession).toHaveBeenCalledOnce();
+			// The caller's session is over, and so is what the browser has of it.
+			for (const name of ["session_token", "session_data"]) {
+				const cookie = cookies.find((one) =>
+					one.startsWith(`entro-auth.${name}=`),
+				);
+				expect(cookie).toMatch(/^[^=]+=;.*Max-Age=0/);
+			}
 			createSession.mockRestore();
-			expect(await getExistingSession()).not.toBeNull();
-			expect((await signInWith("newPassword")).error?.status).toBe(401);
-			expect((await signInWith(testUser.password)).data).not.toBeNull();
+			expect(await getExistingSession()).toBeNull();
+			expect((await signInWith(testUser.password)).error?.status).toBe(401);
+			expect((await signInWith("newPassword")).data).not.toBeNull();
 		});
 
-		it("keeps the old password when secondary storage cannot store the replacement session", async () => {
+		it("says that the password is changed when secondary storage cannot store the replacement session", async () => {
 			const store = new Map<string, string>();
 			let failWrites = false;
 			const { testUser, changePassword, signInWith } = await setup({
@@ -240,13 +261,16 @@ describe("updateUser", () => {
 			});
 			failWrites = true;
 
-			expect((await changePassword()).error?.status).toBe(500);
+			expect((await changePassword()).error).toMatchObject({
+				status: 500,
+				code: "PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			});
 			failWrites = false;
-			expect((await signInWith("newPassword")).error?.status).toBe(401);
-			expect((await signInWith(testUser.password)).data).not.toBeNull();
+			expect((await signInWith(testUser.password)).error?.status).toBe(401);
+			expect((await signInWith("newPassword")).data).not.toBeNull();
 		});
 
-		it("does not cache the replacement session when the transaction fails", async () => {
+		it("does not cache the replacement session when its transaction fails", async () => {
 			const store = new Map<string, string>();
 			const { ctx, changePassword } = await setup({
 				secondaryStorage: {
@@ -273,13 +297,32 @@ describe("updateUser", () => {
 				session: { storeSessionInDatabase: true },
 			});
 			const transaction = ctx.adapter.transaction;
+			const create = ctx.internalAdapter.createSession;
+			let keysBefore: string[] = [];
+			const createSession = vi
+				.spyOn(ctx.internalAdapter, "createSession")
+				.mockImplementation(async (...args) => {
+					keysBefore = [...store.keys()].sort();
+					return create(...args);
+				});
 			vi.spyOn(ctx.adapter, "transaction").mockImplementation(async (cb) => {
-				await transaction(cb);
-				throw new Error("commit failed");
+				const result = await transaction(cb);
+				// The one that makes the session, not the one of the password.
+				if (createSession.mock.calls.length) throw new Error("commit failed");
+				return result;
 			});
-			const keysBefore = [...store.keys()].sort();
 
-			expect((await changePassword()).error?.status).toBe(500);
+			expect((await changePassword()).error).toMatchObject({
+				status: 500,
+				code: "PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			});
+			expect(createSession).toHaveBeenCalledOnce();
+			const made: { token: string } =
+				await createSession.mock.results[0]?.value;
+			expect(made.token).toBeTruthy();
+			expect(store.has(made.token)).toBe(false);
+			// Nor is anything else of it: the store is as the revocation left it.
+			expect(keysBefore).not.toEqual([]);
 			expect([...store.keys()].sort()).toEqual(keysBefore);
 		});
 	});
