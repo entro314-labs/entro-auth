@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-cloudflare
 
+## 2.5.0
+
+### Patch Changes
+
+- fadae24: The published types of `@entro-auth/cloudflare` no longer carry a copy of the main package's types. One name in that copy pointed nowhere, so the context that `cloudflare()` receives in `init` was untyped for an application that checks library files.
+
 ## 2.4.0
 
 No changes in this release.

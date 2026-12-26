@@ -1,5 +1,41 @@
 # @better-auth/core
 
+## 2.5.0
+
+### Breaking Changes
+
+- d403e03: Without a database, an account cookie (`account.storeAccountCookie`) that names another user than the session is refused. `getAccessToken`, `refreshToken` and `accountInfo` answer `ACCOUNT_NOT_FOUND`, `listAccounts` and the provider's sign-out URL leave it out, and the cookie is cleared with a warning in the log that names the provider. It was accepted, because server instances without a database each give the same person an id of their own. A sign-in sets the session and the account together, so the two differ only when they come from different sign-ins, and the tokens could be another person's.
+  
+  **What to do:** have the person sign in with the provider again when `ACCOUNT_NOT_FOUND` comes back. To keep provider accounts apart from the browser's cookies, use a database.
+
+- 3ef4bbc: A request that brings its session as a bearer token no longer gets that session in a cookie. When the session is refreshed, changed (`updateUser`, switching the active organization) given a new token, or replaced by a password change that revokes the other sessions, the response carries it in the `set-auth-token` header only. Before, such a request was handed a cookie as well, and a session signed in without "remember me" got one that lasts 7 days at its first read.
+  
+  - Whatever starts or switches to another session sets both the cookie and the header, as before: a sign-in, impersonating a user, `multiSession.setActive`.
+  - Stopping an impersonation with a bearer token gives the administrator's session back in the header only. It used to replace the session cookie as well.
+  - A request that also carries the cookie of the same session has it refreshed, as before.
+  - The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
+  - A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
+  
+  Impersonating a user is the one place where a bearer token's session is still written to a cookie on purpose. The signed `admin_session` cookie holds the administrator's session while the impersonation lasts, because it is the only way back to it for `stopImpersonating`.
+  
+  The account cookie (`account.storeAccountCookie`) is still kept up for such a request, since it holds the provider's tokens and not the session. Beside the cookie of another session it is left as it is, and gets new provider tokens only if it holds the account they were refreshed for.
+  
+  **What to do:** in a client that sends a bearer token, store the value of `set-auth-token` from every response that has it, not only from the sign-in. If a browser client sent a bearer token once and counted on the cookie from then on, let it sign in with cookies, or send the token with each request. If a server forwards a person's cookies and adds a bearer token of its own, stop forwarding the cookies where it means to act as itself: once its token no longer stands for a live session, the request acts as the person the cookies belong to, where it used to fail.
+
+### Patch Changes
+
+- 0fb87a8: A request with a bearer token and the cookie of another session is now handled as the bearer token's throughout. When a plugin's before hook read the session first, it got the cookie's, and the endpoint went on with that one: `updateUser`, for example, changed the cookie's user. Hooks of plugins listed after `bearer()` now read the token's session, and the endpoint always does.
+  
+  A hook that runs earlier still reads the cookie's session: `hooks.before` in your options, and the hooks of plugins listed before `bearer()`. List `bearer()` first if other plugins read the session in a before hook.
+
+- 04f8874: Adding a new secret to `secrets` (or `ENTRO_AUTH_SECRETS`) no longer signs everyone out. The session cookie, the marker of a session that is not to be remembered and the cookie cache are accepted when any configured secret signed them, and are signed again with the newest one the next time the session is read, for no longer than they had left. Where a database or secondary storage keeps the sessions, it has to confirm the session first. An app without a database keeps the provider's account too, and a bearer client gets its new token in `set-auth-token`. Signing out ends such a session as well. A secret you remove stops being accepted, and an app with a single `secret` works as before.
+  
+  **An earlier secret now vouches for cookies.** It used to decrypt only. This holds for as long as it is configured, in `secrets` or as `secret`, `ENTRO_AUTH_SECRET` or `AUTH_SECRET` beside it, so a secret that has leaked has to be removed, not kept for decryption. One shorter than 32 characters is named in a warning at startup.
+  
+  **After a leak, a stateless app has more to do.** Without a database or secondary storage, removing a secret does not revoke a cookie that was already signed again with the newer one. Also replace the newest secret, or wait out the session lifetime (`session.expiresIn`).
+  
+  Plugins and hooks can read their own signed cookies the same way, with `getSignedCookie(ctx, name)` from `entro-auth/cookies`.
+
 ## 2.4.0
 
 ### Breaking Changes

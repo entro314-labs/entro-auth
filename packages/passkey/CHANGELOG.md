@@ -1,5 +1,27 @@
 # @better-auth/passkey
 
+## 2.5.0
+
+### Breaking Changes
+
+- eaa4946: A request that carries the two-factor cookie of a pending sign-in is the second step of that sign-in, whatever session comes with it, by cookie or as a bearer token. The session was used before. With another session of the same person, a right code renewed that session, whose token stopped working, and the sign-in was not completed. With somebody else's, the code was checked against their account: it was refused, counted toward their lockout, and a code to be sent went to them. The other session is now left as it is.
+  
+  Checking a code while signed in works as before when no sign-in is pending. If a browser gets a session in another way, a sign-in that waited for its second step is given up. A code sent with a challenge that has run out is refused with `INVALID_TWO_FACTOR_COOKIE`, also when a session comes with it, and the refusal clears the cookie.
+  
+  **What to do:** if your server code calls `auth.api.verifyTOTP`, `verifyTwoFactorOTP`, `verifyBackupCode` or `verifyPasskeySecondFactor` to have the signed-in person prove it is them, pass `requireSession: true`. Without it, the call can complete a sign-in to another account and return that account's user. In a client that checks a code while signed in, send the code again when `INVALID_TWO_FACTOR_COOKIE` comes back.
+
+### Minor Changes
+
+- 6984e0d: Add `requireSession` to the endpoints that check a second step: `verifyTOTP`, `verifyTwoFactorOTP`, `sendTwoFactorOTP`, `verifyBackupCode`, `verifyPasskeySecondFactor` and the passkey options. With it, the code is checked for the signed-in account only. A pending sign-in in the same request is ignored, and a request without a session is refused. Use it wherever your server code asks the signed-in person to prove it is them.
+
+### Patch Changes
+
+- a74d00d: What these plugins signed before a new secret was added to `secrets` keeps working while the earlier secret stays configured: device-bound sessions, which were signed out, passkey challenges, authorization requests waiting at the login or consent page of the OAuth provider and its logout confirmation, and SAML sign-ins waiting for their user. `dash()` still names the person in the sign-out event of such a session.
+
+- 126d743: When the server fails after a right second step and before the session is made and the password looked at a last time, such as a database write that did not go through, the sign-in can be tried again with another code or the passkey. It had to be started over with the password.
+  
+  A failure after that, such as a trusted device that could not be stored, cannot be tried again, and leaves the session. A sign-in also has to be started over when a `session.create.before` hook returns `false`, or when it or a `session.create.after` hook answers with a 4xx error.
+
 ## 2.4.0
 
 ### Patch Changes

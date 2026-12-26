@@ -1,5 +1,21 @@
 # @entro-auth/scim
 
+## 2.5.0
+
+### Breaking Changes
+
+- 564f35c: A plugin's before hook now gets an object with no fields as `ctx.body` on a SCIM User or Group write, where it got `undefined`, and its first read from it logs a warning that names the plugin and the route. In 2.4.0 only `options.hooks.before` was given this stand-in, so a plugin that checked the body of a SCIM write checked nothing and nobody was told. The hooks of the plugin that owns the route are given the request as it is, and a hook's `matcher` still sees `undefined`.
+  
+  **What to do:** a plugin of yours whose before hook tests `ctx.body === undefined` or `!ctx.body` on SCIM routes now finds an empty object there. Do not look for the body in a before hook on those routes: use the SCIM plugin's callbacks or an after hook.
+
+### Minor Changes
+
+- 168e1e5: You can now choose how many members a SCIM Group may hold. Set `groups.maxMembers` in `scim()` when your directory has Groups of more than 1,000 members, which stays the default. To let one PATCH add more than 4,000 members, raise `patch.maxTargets` as well. When a Group is refused for its size, the server log now names the option to raise.
+
+### Patch Changes
+
+- 564f35c: The warning for a `hooks.before` that reads the body of a SCIM write no longer says to move the check to a plugin registered after `scim()`. That advice, also given in the 2.4.0 notes and the SCIM reference, was wrong: the body is read after every before hook has run, so a plugin's before hook sees no body either, wherever the plugin is listed. The warning, the notes and the reference (in English, Greek and Polish) now say what works: refuse or shape a write in the SCIM plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or read the body in an after hook.
+
 ## 2.4.0
 
 ### Breaking Changes

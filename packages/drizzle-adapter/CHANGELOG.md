@@ -1,5 +1,11 @@
 # @better-auth/drizzle-adapter
 
+## 2.5.0
+
+### Patch Changes
+
+- 642de57: The generated Drizzle schema no longer imports `uniqueIndex` when no table uses it. This happened when a plugin's field was both `unique` and `index`, which is written as a unique column, and it failed linters and TypeScript projects that refuse unused imports.
+
 ## 2.4.0
 
 ### Patch Changes

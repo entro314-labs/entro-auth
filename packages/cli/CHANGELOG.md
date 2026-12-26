@@ -1,5 +1,65 @@
 # auth
 
+## 2.5.0
+
+### Minor Changes
+
+- aeb1a83: A new command, `saml-idp check-config`, checks the `samlIdp()` options in your auth config without starting a server.
+  
+  It lists every option the plugin refuses, or its warnings, what the identity provider and each service provider are set to do, and the dates and keys of their certificates. It exits with 1 when an option is refused or a certificate has expired, so it can run in CI before a deployment. It prints no private key and no secret, and does not query the database itself.
+- 5c5aa6c: New commands for a SAML identity provider built with `@entro-auth/saml-idp`, under `npx @entro-auth/cli@latest saml-idp`:
+  
+  - `decode` explains a captured SAMLRequest or SAMLResponse, from a URL, a form body, base64 or XML, and checks its signatures, dates and addressees as its receiver would. It decrypts an encrypted assertion when given the service provider's key.
+  - `inspect` reads an identity provider's metadata as a service provider does, and checks its schema, its URLs, its signature and the dates and keys of its certificates.
+  - `keygen` makes an RSA signing key and a self-signed certificate. The key goes to a file only its owner can read, or to standard output when asked with `--print-key`.
+  - `sp-from-metadata` prints an entry of the plugin's `serviceProviders` from a service provider's metadata, given as an https URL or a file.
+  - `smoke` sends a running identity provider about 20 requests, most of which it must refuse, and checks that it does. Nobody is signed in by it.
+  
+  Commands that contact a server refuse private and local addresses unless given `--allow-private`, and never follow a redirect. All but `sp-from-metadata`, whose output is JSON already, take `--json`. Each exits with 1 when a check failed and 2 when it could not run.
+- 1f07e18: The `saml-idp` commands use the `@entro-auth/saml-idp` package of your project, so installing the CLI does not install it.
+  
+  It is an optional peer dependency. `npx @entro-auth/cli@latest saml-idp` finds the package in the project it runs in. Outside a project, fetch both: `npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp`. When the package is missing, or is not the version the CLI needs, a command says what to install and exits with 2.
+- aeb1a83: A new command, `saml-idp request`, makes a sign-in request of a service provider, to try a SAML identity provider by hand.
+  
+  It prints a URL to open in a browser or, with `--binding post`, an HTML page whose button sends the request. The command itself only fetches the identity provider's metadata. `--sign-key` signs the request with the service provider's private key. Other options set the ACS URL, the RelayState, the NameID format, the authentication context, `ForceAuthn` and `IsPassive`.
+
+### Patch Changes
+
+- 642de57: The generated Drizzle schema no longer imports `uniqueIndex` when no table uses it. This happened when a plugin's field was both `unique` and `index`, which is written as a unique column, and it failed linters and TypeScript projects that refuse unused imports.
+- Updated dependencies [bfb2d3d]
+- Updated dependencies [d403e03]
+- Updated dependencies [6f8204d]
+- Updated dependencies [3ef4bbc]
+- Updated dependencies [0fb87a8]
+- Updated dependencies [a2e8bfc]
+- Updated dependencies [c109be5]
+- Updated dependencies [04f8874]
+- Updated dependencies [895f126]
+- Updated dependencies [642de57]
+- Updated dependencies [ebf826a]
+- Updated dependencies [6ead3b0]
+- Updated dependencies [04f8874]
+- Updated dependencies [a74d00d]
+- Updated dependencies [b7470a3]
+- Updated dependencies [8b04705]
+- Updated dependencies [6ab71ca]
+- Updated dependencies [b536bb8]
+- Updated dependencies [e0cad51]
+- Updated dependencies [04f8874]
+- Updated dependencies [efdfdd1]
+- Updated dependencies [33e1bd5]
+- Updated dependencies [24ea789]
+- Updated dependencies [6984e0d]
+- Updated dependencies [126d743]
+- Updated dependencies [eaa4946]
+- Updated dependencies [564f35c]
+- Updated dependencies [564f35c]
+- Updated dependencies [6c009d8]
+- Updated dependencies [9362e6d]
+  - entro-auth@2.5.0
+  - @entro-auth/core@2.5.0
+  - @entro-auth/drizzle-adapter@2.5.0
+
 ## 2.4.0
 
 ### Patch Changes

@@ -1,5 +1,148 @@
 # better-auth
 
+## 2.5.0
+
+### Breaking Changes
+
+- d403e03: Without a database, an account cookie (`account.storeAccountCookie`) that names another user than the session is refused. `getAccessToken`, `refreshToken` and `accountInfo` answer `ACCOUNT_NOT_FOUND`, `listAccounts` and the provider's sign-out URL leave it out, and the cookie is cleared with a warning in the log that names the provider. It was accepted, because server instances without a database each give the same person an id of their own. A sign-in sets the session and the account together, so the two differ only when they come from different sign-ins, and the tokens could be another person's.
+  
+  **What to do:** have the person sign in with the provider again when `ACCOUNT_NOT_FOUND` comes back. To keep provider accounts apart from the browser's cookies, use a database.
+
+- 6f8204d: When the session store fails and the server cannot tell whether a bearer token's session is live, the request answers 500. Two kinds of request are affected:
+  
+  - Signing out with a bearer token, when the session could not be looked up, checked by a plugin or deleted. It answered success while the token went on working.
+  - Any request with a bearer token beside the cookie of another session, on every endpoint, when the token's session could not be looked up or checked by a plugin.
+  
+  No session is ended in the store and no cookie is set, so the request can be sent again as it was. Signing out with a session cookie still clears the browser's cookies and answers success.
+  
+  **What to do:** in a client that sends a bearer token, retry a request that answers 500. Treat a sign-out as done only when its answer is a success, and keep the token until then.
+
+- 3ef4bbc: A request that brings its session as a bearer token no longer gets that session in a cookie. When the session is refreshed, changed (`updateUser`, switching the active organization) given a new token, or replaced by a password change that revokes the other sessions, the response carries it in the `set-auth-token` header only. Before, such a request was handed a cookie as well, and a session signed in without "remember me" got one that lasts 7 days at its first read.
+  
+  - Whatever starts or switches to another session sets both the cookie and the header, as before: a sign-in, impersonating a user, `multiSession.setActive`.
+  - Stopping an impersonation with a bearer token gives the administrator's session back in the header only. It used to replace the session cookie as well.
+  - A request that also carries the cookie of the same session has it refreshed, as before.
+  - The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
+  - A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
+  
+  Impersonating a user is the one place where a bearer token's session is still written to a cookie on purpose. The signed `admin_session` cookie holds the administrator's session while the impersonation lasts, because it is the only way back to it for `stopImpersonating`.
+  
+  The account cookie (`account.storeAccountCookie`) is still kept up for such a request, since it holds the provider's tokens and not the session. Beside the cookie of another session it is left as it is, and gets new provider tokens only if it holds the account they were refreshed for.
+  
+  **What to do:** in a client that sends a bearer token, store the value of `set-auth-token` from every response that has it, not only from the sign-in. If a browser client sent a bearer token once and counted on the cookie from then on, let it sign in with cookies, or send the token with each request. If a server forwards a person's cookies and adds a bearer token of its own, stop forwarding the cookies where it means to act as itself: once its token no longer stands for a live session, the request acts as the person the cookies belong to, where it used to fail.
+
+- 895f126: Reading a session with `disableRefresh: true` never sets a cookie. Without a database and with `session.cookieCache.refreshCache` on, which is the default there, such a read still refreshed the cookies when they were due, and any read could clear cookies that were no longer valid, as the device-bound sessions plugin did with a cached copy from before the session was bound, and with the cookie of an offer to bind one.
+  
+  **What to do:** nothing, unless a client passes `disableRefresh` on every read of a session that is kept in cookies only. Its cookies are then never renewed, and the person is signed out when they expire. Read the session without the flag somewhere that can set cookies, such as a route handler or the auth client in the browser.
+
+- 6ab71ca: The `onPasswordReset` callbacks also run after a password reset that was saved when its second revocation of the sessions failed, for example because the store that keeps them is down. That goes for every plugin's, for your own `emailAndPassword.onPasswordReset` and, for a reset by email code, for marking the address as verified. They were skipped, although the password was changed. The request still answers 500, whatever the callbacks do.
+  
+  Sessions in secondary storage are removed there after the save by the first revocation too. If only that fails, the callbacks are skipped as before.
+  
+  **What to do:** if your callback assumes that every session of the user is gone, check that before you rely on it.
+
+- b536bb8: Signing in with a password, by email, username or phone number, reads the account from the database again once the session exists. If the password was replaced in the meantime, the session is deleted and the sign-in refused like one with a wrong password. Such a sign-in could end in a session that outlasted a password reset.
+  
+  - If the second read comes from a replica that lags behind, a sign-in with the right password can be refused with 401. If the read fails, the sign-in answers 500.
+  - The session of a refused sign-in is made and then deleted, so it goes through your `session.create` and `session.delete` hooks. If a `session.delete.before` hook keeps it, a warning is logged. Its token is given to nobody.
+  - If your application upgrades a password's hash as somebody signs in, the password is verified a second time, against the new hash.
+  
+  **What to do:** read accounts from the primary database when people sign in, or keep the lag of your replicas shorter than a sign-in takes. Expect session hooks to run for a sign-in that is refused.
+
+- eaa4946: A request that carries the two-factor cookie of a pending sign-in is the second step of that sign-in, whatever session comes with it, by cookie or as a bearer token. The session was used before. With another session of the same person, a right code renewed that session, whose token stopped working, and the sign-in was not completed. With somebody else's, the code was checked against their account: it was refused, counted toward their lockout, and a code to be sent went to them. The other session is now left as it is.
+  
+  Checking a code while signed in works as before when no sign-in is pending. If a browser gets a session in another way, a sign-in that waited for its second step is given up. A code sent with a challenge that has run out is refused with `INVALID_TWO_FACTOR_COOKIE`, also when a session comes with it, and the refusal clears the cookie.
+  
+  **What to do:** if your server code calls `auth.api.verifyTOTP`, `verifyTwoFactorOTP`, `verifyBackupCode` or `verifyPasskeySecondFactor` to have the signed-in person prove it is them, pass `requireSession: true`. Without it, the call can complete a sign-in to another account and return that account's user. In a client that checks a code while signed in, send the code again when `INVALID_TWO_FACTOR_COOKIE` comes back.
+
+- 6c009d8: On the server, the waitlist plugin's `auth.api.acceptInvitation` is now `auth.api.acceptWaitlistInvitation`. The organization plugin has an `acceptInvitation` too, and with both installed only the one listed last was there: the other plugin's invitations could not be accepted, over HTTP either (404).
+  
+  **What to do:** rename the call where your server code opens a waitlist invitation. `auth.api.acceptInvitation` is the organization plugin's alone. Nothing changes for clients: the path is still `/waitlist/accept-invitation`, and the method `authClient.waitlist.acceptInvitation`.
+
+- 6ead3b0: Generic OAuth refuses a sign-in when the provider's ID token and its UserInfo response name different subjects (`sub`). This was checked only for a provider whose discovery document has a `jwks_uri`. It now also covers a provider with `authorizationUrl`, `tokenUrl` and `userInfoUrl` set by hand, and a profile with a `sub` returned by your own `getUserInfo`. The person is sent back with `error=unable_to_get_user_info`, and the server log names the provider with the new code `USER_INFO_SUBJECT_MISMATCH`. The language packs translate the new code.
+  
+  **What to do:** nothing if the two values are the same, as OpenID Connect requires. If a sign-in is now refused, check that `userInfoUrl` belongs to the same provider and application as `tokenUrl`. If your `getUserInfo` puts another identifier in `sub`, return it under another name, such as `account_id`, and read it in `accountSubject`.
+
+- 564f35c: A plugin's before hook now gets an object with no fields as `ctx.body` on a SCIM User or Group write, where it got `undefined`, and its first read from it logs a warning that names the plugin and the route. In 2.4.0 only `options.hooks.before` was given this stand-in, so a plugin that checked the body of a SCIM write checked nothing and nobody was told. The hooks of the plugin that owns the route are given the request as it is, and a hook's `matcher` still sees `undefined`.
+  
+  **What to do:** a plugin of yours whose before hook tests `ctx.body === undefined` or `!ctx.body` on SCIM routes now finds an empty object there. Do not look for the body in a before hook on those routes: use the SCIM plugin's callbacks or an after hook.
+
+### Minor Changes
+
+- 6984e0d: Add `requireSession` to the endpoints that check a second step: `verifyTOTP`, `verifyTwoFactorOTP`, `sendTwoFactorOTP`, `verifyBackupCode`, `verifyPasskeySecondFactor` and the passkey options. With it, the code is checked for the signed-in account only. A pending sign-in in the same request is ignored, and a request without a session is refused. Use it wherever your server code asks the signed-in person to prove it is them.
+
+### Patch Changes
+
+- bfb2d3d: The account cookie (`account.storeAccountCookie`), which holds a provider's tokens, no longer outlives its session: each time it is written, it ends with the session at the latest, also with one that a `session.create.before` hook made shorter.
+
+- 0fb87a8: A request with a bearer token and the cookie of another session is now handled as the bearer token's throughout. When a plugin's before hook read the session first, it got the cookie's, and the endpoint went on with that one: `updateUser`, for example, changed the cookie's user. Hooks of plugins listed after `bearer()` now read the token's session, and the endpoint always does.
+  
+  A hook that runs earlier still reads the cookie's session: `hooks.before` in your options, and the hooks of plugins listed before `bearer()`. List `bearer()` first if other plugins read the session in a before hook.
+
+- a2e8bfc: A bearer token that the session cookie could not hold, with a part too many or a signature without its padding, no longer hides the session cookie sent beside it. Such a request was refused, and a sign-out answered success without ending any session.
+
+- c109be5: A verification value that is used up is handed back with its creation and update times as dates when verification values are kept in secondary storage alone and the storage client parses the JSON itself. They came back as text, so a comparison with a date, such as the one that ties a reset link to the password it was issued for, could not be made.
+
+- 04f8874: Refreshing the cookie cache (`session.cookieCache.refreshCache`) of a session signed in with `rememberMe: false` no longer turns the cache into a cookie that outlives the browser session.
+
+- ebf826a: The "Endpoint path conflicts detected!" error is logged only for routes your server answers. It was also logged for a server-only endpoint, which has no route, and for an endpoint that a later plugin replaces under the same key, which is how one plugin overrides another. The message now names only the plugins whose HTTP methods clash, not every plugin that uses the path.
+
+- 04f8874: `getCookieCache` accepts a `secrets` option and reads `ENTRO_AUTH_SECRETS`. With only `ENTRO_AUTH_SECRETS` set it threw an error, and with `ENTRO_AUTH_SECRET` beside it, it rejected every cache. Like `entroAuth()`, it also falls back to `AUTH_SECRET`. It trusts a cache made with any secret it is given, so remove a secret that has leaked from the list.
+
+- a74d00d: A request that carries an authorization request and only has its session refreshed on the way is no longer taken for a sign-in. Declining on the consent page always tells the client, where the page was shown again, and an endpoint such as `/link-social` gives its own answer.
+
+- b7470a3: An OAuth sign-in that waits in the browser is no longer used up by something else the signed-in person does. After a sign-in with a provider was called off, or held to a second step, the next `updateUser`, `changePassword` or `organization.setActive` in that browser answered with the consent page's address instead of its own result. The waiting request now stays until somebody signs in. A request that carries `oauth_query` itself continues the authorization as before.
+
+- 8b04705: A password reset, and a password change that revokes the other sessions, revoke them a second time once the new password is saved. A session made with the old password between the first revocation and the save stayed.
+  
+  Not covered, with sessions in secondary storage: a session that a simultaneous sign-in dropped from the user's list there. A password change does not find it the second time, and a reset misses it only if it was made in the very millisecond of the second revocation.
+  
+  A `session.delete.before` hook that keeps a session by returning `false` is asked about it twice in such a request, once for each revocation.
+
+- e0cad51: `@types/react` is declared as an optional peer dependency. `entro-auth/react` uses React's types, and with a strict package layout (pnpm with `hoist: false` or its global virtual store, Yarn PnP) TypeScript could not find them, although your app had them installed. An app without React gets no warning when it installs the package.
+
+- 04f8874: Adding a new secret to `secrets` (or `ENTRO_AUTH_SECRETS`) no longer signs everyone out. The session cookie, the marker of a session that is not to be remembered and the cookie cache are accepted when any configured secret signed them, and are signed again with the newest one the next time the session is read, for no longer than they had left. Where a database or secondary storage keeps the sessions, it has to confirm the session first. An app without a database keeps the provider's account too, and a bearer client gets its new token in `set-auth-token`. Signing out ends such a session as well. A secret you remove stops being accepted, and an app with a single `secret` works as before.
+  
+  **An earlier secret now vouches for cookies.** It used to decrypt only. This holds for as long as it is configured, in `secrets` or as `secret`, `ENTRO_AUTH_SECRET` or `AUTH_SECRET` beside it, so a secret that has leaked has to be removed, not kept for decryption. One shorter than 32 characters is named in a warning at startup.
+  
+  **After a leak, a stateless app has more to do.** Without a database or secondary storage, removing a secret does not revoke a cookie that was already signed again with the newer one. Also replace the newest secret, or wait out the session lifetime (`session.expiresIn`).
+  
+  Plugins and hooks can read their own signed cookies the same way, with `getSignedCookie(ctx, name)` from `entro-auth/cookies`.
+
+- efdfdd1: Values signed before a new secret was added to `secrets` keep working while the earlier secret stays configured: email verification and password reset links, the state of a provider sign-in, bearer tokens, two-factor sign-ins waiting for their second step and trusted devices, multi-session's device sessions, admin impersonation, OAuth popup sign-ins, waitlist invitations and the proof of a phone number sign-in. Account events name who acted, and the organization and email OTP plugins keep a session that is not to be remembered that way, with a session cookie from before the change too.
+
+- 33e1bd5: A new password ends the sign-ins that wait for their second step. Somebody who knew the old password and had got that far could still complete the sign-in, for as long as the challenge lasted, after a password reset, a password change or an administrator setting a new password. They are refused as well while two-factor is off.
+  
+  A challenge that has ended is cleared from the browser with the refusal. It is also cleared by a sign-in that your server makes without the request's headers, so the next person in the same browser is not asked for the earlier one's code.
+
+- 24ea789: Turning two-factor off forgets the browser as a trusted device only for the person who turned it off. If somebody else had trusted the same browser, that person lost it too and had to enter a second step at the next sign-in.
+
+- 126d743: When the server fails after a right second step and before the session is made and the password looked at a last time, such as a database write that did not go through, the sign-in can be tried again with another code or the passkey. It had to be started over with the password.
+  
+  A failure after that, such as a trusted device that could not be stored, cannot be tried again, and leaves the session. A sign-in also has to be started over when a `session.create.before` hook returns `false`, or when it or a `session.create.after` hook answers with a 4xx error.
+
+- 564f35c: The warning for a `hooks.before` that reads the body of a SCIM write no longer says to move the check to a plugin registered after `scim()`. That advice, also given in the 2.4.0 notes and the SCIM reference, was wrong: the body is read after every before hook has run, so a plugin's before hook sees no body either, wherever the plugin is listed. The warning, the notes and the reference (in English, Greek and Polish) now say what works: refuse or shape a write in the SCIM plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or read the body in an after hook.
+
+- 9362e6d: A crafted `Origin` header, host or path can no longer make a wildcard check slow. Patterns in `trustedOrigins`, `baseURL.allowedHosts`, rate-limit `customRules` and CAPTCHA `endpoints` were turned into regular expressions that backtrack, and two short crafted inputs ran for more than 30 seconds each, so one request could keep the server busy. They now match in time proportional to the length of the input. What a pattern matches has not changed.
+
+- Updated dependencies [d403e03]
+
+- Updated dependencies [3ef4bbc]
+
+- Updated dependencies [0fb87a8]
+
+- Updated dependencies [a2e8bfc]
+
+- Updated dependencies [642de57]
+
+- Updated dependencies [04f8874]
+  - @entro-auth/core@2.5.0
+  - @entro-auth/call@2.5.0
+  - @entro-auth/drizzle-adapter@2.5.0
+  - @entro-auth/kysely-adapter@2.5.0
+  - @entro-auth/memory-adapter@2.5.0
+  - @entro-auth/fetch@2.5.0
+
 ## 2.4.0
 
 ### Breaking Changes

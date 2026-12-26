@@ -2,6 +2,355 @@
 
 What each release of `entro-auth` and the `@entro-auth/*` packages (until 1.8 `@entro314labs/entro-auth*`) changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
 
+## 2.5.0
+
+### Before you upgrade from 2.4
+
+Read **Breaking Changes** below first: each entry there can stop something that works on 2.4. Four things are not in that section and still need a decision or an action from you.
+
+- **An older secret now vouches for cookies.** Adding a new secret to `secrets` or `ENTRO_AUTH_SECRETS` no longer signs everyone out: session cookies and other signed values made under an older secret that is still listed are accepted, and re-issued under the newest. Until now an older entry could only decrypt. If you kept a leaked secret in the list "for decryption only", remove it. In an app with no session store, removing a secret does not revoke a cookie that was already re-issued under the newer one: after a leak such an app must also replace its newest secret, or wait out the session lifetime.
+- **List `bearer()` before other plugins.** A request that carries a bearer token for one session and a cookie for another is now handled as the bearer's session. `hooks.before` and plugins listed before `bearer()` still read the cookie's session inside their own hook.
+- **Upgrade servers that share verification storage together.** A sign-in waiting at its second step now ends when the password changes, and its challenge is stored in a new form. A server still on 2.4 refuses a challenge issued by a 2.5 server, so during a rolling deploy some people have to sign in again. The same holds for a secret rotation: finish the upgrade before you add a secret.
+- **The `saml-idp` commands need `@entro-auth/saml-idp` installed.** The CLI no longer brings that package. Inside a project that has the plugin, `npx @entro-auth/cli@latest saml-idp keygen` works as written. Anywhere else, name both: `npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp keygen`.
+
+### Breaking Changes
+
+- 5ae73f3: `validate` in `ciba({ authorizationDetailsTypes })` returns the detail to grant, or nothing to refuse it, instead of `true` or `false`. Only what it returns is shown to the user, stored and issued; until now the client's own object was. One that still returns a boolean fails every request with its type with `server_error`, and the server logs what to change. Requests are also refused with `invalid_authorization_details` when `validate` leaves out something the client sent, at any depth, when a detail has a number JSON cannot carry exactly, such as `1e999` or an integer beyond 2^53 - 1, or a field named `__proto__`, `constructor` or `prototype`, and when there are more than 64 details or `validate` makes them longer than 4096 characters once URL-encoded. The details passed to `completeCibaRequest` are held to the same rules. Each of these new refusals is logged with its reason.
+  
+  **What to do:** return the detail from each `validate`. With zod, that is `schema.safeParse(detail).data` in place of `schema.safeParse(detail).success`. Use `z.strictObject`, also for nested objects: a schema that strips unknown fields now refuses the request.
+
+  Packages: `ciba`
+
+- d403e03: Without a database, an account cookie (`account.storeAccountCookie`) that names another user than the session is refused. `getAccessToken`, `refreshToken` and `accountInfo` answer `ACCOUNT_NOT_FOUND`, `listAccounts` and the provider's sign-out URL leave it out, and the cookie is cleared with a warning in the log that names the provider. It was accepted, because server instances without a database each give the same person an id of their own. A sign-in sets the session and the account together, so the two differ only when they come from different sign-ins, and the tokens could be another person's.
+  
+  **What to do:** have the person sign in with the provider again when `ACCOUNT_NOT_FOUND` comes back. To keep provider accounts apart from the browser's cookies, use a database.
+
+  Packages: `core`, `entro-auth`
+
+- 3ef4bbc: A request that brings its session as a bearer token no longer gets that session in a cookie. When the session is refreshed, changed (`updateUser`, switching the active organization) given a new token, or replaced by a password change that revokes the other sessions, the response carries it in the `set-auth-token` header only. Before, such a request was handed a cookie as well, and a session signed in without "remember me" got one that lasts 7 days at its first read.
+  
+  - Whatever starts or switches to another session sets both the cookie and the header, as before: a sign-in, impersonating a user, `multiSession.setActive`.
+  - Stopping an impersonation with a bearer token gives the administrator's session back in the header only. It used to replace the session cookie as well.
+  - A request that also carries the cookie of the same session has it refreshed, as before.
+  - The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
+  - A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
+  
+  Impersonating a user is the one place where a bearer token's session is still written to a cookie on purpose. The signed `admin_session` cookie holds the administrator's session while the impersonation lasts, because it is the only way back to it for `stopImpersonating`.
+  
+  The account cookie (`account.storeAccountCookie`) is still kept up for such a request, since it holds the provider's tokens and not the session. Beside the cookie of another session it is left as it is, and gets new provider tokens only if it holds the account they were refreshed for.
+  
+  **What to do:** in a client that sends a bearer token, store the value of `set-auth-token` from every response that has it, not only from the sign-in. If a browser client sent a bearer token once and counted on the cookie from then on, let it sign in with cookies, or send the token with each request. If a server forwards a person's cookies and adds a bearer token of its own, stop forwarding the cookies where it means to act as itself: once its token no longer stands for a live session, the request acts as the person the cookies belong to, where it used to fail.
+
+  Packages: `core`, `entro-auth`, `oauth-provider`
+
+- 895f126: Reading a session with `disableRefresh: true` never sets a cookie. Without a database and with `session.cookieCache.refreshCache` on, which is the default there, such a read still refreshed the cookies when they were due, and any read could clear cookies that were no longer valid, as the device-bound sessions plugin did with a cached copy from before the session was bound, and with the cookie of an offer to bind one.
+  
+  **What to do:** nothing, unless a client passes `disableRefresh` on every read of a session that is kept in cookies only. Its cookies are then never renewed, and the person is signed out when they expire. Read the session without the flag somewhere that can set cookies, such as a route handler or the auth client in the browser.
+
+  Packages: `dbsc`, `entro-auth`
+
+- 6f8204d: When the session store fails and the server cannot tell whether a bearer token's session is live, the request answers 500. Two kinds of request are affected:
+  
+  - Signing out with a bearer token, when the session could not be looked up, checked by a plugin or deleted. It answered success while the token went on working.
+  - Any request with a bearer token beside the cookie of another session, on every endpoint, when the token's session could not be looked up or checked by a plugin.
+  
+  No session is ended in the store and no cookie is set, so the request can be sent again as it was. Signing out with a session cookie still clears the browser's cookies and answers success.
+  
+  **What to do:** in a client that sends a bearer token, retry a request that answers 500. Treat a sign-out as done only when its answer is a success, and keep the token until then.
+
+  Packages: `entro-auth`
+
+- 6ab71ca: The `onPasswordReset` callbacks also run after a password reset that was saved when its second revocation of the sessions failed, for example because the store that keeps them is down. That goes for every plugin's, for your own `emailAndPassword.onPasswordReset` and, for a reset by email code, for marking the address as verified. They were skipped, although the password was changed. The request still answers 500, whatever the callbacks do.
+  
+  Sessions in secondary storage are removed there after the save by the first revocation too. If only that fails, the callbacks are skipped as before.
+  
+  **What to do:** if your callback assumes that every session of the user is gone, check that before you rely on it.
+
+  Packages: `entro-auth`
+
+- b536bb8: Signing in with a password, by email, username or phone number, reads the account from the database again once the session exists. If the password was replaced in the meantime, the session is deleted and the sign-in refused like one with a wrong password. Such a sign-in could end in a session that outlasted a password reset.
+  
+  - If the second read comes from a replica that lags behind, a sign-in with the right password can be refused with 401. If the read fails, the sign-in answers 500.
+  - The session of a refused sign-in is made and then deleted, so it goes through your `session.create` and `session.delete` hooks. If a `session.delete.before` hook keeps it, a warning is logged. Its token is given to nobody.
+  - If your application upgrades a password's hash as somebody signs in, the password is verified a second time, against the new hash.
+  
+  **What to do:** read accounts from the primary database when people sign in, or keep the lag of your replicas shorter than a sign-in takes. Expect session hooks to run for a sign-in that is refused.
+
+  Packages: `entro-auth`
+
+- eaa4946: A request that carries the two-factor cookie of a pending sign-in is the second step of that sign-in, whatever session comes with it, by cookie or as a bearer token. The session was used before. With another session of the same person, a right code renewed that session, whose token stopped working, and the sign-in was not completed. With somebody else's, the code was checked against their account: it was refused, counted toward their lockout, and a code to be sent went to them. The other session is now left as it is.
+  
+  Checking a code while signed in works as before when no sign-in is pending. If a browser gets a session in another way, a sign-in that waited for its second step is given up. A code sent with a challenge that has run out is refused with `INVALID_TWO_FACTOR_COOKIE`, also when a session comes with it, and the refusal clears the cookie.
+  
+  **What to do:** if your server code calls `auth.api.verifyTOTP`, `verifyTwoFactorOTP`, `verifyBackupCode` or `verifyPasskeySecondFactor` to have the signed-in person prove it is them, pass `requireSession: true`. Without it, the call can complete a sign-in to another account and return that account's user. In a client that checks a code while signed in, send the code again when `INVALID_TWO_FACTOR_COOKIE` comes back.
+
+  Packages: `entro-auth`, `passkey`
+
+- 6c009d8: On the server, the waitlist plugin's `auth.api.acceptInvitation` is now `auth.api.acceptWaitlistInvitation`. The organization plugin has an `acceptInvitation` too, and with both installed only the one listed last was there: the other plugin's invitations could not be accepted, over HTTP either (404).
+  
+  **What to do:** rename the call where your server code opens a waitlist invitation. `auth.api.acceptInvitation` is the organization plugin's alone. Nothing changes for clients: the path is still `/waitlist/accept-invitation`, and the method `authClient.waitlist.acceptInvitation`.
+
+  Packages: `entro-auth`
+
+- 6ead3b0: Generic OAuth refuses a sign-in when the provider's ID token and its UserInfo response name different subjects (`sub`). This was checked only for a provider whose discovery document has a `jwks_uri`. It now also covers a provider with `authorizationUrl`, `tokenUrl` and `userInfoUrl` set by hand, and a profile with a `sub` returned by your own `getUserInfo`. The person is sent back with `error=unable_to_get_user_info`, and the server log names the provider with the new code `USER_INFO_SUBJECT_MISMATCH`. The language packs translate the new code.
+  
+  **What to do:** nothing if the two values are the same, as OpenID Connect requires. If a sign-in is now refused, check that `userInfoUrl` belongs to the same provider and application as `tokenUrl`. If your `getUserInfo` puts another identifier in `sub`, return it under another name, such as `account_id`, and read it in `accountSubject`.
+
+  Packages: `entro-auth`, `i18n`
+
+- 564f35c: A plugin's before hook now gets an object with no fields as `ctx.body` on a SCIM User or Group write, where it got `undefined`, and its first read from it logs a warning that names the plugin and the route. In 2.4.0 only `options.hooks.before` was given this stand-in, so a plugin that checked the body of a SCIM write checked nothing and nobody was told. The hooks of the plugin that owns the route are given the request as it is, and a hook's `matcher` still sees `undefined`.
+  
+  **What to do:** a plugin of yours whose before hook tests `ctx.body === undefined` or `!ctx.body` on SCIM routes now finds an empty object there. Do not look for the body in a before hook on those routes: use the SCIM plugin's callbacks or an after hook.
+
+  Packages: `entro-auth`, `scim`
+
+- 4f5b148: The SSO plugin no longer calls an identity provider on a private network unless you allow it with the new `allowedPrivateOrigins` option. Listing the provider's origin in `trustedOrigins` used to be enough. The discovery, token, UserInfo, and JWKS endpoints of an OIDC provider are now refused when they are, or resolve to, a loopback, private, link-local, or otherwise non-public address. This is checked when a provider is registered or updated, which answers `discovery_private_host`, and again before each request at sign-in, which answers the new code `SSO_PROVIDER_PRIVATE_ADDRESS` in place of `discovery_private_host`. The callback redirects with the same code. Providers you already store, and those in `defaultSSO`, are checked too. The language packs translate the new code.
+  
+  **What to do:** if an identity provider really is on your private network, pass its origin: `sso({ allowedPrivateOrigins: ["https://idp.internal.example.com"] })`. A provider that uses discovery must stay in `trustedOrigins` as well. After upgrading, look in the server log for a warning that a provider was refused: it names the provider and the origin to add. An entry applies to every provider, so in a service where customers register their own, list only what any of them may make your server call. In development a loopback origin in `trustedOrigins`, such as `http://localhost:8080`, keeps working. Tests that run with `NODE_ENV=test` against a local identity provider need the option.
+
+  Packages: `i18n`, `sso`
+
+- 7318061: `oauthTokenExchange({ idJag })` binds an ID-JAG to the client's DPoP key when the request carries a DPoP proof. The proof was ignored before. The ID-JAG now has the key's thumbprint in `cnf.jkt`, so the target authorization server accepts it only with a DPoP proof of the same key, and refuses it if it does not support bound ID-JAGs. A request whose proof is invalid or was already used is refused with `invalid_dpop_proof`, and the server logs why. `allowIssuance` receives the key as `confirmation`. Requests without a `DPoP` header get the same ID-JAG as before.
+  
+  **What to do:** nothing, if your clients send no `DPoP` header when they request an ID-JAG. If they do, which includes every client that uses `createDpopFetch` for it or exchanges a DPoP-bound refresh token, present the ID-JAG with a proof of the same key. A target that runs `oauthIdentityAssertionGrant()` from this release takes it with the grant the client already uses. Another target may need the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`, with the client registered for it. If the target does not support bound ID-JAGs, exchange an ID token without a `DPoP` header.
+
+  Packages: `oauth-provider`
+
+- f3495e0: `SamlIdpConfigError`, `AssertionExchangeError` and `SpMetadataError` are no longer classes. `e instanceof SamlIdpConfigError` and `new SamlIdpConfigError(...)`, and the same for the other two, stop working: the names are now exported as types only, so an import of one as a value fails when the application is built or started. The errors themselves are unchanged: the same `name` and `message`, and the same `issues` and `code`.
+  
+  **What to do:** recognize an error with `isSamlIdpConfigError`, `isAssertionExchangeError` or `isSpMetadataError`, and make one with `samlIdpConfigError(issues)`, `assertionExchangeError(code, message)` or `spMetadataError(message)`.
+  
+  ```ts
+  // before
+  import { AssertionExchangeError } from "@entro-auth/saml-idp";
+  
+  if (e instanceof AssertionExchangeError) log(e.code);
+  throw new AssertionExchangeError("EXPIRED", "too late");
+  
+  // after
+  import {
+  	assertionExchangeError,
+  	isAssertionExchangeError,
+  } from "@entro-auth/saml-idp";
+  
+  if (isAssertionExchangeError(e)) log(e.code);
+  throw assertionExchangeError("EXPIRED", "too late");
+  ```
+  
+  The new functions also recognize an error thrown by a second copy of the package in the same process, which `instanceof` did not.
+
+  Packages: `saml-idp`
+
+### Minor Changes
+
+- aeb1a83: A new command, `saml-idp check-config`, checks the `samlIdp()` options in your auth config without starting a server.
+  
+  It lists every option the plugin refuses, or its warnings, what the identity provider and each service provider are set to do, and the dates and keys of their certificates. It exits with 1 when an option is refused or a certificate has expired, so it can run in CI before a deployment. It prints no private key and no secret, and does not query the database itself.
+
+  Packages: `cli`, `saml-idp`
+
+- 5c5aa6c: New commands for a SAML identity provider built with `@entro-auth/saml-idp`, under `npx @entro-auth/cli@latest saml-idp`:
+  
+  - `decode` explains a captured SAMLRequest or SAMLResponse, from a URL, a form body, base64 or XML, and checks its signatures, dates and addressees as its receiver would. It decrypts an encrypted assertion when given the service provider's key.
+  - `inspect` reads an identity provider's metadata as a service provider does, and checks its schema, its URLs, its signature and the dates and keys of its certificates.
+  - `keygen` makes an RSA signing key and a self-signed certificate. The key goes to a file only its owner can read, or to standard output when asked with `--print-key`.
+  - `sp-from-metadata` prints an entry of the plugin's `serviceProviders` from a service provider's metadata, given as an https URL or a file.
+  - `smoke` sends a running identity provider about 20 requests, most of which it must refuse, and checks that it does. Nobody is signed in by it.
+  
+  Commands that contact a server refuse private and local addresses unless given `--allow-private`, and never follow a redirect. All but `sp-from-metadata`, whose output is JSON already, take `--json`. Each exits with 1 when a check failed and 2 when it could not run.
+
+  Packages: `cli`
+
+- 1f07e18: The `saml-idp` commands use the `@entro-auth/saml-idp` package of your project, so installing the CLI does not install it.
+  
+  It is an optional peer dependency. `npx @entro-auth/cli@latest saml-idp` finds the package in the project it runs in. Outside a project, fetch both: `npx -p @entro-auth/cli@latest -p @entro-auth/saml-idp@latest entro-auth saml-idp`. When the package is missing, or is not the version the CLI needs, a command says what to install and exits with 2.
+
+  Packages: `cli`
+
+- aeb1a83: A new command, `saml-idp request`, makes a sign-in request of a service provider, to try a SAML identity provider by hand.
+  
+  It prints a URL to open in a browser or, with `--binding post`, an HTML page whose button sends the request. The command itself only fetches the identity provider's metadata. `--sign-key` signs the request with the service provider's private key. Other options set the ACS URL, the RelayState, the NameID format, the authentication context, `ForceAuthn` and `IsPassive`.
+
+  Packages: `cli`
+
+- 6984e0d: Add `requireSession` to the endpoints that check a second step: `verifyTOTP`, `verifyTwoFactorOTP`, `sendTwoFactorOTP`, `verifyBackupCode`, `verifyPasskeySecondFactor` and the passkey options. With it, the code is checked for the signed-in account only. A pending sign-in in the same request is ignored, and a request without a session is refused. Use it wherever your server code asks the signed-in person to prove it is them.
+
+  Packages: `entro-auth`, `passkey`
+
+- 57359ca: `oauthIdentityAssertionGrant()` can accept ID-JAGs with `authorization_details` (RFC 9396), which it refused before. Declare the types your APIs understand with `authorizationDetailsTypes`, each with a `validate` function that returns the detail to grant. The access token and the token response carry the granted details, and discovery lists the types. An ID-JAG with an undeclared type, a refused detail, or a location outside its resources fails with `invalid_grant`, however trusted its issuer is. A location under a nested resource is held to that resource, never to its parent. When two registered resources differ only by a trailing slash, letter case or a query, a location that could belong to either is refused, and the server logs a warning that names both. `validate` follows the same rules as when issuing: it may add to a detail, but nothing the ID-JAG carries may be missing from its result. With types declared, an `authorization_details` parameter on the request itself is refused with `invalid_authorization_details`, because it cannot narrow the grant; a server without declared types ignores it, as every server did until now. Nothing changes until you declare types. An extension with a grant of its own that issues details can list their types in `authorizationDetailsTypes` too, so that clients can register them.
+
+  Packages: `oauth-provider`
+
+- 719902f: A client can now ask for an ID-JAG with `authorization_details` (RFC 9396), structured permissions beyond scopes. Declare the types you accept for each target with `authorizationDetailsTypes` on an entry of `oauthTokenExchange({ idJag: { audiences } })`, each with a `validate` function that returns the detail to grant. The granted details are in the ID-JAG and in the response, and `allowIssuance` receives them. An undeclared type, a refused detail, a `validate` result that leaves out something the client sent, or a location outside the target's `resources` fails the whole request with `invalid_authorization_details`. A location belongs to the most specific resource it is under, so list nested resources too. `validate` may add fields and list entries and change a field's plain value, but nothing the client sent may be missing from its result; the order and repetition of plain values in a list do not matter, and objects in a list are matched by position. A start-up warning names two `resources` that differ only by a trailing slash, letter case or a query, because a location that could belong to either is refused. Without declared types, the parameter is refused as before.
+
+  Packages: `oauth-provider`
+
+- 4db7a56: `oauthIdentityAssertionGrant()` can accept ID-JAGs bound to a client certificate (`cnf` with `x5t#S256`, RFC 8705), which it refused before. Set `getClientCertificateThumbprint` to tell the server which certificate the client presented over mutual TLS, for example from a header your proxy sets. A client whose authentication strategy already proves a certificate needs no option. A thumbprint that is not base64url SHA-256, from either, is logged and answers `server_error`. The access token is bound to the same certificate. Nothing is trusted by default: without a known certificate, or with another one, the request still fails with `invalid_grant`.
+
+  Packages: `oauth-provider`
+
+- 0a06f57: `oauthTokenExchange({ idJag })` can bind an ID-JAG to the certificate a client presented over mutual TLS. Set `bindClientCertificate` on an audience that accepts such ID-JAGs, and `idJag.getClientCertificateThumbprint` to tell the server which certificate the client presented. The ID-JAG then carries `cnf` with `x5t#S256`. A request with a DPoP proof is bound to the proof's key instead. A thumbprint that is not base64url SHA-256, such as a hex one from the option or from a client's authentication strategy, is logged and answers `server_error`. It is off by default, so ID-JAGs do not change until you turn it on.
+
+  Packages: `oauth-provider`
+
+- 86b6b8f: `oauthIdentityAssertionGrant()` now accepts ID-JAGs an identity provider bound to a client's DPoP key (`cnf.jkt`), which it refused before. The client presents one with the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`, exported as `JWT_DPOP_GRANT_TYPE`, and a DPoP proof of that key, and the access token is bound to the same key. The JWT bearer grant takes one too, with the same proof, so clients that send it that way work as well; the draft would have it refused there. Without the proof, or with another key's, the request fails with `invalid_grant`, the server logs why, and the ID-JAG can be presented again. A client can use only the grants it is registered for, and discovery now lists the new one. ID-JAGs without `cnf` work as before.
+
+  Packages: `oauth-provider`
+
+- f1e1e6b: Public clients, such as desktop apps, can redeem DPoP-bound ID-JAGs without client authentication when you allow it. Set `publicClients: "dpop-bound"` on an entry of `oauthIdentityAssertionGrant({ trustedIssuers })`, and register the client with `token_endpoint_auth_method: "none"` for the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`. The proof of the ID-JAG's key then takes the place of a secret, and the client still gets only what it is registered for. It is off by default. A request without credentials for any other issuer's ID-JAG always answers the same `invalid_client`, so it does not reveal which issuers you trust. Confidential clients, and every request with the JWT bearer grant, must still authenticate.
+
+  Packages: `oauth-provider`
+
+- 168e1e5: You can now choose how many members a SCIM Group may hold. Set `groups.maxMembers` in `scim()` when your directory has Groups of more than 1,000 members, which stays the default. To let one PATCH add more than 4,000 members, raise `patch.maxTargets` as well. When a Group is refused for its size, the server log now names the option to raise.
+
+  Packages: `scim`
+
+### Patch Changes
+
+- @entro-auth/agent@2.5.0
+
+  Packages: `agent-cli`
+
+- a2e8bfc: A bearer token that the session cookie could not hold, with a part too many or a signature without its padding, no longer hides the session cookie sent beside it. Such a request was refused, and a sign-out answered success without ending any session.
+
+  Packages: `call`, `entro-auth`
+
+- @entro-auth/fetch@2.5.0
+
+  Packages: `call`, `expo`
+
+- 642de57: The generated Drizzle schema no longer imports `uniqueIndex` when no table uses it. This happened when a plugin's field was both `unique` and `index`, which is written as a unique column, and it failed linters and TypeScript projects that refuse unused imports.
+
+  Packages: `cli`, `drizzle-adapter`
+
+- fadae24: The published types of `@entro-auth/cloudflare` no longer carry a copy of the main package's types. One name in that copy pointed nowhere, so the context that `cloudflare()` receives in `init` was untyped for an application that checks library files.
+
+  Packages: `cloudflare`
+
+- 0fb87a8: A request with a bearer token and the cookie of another session is now handled as the bearer token's throughout. When a plugin's before hook read the session first, it got the cookie's, and the endpoint went on with that one: `updateUser`, for example, changed the cookie's user. Hooks of plugins listed after `bearer()` now read the token's session, and the endpoint always does.
+  
+  A hook that runs earlier still reads the cookie's session: `hooks.before` in your options, and the hooks of plugins listed before `bearer()`. List `bearer()` first if other plugins read the session in a before hook.
+
+  Packages: `core`, `entro-auth`
+
+- 04f8874: Adding a new secret to `secrets` (or `ENTRO_AUTH_SECRETS`) no longer signs everyone out. The session cookie, the marker of a session that is not to be remembered and the cookie cache are accepted when any configured secret signed them, and are signed again with the newest one the next time the session is read, for no longer than they had left. Where a database or secondary storage keeps the sessions, it has to confirm the session first. An app without a database keeps the provider's account too, and a bearer client gets its new token in `set-auth-token`. Signing out ends such a session as well. A secret you remove stops being accepted, and an app with a single `secret` works as before.
+  
+  **An earlier secret now vouches for cookies.** It used to decrypt only. This holds for as long as it is configured, in `secrets` or as `secret`, `ENTRO_AUTH_SECRET` or `AUTH_SECRET` beside it, so a secret that has leaked has to be removed, not kept for decryption. One shorter than 32 characters is named in a warning at startup.
+  
+  **After a leak, a stateless app has more to do.** Without a database or secondary storage, removing a secret does not revoke a cookie that was already signed again with the newer one. Also replace the newest secret, or wait out the session lifetime (`session.expiresIn`).
+  
+  Plugins and hooks can read their own signed cookies the same way, with `getSignedCookie(ctx, name)` from `entro-auth/cookies`.
+
+  Packages: `core`, `entro-auth`
+
+- a926acb: A session used through a bearer token is no longer offered to the browser for binding when the request that carried the token renews it, such as a password change that revokes the other sessions. The browser could bind it, after which the client that held the token was refused, and a browser signed in as somebody else was given its cached session.
+
+  Packages: `dbsc`
+
+- a74d00d: What these plugins signed before a new secret was added to `secrets` keeps working while the earlier secret stays configured: device-bound sessions, which were signed out, passkey challenges, authorization requests waiting at the login or consent page of the OAuth provider and its logout confirmation, and SAML sign-ins waiting for their user. `dash()` still names the person in the sign-out event of such a session.
+
+  Packages: `dbsc`, `infra`, `oauth-provider`, `passkey`, `saml-idp`
+
+- bfb2d3d: The account cookie (`account.storeAccountCookie`), which holds a provider's tokens, no longer outlives its session: each time it is written, it ends with the session at the latest, also with one that a `session.create.before` hook made shorter.
+
+  Packages: `entro-auth`, `sso`
+
+- c109be5: A verification value that is used up is handed back with its creation and update times as dates when verification values are kept in secondary storage alone and the storage client parses the JSON itself. They came back as text, so a comparison with a date, such as the one that ties a reset link to the password it was issued for, could not be made.
+
+  Packages: `entro-auth`
+
+- 04f8874: Refreshing the cookie cache (`session.cookieCache.refreshCache`) of a session signed in with `rememberMe: false` no longer turns the cache into a cookie that outlives the browser session.
+
+  Packages: `entro-auth`
+
+- ebf826a: The "Endpoint path conflicts detected!" error is logged only for routes your server answers. It was also logged for a server-only endpoint, which has no route, and for an endpoint that a later plugin replaces under the same key, which is how one plugin overrides another. The message now names only the plugins whose HTTP methods clash, not every plugin that uses the path.
+
+  Packages: `entro-auth`
+
+- 04f8874: `getCookieCache` accepts a `secrets` option and reads `ENTRO_AUTH_SECRETS`. With only `ENTRO_AUTH_SECRETS` set it threw an error, and with `ENTRO_AUTH_SECRET` beside it, it rejected every cache. Like `entroAuth()`, it also falls back to `AUTH_SECRET`. It trusts a cache made with any secret it is given, so remove a secret that has leaked from the list.
+
+  Packages: `entro-auth`
+
+- a74d00d: A request that carries an authorization request and only has its session refreshed on the way is no longer taken for a sign-in. Declining on the consent page always tells the client, where the page was shown again, and an endpoint such as `/link-social` gives its own answer.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- b7470a3: An OAuth sign-in that waits in the browser is no longer used up by something else the signed-in person does. After a sign-in with a provider was called off, or held to a second step, the next `updateUser`, `changePassword` or `organization.setActive` in that browser answered with the consent page's address instead of its own result. The waiting request now stays until somebody signs in. A request that carries `oauth_query` itself continues the authorization as before.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- 8b04705: A password reset, and a password change that revokes the other sessions, revoke them a second time once the new password is saved. A session made with the old password between the first revocation and the save stayed.
+  
+  Not covered, with sessions in secondary storage: a session that a simultaneous sign-in dropped from the user's list there. A password change does not find it the second time, and a reset misses it only if it was made in the very millisecond of the second revocation.
+  
+  A `session.delete.before` hook that keeps a session by returning `false` is asked about it twice in such a request, once for each revocation.
+
+  Packages: `entro-auth`
+
+- e0cad51: `@types/react` is declared as an optional peer dependency. `entro-auth/react` uses React's types, and with a strict package layout (pnpm with `hoist: false` or its global virtual store, Yarn PnP) TypeScript could not find them, although your app had them installed. An app without React gets no warning when it installs the package.
+
+  Packages: `entro-auth`
+
+- efdfdd1: Values signed before a new secret was added to `secrets` keep working while the earlier secret stays configured: email verification and password reset links, the state of a provider sign-in, bearer tokens, two-factor sign-ins waiting for their second step and trusted devices, multi-session's device sessions, admin impersonation, OAuth popup sign-ins, waitlist invitations and the proof of a phone number sign-in. Account events name who acted, and the organization and email OTP plugins keep a session that is not to be remembered that way, with a session cookie from before the change too.
+
+  Packages: `entro-auth`
+
+- 33e1bd5: A new password ends the sign-ins that wait for their second step. Somebody who knew the old password and had got that far could still complete the sign-in, for as long as the challenge lasted, after a password reset, a password change or an administrator setting a new password. They are refused as well while two-factor is off.
+  
+  A challenge that has ended is cleared from the browser with the refusal. It is also cleared by a sign-in that your server makes without the request's headers, so the next person in the same browser is not asked for the earlier one's code.
+
+  Packages: `entro-auth`
+
+- 24ea789: Turning two-factor off forgets the browser as a trusted device only for the person who turned it off. If somebody else had trusted the same browser, that person lost it too and had to enter a second step at the next sign-in.
+
+  Packages: `entro-auth`
+
+- 126d743: When the server fails after a right second step and before the session is made and the password looked at a last time, such as a database write that did not go through, the sign-in can be tried again with another code or the passkey. It had to be started over with the password.
+  
+  A failure after that, such as a trusted device that could not be stored, cannot be tried again, and leaves the session. A sign-in also has to be started over when a `session.create.before` hook returns `false`, or when it or a `session.create.after` hook answers with a 4xx error.
+
+  Packages: `entro-auth`, `passkey`
+
+- 564f35c: The warning for a `hooks.before` that reads the body of a SCIM write no longer says to move the check to a plugin registered after `scim()`. That advice, also given in the 2.4.0 notes and the SCIM reference, was wrong: the body is read after every before hook has run, so a plugin's before hook sees no body either, wherever the plugin is listed. The warning, the notes and the reference (in English, Greek and Polish) now say what works: refuse or shape a write in the SCIM plugin's own callbacks (`identity.resolveUser`, `identity.reconcileUser`, `projection`), or read the body in an after hook.
+
+  Packages: `entro-auth`, `scim`
+
+- 9362e6d: A crafted `Origin` header, host or path can no longer make a wildcard check slow. Patterns in `trustedOrigins`, `baseURL.allowedHosts`, rate-limit `customRules` and CAPTCHA `endpoints` were turned into regular expressions that backtrack, and two short crafted inputs ran for more than 30 seconds each, so one request could keep the server busy. They now match in time proportional to the length of the input. What a pattern matches has not changed.
+
+  Packages: `entro-auth`
+
+- cd68bc1: The `user.signed_out` event names the user and session that were signed out when a request carries both a bearer token and the cookie of another session. It named the cookie's.
+
+  Packages: `infra`
+
+- 3ddd6a5: The sign-up and post-login gates see the person who just signed in when the sign-in request carried a bearer token of another session. The headers they were given still had that token, so a gate that read the session from them decided for the wrong person.
+
+  Packages: `oauth-provider`
+
+- 66e7945: `issueAuthorizationCode` gives the sign-up and post-login gates, `beforeAuthorization` and `authenticationContext.resolve` headers of the session the code is issued for. They were given the request's own, which name another session, or none, when your endpoint has just signed the person in.
+
+  Packages: `oauth-provider`
+
+- a74d00d: `verifyOAuthQueryParams` also takes the `secretConfig` of `await auth.$context`, so a consent page of your own accepts a query signed with any configured secret. A single secret works as before.
+
+  Packages: `oauth-provider`
+
+- 66e7945: An authorization request that waits in the browser for a second sign-in step is left there by requests with a bearer token. `updateUser`, for example, went on with it as the token's user and answered with its redirect.
+
+  Packages: `oauth-provider`
+
+- cfc71f8: A new entry, `@entro-auth/saml-idp/tools`, exports the parsers, checks and signature verifier the identity provider applies to messages and metadata, for tools that inspect an identity provider from outside. The `saml-idp` commands of `@entro-auth/cli` are built on it. An application does not need it, and it may change in any release.
+
+  Packages: `saml-idp`
+
+- e428094: Previewing a decommission now works on Cloudflare D1 for a target with 50 accounts or more. The preview counts which accounts another target at the same application still uses, and asked for 50 at a time in a query with 101 bound parameters. D1 allows 100, so the preview failed there with "too many SQL variables". Other databases were not affected.
+
+  Packages: `scim-provisioning`
+
+- 5f735dc: Signing out with a bearer token no longer removes the SAML single-logout record of another session whose cookie came with the request. That session stayed signed in, but the identity provider's logout could no longer end it.
+
+  Packages: `sso`
+
 ## 2.4.0
 
 ### Before you upgrade from 2.3

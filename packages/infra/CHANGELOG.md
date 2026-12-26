@@ -1,5 +1,12 @@
 # @entro-auth/infra
 
+## 2.5.0
+
+### Patch Changes
+
+- cd68bc1: The `user.signed_out` event names the user and session that were signed out when a request carries both a bearer token and the cookie of another session. It named the cookie's.
+- a74d00d: What these plugins signed before a new secret was added to `secrets` keeps working while the earlier secret stays configured: device-bound sessions, which were signed out, passkey challenges, authorization requests waiting at the login or consent page of the OAuth provider and its logout confirmation, and SAML sign-ins waiting for their user. `dash()` still names the person in the sign-out event of such a session.
+
 ## 2.4.0
 
 ### Breaking Changes

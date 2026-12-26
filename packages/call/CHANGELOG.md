@@ -1,5 +1,12 @@
 # @entro314labs/entro-auth-call
 
+## 2.5.0
+
+### Patch Changes
+
+- a2e8bfc: A bearer token that the session cookie could not hold, with a part too many or a signature without its padding, no longer hides the session cookie sent beside it. Such a request was refused, and a sign-out answered success without ending any session.
+- @entro-auth/fetch@2.5.0
+
 ## 2.4.0
 
 ### Patch Changes

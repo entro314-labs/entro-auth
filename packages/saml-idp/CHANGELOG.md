@@ -1,5 +1,42 @@
 # @entro-auth/saml-idp
 
+## 2.5.0
+
+### Breaking Changes
+
+- f3495e0: `SamlIdpConfigError`, `AssertionExchangeError` and `SpMetadataError` are no longer classes. `e instanceof SamlIdpConfigError` and `new SamlIdpConfigError(...)`, and the same for the other two, stop working: the names are now exported as types only, so an import of one as a value fails when the application is built or started. The errors themselves are unchanged: the same `name` and `message`, and the same `issues` and `code`.
+  
+  **What to do:** recognize an error with `isSamlIdpConfigError`, `isAssertionExchangeError` or `isSpMetadataError`, and make one with `samlIdpConfigError(issues)`, `assertionExchangeError(code, message)` or `spMetadataError(message)`.
+  
+  ```ts
+  // before
+  import { AssertionExchangeError } from "@entro-auth/saml-idp";
+  
+  if (e instanceof AssertionExchangeError) log(e.code);
+  throw new AssertionExchangeError("EXPIRED", "too late");
+  
+  // after
+  import {
+  	assertionExchangeError,
+  	isAssertionExchangeError,
+  } from "@entro-auth/saml-idp";
+  
+  if (isAssertionExchangeError(e)) log(e.code);
+  throw assertionExchangeError("EXPIRED", "too late");
+  ```
+  
+  The new functions also recognize an error thrown by a second copy of the package in the same process, which `instanceof` did not.
+
+### Patch Changes
+
+- aeb1a83: A new command, `saml-idp check-config`, checks the `samlIdp()` options in your auth config without starting a server.
+  
+  It lists every option the plugin refuses, or its warnings, what the identity provider and each service provider are set to do, and the dates and keys of their certificates. It exits with 1 when an option is refused or a certificate has expired, so it can run in CI before a deployment. It prints no private key and no secret, and does not query the database itself.
+
+- cfc71f8: A new entry, `@entro-auth/saml-idp/tools`, exports the parsers, checks and signature verifier the identity provider applies to messages and metadata, for tools that inspect an identity provider from outside. The `saml-idp` commands of `@entro-auth/cli` are built on it. An application does not need it, and it may change in any release.
+
+- a74d00d: What these plugins signed before a new secret was added to `secrets` keeps working while the earlier secret stays configured: device-bound sessions, which were signed out, passkey challenges, authorization requests waiting at the login or consent page of the OAuth provider and its logout confirmation, and SAML sign-ins waiting for their user. `dash()` still names the person in the sign-out event of such a session.
+
 ## 2.4.0
 
 ### Patch Changes

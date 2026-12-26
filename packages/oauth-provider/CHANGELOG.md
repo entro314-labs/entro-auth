@@ -1,5 +1,57 @@
 # @better-auth/oauth-provider
 
+## 2.5.0
+
+### Breaking Changes
+
+- 3ef4bbc: A request that brings its session as a bearer token no longer gets that session in a cookie. When the session is refreshed, changed (`updateUser`, switching the active organization) given a new token, or replaced by a password change that revokes the other sessions, the response carries it in the `set-auth-token` header only. Before, such a request was handed a cookie as well, and a session signed in without "remember me" got one that lasts 7 days at its first read.
+  
+  - Whatever starts or switches to another session sets both the cookie and the header, as before: a sign-in, impersonating a user, `multiSession.setActive`.
+  - Stopping an impersonation with a bearer token gives the administrator's session back in the header only. It used to replace the session cookie as well.
+  - A request that also carries the cookie of the same session has it refreshed, as before.
+  - The cookies of another session are left as they are. Signing out ends the bearer token's session and no other; with the multi-session plugin it used to end every session of the browser.
+  - A bearer token whose session has ended, or that never was one, does not count beside a session cookie. The request is answered as the cookie's, and signing out ends the cookie's session. It used to be answered as signed out.
+  
+  Impersonating a user is the one place where a bearer token's session is still written to a cookie on purpose. The signed `admin_session` cookie holds the administrator's session while the impersonation lasts, because it is the only way back to it for `stopImpersonating`.
+  
+  The account cookie (`account.storeAccountCookie`) is still kept up for such a request, since it holds the provider's tokens and not the session. Beside the cookie of another session it is left as it is, and gets new provider tokens only if it holds the account they were refreshed for.
+  
+  **What to do:** in a client that sends a bearer token, store the value of `set-auth-token` from every response that has it, not only from the sign-in. If a browser client sent a bearer token once and counted on the cookie from then on, let it sign in with cookies, or send the token with each request. If a server forwards a person's cookies and adds a bearer token of its own, stop forwarding the cookies where it means to act as itself: once its token no longer stands for a live session, the request acts as the person the cookies belong to, where it used to fail.
+
+- 7318061: `oauthTokenExchange({ idJag })` binds an ID-JAG to the client's DPoP key when the request carries a DPoP proof. The proof was ignored before. The ID-JAG now has the key's thumbprint in `cnf.jkt`, so the target authorization server accepts it only with a DPoP proof of the same key, and refuses it if it does not support bound ID-JAGs. A request whose proof is invalid or was already used is refused with `invalid_dpop_proof`, and the server logs why. `allowIssuance` receives the key as `confirmation`. Requests without a `DPoP` header get the same ID-JAG as before.
+  
+  **What to do:** nothing, if your clients send no `DPoP` header when they request an ID-JAG. If they do, which includes every client that uses `createDpopFetch` for it or exchanges a DPoP-bound refresh token, present the ID-JAG with a proof of the same key. A target that runs `oauthIdentityAssertionGrant()` from this release takes it with the grant the client already uses. Another target may need the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`, with the client registered for it. If the target does not support bound ID-JAGs, exchange an ID token without a `DPoP` header.
+
+### Minor Changes
+
+- 57359ca: `oauthIdentityAssertionGrant()` can accept ID-JAGs with `authorization_details` (RFC 9396), which it refused before. Declare the types your APIs understand with `authorizationDetailsTypes`, each with a `validate` function that returns the detail to grant. The access token and the token response carry the granted details, and discovery lists the types. An ID-JAG with an undeclared type, a refused detail, or a location outside its resources fails with `invalid_grant`, however trusted its issuer is. A location under a nested resource is held to that resource, never to its parent. When two registered resources differ only by a trailing slash, letter case or a query, a location that could belong to either is refused, and the server logs a warning that names both. `validate` follows the same rules as when issuing: it may add to a detail, but nothing the ID-JAG carries may be missing from its result. With types declared, an `authorization_details` parameter on the request itself is refused with `invalid_authorization_details`, because it cannot narrow the grant; a server without declared types ignores it, as every server did until now. Nothing changes until you declare types. An extension with a grant of its own that issues details can list their types in `authorizationDetailsTypes` too, so that clients can register them.
+
+- 719902f: A client can now ask for an ID-JAG with `authorization_details` (RFC 9396), structured permissions beyond scopes. Declare the types you accept for each target with `authorizationDetailsTypes` on an entry of `oauthTokenExchange({ idJag: { audiences } })`, each with a `validate` function that returns the detail to grant. The granted details are in the ID-JAG and in the response, and `allowIssuance` receives them. An undeclared type, a refused detail, a `validate` result that leaves out something the client sent, or a location outside the target's `resources` fails the whole request with `invalid_authorization_details`. A location belongs to the most specific resource it is under, so list nested resources too. `validate` may add fields and list entries and change a field's plain value, but nothing the client sent may be missing from its result; the order and repetition of plain values in a list do not matter, and objects in a list are matched by position. A start-up warning names two `resources` that differ only by a trailing slash, letter case or a query, because a location that could belong to either is refused. Without declared types, the parameter is refused as before.
+
+- 4db7a56: `oauthIdentityAssertionGrant()` can accept ID-JAGs bound to a client certificate (`cnf` with `x5t#S256`, RFC 8705), which it refused before. Set `getClientCertificateThumbprint` to tell the server which certificate the client presented over mutual TLS, for example from a header your proxy sets. A client whose authentication strategy already proves a certificate needs no option. A thumbprint that is not base64url SHA-256, from either, is logged and answers `server_error`. The access token is bound to the same certificate. Nothing is trusted by default: without a known certificate, or with another one, the request still fails with `invalid_grant`.
+
+- 0a06f57: `oauthTokenExchange({ idJag })` can bind an ID-JAG to the certificate a client presented over mutual TLS. Set `bindClientCertificate` on an audience that accepts such ID-JAGs, and `idJag.getClientCertificateThumbprint` to tell the server which certificate the client presented. The ID-JAG then carries `cnf` with `x5t#S256`. A request with a DPoP proof is bound to the proof's key instead. A thumbprint that is not base64url SHA-256, such as a hex one from the option or from a client's authentication strategy, is logged and answers `server_error`. It is off by default, so ID-JAGs do not change until you turn it on.
+
+- 86b6b8f: `oauthIdentityAssertionGrant()` now accepts ID-JAGs an identity provider bound to a client's DPoP key (`cnf.jkt`), which it refused before. The client presents one with the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`, exported as `JWT_DPOP_GRANT_TYPE`, and a DPoP proof of that key, and the access token is bound to the same key. The JWT bearer grant takes one too, with the same proof, so clients that send it that way work as well; the draft would have it refused there. Without the proof, or with another key's, the request fails with `invalid_grant`, the server logs why, and the ID-JAG can be presented again. A client can use only the grants it is registered for, and discovery now lists the new one. ID-JAGs without `cnf` work as before.
+
+- f1e1e6b: Public clients, such as desktop apps, can redeem DPoP-bound ID-JAGs without client authentication when you allow it. Set `publicClients: "dpop-bound"` on an entry of `oauthIdentityAssertionGrant({ trustedIssuers })`, and register the client with `token_endpoint_auth_method: "none"` for the grant `urn:ietf:params:oauth:grant-type:jwt-dpop`. The proof of the ID-JAG's key then takes the place of a secret, and the client still gets only what it is registered for. It is off by default. A request without credentials for any other issuer's ID-JAG always answers the same `invalid_client`, so it does not reveal which issuers you trust. Confidential clients, and every request with the JWT bearer grant, must still authenticate.
+
+### Patch Changes
+
+- a74d00d: A request that carries an authorization request and only has its session refreshed on the way is no longer taken for a sign-in. Declining on the consent page always tells the client, where the page was shown again, and an endpoint such as `/link-social` gives its own answer.
+
+- 3ddd6a5: The sign-up and post-login gates see the person who just signed in when the sign-in request carried a bearer token of another session. The headers they were given still had that token, so a gate that read the session from them decided for the wrong person.
+
+- 66e7945: `issueAuthorizationCode` gives the sign-up and post-login gates, `beforeAuthorization` and `authenticationContext.resolve` headers of the session the code is issued for. They were given the request's own, which name another session, or none, when your endpoint has just signed the person in.
+
+- a74d00d: `verifyOAuthQueryParams` also takes the `secretConfig` of `await auth.$context`, so a consent page of your own accepts a query signed with any configured secret. A single secret works as before.
+
+- 66e7945: An authorization request that waits in the browser for a second sign-in step is left there by requests with a bearer token. `updateUser`, for example, went on with it as the token's user and answered with its redirect.
+
+- b7470a3: An OAuth sign-in that waits in the browser is no longer used up by something else the signed-in person does. After a sign-in with a provider was called off, or held to a second step, the next `updateUser`, `changePassword` or `organization.setActive` in that browser answered with the consent page's address instead of its own result. The waiting request now stays until somebody signs in. A request that carries `oauth_query` itself continues the authorization as before.
+
+- a74d00d: What these plugins signed before a new secret was added to `secrets` keeps working while the earlier secret stays configured: device-bound sessions, which were signed out, passkey challenges, authorization requests waiting at the login or consent page of the OAuth provider and its logout confirmation, and SAML sign-ins waiting for their user. `dash()` still names the person in the sign-out event of such a session.
+
 ## 2.4.0
 
 ### Breaking Changes

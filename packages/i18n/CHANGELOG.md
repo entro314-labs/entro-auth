@@ -1,5 +1,17 @@
 # @better-auth/i18n
 
+## 2.5.0
+
+### Breaking Changes
+
+- 4f5b148: The SSO plugin no longer calls an identity provider on a private network unless you allow it with the new `allowedPrivateOrigins` option. Listing the provider's origin in `trustedOrigins` used to be enough. The discovery, token, UserInfo, and JWKS endpoints of an OIDC provider are now refused when they are, or resolve to, a loopback, private, link-local, or otherwise non-public address. This is checked when a provider is registered or updated, which answers `discovery_private_host`, and again before each request at sign-in, which answers the new code `SSO_PROVIDER_PRIVATE_ADDRESS` in place of `discovery_private_host`. The callback redirects with the same code. Providers you already store, and those in `defaultSSO`, are checked too. The language packs translate the new code.
+  
+  **What to do:** if an identity provider really is on your private network, pass its origin: `sso({ allowedPrivateOrigins: ["https://idp.internal.example.com"] })`. A provider that uses discovery must stay in `trustedOrigins` as well. After upgrading, look in the server log for a warning that a provider was refused: it names the provider and the origin to add. An entry applies to every provider, so in a service where customers register their own, list only what any of them may make your server call. In development a loopback origin in `trustedOrigins`, such as `http://localhost:8080`, keeps working. Tests that run with `NODE_ENV=test` against a local identity provider need the option.
+
+- 6ead3b0: Generic OAuth refuses a sign-in when the provider's ID token and its UserInfo response name different subjects (`sub`). This was checked only for a provider whose discovery document has a `jwks_uri`. It now also covers a provider with `authorizationUrl`, `tokenUrl` and `userInfoUrl` set by hand, and a profile with a `sub` returned by your own `getUserInfo`. The person is sent back with `error=unable_to_get_user_info`, and the server log names the provider with the new code `USER_INFO_SUBJECT_MISMATCH`. The language packs translate the new code.
+  
+  **What to do:** nothing if the two values are the same, as OpenID Connect requires. If a sign-in is now refused, check that `userInfoUrl` belongs to the same provider and application as `tokenUrl`. If your `getUserInfo` puts another identifier in `sub`, return it under another name, such as `account_id`, and read it in `accountSubject`.
+
 ## 2.4.0
 
 ### Breaking Changes
