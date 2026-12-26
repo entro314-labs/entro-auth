@@ -1006,3 +1006,41 @@ describe("remember me, signing in beside a bearer token and another session", ()
 		expect(set.get(MARKER)).toMatchObject({ value: "", "max-age": 0 });
 	});
 });
+
+/**
+ * The bearer hook found the token's session live. That it is gone a moment
+ * later (another sign-out, a revocation) does not make the request the
+ * cookie's.
+ */
+describe("a bearer token whose session ends while the request runs", () => {
+	it.each(["/sign-out", "/get-session", "/update-user"])(
+		"leaves the browser's session alone (%s)",
+		async (path) => {
+			const instance = await getTestInstance({ plugins: [multiSession()] });
+			const sent = await send(instance, "/sign-in/email", { body: PERSON });
+			const other = await send(instance, "/sign-up/email", {
+				body: { email: "other@test.com", password: "password1234", name: "O" },
+			});
+			const browser = withCookies(other);
+			expect(browser.get("cookie")).toContain("_multi-");
+			const both = new Headers(browser);
+			both.set("authorization", `Bearer ${sent.headers.get("set-auth-token")}`);
+			const { internalAdapter } = await instance.auth.$context;
+			const find = internalAdapter.findSession;
+			vi.spyOn(internalAdapter, "findSession")
+				.mockImplementationOnce(find)
+				.mockResolvedValue(null);
+
+			const response = await send(instance, path, {
+				headers: both,
+				body: path === "/get-session" ? undefined : { name: "changed" },
+			});
+
+			expect(response.status).toBe(path === "/update-user" ? 401 : 200);
+			expect(response.headers.getSetCookie()).toEqual([]);
+			vi.restoreAllMocks();
+			const read = await send(instance, "/get-session", { headers: browser });
+			expect((await read.json())?.user.email).toBe("other@test.com");
+		},
+	);
+});

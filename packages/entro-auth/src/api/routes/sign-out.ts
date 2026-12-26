@@ -146,9 +146,11 @@ export const signOut = createAuthEndpoint(
 			);
 		};
 		if (failure) failForBearer(failure);
-		if (bearer && !keepSession) {
-			bearer.sessionId = currentSession?.session.id;
-			bearer.userId = currentSession?.user.id;
+		// One that ended since the bearer plugin found it is signed out already,
+		// and the request is still that session's.
+		if (bearer && currentSession && !keepSession) {
+			bearer.sessionId = currentSession.session.id;
+			bearer.userId = currentSession.user.id;
 		}
 		if (keepSession) {
 			currentSession = null;
