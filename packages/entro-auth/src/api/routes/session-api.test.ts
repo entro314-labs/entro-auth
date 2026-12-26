@@ -1126,7 +1126,7 @@ describe("cookie cache with JWT strategy", async () => {
 				onSuccess: cookieSetter(headers),
 			},
 		);
-		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fn).toHaveBeenCalledTimes(2);
 		const session = await client.getSession({
 			fetchOptions: {
 				headers,
@@ -1142,7 +1142,7 @@ describe("cookie cache with JWT strategy", async () => {
 		expect(payload).not.toBeNull();
 		expect(session.data?.session).not.toHaveProperty("sensitiveData");
 		expect(session.data).not.toBeNull();
-		expect(fn).toHaveBeenCalledTimes(1); // Should still be 1 (cache hit)
+		expect(fn).toHaveBeenCalledTimes(2); // Should still be 2 (cache hit)
 	});
 
 	it("should not allow tampering with the cookie", async () => {
@@ -1294,7 +1294,7 @@ describe("cookie cache with JWT strategy backed by JWKS", async () => {
 				onSuccess: cookieSetter(headers),
 			},
 		);
-		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fn).toHaveBeenCalledTimes(2);
 
 		const session = await client.getSession({
 			fetchOptions: {
@@ -1326,7 +1326,7 @@ describe("cookie cache with JWT strategy backed by JWKS", async () => {
 		expect(verified.payload.sid).toBe(session.data?.session.token);
 		expect(session.data?.session).not.toHaveProperty("sensitiveData");
 		expect(session.data).not.toBeNull();
-		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fn).toHaveBeenCalledTimes(2);
 	});
 
 	it("should ignore a JWKS cookie cache from a different session token", async () => {

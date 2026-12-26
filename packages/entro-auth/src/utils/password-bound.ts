@@ -88,3 +88,58 @@ export async function isPasswordCurrent(
 	);
 	return current !== null;
 }
+
+/**
+ * Whether a password that was checked against `hash` is still the user's. Ask
+ * it once more after a sign-in made its session: a password that was replaced
+ * in between revoked the sessions it found, and this one came too late.
+ *
+ * Another hash can be the same password's, where an application upgrades the
+ * hash as somebody signs in. The password is checked against it then.
+ */
+export async function isVerifiedPasswordCurrent(
+	ctx: GenericEndpointContext,
+	userId: string,
+	{ hash, password }: { hash: string; password: string },
+): Promise<boolean> {
+	const { internalAdapter, password: hasher } = ctx.context;
+	const value = await bindToPassword(ctx.context, userId, hash);
+	const bound = parsePasswordBound({ value, createdAt: new Date() });
+	if (await isPasswordCurrent(ctx.context, bound)) return true;
+	const current = (await internalAdapter.findCredentialAccount(userId))
+		?.password;
+	if (!current || !(await hasher.verify({ hash: current, password }))) {
+		return false;
+	}
+	rememberVerifiedPassword(ctx, current);
+	return true;
+}
+
+/**
+ * Takes a last look before a session that was just made is given out, and
+ * deletes it when it is not to be. That goes for a look that fails as well:
+ * nobody was given the session, and nothing else would end it.
+ */
+export async function isSessionToKeep(
+	ctx: GenericEndpointContext,
+	token: string,
+	look: () => Promise<boolean>,
+): Promise<boolean> {
+	const { internalAdapter, logger } = ctx.context;
+	let keep: boolean;
+	try {
+		keep = await look();
+	} catch (error) {
+		try {
+			await internalAdapter.deleteSession(token);
+		} catch (cause) {
+			logger.error(
+				"Failed to delete the session of a request that failed",
+				cause,
+			);
+		}
+		throw error;
+	}
+	if (!keep) await internalAdapter.deleteSession(token);
+	return keep;
+}

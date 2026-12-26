@@ -11,7 +11,11 @@ import { mergeSchema, parseUserOutput } from "../../db";
 import type { InferOptionSchema } from "../../types/plugins";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
-import { rememberVerifiedPassword } from "../../utils/password-bound";
+import {
+	isSessionToKeep,
+	isVerifiedPasswordCurrent,
+	rememberVerifiedPassword,
+} from "../../utils/password-bound";
 import { PACKAGE_VERSION } from "../../version";
 import { USERNAME_ERROR_CODES as ERROR_CODES } from "./error-codes";
 import type { UsernameSchema } from "./schema";
@@ -565,6 +569,20 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 						throw APIError.from(
 							"INTERNAL_SERVER_ERROR",
 							BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
+						);
+					}
+					if (
+						!(await isSessionToKeep(ctx, session.token, () =>
+							isVerifiedPasswordCurrent(ctx, user.id, {
+								hash: currentPassword,
+								password: ctx.body.password,
+							}),
+						))
+					) {
+						ctx.context.logger.warn("Invalid password");
+						throw APIError.from(
+							"UNAUTHORIZED",
+							ERROR_CODES.INVALID_USERNAME_OR_PASSWORD,
 						);
 					}
 					await setSessionCookie(

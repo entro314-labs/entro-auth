@@ -368,6 +368,119 @@ describe("a password reset that is refused", () => {
 	});
 });
 
+/**
+ * The password is checked, a reset goes through from start to end, and only
+ * then the session is made: no revocation is left to find it.
+ */
+describe("a sign-in that is overtaken by a password reset", () => {
+	const routes = {
+		"/sign-in/email": { email: EMAIL },
+		"/sign-in/username": { username: "person" },
+		"/sign-in/phone-number": { phoneNumber: PHONE },
+	};
+
+	it.each(
+		Object.entries(routes).flatMap(([path, name]) =>
+			storages.map((storage) => ({ path, person: name, ...storage })),
+		),
+	)(
+		"is refused like a wrong password ($path, sessions in $name)",
+		async ({ path, person, secondaryStorage }) => {
+			const world = await setup({ secondaryStorage, transactions: true });
+			const { instance, internalAdapter, user } = world;
+			const create = internalAdapter.createSession;
+			let reset: Response | undefined;
+			const held = vi
+				.spyOn(internalAdapter, "createSession")
+				.mockImplementationOnce(async (...args) => {
+					reset = await world.routes["/reset-password"]();
+					return create(...args);
+				});
+
+			const refused = await send(instance, path, {
+				body: { ...person, password: OLD },
+			});
+
+			expect(held).toHaveBeenCalledOnce();
+			expect(reset?.status).toBe(200);
+			expect(refused.status).toBe(401);
+			expect(refused.headers.getSetCookie()).toEqual([]);
+			expect(await internalAdapter.listSessions(user.id)).toEqual([]);
+			const wrong = await send(instance, path, {
+				body: { ...person, password: OLD },
+			});
+			expect(await refused.json()).toEqual(await wrong.json());
+			const right = await send(instance, path, {
+				body: { ...person, password: NEW },
+			});
+			expect(right.status).toBe(200);
+		},
+	);
+
+	it.each(
+		Object.entries(routes).flatMap(([path, person]) =>
+			(["read", "checked"] as const).map((step) => ({ path, person, step })),
+		),
+	)(
+		"leaves no session when the password cannot be $step again ($path)",
+		async ({ path, person, step }) => {
+			const world = await setup({ secondaryStorage: true });
+			const { internalAdapter, context, user } = world;
+			const had = await internalAdapter.listSessions(user.id);
+			const create = internalAdapter.createSession;
+			let made = "";
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					made = session.token;
+					const failure = new Error("not this time");
+					if (step === "read") {
+						vi.spyOn(
+							internalAdapter,
+							"findCredentialAccount",
+						).mockRejectedValueOnce(failure);
+					} else {
+						await internalAdapter.updatePassword(user.id, "malformed");
+						vi.spyOn(context.password, "verify").mockRejectedValueOnce(failure);
+					}
+					return session;
+				},
+			);
+			const failed = await send(world.instance, path, {
+				body: { ...person, password: OLD },
+			});
+			expect(made).not.toBe("");
+			expect(failed.status).toBe(500);
+			expect(failed.headers.getSetCookie()).toEqual([]);
+			expect(world.memory.stored.has(made)).toBe(false);
+			expect(await internalAdapter.listSessions(user.id)).toEqual(had);
+		},
+	);
+
+	// Holds without the check as well: it keeps the check from refusing them.
+	it.each(Object.entries(routes))(
+		"is not one when only the hash was replaced, by an upgrade (%s)",
+		async (path, person) => {
+			// An application that upgrades old hashes as people sign in.
+			let upgrade = async () => {};
+			const world = await setup({
+				verify: async ({ hash, password }) => {
+					const valid = hash.replace(/^new-/, "") === `hash:${password}`;
+					if (valid) await upgrade();
+					return valid;
+				},
+			});
+			upgrade = () =>
+				world.internalAdapter.updatePassword(world.user.id, `new-hash:${OLD}`);
+			const signedIn = await send(world.instance, path, {
+				body: { ...person, password: OLD },
+			});
+			expect(signedIn.status).toBe(200);
+			expect(await world.isLive(withCookies(signedIn))).toBe(true);
+		},
+	);
+});
+
 describe("a second revocation that fails", () => {
 	const DOWN = new Error("the store is down");
 	/** The first goes through, the one after the commit does not. */

@@ -22,7 +22,11 @@ import {
 	assertPasswordNotTooShort,
 	resetCredentialPassword,
 } from "../../utils/password";
-import { rememberVerifiedPassword } from "../../utils/password-bound";
+import {
+	isSessionToKeep,
+	isVerifiedPasswordCurrent,
+	rememberVerifiedPassword,
+} from "../../utils/password-bound";
 import { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
 import type { PhoneNumberOptions, UserWithPhoneNumber } from "./types";
 
@@ -284,6 +288,20 @@ export const signInPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 				throw APIError.from(
 					"UNAUTHORIZED",
 					BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
+				);
+			}
+			if (
+				!(await isSessionToKeep(ctx, session.token, () =>
+					isVerifiedPasswordCurrent(ctx, user.id, {
+						hash: currentPassword,
+						password,
+					}),
+				))
+			) {
+				ctx.context.logger.warn("Invalid password");
+				throw APIError.from(
+					"UNAUTHORIZED",
+					PHONE_NUMBER_ERROR_CODES.INVALID_PHONE_NUMBER_OR_PASSWORD,
 				);
 			}
 
