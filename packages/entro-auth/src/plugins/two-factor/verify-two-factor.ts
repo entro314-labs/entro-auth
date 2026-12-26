@@ -127,14 +127,14 @@ export async function verifyTwoFactor(
 				await ctx.context.internalAdapter.consumeVerificationValue(
 					signedTwoFactorCookie,
 				);
+			if (consumed?.value !== verificationToken.value) throw over();
+			// From here on, so that it is given back if the next read fails.
+			consumedChallenge = consumed;
 			// The password may have changed while the code was being checked.
-			if (
-				consumed?.value !== verificationToken.value ||
-				!(await isPasswordCurrent(ctx.context, challenge))
-			) {
+			if (!(await isPasswordCurrent(ctx.context, challenge))) {
+				consumedChallenge = null;
 				throw over();
 			}
-			consumedChallenge = consumed;
 			return consumed;
 		};
 		/**
@@ -154,6 +154,8 @@ export async function verifyTwoFactor(
 			});
 			consumedChallenge = null;
 		};
+		/** Set once the sign-in was refused, or has its session. */
+		let settled = false;
 		/**
 		 * Finishes a sign-in whose answer was right. When the server fails on
 		 * the way (a write that did not go through), the challenge and the
@@ -167,7 +169,7 @@ export async function verifyTwoFactor(
 			try {
 				return await finish();
 			} catch (error) {
-				if (!isAPIError(error) || error.statusCode >= 500) {
+				if (!settled && (!isAPIError(error) || error.statusCode >= 500)) {
 					await attempt?.restore();
 					await restoreChallenge();
 				}
@@ -176,18 +178,36 @@ export async function verifyTwoFactor(
 		};
 		const valid = async (ctx: GenericEndpointContext) => {
 			await consumeChallenge(ctx);
-			const session = await ctx.context.internalAdapter.createSession(
-				user.id,
-				!!dontRememberMe,
-			);
+			// Its token is chosen here, to find it by if it is written and the
+			// call fails all the same: a `session.create.after` hook that throws,
+			// or the cached copy that could not be stored.
+			const token = generateRandomString(32);
+			const session = await ctx.context.internalAdapter
+				.createSession(user.id, !!dontRememberMe, { token }, true)
+				.catch(async (error: unknown) => {
+					// Nobody was given the token, so one that cannot be deleted
+					// either is of no use to anybody. It ends in its time.
+					await ctx.context.internalAdapter
+						.deleteSession(token)
+						.catch((cause: unknown) =>
+							ctx.context.logger.error(
+								"Failed to delete the session of a sign-in that failed",
+								cause,
+							),
+						);
+					throw error;
+				});
+			// It led to its session, or a `session.create.before` hook refused
+			// one. Either way it is not given back.
+			settled = true;
+			consumedChallenge = null;
 			if (!session) {
+				expireCookie(ctx, twoFactorCookie);
 				throw APIError.from("INTERNAL_SERVER_ERROR", {
 					message: "failed to create session",
 					code: "FAILED_TO_CREATE_SESSION",
 				});
 			}
-			// It led to its session: from here on it is not given back.
-			consumedChallenge = null;
 			// A new password revokes the sessions it finds. This one may have
 			// come too late to be found.
 			//
