@@ -10,6 +10,7 @@ import { parseUserOutput } from "../../db/schema";
 import { isAPIError } from "../../utils/is-api-error";
 import {
 	isPasswordCurrent,
+	isSessionToKeep,
 	parsePasswordBound,
 } from "../../utils/password-bound";
 import type { TwoFactorClaim } from "./claim";
@@ -127,14 +128,14 @@ export async function verifyTwoFactor(
 				await ctx.context.internalAdapter.consumeVerificationValue(
 					signedTwoFactorCookie,
 				);
+			if (consumed?.value !== verificationToken.value) throw over();
+			// From here on, so that it is given back if the next read fails.
+			consumedChallenge = consumed;
 			// The password may have changed while the code was being checked.
-			if (
-				consumed?.value !== verificationToken.value ||
-				!(await isPasswordCurrent(ctx.context, challenge))
-			) {
+			if (!(await isPasswordCurrent(ctx.context, challenge))) {
+				consumedChallenge = null;
 				throw over();
 			}
-			consumedChallenge = consumed;
 			return consumed;
 		};
 		/**
@@ -154,6 +155,8 @@ export async function verifyTwoFactor(
 			});
 			consumedChallenge = null;
 		};
+		/** Set once the sign-in was refused, or has its session. */
+		let settled = false;
 		/**
 		 * Finishes a sign-in whose answer was right. When the server fails on
 		 * the way (a write that did not go through), the challenge and the
@@ -167,7 +170,7 @@ export async function verifyTwoFactor(
 			try {
 				return await finish();
 			} catch (error) {
-				if (!isAPIError(error) || error.statusCode >= 500) {
+				if (!settled && (!isAPIError(error) || error.statusCode >= 500)) {
 					await attempt?.restore();
 					await restoreChallenge();
 				}
@@ -176,18 +179,39 @@ export async function verifyTwoFactor(
 		};
 		const valid = async (ctx: GenericEndpointContext) => {
 			await consumeChallenge(ctx);
-			const session = await ctx.context.internalAdapter.createSession(
-				user.id,
-				!!dontRememberMe,
-			);
+			// Its token is chosen here, to find it by if it is written and the
+			// call fails all the same: a `session.create.after` hook that throws,
+			// or the cached copy that could not be stored.
+			const token = generateRandomString(32);
+			const session = await ctx.context.internalAdapter
+				.createSession(user.id, !!dontRememberMe, { token }, true)
+				.catch(async (error: unknown) => {
+					// Nobody was given the token, so one that cannot be deleted
+					// either is of no use to anybody. It ends in its time.
+					await ctx.context.internalAdapter
+						.deleteSession(token)
+						.catch((cause: unknown) =>
+							ctx.context.logger.error(
+								"Failed to delete the session of a sign-in that failed",
+								cause,
+							),
+						);
+					throw error;
+				});
+			// Not given back from here on.
+			const settle = () => {
+				settled = true;
+				consumedChallenge = null;
+			};
 			if (!session) {
+				// A `session.create.before` hook refused one.
+				settle();
+				expireCookie(ctx, twoFactorCookie);
 				throw APIError.from("INTERNAL_SERVER_ERROR", {
 					message: "failed to create session",
 					code: "FAILED_TO_CREATE_SESSION",
 				});
 			}
-			// It led to its session: from here on it is not given back.
-			consumedChallenge = null;
 			// A new password revokes the sessions it finds. This one may have
 			// come too late to be found.
 			//
@@ -195,10 +219,14 @@ export async function verifyTwoFactor(
 			// run as well, except where sessions are in secondary storage alone:
 			// ending one there runs none, whoever ends it. The code that was
 			// given stays spent: it was right, and is not to be used twice.
-			if (!(await isPasswordCurrent(ctx.context, challenge))) {
-				await ctx.context.internalAdapter.deleteSession(session.token);
-				throw over();
-			}
+			//
+			// When the password cannot be read, that is the server's fault like any
+			// other: the session is deleted, and the challenge given back.
+			const keep = await isSessionToKeep(ctx, session.token, () =>
+				isPasswordCurrent(ctx.context, challenge),
+			);
+			settle();
+			if (!keep) throw over();
 			await setSessionCookie(ctx, {
 				session,
 				user,

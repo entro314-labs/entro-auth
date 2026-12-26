@@ -428,7 +428,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					// The challenge goes first: one that ran out or was revoked while
 					// the code was being checked (a new password ends it) is refused
 					// here, before a code is spent or the failure count is cleared.
-					await consumeChallenge(ctx);
+					await finishing(attempt, () => consumeChallenge(ctx));
 
 					// The write is guarded on the codes as they were read. When another
 					// code of the same account was used in the meantime, the codes are

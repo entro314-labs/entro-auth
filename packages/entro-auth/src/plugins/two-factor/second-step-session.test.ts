@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCookies, parseSetCookieHeader } from "../../cookies";
 import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
+import type { EntroAuthOptions } from "../../types";
 import { admin } from "../admin";
 import { bearer } from "../bearer";
 import { phoneNumber } from "../phone-number";
@@ -20,11 +21,12 @@ const SESSION = "entro-auth.session_token";
 
 type Session = { id: string; token: string; userId: string };
 
-async function setup() {
+async function setup(databaseHooks?: EntroAuthOptions["databaseHooks"]) {
 	const sent: { to: string; otp: string }[] = [];
 	const resets: string[] = [];
 	const instance = await getTestInstance(
 		{
+			databaseHooks,
 			emailAndPassword: {
 				enabled: true,
 				sendResetPassword: async ({ token }) => {
@@ -648,12 +650,13 @@ describe("a password that changes during a sign-in with two steps", () => {
 				},
 			});
 			const { internalAdapter } = await instance.auth.$context;
-			const create = internalAdapter.createSession;
-			// After the check of the old password, before the second step.
-			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
-				async (...args) => {
+			const remove = internalAdapter.deleteSession;
+			// After the last look at the old password: the session of the first
+			// step is being taken back for the second.
+			vi.spyOn(internalAdapter, "deleteSession").mockImplementationOnce(
+				async (token) => {
 					await internalAdapter.updatePassword(person.id, NEW_HASH);
-					return create(...args);
+					return remove(token);
 				},
 			);
 			const held = await send(instance, path, {
@@ -880,6 +883,150 @@ describe("a fault of the server's after a right answer", () => {
 			expect(await pending()).toBeUndefined();
 		},
 	);
+
+	it.each(["totp", "otp", "backup-code"])(
+		"gives the challenge back when the password could not be read again (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, sessionsOf } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const had = await sessionsOf(person);
+			const { internalAdapter } = await instance.auth.$context;
+			const { consumeVerificationValue, findCredentialAccount } =
+				internalAdapter;
+			let used = false;
+			let failed = false;
+			vi.spyOn(internalAdapter, "consumeVerificationValue").mockImplementation(
+				async (identifier) => {
+					const row = await consumeVerificationValue(identifier);
+					used ||= /^2fa-(?!attempts-|otp-)/.test(identifier);
+					return row;
+				},
+			);
+			vi.spyOn(internalAdapter, "findCredentialAccount").mockImplementation(
+				async (userId) => {
+					if (used && !failed) {
+						failed = true;
+						throw DOWN;
+					}
+					return findCredentialAccount(userId);
+				},
+			);
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const down = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+			expect(failed).toBe(true);
+			expect(down.status).toBe(500);
+			expect(await sessionsOf(person)).toEqual(had);
+			const again = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(again.status).toBe(200);
+		},
+	);
+
+	it.each(["totp", "otp", "backup-code"])(
+		"gives it back, and leaves no session, when the last look at the password fails (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, sessionsOf } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const had = await sessionsOf(person);
+			const { internalAdapter } = await instance.auth.$context;
+			const create = internalAdapter.createSession;
+			let made = 0;
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					made = (await sessionsOf(person)).length;
+					vi.spyOn(
+						internalAdapter,
+						"findCredentialAccount",
+					).mockRejectedValueOnce(DOWN);
+					return session;
+				},
+			);
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const failed = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+			expect(made).toBe(had.length + 1);
+			expect(failed.status).toBe(500);
+			expect(cleared(failed)).toBeUndefined();
+			expect(await sessionsOf(person)).toEqual(had);
+			const again = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(again.status).toBe(200);
+		},
+	);
+
+	it("leaves no session of a hook that failed after it was written", async () => {
+		let down = false;
+		const { instance, join, holdSignIn, sessionsOf } = await setup({
+			session: {
+				create: {
+					after: async () => {
+						if (down) throw DOWN;
+					},
+				},
+			},
+		});
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const verify = async () =>
+			send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+		down = true;
+		expect((await verify()).status).toBe(500);
+		expect(await sessionsOf(person)).toEqual(had);
+		down = false;
+		expect((await verify()).status).toBe(200);
+		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
+	});
+
+	it("gives nothing back when a hook refuses the session", async () => {
+		let refuse = false;
+		const { instance, join, holdSignIn, sessionsOf } = await setup({
+			session: { create: { before: async () => (refuse ? false : undefined) } },
+		});
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const verify = async () =>
+			send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+		refuse = true;
+		const refused = await verify();
+		expect(refused.status).toBe(500);
+		expect((await refused.clone().json()).code).toBe(
+			"FAILED_TO_CREATE_SESSION",
+		);
+		expect(cleared(refused)).toMatchObject(CLEARED);
+		refuse = false;
+		expect((await verify()).status).toBe(401);
+		expect(await sessionsOf(person)).toEqual(had);
+	});
 
 	it("does not give a challenge back once it led to a session", async () => {
 		const { instance, join, holdSignIn, sessionsOf } = await setup();
