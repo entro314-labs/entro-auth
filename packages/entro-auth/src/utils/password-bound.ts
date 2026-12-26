@@ -116,6 +116,36 @@ export async function isVerifiedPasswordCurrent(
 }
 
 /**
+ * Ends the session of a sign-in that does not go through. Its token was given
+ * to nobody, so one that stays is of no use to anybody, and ends in its time:
+ * where the deletion fails, and where a `session.delete.before` hook keeps it.
+ * Either is logged, and never takes the place of the sign-in's own answer.
+ */
+export async function deleteUnissuedSession(
+	ctx: GenericEndpointContext,
+	token: string,
+): Promise<void> {
+	const { internalAdapter, logger } = ctx.context;
+	try {
+		await internalAdapter.deleteSession(token);
+		if (await internalAdapter.findSession(token)) {
+			logger.warn(
+				"A session.delete.before hook kept the session of a sign-in that was refused",
+			);
+		}
+	} catch (error) {
+		try {
+			logger.error(
+				"Failed to delete the session of a sign-in that was refused or failed",
+				error,
+			);
+		} catch {
+			// The logger can fail too.
+		}
+	}
+}
+
+/**
  * Takes a last look before a session that was just made is given out, and
  * deletes it when it is not to be. That goes for a look that fails as well:
  * nobody was given the session, and nothing else would end it.
@@ -125,21 +155,11 @@ export async function isSessionToKeep(
 	token: string,
 	look: () => Promise<boolean>,
 ): Promise<boolean> {
-	const { internalAdapter, logger } = ctx.context;
-	let keep: boolean;
+	let keep = false;
 	try {
 		keep = await look();
-	} catch (error) {
-		try {
-			await internalAdapter.deleteSession(token);
-		} catch (cause) {
-			logger.error(
-				"Failed to delete the session of a request that failed",
-				cause,
-			);
-		}
-		throw error;
+	} finally {
+		if (!keep) await deleteUnissuedSession(ctx, token);
 	}
-	if (!keep) await internalAdapter.deleteSession(token);
 	return keep;
 }

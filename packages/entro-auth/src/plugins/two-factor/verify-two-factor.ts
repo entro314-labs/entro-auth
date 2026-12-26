@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { APIError } from "@entro-auth/core/error";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
+import { generateId } from "@entro-auth/core/utils/id";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api";
@@ -9,6 +10,7 @@ import { generateRandomString } from "../../crypto/random";
 import { parseUserOutput } from "../../db/schema";
 import { isAPIError } from "../../utils/is-api-error";
 import {
+	deleteUnissuedSession,
 	isPasswordCurrent,
 	isSessionToKeep,
 	parsePasswordBound,
@@ -182,20 +184,11 @@ export async function verifyTwoFactor(
 			// Its token is chosen here, to find it by if it is written and the
 			// call fails all the same: a `session.create.after` hook that throws,
 			// or the cached copy that could not be stored.
-			const token = generateRandomString(32);
+			const token = generateId(32);
 			const session = await ctx.context.internalAdapter
 				.createSession(user.id, !!dontRememberMe, { token }, true)
 				.catch(async (error: unknown) => {
-					// Nobody was given the token, so one that cannot be deleted
-					// either is of no use to anybody. It ends in its time.
-					await ctx.context.internalAdapter
-						.deleteSession(token)
-						.catch((cause: unknown) =>
-							ctx.context.logger.error(
-								"Failed to delete the session of a sign-in that failed",
-								cause,
-							),
-						);
+					await deleteUnissuedSession(ctx, token);
 					throw error;
 				});
 			// Not given back from here on.

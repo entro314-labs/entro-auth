@@ -1,4 +1,4 @@
-import { APIError } from "@entro-auth/core/error";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
 import { base32 } from "@entro-auth/core/utils/base32";
 import { getResetPasswordIdentifier } from "@entro-auth/core/utils/reset-password-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -79,8 +79,15 @@ async function setup({
 	const memory = memoryStorage(parsed);
 	let token = "";
 	let otp = "";
+	/** What the requests failed with. */
+	const failedWith: unknown[] = [];
 	const instance = await getTestInstance(
 		{
+			onAPIError: {
+				onError: (error) => {
+					failedWith.push(error);
+				},
+			},
 			...(secondaryStorage ? { secondaryStorage: memory.storage } : {}),
 			session,
 			databaseHooks,
@@ -229,6 +236,7 @@ async function setup({
 	return {
 		instance,
 		memory,
+		failedWith,
 		context,
 		linkToken: () => token,
 		internalAdapter,
@@ -258,7 +266,8 @@ async function requestLink(world: Awaited<ReturnType<typeof setup>>) {
 
 /**
  * Sessions are revoked before the new password is written, so a sign-in with
- * the old one can still get in between the two.
+ * the old one can still get in between the two. Guards the second revocation,
+ * by every route that has one: not the look at the password after a sign-in.
  */
 describe.each([
 	"/reset-password",
@@ -343,7 +352,8 @@ describe("a password reset that is refused", () => {
 		expect(await world.isLive(world.cookies)).toBe(true);
 	});
 
-	it("ends no session, for a link that another request spent first", async () => {
+	// A guard: the link is spent before anything is revoked.
+	it("guard: ends no session, for a link that another request spent first", async () => {
 		const world = await setup();
 		const { token } = await requestLink(world);
 		const { password } = world.context;
@@ -457,9 +467,153 @@ describe("a sign-in that is overtaken by a password reset", () => {
 		},
 	);
 
-	// Holds without the check as well: it keeps the check from refusing them.
+	it.each(["replaced", "unreadable"] as const)(
+		"answers the same when its session cannot be deleted (password %s)",
+		async (why) => {
+			const world = await setup();
+			const { internalAdapter, context } = world;
+			const unreadable = new Error("not this time");
+			const create = internalAdapter.createSession;
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					if (why === "replaced") {
+						await internalAdapter.updatePassword(world.user.id, `hash:${NEW}`);
+					} else {
+						vi.spyOn(
+							internalAdapter,
+							"findCredentialAccount",
+						).mockRejectedValueOnce(unreadable);
+					}
+					return session;
+				},
+			);
+			const removal = vi
+				.spyOn(internalAdapter, "deleteSession")
+				.mockRejectedValueOnce(new Error("the store is down"));
+			// The logger that is to tell of it fails too.
+			const log = vi
+				.spyOn(context.logger, "error")
+				.mockImplementationOnce(() => {
+					throw new Error("the logger is down");
+				});
+			const refused = await world.signIn();
+			expect(removal).toHaveBeenCalledOnce();
+			expect(log).toHaveBeenCalledOnce();
+			expect(refused.headers.getSetCookie()).toEqual([]);
+			if (why === "replaced") {
+				expect(refused.status).toBe(401);
+				expect((await refused.json()).code).toBe("INVALID_EMAIL_OR_PASSWORD");
+			} else {
+				expect(refused.status).toBe(500);
+				expect(world.failedWith).toEqual([unreadable]);
+			}
+		},
+	);
+
+	it.each([
+		{ name: "the database", secondaryStorage: false, session: undefined },
+		{
+			name: "secondary storage with rows",
+			secondaryStorage: true,
+			session: { storeSessionInDatabase: true },
+		},
+	])(
+		"says so once when a hook keeps its session (sessions in $name)",
+		async ({ secondaryStorage, session }) => {
+			const world = await setup({
+				secondaryStorage,
+				session,
+				databaseHooks: {
+					session: { delete: { before: async () => false } },
+				},
+			});
+			const { internalAdapter, context } = world;
+			const create = internalAdapter.createSession;
+			let made = "";
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					made = session.token;
+					await internalAdapter.updatePassword(world.user.id, `hash:${NEW}`);
+					return session;
+				},
+			);
+			const warn = vi.spyOn(context.logger, "warn");
+			const refused = await world.signIn();
+			expect(refused.status).toBe(401);
+			expect(refused.headers.getSetCookie()).toEqual([]);
+			expect(await internalAdapter.findSession(made)).not.toBeNull();
+			const told = warn.mock.calls.filter(([message]) =>
+				message.includes("session.delete.before"),
+			);
+			expect(told).toHaveLength(1);
+			expect(JSON.stringify(told)).not.toContain(made);
+		},
+	);
+
+	it.each([
+		{ kept: false, status: 401 },
+		{ kept: true, status: 200 },
+	])(
+		'is told apart without "remember me" as well (password still good: $kept)',
+		async ({ kept, status }) => {
+			const world = await setup();
+			const { internalAdapter, instance, user } = world;
+			const had = await internalAdapter.listSessions(user.id);
+			const create = internalAdapter.createSession;
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					if (!kept) {
+						await internalAdapter.updatePassword(user.id, `hash:${NEW}`);
+					}
+					return session;
+				},
+			);
+			const answer = await send(instance, "/sign-in/email", {
+				body: { email: EMAIL, password: OLD, rememberMe: false },
+			});
+			expect(answer.status).toBe(status);
+			const cookies = answer.headers.getSetCookie();
+			const sessions = await internalAdapter.listSessions(user.id);
+			if (!kept) {
+				expect(cookies).toEqual([]);
+				expect(sessions).toEqual(had);
+				return;
+			}
+			expect(sessions).toHaveLength(had.length + 1);
+			const cookie = cookies.find((one) => one.includes("session_token="));
+			expect(cookie).toBeDefined();
+			expect(cookie).not.toMatch(/max-age/i);
+		},
+	);
+
+	it("goes on to its second step when the hash was upgraded meanwhile", async () => {
+		let upgrade = async () => {};
+		const world = await setup({
+			secondStep: true,
+			verify: async ({ hash, password }) => {
+				const valid = hash.replace(/^new-/, "") === `hash:${password}`;
+				if (valid) await upgrade();
+				return valid;
+			},
+		});
+		upgrade = () =>
+			world.internalAdapter.updatePassword(world.user.id, `new-hash:${OLD}`);
+		const held = await world.signIn();
+		expect((await held.clone().json()).twoFactorRedirect).toBe(true);
+		const verified = await send(world.instance, "/two-factor/verify-totp", {
+			headers: withCookies(held),
+			body: { code: await nextTotpCode(world.secret) },
+		});
+		expect(verified.status).toBe(200);
+		expect(await world.isLive(withCookies(verified))).toBe(true);
+	});
+
+	// A guard: holds without the check as well, and keeps it from refusing them.
 	it.each(Object.entries(routes))(
-		"is not one when only the hash was replaced, by an upgrade (%s)",
+		"guard: is not one when only the hash was replaced, by an upgrade (%s)",
 		async (path, person) => {
 			// An application that upgrades old hashes as people sign in.
 			let upgrade = async () => {};
@@ -550,41 +704,121 @@ describe("a second revocation that fails", () => {
 		expect(told).toEqual(["application"]);
 	});
 
+	/** What a request answered with, and every error it is made of. */
+	const revocationFailure = (errors: unknown[]) => {
+		const [error] = errors;
+		expect(errors).toHaveLength(1);
+		if (!(error instanceof EntroAuthError)) throw error;
+		expect(error.message).toMatch(/^The password was reset, but/);
+		return error.cause instanceof AggregateError
+			? error.cause.errors
+			: [error.cause];
+	};
+
 	it.each([
-		{ revocation: "works", fails: false },
-		{ revocation: "fails as well", fails: true },
+		{ later: "a plugin's callback", told: [] },
+		{ later: "the application's callback", told: ["plugin"] },
+		{ later: "marking the address", told: ["plugin", "application"] },
 	])(
-		"changes nothing for a plugin's own failure (the revocation $revocation)",
-		async ({ fails }) => {
+		"is what the request answers with when $later fails as well",
+		async ({ later, told: expected }) => {
 			const told: string[] = [];
+			// As an answer of its own, it would read as a reset that was refused.
+			const refusal = new APIError("BAD_REQUEST", { code: "LATER_FAILED" });
 			const world = await setup({
 				plugins: [
 					{
-						id: "fails",
-						onPasswordReset: async () => {
-							throw new APIError("BAD_REQUEST", { code: "PLUGIN_FAILED" });
-						},
-					},
-					{
 						id: "listens",
 						onPasswordReset: async () => {
+							if (later === "a plugin's callback") throw refusal;
 							told.push("plugin");
 						},
 					},
 				],
 				onPasswordReset: async () => {
+					if (later === "the application's callback") throw refusal;
 					told.push("application");
 				},
 			});
-			if (fails) failSecond(world);
+			failSecond(world);
+			if (later === "marking the address") {
+				vi.spyOn(world.internalAdapter, "updateUser").mockRejectedValueOnce(
+					refusal,
+				);
+			}
+			// Nobody is told by the log.
+			vi.spyOn(world.context.logger, "error").mockImplementation(() => {
+				throw new Error("the logger is down");
+			});
+
 			const reset = await world.routes["/email-otp/reset-password"]();
-			expect((await reset.json()).code).toBe("PLUGIN_FAILED");
-			// The other plugins are told. What follows them does not run.
-			expect(told).toEqual(["plugin"]);
-			const user = await world.internalAdapter.findUserById(world.user.id);
-			expect(user?.emailVerified).toBe(false);
+
+			expect(reset.status).toBe(500);
+			expect(await reset.text()).toBe("");
+			expect(revocationFailure(world.failedWith)).toEqual([DOWN, refusal]);
+			expect(told).toEqual(expected);
+			expect((await world.signInWith(NEW)).status).toBe(200);
 		},
 	);
+
+	// A guard: as it was before a failed revocation was carried past them.
+	it("guard: does not matter to a plugin's own failure when there is none", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			plugins: [
+				{
+					id: "fails",
+					onPasswordReset: async () => {
+						throw new APIError("BAD_REQUEST", { code: "PLUGIN_FAILED" });
+					},
+				},
+				{
+					id: "listens",
+					onPasswordReset: async () => {
+						told.push("plugin");
+					},
+				},
+			],
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		const reset = await world.routes["/email-otp/reset-password"]();
+		expect((await reset.json()).code).toBe("PLUGIN_FAILED");
+		// The other plugins are told. What follows them does not run.
+		expect(told).toEqual(["plugin"]);
+		const user = await world.internalAdapter.findUserById(world.user.id);
+		expect(user?.emailVerified).toBe(false);
+	});
+
+	// The first revocation leaves the cached sessions for after the save. When
+	// only that fails, the second has ended them, and nothing is carried.
+	it("guard: is not one when only what the first left for later fails", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			secondaryStorage: true,
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		const { internalAdapter, memory, user } = world;
+		const [session] = await internalAdapter.listSessions(user.id);
+		const remove = memory.storage.delete;
+		let calls = 0;
+		vi.spyOn(memory.storage, "delete").mockImplementation((key) => {
+			if (key === session?.token) {
+				calls += 1;
+				if (calls === 2) throw DOWN;
+			}
+			remove(key);
+		});
+		const reset = await world.routes["/reset-password"]();
+		expect(calls).toBe(2);
+		expect(reset.status).toBe(500);
+		expect(world.failedWith).toEqual([DOWN]);
+		expect(told).toEqual([]);
+		expect(await world.isLive(world.cookies)).toBe(false);
+	});
 
 	it("is told of a reset as well when logging it fails", async () => {
 		const told: string[] = [];
@@ -594,7 +828,6 @@ describe("a second revocation that fails", () => {
 			},
 		});
 		failSecond(world);
-		// The router logs the error it answers with too, which is not at issue.
 		let unlogged = 0;
 		vi.spyOn(world.context.logger, "error").mockImplementation((message) => {
 			if (!message.startsWith("Failed to revoke")) return;
@@ -608,10 +841,10 @@ describe("a second revocation that fails", () => {
 	});
 });
 
-// The first holds with one revocation as well: it keeps the second from
-// running the hooks of a session again.
+// Guards of the second revocation, which was there before these sign-ins were
+// looked at again. The first keeps it from running a session's hooks twice.
 describe("the delete hooks of the sessions a reset ends", () => {
-	it("run once for each", async () => {
+	it("guard: run once for each", async () => {
 		const ended: string[] = [];
 		const world = await setup({
 			databaseHooks: {
@@ -634,7 +867,7 @@ describe("the delete hooks of the sessions a reset ends", () => {
 	});
 
 	it.each(["/reset-password", "/change-password"] as const)(
-		"are asked twice when they keep one (%s)",
+		"guard: are asked twice when they keep one (%s)",
 		async (path) => {
 			let asked = 0;
 			const world = await setup({

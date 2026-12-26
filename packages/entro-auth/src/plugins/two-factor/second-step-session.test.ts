@@ -1,3 +1,4 @@
+import { APIError } from "@entro-auth/core/error";
 import { base32 } from "@entro-auth/core/utils/base32";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCookies, parseSetCookieHeader } from "../../cookies";
@@ -1003,6 +1004,66 @@ describe("a fault of the server's after a right answer", () => {
 		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
 	});
 
+	it("is still what the request answers with when its session cannot be deleted, nor that be logged", async () => {
+		let down = false;
+		const { instance, join, holdSignIn } = await setup({
+			session: {
+				create: {
+					after: async () => {
+						if (down) throw DOWN;
+					},
+				},
+			},
+		});
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const { internalAdapter, logger } = await instance.auth.$context;
+		vi.spyOn(internalAdapter, "deleteSession").mockRejectedValueOnce(
+			new Error("the store is down"),
+		);
+		const logged: unknown[] = [];
+		vi.spyOn(logger, "error").mockImplementation((message, error) => {
+			logged.push(error);
+			if (message.startsWith("Failed to delete")) {
+				throw new Error("the logger is down");
+			}
+		});
+		down = true;
+		const failed = await send(instance, "/two-factor/verify-totp", {
+			headers,
+			body: { code: await nextTotpCode(person.secret) },
+		});
+		expect(failed.status).toBe(500);
+		expect(logged).toHaveLength(2);
+		expect(logged[1]).toBe(DOWN);
+	});
+
+	it("is not a 4xx of the hook after the session: that ends the sign-in", async () => {
+		let refuse = false;
+		const { instance, join, holdSignIn, sessionsOf } = await setup({
+			session: {
+				create: {
+					after: async () => {
+						if (refuse) throw new APIError("FORBIDDEN", { code: "NOT_HERE" });
+					},
+				},
+			},
+		});
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const verify = async () =>
+			send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+		refuse = true;
+		expect((await verify()).status).toBe(403);
+		refuse = false;
+		expect((await verify()).status).toBe(401);
+		expect(await sessionsOf(person)).toEqual(had);
+	});
+
 	it("gives nothing back when a hook refuses the session", async () => {
 		let refuse = false;
 		const { instance, join, holdSignIn, sessionsOf } = await setup({
@@ -1053,6 +1114,39 @@ describe("a fault of the server's after a right answer", () => {
 		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
 		expect((await verify()).status).toBe(401);
 		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
+	});
+});
+
+describe("the session of a second step", () => {
+	it('has a token like any other, and ends with the browser without "remember me"', async () => {
+		const { instance, sent, join } = await setup();
+		const person = await join("person@test.com");
+		const { internalAdapter } = await instance.auth.$context;
+		const tokens: string[] = [];
+		// A stray character shows in about two tokens of three.
+		for (let i = 0; i < 8; i++) {
+			const held = await send(instance, "/sign-in/email", {
+				body: { email: person.email, password: PASSWORD, rememberMe: false },
+			});
+			const headers = withCookies(held);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const verified = await send(instance, "/two-factor/verify-otp", {
+				headers,
+				body: { code: sent.at(-1)?.otp },
+			});
+			expect(verified.status).toBe(200);
+			const cookie = verified.headers
+				.getSetCookie()
+				.find((one) => one.startsWith(`${SESSION}=`));
+			expect(cookie).not.toMatch(/max-age/i);
+			tokens.push((await verified.json()).token);
+		}
+		for (const token of tokens) expect(token).toMatch(/^[a-zA-Z0-9]{32}$/);
+		const found = await internalAdapter.findSession(tokens[0] ?? "");
+		const day = 24 * 60 * 60 * 1000;
+		expect(Number(found?.session.expiresAt)).toBeLessThanOrEqual(
+			Date.now() + day,
+		);
 	});
 });
 
