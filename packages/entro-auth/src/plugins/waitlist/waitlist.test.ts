@@ -17,6 +17,7 @@ import { admin } from "../admin";
 import { anonymous } from "../anonymous";
 import { emailOTP } from "../email-otp";
 import { magicLink } from "../magic-link";
+import { organization } from "../organization";
 import type { WaitlistEntry, WaitlistOptions } from ".";
 import { waitlist } from ".";
 import { waitlistClient } from "./client";
@@ -798,3 +799,80 @@ describe("waitlist: the client", () => {
 		expect(refused.error?.code).toBe("INVALID_INVITATION");
 	});
 });
+
+/** Endpoints are put together by their key, so two of one name cannot be. */
+it.each(["before", "after"])(
+	"leaves the organization plugin its endpoint for invitations (listed %s it)",
+	async (order) => {
+		const invited: string[] = [];
+		const list = waitlist({
+			signUp: "open",
+			sendInvitation: async ({ token }) => {
+				invited.push(token);
+			},
+		});
+		const { auth } = await getTestInstance({
+			plugins:
+				order === "before" ? [list, organization()] : [organization(), list],
+		});
+		const post = (path: string, body: object, cookie = "") =>
+			auth.handler(
+				new Request(`${BASE}${path}`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: "http://localhost:3000",
+						cookie,
+					},
+					body: JSON.stringify(body),
+				}),
+			);
+
+		await auth.api.inviteToWaitlist({ body: { email: "asked@test.com" } });
+		const token = invited[0] ?? "";
+		const opened = await post("/waitlist/accept-invitation", { token });
+		expect(await opened.json()).toMatchObject({ email: "asked@test.com" });
+		expect(
+			await auth.api.acceptWaitlistInvitation({ body: { token } }),
+		).toMatchObject({ email: "asked@test.com" });
+
+		const join = async (email: string) => {
+			const response = await auth.api.signUpEmail({
+				body: { email, password: PASSWORD, name: email },
+				asResponse: true,
+			});
+			return new Headers({
+				cookie: response.headers
+					.getSetCookie()
+					.map((line) => line.split(";")[0])
+					.join("; "),
+			});
+		};
+		const owner = await join("owner@test.com");
+		const team = await auth.api.createOrganization({
+			headers: owner,
+			body: { name: "Team", slug: "team" },
+		});
+		const accept = async (email: string) => {
+			const headers = await join(email);
+			const { id } = await auth.api.createInvitation({
+				headers: owner,
+				body: { email, role: "member", organizationId: team.id },
+			});
+			return { headers, invitationId: id };
+		};
+		const first = await accept("first@test.com");
+		const overHttp = await post(
+			"/organization/accept-invitation",
+			{ invitationId: first.invitationId },
+			first.headers.get("cookie") ?? "",
+		);
+		expect(overHttp.status).toBe(200);
+		const { headers, invitationId } = await accept("second@test.com");
+		const accepted = await auth.api.acceptInvitation({
+			headers,
+			body: { invitationId },
+		});
+		expect(accepted?.member.organizationId).toBe(team.id);
+	},
+);

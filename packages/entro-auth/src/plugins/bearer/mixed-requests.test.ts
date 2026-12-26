@@ -142,8 +142,6 @@ async function createWorld(hookFirst = false) {
 			},
 			plugins: [
 				reads,
-				// Ahead of the organization plugin, whose endpoint for accepting an
-				// invitation has the same name and takes the place of this one's.
 				waitlist({
 					signUp: "open",
 					sendInvitation: async () => {},
@@ -1113,6 +1111,7 @@ const WITHOUT_SESSION: Record<string, string> = {
 	"/one-tap/nonce": NO_SESSION,
 	"/device/code": NO_SESSION,
 	"/waitlist/join": NO_SESSION,
+	"/waitlist/accept-invitation": NO_SESSION,
 	"/device/token": "gives the device a session in the answer, and no cookie",
 	"/sign-in/magic-link": "sends a link; no session is read",
 	"/phone-number/send-otp": "sends a code; no session is read",

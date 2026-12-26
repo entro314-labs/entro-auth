@@ -358,12 +358,12 @@ export const waitlist = (options: WaitlistOptions) => {
 			 * ### API Methods
 			 *
 			 * **server:**
-			 * `auth.api.acceptInvitation`
+			 * `auth.api.acceptWaitlistInvitation`
 			 *
 			 * **client:**
 			 * `authClient.waitlist.acceptInvitation`
 			 */
-			acceptInvitation: createAuthEndpoint(
+			acceptWaitlistInvitation: createAuthEndpoint(
 				"/waitlist/accept-invitation",
 				{
 					method: "POST",
