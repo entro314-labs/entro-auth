@@ -862,7 +862,10 @@ export async function setSessionCookie(
 		return;
 	}
 	const record = ctx.context.sessionCookieRecord;
-	if (record) record.reissued = undefined;
+	if (record) {
+		record.reissued = undefined;
+		record.replacing = undefined;
+	}
 	if (await handSessionToBearer(ctx, session.session)) {
 		await setCookieCache(ctx, session, false);
 		ctx.context.setNewSession(session);
@@ -920,11 +923,12 @@ export async function setReplacingSessionCookie(
 	session: Parameters<typeof setSessionCookie>[1],
 	dontRememberMe?: boolean | undefined,
 ) {
-	const bearer = ctx.context.sessionCookieRecord?.bearer;
-	if (bearer && isBearerSession(ctx, replaced)) {
-		bearer.sessionId = session.session.id;
+	const record = ctx.context.sessionCookieRecord;
+	if (record?.bearer && isBearerSession(ctx, replaced)) {
+		record.bearer.sessionId = session.session.id;
 	}
 	await setSessionCookie(ctx, session, dontRememberMe);
+	if (record) record.replacing = true;
 }
 
 type CookieScrubView = GenericEndpointContext & {
@@ -1033,6 +1037,7 @@ export function leaveCookieSession(
 	context.setNewSession(null);
 	if (context.sessionCookieRecord) {
 		context.sessionCookieRecord.reissued = undefined;
+		context.sessionCookieRecord.replacing = undefined;
 	}
 	for (const cookie of [
 		sessionToken,

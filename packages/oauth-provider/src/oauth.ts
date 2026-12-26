@@ -21,6 +21,7 @@ import {
 	authorizeEndpoint,
 	authorizeRedirectOnError,
 	recordSessionCreatedInRequest,
+	wasSessionCreatedInRequest,
 } from "./authorize";
 import { claimsRequestParameterSchema } from "./claims-request";
 import { detectMlDsaClientAssertionSupport } from "./client-jwks";
@@ -183,6 +184,29 @@ async function readHeldQuery(
 		// Not this plugin's value: nothing is waiting.
 	}
 	return null;
+}
+
+/**
+ * Whether the session a response sets is one somebody just signed in to. Many
+ * endpoints set a session cookie for the person who is signed in already: they
+ * write the same session back, renew it, or replace it after a password change.
+ * An impersonation, and a switch between sessions the browser has, sign nobody
+ * in either.
+ */
+async function isSignIn(
+	ctx: GenericEndpointContext,
+	session: { id: string; impersonatedBy?: unknown },
+): Promise<boolean> {
+	if (session.impersonatedBy || ctx.context.sessionCookieRecord?.replacing) {
+		return false;
+	}
+	if (await wasSessionCreatedInRequest(session.id)) return true;
+	// One made elsewhere, as a one-time token hands over, is a sign-in for a
+	// browser that had none.
+	return !(await getSignedCookie(
+		ctx,
+		ctx.context.authCookies.sessionToken.name,
+	));
 }
 
 function getServerContextSignedQueryIssuedAt(value: unknown) {
@@ -939,7 +963,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const oauthState = await getOAuthState();
 						const serverContext = oauthState?.serverContext;
 						// What a held-back provider sign-in left for this step, when the
-						// request carries none of its own. It is used once.
+						// request carries none of its own.
 						// It waits for the browser that started it: a client that sent a
 						// bearer token and gets its session in a header is not that.
 						const ofBrowser = parseSetCookieHeader(setCookie).has(
@@ -949,13 +973,6 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							oauthRequest?.query || serverContext?.query || !ofBrowser
 								? null
 								: await readHeldQuery(ctx);
-						if (held) {
-							const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
-							ctx.setCookie(cookie.name, "", {
-								...cookie.attributes,
-								maxAge: 0,
-							});
-						}
 						const _query =
 							oauthRequest?.query ??
 							(serverContext?.query as string | undefined) ??
@@ -966,6 +983,19 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const session =
 							await ctx.context.internalAdapter.findSession(sessionToken);
 						if (!session) return;
+						// A request that carries the query comes from a page of the flow,
+						// such as the one an organization is chosen on, and asks to go
+						// on. The cookie only sits in the browser: whatever else the
+						// person does there meanwhile leaves it for the sign-in it waits
+						// for, which uses it once.
+						if (held) {
+							if (!(await isSignIn(ctx, session.session))) return;
+							const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
+							ctx.setCookie(cookie.name, "", {
+								...cookie.attributes,
+								maxAge: 0,
+							});
+						}
 						ctx.context.session = session;
 
 						const secFetchMode = ctx.request?.headers

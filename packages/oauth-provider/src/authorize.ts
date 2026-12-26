@@ -114,7 +114,7 @@ export async function recordSessionCreatedInRequest(sessionId: string) {
 	(await sessionsCreatedInRequest.get()).add(sessionId);
 }
 
-async function wasSessionCreatedInRequest(sessionId: string) {
+export async function wasSessionCreatedInRequest(sessionId: string) {
 	if (!(await hasRequestState())) return false;
 	return (await sessionsCreatedInRequest.get()).has(sessionId);
 }

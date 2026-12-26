@@ -13,6 +13,8 @@ Aby nikt nie mógł zmienić parametrów autoryzacji, gdy użytkownik przechodzi
 
 Wtyczka `oauthProviderClient` dodaje `oauth_query` do żądania innego niż GET i DELETE tylko wtedy, gdy adres URL strony niesie podpisane zapytanie OAuth. Obsługuje treści w postaci obiektu JSON i danych zakodowanych jako formularz, a każdą inną treść, na przykład `FormData`, zostawia bez zmian. Jeśli wywołujesz endpointy w inny sposób albo wysyłasz inny rodzaj treści, wyślij podpisane zapytanie samodzielnie. Własne parametry strony mogą znajdować się w tym samym adresie URL, ale nie umieszczaj ich w `oauth_query`.
 
+Żądanie, które niesie `oauth_query` i kogoś loguje albo zmienia sesję, jak robią to `organization.setActive` i `updateUser`, kontynuuje autoryzację: jego odpowiedzią jest przekierowanie do następnego kroku, a nie własna odpowiedź endpointu. Strona przepływu, która najpierw coś zapisuje, a potem wywołuje [endpoint kontynuacji](#continue-endpoint), może otrzymać to przekierowanie już z pierwszego wywołania.
+
 Endpoint autoryzacji wykonuje te kroki po kolei i zatrzymuje się na pierwszym, który wymaga udziału użytkownika:
 
 1. [`beforeAuthorization`](#authorization-policy) odrzuca żądanie albo prosi o ponowne zalogowanie.
@@ -342,7 +344,7 @@ Wartość musi być obiektem JSON. Callback odczytuje ją z powrotem w postaci J
 
 Aby wysyłać użytkowników na swoją stronę logowania, ustaw `loginPage`. Gdy żądanie logowania niesie `oauth_query` i tworzy sesję, wtyczka kontynuuje przepływ autoryzacji. Logowania, które wracają przez callback dostawcy, kontynuują go tylko przez `/sign-in/social` oraz, dla dostawców OIDC, `/sign-in/sso`; logowania SAML i generic OAuth kończą się na `callbackURL`. Z `oauthProviderClient` twoja strona nie potrzebuje żadnego kodu OAuth.
 
-Logowanie może zakończyć się bez sesji: konto z włączonym uwierzytelnianiem dwuskładnikowym jest zatrzymywane na drugim kroku, a callback dostawcy trafia wtedy na `callbackURL` z `twoFactorRedirect=true`. Ta strona jest twoja i nie niesie już podpisanego zapytania, więc drugi krok nie może go wysłać. Wtyczka przechowuje żądanie na tę okazję: gdy callback dostawcy kończy się bez sesji, żądanie, z którym wrócił, trafia na dziesięć minut do podpisanego pliku cookie, a następne żądanie tej przeglądarki, które utworzy sesję, kontynuuje autoryzację i usuwa plik cookie. Drugi krok następujący po haśle lub kodzie na samej stronie logowania niesie `oauth_query` tak jak każde inne żądanie tej strony.
+Logowanie może zakończyć się bez sesji: konto z włączonym uwierzytelnianiem dwuskładnikowym jest zatrzymywane na drugim kroku, a callback dostawcy trafia wtedy na `callbackURL` z `twoFactorRedirect=true`. Ta strona jest twoja i nie niesie już podpisanego zapytania, więc drugi krok nie może go wysłać. Wtyczka przechowuje żądanie na tę okazję: gdy callback dostawcy kończy się bez sesji, żądanie, z którym wrócił, trafia na dziesięć minut do podpisanego pliku cookie, a następne logowanie w tej przeglądarce kontynuuje autoryzację i usuwa plik cookie. Wszystko inne, co zalogowana osoba tam robi, na przykład zmiana profilu, hasła lub aktywnej organizacji, nie rusza oczekującego żądania i dostaje własną odpowiedź. Drugi krok następujący po haśle lub kodzie na samej stronie logowania niesie `oauth_query` tak jak każde inne żądanie tej strony.
 
 ```ts title="auth.ts"
 oauthProvider({

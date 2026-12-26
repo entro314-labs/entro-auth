@@ -476,6 +476,12 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 						 */
 						reissued?: string | undefined;
 						/**
+						 * Whether the session set took the place of the one the call
+						 * came with, as after a password change that ends every other
+						 * session. Nobody signed in.
+						 */
+						replacing?: boolean | undefined;
+						/**
 						 * The bearer token the request came with, unless the cookie
 						 * of the same session came with it.
 						 */

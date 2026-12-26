@@ -13,6 +13,8 @@ To stop anyone from changing the authorize parameters while the user moves throu
 
 The `oauthProviderClient` plugin adds `oauth_query` to a request, other than GET and DELETE, only when the page URL carries a signed OAuth query. It handles JSON object and form-encoded bodies and leaves every other body, such as `FormData`, as written. If you call the endpoints another way, or send another kind of body, send the signed query yourself. Your own page parameters can sit in the same URL, but keep them out of `oauth_query`.
 
+A request that carries `oauth_query` and signs somebody in, or changes the session as `organization.setActive` and `updateUser` do, continues the authorization: its answer is the redirect to the next step, not the endpoint's own. A page of the flow that saves something first and then calls the [continue endpoint](#continue-endpoint) can expect that redirect from the first call already.
+
 The authorize endpoint runs these steps in order and stops at the first one that needs the user:
 
 1. [`beforeAuthorization`](#authorization-policy) refuses the request or asks for a new sign-in.
@@ -342,7 +344,7 @@ The value must be a JSON object. The callback reads it back in its JSON form. Fo
 
 To send users to your sign-in page, set `loginPage`. When the sign-in request carries `oauth_query` and creates a session, the plugin continues the authorization flow. Sign-ins that return through a provider callback continue it only through `/sign-in/social` and, for OIDC providers, `/sign-in/sso`; SAML and generic OAuth sign-ins end on `callbackURL`. With `oauthProviderClient`, your page needs no OAuth code.
 
-A sign-in can end without a session: an account with two-factor on is held to its second step, and a provider callback then lands on `callbackURL` with `twoFactorRedirect=true`. That page is your own and no longer carries the signed query, so the second step cannot send it. The plugin keeps the request for it: when a provider callback ends without a session, the request it came back with goes into a signed cookie for ten minutes, and the next request of that browser that creates a session continues the authorization and clears the cookie. A second step that follows a password or a code on the login page itself carries `oauth_query` as any other request of that page does.
+A sign-in can end without a session: an account with two-factor on is held to its second step, and a provider callback then lands on `callbackURL` with `twoFactorRedirect=true`. That page is your own and no longer carries the signed query, so the second step cannot send it. The plugin keeps the request for it: when a provider callback ends without a session, the request it came back with goes into a signed cookie for ten minutes, and the next sign-in in that browser continues the authorization and clears the cookie. Whatever else a person does there while signed in, such as changing their profile, password or active organization, leaves the waiting request alone and gets its own answer. A second step that follows a password or a code on the login page itself carries `oauth_query` as any other request of that page does.
 
 ```ts title="auth.ts"
 oauthProvider({
