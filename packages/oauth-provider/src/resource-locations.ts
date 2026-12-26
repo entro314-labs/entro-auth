@@ -16,18 +16,21 @@ const PATH = /^(?:\/(?:[\w.~!$&'()*+,=:@-]|%[\da-f]{2})+)*\/?$/i;
 // control characters, and a percent sign that starts another encoding.
 const AMBIGUOUS_ENCODING =
 	/%(?:2d|2e|3[\dbf]|4[1-9a-f]|5[0-9af]|6[1-9a-f]|7[0-9aef]|23|2f|5c|[01][\da-f]|25[\da-f]{2})/i;
-const DOT_SEGMENT = /\/\.{1,2}(?=\/|$)/;
 
 /**
- * Whether a path's encoded bytes are valid UTF-8. A lenient server can read
- * others as a delimiter, such as `%c0%af` as `/`.
+ * Whether a server could read a path's segments as others than written. Some
+ * drop the dots and spaces a segment ends in, resolve `.` and `..`, or do so
+ * after replacing similar characters, such as a full-width dot. Bytes that are no valid
+ * UTF-8 can be read as a delimiter, such as `%c0%af` as `/`.
  */
-function isValidEncoding(path: string): boolean {
+function hasUnstableSegment(path: string): boolean {
 	try {
-		decodeURIComponent(path);
-		return true;
+		return decodeURIComponent(path)
+			.normalize("NFKC")
+			.split(/[\\/]/)
+			.some((segment) => /[.\s]$/.test(segment));
 	} catch {
-		return false;
+		return true;
 	}
 }
 
@@ -50,8 +53,7 @@ function parseCanonicalUrl(value: string): CanonicalUrl | undefined {
 		!PRINTABLE_ASCII.test(value) ||
 		!PATH.test(path) ||
 		AMBIGUOUS_ENCODING.test(path) ||
-		DOT_SEGMENT.test(path) ||
-		!isValidEncoding(path) ||
+		hasUnstableSegment(path) ||
 		!URL.canParse(value)
 	) {
 		return undefined;
@@ -92,8 +94,8 @@ function covers(resource: CanonicalUrl, location: CanonicalUrl): boolean {
 
 /**
  * The segments of a path as the most lenient server could read them: decoded
- * twice, without path parameters and empty segments, in one letter case and
- * one form of each Unicode character.
+ * twice, without path parameters, trailing dots and spaces, and empty segments,
+ * in one letter case and one form of each Unicode character.
  */
 function looseSegments(path: string): string[] {
 	let decoded = path;
@@ -109,7 +111,7 @@ function looseSegments(path: string): string[] {
 		.normalize("NFKC")
 		.toLowerCase()
 		.split(/[\\/]/)
-		.map((segment) => segment.replace(/;.*/s, ""))
+		.map((segment) => segment.replace(/;.*/s, "").replace(/[.\s]+$/, ""))
 		.filter(Boolean);
 }
 
