@@ -1,12 +1,19 @@
 {
   "extends": "../../tsconfig.base.json",
+  // The tests and their helper are a project of their own (tsconfig.test.json).
+  // They import the main package, which this one does not depend on: in the
+  // same project, the declarations built for publishing referred to it, and an
+  // application lost the types of its whole instance.
   "include": ["./src", "./package.json"],
+  "exclude": [
+    "./src/**/*.test.ts",
+    "./src/fake-service.ts",
+    "**/dist/**",
+    "**/node_modules/**"
+  ],
   "references": [
     {
       "path": "../core/tsconfig.json"
-    },
-    {
-      "path": "../entro-auth/tsconfig.json"
     }
   ]
 }

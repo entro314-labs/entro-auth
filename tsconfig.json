@@ -55,6 +55,9 @@
       "path": "./packages/infra/tsconfig.json"
     },
     {
+      "path": "./packages/infra/tsconfig.test.json"
+    },
+    {
       "path": "./packages/opsisid/tsconfig.json"
     },
     {
