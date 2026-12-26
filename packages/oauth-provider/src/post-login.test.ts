@@ -1,7 +1,7 @@
 import { generateCodeChallenge } from "@entro-auth/core/oauth2";
 import { APIError } from "entro-auth/api";
 import { applySetCookies } from "entro-auth/cookies";
-import { generateRandomString } from "entro-auth/crypto";
+import { generateRandomString, makeSignature } from "entro-auth/crypto";
 import { bearer } from "entro-auth/plugins/bearer";
 import { jwt } from "entro-auth/plugins/jwt";
 import { organization } from "entro-auth/plugins/organization";
@@ -430,6 +430,88 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 			expect(seen).toHaveLength(1);
 			expect(seen[0]?.userId).toBe(person.response.user.id);
 			expect(seen[0]?.of).toBe(seen[0]?.sessionId);
+		},
+	);
+
+	it.each(["beside another session's cookie", "alone"])(
+		"leaves an authorization that waits in the browser to the browser (a bearer token %s)",
+		async (how) => {
+			const { auth, testUser } = await getTestInstance({
+				baseURL,
+				plugins: [
+					bearer(),
+					jwt(),
+					oauthProvider({ loginPage: "/login", consentPage: "/consent" }),
+				],
+			});
+			const browser = new Headers();
+			const signedIn = await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				asResponse: true,
+			});
+			applySetCookies(browser, signedIn.headers.getSetCookie());
+			const oauthClient = await auth.api.adminCreateOAuthClient({
+				headers: browser,
+				body: { redirect_uris: [redirectURI] },
+			});
+			const person = await auth.api.signUpEmail({
+				body: {
+					email: "bearer@test.com",
+					password: "password1234",
+					name: "Bearer",
+				},
+				returnHeaders: true,
+			});
+			// What a provider sign-in held to a second step leaves behind.
+			const held = JSON.stringify({
+				query: new URLSearchParams({
+					client_id: oauthClient.client_id,
+					redirect_uri: redirectURI,
+					response_type: "code",
+					scope: "openid",
+					state: "held",
+					code_challenge: "a".repeat(43),
+					code_challenge_method: "S256",
+				}).toString(),
+			});
+			const { secret } = await auth.$context;
+			const signature = await makeSignature(held, secret);
+			const waiting = `entro-auth.oauth_held_query=${encodeURIComponent(`${held}.${signature}`)}`;
+			const response = await auth.handler(
+				new Request(`${baseURL}/api/auth/update-user`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: baseURL,
+						cookie:
+							how === "alone"
+								? waiting
+								: `${browser.get("cookie")}; ${waiting}`,
+						authorization: `Bearer ${person.headers.get("set-auth-token")}`,
+					},
+					body: JSON.stringify({ name: "changed" }),
+				}),
+			);
+
+			expect(await response.json()).toEqual({ status: true });
+			expect(response.headers.getSetCookie()).toEqual([]);
+
+			// It is there for the sign-in it waits for.
+			const resumed = await auth.handler(
+				new Request(`${baseURL}/api/auth/sign-in/email`, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: baseURL,
+						cookie: waiting,
+					},
+					body: JSON.stringify({
+						email: testUser.email,
+						password: testUser.password,
+					}),
+				}),
+			);
+			expect((await resumed.json()).url).toContain("/consent");
 		},
 	);
 

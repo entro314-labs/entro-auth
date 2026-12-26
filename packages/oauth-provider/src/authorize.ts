@@ -27,6 +27,7 @@ import {
 	getBeforeAuthorizationHooks,
 	getExtensionInteractionRequest,
 } from "./extensions";
+import { headersOfSession } from "./gate-headers";
 import { getIssuer } from "./issuer";
 import { oauthAuthorizationServerMetadata } from "./metadata";
 import { oAuthState } from "./oauth";
@@ -1544,7 +1545,12 @@ export async function issueAuthorizationCode(
 		query = removeMaxAgeFromAuthorizationQuery(query);
 	}
 
-	const headers = ctx.request?.headers ?? ctx.headers ?? new Headers();
+	const headers = await headersOfSession(
+		ctx,
+		session.token,
+		// What the endpoint that asks for the code has set.
+		ctx.responseHeaders?.get("set-cookie") ?? "",
+	);
 	const policy = await evaluateBeforeAuthorization(opts, {
 		query: policyQuery,
 		pushed: false,

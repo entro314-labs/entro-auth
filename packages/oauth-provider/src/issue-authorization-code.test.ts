@@ -4,15 +4,17 @@ import {
 	createAuthEndpoint,
 	sessionMiddleware,
 } from "entro-auth/api";
-import { setSessionCookie } from "entro-auth/cookies";
+import { applySetCookies, setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import { deriveDpopJkt, generateCodeChallenge } from "entro-auth/oauth2";
+import { bearer } from "entro-auth/plugins/bearer";
 import { jwt } from "entro-auth/plugins/jwt";
 import { getTestInstance } from "entro-auth/test";
 import type { EntroAuthPlugin } from "entro-auth/types";
 import type { JWK } from "jose";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
+import * as z from "zod";
 import { oauthProvider } from "./oauth";
 import { getOAuthProviderApi } from "./token";
 import type { StoredAuthorizationQuery } from "./types";
@@ -1709,4 +1711,141 @@ describe("provider.issueAuthorizationCode vetoed by a verification hook", async 
 		expect(issued.error?.status).toBe(500);
 		expect(issued.error).toMatchObject({ error: "server_error" });
 	});
+});
+
+describe("the gates of provider.issueAuthorizationCode", () => {
+	it.each([
+		{ sets: true, bearerToken: false },
+		{ sets: true, bearerToken: true },
+		{ sets: false, bearerToken: false },
+		{ sets: false, bearerToken: true },
+	])(
+		"read the session the code is for (its cookie set: $sets, over a bearer token: $bearerToken)",
+		async ({ sets, bearerToken }) => {
+			const baseURL = "http://localhost:3000";
+			const seen: { gate: string; of?: string; for: string }[] = [];
+			const gate =
+				(name: string) =>
+				async ({
+					headers,
+					session,
+				}: {
+					headers: Headers;
+					session: { id: string };
+				}) => {
+					const read = await auth.api.getSession({ headers });
+					seen.push({ gate: name, of: read?.session.id, for: session.id });
+					return false;
+				};
+			const { auth, testUser } = await getTestInstance({
+				baseURL,
+				session: { cookieCache: { enabled: true } },
+				plugins: [
+					bearer(),
+					jwt(),
+					{
+						id: "signs-in-and-issues",
+						endpoints: {
+							signInAndIssue: createAuthEndpoint(
+								"/test/sign-in-and-issue",
+								{ method: "POST", body: z.record(z.string(), z.string()) },
+								async (ctx) => {
+									const { email, ...query } = ctx.body as Record<
+										string,
+										string
+									>;
+									const { internalAdapter } = ctx.context;
+									const found = await internalAdapter.findUserByEmail(
+										email ?? "",
+									);
+									if (!found) throw new APIError("NOT_FOUND");
+									const session = await internalAdapter.createSession(
+										found.user.id,
+									);
+									const signedIn = { session, user: found.user };
+									if (sets) await setSessionCookie(ctx, signedIn);
+									const issued = await getOAuthProviderApi(
+										ctx,
+										ctx.context.getPlugin("oauth-provider")!.options,
+									).issueAuthorizationCode({
+										query: query as unknown as StoredAuthorizationQuery,
+										session: signedIn,
+									});
+									return ctx.json({ code: issued.code });
+								},
+							),
+						},
+					} satisfies EntroAuthPlugin,
+					oauthProvider({
+						loginPage: "/login",
+						consentPage: "/consent",
+						signup: { page: "/sign-up", shouldRedirect: gate("signup") },
+						postLogin: {
+							page: "/select",
+							shouldRedirect: gate("postLogin"),
+							consentReferenceId: () => undefined,
+						},
+					}),
+				],
+			});
+			const signedIn = await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				asResponse: true,
+			});
+			const browser = new Headers();
+			applySetCookies(browser, signedIn.headers.getSetCookie());
+			const oauthClient = await auth.api.adminCreateOAuthClient({
+				headers: browser,
+				body: {
+					redirect_uris: ["https://client.example.com/callback"],
+					token_endpoint_auth_method: "none",
+					application_type: "native",
+					skip_consent: true,
+				},
+			});
+			await auth.api.signUpEmail({
+				body: {
+					email: "next@test.com",
+					password: "password1234",
+					name: "Next",
+				},
+			});
+			if (bearerToken) {
+				browser.set(
+					"authorization",
+					`Bearer ${signedIn.headers.get("set-auth-token")}`,
+				);
+			}
+			const body = {
+				email: "next@test.com",
+				client_id: oauthClient.client_id,
+				redirect_uri: "https://client.example.com/callback",
+				response_type: "code",
+				scope: "openid",
+				code_challenge: "a".repeat(43),
+				code_challenge_method: "S256",
+			};
+			// Over HTTP the header is the OAuth client's to authenticate with, and
+			// a session's token is refused there.
+			const issued = bearerToken
+				? await auth.api.signInAndIssue({ headers: browser, body })
+				: await (
+						await auth.handler(
+							new Request(`${baseURL}/api/auth/test/sign-in-and-issue`, {
+								method: "POST",
+								headers: {
+									cookie: browser.get("cookie") ?? "",
+									"content-type": "application/json",
+									origin: baseURL,
+								},
+								body: JSON.stringify(body),
+							}),
+						)
+					).json();
+
+			expect(issued).toEqual({ code: expect.any(String) });
+			expect(seen.map(({ gate }) => gate)).toEqual(["signup", "postLogin"]);
+			expect(seen.map((read) => read.of)).toEqual(seen.map((read) => read.for));
+		},
+	);
 });
