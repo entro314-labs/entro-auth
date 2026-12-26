@@ -2322,6 +2322,25 @@ describe("a passkey as the second step beside a session", () => {
 		expect(key?.counter).toBe(0);
 	});
 
+	it("can be answered again when the server failed after a right answer", async () => {
+		const { ctx, user, password, answer } = await world();
+		const { headers } = await password();
+		const update = ctx.adapter.update;
+		let failed = false;
+		vi.spyOn(ctx.adapter, "update").mockImplementation(async (query) => {
+			if (query.model === "passkey" && !failed) {
+				failed = true;
+				throw new Error("the database is down");
+			}
+			return update(query);
+		});
+		expect((await answer(headers, "own-key")).status).toBe(500);
+		expect(failed).toBe(true);
+		const answered = await answer(headers, "own-key");
+		expect(answered.status).toBe(200);
+		expect(answered.body.user.id).toBe(user.id);
+	});
+
 	it("checks the signed-in person when it asks for the session", async () => {
 		const { ctx, other, call, password, liveSession, beside } = await world();
 		await ctx.internalAdapter.updateUser(other.id, { twoFactorEnabled: true });

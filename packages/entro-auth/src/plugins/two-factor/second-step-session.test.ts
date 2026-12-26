@@ -810,6 +810,105 @@ describe("a password that changes during a sign-in with two steps", () => {
 	);
 });
 
+describe("a fault of the server's after a right answer", () => {
+	const DOWN = new Error("the database is down");
+
+	it.each(
+		["totp", "otp", "backup-code"].flatMap((way) => [
+			{ way, what: "the session" },
+			{ way, what: "the count of wrong codes" },
+		]),
+	)(
+		"leaves the sign-in to be tried again ($way, $what)",
+		async ({ way, what }) => {
+			const { instance, sent, join, holdSignIn, sessionsOf } = await setup();
+			const { db } = instance;
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			const [identifier = ""] = (
+				parseCookies(headers.get("cookie") ?? "").get(CHALLENGE) ?? ""
+			).split(".");
+			const pending = async () => {
+				const [row] = await db.findMany<{
+					value: string;
+					createdAt: Date;
+					expiresAt: Date;
+				}>({
+					model: "verification",
+					where: [{ field: "identifier", value: identifier }],
+				});
+				return row && [row.value, row.createdAt, row.expiresAt];
+			};
+			const issued = await pending();
+			expect(issued).toBeTruthy();
+			const had = await sessionsOf(person);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const { adapter, internalAdapter } = await instance.auth.$context;
+			if (what === "the session") {
+				vi.spyOn(internalAdapter, "createSession").mockRejectedValueOnce(DOWN);
+			} else {
+				const update = adapter.update;
+				let failed = false;
+				vi.spyOn(adapter, "update").mockImplementation(async (query) => {
+					if (query.model === "twoFactor" && !failed) {
+						failed = true;
+						throw DOWN;
+					}
+					return update(query);
+				});
+			}
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const failed = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+			expect(failed.status).toBe(500);
+			expect(cleared(failed)).toBeUndefined();
+			// As it was issued: it lasts no longer for it.
+			expect(await pending()).toEqual(issued);
+			expect(await sessionsOf(person)).toEqual(had);
+
+			const again = await send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: { code: await nextTotpCode(person.secret) },
+			});
+			expect(again.status).toBe(200);
+			expect(await pending()).toBeUndefined();
+		},
+	);
+
+	it("does not give a challenge back once it led to a session", async () => {
+		const { instance, join, holdSignIn, sessionsOf } = await setup();
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const { internalAdapter } = await instance.auth.$context;
+		const create = internalAdapter.createVerificationValue;
+		vi.spyOn(internalAdapter, "createVerificationValue").mockImplementation(
+			async (data) => {
+				if (data.identifier.startsWith("trust-device-")) throw DOWN;
+				return create(data);
+			},
+		);
+		const verify = async () =>
+			send(instance, "/two-factor/verify-totp", {
+				headers,
+				body: {
+					code: await nextTotpCode(person.secret),
+					trustDevice: true,
+				},
+			});
+		expect((await verify()).status).toBe(500);
+		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
+		expect((await verify()).status).toBe(401);
+		expect(await sessionsOf(person)).toHaveLength(had.length + 1);
+	});
+});
+
 describe("a code that was used before", () => {
 	it("leaves the pending sign-in for another one", async () => {
 		const { instance, join, holdSignIn } = await setup();

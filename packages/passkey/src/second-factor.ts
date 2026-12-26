@@ -364,8 +364,14 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 		},
 		async (ctx) => {
 			assertSecondFactorOffered(ctx, opts);
-			const { session, valid, proven, beginAttempt, consumeChallenge } =
-				await verifyTwoFactor(ctx, ctx.body);
+			const {
+				session,
+				valid,
+				proven,
+				beginAttempt,
+				consumeChallenge,
+				finishing,
+			} = await verifyTwoFactor(ctx, ctx.body);
 			const userId = session.user.id;
 			const activeSession = session.session;
 			const isSignIn = !activeSession;
@@ -419,43 +425,46 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 						PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
 					);
 				}
-				// First, so that nothing is written for a sign-in that is refused
-				// after all. Signed in, there is none to take.
-				await consumeChallenge(ctx);
-				await ctx.context.adapter.update<Passkey>({
-					model: "passkey",
-					where: [{ field: "id", value: checked.passkey.id }],
-					update: {
-						counter: checked.verification.authenticationInfo.newCounter,
-					},
-				});
-				if (isSignIn && twoFactor) {
-					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-				}
-				if (signedIn) {
-					// Signed in, this call has one purpose: finishing a setup. Answering
-					// success with nothing finished would leave the person believing
-					// two-factor is on, or that the codes they were shown are stored.
-					const finished = await finishPasskeySetup(
-						ctx,
-						signedIn.session,
-						twoFactor,
-						signedIn.held,
-						signedIn.claim,
-					);
-					if (!finished) {
-						throw APIError.from(
-							"BAD_REQUEST",
-							PASSKEY_ERROR_CODES.SETUP_NOT_STARTED,
-						);
+				const { passkey, verification } = checked;
+				return finishing(attempt, async () => {
+					// First, so that nothing is written for a sign-in that is refused
+					// after all. Signed in, there is none to take.
+					await consumeChallenge(ctx);
+					await ctx.context.adapter.update<Passkey>({
+						model: "passkey",
+						where: [{ field: "id", value: passkey.id }],
+						update: {
+							counter: verification.authenticationInfo.newCounter,
+						},
+					});
+					if (isSignIn && twoFactor) {
+						await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 					}
-					if (finished !== "finished") return ctx.json(finished);
-				}
-				// At sign in, burns the pending challenge and opens the session.
-				// Signed in, with nothing left to finish, the passkey is proof the
-				// person is there now: the session is renewed, as a right code from
-				// an authenticator app renews it.
-				return signedIn ? proven(ctx) : valid(ctx);
+					if (signedIn) {
+						// Signed in, this call has one purpose: finishing a setup. Answering
+						// success with nothing finished would leave the person believing
+						// two-factor is on, or that the codes they were shown are stored.
+						const finished = await finishPasskeySetup(
+							ctx,
+							signedIn.session,
+							twoFactor,
+							signedIn.held,
+							signedIn.claim,
+						);
+						if (!finished) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								PASSKEY_ERROR_CODES.SETUP_NOT_STARTED,
+							);
+						}
+						if (finished !== "finished") return ctx.json(finished);
+					}
+					// At sign in, burns the pending challenge and opens the session.
+					// Signed in, with nothing left to finish, the passkey is proof the
+					// person is there now: the session is renewed, as a right code from
+					// an authenticator app renews it.
+					return signedIn ? proven(ctx) : valid(ctx);
+				});
 			};
 			if (!activeSession) return answer();
 			// Signed in, this is a change to the account's two-factor: made

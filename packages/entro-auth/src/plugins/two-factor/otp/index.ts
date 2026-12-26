@@ -328,7 +328,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			},
 		},
 		async (ctx) => {
-			const { session, key, proven, invalid, consumeChallenge } =
+			const { session, key, proven, invalid, consumeChallenge, finishing } =
 				await verifyTwoFactor(ctx, ctx.body);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
@@ -387,7 +387,8 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 					new TextEncoder().encode(storedValue),
 					new TextEncoder().encode(inputValue),
 				);
-				if (isCodeValid) {
+				// The code is spent either way. After a failure another is sent.
+				const finish = async () => {
 					// First, so that the count is kept if the sign-in is refused.
 					await consumeChallenge(ctx);
 					if (twoFactor) {
@@ -424,7 +425,8 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 						});
 					}
 					return proven(ctx);
-				}
+				};
+				if (isCodeValid) return finishing(null, finish);
 				// Wrong code within budget: re-arm the row with the incremented counter
 				// and the original expiry and creation time. The recreated counter is
 				// the durable record of the attempt, so the next submission either

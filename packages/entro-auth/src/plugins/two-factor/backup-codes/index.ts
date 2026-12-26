@@ -375,6 +375,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						completeChallenge,
 						consumeChallenge,
 						restoreChallenge,
+						finishing,
 					} = await verifyTwoFactor(ctx, ctx.body);
 					const user = session.user as UserWithTwoFactor;
 					const isSignIn = !session.session;
@@ -478,14 +479,16 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						}
 					}
 
-					await resetTwoFactorFailures(ctx, twoFactorTable, stored);
-					if (!ctx.body.disableSession) {
-						return proven(ctx);
-					}
-					await completeChallenge(ctx);
-					return ctx.json({
-						token: session.session?.token,
-						user: parseUserOutput(ctx.context.options, session.user),
+					return finishing(attempt, async () => {
+						await resetTwoFactorFailures(ctx, twoFactorTable, stored);
+						if (!ctx.body.disableSession) {
+							return proven(ctx);
+						}
+						await completeChallenge(ctx);
+						return ctx.json({
+							token: session.session?.token,
+							user: parseUserOutput(ctx.context.options, session.user),
+						});
 					});
 				},
 			),

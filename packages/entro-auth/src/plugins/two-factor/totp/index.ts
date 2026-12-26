@@ -344,6 +344,7 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				beginAttempt,
 				consumeChallenge,
 				restoreChallenge,
+				finishing,
 			} = await verifyTwoFactor(ctx, ctx.body);
 			const user = session.user as UserWithTwoFactor;
 			const isSignIn = !session.session;
@@ -396,27 +397,29 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 				return invalid("INVALID_CODE");
 			}
-			await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-
 			const activeSession = session.session;
 			if (!activeSession) {
-				// The second step of a sign in turns nothing on. All it writes
-				// is the mark on a row from before rows recorded it, which is
-				// one guarded write and needs no claim: a sign in must not be
-				// told to try again because the account is being changed.
-				if (twoFactor.verified !== true) {
-					await ctx.context.adapter.incrementOne<TwoFactorTable>({
-						model: twoFactorTable,
-						where: [
-							{ field: "id", value: twoFactor.id },
-							{ field: "secret", value: twoFactor.secret },
-						],
-						increment: {},
-						set: { verified: true },
-					});
-				}
-				return valid(ctx);
+				return finishing(attempt, async () => {
+					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
+					// The second step of a sign in turns nothing on. All it writes
+					// is the mark on a row from before rows recorded it, which is
+					// one guarded write and needs no claim: a sign in must not be
+					// told to try again because the account is being changed.
+					if (twoFactor.verified !== true) {
+						await ctx.context.adapter.incrementOne<TwoFactorTable>({
+							model: twoFactorTable,
+							where: [
+								{ field: "id", value: twoFactor.id },
+								{ field: "secret", value: twoFactor.secret },
+							],
+							increment: {},
+							set: { verified: true },
+						});
+					}
+					return valid(ctx);
+				});
 			}
+			await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			// A check by someone signed in to an account that has two-factor
 			// on: nothing about the account changes, and the session is renewed. Whether it is on is read from the database,
 			// since a session can lag behind it.

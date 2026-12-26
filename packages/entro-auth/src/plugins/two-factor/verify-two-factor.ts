@@ -7,6 +7,7 @@ import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, getSignedCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { parseUserOutput } from "../../db/schema";
+import { isAPIError } from "../../utils/is-api-error";
 import {
 	isPasswordCurrent,
 	parsePasswordBound,
@@ -153,6 +154,26 @@ export async function verifyTwoFactor(
 			});
 			consumedChallenge = null;
 		};
+		/**
+		 * Finishes a sign-in whose answer was right. When the server fails on
+		 * the way (a write that did not go through), the challenge and the
+		 * attempt go back, so the person can answer again. A refusal gives
+		 * nothing back, and neither does a failure once the session is there.
+		 */
+		const finishing = async <T>(
+			attempt: { restore: () => Promise<void> } | null,
+			finish: () => Promise<T>,
+		): Promise<T> => {
+			try {
+				return await finish();
+			} catch (error) {
+				if (!isAPIError(error) || error.statusCode >= 500) {
+					await attempt?.restore();
+					await restoreChallenge();
+				}
+				throw error;
+			}
+		};
 		const valid = async (ctx: GenericEndpointContext) => {
 			await consumeChallenge(ctx);
 			const session = await ctx.context.internalAdapter.createSession(
@@ -165,8 +186,15 @@ export async function verifyTwoFactor(
 					code: "FAILED_TO_CREATE_SESSION",
 				});
 			}
+			// It led to its session: from here on it is not given back.
+			consumedChallenge = null;
 			// A new password revokes the sessions it finds. This one may have
 			// come too late to be found.
+			//
+			// A session was created, so its `create` hooks ran. Its `delete` hooks
+			// run as well, except where sessions are in secondary storage alone:
+			// ending one there runs none, whoever ends it. The code that was
+			// given stays spent: it was right, and is not to be used twice.
 			if (!(await isPasswordCurrent(ctx.context, challenge))) {
 				await ctx.context.internalAdapter.deleteSession(session.token);
 				throw over();
@@ -231,6 +259,7 @@ export async function verifyTwoFactor(
 			 */
 			consumeChallenge,
 			restoreChallenge,
+			finishing,
 			/**
 			 * Ends the sign-in challenge without a session, for a second step
 			 * that asked for none (`disableSession`): the challenge cannot be
@@ -309,6 +338,7 @@ export async function verifyTwoFactor(
 		// A signed-in session has no challenge to take.
 		consumeChallenge: async (_ctx: GenericEndpointContext) => null,
 		restoreChallenge: async () => {},
+		finishing: <T>(_attempt: unknown, finish: () => Promise<T>) => finish(),
 		valid: async (ctx: GenericEndpointContext) => {
 			return ctx.json({
 				token: session.session.token,
