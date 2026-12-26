@@ -220,6 +220,31 @@ type PasskeySetup = { method: "passkey"; backupCodes?: string[] };
 /** What enabling an authenticator app answers. The codes: as above. */
 type AppSetup = { method: "totp"; totpURI: string; backupCodes?: string[] };
 
+/**
+ * The identifier in a trusted-device cookie, `<proof>!<identifier>`, when the
+ * proof is for this user: people who share a browser share the cookie.
+ */
+async function trustedDeviceOf(
+	ctx: GenericEndpointContext,
+	userId: string,
+	cookie: string,
+): Promise<string | null> {
+	const [token, identifier] = cookie.split("!");
+	if (!token || !identifier) return null;
+	const trusted = await verifyWithSecrets(
+		ctx.context.secretConfig,
+		async (secret) =>
+			constantTimeEqual(
+				token,
+				await createHMAC("SHA-256", "base64urlnopad").sign(
+					secret,
+					`${userId}!${identifier}`,
+				),
+			),
+	);
+	return trusted ? identifier : null;
+}
+
 /** The endpoints that renew a session for one factor: a password, or an emailed code. */
 const ONE_FACTOR_RENEWALS = new Set([
 	"/renew-session",
@@ -766,13 +791,14 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						ctx,
 						disableTrustCookie.name,
 					);
-					if (disableTrustValue) {
-						const [, trustId] = disableTrustValue.split("!");
-						if (trustId) {
-							await ctx.context.internalAdapter.deleteVerificationByIdentifier(
-								trustId,
-							);
-						}
+					// Somebody else may have trusted this browser: theirs is kept.
+					const trustId =
+						disableTrustValue &&
+						(await trustedDeviceOf(ctx, user.id, disableTrustValue));
+					if (trustId) {
+						await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+							trustId,
+						);
 						expireCookie(ctx, disableTrustCookie);
 					}
 					return ctx.json({ status: true });
@@ -910,70 +936,58 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 
 						if (trustDeviceCookie) {
-							const [token, trustIdentifier] = trustDeviceCookie.split("!");
-							if (token && trustIdentifier) {
-								const trusted = await verifyWithSecrets(
-									ctx.context.secretConfig,
-									async (secret) =>
-										constantTimeEqual(
-											token,
-											await createHMAC("SHA-256", "base64urlnopad").sign(
-												secret,
-												`${data.user.id}!${trustIdentifier}`,
+							const trustIdentifier = await trustedDeviceOf(
+								ctx,
+								data.user.id,
+								trustDeviceCookie,
+							);
+							if (trustIdentifier) {
+								// HMAC is valid. Consuming the server-side record, rather
+								// than reading and then deleting it, lets only one sign-in
+								// skip the second factor with it; an expired record comes
+								// back as null.
+								const verificationRecord =
+									await ctx.context.internalAdapter.consumeVerificationValue(
+										trustIdentifier,
+									);
+								if (
+									verificationRecord &&
+									verificationRecord.value === data.user.id
+								) {
+									const newTrustIdentifier = `trust-device-${generateRandomString(32)}`;
+									const newToken = await createHMAC(
+										"SHA-256",
+										"base64urlnopad",
+									).sign(
+										ctx.context.secret,
+										`${data.user.id}!${newTrustIdentifier}`,
+									);
+									const trustRecord =
+										await ctx.context.internalAdapter.createVerificationValue({
+											value: data.user.id,
+											identifier: newTrustIdentifier,
+											expiresAt: new Date(
+												Date.now() + trustDeviceMaxAge * 1000,
 											),
-										),
-								);
-
-								if (trusted) {
-									// HMAC is valid. Consuming the server-side record, rather
-									// than reading and then deleting it, lets only one sign-in
-									// skip the second factor with it; an expired record comes
-									// back as null.
-									const verificationRecord =
-										await ctx.context.internalAdapter.consumeVerificationValue(
-											trustIdentifier,
-										);
-									if (
-										verificationRecord &&
-										verificationRecord.value === data.user.id
-									) {
-										const newTrustIdentifier = `trust-device-${generateRandomString(32)}`;
-										const newToken = await createHMAC(
-											"SHA-256",
-											"base64urlnopad",
-										).sign(
-											ctx.context.secret,
-											`${data.user.id}!${newTrustIdentifier}`,
-										);
-										const trustRecord =
-											await ctx.context.internalAdapter.createVerificationValue(
-												{
-													value: data.user.id,
-													identifier: newTrustIdentifier,
-													expiresAt: new Date(
-														Date.now() + trustDeviceMaxAge * 1000,
-													),
-												},
-											);
-										// A vetoed record leaves the device untrusted from now on.
-										if (!trustRecord) {
-											expireCookie(ctx, trustDeviceCookieAttrs);
-											return;
-										}
-										const newTrustDeviceCookie = ctx.context.createAuthCookie(
-											TRUST_DEVICE_COOKIE_NAME,
-											{
-												maxAge: trustDeviceMaxAge,
-											},
-										);
-										await ctx.setSignedCookie(
-											newTrustDeviceCookie.name,
-											`${newToken}!${newTrustIdentifier}`,
-											ctx.context.secret,
-											trustDeviceCookieAttrs.attributes,
-										);
+										});
+									// A vetoed record leaves the device untrusted from now on.
+									if (!trustRecord) {
+										expireCookie(ctx, trustDeviceCookieAttrs);
 										return;
 									}
+									const newTrustDeviceCookie = ctx.context.createAuthCookie(
+										TRUST_DEVICE_COOKIE_NAME,
+										{
+											maxAge: trustDeviceMaxAge,
+										},
+									);
+									await ctx.setSignedCookie(
+										newTrustDeviceCookie.name,
+										`${newToken}!${newTrustIdentifier}`,
+										ctx.context.secret,
+										trustDeviceCookieAttrs.attributes,
+									);
+									return;
 								}
 							}
 							expireCookie(ctx, trustDeviceCookieAttrs);
