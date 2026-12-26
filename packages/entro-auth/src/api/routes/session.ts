@@ -197,10 +197,13 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 					sessionDataPayload = limitEarlierCookieCache(ctx, sessionDataPayload);
 				}
 
-				const dontRememberMe = await readSignedCookie(
-					ctx,
-					ctx.context.authCookies.dontRememberToken.name,
-				);
+				// Beside another session's cookie, the marker is that session's.
+				const dontRememberMe = bearer?.besideCookie
+					? null
+					: await readSignedCookie(
+							ctx,
+							ctx.context.authCookies.dontRememberToken.name,
+						);
 				// Before each answer that gives the session.
 				const renewSignedCookies = async ({
 					id: sessionId,

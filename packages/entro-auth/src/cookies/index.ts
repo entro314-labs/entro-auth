@@ -987,7 +987,8 @@ export function leaveCookieSession(
 	const { context } = ctx;
 	const { sessionToken, sessionData, dontRememberToken, accountData } =
 		context.authCookies;
-	for (const cookie of [sessionToken, sessionData, dontRememberToken]) {
+	// The "remember me" marker stays: a sign-in, or its second step, reads it.
+	for (const cookie of [sessionToken, sessionData]) {
 		removeRequestCookie(headers, cookie.name);
 	}
 	// Another session was put there on purpose, such as an API key's.
@@ -1116,23 +1117,26 @@ export function deleteSessionCookie(
 ) {
 	const { sessionToken, sessionData, dontRememberToken, accountData } =
 		ctx.context.authCookies;
-	const bearer = ctx.context.sessionCookieRecord?.bearer;
-	if (bearer?.sessionId) {
-		// The session cookies the request may have are another session's. Only
-		// what this response was about to set is taken back.
+	const { newSession, sessionCookieRecord } = ctx.context;
+	const bearer = sessionCookieRecord?.bearer;
+	// A sign-in in this response that is taken back (its second step is still to
+	// come) was about to replace the browser's session, bearer token or not.
+	const endsSignIn = !!newSession && !isBearerSession(ctx, newSession.session);
+	if (bearer?.sessionId && !endsSignIn) {
+		// The bearer token's session ends. The session cookies the request may
+		// have are another one's: only what this response was about to set is
+		// taken back.
 		bearer.handedOn = undefined;
-		for (const cookie of [
-			sessionToken,
-			sessionData,
-			dontRememberToken,
-			accountData,
-		]) {
+		for (const cookie of [sessionToken, sessionData, accountData]) {
 			removeSetCookieEntries(ctx, cookie.name);
+		}
+		if (!skipDontRememberMe) {
+			removeSetCookieEntries(ctx, dontRememberToken.name);
 		}
 		return;
 	}
-	expireCookie(ctx, ctx.context.authCookies.sessionToken);
-	expireCookie(ctx, ctx.context.authCookies.sessionData);
+	expireCookie(ctx, sessionToken);
+	expireCookie(ctx, sessionData);
 
 	if (ctx.context.options.account?.storeAccountCookie) {
 		expireAccountCookie(ctx);
@@ -1144,15 +1148,15 @@ export function deleteSessionCookie(
 
 	// Use createSessionStore to clean up all session data chunks
 	const sessionStore = createSessionStore(
-		ctx.context.authCookies.sessionData.name,
-		ctx.context.authCookies.sessionData.attributes,
+		sessionData.name,
+		sessionData.attributes,
 		ctx,
 	);
 	const cleanCookies = sessionStore.clean();
 	sessionStore.setCookies(cleanCookies);
 
 	if (!skipDontRememberMe) {
-		expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
+		expireCookie(ctx, dontRememberToken);
 	}
 }
 

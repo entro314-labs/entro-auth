@@ -824,3 +824,99 @@ describe("a bearer token in a form the session cookie is not read in", () => {
 		},
 	);
 });
+
+/** The marker is of the sign-in under way, or of the browser's own session. */
+describe("remember me, signing in beside a bearer token and another session", () => {
+	const NEXT = { email: "next@test.com", password: "password1234", name: "N" };
+	const MARKER = "entro-auth.dont_remember";
+
+	async function signInBeside(
+		{ browser, next }: { browser: boolean; next: boolean },
+		secondStep = true,
+	) {
+		let otp = "";
+		const instance = await getTestInstance({
+			plugins: [
+				twoFactor({
+					otpOptions: {
+						sendOTP: async (data) => {
+							otp = data.otp;
+						},
+					},
+				}),
+			],
+		});
+		await send(instance, "/sign-up/email", { body: NEXT });
+		await instance.db.update({
+			model: "user",
+			where: [{ field: "email", value: NEXT.email }],
+			update: { twoFactorEnabled: secondStep },
+		});
+		const other = { email: "other@test.com", password: "password1234" };
+		await send(instance, "/sign-up/email", { body: { ...other, name: "O" } });
+		const sent = await send(instance, "/sign-in/email", { body: PERSON });
+		const headers = withCookies(
+			await send(instance, "/sign-in/email", {
+				body: { ...other, rememberMe: browser },
+			}),
+		);
+		headers.set(
+			"authorization",
+			`Bearer ${sent.headers.get("set-auth-token")}`,
+		);
+		const signedIn = await send(instance, "/sign-in/email", {
+			headers,
+			body: { ...NEXT, rememberMe: next },
+		});
+		expect(signedIn.status).toBe(200);
+		const set = parseSetCookieHeader(signedIn.headers.get("set-cookie") ?? "");
+		const verify = async () => {
+			const pending = withCookies(signedIn, headers);
+			pending.delete("authorization");
+			await send(instance, "/two-factor/send-otp", {
+				headers: pending,
+				body: {},
+			});
+			const verified = await send(instance, "/two-factor/verify-otp", {
+				headers: pending,
+				body: { code: otp },
+			});
+			expect(verified.status).toBe(200);
+			const cookies = parseSetCookieHeader(
+				verified.headers.get("set-cookie") ?? "",
+			);
+			return {
+				user: (await verified.json()).user,
+				cookie: cookies.get("entro-auth.session_token"),
+			};
+		};
+		return { set, verify };
+	}
+
+	it.each([
+		{ browser: true, next: false },
+		{ browser: false, next: true },
+	])(
+		"is as the sign-in asked after its second step (browser $browser, sign-in $next)",
+		async (remembered) => {
+			const { set, verify } = await signInBeside(remembered);
+			// The browser's session made way for the sign-in. With its cookie, the
+			// second step would be that session's and not the sign-in's.
+			expect(set.get("entro-auth.session_token")).toMatchObject({
+				value: "",
+				"max-age": 0,
+			});
+			expect(!!set.get(MARKER)?.value).toBe(!remembered.next);
+			const { user, cookie } = await verify();
+			expect(user.email).toBe(NEXT.email);
+			expect(cookie?.value).toBeTruthy();
+			expect(!!cookie?.["max-age"]).toBe(remembered.next);
+		},
+	);
+
+	it("does not outlast the browser's session", async () => {
+		const { set } = await signInBeside({ browser: false, next: true }, false);
+		expect(set.get("entro-auth.session_token")?.["max-age"]).toBeTruthy();
+		expect(set.get(MARKER)).toMatchObject({ value: "", "max-age": 0 });
+	});
+});
