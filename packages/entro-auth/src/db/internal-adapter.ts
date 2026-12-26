@@ -65,6 +65,8 @@ type ActiveSessionReference = {
 
 const VERIFICATION_CLEANUP_INTERVAL_MS = 60_000;
 
+type SparedSession = Pick<Session, "id" | "token">;
+
 export const createInternalAdapter = (
 	adapter: DBAdapter<EntroAuthOptions>,
 	ctx: {
@@ -285,8 +287,14 @@ export const createInternalAdapter = (
 		) || 0,
 	);
 
+	// The one session that a revocation spared. Kept beside the cutoff, which it
+	// is older than, and not in its place: a server from before this reads the
+	// cutoff as a number.
+	const sparedSessionKey = (userId: string) =>
+		`revoked-sessions-except-${userId}`;
+
 	async function isRevokedSession(
-		session: Pick<Session, "userId" | "createdAt">,
+		session: Pick<Session, "id" | "userId" | "createdAt">,
 		revokedBeforeByUser?: Map<string, number>,
 	) {
 		if (!secondaryStorage) return false;
@@ -294,19 +302,36 @@ export const createInternalAdapter = (
 			revokedBeforeByUser?.get(session.userId) ??
 			Number(await secondaryStorage.get(revokedBeforeKey(session.userId)));
 		revokedBeforeByUser?.set(session.userId, revokedBefore);
-		return new Date(session.createdAt).getTime() < revokedBefore;
+		if (!(new Date(session.createdAt).getTime() < revokedBefore)) return false;
+		const spared = await secondaryStorage.get(sparedSessionKey(session.userId));
+		return !spared || String(spared) !== String(session.id);
 	}
 
 	async function deleteCachedUserSessions(
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
 		revokedAt: number,
+		except?: SparedSession | undefined,
 	) {
 		if (!secondaryStorage) return;
 
 		const previousRevokedBefore = Number(
 			await secondaryStorage.get(revokedBeforeKey(userId)),
 		);
+		// It goes with the latest cutoff. Revocations can be carried out in
+		// another order than they were asked for.
+		if (revokedAt >= (previousRevokedBefore || 0)) {
+			if (except) {
+				await secondaryStorage.set(
+					sparedSessionKey(userId),
+					String(except.id),
+					// Not gone before the cutoff is.
+					revokedBeforeTTL + 60,
+				);
+			} else {
+				await secondaryStorage.delete(sparedSessionKey(userId));
+			}
+		}
 		await secondaryStorage.set(
 			revokedBeforeKey(userId),
 			String(Math.max(revokedAt, previousRevokedBefore || 0)),
@@ -314,10 +339,20 @@ export const createInternalAdapter = (
 		);
 
 		const deletedTokens = new Set(
-			sessionReferences.map((session) => session.token),
+			sessionReferences
+				.map((session) => session.token)
+				.filter((token) => token !== except?.token),
 		);
+		const failures: unknown[] = [];
 		for (const token of deletedTokens) {
-			await secondaryStorage.delete(token);
+			try {
+				await secondaryStorage.delete(token);
+			} catch (error) {
+				// The others are still to be deleted. Kept on the list, and
+				// behind the cutoff already.
+				failures.push(error);
+				deletedTokens.delete(token);
+			}
 		}
 
 		const currentSessionReferences = await getActiveSessionReferences(userId);
@@ -326,11 +361,13 @@ export const createInternalAdapter = (
 			(session) => session.expiresAt > now && !deletedTokens.has(session.token),
 		);
 		await setActiveSessionReferences(userId, remainingSessionReferences, now);
+		if (failures.length) throw failures[0];
 	}
 
 	async function queueCachedUserSessionDeletion(
 		userId: string,
 		sessionReferences?: readonly ActiveSessionReference[],
+		except?: SparedSession | undefined,
 	) {
 		if (!secondaryStorage) return;
 
@@ -340,7 +377,7 @@ export const createInternalAdapter = (
 			sessionReferences ?? (await getActiveSessionReferences(userId));
 		const revokedAt = Date.now();
 		await queueAfterTransactionHook(
-			() => deleteCachedUserSessions(userId, references, revokedAt),
+			() => deleteCachedUserSessions(userId, references, revokedAt, except),
 			{
 				// Queued with onError so it runs after another hook fails, then rethrown.
 				onError(error) {
@@ -366,20 +403,22 @@ export const createInternalAdapter = (
 	async function revokeCachedUserSessions(
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
+		except?: SparedSession | undefined,
 	) {
 		const currentSessionReferences = await getActiveSessionReferences(userId);
-		await queueCachedUserSessionDeletion(userId, [
-			...sessionReferences,
-			...currentSessionReferences,
-		]);
+		await queueCachedUserSessionDeletion(
+			userId,
+			[...sessionReferences, ...currentSessionReferences],
+			except,
+		);
 	}
 
 	// Revoke before the delete.after hooks, which can throw.
 	async function deleteSessionRows(
-		userId: string,
+		where: Where[],
 		onRowsDeleted: () => Promise<void>,
 	) {
-		await deleteManyWithHooks([{ field: "userId", value: userId }], "session", {
+		await deleteManyWithHooks(where, "session", {
 			fn: async (where) => {
 				const currentAdapter = await getCurrentAdapter(adapter);
 				const deleted = await currentAdapter.deleteMany({
@@ -688,7 +727,10 @@ export const createInternalAdapter = (
 				await deleteWithHooks([{ field: "id", value: userId }], "user", {
 					fn: async (where) => {
 						if (!secondaryStorage || options.session?.storeSessionInDatabase) {
-							await deleteSessionRows(userId, revokeCachedSessions);
+							await deleteSessionRows(
+								[{ field: "userId", value: userId }],
+								revokeCachedSessions,
+							);
 						}
 						await deleteManyWithHooks(
 							[
@@ -1326,18 +1368,23 @@ export const createInternalAdapter = (
 				undefined,
 			);
 		},
-		deleteUserSessions: async (userId: string) => {
+		deleteUserSessions: async (
+			userId: string,
+			{ except }: { except?: SparedSession | undefined } = {},
+		) => {
+			const where: Where[] = [
+				{ field: "userId", value: userId },
+				...(except
+					? [{ field: "id", operator: "ne" as const, value: except.id }]
+					: []),
+			];
 			const sessionReferences = await getActiveSessionReferences(userId);
 			if (!secondaryStorage) {
-				await deleteManyWithHooks(
-					[{ field: "userId", value: userId }],
-					"session",
-					undefined,
-				);
+				await deleteManyWithHooks(where, "session", undefined);
 				return;
 			}
 			if (!options.session?.storeSessionInDatabase) {
-				await queueCachedUserSessionDeletion(userId, sessionReferences);
+				await queueCachedUserSessionDeletion(userId, sessionReferences, except);
 				return;
 			}
 			// Revoke the cached copies as soon as the rows end, before delete.after
@@ -1346,15 +1393,12 @@ export const createInternalAdapter = (
 			// created while delete.before hooks ran is missing from the first read,
 			// and its creation time can equal the cutoff.
 			const revokeCachedSessions = () =>
-				revokeCachedUserSessions(userId, sessionReferences);
+				revokeCachedUserSessions(userId, sessionReferences, except);
 			if (ctx.options.session?.preserveSessionInDatabase) {
-				await endPreservedSessions(
-					[{ field: "userId", value: userId }],
-					revokeCachedSessions,
-				);
+				await endPreservedSessions(where, revokeCachedSessions);
 				return;
 			}
-			await deleteSessionRows(userId, revokeCachedSessions);
+			await deleteSessionRows(where, revokeCachedSessions);
 		},
 		deleteSessions: async (sessionTokens: string[]) => {
 			if (secondaryStorage) {

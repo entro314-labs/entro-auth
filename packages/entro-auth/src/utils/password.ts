@@ -3,7 +3,12 @@ import {
 	queueAfterTransactionHook,
 	runWithTransaction,
 } from "@entro-auth/core/context";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { Session, User } from "@entro-auth/core/db";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+	EntroAuthError,
+} from "@entro-auth/core/error";
 import { isRecord } from "@entro-auth/core/utils/is-record";
 
 export function assertPasswordNotTooShort(
@@ -27,23 +32,69 @@ export function assertPasswordNotTooLong(
 }
 
 /**
- * Revokes sessions a second time, once the new password is committed. Until
- * then a sign-in with the old one still succeeds, and its session is not
- * among those the first revocation found.
+ * Revokes a user's sessions a second time, once the new password is
+ * committed. Until then a sign-in with the old one still succeeds, and its
+ * session is not among those the first revocation found.
  *
  * Call it before that first revocation, and only once the change is known to
  * be allowed: without real transactions it runs even if the change fails. It
  * then comes ahead of the `delete.after` hooks of the sessions that were
  * ended, so a session those hooks create stays.
+ *
+ * @param except Read when it runs: the session the change made for its caller.
  */
-export async function revokeOnceCommitted(revoke: () => Promise<void>) {
-	await queueAfterTransactionHook(revoke, {
-		// Queued with onError so that the other hooks still run, then rethrown:
-		// the caller must not take the sessions for ended.
-		onError(error) {
-			throw error;
+export async function revokeOnceCommitted(
+	ctx: GenericEndpointContext,
+	userId: string,
+	except?: () => Session | null,
+) {
+	await queueAfterTransactionHook(
+		() =>
+			ctx.context.internalAdapter.deleteUserSessions(userId, {
+				except: except?.() ?? undefined,
+			}),
+		{
+			// Queued with onError so that the other hooks still run, then
+			// rethrown: the caller must not take the sessions for ended.
+			onError(cause) {
+				throw new EntroAuthError(
+					"The new password was saved, but sessions made with the old one may not all have been revoked",
+					{ cause },
+				);
+			},
 		},
-	});
+	);
+}
+
+/**
+ * Collects what fails once a password was replaced. Nothing takes that back,
+ * so what is left to do is still done, and the first failure thrown at the end.
+ */
+export function afterPasswordChange(ctx: GenericEndpointContext) {
+	const failures: unknown[] = [];
+	const add = (error: unknown) => {
+		ctx.context.logger.error(
+			"Failed to run what follows a password change",
+			error,
+		);
+		failures.push(error);
+	};
+	return {
+		add,
+		async run(step: () => unknown) {
+			try {
+				await step();
+			} catch (error) {
+				add(error);
+			}
+		},
+		get failed() {
+			return failures.length > 0;
+		},
+		get failure() {
+			return failures[0];
+		},
+	};
 }
 
 /**
@@ -64,25 +115,29 @@ export async function revokeOnceCommitted(revoke: () => Promise<void>) {
  *
  * Each plugin's `onPasswordReset` then runs, after the commit, so a plugin
  * that revokes its own credentials sees the new password and the revoked
- * sessions. It runs even when the user had no live session. A plugin that
- * throws does not stop the others, so one plugin's failure can't skip another's
- * revocation. The first error is rethrown after every plugin has run.
+ * sessions, and the application's after them. They run even when the user had
+ * no live session. The password is replaced by then, so one that throws, or a
+ * second revocation that does, does not stop the others. The first error is
+ * rethrown at the end.
+ *
+ * @param andThen What else the caller does for a reset that went through.
  */
 export async function resetCredentialPassword(
 	ctx: GenericEndpointContext,
-	userId: string,
+	user: User,
 	passwordHash: string,
 	consumeResetToken?: () => Promise<void>,
+	andThen?: () => Promise<unknown>,
 ) {
-	await runWithTransaction(ctx.context.adapter, async () => {
+	const userId = user.id;
+	const after = afterPasswordChange(ctx);
+	const replacePassword = async () => {
 		await consumeResetToken?.();
 		if (
 			ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset !==
 			false
 		) {
-			await revokeOnceCommitted(() =>
-				ctx.context.internalAdapter.deleteUserSessions(userId),
-			);
+			await revokeOnceCommitted(ctx, userId);
 			await ctx.context.internalAdapter.deleteUserSessions(userId);
 		}
 		const account =
@@ -97,16 +152,21 @@ export async function resetCredentialPassword(
 			return;
 		}
 		await ctx.context.internalAdapter.updatePassword(userId, passwordHash);
+	};
+	await runWithTransaction(ctx.context.adapter, replacePassword, {
+		onAfterCommitHookError: after.add,
 	});
-	const failures: unknown[] = [];
 	for (const plugin of ctx.context.options.plugins ?? []) {
-		try {
-			await plugin.onPasswordReset?.({ userId }, ctx);
-		} catch (error) {
-			failures.push(error);
-		}
+		await after.run(() => plugin.onPasswordReset?.({ userId }, ctx));
 	}
-	if (failures.length) throw failures[0];
+	await after.run(() =>
+		ctx.context.options.emailAndPassword?.onPasswordReset?.(
+			{ user },
+			ctx.request,
+		),
+	);
+	if (andThen) await after.run(andThen);
+	if (after.failed) throw after.failure;
 }
 
 export async function validatePassword(

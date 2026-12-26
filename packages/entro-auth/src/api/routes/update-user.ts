@@ -4,7 +4,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { runWithTransaction } from "@entro-auth/core/context";
-import type { User } from "@entro-auth/core/db";
+import type { Session, User } from "@entro-auth/core/db";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import {
@@ -16,11 +16,14 @@ import { generateRandomString } from "../../crypto";
 import { parseUserInput, parseUserOutput } from "../../db/schema";
 import type { AdditionalUserFieldsInput } from "../../types";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
+import { isAPIError } from "../../utils/is-api-error";
 import {
+	afterPasswordChange,
 	assertPasswordNotTooLong,
 	assertPasswordNotTooShort,
 	revokeOnceCommitted,
 } from "../../utils/password";
+import { isVerifiedPasswordCurrent } from "../../utils/password-bound";
 import { originCheck } from "../middlewares";
 import { createEmailVerificationToken } from "./email-verification";
 import {
@@ -292,42 +295,46 @@ export const changePassword = createAuthEndpoint(
 		// the new password while the other sessions stay valid. And again once it
 		// is committed, all but the one made here.
 		const { internalAdapter } = ctx.context;
-		let ownToken: string | undefined;
+		const after = afterPasswordChange(ctx);
+		let own: Session | null = null;
+		const replacePassword = async () => {
+			if (revokeOtherSessions) {
+				await revokeOnceCommitted(ctx, session.user.id, () => own);
+				await internalAdapter.deleteUserSessions(session.user.id);
+			}
+			// A reset that went through since the check wins: this request must
+			// not put its password over the one the owner has just set.
+			if (
+				!(await isVerifiedPasswordCurrent(ctx, session.user.id, {
+					hash: account.password ?? "",
+					password: currentPassword,
+				}))
+			) {
+				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
+			}
+			await internalAdapter.updateAccount(account.id, {
+				password: passwordHash,
+			});
+			if (!revokeOtherSessions) return null;
+			own = await internalAdapter.createSession(
+				session.user.id,
+				undefined,
+				undefined,
+				undefined,
+				{ deferSecondaryStorageWrites: true },
+			);
+			if (!own) {
+				throw APIError.from(
+					"INTERNAL_SERVER_ERROR",
+					BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
+				);
+			}
+			return own;
+		};
 		const newSession = await runWithTransaction(
 			ctx.context.adapter,
-			async () => {
-				if (revokeOtherSessions) {
-					await revokeOnceCommitted(async () => {
-						const sessions = await internalAdapter.listSessions(
-							session.user.id,
-						);
-						for (const { token } of sessions) {
-							if (token !== ownToken)
-								await internalAdapter.deleteSession(token);
-						}
-					});
-					await ctx.context.internalAdapter.deleteUserSessions(session.user.id);
-				}
-				await ctx.context.internalAdapter.updateAccount(account.id, {
-					password: passwordHash,
-				});
-				if (!revokeOtherSessions) return null;
-				const created = await ctx.context.internalAdapter.createSession(
-					session.user.id,
-					undefined,
-					undefined,
-					undefined,
-					{ deferSecondaryStorageWrites: true },
-				);
-				if (!created) {
-					throw APIError.from(
-						"INTERNAL_SERVER_ERROR",
-						BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
-					);
-				}
-				ownToken = created.token;
-				return created;
-			},
+			replacePassword,
+			{ onAfterCommitHookError: after.add },
 		);
 		let token = null;
 		if (newSession) {
@@ -336,6 +343,23 @@ export const changePassword = createAuthEndpoint(
 				user: session.user,
 			});
 			token = newSession.token;
+		}
+		if (after.failed) {
+			// The password is changed and the caller has a new session, whose
+			// cookie goes with this answer. An error of its own kind, so that
+			// nobody takes the other sessions for ended.
+			const { failure } = after;
+			throw isAPIError(failure)
+				? failure
+				: APIError.from(
+						"INTERNAL_SERVER_ERROR",
+						{
+							message:
+								"The password was changed, but the request could not be finished. Other sessions may still be signed in.",
+							code: "PASSWORD_CHANGED_BUT_NOT_FINISHED",
+						},
+						{ cause: failure },
+					);
 		}
 
 		return ctx.json({

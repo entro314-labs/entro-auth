@@ -219,9 +219,14 @@ export interface InternalAdapter<
 	deleteAccount(id: string): Promise<void>;
 
 	/**
-	 * Delete every session belonging to a user.
+	 * Delete every session belonging to a user, but the one in `except`.
 	 */
-	deleteUserSessions(userId: string): Promise<void>;
+	deleteUserSessions(
+		userId: string,
+		options?:
+			| { except?: Pick<Session, "id" | "token"> | undefined }
+			| undefined,
+	): Promise<void>;
 
 	/**
 	 * Delete sessions by their session tokens.

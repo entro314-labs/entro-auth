@@ -222,9 +222,7 @@ describe.each(["ioredis", "upstash"] as const)(
 
 			expect(reset.error?.status).toBe(500);
 			const output = logs.output();
-			expect(output).toContain(
-				"Failed to run an after-commit hook for work that could not roll back",
-			);
+			expect(output).toContain("Failed to run what follows a password change");
 			for (const diagnostic of expectedDiagnostics) {
 				expect(output).toContain(diagnostic);
 			}
