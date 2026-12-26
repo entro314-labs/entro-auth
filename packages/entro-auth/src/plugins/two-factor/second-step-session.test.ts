@@ -834,3 +834,16 @@ describe("a code that was used before", () => {
 		expect(other.status).toBe(200);
 	});
 });
+
+it("gives up a pending sign-in once the browser's own session is checked", async () => {
+	const { instance, join, holdSignIn, beside } = await setup();
+	const person = await join("person@test.com");
+	const left = await join("left@test.com");
+	const checked = await send(instance, "/two-factor/verify-totp", {
+		headers: beside(await holdSignIn(left.email), "cookie", person),
+		body: { code: await nextTotpCode(person.secret), requireSession: true },
+	});
+	expect(checked.status).toBe(200);
+	// The browser has a session, and it was just renewed.
+	expect(cleared(checked)).toMatchObject(CLEARED);
+});
