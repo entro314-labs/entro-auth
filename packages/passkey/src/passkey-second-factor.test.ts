@@ -1,4 +1,5 @@
-import { symmetricEncrypt } from "entro-auth/crypto";
+import { makeSignature, symmetricEncrypt } from "entro-auth/crypto";
+import { bearer } from "entro-auth/plugins/bearer";
 import { twoFactor } from "entro-auth/plugins/two-factor";
 import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -70,6 +71,8 @@ async function setup(
 		serialIds?: boolean;
 		/** As a database whose adapter runs no transactions. */
 		noTransactions?: boolean;
+		/** Sessions can be sent as bearer tokens too. */
+		bearer?: boolean;
 	} = {},
 ) {
 	const stored = new Map<string, string>();
@@ -104,6 +107,7 @@ async function setup(
 			? { advanced: { database: { generateId: "serial" as const } } }
 			: {}),
 		plugins: [
+			...(options.bearer ? [bearer()] : []),
 			twoFactor(
 				options.sendOTP ? { otpOptions: { sendOTP: async () => {} } } : {},
 			),
@@ -2217,5 +2221,104 @@ describe("a passkey whose removal is still pending", () => {
 
 		const again = await password();
 		expect((await answer(again.headers, "ada-second-key")).status).toBe(200);
+	});
+});
+
+/** As with a code: the challenge says who is signing in. */
+describe("a passkey as the second step beside a session", () => {
+	const OTHER = { email: "other@test.com", password: "password1234" };
+
+	async function world() {
+		const instance = await setup({ bearer: true });
+		const { ctx, user, auth, testUser } = instance;
+		await instance.addPasskey(user.id, "own-key");
+		const { user: other } = await auth.api.signUpEmail({
+			body: { ...OTHER, name: "Other" },
+		});
+		await instance.addPasskey(other.id, "other-key");
+		await instance.requireSecondStep();
+		/** A live session of somebody, from another device. */
+		const liveSession = async (userId: string) => {
+			const { token } = await ctx.internalAdapter.createSession(userId);
+			const signature = await makeSignature(token, ctx.secret);
+			return { token, signed: `${token}.${signature}` };
+		};
+		const beside = (headers: Headers, by: string, signed: string) => {
+			if (by === "bearer") headers.set("authorization", `Bearer ${signed}`);
+			else {
+				// The held sign-in left an empty one.
+				const others = (headers.get("cookie") ?? "")
+					.split("; ")
+					.filter((pair) => !pair.startsWith("entro-auth.session_token="));
+				headers.set(
+					"cookie",
+					[
+						`entro-auth.session_token=${encodeURIComponent(signed)}`,
+						...others,
+					].join("; "),
+				);
+			}
+		};
+		return { ...instance, other, testUser, liveSession, beside };
+	}
+
+	it.each(
+		["bearer", "cookie"].flatMap((by) =>
+			["the same", "another"].map((of) => ({ by, of })),
+		),
+	)("signs in (sent by $by, of $of user)", async ({ by, of }) => {
+		const { ctx, user, other, password, answer, liveSession, beside } =
+			await world();
+		const x = await liveSession(of === "another" ? other.id : user.id);
+		const { headers } = await password();
+		beside(headers, by, x.signed);
+
+		const answered = await answer(headers, "own-key");
+
+		expect(answered.status).toBe(200);
+		expect(answered.body.user.id).toBe(user.id);
+		expect(answered.body.token).not.toBe(x.token);
+		// The other session keeps its token.
+		expect(await ctx.internalAdapter.findSession(x.token)).not.toBeNull();
+	});
+
+	it("is not answered by the passkey of the session's owner", async () => {
+		const { ctx, other, password, answer, liveSession, beside } = await world();
+		const x = await liveSession(other.id);
+		const { headers } = await password();
+		beside(headers, "bearer", x.signed);
+		expect((await answer(headers, "other-key")).status).toBe(401);
+		expect(await ctx.internalAdapter.findSession(x.token)).not.toBeNull();
+	});
+
+	it("is over once the password changed", async () => {
+		const { ctx, user, password, answer } = await world();
+		const { headers } = await password();
+		await ctx.internalAdapter.updatePassword(user.id, "a-new-hash");
+		const answered = await answer(headers, "own-key");
+		expect(answered.status).toBe(401);
+		expect(answered.body.code).toBe("INVALID_TWO_FACTOR_COOKIE");
+	});
+
+	it("checks the signed-in person when it asks for the session", async () => {
+		const { ctx, other, call, password, liveSession, beside } = await world();
+		await ctx.internalAdapter.updateUser(other.id, { twoFactorEnabled: true });
+		const x = await liveSession(other.id);
+		const { headers } = await password();
+		beside(headers, "bearer", x.signed);
+		const options = await call(
+			headers,
+			"/two-factor/passkey-options?requireSession=true",
+		);
+		expect(options.status).toBe(200);
+		expect(
+			options.body.allowCredentials.map(({ id }: { id: string }) => id),
+		).toEqual(["other-key"]);
+		const refused = await call(headers, "/two-factor/verify-passkey", {
+			response: assertion("own-key"),
+			requireSession: true,
+		});
+		expect(refused.status).toBe(401);
+		expect(refused.body.code).toBe("AUTHENTICATION_FAILED");
 	});
 });

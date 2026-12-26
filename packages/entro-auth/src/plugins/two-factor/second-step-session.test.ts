@@ -549,3 +549,71 @@ describe("a sign-in left at its second step, and a new password", () => {
 		},
 	);
 });
+
+/**
+ * Server code asks "is it you?" of the person whose session came in. The
+ * challenge of a sign-in, to an account of the caller's choice, must not
+ * answer for them.
+ */
+describe("a check of the signed-in person that asks for the session", () => {
+	it.each(["totp", "otp", "backup-code"])(
+		"is not answered by a pending sign-in (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, beside, sessionsOf } =
+				await setup();
+			const person = await join("person@test.com");
+			const other = await join("other@test.com");
+			const headers = beside(await holdSignIn(other.email), "cookie", person);
+			const had = await sessionsOf(other);
+			const { api } = instance.auth;
+			const verify = (code: string) => {
+				const input = { headers, body: { code, requireSession: true } };
+				if (way === "totp") return api.verifyTOTP(input);
+				if (way === "otp") return api.verifyTwoFactorOTP(input);
+				return api.verifyBackupCode(input);
+			};
+			if (way === "otp") {
+				await api.sendTwoFactorOTP({
+					headers,
+					body: { requireSession: true },
+				});
+				expect(sent.map(({ to }) => to)).toEqual([person.email]);
+			}
+			const theirs = {
+				totp: await nextTotpCode(other.secret),
+				otp: "000000x",
+				"backup-code": other.backupCode,
+			}[way];
+			await expect(verify(theirs ?? "")).rejects.toMatchObject({
+				status: "UNAUTHORIZED",
+			});
+
+			const own = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const { user } = await verify(own ?? "");
+			expect(user.id).toBe(person.id);
+			expect(await sessionsOf(other)).toEqual(had);
+		},
+	);
+
+	it("is refused without a session", async () => {
+		const { instance, join, holdSignIn, sessionsOf } = await setup();
+		const person = await join("person@test.com");
+		const headers = await holdSignIn(person.email);
+		const had = await sessionsOf(person);
+		const refused = await send(instance, "/two-factor/verify-totp", {
+			headers,
+			body: {
+				code: await nextTotpCode(person.secret),
+				requireSession: true,
+			},
+		});
+		expect(refused.status).toBe(401);
+		expect((await refused.clone().json()).code).toBe("UNAUTHORIZED");
+		expect(cleared(refused)).toBeUndefined();
+		expect(await sessionsOf(person)).toEqual(had);
+	});
+});

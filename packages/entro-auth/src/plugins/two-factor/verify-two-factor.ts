@@ -2,6 +2,7 @@ import type { GenericEndpointContext } from "@entro-auth/core";
 import { APIError } from "@entro-auth/core/error";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { isRecord } from "@entro-auth/core/utils/is-record";
+import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, getSignedCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
@@ -27,16 +28,34 @@ import type {
 	UserWithTwoFactor,
 } from "./types";
 
-export async function verifyTwoFactor(ctx: GenericEndpointContext) {
+/** Body field of the endpoints that check a code. */
+export const requireSessionField = z
+	.boolean()
+	.meta({
+		description:
+			"If true, only the signed-in account is checked, and a pending sign-in in the request is ignored. For server code that asks the signed-in person to prove it is them",
+	})
+	.optional();
+
+/**
+ * Whose second step a request takes: that of the pending sign-in its
+ * challenge cookie names, or else of the session it came with.
+ *
+ * @param requireSession Asks for the session's, and refuses a request without
+ * one. A challenge is ignored: it is to an account of the sender's choice.
+ */
+export async function verifyTwoFactor(
+	ctx: GenericEndpointContext,
+	{ requireSession = false }: { requireSession?: boolean | undefined } = {},
+) {
 	const invalid = (errorKey: keyof typeof TWO_FACTOR_ERROR_CODES) => {
 		throw APIError.from("UNAUTHORIZED", TWO_FACTOR_ERROR_CODES[errorKey]);
 	};
 
 	const twoFactorCookie = ctx.context.createAuthCookie(TWO_FACTOR_COOKIE_NAME);
-	const signedTwoFactorCookie = await getSignedCookie(
-		ctx,
-		twoFactorCookie.name,
-	);
+	const signedTwoFactorCookie = requireSession
+		? null
+		: await getSignedCookie(ctx, twoFactorCookie.name);
 	// The challenge cannot be used any more. Its cookie would be in the way of
 	// a check of the session.
 	const over = () => {
@@ -52,6 +71,12 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 		? null
 		: await getAuthoritativeSessionFromCtx(ctx);
 	if (!session) {
+		if (requireSession) {
+			throw APIError.from("UNAUTHORIZED", {
+				message: "Unauthorized",
+				code: "UNAUTHORIZED",
+			});
+		}
 		if (!signedTwoFactorCookie) {
 			throw APIError.from(
 				"UNAUTHORIZED",

@@ -74,6 +74,7 @@ export {
 	assertTwoFactorNotLocked,
 	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
+	requireSessionField,
 	resetTwoFactorFailures,
 	twoFactorIsOn,
 	verifyTwoFactor,

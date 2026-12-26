@@ -23,6 +23,7 @@ import {
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
 	recordTwoFactorFailure,
 	renewSessionAfterChange,
+	requireSessionField,
 	resetTwoFactorFailures,
 	TWO_FACTOR_ERROR_CODES,
 	twoFactorIsOn,
@@ -83,6 +84,17 @@ export const generatePasskeySecondFactorOptions = (
 		"/two-factor/passkey-options",
 		{
 			method: "GET",
+			query: z
+				.object({
+					requireSession: z
+						.union([z.boolean(), z.stringbool()])
+						.meta({
+							description:
+								"If true, the options are for the signed-in account, and a pending sign-in in the request is ignored",
+						})
+						.optional(),
+				})
+				.optional(),
 			metadata: {
 				openapi: {
 					operationId: "passkeyGenerateSecondFactorOptions",
@@ -95,7 +107,7 @@ export const generatePasskeySecondFactorOptions = (
 			assertSecondFactorOffered(ctx, opts);
 			// Throws unless a password sign in left a challenge pending, or the
 			// request is signed in.
-			const { session } = await verifyTwoFactor(ctx);
+			const { session } = await verifyTwoFactor(ctx, ctx.query);
 			const userId = session.user.id;
 			const passkeys = await ctx.context.adapter.findMany<Passkey>({
 				model: "passkey",
@@ -320,6 +332,7 @@ const verifyPasskeySecondFactorBodySchema = z.object({
 				"If true, the device will be trusted and not asked for a second factor for a while. Eg: true",
 		})
 		.optional(),
+	requireSession: requireSessionField,
 });
 
 /**
@@ -351,8 +364,10 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 		},
 		async (ctx) => {
 			assertSecondFactorOffered(ctx, opts);
-			const { session, valid, proven, beginAttempt } =
-				await verifyTwoFactor(ctx);
+			const { session, valid, proven, beginAttempt } = await verifyTwoFactor(
+				ctx,
+				ctx.body,
+			);
 			const userId = session.user.id;
 			const activeSession = session.session;
 			const isSignIn = !activeSession;

@@ -526,6 +526,22 @@ const { data, error } = await authClient.twoFactor.verifyTotp({ code });
 
 A wrong code leaves the session as it was and counts toward the account's lockout, the same as a wrong code at sign-in. A request that also carries the two-factor cookie of a pending sign-in is the second step of that sign-in and not a check. The session that comes with it, by cookie or as a bearer token, is neither used nor changed. A new password, and turning 2FA off, end the sign-ins that wait for their second step. A challenge that has ended or run out is refused with `INVALID_TWO_FACTOR_COOKIE`, and the answer clears its cookie, so the next request checks the session. If your server makes the call, pass the `Set-Cookie` of the refusal on to the browser. Otherwise the refusal repeats until the cookie runs out.
 
+<Callout type="warn">
+  A check in your server code has to say that it is one. The two-factor cookie of a pending sign-in may be in the request's headers, and that sign-in may be to another account, one that whoever sends the request controls. `auth.api.verifyTOTP` then completes that sign-in and does not throw. Pass `requireSession: true` before you act for the signed-in person:
+</Callout>
+
+```ts title="step-up.server.ts"
+const { user } = await auth.api.verifyTOTP({
+    headers: await headers(),
+    body: {
+        code,
+        requireSession: true, // The signed-in account only, never a pending sign-in // [!code highlight]
+    },
+});
+```
+
+`verifyTwoFactorOTP`, `verifyBackupCode` and `verifyPasskeySecondFactor` take the option too. For a sent code, pass it to `sendTwoFactorOTP` as well, or the code belongs to the pending sign-in. Without a session the call is refused (401). If you leave the option out, compare the returned `user.id` with the id of the session's user, and stop if they differ.
+
 It stays the same session under a new token: its id and expiry are kept, and what was issued in it, such as an OAuth access token from the [OAuth provider](/docs/plugins/oauth-provider) or `mcp`, stays valid. The old token stops working, so a client that stores the token itself takes the new one from the answer.
 
 Turning 2FA on or off renews the session the same way: `enable` when it turns 2FA on at once, the first code that finishes a setup, and `disable` answer with a new token for the same session. A `databaseHooks.session.update.before` hook that refuses the renewal leaves the session on its token; the change to 2FA stands.

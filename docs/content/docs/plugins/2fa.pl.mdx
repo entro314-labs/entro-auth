@@ -526,6 +526,22 @@ const { data, error } = await authClient.twoFactor.verifyTotp({ code });
 
 Błędny kod zostawia sesję bez zmian i liczy się do blokady konta, tak samo jak błędny kod przy logowaniu. Żądanie, które niesie też plik cookie drugiego składnika oczekującego logowania, jest drugim krokiem tego logowania, a nie sprawdzeniem. Sesja, która przychodzi razem z nim, w pliku cookie lub jako token bearer, nie jest ani używana, ani zmieniana. Nowe hasło, tak samo jak wyłączenie 2FA, kończy logowania, które czekają na drugi krok. Wyzwanie, które zakończono lub które wygasło, jest odrzucane z `INVALID_TWO_FACTOR_COOKIE`, a odpowiedź usuwa jego plik cookie, więc następne żądanie sprawdza sesję. Jeśli wywołanie wykonuje Twój serwer, przekaż `Set-Cookie` z odmowy do przeglądarki. W przeciwnym razie odmowa powtarza się, dopóki plik cookie nie wygaśnie.
 
+<Callout type="warn">
+  Sprawdzenie w kodzie Twojego serwera musi powiedzieć, że nim jest. W nagłówkach żądania może być plik cookie drugiego składnika oczekującego logowania, a to logowanie może dotyczyć innego konta, nad którym panuje wysyłający żądanie. `auth.api.verifyTOTP` kończy wtedy tamto logowanie i nie zgłasza błędu. Przekaż `requireSession: true`, zanim zrobisz coś w imieniu zalogowanej osoby:
+</Callout>
+
+```ts title="step-up.server.ts"
+const { user } = await auth.api.verifyTOTP({
+    headers: await headers(),
+    body: {
+        code,
+        requireSession: true, // The signed-in account only, never a pending sign-in // [!code highlight]
+    },
+});
+```
+
+`verifyTwoFactorOTP`, `verifyBackupCode` i `verifyPasskeySecondFactor` też przyjmują tę opcję. W przypadku wysyłanego kodu przekaż ją również do `sendTwoFactorOTP`, w przeciwnym razie kod należy do oczekującego logowania. Bez sesji wywołanie jest odrzucane (401). Jeśli pominiesz tę opcję, porównaj zwrócone `user.id` z id użytkownika sesji i przerwij, jeśli się różnią.
+
 To nadal ta sama sesja pod nowym tokenem: zachowuje swoje id i datę wygaśnięcia, a to, co w niej wydano, na przykład token dostępu OAuth z [dostawcy OAuth](/docs/plugins/oauth-provider) lub `mcp`, pozostaje ważne. Stary token przestaje działać, więc klient, który sam przechowuje token, bierze nowy z odpowiedzi.
 
 Włączenie lub wyłączenie 2FA odnawia sesję w ten sam sposób: `enable`, gdy od razu włącza 2FA, pierwszy kod, który kończy konfigurację, oraz `disable` zwracają nowy token dla tej samej sesji. Hook `databaseHooks.session.update.before`, który odrzuci odnowienie, zostawia sesję przy jej dotychczasowym tokenie; zmiana 2FA pozostaje w mocy.

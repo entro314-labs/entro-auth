@@ -24,6 +24,7 @@ import {
 	assertTwoFactorNotLocked,
 	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
+	requireSessionField,
 	resetTwoFactorFailures,
 	twoFactorIsOn,
 	verifyTwoFactor,
@@ -101,6 +102,7 @@ const verifyOTPBodySchema = z.object({
 		description:
 			"If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. Eg: true",
 	}),
+	requireSession: requireSessionField,
 });
 
 const send2FaOTPBodySchema = z
@@ -114,6 +116,7 @@ const send2FaOTPBodySchema = z
 			description:
 				"If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. Eg: true",
 		}),
+		requireSession: requireSessionField,
 	})
 	.optional();
 
@@ -218,7 +221,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 					code: "OTP_NOT_CONFIGURED",
 				});
 			}
-			const { session, key } = await verifyTwoFactor(ctx);
+			const { session, key } = await verifyTwoFactor(ctx, ctx.body);
 			const code = generateRandomString(opts.digits, "0-9");
 			const hashedCode = await storeOTP(ctx, code);
 			const verification =

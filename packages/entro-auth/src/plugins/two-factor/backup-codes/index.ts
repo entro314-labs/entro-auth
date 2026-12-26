@@ -26,6 +26,7 @@ import type {
 import {
 	assertTwoFactorNotLocked,
 	recordTwoFactorFailure,
+	requireSessionField,
 	resetTwoFactorFailures,
 	twoFactorIsOn,
 	verifyTwoFactor,
@@ -208,6 +209,7 @@ const verifyBackupCodeBodySchema = z.object({
 				"If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. Eg: true",
 		})
 		.optional(),
+	requireSession: requireSessionField,
 });
 
 const viewBackupCodesBodySchema = z.object({
@@ -373,7 +375,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						completeChallenge,
 						consumeChallenge,
 						restoreChallenge,
-					} = await verifyTwoFactor(ctx);
+					} = await verifyTwoFactor(ctx, ctx.body);
 					const user = session.user as UserWithTwoFactor;
 					const isSignIn = !session.session;
 					const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
