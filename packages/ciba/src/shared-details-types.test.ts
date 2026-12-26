@@ -22,7 +22,9 @@ describe("ciba beside another grant with authorization details", async () => {
 				ciba({
 					resultPage: "/ciba",
 					sendNotification: () => {},
-					authorizationDetailsTypes: { payment: { validate: () => true } },
+					authorizationDetailsTypes: {
+						payment: { validate: (detail) => detail },
+					},
 				}),
 				oauthIdentityAssertionGrant({
 					trustedIssuers: [

@@ -253,15 +253,15 @@ export const createCompleteCibaRequest = (
 					request.clientId,
 				);
 				if (!client) return unknownRequest();
-				const granted = await validateCibaDetails(
-					ctx.body.authorizationDetails,
-					{
-						options,
-						client,
-						ctx,
-						allowedTypes: requestedTypes,
-					},
-				);
+				// An empty list grants none.
+				const granted = ctx.body.authorizationDetails.length
+					? await validateCibaDetails(ctx.body.authorizationDetails, {
+							options,
+							client,
+							ctx,
+							allowedTypes: requestedTypes,
+						})
+					: [];
 				authorizationDetails = storeAuthorizationDetails(granted);
 			}
 			await recordDecision(ctx, isConfiguredOrigin, requestId, userId, {

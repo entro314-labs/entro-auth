@@ -5,6 +5,7 @@ import { createHash } from "@entro-auth/core/utils/hash";
 import type {
 	OAuthActorClaim,
 	OAuthAuthenticationContext,
+	OAuthAuthorizationDetail,
 	OAuthBeforeTokenIssuanceInput,
 	OAuthClient,
 } from "@entro-auth/oauth-provider";
@@ -62,8 +63,10 @@ const PAYMENT_FIELDS = new Set([
 	"creditorName",
 ]);
 // A deployment's type-specific check: known fields only (RFC 9396 §5).
-const validatePayment = vi.fn((detail: Record<string, unknown>) =>
-	Object.keys(detail).every((key) => PAYMENT_FIELDS.has(key)),
+const validatePayment = vi.fn((detail: OAuthAuthorizationDetail) =>
+	Object.keys(detail).every((key) => PAYMENT_FIELDS.has(key))
+		? detail
+		: undefined,
 );
 
 // No actor unless a test returns one, so every other test covers the default.
@@ -113,7 +116,7 @@ const { auth, signInWithTestUser, signInWithUser, customFetchImpl, testUser } =
 				resolveActor,
 				authorizationDetailsTypes: {
 					[PAYMENT]: { validate: validatePayment },
-					[ACCOUNTS]: { validate: () => true },
+					[ACCOUNTS]: { validate: (detail) => detail },
 				},
 			}),
 		],
@@ -1474,6 +1477,214 @@ describe("ciba authorization_details", () => {
 		expect(res.body.error).toBe("invalid_authorization_details");
 	});
 
+	const requestText = (authorization_details: string) =>
+		bcAuthorize({
+			scope: "openid",
+			login_hint: testUser.email,
+			resource,
+			authorization_details,
+		});
+	const accounts = { type: ACCOUNTS, limits: { max: "10" }, ids: ["a", "b"] };
+
+	it.each([
+		["a __proto__ field", `{"type":"${ACCOUNTS}","__proto__":{"max":"10"}}`],
+		["a nested __proto__ field", `{"type":"${ACCOUNTS}","a":{"__proto__":1}}`],
+		["a constructor field", `{"type":"${ACCOUNTS}","constructor":1}`],
+		[
+			"a nested prototype field",
+			`{"type":"${ACCOUNTS}","a":[{"prototype":1}]}`,
+		],
+		["a number too large for a double", `{"type":"${ACCOUNTS}","max":1e999}`],
+		["negative zero", `{"type":"${ACCOUNTS}","max":-0}`],
+		[
+			"an integer that loses digits",
+			`{"type":"${ACCOUNTS}","max":12345678901234567890}`,
+		],
+	])("refuses %s, whatever its validate accepts", async (_, detail) => {
+		const { status, body } = await requestText(`[${detail}]`);
+		expect(status).toBe(400);
+		expect(body.error).toBe("invalid_authorization_details");
+	});
+
+	it("shows, stores and issues what validate returns, not what the client sent", async () => {
+		validatePayment.mockImplementationOnce((detail) => {
+			// What a validator does to its argument changes nothing.
+			detail.actions = [];
+			return { ...payment, creditorName: "MERCHANT A", checked: true };
+		});
+		const { authReqId, url } = await startPayment();
+		const granted = [{ ...payment, creditorName: "MERCHANT A", checked: true }];
+		expect(lastNotification!.authorizationDetails).toEqual(granted);
+		const consent = await openLink(url);
+		expect(
+			JSON.parse(consent.searchParams.get("authorization_details")!),
+		).toEqual(granted);
+		await answerConsent(consent, true);
+		const issued = await poll(authReqId);
+		expect(issued.body.authorization_details).toEqual(granted);
+		expect(
+			decodeJwt(issued.body.access_token as string).authorization_details,
+		).toEqual(granted);
+	});
+
+	it.each([
+		["a field", { ...payment, creditorName: undefined }],
+		["a nested field", { ...payment, instructedAmount: { currency: "EUR" } }],
+		["a value of a list", { ...payment, actions: ["status"] }],
+		["the type", { ...payment, type: ACCOUNTS }],
+	])("refuses the request when validate loses %s", async (_, granted) => {
+		validatePayment.mockReturnValueOnce(granted);
+		const { status, body } = await requestText(JSON.stringify([payment]));
+		expect(status).toBe(400);
+		expect(body.error).toBe("invalid_authorization_details");
+	});
+
+	it("refuses a result that is over the limit, or holds a number JSON cannot", async () => {
+		for (const added of [
+			{ note: "a".repeat(4096) },
+			{ limit: Number.POSITIVE_INFINITY },
+		]) {
+			validatePayment.mockReturnValueOnce({ ...payment, ...added });
+			const { status, body } = await requestText(JSON.stringify([payment]));
+			expect(status).toBe(400);
+			expect(body.error).toBe("invalid_authorization_details");
+		}
+	});
+
+	it("logs why it refuses what it once accepted, without what the client sent", async () => {
+		const { logger } = await auth.$context;
+		const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+		const secret = "client-value";
+		const cases: [string, string, OAuthAuthorizationDetail?][] = [
+			[
+				JSON.stringify([{ ...payment, creditorName: secret }]),
+				`"${PAYMENT}" left out something`,
+				{ ...payment, creditorName: undefined },
+			],
+			[
+				JSON.stringify([{ ...payment, creditorName: secret }]),
+				`"${PAYMENT}" are over the limit`,
+				{ ...payment, note: "a".repeat(4096) },
+			],
+			[
+				`[{"type":"${ACCOUNTS}","${secret}":1e999}]`,
+				"a number JSON cannot carry",
+			],
+			[
+				JSON.stringify(Array.from({ length: 65 }, () => ({ type: ACCOUNTS }))),
+				"more than 64",
+			],
+		];
+		for (const [details, reason, granted] of cases) {
+			warn.mockClear();
+			if (granted) validatePayment.mockReturnValueOnce(granted);
+			expect((await requestText(details)).body.error).toBe(
+				"invalid_authorization_details",
+			);
+			expect(warn).toHaveBeenCalledTimes(1);
+			const message = String(warn.mock.calls[0]?.[0]);
+			expect(message).toContain(reason);
+			expect(message).not.toContain(secret);
+		}
+		// What was always refused is the client's to fix, and stays out of the log.
+		warn.mockClear();
+		await requestText("[{");
+		await requestText(JSON.stringify([{ type: "unknown" }]));
+		await requestText(JSON.stringify([{ ...payment, debtorAccount: "DE00" }]));
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	it("holds what server code approves to the same checks", async () => {
+		const { authReqId } = await start({
+			resource,
+			authorization_details: JSON.stringify([accounts]),
+		});
+		const { requestId, user } = lastNotification!;
+		await expect(
+			auth.api.completeCibaRequest({
+				body: {
+					requestId,
+					userId: user.id,
+					decision: "approved",
+					authorizationDetails: [
+						{ ...accounts, limits: { max: Number.POSITIVE_INFINITY } },
+					],
+				},
+			}),
+		).rejects.toMatchObject({
+			body: { error: "invalid_authorization_details" },
+		});
+		expect((await poll(authReqId)).body.error).toBe("authorization_pending");
+	});
+
+	/** The wider rule for ID-JAGs does not apply here. */
+	it("leaves out a location under a resource, which CIBA matches exactly", async () => {
+		const under = { ...payment, locations: [`${resource}/payments`] };
+		const { authReqId, url } = await startPayment([under]);
+		await approve(url);
+		const issued = await poll(authReqId);
+		expect(issued.status).toBe(200);
+		expect(issued.body.authorization_details).toBeUndefined();
+	});
+
+	describe("a validate that still returns a boolean", () => {
+		it.each([true, false])(
+			"fails requests of its type and logs once what to return instead (%s)",
+			async (answer) => {
+				const instance = await getTestInstance({
+					baseURL,
+					plugins: [
+						jwt({ jwt: { issuer: baseURL } }),
+						oauthProvider({ loginPage: "/login", consentPage: "/consent" }),
+						ciba({
+							resultPage: "/ciba",
+							sendNotification,
+							authorizationDetailsTypes: {
+								// As JavaScript, or code that is not type-checked, passes it.
+								[PAYMENT]: {
+									validate: () => JSON.parse(String(answer)),
+								},
+								[ACCOUNTS]: { validate: (detail) => detail },
+							},
+						}),
+					],
+				});
+				const signedIn = await instance.signInWithTestUser();
+				const client = await instance.auth.api.adminCreateOAuthClient({
+					headers: signedIn.headers,
+					body: { grant_types: [CIBA_GRANT_TYPE], metadata: POLL },
+				});
+				const { logger } = await instance.auth.$context;
+				const logged = vi.spyOn(logger, "error").mockImplementation(() => {});
+				sendNotification.mockClear();
+				const request = (details: object[]) =>
+					bcAuthorize(
+						{
+							scope: "openid",
+							login_hint: signedIn.user.email,
+							authorization_details: JSON.stringify(details),
+						},
+						client,
+						instance.customFetchImpl,
+					);
+				for (let i = 0; i < 2; i++) {
+					const { status, body } = await request([{ type: PAYMENT }]);
+					expect(status).toBe(500);
+					expect(body.error).toBe("server_error");
+				}
+				expect(sendNotification).not.toHaveBeenCalled();
+				const messages = logged.mock.calls
+					.map(([message]) => String(message))
+					.filter((message) => message.includes("returned a boolean"));
+				expect(messages).toHaveLength(1);
+				expect(messages[0]).toContain(PAYMENT);
+				expect(messages[0]).toContain("safeParse(detail).data");
+				expect((await request([{ type: ACCOUNTS }])).status).toBe(200);
+			},
+		);
+	});
+
 	/**
 	 * @see https://www.rfc-editor.org/rfc/rfc9396.html#section-9.2
 	 */
@@ -2172,7 +2383,9 @@ describe("ciba authorization_details claim ownership", async () => {
 				resultPage: "/ciba",
 				interval: INTERVAL,
 				sendNotification,
-				authorizationDetailsTypes: { [PAYMENT]: { validate: () => true } },
+				authorizationDetailsTypes: {
+					[PAYMENT]: { validate: (detail) => detail },
+				},
 			}),
 		],
 	});

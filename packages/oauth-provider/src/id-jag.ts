@@ -672,11 +672,6 @@ async function grantRequestedDetails(
 			invalid,
 		},
 	);
-	// What `validate` added counts too: this library's accepting side measures
-	// the claim the same way, and would refuse the ID-JAG.
-	if (exceedsAuthorizationDetailsLength(JSON.stringify(details))) {
-		return invalid();
-	}
 	for (const location of locationsOf(details)) {
 		const resource = findCoveringResource(location, target.resources ?? []);
 		if (!resource || (resources.length && !resources.includes(resource))) {

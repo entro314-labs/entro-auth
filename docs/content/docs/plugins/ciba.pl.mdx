@@ -257,13 +257,29 @@ ciba({
   sendNotification,
   authorizationDetailsTypes: {
     payment_initiation: {
-      validate: (detail) => payment.safeParse(detail).success,
+      validate: (detail) => payment.safeParse(detail).data,
     },
   },
 });
 ```
 
-Sprawdzaj w `validate` każde pole i odrzucaj nieznane pola oraz brakujące wymagane. Klient wybiera każdą wartość, a użytkownik zatwierdza to, co na ich podstawie pokazują twoje strony.
+`validate` zwraca szczegół do przyznania albo nic, aby odrzucić żądanie. Sprawdzaj każde pole i odrzucaj nieznane pola oraz brakujące wymagane na każdym poziomie, jak robi to `z.strictObject`. Klient wybiera każdą wartość, a użytkownik zatwierdza to, co na ich podstawie pokazują twoje strony.
+
+Tylko to, co zwraca `validate`, jest pokazywane użytkownikowi, zapisywane i wydawane. Nie może w tym brakować niczego, co wysłał klient: żadnego pola na żadnym poziomie, żadnej zwykłej wartości z listy, w dowolnej kolejności, ani żadnego obiektu z listy, na tej samej pozycji. `validate` może dodawać pola i wpisy list oraz zmieniać zwykłą wartość pola, więc zachowaj równoważność tego, co normalizujesz.
+
+### Zmiana `validate`, które zwraca wartość logiczną \[#update-a-validate-that-returns-a-boolean]
+
+Do wersji 2.4 włącznie `validate` zwracało `true` lub `false`. Zwróć zamiast tego szczegół:
+
+```ts
+// Before: true or false, and the client's own object was granted
+validate: (detail) => payment.safeParse(detail).success,
+
+// After: the detail to grant, or undefined
+validate: (detail) => payment.safeParse(detail).data,
+```
+
+`validate`, które nadal zwraca wartość logiczną, powoduje, że każde żądanie z jego typem kończy się błędem `server_error`, a serwer zapisuje w logu raz dla każdego typu, co zmienić. `true` nie przyznaje tego, co wysłał klient. Serwer zapisuje też w logu ostrzeżenie, gdy odrzuca żądanie z powodu tego, co zwróciło `validate`.
 
 Dostawca obsługuje następnie każde żądanie z `authorization_details` w ten sposób:
 
@@ -272,7 +288,9 @@ Dostawca obsługuje następnie każde żądanie z `authorization_details` w ten 
    * Wartość nie jest niepustą tablicą obiektów JSON.
    * `type` nie jest wymieniony w `authorizationDetailsTypes`.
    * `type` nie należy do typów zarejestrowanych przez klienta, o ile klient jakieś zarejestrował.
-   * `validate` zwraca `false`.
+   * `validate` nie zwraca nic albo zwraca wartość, w której brakuje czegoś, co wysłał klient.
+   * Szczegół ma liczbę, której JSON nie przeniesie dokładnie, taką jak `1e999` lub liczba całkowita powyżej 2^53 - 1, albo pole o nazwie `__proto__`, `constructor` lub `prototype`, na dowolnym poziomie.
+   * Szczegółów jest więcej niż 64 albo mają ponad 4096 znaków po zakodowaniu URL, tak jak je wysłano lub jak zwróciło je `validate`.
 
    Bez `authorizationDetailsTypes` każde żądanie z `authorization_details` jest odrzucane w ten sposób.
 2. Pokazuje szczegóły użytkownikowi jako `authorizationDetails` w `sendNotification` i jako `authorization_details` na stronie zgody. Zatwierdzenie z linku przyznaje wszystkie.
@@ -282,7 +300,7 @@ Twoje API musi sprawdzić `authorization_details`, zanim wykona działanie. Na p
 
 Przyznane szczegóły należą do dostawcy. `customAccessTokenClaims` i `customClaims` zasobu nie mogą ich zastąpić ani dodać nowych, ani w tokenie, ani przy introspekcji.
 
-Szczegół, który wymienia `locations`, jest wydawany tylko w tokenie dla jednego z tych zasobów. Gdy odpytanie zawęża token do innych zasobów, ten szczegół jest pomijany w odpowiedzi i w tokenie (RFC 9396 §9.1). Szczegół bez `locations` trafia do każdego tokenu.
+Szczegół, który wymienia `locations`, jest wydawany tylko w tokenie dla jednego z tych zasobów. Gdy odpytanie zawęża token do innych zasobów, ten szczegół jest pomijany w odpowiedzi i w tokenie (RFC 9396 §9.1). Szczegół bez `locations` trafia do każdego tokenu. Lokalizacja musi być dokładnie identyfikatorem zasobu. Adres URL pod zasobem, który przyjmują [ID-JAG](/docs/plugins/oauth-provider/cross-app-access#accept-authorization-details), tutaj się nie liczy: gdy zarejestrowane są zarówno `https://api.example.com`, jak i `https://api.example.com/payments`, token dla pierwszego pokazałby szczegóły płatności.
 
 Odświeżony lub wymieniony token nie zawierałby szczegółów. Dlatego dostawca nie wydaje refresh tokenu, gdy użytkownik zatwierdza szczegóły autoryzacji, nawet przy `offline_access`, i pomija `offline_access` w zwracanym `scope`. Token exchange odrzuca token dostępu, który zawiera `authorization_details`.
 
@@ -366,15 +384,15 @@ To wywołanie pomija strony logowania, post-login i zgody dostawcy. Nie uruchami
 * pokazanie klienta, zakresów, komunikatu wiążącego i ewentualnego aktora, zanim użytkownik zatwierdzi żądanie, oraz
 * przekazanie `scopes` bez zakresów, które wymagają referencji, takich jak zakres organizacji.
 
-Bez `scopes` zatwierdzenie obejmuje wszystkie żądane zakresy. Bez `authorizationDetails` obejmuje wszystkie żądane szczegóły. Przekaż `[]`, aby nie przyznać żadnego. Każdy przekazany szczegół musi mieć `type`, który zawierało żądanie, i przejść `validate` tego typu. Możesz zmieniać pola szczegółu, na przykład konto wybrane przez użytkownika, więc przekazuj dokładnie to, co użytkownik zatwierdził.
+Bez `scopes` zatwierdzenie obejmuje wszystkie żądane zakresy. Bez `authorizationDetails` obejmuje wszystkie żądane szczegóły. Przekaż `[]`, aby nie przyznać żadnego. Każdy przekazany szczegół musi mieć `type`, który zawierało żądanie, i przejść `validate` tego typu, którego wynik jest tym, co zostaje przyznane. Możesz zmieniać pola szczegółu, na przykład konto wybrane przez użytkownika, więc przekazuj dokładnie to, co użytkownik zatwierdził.
 
 ID token zawiera tylko przekazane przez ciebie `auth_time`, `acr` i `amr`; bez `acr` podaje `"0"`.
 
-| Błąd                            | Znaczenie                                                                                                                               |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_request`               | Żądanie jest nieznane, już rozstrzygnięte, wygasło lub dotyczy innego użytkownika albo `acr` nie znajduje się w `acrValuesSupported`.   |
-| `invalid_scope`                 | `scopes` zawiera zakres, o który klient nie prosił, lub pomija `openid`. Żądanie nadal czeka na decyzję.                                |
-| `invalid_authorization_details` | Szczegół w `authorizationDetails` ma typ, którego nie zawierało żądanie, lub nie przechodzi `validate`. Żądanie nadal czeka na decyzję. |
+| Błąd                            | Znaczenie                                                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | Żądanie jest nieznane, już rozstrzygnięte, wygasło lub dotyczy innego użytkownika albo `acr` nie znajduje się w `acrValuesSupported`.                                                   |
+| `invalid_scope`                 | `scopes` zawiera zakres, o który klient nie prosił, lub pomija `openid`. Żądanie nadal czeka na decyzję.                                                                                |
+| `invalid_authorization_details` | Szczegół w `authorizationDetails` ma typ, którego nie zawierało żądanie, lub zostaje odrzucony tak, jak [żądanie klienta](#approve-structured-actions). Żądanie nadal czeka na decyzję. |
 
 ### Zatwierdzanie tylko we własnej aplikacji \[#approve-only-in-your-own-app]
 
@@ -498,7 +516,7 @@ export const cibaOptionsType = {
 			"Minimalna liczba sekund między odpytaniami o token, zwracana jako `interval`. Szybsze odpytanie otrzymuje `slow_down`; sam interwał się nie zmienia.",
 	},
 	authorizationDetailsTypes: {
-		type: "Record<string, { validate: (detail, { client }, ctx) => boolean | Promise<boolean> }>",
+		type: "Record<string, { validate: (detail, { client }, ctx) => detail | undefined | Promise<detail | undefined> }>",
 		description:
 			"Typy szczegółów autoryzacji RFC 9396, o które mogą prosić klienty, kluczowane po `type` i ogłaszane jako `authorization_details_types_supported`. `validate` musi sprawdzać każde pole typu. Bez tej opcji żądanie z `authorization_details` jest odrzucane. Zobacz [Zatwierdzanie ustrukturyzowanych działań](#approve-structured-actions).",
 	},
@@ -514,17 +532,17 @@ export const cibaOptionsType = {
 
 Endpoint backchannel zwraca te błędy z [CIBA §13](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#auth_error_response):
 
-| Błąd                            | Znaczenie                                                                                                                                                                                                  |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_request`               | Brakuje wymaganego parametru lub ma on nieprawidłową postać, żądanie używa innej wskazówki niż `login_hint` albo klient ping nie wysłał prawidłowego `client_notification_token`.                          |
-| `invalid_scope`                 | `scope` nie zawiera `openid`, klient nie może o niego prosić albo żądany zasób nie dopuszcza `openid`.                                                                                                     |
-| `invalid_client`                | Klient się nie uwierzytelnił, jest nieznany lub jest zarejestrowany jako klient publiczny. Zwracany ze statusem 401 i wyzwaniem (challenge) `WWW-Authenticate`.                                            |
-| `unauthorized_client`           | Klient nie jest zarejestrowany dla grantu CIBA z trybem dostarczania, który obsługuje ten serwer.                                                                                                          |
-| `invalid_binding_message`       | Komunikat wiążący ma więcej niż 64 znaki lub zawiera znaki sterujące albo niewidoczne znaki formatujące.                                                                                                   |
-| `unknown_user_id`               | Żaden użytkownik nie pasuje do `login_hint`.                                                                                                                                                               |
-| `invalid_target`                | `resource` ma nieprawidłową postać lub jest nieznany.                                                                                                                                                      |
-| `invalid_authorization_details` | `authorization_details` ma nieprawidłową postać, zawiera typ, którego nie ma w `authorizationDetailsTypes`, nie należy do typów zarejestrowanych przez klienta lub nie przechodzi `validate` swojego typu. |
-| `server_error`                  | `resolveActor` zwróciło aktora, który nie ma kształtu `act`.                                                                                                                                               |
+| Błąd                            | Znaczenie                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | Brakuje wymaganego parametru lub ma on nieprawidłową postać, żądanie używa innej wskazówki niż `login_hint` albo klient ping nie wysłał prawidłowego `client_notification_token`.                                   |
+| `invalid_scope`                 | `scope` nie zawiera `openid`, klient nie może o niego prosić albo żądany zasób nie dopuszcza `openid`.                                                                                                              |
+| `invalid_client`                | Klient się nie uwierzytelnił, jest nieznany lub jest zarejestrowany jako klient publiczny. Zwracany ze statusem 401 i wyzwaniem (challenge) `WWW-Authenticate`.                                                     |
+| `unauthorized_client`           | Klient nie jest zarejestrowany dla grantu CIBA z trybem dostarczania, który obsługuje ten serwer.                                                                                                                   |
+| `invalid_binding_message`       | Komunikat wiążący ma więcej niż 64 znaki lub zawiera znaki sterujące albo niewidoczne znaki formatujące.                                                                                                            |
+| `unknown_user_id`               | Żaden użytkownik nie pasuje do `login_hint`.                                                                                                                                                                        |
+| `invalid_target`                | `resource` ma nieprawidłową postać lub jest nieznany.                                                                                                                                                               |
+| `invalid_authorization_details` | `authorization_details` ma nieprawidłową postać, zawiera typ, którego nie ma w `authorizationDetailsTypes`, nie należy do typów zarejestrowanych przez klienta lub zostaje odrzucone przez `validate` swojego typu. |
+| `server_error`                  | `resolveActor` zwróciło aktora, który nie ma kształtu `act`.                                                                                                                                                        |
 
 Odpytanie o token zwraca:
 
@@ -573,7 +591,7 @@ Wtyczka dodaje jeden model, `cibaRequest`:
 * **Zdecydować może tylko wskazany użytkownik.** Zatwierdzenie z linku zawsze pokazuje zgodę, więc użytkownik, który otrzyma nieoczekiwane żądanie, może je odrzucić, a ktoś inny, kto zdobędzie link, nie może go ani zatwierdzić, ani odrzucić. `completeCibaRequest` również odrzuca decyzję dla każdego innego użytkownika, ale pomija zgodę: ufa, że twój serwer uwierzytelnił tego użytkownika i pokazał mu żądanie.
 * **Ogranicz, kogo klient może wskazać.** Każde żądanie wysyła powiadomienie do osoby, a `unknown_user_id` mówi klientowi, czy wskazówka pasowała do użytkownika, jak określa CIBA §13. Z każdego adresu IP można rozpocząć 10 żądań na minutę. Gdy każdy może zarejestrować klienta, rozwiązuj `login_hint` tylko na użytkowników, których klient już zna, jak pokazano w sekcji [Zarejestruj klienta](#register-a-client).
 * **Komunikat wiążący łączy oba urządzenia.** Proś klienty, aby wysyłały krótki, losowy `binding_message` i go wyświetlały, tak aby użytkownik mógł odróżnić swoje żądanie od żądania, które ktoś inny rozpoczął w tej samej chwili. Renderuj go jako tekst.
-* **Szczegóły autoryzacji pochodzą od klienta.** Dostawca sprawdza tylko ich kształt i typ, a każde pole zostawia twojej funkcji `validate`. Waliduj ściśle, renderuj je jako tekst i niech twoje API samo egzekwuje przyznane szczegóły.
+* **Szczegóły autoryzacji pochodzą od klienta.** Dostawca sprawdza ich kształt i typ oraz to, czy `validate` zwraca wszystko, co wysłał klient. To, co może zawierać każde pole, sprawdza twoja funkcja `validate`. Waliduj ściśle, renderuj je jako tekst i niech twoje API samo egzekwuje przyznane szczegóły.
 * **Aktor to twoja asercja.** Serwery zasobów ufają `act` tak samo jak `sub`. Zwracaj aktora z `resolveActor` dopiero wtedy, gdy twój serwer go zweryfikował, i pokaż go użytkownikowi, zanim ten zatwierdzi żądanie.
 * **Wywołanie zwrotne ping trafia tylko do bezpiecznych endpointów.** Rejestracja i każde żądanie sprawdzają, czy endpoint powiadomień jest bezwzględnym adresem `https` na publicznym hoście, bez danych uwierzytelniających i fragmentu, według tych samych zasad co `backchannel_logout_uri`. Przed każdym pingiem serwer dodatkowo ponownie sprawdza zapisany endpoint, rozwiązuje jego host i pomija ping, jeśli którykolwiek adres nie jest publiczny. Zobacz [Tryb ping](#ping-mode), aby dowiedzieć się, czego to nie obejmuje, i ograniczaj wychodzący ruch sieciowy tam, gdzie możesz.
 * **Tokeny są wydawane jeden raz.** Zatwierdzone żądanie jest przejmowane i usuwane w jednym atomowym kroku, więc z dwóch równoczesnych odpytań tokeny otrzymuje tylko jedno. Przejęcie następuje po [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance), więc odmowa w tym hooku pozostawia żądanie zatwierdzone. Równoczesne odpytania mogą dotrzeć do tego hooka, zanim jedno z nich wygra przejęcie, więc hook z efektami ubocznymi może uruchomić się więcej niż raz dla jednego zatwierdzenia. `auth_req_id` jest przechowywany w postaci hasha.

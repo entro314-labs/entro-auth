@@ -257,13 +257,29 @@ ciba({
   sendNotification,
   authorizationDetailsTypes: {
     payment_initiation: {
-      validate: (detail) => payment.safeParse(detail).success,
+      validate: (detail) => payment.safeParse(detail).data,
     },
   },
 });
 ```
 
-Check every field in `validate`, and reject unknown fields and missing required ones. The client chooses every value, and the user approves what your pages show from it.
+`validate` returns the detail to grant, or nothing to refuse the request. Check every field, and refuse unknown fields and missing required ones at every depth, as `z.strictObject` does. The client chooses every value, and the user approves what your pages show from it.
+
+Only what `validate` returns is shown to the user, stored, and issued. Nothing the client sent may be missing from it: every field at every depth, every plain value of a list, in any order, and every object of a list, at the same position. `validate` may add fields and list entries, and may change the plain value of a field, so keep what you normalize equivalent.
+
+### Update a `validate` that returns a boolean
+
+Up to 2.4, `validate` returned `true` or `false`. Return the detail instead:
+
+```ts
+// Before: true or false, and the client's own object was granted
+validate: (detail) => payment.safeParse(detail).success,
+
+// After: the detail to grant, or undefined
+validate: (detail) => payment.safeParse(detail).data,
+```
+
+A `validate` that still returns a boolean fails every request with its type with `server_error`, and the server logs once per type what to change. `true` does not grant what the client sent. The server also logs a warning when it refuses a request because of what `validate` returned.
 
 The provider then handles each request with `authorization_details` as follows:
 
@@ -272,7 +288,9 @@ The provider then handles each request with `authorization_details` as follows:
    * The value is not a non-empty JSON array of objects.
    * A `type` is not listed in `authorizationDetailsTypes`.
    * A `type` is not among the types the client registered, when it registered any.
-   * `validate` returns `false`.
+   * `validate` returns nothing, or a value that leaves out something the client sent.
+   * A detail has a number JSON cannot carry exactly, such as `1e999` or an integer beyond 2^53 - 1, or a field named `__proto__`, `constructor`, or `prototype`, at any depth.
+   * There are more than 64 details, or more than 4096 characters of them once URL-encoded, as sent or as `validate` returned them.
 
    Without `authorizationDetailsTypes`, every request with `authorization_details` is rejected this way.
 2. It shows the details to the user, as `authorizationDetails` in `sendNotification` and as `authorization_details` on the consent page. Approval from the link grants all of them.
@@ -282,7 +300,7 @@ Your API must check `authorization_details` before it acts. For example, it chec
 
 The granted details belong to the provider. `customAccessTokenClaims` and a resource's `customClaims` cannot replace them or add any, in the token or at introspection.
 
-A detail that lists `locations` is issued only in a token for one of those resources. When the poll narrows the token to other resources, that detail is left out of the response and the token (RFC 9396 §9.1). A detail without `locations` goes to every token.
+A detail that lists `locations` is issued only in a token for one of those resources. When the poll narrows the token to other resources, that detail is left out of the response and the token (RFC 9396 §9.1). A detail without `locations` goes to every token. A location must be exactly the identifier of a resource. A URL under a resource, which [ID-JAGs](/docs/plugins/oauth-provider/cross-app-access#accept-authorization-details) accept, does not count here: with `https://api.example.com` and `https://api.example.com/payments` both registered, a token for the first would show the details of a payment.
 
 A refreshed or exchanged token would not carry the details. So the provider issues no refresh token when the user approves authorization details, even with `offline_access`, and leaves `offline_access` out of the returned `scope`. Token exchange rejects an access token that carries `authorization_details`.
 
@@ -366,15 +384,15 @@ This call skips the provider's sign-in, post-login, and consent pages. It does n
 * showing the client, the scopes, the binding message, and any actor before the user approves, and
 * passing `scopes` without any scope that needs a reference, such as an organization scope.
 
-Without `scopes`, the approval covers every requested scope. Without `authorizationDetails`, it covers every requested detail. Pass `[]` to grant none. Each detail you pass must have a `type` the request carried and pass that type's `validate`. You can change a detail's fields, such as the account the user picked, so pass exactly what the user approved.
+Without `scopes`, the approval covers every requested scope. Without `authorizationDetails`, it covers every requested detail. Pass `[]` to grant none. Each detail you pass must have a `type` the request carried and pass that type's `validate`, whose result is what is granted. You can change a detail's fields, such as the account the user picked, so pass exactly what the user approved.
 
 The ID token carries only the `auth_time`, `acr`, and `amr` you pass; without `acr` it reports `"0"`.
 
-| Error                           | Meaning                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `invalid_request`               | The request is unknown, already decided, expired, or for another user, or `acr` is not in `acrValuesSupported`.          |
-| `invalid_scope`                 | `scopes` includes a scope the client did not request, or leaves out `openid`. The request stays pending.                 |
-| `invalid_authorization_details` | A detail in `authorizationDetails` has a type the request did not carry, or fails `validate`. The request stays pending. |
+| Error                           | Meaning                                                                                                                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | The request is unknown, already decided, expired, or for another user, or `acr` is not in `acrValuesSupported`.                                                                  |
+| `invalid_scope`                 | `scopes` includes a scope the client did not request, or leaves out `openid`. The request stays pending.                                                                         |
+| `invalid_authorization_details` | A detail in `authorizationDetails` has a type the request did not carry, or is refused as [a client's request would be](#approve-structured-actions). The request stays pending. |
 
 ### Approve only in your own app
 
@@ -498,7 +516,7 @@ export const cibaOptionsType = {
 			"Minimum seconds between token polls, returned as `interval`. A faster poll receives `slow_down`; the interval itself does not change.",
 	},
 	authorizationDetailsTypes: {
-		type: "Record<string, { validate: (detail, { client }, ctx) => boolean | Promise<boolean> }>",
+		type: "Record<string, { validate: (detail, { client }, ctx) => detail | undefined | Promise<detail | undefined> }>",
 		description:
 			"RFC 9396 authorization details types clients may request, keyed by `type` and advertised as `authorization_details_types_supported`. `validate` must check every field of the type. Without this option, a request with `authorization_details` is rejected. See [Approve structured actions](#approve-structured-actions).",
 	},
@@ -514,17 +532,17 @@ export const cibaOptionsType = {
 
 The backchannel endpoint returns these [CIBA §13](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#auth_error_response) errors:
 
-| Error                           | Meaning                                                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `invalid_request`               | A required parameter is missing or malformed, the request uses a hint other than `login_hint`, or a ping client sent no valid `client_notification_token`.               |
-| `invalid_scope`                 | `scope` does not include `openid`, the client may not request it, or a requested resource does not allow `openid`.                                                       |
-| `invalid_client`                | The client did not authenticate, is unknown, or is registered as a public client. Returned with status 401 and a `WWW-Authenticate` challenge.                           |
-| `unauthorized_client`           | The client is not registered for the CIBA grant with a delivery mode this server supports.                                                                               |
-| `invalid_binding_message`       | The binding message is longer than 64 characters or contains control or invisible formatting characters.                                                                 |
-| `unknown_user_id`               | No user matches the `login_hint`.                                                                                                                                        |
-| `invalid_target`                | A `resource` is malformed or unknown.                                                                                                                                    |
-| `invalid_authorization_details` | `authorization_details` is malformed, has a type that is not in `authorizationDetailsTypes`, is not among the client's registered types, or fails its type's `validate`. |
-| `server_error`                  | `resolveActor` returned an actor without the `act` shape.                                                                                                                |
+| Error                           | Meaning                                                                                                                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | A required parameter is missing or malformed, the request uses a hint other than `login_hint`, or a ping client sent no valid `client_notification_token`.                       |
+| `invalid_scope`                 | `scope` does not include `openid`, the client may not request it, or a requested resource does not allow `openid`.                                                               |
+| `invalid_client`                | The client did not authenticate, is unknown, or is registered as a public client. Returned with status 401 and a `WWW-Authenticate` challenge.                                   |
+| `unauthorized_client`           | The client is not registered for the CIBA grant with a delivery mode this server supports.                                                                                       |
+| `invalid_binding_message`       | The binding message is longer than 64 characters or contains control or invisible formatting characters.                                                                         |
+| `unknown_user_id`               | No user matches the `login_hint`.                                                                                                                                                |
+| `invalid_target`                | A `resource` is malformed or unknown.                                                                                                                                            |
+| `invalid_authorization_details` | `authorization_details` is malformed, has a type that is not in `authorizationDetailsTypes`, is not among the client's registered types, or is refused by its type's `validate`. |
+| `server_error`                  | `resolveActor` returned an actor without the `act` shape.                                                                                                                        |
 
 The token poll returns:
 
@@ -573,7 +591,7 @@ The plugin adds one model, `cibaRequest`:
 * **Only the named user can decide.** Approval from the link always shows consent, so a user who receives a request they did not expect can deny it, and someone else who gets hold of the link cannot approve or deny it. `completeCibaRequest` also refuses a decision for any other user, but it skips consent: it trusts your server to have authenticated that user and shown them the request.
 * **Limit who a client can name.** Each request notifies a person, and `unknown_user_id` tells the client whether a hint matched a user, as CIBA §13 specifies. Each IP address can start 10 requests per minute. When anyone can register a client, resolve `login_hint` only to users the client already knows, as shown in [Register a client](#register-a-client).
 * **The binding message ties the two devices together.** Ask clients to send a short, random `binding_message` and to display it, so the user can tell their request apart from one someone else started at the same moment. Render it as text.
-* **Authorization details come from the client.** The provider checks only their shape and type, and leaves each field to your `validate`. Validate strictly, render them as text, and have your API enforce the granted details itself.
+* **Authorization details come from the client.** The provider checks their shape and type, and that `validate` returns everything the client sent. What each field may say is for your `validate` to check. Validate strictly, render them as text, and have your API enforce the granted details itself.
 * **The actor is your assertion.** Resource servers trust `act` as they trust `sub`. Return an actor from `resolveActor` only after your server has verified it, and show it to the user before they approve.
 * **The ping callback only reaches safe endpoints.** Registration and each request check that the notification endpoint is absolute `https` on a public host, with no credentials or fragment, the same rules as `backchannel_logout_uri`. Before each ping, the server also checks the stored endpoint again and resolves its host, and skips the ping if any address is not public. See [Ping mode](#ping-mode) for what this does not cover, and restrict outbound network access where you can.
 * **Tokens are issued once.** An approved request is claimed and deleted in one atomic step, so of two concurrent polls only one receives tokens. The claim comes after [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance), so a refusal there keeps the request approved. Concurrent polls can each reach that hook before one wins the claim, so a hook with side effects can run more than once for one approval. The `auth_req_id` is stored hashed.

@@ -14,17 +14,32 @@ export type CibaDeliveryMode = "poll" | "ping";
 /** An authorization details type clients may request. */
 export interface CibaAuthorizationDetailsType {
 	/**
-	 * Return `true` when the detail is valid for this type. Check every field,
-	 * and reject unknown fields, invalid values, and missing required fields
-	 * (RFC 9396 §5): the client receives `invalid_authorization_details`. Runs
-	 * for each detail a client requests and each one server code approves
-	 * through `completeCibaRequest`.
+	 * Checks one detail and returns the detail to grant, or nothing to refuse:
+	 * the client receives `invalid_authorization_details`. The argument is
+	 * untrusted: check every field, and refuse unknown fields, invalid values,
+	 * and missing required fields (RFC 9396 §5). Runs for each detail a client
+	 * requests and each one server code approves through `completeCibaRequest`.
+	 *
+	 * Only the returned value is shown to the user, stored and issued. The
+	 * request is refused when it leaves out anything the detail has: the `type`
+	 * must be the same, every field must be there at every depth and not turned
+	 * into `null`, every plain value of a list must be in the returned list, and
+	 * an object or list in a list must be matched by one at the same position.
+	 * You may add fields and list entries, and change the plain value of a
+	 * field, so a value you normalize is yours to keep equivalent.
+	 *
+	 * A number JSON cannot carry exactly (not finite, `-0`, or an integer beyond
+	 * 2^53 - 1) and a field named `__proto__`, `constructor` or `prototype` are
+	 * refused before the call and in what you return.
+	 *
+	 * Returning a boolean, as this function once did, fails the request with
+	 * `server_error` and is logged.
 	 */
 	validate: (
 		detail: OAuthAuthorizationDetail,
 		input: { client: SchemaClient<Scope[]> },
 		ctx: GenericEndpointContext,
-	) => Awaitable<boolean>;
+	) => Awaitable<OAuthAuthorizationDetail | null | undefined>;
 }
 
 /**
@@ -222,7 +237,7 @@ export interface CibaSharedOptions {
 	 * authorizationDetailsTypes: {
 	 * 	payment_initiation: {
 	 * 		// A `z.strictObject`, so unknown fields fail.
-	 * 		validate: (detail) => paymentSchema.safeParse(detail).success,
+	 * 		validate: (detail) => paymentSchema.safeParse(detail).data,
 	 * 	},
 	 * }
 	 * ```
