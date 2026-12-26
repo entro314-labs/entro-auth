@@ -83,6 +83,10 @@ describe("authorization details locations", () => {
 		],
 		["malformed percent encoding", `${api}/%zz`, api],
 		["a cut-off percent encoding", `${api}/a%2`, api],
+		["an overlong encoded slash", `${api}/a%c0%afb`, api],
+		["overlong encoded dot segments", `${api}/%c0%ae%c0%ae/admin`, api],
+		["a byte that is no UTF-8", `${api}/a%ff`, api],
+		["half of an encoded character", `${api}/caf%e9`, api],
 		["an encoded slash", `${api}/group%2Fproject`, api],
 		["an encoded backslash", `${api}/a%5Cb`, api],
 		["an encoded letter", `${api}/%61dmin`, api],
@@ -191,6 +195,9 @@ describe("authorization details locations", () => {
 			"%2561dmin/x",
 			"Admin/x",
 			"ADMIN",
+			"admin%c0%afx",
+			"admin%EF%BC%8Fx",
+			"%EF%BD%81dmin/x",
 		]) {
 			expect(
 				findCoveringResource(`${api}/${spelling}`, registered),

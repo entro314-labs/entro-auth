@@ -1937,6 +1937,30 @@ describe("ID-JAG", () => {
 					).toMatchObject(invalidClaim);
 				});
 
+				it.each([
+					["a number JSON cannot carry", '{"type":"payment","max":1e999}'],
+					["a __proto__ field", '{"type":"payment","__proto__":{"max":"10"}}'],
+					[
+						"a field its validate strips",
+						'{"type":"payment","amount":{"max":"10"}}',
+					],
+				])("refuses %s, as when issuing", async (_, detail) => {
+					const { crafted, claims, redeem } = await bootDetails({
+						rasGrant: {
+							authorizationDetailsTypes: {
+								payment: { validate: () => ({ type: "payment", amount: {} }) },
+							},
+						},
+					});
+					const payload = JSON.stringify({
+						...claims,
+						authorization_details: "details",
+					}).replace('"details"', `[${detail}]`);
+					expect(
+						(await redeem(await crafted.signText(payload))).error,
+					).toMatchObject(invalidClaim);
+				});
+
 				it("does not spend a refused ID-JAG", async () => {
 					const validate = vi
 						.fn((detail: OAuthAuthorizationDetail) => detail)
@@ -2232,6 +2256,7 @@ describe("ID-JAG", () => {
 							`${mcp}/admin%2Fx`,
 							`${mcp}//admin/x`,
 							`${mcp}/admin;p=1/x`,
+							`${mcp}/admin%c0%afx`,
 						])("refuses the spelling %s", async (location) => {
 							const { present, createRasClient } = await bootDetails(nested);
 							const client = await createRasClient({

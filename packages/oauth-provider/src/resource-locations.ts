@@ -18,6 +18,19 @@ const AMBIGUOUS_ENCODING =
 	/%(?:2d|2e|3[\dbf]|4[1-9a-f]|5[0-9af]|6[1-9a-f]|7[0-9aef]|23|2f|5c|[01][\da-f]|25[\da-f]{2})/i;
 const DOT_SEGMENT = /\/\.{1,2}(?=\/|$)/;
 
+/**
+ * Whether a path's encoded bytes are valid UTF-8. A lenient server can read
+ * others as a delimiter, such as `%c0%af` as `/`.
+ */
+function isValidEncoding(path: string): boolean {
+	try {
+		decodeURIComponent(path);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 interface CanonicalUrl {
 	origin: string;
 	path: string;
@@ -38,6 +51,7 @@ function parseCanonicalUrl(value: string): CanonicalUrl | undefined {
 		!PATH.test(path) ||
 		AMBIGUOUS_ENCODING.test(path) ||
 		DOT_SEGMENT.test(path) ||
+		!isValidEncoding(path) ||
 		!URL.canParse(value)
 	) {
 		return undefined;
@@ -78,7 +92,8 @@ function covers(resource: CanonicalUrl, location: CanonicalUrl): boolean {
 
 /**
  * The segments of a path as the most lenient server could read them: decoded
- * twice, without path parameters and empty segments, in one letter case.
+ * twice, without path parameters and empty segments, in one letter case and
+ * one form of each Unicode character.
  */
 function looseSegments(path: string): string[] {
 	let decoded = path;
@@ -91,6 +106,7 @@ function looseSegments(path: string): string[] {
 		}
 	}
 	return decoded
+		.normalize("NFKC")
 		.toLowerCase()
 		.split(/[\\/]/)
 		.map((segment) => segment.replace(/;.*/s, ""))
