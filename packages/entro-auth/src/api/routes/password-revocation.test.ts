@@ -763,10 +763,11 @@ describe("a password whose write goes wrong", () => {
 	const everywhere = [...resets, "/change-password"] as const;
 	type Path = (typeof everywhere)[number];
 
-	const start = async (transactions = false) => {
+	const start = async (transactions = false, secondaryStorage = false) => {
 		const told: string[] = [];
 		const world = await setup({
 			transactions,
+			secondaryStorage,
 			plugins: [
 				{
 					id: "listens",
@@ -848,7 +849,7 @@ describe("a password whose write goes wrong", () => {
 			const proofLeft = (await world.uses[path]()).status === 200;
 			return { ...seen, proofLeft };
 		};
-		return { ...world, told, breakWrite, left };
+		return { ...world, attacker, told, breakWrite, left };
 	};
 	const saved = (path: Path) => ({
 		signsIn: "new",
@@ -948,6 +949,50 @@ describe("a password whose write goes wrong", () => {
 				// Whether the new session is one of the new password is not known.
 				caller: false,
 			});
+		},
+	);
+
+	it.each(everywhere)(
+		"is found out on a second look, and given to the user's other accounts (%s)",
+		async (path) => {
+			const world = await start();
+			const { internalAdapter, user } = world;
+			await internalAdapter.linkAccount({
+				userId: user.id,
+				providerId: "credential",
+				accountId: user.id,
+				password: "hash:another-password-1",
+				createdAt: new Date(Date.now() + 1000),
+			});
+			world.breakWrite({ wrote: true, answer: "error" }, 1);
+			await isUnfinished(path, await world.routes[path]());
+			vi.restoreAllMocks();
+			const hashes = (await internalAdapter.findAccounts(user.id)).map(
+				({ password }) => password,
+			);
+			expect(hashes).toEqual([`hash:${NEW}`, `hash:${NEW}`]);
+		},
+	);
+
+	it.each(everywhere)(
+		"ends a session that the list in secondary storage has missed (%s)",
+		async (path) => {
+			const world = await start(false, true);
+			const { memory, user, attacker } = world;
+			const key = `active-sessions-${user.id}`;
+			const list: { token: string }[] = JSON.parse(
+				memory.stored.get(key) ?? "[]",
+			);
+			const others = list.filter(
+				({ token }) => !attacker.get("cookie")?.includes(token),
+			);
+			expect(others).toHaveLength(list.length - 1);
+			memory.stored.set(key, JSON.stringify(others));
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			world.breakWrite({ wrote: true, answer: "error" }, 1);
+			await isUnfinished(path, await world.routes[path]());
+			vi.restoreAllMocks();
+			expect(await world.isLive(attacker)).toBe(false);
 		},
 	);
 
