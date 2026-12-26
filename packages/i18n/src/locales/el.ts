@@ -44,6 +44,8 @@ export const el: TranslationDictionary = {
 	VALIDATION_ERROR: "Τα στοιχεία δεν είναι έγκυρα",
 	MISSING_FIELD: "Το πεδίο είναι υποχρεωτικό",
 	PASSWORD_ALREADY_SET: "Ο χρήστης έχει ήδη ορίσει κωδικό",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Ο κωδικός άλλαξε, αλλά το αίτημα δεν ολοκληρώθηκε",
 	ID_TOKEN_NOT_SUPPORTED: "Το id_token δεν υποστηρίζεται",
 	INVALID_ID_TOKEN_NONCE:
 		"Το nonce του id_token λείπει, έχει λήξει ή είναι άγνωστο",

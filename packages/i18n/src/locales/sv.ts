@@ -43,6 +43,8 @@ export const sv: TranslationDictionary = {
 	VALIDATION_ERROR: "Valideringsfel",
 	MISSING_FIELD: "Det här fältet är obligatoriskt",
 	PASSWORD_ALREADY_SET: "Användaren har redan ett lösenord inställt",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Lösenordet har ändrats, men begäran kunde inte slutföras",
 	ID_TOKEN_NOT_SUPPORTED: "id_token stöds inte",
 	INVALID_ID_TOKEN_NONCE: "id_token-nonce saknas, har gått ut eller är okänd",
 	ID_TOKEN_NONCE_NOT_ENABLED:

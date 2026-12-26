@@ -41,6 +41,8 @@ export const bn: TranslationDictionary = {
 	VALIDATION_ERROR: "যাচাইকরণ ত্রুটি",
 	MISSING_FIELD: "এই ক্ষেত্রটি আবশ্যক",
 	PASSWORD_ALREADY_SET: "ব্যবহারকারীর পাসওয়ার্ড ইতিমধ্যে সেট করা আছে",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"পাসওয়ার্ড পরিবর্তন হয়েছে, কিন্তু অনুরোধটি সম্পূর্ণ করা যায়নি",
 	ID_TOKEN_NOT_SUPPORTED: "id_token সমর্থিত নয়",
 	INVALID_ID_TOKEN_NONCE: "id_token nonce অনুপস্থিত, মেয়াদোত্তীর্ণ বা অজানা",
 	ID_TOKEN_NONCE_NOT_ENABLED: "এই প্রদানকারীর জন্য ইস্যু করা id_token nonce সক্রিয় নেই",

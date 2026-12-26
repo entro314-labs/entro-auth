@@ -42,6 +42,8 @@ export const ko: TranslationDictionary = {
 	VALIDATION_ERROR: "유효성 검사 오류",
 	MISSING_FIELD: "이 필드는 필수입니다",
 	PASSWORD_ALREADY_SET: "사용자에게 이미 비밀번호가 설정되어 있습니다",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"비밀번호가 변경되었지만 요청을 완료하지 못했습니다",
 	ID_TOKEN_NOT_SUPPORTED: "id_token은 지원되지 않습니다",
 	INVALID_ID_TOKEN_NONCE:
 		"id_token nonce가 없거나, 만료되었거나, 알 수 없습니다",
