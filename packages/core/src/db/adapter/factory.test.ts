@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import type { EntroAuthOptions } from "../../types";
 import { createAdapterFactory } from "./factory";
@@ -1006,5 +1007,71 @@ describe("legacy adapter atomic fallbacks", () => {
 		expect(
 			await first.incrementOne({ ...missing, increment: { attempts: 1 } }),
 		).toBeNull();
+	});
+});
+
+describe("debug logs of a condition on a password", () => {
+	const OLD = "the-old-hash";
+	const NEW = "the-new-hash";
+	const where = [
+		{ field: "id", value: "account-1" },
+		{ field: "password", value: OLD },
+	];
+
+	const setup = (fieldName?: string) => {
+		const lines: string[] = [];
+		for (const method of ["log", "info", "warn", "error"] as const) {
+			vi.spyOn(console, method).mockImplementation((...args) => {
+				lines.push(inspect(args, { depth: 10 }));
+			});
+		}
+		const row = { id: "account-1", [fieldName ?? "password"]: NEW };
+		const adapter = createAdapterFactory({
+			config: { adapterId: "logs", adapterName: "Logs", debugLogs: true },
+			adapter: () => ({
+				create: async ({ data }) => data,
+				update: async () => null,
+				updateMany: async () => 1,
+				findOne: async () => null,
+				findMany: async () => [],
+				delete: async () => {},
+				deleteMany: async () => 0,
+				consumeOne: async () => null,
+				incrementOne: async <T>() => row as T,
+				count: async () => 0,
+			}),
+		})(fieldName ? { account: { fields: { password: fieldName } } } : {});
+		return { adapter, output: () => lines.join("\n") };
+	};
+
+	it.each([undefined, "secret_hash"])(
+		"leave the hashes of a guarded write out (column: %s)",
+		async (fieldName) => {
+			const { adapter, output } = setup(fieldName);
+			const written = await adapter.incrementOne<{ password: string }>({
+				model: "account",
+				where,
+				increment: {},
+				set: { password: NEW },
+			});
+			// What is returned is whole.
+			expect(written?.password).toBe(NEW);
+			expect(output()).toContain("IncrementOne");
+			expect(output()).toContain("account-1");
+			expect(output()).not.toContain(OLD);
+			expect(output()).not.toContain(NEW);
+		},
+	);
+
+	it("leave it out of every other method's condition", async () => {
+		const { adapter, output } = setup();
+		const model = "account";
+		await adapter.findOne({ model, where });
+		await adapter.findMany({ model, where });
+		await adapter.delete({ model, where });
+		await adapter.deleteMany({ model, where });
+		await adapter.consumeOne({ model, where });
+		expect(output().match(/account-1/g)).toHaveLength(5);
+		expect(output()).not.toContain(OLD);
 	});
 });

@@ -122,6 +122,35 @@ export const createAdapterFactory =
 		// End-user's Entro Auth instance's schema
 		const schema = getAuthTables(options);
 
+		/**
+		 * A condition, or the fields of a row, as the debug log may show it. The
+		 * hash of a password stays out: a guarded write names the one it replaces.
+		 */
+		const HIDDEN = "[hidden]";
+		const isPassword = (modelKey: string, field: string) =>
+			field === "password" ||
+			field === schema[modelKey]?.fields.password?.fieldName;
+		const loggedWhere = <W extends Where[] | undefined>(
+			modelKey: string,
+			where: W,
+		) =>
+			where?.map((clause) =>
+				isPassword(modelKey, clause.field) && clause.value !== null
+					? { ...clause, value: HIDDEN }
+					: clause,
+			);
+		const loggedRow = (
+			modelKey: string,
+			row: Record<string, unknown> | null | undefined,
+		) =>
+			row &&
+			Object.fromEntries(
+				Object.entries(row).map(([field, value]) => [
+					field,
+					isPassword(modelKey, field) && value ? HIDDEN : value,
+				]),
+			);
+
 		const debugLog = (...args: any[]) => {
 			if (config.debugLogs === true || typeof config.debugLogs === "object") {
 				const logger = createLogger({ level: "info" });
@@ -1194,7 +1223,7 @@ export const createAdapterFactory =
 					{ method: "findOne" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 3)}`,
 					`${formatMethod("findOne")}:`,
-					{ model, where, select, join },
+					{ model, where: loggedWhere(modelKey, where), select, join },
 				);
 
 				const res = await withSpan(
@@ -1286,7 +1315,14 @@ export const createAdapterFactory =
 					{ method: "findMany" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 3)}`,
 					`${formatMethod("findMany")}:`,
-					{ model, where, limit, sortBy, offset, join },
+					{
+						model,
+						where: loggedWhere(modelKey, where),
+						limit,
+						sortBy,
+						offset,
+						join,
+					},
 				);
 				const res = await withSpan(
 					`db findMany ${model}`,
@@ -1355,7 +1391,7 @@ export const createAdapterFactory =
 					{ method: "delete" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 2)}`,
 					`${formatMethod("delete")}:`,
-					{ model, where },
+					{ model, where: loggedWhere(modelKey, where) },
 				);
 				await withSpan(
 					`db delete ${model}`,
@@ -1397,7 +1433,7 @@ export const createAdapterFactory =
 					{ method: "deleteMany" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 2)}`,
 					`${formatMethod("deleteMany")} ${formatAction("DeleteMany")}:`,
-					{ model, where },
+					{ model, where: loggedWhere(modelKey, where) },
 				);
 				const res = await withSpan(
 					`db deleteMany ${model}`,
@@ -1440,7 +1476,7 @@ export const createAdapterFactory =
 					{ method: "consumeOne" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 3)}`,
 					`${formatMethod("consumeOne")} ${formatAction("ConsumeOne")}:`,
-					{ model, where },
+					{ model, where: loggedWhere(modelKey, where) },
 				);
 
 				const res = await withSpan(
@@ -1520,7 +1556,12 @@ export const createAdapterFactory =
 					{ method: "incrementOne" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(1, 3)}`,
 					`${formatMethod("incrementOne")} ${formatAction("IncrementOne")}:`,
-					{ model, where, increment: unsafeIncrement, set: unsafeSet },
+					{
+						model,
+						where: loggedWhere(modelKey, where),
+						increment: unsafeIncrement,
+						set: loggedRow(modelKey, unsafeSet),
+					},
 				);
 
 				const mappedKeys = config.mapKeysTransformInput ?? {};
@@ -1572,7 +1613,10 @@ export const createAdapterFactory =
 					{ method: "incrementOne" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(2, 3)}`,
 					`${formatMethod("incrementOne")} ${formatAction("DB Result")}:`,
-					{ model, data: res },
+					{
+						model,
+						data: loggedRow(modelKey, res as Record<string, unknown> | null),
+					},
 				);
 				let transformed: any = res;
 				if (!config.disableTransformOutput && res) {
@@ -1587,7 +1631,7 @@ export const createAdapterFactory =
 					{ method: "incrementOne" },
 					`${formatTransactionId(thisTransactionId)} ${formatStep(3, 3)}`,
 					`${formatMethod("incrementOne")} ${formatAction("Parsed Result")}:`,
-					{ model, data: transformed },
+					{ model, data: loggedRow(modelKey, transformed) },
 				);
 				return transformed as T | null;
 			},
@@ -1613,7 +1657,7 @@ export const createAdapterFactory =
 					`${formatMethod("count")}:`,
 					{
 						model,
-						where,
+						where: loggedWhere(modelKey, where),
 					},
 				);
 				const res = await withSpan(
