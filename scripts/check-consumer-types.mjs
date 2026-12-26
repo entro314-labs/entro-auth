@@ -111,6 +111,7 @@ const plugins = {
 	"api-key": { name: "apiKey", call: "apiKey()" },
 	ciba: { name: "ciba", call: "ciba({} as Parameters<typeof ciba>[0])" },
 	cimd: { name: "cimd", call: "cimd({} as Parameters<typeof cimd>[0])" },
+	cloudflare: { name: "cloudflare", call: "cloudflare()" },
 	expo: { name: "expo", call: "expo()" },
 	i18n: { name: "i18n", call: "i18n({ translations: {} })" },
 	infra: {
