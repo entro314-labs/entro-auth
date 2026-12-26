@@ -1044,3 +1044,60 @@ describe("a bearer token whose session ends while the request runs", () => {
 		},
 	);
 });
+
+describe("a cookie cache in parts, signing in beside a bearer token", () => {
+	it.each([
+		{ name: "held to a second step", secondStep: true },
+		{ name: "at once", secondStep: false },
+	])(
+		"does not outlast the session it is of ($name)",
+		async ({ secondStep }) => {
+			const instance = await getTestInstance({
+				session: { cookieCache: { enabled: true } },
+				user: {
+					additionalFields: { bio: { type: "string", required: false } },
+				},
+				plugins: [twoFactor()],
+			});
+			const next = { email: "next@test.com", password: "password1234" };
+			await send(instance, "/sign-up/email", { body: { ...next, name: "N" } });
+			await instance.db.update({
+				model: "user",
+				where: [{ field: "email", value: next.email }],
+				update: { twoFactorEnabled: secondStep },
+			});
+			const sent = await send(instance, "/sign-in/email", { body: PERSON });
+			const headers = withCookies(
+				await send(instance, "/sign-up/email", {
+					body: {
+						email: "other@test.com",
+						password: "password1234",
+						name: "O",
+						bio: "long ".repeat(1500),
+					},
+				}),
+			);
+			const parts = [
+				...(headers.get("cookie") ?? "").matchAll(/[^; ]*session_data\.\d+/g),
+			].map(([name]) => name);
+			expect(parts.length).toBeGreaterThan(1);
+			headers.set(
+				"authorization",
+				`Bearer ${sent.headers.get("set-auth-token")}`,
+			);
+
+			const signedIn = await send(instance, "/sign-in/email", {
+				headers,
+				body: next,
+			});
+
+			expect(signedIn.status).toBe(200);
+			const set = parseSetCookieHeader(
+				signedIn.headers.get("set-cookie") ?? "",
+			);
+			for (const part of parts) {
+				expect(set.get(part), part).toMatchObject({ value: "", "max-age": 0 });
+			}
+		},
+	);
+});

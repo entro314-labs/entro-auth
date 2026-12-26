@@ -497,6 +497,12 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 									 */
 									besideCookie?: boolean | undefined;
 									/**
+									 * That session's cookies that were taken out of the
+									 * request. A sign-in that takes its place in the
+									 * browser has them to clear.
+									 */
+									hiddenCookies?: string[] | undefined;
+									/**
 									 * The signed token the response hands on in place of
 									 * a session cookie.
 									 */

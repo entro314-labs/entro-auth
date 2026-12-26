@@ -76,6 +76,13 @@ function readExistingChunks(
 			continue;
 		chunks[name] = value;
 	}
+	// Out of the request, but still in the browser.
+	const { bearer } = ctx.context.sessionCookieRecord ?? {};
+	for (const name of bearer?.hiddenCookies ?? []) {
+		if (name !== cookieName && parseCookieChunkIndex(cookieName, name) === null)
+			continue;
+		chunks[name] = "";
+	}
 
 	return chunks;
 }

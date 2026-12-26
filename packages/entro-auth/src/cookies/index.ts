@@ -902,6 +902,25 @@ export async function setSessionCookie(
 	ctx.context.setNewSession(session);
 }
 
+/**
+ * {@link setSessionCookie} for a session that takes the place of the request's
+ * own one, which was ended for it. For a bearer token's session that is no
+ * switch to another: the new token goes where the old one came from.
+ *
+ * @internal
+ */
+export async function setReplacingSessionCookie(
+	ctx: GenericEndpointContext,
+	replaced: { id: string },
+	session: Parameters<typeof setSessionCookie>[1],
+) {
+	const bearer = ctx.context.sessionCookieRecord?.bearer;
+	if (bearer && isBearerSession(ctx, replaced)) {
+		bearer.sessionId = session.session.id;
+	}
+	await setSessionCookie(ctx, session);
+}
+
 type CookieScrubView = GenericEndpointContext & {
 	responseHeaders?: Headers;
 	context: GenericEndpointContext["context"] & { responseHeaders?: Headers };
@@ -961,13 +980,21 @@ function removeSetCookieEntries(
 	}
 }
 
-/** Removes a cookie, and each part of one that was split, from a `Cookie` header. */
-function removeRequestCookie(headers: Headers, name: string) {
-	const kept = Array.from(
-		parseCookies(headers.get("cookie") || ""),
-		([key, value]) => [key, `${key}=${encodeURIComponent(value)}`] as const,
-	).filter(([key]) => key !== name && !key.startsWith(`${name}.`));
-	headers.set("cookie", kept.map(([, pair]) => pair).join("; "));
+/**
+ * Removes a cookie, and each part of one that was split, from a `Cookie`
+ * header. Answers the names it removed.
+ */
+function removeRequestCookie(headers: Headers, name: string): string[] {
+	const cookies = [...parseCookies(headers.get("cookie") || "")];
+	const isOfIt = (key: string) => key === name || key.startsWith(`${name}.`);
+	headers.set(
+		"cookie",
+		cookies
+			.filter(([key]) => !isOfIt(key))
+			.map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+			.join("; "),
+	);
+	return cookies.map(([key]) => key).filter(isOfIt);
 }
 
 /**
@@ -988,9 +1015,11 @@ export function leaveCookieSession(
 	const { sessionToken, sessionData, dontRememberToken, accountData } =
 		context.authCookies;
 	// The "remember me" marker stays: a sign-in, or its second step, reads it.
-	for (const cookie of [sessionToken, sessionData]) {
-		removeRequestCookie(headers, cookie.name);
-	}
+	const hidden = [sessionToken, sessionData].flatMap(({ name }) =>
+		removeRequestCookie(headers, name),
+	);
+	const bearer = context.sessionCookieRecord?.bearer;
+	if (bearer) bearer.hiddenCookies = hidden;
 	// Another session was put there on purpose, such as an API key's.
 	if (context.session?.session.token === token) context.session = null;
 	if (context.newSession && context.newSession.session.token !== token) return;
