@@ -75,6 +75,7 @@ type TestServer = Awaited<ReturnType<typeof setup>>;
 
 interface TokenResponse {
 	access_token: string;
+	expires_in: number;
 	refresh_token?: string;
 }
 
@@ -490,7 +491,16 @@ it("does not report a client retry that returns the cached rotation response", a
 	const first = await refresh(server, tokens.refresh_token!);
 	const retry = await refresh(server, tokens.refresh_token!);
 	expect(first.data?.refresh_token).toEqual(expect.any(String));
-	expect(retry.data).toEqual(first.data);
+	// The cached response keeps its tokens and the moment they expire; the
+	// seconds left are counted again, so a retry that lands in the next second
+	// says one fewer.
+	expect(retry.data).toEqual({
+		...first.data,
+		expires_in: expect.any(Number),
+	});
+	const secondsLeft = first.data?.expires_in ?? Number.NaN;
+	expect(retry.data?.expires_in).toBeLessThanOrEqual(secondsLeft);
+	expect(retry.data?.expires_in).toBeGreaterThan(secondsLeft - 5);
 	expect(takeEvents(server)).toEqual([]);
 });
 
