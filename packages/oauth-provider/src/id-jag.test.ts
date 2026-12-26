@@ -1180,6 +1180,48 @@ describe("ID-JAG", () => {
 			expect((await requestIdJag(request([chatDetail]))).error).toBeNull();
 		});
 
+		it.each([
+			["warns", chatTypes, 1],
+			["is silent without declared types", {}, 0],
+		])(
+			"%s at start-up about resources of an audience that can be confused",
+			async (_, types, count) => {
+				const warn = vi.fn();
+				await getTestInstance({
+					baseURL: idpIssuer,
+					logger: {
+						level: "warn",
+						log: (level, message) => level === "warn" && warn(message),
+					},
+					plugins: [
+						jwt({ jwt: { issuer: idpIssuer } }),
+						oauthProvider({
+							loginPage: "/login",
+							consentPage: "/consent",
+						} as OAuthOptions<Scope[]>),
+						oauthTokenExchange({
+							idJag: {
+								audiences: [
+									{
+										issuer: rasIssuer,
+										resources: [mcp, `${mcp}?tenant=a`],
+										...types,
+									},
+								],
+							},
+						}),
+					],
+				});
+				const messages = warn.mock.calls
+					.map(([message]) => String(message))
+					.filter((message) => message.includes("differ only by"));
+				expect(messages).toHaveLength(count);
+				for (const message of messages) {
+					expect(message).toContain(`"${mcp}" and "${mcp}?tenant=a"`);
+				}
+			},
+		);
+
 		it("refuses locations for an audience without registered resources", async () => {
 			const { requestIdJag } = await boot({
 				idpAudience: { ...chatTypes, resources: undefined },
@@ -2252,6 +2294,23 @@ describe("ID-JAG", () => {
 								),
 							});
 							expect(await rows()).toHaveLength(2);
+						});
+
+						it("logs once which registered resources can be confused", async () => {
+							const { present, rasContext } = await bootDetails({
+								rasProvider: { resources: [mcp, `${mcp}/`] },
+							});
+							const warn = vi.spyOn(rasContext.logger, "warn");
+							for (let i = 0; i < 2; i++) {
+								expect((await present(at(channels))).error).toMatchObject({
+									error: "invalid_grant",
+								});
+							}
+							const messages = warn.mock.calls
+								.map(([message]) => message)
+								.filter((message) => message.includes("differ only by"));
+							expect(messages).toHaveLength(1);
+							expect(messages[0]).toContain(`"${mcp}" and "${mcp}/"`);
 						});
 
 						it("refuses to narrow the token to the parent", async () => {

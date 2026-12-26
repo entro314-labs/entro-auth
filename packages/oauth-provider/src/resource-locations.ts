@@ -1,3 +1,4 @@
+import type { AuthContext } from "@entro-auth/core";
 import { isLoopbackIP } from "@entro-auth/core/utils/host";
 
 // An http(s) URL in printable ASCII without userinfo, fragment or backslash.
@@ -113,6 +114,61 @@ function looseSegments(path: string): string[] {
 		.split(/[\\/]/)
 		.map((segment) => segment.replace(/;.*/s, "").replace(/[.\s]+$/, ""))
 		.filter(Boolean);
+}
+
+/**
+ * Pairs of identifiers that differ only by a trailing slash, letter case, a
+ * query on one of them, or an encoding. {@link findCoveringResource} refuses a
+ * location it cannot tell apart between them.
+ *
+ * @internal
+ */
+export function findConfusableResources(
+	identifiers: readonly string[],
+): [string, string][] {
+	const places = new Map<string, { identifier: string; search: string }[]>();
+	const pairs: [string, string][] = [];
+	for (const identifier of identifiers) {
+		if (!URL.canParse(identifier)) continue;
+		const { origin, protocol, pathname, search } = new URL(identifier);
+		if (!Object.hasOwn(DEFAULT_PORTS, protocol)) continue;
+		const place = `${origin}/${looseSegments(pathname).join("/")}`;
+		const others = places.get(place) ?? [];
+		const other = others.find(
+			(entry) => !entry.search || !search || entry.search === search,
+		);
+		if (other) pairs.push([other.identifier, identifier]);
+		places.set(place, [...others, { identifier, search }]);
+	}
+	return pairs;
+}
+
+const warnedPairs = new WeakMap<object, Set<string>>();
+
+/**
+ * Logs each pair of confusable resources once per `owner`, the options object
+ * they are read for. `source` names where the identifiers come from.
+ */
+export function warnConfusableResources(
+	logger: Pick<AuthContext["logger"], "warn">,
+	owner: object,
+	source: string,
+	identifiers: readonly string[],
+) {
+	const warned = warnedPairs.get(owner) ?? new Set<string>();
+	warnedPairs.set(owner, warned);
+	for (const pair of findConfusableResources(identifiers)) {
+		// Sorted, as rows can come in another order on the next read.
+		const names = pair
+			.sort()
+			.map((identifier) => `"${identifier}"`)
+			.join(" and ");
+		if (warned.has(names)) continue;
+		warned.add(names);
+		logger.warn(
+			`${source}: the resources ${names} differ only by a trailing slash, letter case or query. authorization_details locations under them that could belong to either are refused until one is removed.`,
+		);
+	}
 }
 
 /**

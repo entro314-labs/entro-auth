@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { findCoveringResource } from "./resource-locations";
+import { describe, expect, it, vi } from "vitest";
+import {
+	findConfusableResources,
+	findCoveringResource,
+	warnConfusableResources,
+} from "./resource-locations";
 
 const api = "https://api.example.com/v1";
 
@@ -252,6 +256,55 @@ describe("authorization details locations", () => {
 		).toBeUndefined();
 		expect(findCoveringResource(`${api}/admin`, registered)).toBe(api);
 		expect(findCoveringResource(`${api}/other?tenant=a`, registered)).toBe(api);
+	});
+
+	it.each([
+		[
+			"a trailing slash at the root",
+			"https://a.example.com",
+			"https://a.example.com/",
+		],
+		["a trailing slash", api, `${api}/`],
+		["the letter case of the path", api, "https://api.example.com/V1"],
+		["the letter case of the host", api, "https://API.example.com/v1"],
+		["a query", api, `${api}?tenant=a`],
+	])("names two identifiers that differ only by %s", (_, one, other) => {
+		const unrelated = ["https://b.example.com/v1", `${api}/accounts`];
+		expect(findConfusableResources([one, ...unrelated, other])).toEqual([
+			[one, other],
+		]);
+	});
+
+	it("warns once about a pair, in whichever order it is read", () => {
+		const warn = vi.fn();
+		const owner = {};
+		for (const pair of [
+			[`${api}/`, api],
+			[api, `${api}/`],
+		]) {
+			warnConfusableResources({ warn }, owner, "test", pair);
+		}
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringContaining(`"${api}" and "${api}/"`),
+		);
+	});
+
+	it("names no identifiers that stay apart", () => {
+		expect(
+			findConfusableResources([
+				api,
+				`${api}/admin`,
+				"https://api.example.com/v10",
+				"https://api.example.com:8443/v1",
+				"http://api.example.com/v1",
+				"https://t.example.com?tenant=a",
+				"https://t.example.com?tenant=b",
+				"urn:example:a",
+				"urn:example:b",
+				"not a url",
+			]),
+		).toEqual([]);
 	});
 
 	it("tells identifiers for the same place apart only by their exact text", () => {

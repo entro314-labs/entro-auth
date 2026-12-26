@@ -30,7 +30,10 @@ import {
 	locationsOf,
 } from "./id-jag-details";
 import { getAcceptedIssuers, getIssuer } from "./issuer";
-import { findCoveringResource } from "./resource-locations";
+import {
+	findCoveringResource,
+	warnConfusableResources,
+} from "./resource-locations";
 import {
 	getResource,
 	getResourceIdentifiers,
@@ -573,6 +576,12 @@ async function grantClaimedDetails(
 		ctx,
 		opts,
 		client.clientId,
+	);
+	warnConfusableResources(
+		ctx.context.logger,
+		options,
+		"oauthIdentityAssertionGrant",
+		registered,
 	);
 	for (const location of named) {
 		const resource = findCoveringResource(location, registered);

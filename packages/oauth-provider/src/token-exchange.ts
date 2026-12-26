@@ -16,6 +16,7 @@ import {
 	validateIdJagIssuanceOptions,
 } from "./id-jag";
 import { getAcceptedIssuers } from "./issuer";
+import { warnConfusableResources } from "./resource-locations";
 import { resolveResourcePolicy } from "./resources";
 import { resolveIssuanceConfirmation, sameConfirmation } from "./token";
 import type {
@@ -639,6 +640,15 @@ export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 				if (provider?.options.disableJwtPlugin || !ctx.getPlugin("jwt")) {
 					throw new EntroAuthError(
 						"oauthTokenExchange: idJag requires the jwt plugin, whose keys sign ID-JAGs",
+					);
+				}
+				for (const audience of idJag.audiences) {
+					if (!audience.authorizationDetailsTypes) continue;
+					warnConfusableResources(
+						ctx.logger,
+						audience,
+						`oauthTokenExchange: idJag.audiences ${audience.issuer}`,
+						audience.resources ?? [],
 					);
 				}
 				if (

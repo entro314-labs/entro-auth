@@ -24,9 +24,10 @@ export interface OAuthIdJagAuthorizationDetailsType<Input> {
 	 * when it leaves out anything the detail has: the `type` must be the same,
 	 * every field must be there at every depth and not turned into `null`, every
 	 * plain value of a list must be in the returned list, and an object or list
-	 * in a list must be matched by one at the same position. The value of a
-	 * field may differ, so a value you normalize is yours to keep equivalent.
-	 * You may add fields.
+	 * in a list must be matched by one at the same position. The order and
+	 * repetition of a list's plain values are not compared. The value of a field
+	 * may differ, so a value you normalize is yours to keep equivalent. You may
+	 * add fields and list entries.
 	 *
 	 * Before the call, a detail is refused when it has a number JSON cannot
 	 * carry exactly (not finite, `-0`, or an integer beyond 2^53 - 1) or a field
