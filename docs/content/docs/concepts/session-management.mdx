@@ -270,7 +270,7 @@ await authClient.changePassword({
 })
 ```
 
-For sessions stored in the database, the password change and the session revocation run in one transaction when transactions are enabled for your adapter, and the sessions are revoked first. If revocation fails, the request returns an error and the current password stays in place. Without transactions, a failure while saving the new password leaves the current password in place with the sessions already revoked. With [secondary storage](/docs/concepts/database#secondary-storage), sessions are removed from it after commit. A failure there is logged, the new password is kept, and those sessions can stay valid until they expire.
+For sessions stored in the database, the password change and the session revocation run in one transaction when transactions are enabled for your adapter, and the password is saved first. If revocation fails, the request returns an error and the current password stays in place. Without transactions, the new password is kept when revocation fails. With [secondary storage](/docs/concepts/database#secondary-storage), sessions are removed from it after commit. A failure there keeps the new password as well, and those sessions can stay valid until they expire. In both cases the request answers 500 with the code [`PASSWORD_CHANGED_BUT_NOT_FINISHED`](/docs/concepts/users-accounts#change-password).
 
 ## Session Caching
 

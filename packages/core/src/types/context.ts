@@ -219,14 +219,9 @@ export interface InternalAdapter<
 	deleteAccount(id: string): Promise<void>;
 
 	/**
-	 * Delete every session belonging to a user, but the one in `except`.
+	 * Delete every session belonging to a user.
 	 */
-	deleteUserSessions(
-		userId: string,
-		options?:
-			| { except?: Pick<Session, "id" | "token"> | undefined }
-			| undefined,
-	): Promise<void>;
+	deleteUserSessions(userId: string): Promise<void>;
 
 	/**
 	 * Delete sessions by their session tokens.
@@ -275,7 +270,12 @@ export interface InternalAdapter<
 		data: Partial<User & Record<string, any>>,
 	): Promise<User & T>;
 
-	updatePassword(userId: string, password: string): Promise<void>;
+	/** @param guard - As for `updateUser`. */
+	updatePassword(
+		userId: string,
+		password: string,
+		guard?: { where: Where[]; missed: () => unknown },
+	): Promise<void>;
 
 	findAccounts(userId: string): Promise<Account[]>;
 
@@ -286,7 +286,12 @@ export interface InternalAdapter<
 
 	findAccountByUserId(userId: string): Promise<Account[]>;
 
-	updateAccount(id: string, data: Partial<Account>): Promise<Account>;
+	/** @param guard - As for `updateUser`. */
+	updateAccount(
+		id: string,
+		data: Partial<Account>,
+		guard?: { where: Where[]; missed: () => unknown },
+	): Promise<Account>;
 
 	/**
 	 * Store a verification value. Resolves to `null` when a

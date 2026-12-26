@@ -19,6 +19,7 @@ import {
 } from "../../utils/password";
 import {
 	bindToPassword,
+	isBoundToPassword,
 	isPasswordCurrent,
 	parsePasswordBound,
 } from "../../utils/password-bound";
@@ -373,11 +374,17 @@ export const resetPassword = createAuthEndpoint(
 			if (!consumed) {
 				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 			}
-			// Compared inside the transaction so it sees the password this write replaces.
-			const isCurrent = await isPasswordCurrent(ctx.context, link);
-			if (!isCurrent) {
+			const account =
+				await ctx.context.internalAdapter.findCredentialAccount(userId);
+			if (!(await isBoundToPassword(ctx.context, link, account))) {
 				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN);
 			}
+			// The write compares it again, in case it is replaced until then.
+			return {
+				where: [{ field: "password", value: account?.password ?? null }],
+				missed: () =>
+					APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_TOKEN),
+			};
 		});
 
 		return ctx.json({

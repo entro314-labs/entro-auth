@@ -65,7 +65,7 @@ type ActiveSessionReference = {
 
 const VERIFICATION_CLEANUP_INTERVAL_MS = 60_000;
 
-type SparedSession = Pick<Session, "id" | "token">;
+type UpdateGuard = { where: Where[]; missed: () => unknown };
 
 export const createInternalAdapter = (
 	adapter: DBAdapter<EntroAuthOptions>,
@@ -287,14 +287,8 @@ export const createInternalAdapter = (
 		) || 0,
 	);
 
-	// The one session that a revocation spared. Kept beside the cutoff, which it
-	// is older than, and not in its place: a server from before this reads the
-	// cutoff as a number.
-	const sparedSessionKey = (userId: string) =>
-		`revoked-sessions-except-${userId}`;
-
 	async function isRevokedSession(
-		session: Pick<Session, "id" | "userId" | "createdAt">,
+		session: Pick<Session, "userId" | "createdAt">,
 		revokedBeforeByUser?: Map<string, number>,
 	) {
 		if (!secondaryStorage) return false;
@@ -302,36 +296,19 @@ export const createInternalAdapter = (
 			revokedBeforeByUser?.get(session.userId) ??
 			Number(await secondaryStorage.get(revokedBeforeKey(session.userId)));
 		revokedBeforeByUser?.set(session.userId, revokedBefore);
-		if (!(new Date(session.createdAt).getTime() < revokedBefore)) return false;
-		const spared = await secondaryStorage.get(sparedSessionKey(session.userId));
-		return !spared || String(spared) !== String(session.id);
+		return new Date(session.createdAt).getTime() < revokedBefore;
 	}
 
 	async function deleteCachedUserSessions(
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
 		revokedAt: number,
-		except?: SparedSession | undefined,
 	) {
 		if (!secondaryStorage) return;
 
 		const previousRevokedBefore = Number(
 			await secondaryStorage.get(revokedBeforeKey(userId)),
 		);
-		// It goes with the latest cutoff. Revocations can be carried out in
-		// another order than they were asked for.
-		if (revokedAt >= (previousRevokedBefore || 0)) {
-			if (except) {
-				await secondaryStorage.set(
-					sparedSessionKey(userId),
-					String(except.id),
-					// Not gone before the cutoff is.
-					revokedBeforeTTL + 60,
-				);
-			} else {
-				await secondaryStorage.delete(sparedSessionKey(userId));
-			}
-		}
 		await secondaryStorage.set(
 			revokedBeforeKey(userId),
 			String(Math.max(revokedAt, previousRevokedBefore || 0)),
@@ -339,9 +316,7 @@ export const createInternalAdapter = (
 		);
 
 		const deletedTokens = new Set(
-			sessionReferences
-				.map((session) => session.token)
-				.filter((token) => token !== except?.token),
+			sessionReferences.map((session) => session.token),
 		);
 		const failures: unknown[] = [];
 		for (const token of deletedTokens) {
@@ -367,7 +342,6 @@ export const createInternalAdapter = (
 	async function queueCachedUserSessionDeletion(
 		userId: string,
 		sessionReferences?: readonly ActiveSessionReference[],
-		except?: SparedSession | undefined,
 	) {
 		if (!secondaryStorage) return;
 
@@ -377,7 +351,7 @@ export const createInternalAdapter = (
 			sessionReferences ?? (await getActiveSessionReferences(userId));
 		const revokedAt = Date.now();
 		await queueAfterTransactionHook(
-			() => deleteCachedUserSessions(userId, references, revokedAt, except),
+			() => deleteCachedUserSessions(userId, references, revokedAt),
 			{
 				// Queued with onError so it runs after another hook fails, then rethrown.
 				onError(error) {
@@ -403,22 +377,20 @@ export const createInternalAdapter = (
 	async function revokeCachedUserSessions(
 		userId: string,
 		sessionReferences: readonly ActiveSessionReference[],
-		except?: SparedSession | undefined,
 	) {
 		const currentSessionReferences = await getActiveSessionReferences(userId);
-		await queueCachedUserSessionDeletion(
-			userId,
-			[...sessionReferences, ...currentSessionReferences],
-			except,
-		);
+		await queueCachedUserSessionDeletion(userId, [
+			...sessionReferences,
+			...currentSessionReferences,
+		]);
 	}
 
 	// Revoke before the delete.after hooks, which can throw.
 	async function deleteSessionRows(
-		where: Where[],
+		userId: string,
 		onRowsDeleted: () => Promise<void>,
 	) {
-		await deleteManyWithHooks(where, "session", {
+		await deleteManyWithHooks([{ field: "userId", value: userId }], "session", {
 			fn: async (where) => {
 				const currentAdapter = await getCurrentAdapter(adapter);
 				const deleted = await currentAdapter.deleteMany({
@@ -499,6 +471,32 @@ export const createInternalAdapter = (
 			}
 		});
 	}
+
+	/**
+	 * Writes to a row only while it still holds `guard.where`. The guard and
+	 * the write are one statement, so a write that lands after the row has
+	 * moved on changes nothing. It throws from inside the write: a miss that
+	 * came back empty would read as a hook's veto, and would still run the
+	 * hooks that follow a write.
+	 */
+	const guardedUpdate = <T extends Record<string, unknown>>(
+		model: "user" | "account",
+		where: Where[],
+		guard: UpdateGuard,
+	) => ({
+		async fn(actualData: Record<string, unknown>) {
+			const updated = await (
+				await getCurrentAdapter(adapter)
+			).incrementOne<T>({
+				model,
+				where: [...where, ...guard.where],
+				increment: {},
+				set: actualData,
+			});
+			if (!updated) throw guard.missed();
+			return updated;
+		},
+	});
 
 	return {
 		createOAuthUser: async (
@@ -727,10 +725,7 @@ export const createInternalAdapter = (
 				await deleteWithHooks([{ field: "id", value: userId }], "user", {
 					fn: async (where) => {
 						if (!secondaryStorage || options.session?.storeSessionInDatabase) {
-							await deleteSessionRows(
-								[{ field: "userId", value: userId }],
-								revokeCachedSessions,
-							);
+							await deleteSessionRows(userId, revokeCachedSessions);
 						}
 						await deleteManyWithHooks(
 							[
@@ -1368,23 +1363,18 @@ export const createInternalAdapter = (
 				undefined,
 			);
 		},
-		deleteUserSessions: async (
-			userId: string,
-			{ except }: { except?: SparedSession | undefined } = {},
-		) => {
-			const where: Where[] = [
-				{ field: "userId", value: userId },
-				...(except
-					? [{ field: "id", operator: "ne" as const, value: except.id }]
-					: []),
-			];
+		deleteUserSessions: async (userId: string) => {
 			const sessionReferences = await getActiveSessionReferences(userId);
 			if (!secondaryStorage) {
-				await deleteManyWithHooks(where, "session", undefined);
+				await deleteManyWithHooks(
+					[{ field: "userId", value: userId }],
+					"session",
+					undefined,
+				);
 				return;
 			}
 			if (!options.session?.storeSessionInDatabase) {
-				await queueCachedUserSessionDeletion(userId, sessionReferences, except);
+				await queueCachedUserSessionDeletion(userId, sessionReferences);
 				return;
 			}
 			// Revoke the cached copies as soon as the rows end, before delete.after
@@ -1393,12 +1383,15 @@ export const createInternalAdapter = (
 			// created while delete.before hooks ran is missing from the first read,
 			// and its creation time can equal the cutoff.
 			const revokeCachedSessions = () =>
-				revokeCachedUserSessions(userId, sessionReferences, except);
+				revokeCachedUserSessions(userId, sessionReferences);
 			if (ctx.options.session?.preserveSessionInDatabase) {
-				await endPreservedSessions(where, revokeCachedSessions);
+				await endPreservedSessions(
+					[{ field: "userId", value: userId }],
+					revokeCachedSessions,
+				);
 				return;
 			}
-			await deleteSessionRows(where, revokeCachedSessions);
+			await deleteSessionRows(userId, revokeCachedSessions);
 		},
 		deleteSessions: async (sessionTokens: string[]) => {
 			if (secondaryStorage) {
@@ -1492,7 +1485,7 @@ export const createInternalAdapter = (
 		updateUser: async (
 			userId: string,
 			data: Partial<User> & Record<string, any>,
-			guard?: { where: Where[]; missed: () => unknown },
+			guard?: UpdateGuard,
 		) => {
 			assertUserImage(options, data);
 			const byId: Where = { field: "id", value: userId };
@@ -1504,27 +1497,7 @@ export const createInternalAdapter = (
 				// The conditions the write uses, guard included, as hooks see them.
 				guard ? [byId, ...guard.where] : [byId],
 				"user",
-				guard
-					? {
-							// The guard and the write are one statement, so a
-							// write that lands after the row has moved on changes
-							// nothing. It throws from in here: a miss that came
-							// back empty would read as a hook's veto, and would
-							// still run the hooks that follow a write.
-							async fn(actualData) {
-								const updated = await (
-									await getCurrentAdapter(adapter)
-								).incrementOne<User>({
-									model: "user",
-									where: [byId, ...guard.where],
-									increment: {},
-									set: actualData,
-								});
-								if (!updated) throw guard.missed();
-								return updated;
-							},
-						}
-					: undefined,
+				guard ? guardedUpdate<User>("user", [byId], guard) : undefined,
 			);
 			await queueAfterTransactionHook(() => refreshUserSessions(user), {
 				onError(error) {
@@ -1565,27 +1538,42 @@ export const createInternalAdapter = (
 			});
 			return user;
 		},
-		updatePassword: async (userId: string, password: string) => {
+		updatePassword: async (
+			userId: string,
+			password: string,
+			guard?: UpdateGuard,
+		) => {
+			const where: Where[] = [
+				{
+					field: "userId",
+					value: userId,
+				},
+				{
+					field: "providerId",
+					value: "credential",
+				},
+				{
+					field: "accountId",
+					value: userId,
+				},
+				...(guard?.where ?? []),
+			];
 			await updateManyWithHooks(
 				{
 					password,
 				},
-				[
-					{
-						field: "userId",
-						value: userId,
-					},
-					{
-						field: "providerId",
-						value: "credential",
-					},
-					{
-						field: "accountId",
-						value: userId,
-					},
-				],
+				where,
 				"account",
-				undefined,
+				guard && {
+					// See `guardedUpdate`.
+					async fn(actualData) {
+						const updated = await (
+							await getCurrentAdapter(adapter)
+						).updateMany({ model: "account", where, update: actualData });
+						if (!updated) throw guard.missed();
+						return updated;
+					},
+				},
 			);
 		},
 		/**
@@ -1632,12 +1620,17 @@ export const createInternalAdapter = (
 			});
 			return account;
 		},
-		updateAccount: async (id: string, data: Partial<Account>) => {
+		updateAccount: async (
+			id: string,
+			data: Partial<Account>,
+			guard?: UpdateGuard,
+		) => {
+			const byId: Where = { field: "id", value: id };
 			const account = await updateWithHooks<Account>(
 				data,
-				[{ field: "id", value: id }],
+				guard ? [byId, ...guard.where] : [byId],
 				"account",
-				undefined,
+				guard ? guardedUpdate<Account>("account", [byId], guard) : undefined,
 			);
 			return account;
 		},

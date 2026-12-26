@@ -1,6 +1,8 @@
+import { APIError } from "@entro-auth/core/error";
 import { base32 } from "@entro-auth/core/utils/base32";
 import { getResetPasswordIdentifier } from "@entro-auth/core/utils/reset-password-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { makeSignature } from "../../crypto";
 import { emailOTP } from "../../plugins/email-otp";
 import { phoneNumber } from "../../plugins/phone-number";
 import { twoFactor } from "../../plugins/two-factor";
@@ -163,8 +165,7 @@ async function setup({
 		);
 	}
 	const { internalAdapter } = context;
-	const signIn = () =>
-		send(instance, "/sign-in/email", { body: { email: EMAIL, password: OLD } });
+	const signIn = () => signInWith(OLD);
 
 	/** The routes that end sessions with a new password. */
 	const routes = {
@@ -202,9 +203,12 @@ async function setup({
 				},
 			}),
 	};
-	/** Runs `race` after the sessions were revoked, before the write. */
+	/**
+	 * Runs `race` in a reset, once the sessions were revoked and before the
+	 * password is written.
+	 */
 	const beforeTheWrite = (race: () => Promise<void>) => {
-		const { updatePassword, updateAccount } = internalAdapter;
+		const { updatePassword } = internalAdapter;
 		let raced = false;
 		const once = async () => {
 			if (raced) return;
@@ -222,14 +226,39 @@ async function setup({
 				return updatePassword(...args);
 			},
 		);
-		vi.spyOn(internalAdapter, "updateAccount").mockImplementation(
+		return () => raced;
+	};
+	/** Runs `race` once a change has ended the sessions it found. */
+	const afterTheFirstRevocation = (race: () => Promise<void>) => {
+		const remove = internalAdapter.deleteUserSessions;
+		let raced = false;
+		vi.spyOn(internalAdapter, "deleteUserSessions").mockImplementationOnce(
 			async (...args) => {
-				await once();
-				return updateAccount(...args);
+				await remove(...args);
+				raced = true;
+				await race();
 			},
 		);
 		return () => raced;
 	};
+	/**
+	 * A session as a sign-in leaves it that saw the old password to the end,
+	 * since the new one was not committed yet. Without transactions a new
+	 * password is there for everybody at once, so a real sign-in is refused.
+	 */
+	const sessionOfOldPassword = async () => {
+		const { token } = await internalAdapter.createSession(user.id);
+		const signature = await makeSignature(token, context.secret);
+		const headers = new Headers({
+			cookie: `${context.authCookies.sessionToken.name}=${token}.${signature}`,
+		});
+		expect(await isLive(headers)).toBe(true);
+		return headers;
+	};
+	const signInWith = (password: string) =>
+		send(instance, "/sign-in/email", { body: { email: EMAIL, password } });
+	const passwordNow = async () =>
+		(await internalAdapter.findCredentialAccount(user.id))?.password;
 	const isLive = async (headers: Headers) => {
 		const read = await send(instance, "/get-session", { headers });
 		return (await read.json()) !== null;
@@ -243,25 +272,40 @@ async function setup({
 		secret,
 		signIn,
 		routes,
+		context,
+		linkToken: () => token,
 		beforeTheWrite,
+		afterTheFirstRevocation,
+		sessionOfOldPassword,
+		signInWith,
+		passwordNow,
 		isLive,
 	};
 }
 
+const storages = [
+	{ name: "the database", secondaryStorage: false },
+	{ name: "secondary storage", secondaryStorage: true },
+];
+
+/** Has a reset link sent, and returns its token. */
+async function requestLink(world: Awaited<ReturnType<typeof setup>>) {
+	await send(world.instance, "/request-password-reset", {
+		body: { email: EMAIL },
+	});
+	return { token: world.linkToken() };
+}
+
 /**
- * Sessions are revoked before the new password is written, so a sign-in with
- * the old one can still get in between the two.
+ * A reset revokes the sessions before it writes the new password, so a sign-in
+ * with the old one can still get in between the two.
  */
 describe.each([
 	"/reset-password",
 	"/email-otp/reset-password",
 	"/phone-number/reset-password",
-	"/change-password",
 ] as const)("a session made while %s replaces the password", (path) => {
-	it.each([
-		{ name: "the database", secondaryStorage: false },
-		{ name: "secondary storage", secondaryStorage: true },
-	])(
+	it.each(storages)(
 		"does not outlast it, by the password alone (sessions in $name)",
 		async ({ secondaryStorage }) => {
 			const world = await setup({ secondaryStorage });
@@ -279,13 +323,6 @@ describe.each([
 			expect(ran()).toBe(true);
 			expect(await world.isLive(raced)).toBe(false);
 			expect(await world.isLive(world.cookies)).toBe(false);
-			if (path !== "/change-password") return;
-			// The session the change came back with is the caller's own.
-			const own = withCookies(changed);
-			expect(await world.isLive(own)).toBe(true);
-			expect(
-				(await world.internalAdapter.listSessions(world.user.id)).length,
-			).toBe(1);
 		},
 	);
 
@@ -308,31 +345,261 @@ describe.each([
 	});
 });
 
-describe("a password reset that another one got ahead of", () => {
-	it("ends no session where writes cannot be taken back", async () => {
+describe("a session made while /change-password replaces the password", () => {
+	it.each(storages)(
+		"does not outlast it, and the caller's own does (sessions in $name)",
+		async ({ secondaryStorage }) => {
+			const world = await setup({ secondaryStorage });
+			let raced = new Headers();
+			const ran = world.afterTheFirstRevocation(async () => {
+				raced = await world.sessionOfOldPassword();
+			});
+
+			const changed = await world.routes["/change-password"]();
+
+			expect(changed.status).toBe(200);
+			expect(ran()).toBe(true);
+			expect(await world.isLive(raced)).toBe(false);
+			expect(await world.isLive(world.cookies)).toBe(false);
+			expect(await world.isLive(withCookies(changed))).toBe(true);
+			expect(
+				await world.internalAdapter.listSessions(world.user.id),
+			).toHaveLength(1);
+		},
+	);
+});
+
+describe("a password reset that is refused", () => {
+	it("ends no session, for a wrong code or link", async () => {
 		const world = await setup();
-		const { instance, internalAdapter } = world;
-		const consume = internalAdapter.consumeVerificationValue;
-		let refused = 0;
-		vi.spyOn(internalAdapter, "consumeVerificationValue").mockImplementation(
-			async (identifier) => {
-				// The link was good when it was looked up, and is spent by now.
-				if (!identifier.startsWith("reset-password:")) {
-					return consume(identifier);
-				}
-				refused += 1;
-				return null;
+		const { instance } = world;
+		await send(instance, "/email-otp/request-password-reset", {
+			body: { email: EMAIL },
+		});
+		const wrongCode = await send(instance, "/email-otp/reset-password", {
+			body: { email: EMAIL, otp: "wrong", password: NEW },
+		});
+		expect((await wrongCode.json()).code).toBe("INVALID_OTP");
+		await send(instance, "/phone-number/request-password-reset", {
+			body: { phoneNumber: PHONE },
+		});
+		const wrongText = await send(instance, "/phone-number/reset-password", {
+			body: { phoneNumber: PHONE, otp: "wrong", newPassword: NEW },
+		});
+		expect((await wrongText.json()).code).toBe("INVALID_OTP");
+		const noLink = await send(instance, "/reset-password", {
+			body: { newPassword: NEW, token: "no-such-token" },
+		});
+		expect((await noLink.json()).code).toBe("INVALID_TOKEN");
+		expect(await world.isLive(world.cookies)).toBe(true);
+		expect((await world.signIn()).status).toBe(200);
+	});
+
+	it("ends no session, for a link that another request spent first", async () => {
+		const world = await setup();
+		const { token } = await requestLink(world);
+		const { password } = world.context;
+		const { hash } = password;
+		let owner = new Headers();
+		// Both found the link good. The other one goes through, and its owner
+		// signs in, before this one gets to spend it.
+		vi.spyOn(password, "hash").mockImplementationOnce(async (value) => {
+			const first = await send(world.instance, "/reset-password", {
+				body: { newPassword: NEW, token },
+			});
+			expect(first.status).toBe(200);
+			owner = withCookies(await world.signInWith(NEW));
+			return hash(value);
+		});
+		const second = await send(world.instance, "/reset-password", {
+			body: { newPassword: "somebody-elses-1", token },
+		});
+		expect((await second.json()).code).toBe("INVALID_TOKEN");
+		expect(await world.isLive(owner)).toBe(true);
+		expect(await world.passwordNow()).toBe(`hash:${NEW}`);
+	});
+
+	it("does not put its password over one that was changed since the link was checked", async () => {
+		const world = await setup();
+		const { internalAdapter, user } = world;
+		const { token } = await requestLink(world);
+		const write = internalAdapter.updatePassword;
+		vi.spyOn(internalAdapter, "updatePassword").mockImplementationOnce(
+			async (...args) => {
+				await write(user.id, `hash:${NEW}`);
+				return write(...args);
 			},
 		);
-		const response = await world.routes["/reset-password"]();
-		expect(response.status).toBe(400);
-		expect(refused).toBe(1);
-		expect(await world.isLive(world.cookies)).toBe(true);
-		const { status } = await send(instance, "/sign-in/email", {
-			body: { email: EMAIL, password: OLD },
+		const late = await send(world.instance, "/reset-password", {
+			body: { newPassword: "somebody-elses-1", token },
 		});
-		expect(status).toBe(200);
+		expect(late.status).toBe(400);
+		expect((await late.json()).code).toBe("INVALID_TOKEN");
+		expect(await world.passwordNow()).toBe(`hash:${NEW}`);
 	});
+});
+
+/**
+ * Somebody who knows the old password, and is signed in, changes it at the
+ * moment its owner resets it.
+ */
+describe("a password change that a reset gets ahead of", () => {
+	const change = (
+		{ instance, cookies }: Awaited<ReturnType<typeof setup>>,
+		revokeOtherSessions: boolean,
+	) =>
+		send(instance, "/change-password", {
+			headers: cookies,
+			body: {
+				currentPassword: OLD,
+				newPassword: "somebody-elses-1",
+				revokeOtherSessions,
+			},
+		});
+
+	it.each(
+		storages.flatMap((storage) =>
+			(["check", "last read"] as const).flatMap((after) =>
+				[true, false].map((revoke) => ({ ...storage, after, revoke })),
+			),
+		),
+	)(
+		"is refused, and the owner stays signed in (after its $after, revoking: $revoke, sessions in $name)",
+		async ({ secondaryStorage, after, revoke }) => {
+			const world = await setup({ secondaryStorage });
+			const { internalAdapter, context } = world;
+			let owner = new Headers();
+			let ran = 0;
+			const reset = async () => {
+				ran += 1;
+				expect((await world.routes["/reset-password"]()).status).toBe(200);
+				const signedIn = await world.signInWith(NEW);
+				expect(signedIn.status).toBe(200);
+				owner = withCookies(signedIn);
+			};
+			if (after === "check") {
+				const { verify } = context.password;
+				vi.spyOn(context.password, "verify").mockImplementationOnce(
+					async (data) => {
+						const valid = await verify(data);
+						await reset();
+						return valid;
+					},
+				);
+			} else {
+				const write = internalAdapter.updateAccount;
+				vi.spyOn(internalAdapter, "updateAccount").mockImplementationOnce(
+					async (...args) => {
+						await reset();
+						return write(...args);
+					},
+				);
+			}
+
+			const refused = await change(world, revoke);
+
+			expect(ran).toBe(1);
+			expect(refused.status).toBe(400);
+			expect((await refused.json()).code).toBe("INVALID_PASSWORD");
+			expect(refused.headers.getSetCookie()).toEqual([]);
+			expect(await world.passwordNow()).toBe(`hash:${NEW}`);
+			expect(await world.isLive(owner)).toBe(true);
+			expect(await world.isLive(world.cookies)).toBe(false);
+		},
+	);
+
+	it.each(storages)(
+		"does not sign its caller in when the reset comes right after it (sessions in $name)",
+		async ({ secondaryStorage }) => {
+			const world = await setup({ secondaryStorage });
+			const { internalAdapter } = world;
+			// By a code: a link would be void, being bound to the old password.
+			const create = internalAdapter.createSession;
+			let owner = new Headers();
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					expect(
+						(await world.routes["/email-otp/reset-password"]()).status,
+					).toBe(200);
+					owner = withCookies(await world.signInWith(NEW));
+					return create(...args);
+				},
+			);
+			const changed = await change(world, true);
+			expect(changed.status).toBe(500);
+			expect((await changed.clone().json()).code).toBe(
+				"PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			);
+			expect(await world.isLive(withCookies(changed, world.cookies))).toBe(
+				false,
+			);
+			expect(await world.isLive(owner)).toBe(true);
+			expect(await internalAdapter.listSessions(world.user.id)).toHaveLength(1);
+		},
+	);
+
+	it("goes on when the hash was upgraded by the check itself", async () => {
+		let upgrade = async () => {};
+		const world = await setup({
+			verify: async ({ hash, password }) => {
+				const valid = hash.replace(/^new-/, "") === `hash:${password}`;
+				if (valid) await upgrade();
+				return valid;
+			},
+		});
+		upgrade = async () => {
+			upgrade = async () => {};
+			await world.internalAdapter.updatePassword(
+				world.user.id,
+				`new-hash:${OLD}`,
+			);
+		};
+		const changed = await world.routes["/change-password"]();
+		expect(changed.status).toBe(200);
+		expect(await world.passwordNow()).toBe(`hash:${NEW}`);
+		expect(await world.isLive(withCookies(changed))).toBe(true);
+	});
+});
+
+it("lets one of two password changes at once through", async () => {
+	const world = await setup();
+	const { instance, context } = world;
+	const second = withCookies(await world.signIn());
+	const { verify } = context.password;
+	let checked = 0;
+	let release = () => {};
+	const both = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	vi.spyOn(context.password, "verify").mockImplementation(async (data) => {
+		const valid = await verify(data);
+		checked += 1;
+		if (checked === 2) release();
+		await both;
+		return valid;
+	});
+	const change = (headers: Headers, newPassword: string) =>
+		send(instance, "/change-password", {
+			headers,
+			body: { currentPassword: OLD, newPassword, revokeOtherSessions: true },
+		});
+	const answers = await Promise.all([
+		change(world.cookies, "first-password-1"),
+		change(second, "second-password-1"),
+	]);
+	expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+	const won = answers.findIndex(({ status }) => status === 200);
+	const [winner, loser] = won === 0 ? answers : [...answers].reverse();
+	expect((await loser?.json()).code).toBe("INVALID_PASSWORD");
+	expect(await world.passwordNow()).toBe(
+		`hash:${["first-password-1", "second-password-1"][won]}`,
+	);
+	// The one that lost is signed out, by the one that won.
+	expect(await world.isLive(won === 0 ? second : world.cookies)).toBe(false);
+	expect(await world.isLive(withCookies(winner ?? new Response()))).toBe(true);
+	expect(await world.internalAdapter.listSessions(world.user.id)).toHaveLength(
+		1,
+	);
 });
 
 /**
@@ -345,10 +612,6 @@ describe("a sign-in that is overtaken by a password reset", () => {
 		"/sign-in/username": { username: "person" },
 		"/sign-in/phone-number": { phoneNumber: PHONE },
 	};
-	const storages = [
-		{ name: "the database", secondaryStorage: false },
-		{ name: "secondary storage", secondaryStorage: true },
-	];
 
 	it.each(
 		Object.entries(routes).flatMap(([path, name]) =>
@@ -388,8 +651,49 @@ describe("a sign-in that is overtaken by a password reset", () => {
 		},
 	);
 
+	it.each(
+		Object.entries(routes).flatMap(([path, person]) =>
+			(["read", "checked"] as const).map((step) => ({ path, person, step })),
+		),
+	)(
+		"leaves no session when the password cannot be $step again ($path)",
+		async ({ path, person, step }) => {
+			const world = await setup({ secondaryStorage: true });
+			const { internalAdapter, context, user } = world;
+			const had = await internalAdapter.listSessions(user.id);
+			const create = internalAdapter.createSession;
+			let made = "";
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					const session = await create(...args);
+					made = session.token;
+					const failure = new Error("not this time");
+					if (step === "read") {
+						vi.spyOn(
+							internalAdapter,
+							"findCredentialAccount",
+						).mockRejectedValueOnce(failure);
+					} else {
+						await internalAdapter.updatePassword(user.id, "malformed");
+						vi.spyOn(context.password, "verify").mockRejectedValueOnce(failure);
+					}
+					return session;
+				},
+			);
+			const failed = await send(world.instance, path, {
+				body: { ...person, password: OLD },
+			});
+			expect(made).not.toBe("");
+			expect(failed.status).toBe(500);
+			expect(failed.headers.getSetCookie()).toEqual([]);
+			expect(world.memory.stored.has(made)).toBe(false);
+			expect(await internalAdapter.listSessions(user.id)).toEqual(had);
+		},
+	);
+
+	// Holds without the check as well: it keeps the check from refusing them.
 	it.each(Object.entries(routes))(
-		"goes on when only the hash was replaced (%s)",
+		"is not one when only the hash was replaced, by an upgrade (%s)",
 		async (path, person) => {
 			// An application that upgrades old hashes as people sign in.
 			let upgrade = async () => {};
@@ -409,36 +713,6 @@ describe("a sign-in that is overtaken by a password reset", () => {
 			expect(await world.isLive(withCookies(signedIn))).toBe(true);
 		},
 	);
-
-	it("does not put the changed password over the reset one", async () => {
-		const world = await setup();
-		const { instance, internalAdapter, cookies, user } = world;
-		const { hash } = (await instance.auth.$context).password;
-		let reset: Response | undefined;
-		// `/change-password` hashes the new password, checks the old, then writes.
-		const remove = internalAdapter.deleteUserSessions;
-		vi.spyOn(internalAdapter, "deleteUserSessions").mockImplementationOnce(
-			async (...args) => {
-				reset = await world.routes["/reset-password"]();
-				return remove(...args);
-			},
-		);
-		const changed = await send(instance, "/change-password", {
-			headers: cookies,
-			body: {
-				currentPassword: OLD,
-				newPassword: "somebody-elses-1",
-				revokeOtherSessions: true,
-			},
-		});
-		expect(reset?.status).toBe(200);
-		expect(changed.status).toBe(400);
-		expect((await changed.json()).code).toBe("INVALID_PASSWORD");
-		expect(changed.headers.getSetCookie()).toEqual([]);
-		const account = await internalAdapter.findCredentialAccount(user.id);
-		expect(account?.password).toBe(await hash(NEW));
-		expect(await internalAdapter.listSessions(user.id)).toEqual([]);
-	});
 });
 
 /**
@@ -447,6 +721,11 @@ describe("a sign-in that is overtaken by a password reset", () => {
  * session was ended.
  */
 describe("the sessions a password change ends in secondary storage", () => {
+	const sessionIn = (headers: Headers) => ({
+		token:
+			/session_token=([^.%;]+)/.exec(headers.get("cookie") ?? "")?.[1] ?? "",
+	});
+
 	it.each([
 		{ name: "alone", session: undefined },
 		{
@@ -460,33 +739,28 @@ describe("the sessions a password change ends in secondary storage", () => {
 	])("include one that is not on the list ($name)", async ({ session }) => {
 		const world = await setup({ secondaryStorage: true, session });
 		const { internalAdapter, user, memory } = world;
-		// A cutoff is a time in milliseconds: none falls in the one a session
-		// was made in.
-		const create = internalAdapter.createSession;
-		vi.spyOn(internalAdapter, "createSession").mockImplementation(
-			async (...args) => {
-				const made = await create(...args);
-				await new Promise((resolve) => setTimeout(resolve, 5));
-				return made;
-			},
-		);
 		/** As if a sign-in at the same moment had written the list over. */
 		const dropFromList = (of: Headers) => {
 			const key = `active-sessions-${user.id}`;
-			const token = /session_token=([^.%;]+)/.exec(of.get("cookie") ?? "");
+			const { token } = sessionIn(of);
 			const list: { token: string }[] = JSON.parse(
 				memory.stored.get(key) ?? "[]",
 			);
-			const others = list.filter((entry) => entry.token !== token?.[1]);
+			const others = list.filter((entry) => entry.token !== token);
 			expect(others).toHaveLength(list.length - 1);
 			memory.stored.set(key, JSON.stringify(others));
 		};
 		let raced = new Headers();
 		let release = () => {};
-		const ran = world.beforeTheWrite(async () => {
+		const ran = world.afterTheFirstRevocation(async () => {
+			raced = await world.sessionOfOldPassword();
 			release = memory.holdSessions();
-			raced = withCookies(await world.signIn());
+			const { token } = sessionIn(raced);
+			memory.storage.set(token, memory.stored.get(token) ?? "");
 			dropFromList(raced);
+			// The cutoff is a time in milliseconds, and counts what is older. One
+			// from the same millisecond is the next test's.
+			await new Promise((resolve) => setTimeout(resolve, 5));
 		});
 
 		const changed = await world.routes["/change-password"]();
@@ -496,14 +770,43 @@ describe("the sessions a password change ends in secondary storage", () => {
 		expect(ran()).toBe(true);
 		expect(await world.isLive(raced)).toBe(false);
 		expect(await world.isLive(world.cookies)).toBe(false);
-		// The caller's own is spared, and ends with the next revocation.
+		// The caller's own came after it, and ends with the next revocation.
 		const own = withCookies(changed);
 		expect(await world.isLive(own)).toBe(true);
 		expect(await internalAdapter.listSessions(user.id)).toHaveLength(1);
 		dropFromList(own);
 		expect(await world.isLive(own)).toBe(true);
+		// Nothing but its age tells it from the others, so that a server which
+		// was not updated yet takes it for live as well.
+		const cutoff = Number(
+			memory.stored.get(`revoked-sessions-before-${user.id}`),
+		);
+		const copy = JSON.parse(memory.stored.get(sessionIn(own).token) ?? "");
+		expect(cutoff).toBeGreaterThan(0);
+		expect(Date.parse(copy.session.createdAt)).toBeGreaterThanOrEqual(cutoff);
+		await new Promise((resolve) => setTimeout(resolve, 5));
 		await internalAdapter.deleteUserSessions(user.id);
 		expect(await world.isLive(own)).toBe(false);
+	});
+
+	it("do not include the caller's own, made in the same millisecond", async () => {
+		const world = await setup({ secondaryStorage: true });
+		let raced = new Headers();
+		vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+		try {
+			const ran = world.afterTheFirstRevocation(async () => {
+				raced = await world.sessionOfOldPassword();
+			});
+			const changed = await world.routes["/change-password"]();
+			expect(changed.status).toBe(200);
+			expect(ran()).toBe(true);
+			expect(await world.isLive(withCookies(changed))).toBe(true);
+			// Ended by the list. Off the list as well, one from this very
+			// millisecond would stay: it cannot be told from the caller's own.
+			expect(await world.isLive(raced)).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -528,7 +831,7 @@ describe("a second revocation that fails", () => {
 		"/email-otp/reset-password",
 		"/phone-number/reset-password",
 	] as const)(
-		"does not keep a reset from being announced (%s)",
+		"does not keep a reset from being announced, and is told (%s)",
 		async (path) => {
 			const told: string[] = [];
 			const world = await setup({
@@ -556,20 +859,116 @@ describe("a second revocation that fails", () => {
 		},
 	);
 
-	it("leaves the caller of a password change signed in, and says so", async () => {
+	it("does not keep a reset from being announced with the whole store down", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			secondaryStorage: true,
+			session: { storeSessionInDatabase: true },
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		const { token } = await requestLink(world);
+		vi.spyOn(world.memory.storage, "delete").mockImplementation(() => {
+			throw DOWN;
+		});
+		const reset = await send(world.instance, "/reset-password", {
+			body: { newPassword: NEW, token },
+		});
+		expect(reset.status).toBe(500);
+		expect(told).toEqual(["application"]);
+	});
+
+	it.each([
+		{ revocation: "works", fails: false },
+		{ revocation: "fails as well", fails: true },
+	])(
+		"changes nothing for a plugin's own failure (the revocation $revocation)",
+		async ({ fails }) => {
+			const told: string[] = [];
+			const world = await setup({
+				plugins: [
+					{
+						id: "fails",
+						onPasswordReset: async () => {
+							throw new APIError("BAD_REQUEST", { code: "PLUGIN_FAILED" });
+						},
+					},
+					{
+						id: "listens",
+						onPasswordReset: async () => {
+							told.push("plugin");
+						},
+					},
+				],
+				onPasswordReset: async () => {
+					told.push("application");
+				},
+			});
+			if (fails) failSecond(world);
+			const reset = await world.routes["/email-otp/reset-password"]();
+			expect((await reset.json()).code).toBe("PLUGIN_FAILED");
+			// The other plugins are told. What follows them does not run.
+			expect(told).toEqual(["plugin"]);
+			const user = await world.internalAdapter.findUserById(world.user.id);
+			expect(user?.emailVerified).toBe(false);
+		},
+	);
+
+	it.each([
+		{ logger: "works", throws: false },
+		{ logger: "fails as well", throws: true },
+	])(
+		"leaves the caller of a password change signed in, and says so (the logger $logger)",
+		async ({ throws }) => {
+			const world = await setup();
+			const calls = failSecond(world);
+			if (throws) {
+				vi.spyOn(world.context.logger, "error").mockImplementation(() => {
+					throw new Error("the logger is down");
+				});
+			}
+			const changed = await world.routes["/change-password"]();
+			expect(calls()).toBe(2);
+			expect(changed.status).toBe(500);
+			expect((await changed.clone().json()).code).toBe(
+				"PASSWORD_CHANGED_BUT_NOT_FINISHED",
+			);
+			expect(await world.isLive(withCookies(changed))).toBe(true);
+			expect((await world.signInWith(NEW)).status).toBe(200);
+		},
+	);
+
+	it("is told of a reset as well when logging it fails", async () => {
+		const told: string[] = [];
+		const world = await setup({
+			onPasswordReset: async () => {
+				told.push("application");
+			},
+		});
+		failSecond(world);
+		vi.spyOn(world.context.logger, "error").mockImplementationOnce(() => {
+			throw new Error("the logger is down");
+		});
+		const reset = await world.routes["/reset-password"]();
+		expect(reset.status).toBe(500);
+		expect(told).toEqual(["application"]);
+	});
+
+	it("says so too when it is the first, and the password cannot be taken back", async () => {
 		const world = await setup();
-		const calls = failSecond(world);
+		vi.spyOn(world.internalAdapter, "deleteUserSessions").mockRejectedValueOnce(
+			DOWN,
+		);
 		const changed = await world.routes["/change-password"]();
-		expect(calls()).toBe(2);
 		expect(changed.status).toBe(500);
 		expect((await changed.clone().json()).code).toBe(
 			"PASSWORD_CHANGED_BUT_NOT_FINISHED",
 		);
+		expect(await world.passwordNow()).toBe(`hash:${NEW}`);
 		expect(await world.isLive(withCookies(changed))).toBe(true);
-		const signedIn = await send(world.instance, "/sign-in/email", {
-			body: { email: EMAIL, password: NEW },
-		});
-		expect(signedIn.status).toBe(200);
+		// The second went through.
+		expect(await world.isLive(world.cookies)).toBe(false);
 	});
 
 	it("still tries every session in secondary storage", async () => {
@@ -599,26 +998,53 @@ describe("a second revocation that fails", () => {
 	});
 });
 
-it("runs the delete hooks once for each session a reset ends", async () => {
-	const ended: string[] = [];
-	const world = await setup({
-		databaseHooks: {
-			session: {
-				delete: {
-					after: async (session) => {
-						ended.push(session.token);
+// The first holds with one revocation as well: it keeps the second from
+// running the hooks of a session again.
+describe("the delete hooks of the sessions a reset ends", () => {
+	it("run once for each", async () => {
+		const ended: string[] = [];
+		const world = await setup({
+			databaseHooks: {
+				session: {
+					delete: {
+						after: async (session) => {
+							ended.push(session.token);
+						},
 					},
 				},
 			},
+		});
+		const before = await world.internalAdapter.listSessions(world.user.id);
+		let raced = "";
+		world.beforeTheWrite(async () => {
+			raced = (await (await world.signIn()).json()).token;
+		});
+		expect((await world.routes["/reset-password"]()).status).toBe(200);
+		expect(ended.sort()).toEqual([...before.map((s) => s.token), raced].sort());
+	});
+
+	it.each(["/reset-password", "/change-password"] as const)(
+		"are asked twice when they keep one (%s)",
+		async (path) => {
+			let asked = 0;
+			const world = await setup({
+				databaseHooks: {
+					session: {
+						delete: {
+							before: async () => {
+								asked += 1;
+								return false;
+							},
+						},
+					},
+				},
+			});
+			asked = 0;
+			expect((await world.routes[path]()).status).toBe(200);
+			expect(asked).toBe(2);
+			expect(await world.isLive(world.cookies)).toBe(true);
 		},
-	});
-	const before = await world.internalAdapter.listSessions(world.user.id);
-	let raced = "";
-	world.beforeTheWrite(async () => {
-		raced = (await (await world.signIn()).json()).token;
-	});
-	expect((await world.routes["/reset-password"]()).status).toBe(200);
-	expect(ended.sort()).toEqual([...before.map((s) => s.token), raced].sort());
+	);
 });
 
 /** Values kept there are JSON, in which a date is a string. */

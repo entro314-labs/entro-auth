@@ -4,7 +4,7 @@ import type {
 } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
 import { runWithTransaction } from "@entro-auth/core/context";
-import type { Session, User } from "@entro-auth/core/db";
+import type { Account, Session, User } from "@entro-auth/core/db";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import {
@@ -23,7 +23,10 @@ import {
 	assertPasswordNotTooShort,
 	revokeOnceCommitted,
 } from "../../utils/password";
-import { isVerifiedPasswordCurrent } from "../../utils/password-bound";
+import {
+	isSessionToKeep,
+	isVerifiedPasswordCurrent,
+} from "../../utils/password-bound";
 import { originCheck } from "../middlewares";
 import { createEmailVerificationToken } from "./email-verification";
 import {
@@ -291,75 +294,101 @@ export const changePassword = createAuthEndpoint(
 		if (!verify) {
 			throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
 		}
-		// Revoke before writing, in one transaction, so a failure never commits
-		// the new password while the other sessions stay valid. And again once it
-		// is committed, all but the one made here.
-		const { internalAdapter } = ctx.context;
+		const { adapter, internalAdapter } = ctx.context;
+		const userId = session.user.id;
 		const after = afterPasswordChange(ctx);
-		let own: Session | null = null;
-		const replacePassword = async () => {
-			if (revokeOtherSessions) {
-				await revokeOnceCommitted(ctx, session.user.id, () => own);
-				await internalAdapter.deleteUserSessions(session.user.id);
-			}
-			// A reset that went through since the check wins: this request must
-			// not put its password over the one the owner has just set.
-			if (
-				!(await isVerifiedPasswordCurrent(ctx, session.user.id, {
-					hash: account.password ?? "",
-					password: currentPassword,
-				}))
-			) {
-				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
-			}
-			await internalAdapter.updateAccount(account.id, {
-				password: passwordHash,
-			});
-			if (!revokeOtherSessions) return null;
-			own = await internalAdapter.createSession(
-				session.user.id,
-				undefined,
-				undefined,
-				undefined,
-				{ deferSecondaryStorageWrites: true },
+		const unfinished = (cause: unknown) =>
+			APIError.from(
+				"INTERNAL_SERVER_ERROR",
+				BASE_ERROR_CODES.PASSWORD_CHANGED_BUT_NOT_FINISHED,
+				{ cause },
 			);
-			if (!own) {
-				throw APIError.from(
-					"INTERNAL_SERVER_ERROR",
-					BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
-				);
+		let written: { hash: string; password: string } | undefined;
+		try {
+			await runWithTransaction(
+				adapter,
+				async () => {
+					written = undefined;
+					const updated = await replaceVerifiedPassword(ctx, account, {
+						currentPassword,
+						passwordHash,
+					});
+					// A hook that vetoes the write leaves the old one in place.
+					written = updated
+						? {
+								hash: updated.password ?? passwordHash,
+								password: newPassword,
+							}
+						: { hash: account.password ?? "", password: currentPassword };
+					// Only now, so that a request that is refused ends no session.
+					// Once more after the commit, for those made until then.
+					if (!revokeOtherSessions) return;
+					await revokeOnceCommitted(ctx, userId, after.add);
+					await internalAdapter.deleteUserSessions(userId);
+				},
+				{ onAfterCommitHookError: after.add },
+			);
+		} catch (error) {
+			// Without real transactions the password stays changed when the
+			// sessions could not be revoked.
+			if (!written || adapter.options?.adapterConfig.transaction !== false) {
+				throw error;
 			}
-			return own;
-		};
-		const newSession = await runWithTransaction(
-			ctx.context.adapter,
-			replacePassword,
-			{ onAfterCommitHookError: after.add },
-		);
+			after.add(error);
+		}
 		let token = null;
-		if (newSession) {
-			await setReplacingSessionCookie(ctx, session.session, {
-				session: newSession,
-				user: session.user,
-			});
-			token = newSession.token;
+		if (revokeOtherSessions) {
+			// The caller's new session comes after both revocations, so that it
+			// is newer than what they end. A password that was replaced again in
+			// between has ended the ones it found, and this one came too late.
+			const current = written;
+			let own: Session | null = null;
+			try {
+				own = await runWithTransaction(
+					adapter,
+					() =>
+						internalAdapter.createSession(
+							userId,
+							undefined,
+							undefined,
+							undefined,
+							{ deferSecondaryStorageWrites: true },
+						),
+					{ onAfterCommitHookError: after.add },
+				);
+				if (
+					!own ||
+					!current ||
+					!(await isSessionToKeep(ctx, own.token, () =>
+						isVerifiedPasswordCurrent(ctx, userId, current),
+					))
+				) {
+					own = null;
+					throw APIError.from(
+						"INTERNAL_SERVER_ERROR",
+						BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
+					);
+				}
+			} catch (error) {
+				own = null;
+				after.add(unfinished(error));
+			}
+			if (own) {
+				await setReplacingSessionCookie(ctx, session.session, {
+					session: own,
+					user: session.user,
+				});
+				token = own.token;
+			} else {
+				// The session the caller had was revoked with the others.
+				deleteSessionCookie(ctx);
+			}
 		}
 		if (after.failed) {
-			// The password is changed and the caller has a new session, whose
-			// cookie goes with this answer. An error of its own kind, so that
-			// nobody takes the other sessions for ended.
+			// The password is changed, so an error of its own kind: nobody is to
+			// take the change for refused, or the other sessions for ended.
 			const { failure } = after;
-			throw isAPIError(failure)
-				? failure
-				: APIError.from(
-						"INTERNAL_SERVER_ERROR",
-						{
-							message:
-								"The password was changed, but the request could not be finished. Other sessions may still be signed in.",
-							code: "PASSWORD_CHANGED_BUT_NOT_FINISHED",
-						},
-						{ cause: failure },
-					);
+			throw isAPIError(failure) ? failure : unfinished(failure);
 		}
 
 		return ctx.json({
@@ -368,6 +397,58 @@ export const changePassword = createAuthEndpoint(
 		});
 	},
 );
+
+/**
+ * Puts a new password in the place of the one that `currentPassword` was
+ * checked against, and of no other: a reset that went through since the check
+ * wins over this request.
+ *
+ * @returns The account as written, or `null` when a hook vetoed the write.
+ */
+async function replaceVerifiedPassword(
+	ctx: GenericEndpointContext,
+	account: Account,
+	{
+		currentPassword,
+		passwordHash,
+	}: { currentPassword: string; passwordHash: string },
+): Promise<Account | null> {
+	const { internalAdapter, password } = ctx.context;
+	let missed = false;
+	const replace = (hash: string | null | undefined) =>
+		internalAdapter.updateAccount(
+			account.id,
+			{ password: passwordHash },
+			{
+				where: [{ field: "password", value: hash ?? null }],
+				missed: () => {
+					missed = true;
+					return APIError.from(
+						"BAD_REQUEST",
+						BASE_ERROR_CODES.INVALID_PASSWORD,
+					);
+				},
+			},
+		);
+	try {
+		return await replace(account.password);
+	} catch (error) {
+		if (!missed) throw error;
+		// Another hash can be the same password's, where an application upgrades
+		// the hash as a password is checked.
+		const current = await internalAdapter.findCredentialAccount(account.userId);
+		if (
+			!current?.password ||
+			!(await password.verify({
+				hash: current.password,
+				password: currentPassword,
+			}))
+		) {
+			throw error;
+		}
+		return replace(current.password);
+	}
+}
 
 /**
  * Gives an account that has no password its first one. A second call is
@@ -396,9 +477,16 @@ async function storeFirstPassword(
 		});
 		return;
 	}
-	await ctx.context.internalAdapter.updateAccount(account.id, {
-		password: passwordHash,
-	});
+	await ctx.context.internalAdapter.updateAccount(
+		account.id,
+		{ password: passwordHash },
+		{
+			// Still none: another request may have stored one since.
+			where: [{ field: "password", value: account.password ?? null }],
+			missed: () =>
+				APIError.from("BAD_REQUEST", BASE_ERROR_CODES.PASSWORD_ALREADY_SET),
+		},
+	);
 }
 
 const setPasswordBody = z.object({
