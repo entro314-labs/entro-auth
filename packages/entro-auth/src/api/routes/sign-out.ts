@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import * as z from "zod";
 import { hasServerAccountStore } from "../../context/store-capabilities";
 import {
@@ -104,13 +105,14 @@ export const signOut = createAuthEndpoint(
 		let currentSession: Awaited<
 			ReturnType<typeof ctx.context.internalAdapter.findSession>
 		> | null = null;
-		let lookupFailed = false;
+		// Set when the session, or whether plugins accept it, is not known.
+		let failure: { cause: unknown } | undefined;
 		if (sessionCookieToken) {
 			try {
 				currentSession =
 					await ctx.context.internalAdapter.findSession(sessionCookieToken);
 			} catch (e) {
-				lookupFailed = true;
+				failure = { cause: e };
 				ctx.context.logger.error("Failed to read session from database", e);
 			}
 		}
@@ -121,17 +123,30 @@ export const signOut = createAuthEndpoint(
 		const hasValidators = !!ctx.context.options.plugins?.some(
 			(plugin) => plugin.validateSession,
 		);
-		const keepSession =
-			(lookupFailed && hasValidators) ||
-			(!!currentSession &&
-				!(await isSessionAccepted(ctx, currentSession).catch((e) => {
-					ctx.context.logger.error("Failed to validate session", e);
-					return false;
-				})));
+		const accepted =
+			!currentSession ||
+			(await isSessionAccepted(ctx, currentSession).catch((e) => {
+				failure = { cause: e };
+				ctx.context.logger.error("Failed to validate session", e);
+				return false;
+			}));
+		const keepSession = (!!failure && hasValidators) || !accepted;
 		// Read here, and not through `getSession`: whether a bearer token stands
 		// for this session, and the browser's cookies for another one.
-		const bearer = ctx.context.sessionCookieRecord?.bearer;
-		if (bearer && !keepSession && bearer.sessionToken === sessionCookieToken) {
+		const { bearer: sent } = ctx.context.sessionCookieRecord ?? {};
+		const bearer = sent?.sessionToken === sessionCookieToken ? sent : undefined;
+		// A browser is signed out by clearing its cookies. For a bearer token
+		// there is only the session, so what cannot be done is not called done.
+		const failForBearer = (options: { cause: unknown }) => {
+			if (!bearer) return;
+			throw APIError.from(
+				"INTERNAL_SERVER_ERROR",
+				BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
+				options,
+			);
+		};
+		if (failure) failForBearer(failure);
+		if (bearer && !keepSession) {
 			bearer.sessionId = currentSession?.session.id;
 			bearer.userId = currentSession?.user.id;
 		}
@@ -142,6 +157,7 @@ export const signOut = createAuthEndpoint(
 				await ctx.context.internalAdapter.deleteSession(sessionCookieToken);
 			} catch (e) {
 				ctx.context.logger.error("Failed to delete session from database", e);
+				failForBearer({ cause: e });
 			}
 		}
 		deleteSessionCookie(ctx);

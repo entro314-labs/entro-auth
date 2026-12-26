@@ -1,6 +1,7 @@
 import { serializeSignedCookie, verifySignedValue } from "@entro-auth/call";
 import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import { createAuthMiddleware } from "@entro-auth/core/api";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import { isSessionAccepted } from "../../api";
 import {
@@ -123,14 +124,18 @@ export const bearer = (options?: BearerOptions | undefined) => {
 							// Another session's cookie came along. It gives way to a token
 							// that stands for a session, and to nothing less.
 							if (cookieToken) {
+								// Where that is not known, the request fails: answering it as
+								// either session's could be wrong.
 								const found = await findLiveSession(c, value).catch((e) => {
-									// Not known, so it is not answered as the cookie's: the
-									// endpoint looks the token up, and fails as it would.
 									c.context.logger.error(
 										"Failed to look up the session of a bearer token",
 										e,
 									);
-									return undefined;
+									throw APIError.from(
+										"INTERNAL_SERVER_ERROR",
+										BASE_ERROR_CODES.FAILED_TO_GET_SESSION,
+										{ cause: e },
+									);
 								});
 								if (found === null) {
 									record.bearer = undefined;
@@ -138,8 +143,8 @@ export const bearer = (options?: BearerOptions | undefined) => {
 								}
 								record.bearer = {
 									sessionToken: value,
-									sessionId: found?.session.id,
-									userId: found?.user.id,
+									sessionId: found.session.id,
+									userId: found.user.id,
 									besideCookie: true,
 								};
 								leaveCookieSession(c, headers, cookieToken);

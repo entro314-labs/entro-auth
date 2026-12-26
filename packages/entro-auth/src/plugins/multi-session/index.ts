@@ -13,6 +13,7 @@ import {
 	setSessionCookie,
 } from "../../cookies";
 import { parseSessionOutput, parseUserOutput } from "../../db/schema";
+import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
 
 declare module "@entro-auth/core" {
@@ -428,6 +429,8 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 				{
 					matcher: (context) => context.path === "/sign-out",
 					handler: createAuthMiddleware(async (ctx) => {
+						// Nobody was signed out.
+						if (isAPIError(ctx.context.returned)) return;
 						// Signed out was the bearer token's session, not the browser's.
 						if (ctx.context.sessionCookieRecord?.bearer?.sessionId) return;
 						const cookieHeader = ctx.headers?.get("cookie");

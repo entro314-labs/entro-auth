@@ -296,30 +296,6 @@ describe("a bearer header without a live session, beside a session cookie", () =
 		},
 	);
 
-	it("clears the cookies of a sign-out that cannot look the token up", async () => {
-		const { instance, headers, signedIn } = await setup();
-		const both = withCookies(
-			await send(instance, "/sign-up/email", {
-				body: { email: "other@test.com", password: "password1234", name: "O" },
-			}),
-		);
-		both.set("authorization", headers.get("authorization") ?? "");
-		expect(signedIn.status).toBe(200);
-		const { internalAdapter } = await instance.auth.$context;
-		vi.spyOn(internalAdapter, "findSession").mockRejectedValue(
-			new Error("the database is down"),
-		);
-
-		const out = await send(instance, "/sign-out", { headers: both, body: {} });
-		expect(out.status).toBe(200);
-		expect(out.headers.get("set-cookie")).toContain(
-			"session_token=; Max-Age=0",
-		);
-		// Nor is the token's client answered with the cookie's session.
-		const read = await send(instance, "/get-session", { headers: both });
-		expect(read.status).toBe(500);
-	});
-
 	it("still clears the cookies of a sign-out that has no session left", async () => {
 		const { instance } = await setup();
 		const out = await send(instance, "/sign-out", {
@@ -769,6 +745,116 @@ describe("a live bearer token beside the cookie of another session", () => {
 				expect(maxAge).toBeLessThanOrEqual(120);
 			},
 		);
+	});
+});
+
+/**
+ * Whether the token stands for a session is not known. Signing out the
+ * cookie's session instead, or answering that it worked, would both be wrong,
+ * so the request fails and can be sent again.
+ */
+describe("a bearer token whose session cannot be looked up", () => {
+	const down = () => new Error("the database is down");
+	const refuses = {
+		id: "checks-sessions",
+		validateSession: () => true,
+	} satisfies EntroAuthPlugin;
+
+	async function withBoth(plugins: EntroAuthPlugin[]) {
+		const instance = await getTestInstance({ plugins });
+		const sent = await send(instance, "/sign-in/email", { body: PERSON });
+		const only = new Headers({
+			authorization: `Bearer ${sent.headers.get("set-auth-token")}`,
+		});
+		const both = withCookies(
+			await send(instance, "/sign-up/email", {
+				body: { email: "other@test.com", password: "password1234", name: "O" },
+			}),
+		);
+		both.set("authorization", only.get("authorization") ?? "");
+		const { internalAdapter } = await instance.auth.$context;
+		const sessions = async () =>
+			(await instance.db.findMany({ model: "session" })).length;
+		return { instance, only, both, internalAdapter, sessions };
+	}
+
+	it.each([
+		{ name: "multi-session", plugins: () => [multiSession()] },
+		{ name: "a plugin that checks sessions", plugins: () => [refuses] },
+	])(
+		"fails a sign-out beside another session's cookie ($name)",
+		async ({ plugins }) => {
+			const { instance, both, internalAdapter, sessions } =
+				await withBoth(plugins());
+			const stored = await sessions();
+			vi.spyOn(internalAdapter, "findSession").mockRejectedValue(down());
+
+			const out = await send(instance, "/sign-out", {
+				headers: both,
+				body: {},
+			});
+
+			expect(out.status).toBe(500);
+			expect(out.headers.getSetCookie()).toEqual([]);
+			expect(await sessions()).toBe(stored);
+			vi.restoreAllMocks();
+			const again = await send(instance, "/sign-out", {
+				headers: both,
+				body: {},
+			});
+			expect(again.status).toBe(200);
+			expect(await sessions()).toBe(stored - 1);
+		},
+	);
+
+	it.each([
+		{ name: "the look-up", method: "findSession", plugins: [] },
+		{ name: "the look-up, checked", method: "findSession", plugins: [refuses] },
+		{ name: "the deletion", method: "deleteSession", plugins: [] },
+	] as const)(
+		"does not call a sign-out done when it was not ($name fails)",
+		async ({ method, plugins }) => {
+			const { instance, only, internalAdapter, sessions } = await withBoth([
+				...plugins,
+				multiSession(),
+			]);
+			const stored = await sessions();
+			vi.spyOn(internalAdapter, method).mockRejectedValue(down());
+
+			const out = await send(instance, "/sign-out", {
+				headers: only,
+				body: {},
+			});
+
+			expect(out.status).toBe(500);
+			expect(await sessions()).toBe(stored);
+		},
+	);
+
+	it("fails when a plugin's check of the session does", async () => {
+		const validateSession = vi.fn(() => true);
+		const { instance, only, sessions } = await withBoth([
+			{ id: "checks-sessions", validateSession },
+		]);
+		const stored = await sessions();
+		validateSession.mockImplementation(() => {
+			throw down();
+		});
+		const out = await send(instance, "/sign-out", { headers: only, body: {} });
+		expect(out.status).toBe(500);
+		expect(await sessions()).toBe(stored);
+	});
+
+	it("does not decide again after a failed look-up", async () => {
+		const { instance, both, internalAdapter } = await withBoth([]);
+		vi.spyOn(internalAdapter, "findSession")
+			.mockRejectedValueOnce(down())
+			.mockResolvedValueOnce(null);
+
+		const read = await send(instance, "/get-session", { headers: both });
+
+		expect(read.headers.getSetCookie()).toEqual([]);
+		expect(read.status).toBe(500);
 	});
 });
 
