@@ -85,12 +85,16 @@ async function decryptTOTPSecret(options: SymmetricDecryptOptions) {
  * row and spends its time step, so the same code verifies only once
  * (RFC 6238, section 5.2): a reused code fails like a wrong one. It does not
  * count the attempt toward the account's lockout: callers do that.
+ *
+ * @param beforeSpending Runs once the code is known to be right, and before its
+ * step is spent. When it throws, the code can still be used.
  */
 export async function verifyTOTPCode(
 	ctx: GenericEndpointContext,
 	twoFactor: TwoFactorTable,
 	code: string,
 	options?: Pick<TOTPOptions, "digits" | "period"> | undefined,
+	beforeSpending?: () => Promise<unknown>,
 ): Promise<boolean> {
 	const secret = await decryptTOTPSecret({
 		key: ctx.context.secretConfig,
@@ -103,6 +107,7 @@ export async function verifyTOTPCode(
 		period,
 	);
 	let status = steps.length > 0;
+	if (status) await beforeSpending?.();
 	for (const step of steps) {
 		status =
 			status &&
@@ -331,8 +336,15 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					code: "TOTP_NOT_CONFIGURED",
 				});
 			}
-			const { session, valid, proven, invalid, beginAttempt } =
-				await verifyTwoFactor(ctx, ctx.body);
+			const {
+				session,
+				valid,
+				proven,
+				invalid,
+				beginAttempt,
+				consumeChallenge,
+				restoreChallenge,
+			} = await verifyTwoFactor(ctx, ctx.body);
 			const user = session.user as UserWithTwoFactor;
 			const isSignIn = !session.session;
 			const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -366,13 +378,20 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				: null;
 			let status: boolean;
 			try {
-				status = await verifyTOTPCode(ctx, twoFactor, ctx.body.code, opts);
+				// The challenge goes first, so that nothing of the account is
+				// written for a sign-in that is refused after all.
+				status = await verifyTOTPCode(ctx, twoFactor, ctx.body.code, opts, () =>
+					consumeChallenge(ctx),
+				);
 			} catch (error) {
 				// A server error before the code is checked must not spend the slot.
 				await attempt?.restore();
+				await restoreChallenge();
 				throw error;
 			}
 			if (!status) {
+				// A right code that was used before fails like a wrong one.
+				await restoreChallenge();
 				await attempt?.recordFailure();
 				await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 				return invalid("INVALID_CODE");

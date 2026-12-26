@@ -364,10 +364,8 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 		},
 		async (ctx) => {
 			assertSecondFactorOffered(ctx, opts);
-			const { session, valid, proven, beginAttempt } = await verifyTwoFactor(
-				ctx,
-				ctx.body,
-			);
+			const { session, valid, proven, beginAttempt, consumeChallenge } =
+				await verifyTwoFactor(ctx, ctx.body);
 			const userId = session.user.id;
 			const activeSession = session.session;
 			const isSignIn = !activeSession;
@@ -421,6 +419,9 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 						PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
 					);
 				}
+				// First, so that nothing is written for a sign-in that is refused
+				// after all. Signed in, there is none to take.
+				await consumeChallenge(ctx);
 				await ctx.context.adapter.update<Passkey>({
 					model: "passkey",
 					where: [{ field: "id", value: checked.passkey.id }],

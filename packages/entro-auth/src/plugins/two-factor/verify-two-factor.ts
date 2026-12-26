@@ -147,6 +147,9 @@ export async function verifyTwoFactor(
 				identifier: signedTwoFactorCookie,
 				value: consumedChallenge.value,
 				expiresAt: consumedChallenge.expiresAt,
+				// When it was issued: one that records no password is compared
+				// by that.
+				createdAt: consumedChallenge.createdAt,
 			});
 			consumedChallenge = null;
 		};
@@ -161,6 +164,12 @@ export async function verifyTwoFactor(
 					message: "failed to create session",
 					code: "FAILED_TO_CREATE_SESSION",
 				});
+			}
+			// A new password revokes the sessions it finds. This one may have
+			// come too late to be found.
+			if (!(await isPasswordCurrent(ctx.context, challenge))) {
+				await ctx.context.internalAdapter.deleteSession(session.token);
+				throw over();
 			}
 			await setSessionCookie(ctx, {
 				session,

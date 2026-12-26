@@ -2300,6 +2300,28 @@ describe("a passkey as the second step beside a session", () => {
 		expect(answered.body.code).toBe("INVALID_TWO_FACTOR_COOKIE");
 	});
 
+	it("is refused before the passkey is written to when the password just changed", async () => {
+		const { ctx, user, password, answer } = await world();
+		const { headers } = await password();
+		const consume = ctx.internalAdapter.consumeVerificationValue;
+		vi.spyOn(
+			ctx.internalAdapter,
+			"consumeVerificationValue",
+		).mockImplementation(async (identifier) => {
+			if (/^2fa-(?!attempts-)/.test(identifier)) {
+				await ctx.internalAdapter.updatePassword(user.id, "a-new-hash");
+			}
+			return consume(identifier);
+		});
+		const answered = await answer(headers, "own-key");
+		expect(answered.status).toBe(401);
+		const [key] = await ctx.adapter.findMany<Passkey>({
+			model: "passkey",
+			where: [{ field: "credentialID", value: "own-key" }],
+		});
+		expect(key?.counter).toBe(0);
+	});
+
 	it("checks the signed-in person when it asks for the session", async () => {
 		const { ctx, other, call, password, liveSession, beside } = await world();
 		await ctx.internalAdapter.updateUser(other.id, { twoFactorEnabled: true });

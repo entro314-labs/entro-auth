@@ -672,4 +672,165 @@ describe("a password that changes during a sign-in with two steps", () => {
 			expect(await sessionsOf(person)).toEqual(had);
 		},
 	);
+
+	it("does not count for a challenge from before the update that is put back", async () => {
+		const { instance, join, holdSignIn } = await setup();
+		const { db } = instance;
+		const person = await join("person@test.com");
+		await db.update({
+			model: "account",
+			where: [{ field: "userId", value: person.id }],
+			update: { updatedAt: new Date(Date.now() - 60_000) },
+		});
+		const headers = await holdSignIn(person.email);
+		const [identifier = ""] = (
+			parseCookies(headers.get("cookie") ?? "").get(CHALLENGE) ?? ""
+		).split(".");
+		await db.update({
+			model: "verification",
+			where: [{ field: "identifier", value: identifier }],
+			update: { value: person.id, createdAt: new Date(Date.now() - 30_000) },
+		});
+		const { adapter, internalAdapter } = await instance.auth.$context;
+		const increment = adapter.incrementOne;
+		let failed = false;
+		vi.spyOn(adapter, "incrementOne").mockImplementation(async (query) => {
+			// The codes that remain are being stored.
+			if (query.model === "twoFactor" && query.set?.backupCodes && !failed) {
+				failed = true;
+				await internalAdapter.updatePassword(person.id, NEW_HASH);
+				// A moment before the challenge is put back.
+				await db.update({
+					model: "account",
+					where: [{ field: "userId", value: person.id }],
+					update: { updatedAt: new Date(Date.now() - 1000) },
+				});
+				throw new Error("the database is down");
+			}
+			return increment(query);
+		});
+		const verify = () =>
+			send(instance, "/two-factor/verify-backup-code", {
+				headers,
+				body: { code: person.backupCode },
+			});
+		expect((await verify()).status).toBe(500);
+		expect(failed).toBe(true);
+		const [restored] = await db.findMany({
+			model: "verification",
+			where: [{ field: "identifier", value: identifier }],
+		});
+		expect(restored).toBeTruthy();
+
+		const again = await verify();
+
+		expect(again.status).toBe(401);
+		expect((await again.json()).code).toBe("INVALID_TWO_FACTOR_COOKIE");
+	});
+
+	it.each(["totp", "otp", "backup-code"])(
+		"leaves no session behind when it does so last (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, sessionsOf } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			const had = await sessionsOf(person);
+			const { internalAdapter } = await instance.auth.$context;
+			const create = internalAdapter.createSession;
+			// The challenge was compared and used up already.
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					await internalAdapter.updatePassword(person.id, NEW_HASH);
+					return create(...args);
+				},
+			);
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+
+			const refused = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+
+			expect(refused.status).toBe(401);
+			expect(cleared(refused)).toMatchObject(CLEARED);
+			const set = parseSetCookieHeader(refused.headers.get("set-cookie") ?? "");
+			expect(set.has(SESSION)).toBe(false);
+			expect(await sessionsOf(person)).toEqual(had);
+		},
+	);
+
+	it.each(["totp", "otp", "backup-code"])(
+		"is noticed before the account is written to (%s)",
+		async (way) => {
+			const { instance, sent, join, holdSignIn, failuresOf } = await setup();
+			const person = await join("person@test.com");
+			const headers = await holdSignIn(person.email);
+			await send(instance, "/two-factor/send-otp", { headers, body: {} });
+			await instance.db.update({
+				model: "twoFactor",
+				where: [{ field: "userId", value: person.id }],
+				update: { failedVerificationCount: 2 },
+			});
+			const { internalAdapter } = await instance.auth.$context;
+			const consume = internalAdapter.consumeVerificationValue;
+			const spy = vi
+				.spyOn(internalAdapter, "consumeVerificationValue")
+				.mockImplementation(async (identifier) => {
+					if (/^2fa-(?!attempts-|otp-)/.test(identifier)) {
+						await internalAdapter.updatePassword(person.id, NEW_HASH);
+					}
+					return consume(identifier);
+				});
+			const code = {
+				totp: await nextTotpCode(person.secret),
+				otp: sent[0]?.otp,
+				"backup-code": person.backupCode,
+			}[way];
+			const refused = await send(instance, `/two-factor/verify-${way}`, {
+				headers,
+				body: { code },
+			});
+			spy.mockRestore();
+
+			expect(refused.status).toBe(401);
+			expect(await failuresOf(person)).toBe(2);
+			if (way === "otp") return;
+			// The code was not spent on a sign-in that did not happen.
+			const checked = await send(instance, `/two-factor/verify-${way}`, {
+				headers: person.cookies,
+				body: { code },
+			});
+			expect(checked.status).toBe(200);
+		},
+	);
+});
+
+describe("a code that was used before", () => {
+	it("leaves the pending sign-in for another one", async () => {
+		const { instance, join, holdSignIn } = await setup();
+		const person = await join("person@test.com");
+		const used = await nextTotpCode(person.secret);
+		const path = "/two-factor/verify-totp";
+		const checked = await send(instance, path, {
+			headers: person.cookies,
+			body: { code: used },
+		});
+		expect(checked.status).toBe(200);
+		const headers = await holdSignIn(person.email);
+		const refused = await send(instance, path, {
+			headers,
+			body: { code: used },
+		});
+		expect((await refused.json()).code).toBe("INVALID_CODE");
+		const other = await send(instance, "/two-factor/verify-backup-code", {
+			headers,
+			body: { code: person.backupCode },
+		});
+		expect(other.status).toBe(200);
+	});
 });

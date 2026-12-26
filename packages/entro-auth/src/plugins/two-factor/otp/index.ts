@@ -328,10 +328,8 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			},
 		},
 		async (ctx) => {
-			const { session, key, proven, invalid } = await verifyTwoFactor(
-				ctx,
-				ctx.body,
-			);
+			const { session, key, proven, invalid, consumeChallenge } =
+				await verifyTwoFactor(ctx, ctx.body);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
 			const verify = async (held?: () => void, claim?: TwoFactorClaim) => {
@@ -390,6 +388,8 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 					new TextEncoder().encode(inputValue),
 				);
 				if (isCodeValid) {
+					// First, so that the count is kept if the sign-in is refused.
+					await consumeChallenge(ctx);
 					if (twoFactor) {
 						await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 					}
