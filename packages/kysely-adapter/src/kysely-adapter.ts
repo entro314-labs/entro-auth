@@ -176,6 +176,23 @@ export const kyselyAdapter = (
 				}
 				return encoded ?? values;
 			};
+			/**
+			 * Runs an update and tells how many rows it matched, by the driver's
+			 * number. Where it gives none, that is an error: taken for 0, a write
+			 * that went through would read as one that found no row.
+			 */
+			const countUpdated = async (
+				query: UpdateQueryBuilder<any, any, any, any>,
+				executor: Kysely<any> = db,
+			): Promise<number> => {
+				const { numAffectedRows } = await executor.executeQuery(query);
+				if (numAffectedRows === undefined) {
+					throw new EntroAuthError(
+						"The Kysely dialect did not tell how many rows an update changed. The write may have gone through.",
+					);
+				}
+				return Number(numAffectedRows);
+			};
 			const withReturning = async (
 				values: Record<string, any>,
 				builder:
@@ -956,10 +973,13 @@ export const kyselyAdapter = (
 					if (or) {
 						query = query.where((eb) => eb.or(or.map((expr) => expr(eb))));
 					}
-					const res = (await query.executeTakeFirst()).numUpdatedRows;
-					return res > Number.MAX_SAFE_INTEGER
-						? Number.MAX_SAFE_INTEGER
-						: Number(res);
+					// The rows are counted where the database can return them. Kysely
+					// reads a driver that tells no number as 0, and not every one does.
+					if (config?.type === "mysql" || config?.type === "mssql") {
+						return countUpdated(query);
+					}
+					const id = getFieldName({ model: modelKey, field: "id" });
+					return (await query.returning(id).execute()).length;
 				},
 				async count({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
@@ -1144,12 +1164,15 @@ export const kyselyAdapter = (
 							if (!target) return null;
 							const targetId = target[idField] ?? target.id;
 							if (targetId === undefined || targetId === null) return null;
-							const updated = await applyWhere(
-								trx.updateTable(model).set(assignments),
-							)
-								.where(`${model}.${idField}`, "=", targetId)
-								.executeTakeFirst();
-							if (Number(updated.numUpdatedRows) === 0) return null;
+							const updated = await countUpdated(
+								applyWhere(trx.updateTable(model).set(assignments)).where(
+									`${model}.${idField}`,
+									"=",
+									targetId,
+								),
+								trx,
+							);
+							if (updated === 0) return null;
 							return (
 								(await trx
 									.selectFrom(model)

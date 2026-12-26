@@ -72,57 +72,28 @@ function escapeLikePattern(
 		.replace(/_/g, "\\_");
 }
 
-function readDriverRowCount(result: unknown): unknown {
-	if (!result || typeof result !== "object") return undefined;
-	if ("affectedRows" in result) return result.affectedRows;
-	if ("rowsAffected" in result) return result.rowsAffected;
-	if ("changes" in result) return result.changes;
-
-	// Cloudflare D1 nests the affected-row count under `meta.changes`.
-	// @see https://developers.cloudflare.com/d1/worker-api/return-object/
-	if ("meta" in result) {
-		const meta = result.meta;
-		if (meta && typeof meta === "object" && "changes" in meta) {
-			return meta.changes;
-		}
-	}
-
-	return undefined;
-}
-
-function hasDriverRowCount(result: unknown): boolean {
-	return readDriverRowCount(result) !== undefined;
-}
-
+/**
+ * How many rows a write on MySQL matched, which has no RETURNING to count.
+ * mysql2 answers `[ResultSetHeader]`, serverless drivers an object. A result
+ * that tells no number is an error: taken for 0, a write that went through
+ * would read as one that found no row.
+ */
 function getAffectedRowCount(
 	result: unknown,
 	operation: "updateMany" | "deleteMany" | "consumeOne",
 	context: { model: string; where: Where[] },
 ): number {
-	let count: unknown = 0;
-	if (result && typeof result === "object" && "rowCount" in result) {
-		// node-postgres / neon expose `rowCount`.
-		count = (result as { rowCount: unknown }).rowCount;
-	} else if (
-		result &&
-		typeof result === "object" &&
-		typeof (result as { count?: unknown }).count === "number"
-	) {
-		// postgres-js / bun-sql return an Array subclass carrying `count`.
-		count = (result as { count: number }).count;
-	} else if (Array.isArray(result)) {
-		// mysql2 returns a `[ResultSetHeader]` tuple.
-		count =
-			result.length > 0 && hasDriverRowCount(result[0])
-				? readDriverRowCount(result[0])
-				: result.length;
-	} else if (hasDriverRowCount(result)) {
-		count = readDriverRowCount(result);
+	let count: unknown;
+	for (const answer of [result, Array.isArray(result) ? result[0] : null]) {
+		if (!answer || typeof answer !== "object") continue;
+		if ("affectedRows" in answer) count ??= answer.affectedRows;
+		if ("rowsAffected" in answer) count ??= answer.rowsAffected;
 	}
 	if (typeof count !== "number" || !Number.isFinite(count)) {
 		logger.error(
-			`[Drizzle Adapter] The result of the ${operation} operation is not a finite number. This is likely a bug in the adapter. Please report this issue to the Entro Auth team.`,
-			{ result, ...context },
+			`[Drizzle Adapter] The driver did not tell how many rows the ${operation} operation changed. The write may have gone through.`,
+			// Without the values: they can hold a password's hash or a token.
+			{ model: context.model, fields: context.where.map(({ field }) => field) },
 		);
 		throw new EntroAuthError(
 			`Drizzle adapter ${operation} returned an invalid affected row count`,
@@ -439,6 +410,38 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				if (config.usePlural || joinModel.endsWith("s")) return joinModel;
 				return `${joinModel}s`;
 			}
+			/**
+			 * Runs a write of any number of rows and counts those it matched. The
+			 * rows themselves are counted where the database can return them: not
+			 * every SQLite driver tells a number (Durable Objects, sql.js, a proxy).
+			 */
+			const countWritten = async (
+				builder: any,
+				operation: "updateMany" | "deleteMany",
+				{
+					model,
+					modelKey,
+					where,
+				}: { model: string; modelKey: string; where: Where[] },
+			): Promise<number> => {
+				if (config.provider === "mysql") {
+					return getAffectedRowCount(await builder, operation, {
+						model,
+						where,
+					});
+				}
+				const id =
+					getSchema(model)[getFieldName({ model: modelKey, field: "id" })];
+				const rows: unknown = await (id
+					? builder.returning({ id })
+					: builder.returning());
+				if (!Array.isArray(rows)) {
+					throw new EntroAuthError(
+						`The Drizzle driver did not return the rows the ${operation} operation changed.`,
+					);
+				}
+				return rows.length;
+			};
 			const withReturning = async (
 				model: string,
 				modelKey: string,
@@ -1061,8 +1064,11 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						.update(table)
 						.set(values)
 						.where(...clause);
-					const res = await builder;
-					return getAffectedRowCount(res, "updateMany", { model, where });
+					return countWritten(builder, "updateMany", {
+						model,
+						modelKey,
+						where,
+					});
 				},
 				async delete({ model, modelKey = model, where }) {
 					const table = getSchema(model);
@@ -1074,8 +1080,11 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					const table = getSchema(model);
 					const clause = convertWhereClause(where, model, modelKey);
 					const builder = db.delete(table).where(...clause);
-					const res = await builder;
-					return getAffectedRowCount(res, "deleteMany", { model, where });
+					return countWritten(builder, "deleteMany", {
+						model,
+						modelKey,
+						where,
+					});
 				},
 				async consumeOne({ model, modelKey = model, where }) {
 					const table = getSchema(model);

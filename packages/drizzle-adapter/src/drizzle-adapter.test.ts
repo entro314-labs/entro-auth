@@ -385,27 +385,49 @@ describe("drizzle-adapter", () => {
 		});
 
 		/**
-		 * Builds a mock db whose `update().set().where()` chain resolves to the
-		 * raw driver result a given dialect produces for an UPDATE.
+		 * Builds a mock db whose `update().set().where()` chain resolves to what
+		 * the driver answers: the rows where the write asks for them, and its
+		 * own result where it does not.
 		 */
-		function createUpdateDb(driverResult: unknown) {
+		function createUpdateDb(driverResult: unknown, rows?: unknown) {
 			return {
 				_: { fullSchema: { user: userTable } },
 				update: vi.fn().mockReturnValue({
 					set: vi.fn().mockReturnValue({
-						where: vi.fn().mockResolvedValue(driverResult),
+						where: vi.fn().mockReturnValue(
+							Object.assign(Promise.resolve(driverResult), {
+								returning: vi.fn().mockResolvedValue(rows),
+							}),
+						),
 					}),
 				}),
 			} as any;
 		}
 
 		// updateMany must satisfy the DBAdapter contract: it returns the number
-		// of affected rows, not the raw (dialect-specific) driver result.
+		// of affected rows, not the raw (dialect-specific) driver result. Where
+		// the database returns the rows, they are what is counted, whatever the
+		// driver makes of its own number.
 		it.each([
-			{ provider: "sqlite" as const, result: { changes: 2 }, expected: 2 },
-			{ provider: "sqlite" as const, result: { changes: 0 }, expected: 0 },
-			{ provider: "pg" as const, result: { rowCount: 2 }, expected: 2 },
-			{ provider: "pg" as const, result: { rowCount: 0 }, expected: 0 },
+			{
+				provider: "sqlite" as const,
+				result: undefined,
+				rows: [{ id: "1" }, { id: "2" }],
+				expected: 2,
+			},
+			{
+				provider: "sqlite" as const,
+				result: { changes: 1 },
+				rows: [],
+				expected: 0,
+			},
+			{
+				provider: "pg" as const,
+				result: undefined,
+				rows: [{ id: "1" }, { id: "2" }],
+				expected: 2,
+			},
+			{ provider: "pg" as const, result: undefined, rows: [], expected: 0 },
 			{
 				provider: "mysql" as const,
 				result: { rowsAffected: 2 },
@@ -416,24 +438,15 @@ describe("drizzle-adapter", () => {
 				result: [{ affectedRows: 2 }],
 				expected: 2,
 			},
-			// postgres-js / bun-sql return an Array subclass carrying `count`;
-			// a non-RETURNING write has length 0, so the count must be read off
-			// the array itself, not from `result.length`.
 			{
-				provider: "pg" as const,
-				result: Object.assign([], { count: 2 }),
-				expected: 2,
-			},
-			// Cloudflare D1 nests the affected-row count under `meta.changes`.
-			{
-				provider: "sqlite" as const,
-				result: { meta: { changes: 2 } },
-				expected: 2,
+				provider: "mysql" as const,
+				result: [{ affectedRows: 0 }],
+				expected: 0,
 			},
 		])(
 			"returns the affected-row count for $provider ($expected)",
-			async ({ provider, result, expected }) => {
-				const db = createUpdateDb(result);
+			async ({ provider, result, rows, expected }) => {
+				const db = createUpdateDb(result, rows);
 				const adapter = drizzleAdapter(db, { provider })({
 					secret: defaultSecret,
 				});
@@ -449,12 +462,15 @@ describe("drizzle-adapter", () => {
 		);
 
 		it.each([
-			{ provider: "sqlite" as const, result: { changes: Number.NaN } },
-			{ provider: "pg" as const, result: { rowCount: "2" } },
-			{ provider: "mysql" as const, result: [{ affectedRows: Infinity }] },
+			{ told: "a number that is none", result: [{ affectedRows: Infinity }] },
+			{ told: "text", result: { rowsAffected: "2" } },
+			{ told: "nothing", result: undefined },
+			{ told: "an empty list", result: [] },
+			{ told: "rows alone", result: { rows: [] } },
 		])(
-			"throws for invalid affected-row counts from $provider",
-			async ({ provider, result }) => {
+			"throws when a MySQL driver tells $told, and does not take it for no row",
+			async ({ result }) => {
+				const provider = "mysql";
 				const db = createUpdateDb(result);
 				const adapter = drizzleAdapter(db, { provider })({
 					secret: defaultSecret,
@@ -471,6 +487,19 @@ describe("drizzle-adapter", () => {
 				);
 			},
 		);
+
+		it("throws when the rows do not come back", async () => {
+			const adapter = drizzleAdapter(createUpdateDb({ changes: 1 }), {
+				provider: "sqlite",
+			})({ secret: defaultSecret });
+			await expect(
+				adapter.updateMany({
+					model: "user",
+					where: [{ field: "emailVerified", value: false }],
+					update: { emailVerified: true },
+				}),
+			).rejects.toThrow("did not return the rows");
+		});
 	});
 
 	describe("consumeOne affected-row count", () => {
