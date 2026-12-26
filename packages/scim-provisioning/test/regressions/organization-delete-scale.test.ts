@@ -59,6 +59,12 @@ describe("organization delete and reconcile scale", () => {
 			body: { organizationId: ORG },
 			headers: { cookie },
 		});
+		// The first request leaves when the runtime gets to it: on Workers that
+		// can be later than any fixed pause. Wait for it, then give a second one
+		// the time it would need, and expect none while the app holds the first.
+		await expect
+			.poll(() => h.app.requests.length - before, { timeout: 5_000 })
+			.toBeGreaterThanOrEqual(1);
 		await new Promise((r) => setTimeout(r, 50));
 		expect(h.app.requests.length - before).toBe(1); // one request in flight while the app holds it
 		release();
