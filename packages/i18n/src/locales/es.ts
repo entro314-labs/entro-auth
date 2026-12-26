@@ -43,6 +43,8 @@ export const es: TranslationDictionary = {
 	VALIDATION_ERROR: "Error de validación",
 	MISSING_FIELD: "Este campo es requerido",
 	PASSWORD_ALREADY_SET: "El usuario ya tiene una contraseña establecida",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"La contraseña se cambió, pero no se pudo completar la solicitud",
 	ID_TOKEN_NOT_SUPPORTED: "id_token no admitido",
 	INVALID_ID_TOKEN_NONCE: "Nonce de id_token ausente, caducado o desconocido",
 	ID_TOKEN_NONCE_NOT_ENABLED:

@@ -39,6 +39,7 @@ export const zh: TranslationDictionary = {
 	VALIDATION_ERROR: "验证错误",
 	MISSING_FIELD: "此字段为必填项",
 	PASSWORD_ALREADY_SET: "用户已设置密码",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED: "密码已更改，但请求未能完成",
 	ID_TOKEN_NOT_SUPPORTED: "不支持 id_token",
 	INVALID_ID_TOKEN_NONCE: "id_token nonce 缺失、已过期或未知",
 	ID_TOKEN_NONCE_NOT_ENABLED: "此提供商未启用签发 id_token nonce",

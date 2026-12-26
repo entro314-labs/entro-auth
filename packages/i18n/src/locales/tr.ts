@@ -42,6 +42,8 @@ export const tr: TranslationDictionary = {
 	VALIDATION_ERROR: "Doğrulama hatası",
 	MISSING_FIELD: "Bu alan gerekli",
 	PASSWORD_ALREADY_SET: "Kullanıcının şifresi zaten ayarlanmış",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Şifre değiştirildi, ancak istek tamamlanamadı",
 	ID_TOKEN_NOT_SUPPORTED: "id_token desteklenmiyor",
 	INVALID_ID_TOKEN_NONCE:
 		"id_token nonce değeri eksik, süresi dolmuş veya bilinmiyor",

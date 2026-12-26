@@ -41,6 +41,8 @@ export const hi: TranslationDictionary = {
 	VALIDATION_ERROR: "सत्यापन त्रुटि",
 	MISSING_FIELD: "यह फ़ील्ड आवश्यक है",
 	PASSWORD_ALREADY_SET: "उपयोगकर्ता का पासवर्ड पहले से सेट है",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"पासवर्ड बदल दिया गया, लेकिन अनुरोध पूरा नहीं हो सका",
 	ID_TOKEN_NOT_SUPPORTED: "id_token समर्थित नहीं है",
 	INVALID_ID_TOKEN_NONCE: "id_token nonce अनुपलब्ध, समाप्त या अज्ञात है",
 	ID_TOKEN_NONCE_NOT_ENABLED:

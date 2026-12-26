@@ -42,6 +42,8 @@ export const nl: TranslationDictionary = {
 	VALIDATION_ERROR: "Validatiefout",
 	MISSING_FIELD: "Dit veld is verplicht",
 	PASSWORD_ALREADY_SET: "Gebruiker heeft al een wachtwoord ingesteld",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"Het wachtwoord is gewijzigd, maar het verzoek kon niet worden voltooid",
 	ID_TOKEN_NOT_SUPPORTED: "id_token wordt niet ondersteund",
 	INVALID_ID_TOKEN_NONCE: "Ontbrekende, verlopen of onbekende id_token-nonce",
 	ID_TOKEN_NONCE_NOT_ENABLED:

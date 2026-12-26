@@ -41,6 +41,8 @@ export const ar: TranslationDictionary = {
 	VALIDATION_ERROR: "خطأ في التحقق",
 	MISSING_FIELD: "هذا الحقل مطلوب",
 	PASSWORD_ALREADY_SET: "المستخدم لديه كلمة مرور محددة بالفعل",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"تم تغيير كلمة المرور، لكن تعذر إكمال الطلب",
 	ID_TOKEN_NOT_SUPPORTED: "id_token غير مدعوم",
 	INVALID_ID_TOKEN_NONCE:
 		"nonce الخاص بـ id_token مفقود أو منتهي الصلاحية أو غير معروف",

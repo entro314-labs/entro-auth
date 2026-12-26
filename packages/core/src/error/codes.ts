@@ -73,6 +73,8 @@ export const BASE_ERROR_CODES = defineErrorCodes({
 		"POST method requires deferSessionRefresh to be enabled in session config",
 	BODY_MUST_BE_AN_OBJECT: "Body must be an object",
 	PASSWORD_ALREADY_SET: "User already has a password set",
+	PASSWORD_CHANGED_BUT_NOT_FINISHED:
+		"The password was changed, but the request could not be finished",
 	TOO_MANY_REQUESTS: "Too many requests. Please try again later.",
 });
 
