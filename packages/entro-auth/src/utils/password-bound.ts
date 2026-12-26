@@ -1,4 +1,4 @@
-import type { AuthContext } from "@entro-auth/core";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
 import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { verifyWithSecrets } from "@entro-auth/core/utils/secrets";
 import * as z from "zod";
@@ -20,6 +20,18 @@ const passwordBoundSchema = z
 
 function digestPassword(secret: string, password: string | null | undefined) {
 	return createHMAC("SHA-256", "base64urlnopad").sign(secret, password ?? "");
+}
+
+/**
+ * Keeps the hash a sign-in checked its password against, for what the same
+ * call goes on to issue. Read again later, it may be a new password's.
+ */
+export function rememberVerifiedPassword(
+	ctx: GenericEndpointContext,
+	hash: string,
+): void {
+	const record = ctx.context.sessionCookieRecord;
+	if (record) record.verifiedPassword = hash;
 }
 
 /** The value to store for a user, bound to `password`: the hash they have now. */

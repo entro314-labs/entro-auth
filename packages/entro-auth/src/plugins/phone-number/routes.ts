@@ -22,6 +22,7 @@ import {
 	assertPasswordNotTooShort,
 	resetCredentialPassword,
 } from "../../utils/password";
+import { rememberVerifiedPassword } from "../../utils/password-bound";
 import { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
 import type { PhoneNumberOptions, UserWithPhoneNumber } from "./types";
 
@@ -230,6 +231,7 @@ export const signInPhoneNumber = (opts: RequiredPhoneNumberOptions) =>
 					PHONE_NUMBER_ERROR_CODES.INVALID_PHONE_NUMBER_OR_PASSWORD,
 				);
 			}
+			rememberVerifiedPassword(ctx, currentPassword);
 			if (opts.requireVerification && !user.phoneNumberVerified) {
 				if (!opts.sendOTP) {
 					ctx.context.logger.warn("sendOTP not implemented");

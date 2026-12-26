@@ -26,6 +26,7 @@ import { getOAuthCallbackPath } from "../../oauth2/utils";
 import { generateIdTokenNonce, generateState } from "../../utils";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
+import { rememberVerifiedPassword } from "../../utils/password-bound";
 import { safeCloneRequest } from "../../utils/request";
 import { formCsrfMiddleware } from "../middlewares/origin-check";
 import { createEmailVerificationToken } from "./email-verification";
@@ -581,6 +582,7 @@ export const signInEmail = <O extends EntroAuthOptions>() =>
 					BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD,
 				);
 			}
+			rememberVerifiedPassword(ctx, currentPassword);
 
 			if (
 				ctx.context.options?.emailAndPassword?.requireEmailVerification &&

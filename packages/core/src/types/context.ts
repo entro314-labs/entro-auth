@@ -469,6 +469,12 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 			sessionCookieRecord?:
 				| {
 						/**
+						 * The password hash that a sign-in in this call was
+						 * checked against. What the sign-in leads to is bound to
+						 * it: the account may have another one by then.
+						 */
+						verifiedPassword?: string | undefined;
+						/**
 						 * The token of the session the call came with, when its
 						 * cookie was only set again: to refresh it, or to sign it
 						 * with the current secret. Nobody signed in, and the

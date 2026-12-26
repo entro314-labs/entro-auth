@@ -11,6 +11,7 @@ import { mergeSchema, parseUserOutput } from "../../db";
 import type { InferOptionSchema } from "../../types/plugins";
 import { assertCredentialLinkAuthority } from "../../utils/credential-link";
 import { assertPasswordNotTooLong } from "../../utils/password";
+import { rememberVerifiedPassword } from "../../utils/password-bound";
 import { PACKAGE_VERSION } from "../../version";
 import { USERNAME_ERROR_CODES as ERROR_CODES } from "./error-codes";
 import type { UsernameSchema } from "./schema";
@@ -517,6 +518,7 @@ const usernameImpl = <IncludeDisplayUsername extends boolean>(
 							ERROR_CODES.INVALID_USERNAME_OR_PASSWORD,
 						);
 					}
+					rememberVerifiedPassword(ctx, currentPassword);
 
 					if (
 						ctx.context.options?.emailAndPassword?.requireEmailVerification &&

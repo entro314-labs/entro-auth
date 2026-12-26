@@ -1020,17 +1020,21 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 						const identifier = `2fa-${generateRandomString(20)}`;
 						const expiresAt = new Date(Date.now() + maxAge * 1000);
-						const credential =
-							await ctx.context.internalAdapter.findCredentialAccount(
-								data.user.id,
-							);
+						// A sign-in by a link, a code or a provider checked none.
+						const password =
+							ctx.context.sessionCookieRecord?.verifiedPassword ??
+							(
+								await ctx.context.internalAdapter.findCredentialAccount(
+									data.user.id,
+								)
+							)?.password;
 						const challenge =
 							await ctx.context.internalAdapter.createVerificationValue({
 								// A new password ends it: the old one led here.
 								value: await bindToPassword(
 									ctx.context,
 									data.user.id,
-									credential?.password,
+									password,
 								),
 								identifier,
 								expiresAt,

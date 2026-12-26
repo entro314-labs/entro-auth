@@ -5,6 +5,8 @@ import { send, withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { admin } from "../admin";
 import { bearer } from "../bearer";
+import { phoneNumber } from "../phone-number";
+import { username } from "../username";
 import { twoFactor } from ".";
 import { nextTotpCode } from "./test-totp";
 
@@ -31,6 +33,8 @@ async function setup() {
 			},
 			plugins: [
 				admin(),
+				username(),
+				phoneNumber(),
 				bearer(),
 				twoFactor({
 					otpOptions: {
@@ -616,4 +620,56 @@ describe("a check of the signed-in person that asks for the session", () => {
 		expect(cleared(refused)).toBeUndefined();
 		expect(await sessionsOf(person)).toEqual(had);
 	});
+});
+
+/**
+ * The password may change at any point between the moment it is checked and
+ * the moment the session is there. Each test changes it at one of them.
+ */
+describe("a password that changes during a sign-in with two steps", () => {
+	const NEW_HASH = "a-new-hash";
+
+	it.each([
+		{ path: "/sign-in/email", name: { email: "person@test.com" } },
+		{ path: "/sign-in/username", name: { username: "person" } },
+		{ path: "/sign-in/phone-number", name: { phoneNumber: "+15550001" } },
+	])(
+		"does not pass for the one that was checked ($path)",
+		async ({ path, name }) => {
+			const { instance, join, sessionsOf } = await setup();
+			const person = await join("person@test.com");
+			await instance.db.update({
+				model: "user",
+				where: [{ field: "id", value: person.id }],
+				update: {
+					username: "person",
+					phoneNumber: "+15550001",
+					phoneNumberVerified: true,
+				},
+			});
+			const { internalAdapter } = await instance.auth.$context;
+			const create = internalAdapter.createSession;
+			// After the check of the old password, before the second step.
+			vi.spyOn(internalAdapter, "createSession").mockImplementationOnce(
+				async (...args) => {
+					await internalAdapter.updatePassword(person.id, NEW_HASH);
+					return create(...args);
+				},
+			);
+			const held = await send(instance, path, {
+				body: { ...name, password: PASSWORD },
+			});
+			expect((await held.clone().json()).twoFactorRedirect).toBe(true);
+			const had = await sessionsOf(person);
+
+			const refused = await send(instance, "/two-factor/verify-totp", {
+				headers: withCookies(held),
+				body: { code: await nextTotpCode(person.secret) },
+			});
+
+			expect(refused.status).toBe(401);
+			expect((await refused.json()).code).toBe("INVALID_TWO_FACTOR_COOKIE");
+			expect(await sessionsOf(person)).toEqual(had);
+		},
+	);
 });
