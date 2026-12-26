@@ -1753,17 +1753,11 @@ export const createInternalAdapter = (
 					? [storedIdentifier, identifier]
 					: [storedIdentifier];
 
-			// After a JSON round-trip `expiresAt` arrives as a string, so coerce
-			// it back to a valid `Date` to match what the DB adapter returns.
+			// Dates arrive as strings, also from a client that parses the JSON
+			// itself. They are made dates again, as the DB adapter returns them.
 			const hydrateCachedVerification = (raw: unknown): Verification | null => {
-				if (!raw) return null;
-				const candidate =
-					typeof raw === "string"
-						? safeJSONParse<Verification>(raw)
-						: typeof raw === "object"
-							? (raw as Verification)
-							: null;
-				if (!candidate) return null;
+				const candidate = safeJSONParse<Verification>(raw);
+				if (!candidate || typeof candidate !== "object") return null;
 				const expiresAt = new Date(candidate.expiresAt);
 				if (!Number.isFinite(expiresAt.getTime())) return null;
 				return { ...candidate, expiresAt };

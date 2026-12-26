@@ -1,4 +1,5 @@
 import { base32 } from "@entro-auth/core/utils/base32";
+import { getResetPasswordIdentifier } from "@entro-auth/core/utils/reset-password-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailOTP } from "../../plugins/email-otp";
 import { twoFactor } from "../../plugins/two-factor";
@@ -10,6 +11,7 @@ import type { EntroAuthOptions } from "../../types";
 const EMAIL = "person@test.com";
 const OLD = "old-password-1";
 const NEW = "new-password-1";
+const OLD_LINK = "a".repeat(24);
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -266,4 +268,57 @@ describe("a password reset that is refused", () => {
 		expect(expired.status).toBe(400);
 		expect(await world.isLive(world.cookies)).toBe(true);
 	});
+});
+
+/** Values kept there are JSON, in which a date is a string. */
+describe("verification values in secondary storage alone", () => {
+	it.each([
+		{ as: "text", parsed: false },
+		{ as: "objects", parsed: true },
+	])("are read with their dates (kept as $as)", async ({ parsed }) => {
+		const { internalAdapter } = await setup({ secondaryStorage: true, parsed });
+		await internalAdapter.createVerificationValue({
+			identifier: "some-value",
+			value: "value",
+			expiresAt: new Date(Date.now() + 60_000),
+		});
+		const dates = {
+			createdAt: expect.any(Date),
+			updatedAt: expect.any(Date),
+			expiresAt: expect.any(Date),
+		};
+		expect(await internalAdapter.findVerificationValue("some-value")).toEqual(
+			expect.objectContaining(dates),
+		);
+		expect(
+			await internalAdapter.consumeVerificationValue("some-value"),
+		).toEqual(expect.objectContaining(dates));
+	});
+
+	it.each([
+		{ changed: false, status: 200 },
+		{ changed: true, status: 400 },
+	])(
+		"hold a reset link from before links recorded the password (changed since: $changed)",
+		async ({ changed, status }) => {
+			const { instance, internalAdapter, user } = await setup({
+				secondaryStorage: true,
+			});
+			await instance.db.update({
+				model: "account",
+				where: [{ field: "userId", value: user.id }],
+				update: { updatedAt: new Date(Date.now() - (changed ? 0 : 60_000)) },
+			});
+			await internalAdapter.createVerificationValue({
+				identifier: await getResetPasswordIdentifier(OLD_LINK),
+				value: user.id,
+				createdAt: new Date(Date.now() - 30_000),
+				expiresAt: new Date(Date.now() + 60_000),
+			});
+			const reset = await send(instance, "/reset-password", {
+				body: { newPassword: NEW, token: OLD_LINK },
+			});
+			expect(reset.status).toBe(status);
+		},
+	);
 });
