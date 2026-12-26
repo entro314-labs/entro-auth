@@ -333,6 +333,9 @@ async function runBeforeHooks(
 						? withoutBody
 						: { ...withoutBody, body };
 				if (headers instanceof Headers) {
+					// A direct call with a `request` and no `headers`: what this hook
+					// made of the request's is what the hooks still to run read.
+					context.headers ??= headers;
 					if (modifiedContext.headers) {
 						headers.forEach((value, key) => {
 							modifiedContext.headers?.set(key, value);

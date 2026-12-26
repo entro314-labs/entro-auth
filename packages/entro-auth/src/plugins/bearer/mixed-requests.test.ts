@@ -4,7 +4,11 @@ import { createHMAC } from "@entro-auth/core/utils/hmac";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthMiddleware, getSessionFromCtx } from "../../api";
 import { createEmailVerificationToken } from "../../api/routes/email-verification";
-import { parseCookies, parseSetCookieHeader } from "../../cookies";
+import {
+	getSignedCookie,
+	parseCookies,
+	parseSetCookieHeader,
+} from "../../cookies";
 import { signJWT, symmetricEncodeJWT } from "../../crypto";
 import { withCookies } from "../../test-utils/secret-rotation";
 import { getTestInstance } from "../../test-utils/test-instance";
@@ -52,6 +56,22 @@ type Data = Record<string, unknown>;
 
 async function createWorld(hookFirst = false) {
 	const sent: Record<string, string> = {};
+	/** The session tokens that hooks behind the bearer plugin read. */
+	const seen: unknown[] = [];
+	const readsLater = {
+		id: "reads-session-later",
+		hooks: {
+			before: [
+				{
+					matcher: () => true,
+					handler: createAuthMiddleware(async (ctx) => {
+						const { name } = ctx.context.authCookies.sessionToken;
+						seen.push(await getSignedCookie(ctx, name));
+					}),
+				},
+			],
+		},
+	} satisfies EntroAuthPlugin;
 	const reads = {
 		id: "reads-session",
 		hooks: {
@@ -133,6 +153,7 @@ async function createWorld(hookFirst = false) {
 					},
 				}),
 				bearer(),
+				readsLater,
 				multiSession(),
 				organization({
 					teams: { enabled: true, defaultTeam: { enabled: false } },
@@ -334,11 +355,25 @@ async function createWorld(hookFirst = false) {
 		}
 		return rows;
 	};
-	return { instance, db, call, sent, x, y, z, xs, ys, mixed, names, stored };
+	return {
+		instance,
+		db,
+		call,
+		sent,
+		seen,
+		x,
+		y,
+		z,
+		xs,
+		ys,
+		mixed,
+		names,
+		stored,
+	};
 }
 
 type World = Awaited<ReturnType<typeof createWorld>>;
-type Sent = { body?: Data; query?: string; path?: string };
+type Sent = { body?: Data; query?: string };
 
 interface Row {
 	/** Prepares the world, as X or outside a mixed request, and the request. */
@@ -894,7 +929,6 @@ const rows: Record<string, Row> = {
 			);
 			return { body: {} };
 		},
-		cookies: SWITCHES,
 	},
 
 	"/organization/create": { send: () => ({ body: { name: "N", slug: "n" } }) },
@@ -1106,19 +1140,43 @@ function endpoints({ instance }: World) {
 		const { path } = endpoint;
 		if (typeof path !== "string") return [];
 		const { options } = endpoint as { options?: { method?: unknown } };
-		return [{ path, method: options?.method }];
+		const call = (input: Data): unknown =>
+			Reflect.apply(endpoint, null, [input]);
+		return [{ path, method: options?.method, call }];
 	});
 }
 
+/** A server's own call that passes the request it got, and no `headers`. */
+function callWithRequest(world: World, path: string, url: string, body?: Data) {
+	const target = new URL(`${BASE}/api/auth${url}`);
+	const endpoint = endpoints(world).find((of) => of.path === path);
+	return endpoint?.call({
+		request: new Request(target, {
+			method: body ? "POST" : "GET",
+			headers: world.mixed,
+		}),
+		query: Object.fromEntries(target.searchParams),
+		body,
+		asResponse: true,
+	}) as Promise<Response>;
+}
+
 /** Sends the mixed request and checks what holds for every endpoint. */
-async function check(world: World, path: string, row: Row, sent: Sent) {
-	const { call, x, y, mixed, names, stored } = world;
+async function check(
+	world: World,
+	path: string,
+	row: Row,
+	sent: Sent,
+	requestOnly = false,
+) {
+	const { call, x, y, mixed, names, stored, seen } = world;
 	const [xBefore, yBefore] = [await stored(x), await stored(y)];
-	const response = await call(
-		`${sent.path ?? path}${sent.query ?? ""}`,
-		mixed,
-		sent.body,
-	);
+	const url = `${path}${sent.query ?? ""}`;
+	seen.length = 0;
+	const response = requestOnly
+		? await callWithRequest(world, path, url, sent.body)
+		: await call(url, mixed, sent.body);
+	const [seenByHooks] = seen;
 	const text = await response.clone().text();
 	const touched = response.headers
 		.getSetCookie()
@@ -1130,6 +1188,7 @@ async function check(world: World, path: string, row: Row, sent: Sent) {
 		response,
 		text,
 		found: {
+			"Y seen by a later hook": seenByHooks === y.token,
 			"cookies of Y's": row.cookies ? [] : touched,
 			"Y in the answer": row.answersY ? [] : namesY,
 			"changed of Y's": row.changesY
@@ -1145,6 +1204,7 @@ async function check(world: World, path: string, row: Row, sent: Sent) {
 	};
 }
 const NOTHING = {
+	"Y seen by a later hook": false,
 	"cookies of Y's": [],
 	"Y in the answer": [],
 	"changed of Y's": [],
@@ -1153,21 +1213,26 @@ const NOTHING = {
 describe.each([
 	{ name: "a hook of a plugin behind bearer()", hookFirst: false },
 	{ name: "a hook that read the session before bearer()", hookFirst: true },
-])("a bearer token of X beside the cookies of Y, $name", ({ hookFirst }) => {
-	it.each(Object.entries(rows))("%s", async (path, row) => {
-		const world = await createWorld(hookFirst);
-		const sent = (await row.send?.(world)) ?? {};
-		const { response, text, found, showsX } = await check(
-			world,
-			path,
-			row,
-			sent,
-		);
-		expect(`${response.status} ${response.ok ? "" : text}`).toBe("200 ");
-		expect(found).toEqual(NOTHING);
-		expect(showsX).toBe(true);
-	});
-});
+	{ name: "a server call with the request alone", requestOnly: true },
+])(
+	"a bearer token of X beside the cookies of Y, $name",
+	({ hookFirst, requestOnly }) => {
+		it.each(Object.entries(rows))("%s", async (path, row) => {
+			const world = await createWorld(hookFirst);
+			const sent = (await row.send?.(world)) ?? {};
+			const { response, text, found, showsX } = await check(
+				world,
+				path,
+				row,
+				sent,
+				requestOnly,
+			);
+			expect(`${response.status} ${response.ok ? "" : text}`).toBe("200 ");
+			expect(found).toEqual(NOTHING);
+			expect(showsX).toBe(true);
+		});
+	},
+);
 
 describe("an endpoint without a session of its own", () => {
 	it.each(Object.keys(WITHOUT_SESSION))("%s leaves Y's alone", async (path) => {

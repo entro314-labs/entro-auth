@@ -1380,3 +1380,38 @@ describe("an impersonation that a bearer token stops", () => {
 		]);
 	});
 });
+
+/**
+ * The token names a session and is signed. It holds neither the session nor
+ * when it ends, so without a store only the instance that made it knows both.
+ */
+it("is good on one instance only without a database", async () => {
+	const secret = "a-secret-that-is-at-least-32-characters-long";
+	const start = () =>
+		getTestInstance({
+			secret,
+			database: undefined,
+			session: { cookieCache: { enabled: true } },
+		});
+	const [first, second] = [await start(), await start()];
+	const signedIn = await send(first, "/sign-in/email", { body: PERSON });
+	const headers = new Headers({
+		authorization: `Bearer ${signedIn.headers.get("set-auth-token")}`,
+	});
+	const read = async (instance: typeof first, sent: Headers) =>
+		(await (await send(instance, "/get-session", { headers: sent })).json())
+			?.user.email;
+
+	expect(await read(first, headers)).toBe(PERSON.email);
+	expect(await read(second, headers)).toBeUndefined();
+	// The cookies hold the session, and are good on both.
+	expect(await read(second, withCookies(signedIn))).toBe(PERSON.email);
+	// Not found there, the token does not count beside a session cookie.
+	const both = withCookies(
+		await send(second, "/sign-up/email", {
+			body: { email: "other@test.com", password: "password1234", name: "O" },
+		}),
+		headers,
+	);
+	expect(await read(second, both)).toBe("other@test.com");
+});
