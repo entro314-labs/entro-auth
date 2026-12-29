@@ -444,12 +444,20 @@ def layers(t: Theme) -> str:
 
 # ---------------------------------------------------------------------- stats
 
+# Measured on 2026-12-30. How each is counted (the numbers of 8 December
+# came without a note of how, so these may not be counted quite as those were):
+# - lines: `git grep -c '' -- 'packages/**/*.ts' 'packages/**/*.tsx'` without
+#   test files (`*.test.ts`, `*.test.tsx`, `*.spec.ts`), summed;
+# - tests: the tests that pass in one run of every package's suite and of
+#   `test/unit`, summed;
+# - advisories: the distinct GHSA ids that test files name;
+# - packages: the directories under `packages/`.
 STATS_MEASURED = "MEASURED DECEMBER 2026"
 STATS = [
-    ("206,268", "lines of TypeScript"),
-    ("11,723", "passing tests"),
-    ("18", "regression-tested advisories"),
-    ("26", "packages, one version"),
+    ("286,729", "lines of TypeScript"),
+    ("16,583", "passing tests"),
+    ("20", "regression-tested advisories"),
+    ("31", "packages, one version"),
 ]
 STATS_ALT = (f"{STATS_MEASURED.capitalize()}: " + ", ".join(f"{v} {label}" for v, label in STATS)
              + ". MIT licensed.")

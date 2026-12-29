@@ -314,7 +314,7 @@ Each package is on npm under the name shown, and all of them are released togeth
 </tr>
 </table>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/stats-dark.svg"><img src=".github/readme/stats-light.svg" width="100%" alt="Measured December 2026: 206,268 lines of TypeScript, 11,723 passing tests, 18 regression-tested advisories, 26 packages released at one version. MIT licensed."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/stats-dark.svg"><img src=".github/readme/stats-light.svg" width="100%" alt="Measured December 2026: 286,729 lines of TypeScript, 16,583 passing tests, 20 regression-tested advisories, 31 packages released at one version. MIT licensed."></picture>
 
 Upgrading from 1.8, where the packages had other names: [the 1.9 upgrade guide](https://entroauth.com/docs/guides/1-9-upgrade-guide). From 1.7: [the 1.8 upgrade guide](https://entroauth.com/docs/guides/1-8-upgrade-guide). Moving from
 another provider: guides for [Clerk](https://entroauth.com/docs/guides/clerk-migration-guide),
