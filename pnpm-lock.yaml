@@ -334,8 +334,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/martian-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/unbounded':
         specifier: ^5.3.1
         version: 5.3.1
@@ -406,8 +406,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/martian-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource-variable/unbounded':
         specifier: ^5.3.1
         version: 5.3.1
@@ -3158,8 +3158,8 @@ packages:
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
-  '@fontsource-variable/martian-mono@5.3.1':
-    resolution: {integrity: sha512-9SNMM0/LeboU5IAey0nbKeiM6jkdEsC3vFb9SURbWggcotSB26lvtLIPDKS8V5a43epWabJZalZCUVhjvYsaqA==}
+  '@fontsource-variable/martian-mono@6.0.2':
+    resolution: {integrity: sha512-ch5HpZ3BIAAxg6IOJYUD5di6KfloA15HppLGjx0HaQLbPZ8TF21yaIxvWXdwuRzhKA/s/XO2sTY4jdFRxDFPZQ==}
 
   '@fontsource-variable/unbounded@5.3.1':
     resolution: {integrity: sha512-05+bMKGnxFdMNZwlXijz5sETGkd5/pWTGkNPS9FVLzzFmFA/88J8wMBt+vQTT7Ta6dcnXwm7m0h1cWeSVN0/Pw==}
@@ -13709,7 +13709,7 @@ snapshots:
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
-  '@fontsource-variable/martian-mono@5.3.1': {}
+  '@fontsource-variable/martian-mono@6.0.2': {}
 
   '@fontsource-variable/unbounded@5.3.1': {}
 
