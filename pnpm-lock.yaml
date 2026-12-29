@@ -961,8 +961,8 @@ importers:
         specifier: workspace:*
         version: link:../drizzle-adapter
       c12:
-        specifier: ^4.0.0-rc.4
-        version: 4.0.0-rc.4(dotenv@18.0.10)(jiti@2.7.0)
+        specifier: ^4.0.0-rc.5
+        version: 4.0.0-rc.5(dotenv@18.0.10)(jiti@2.7.0)
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
@@ -7053,8 +7053,8 @@ packages:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
     engines: {node: '>= 0.8'}
 
-  c12@4.0.0-rc.4:
-    resolution: {integrity: sha512-SdcZfDXUc7ownRiqbEf5yjaVlbWN9GuWS6SSPlKJ1cFOQYMrb1ouU8YWxZoPfXZbF/tw+f4HjjJS0tlXQJfkEg==}
+  c12@4.0.0-rc.5:
+    resolution: {integrity: sha512-1xvQrJD/gzpThDOWpZGXP1yw+eevOQ52o6g/Owi1/VICF44yZMj5/hN9lPrU7z0ucjTzYGpnpD+gGBJIwkf4Tg==}
     peerDependencies:
       dotenv: '*'
       giget: '>=3.3.1'
@@ -17616,7 +17616,7 @@ snapshots:
 
   bytes@3.1.2: {}
 
-  c12@4.0.0-rc.4(dotenv@18.0.10)(jiti@2.7.0):
+  c12@4.0.0-rc.5(dotenv@18.0.10)(jiti@2.7.0):
     dependencies:
       confbox: 0.3.2
       defu: 6.1.7
