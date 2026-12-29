@@ -34,9 +34,11 @@ const IDP_METADATA = `<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0
 /** A stand-in OpenID Connect issuer on this machine: its discovery document only. */
 let issuer = "";
 let server: Server;
+/** Whether the stand-in still serves its discovery document. */
+let discoverable = true;
 beforeAll(async () => {
 	server = createServer((request, response) => {
-		if (request.url !== "/.well-known/openid-configuration") {
+		if (!discoverable || request.url !== "/.well-known/openid-configuration") {
 			response.writeHead(404).end();
 			return;
 		}
@@ -178,6 +180,40 @@ describe("SSO connections", () => {
 
 		await handlers.onRemove("sso-oidc1");
 		expect((await load()).connections).toEqual([]);
+	});
+
+	it("tests a connection, and says in words why one fails", async () => {
+		const { handlers } = await setup(false);
+		await handlers.onAdd({
+			key: "oidc1",
+			type: "oidc",
+			domain: "analytical.example",
+			issuer,
+			clientId: "client-4f2a",
+			clientSecret: "never-shown-again",
+		});
+		await handlers.onAdd({
+			key: "saml1",
+			type: "saml",
+			domain: "engine.example",
+			source: "metadata",
+			metadata: IDP_METADATA,
+		});
+		await expect(handlers.onTest("sso-oidc1")).resolves.toBeUndefined();
+		await expect(handlers.onTest("sso-saml1")).resolves.toBeUndefined();
+
+		discoverable = false;
+		try {
+			await expect(handlers.onTest("sso-oidc1")).rejects.toMatchObject({
+				message: "The provider has no discovery document at its issuer",
+				code: "discovery_not_found",
+			});
+		} finally {
+			discoverable = true;
+		}
+		await expect(handlers.onTest("sso-unknown")).rejects.toThrow(
+			"Provider not found",
+		);
 	});
 
 	it("adds SAML connections from metadata and by hand", async () => {

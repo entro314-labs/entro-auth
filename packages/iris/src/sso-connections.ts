@@ -81,8 +81,32 @@ export interface SsoConnectionsHandlers {
 	onRequestDomainVerification?: (id: string) => Promise<SsoDnsRecord[]>;
 	/** With `domainVerification`. */
 	onVerifyDomain?: (id: string) => Promise<void>;
+	/**
+	 * Resolves when the connection passed the server's test, and rejects with
+	 * the first check that failed: an `Error` in words, with the server's
+	 * `code` on it.
+	 */
+	onTest: (id: string) => Promise<void>;
 	onRemove: (id: string) => Promise<void>;
 }
+
+/** Why a test failed, by the code `/sso/test-provider` answers with. */
+const TEST_FAILURES: Record<string, string> = {
+	discovery_timeout: "The provider did not answer in time",
+	discovery_not_found: "The provider has no discovery document at its issuer",
+	discovery_invalid_json: "The provider's discovery document cannot be read",
+	discovery_incomplete: "The provider's discovery document is incomplete",
+	issuer_mismatch: "The provider's discovery document names another issuer",
+	discovery_untrusted_origin: "The provider's address is not allowed here",
+	discovery_private_host: "The provider's address is not allowed here",
+	saml_origin_not_allowed: "The provider's address is not allowed here",
+	saml_invalid_configuration: "The connection's SAML settings cannot be read",
+	certificate_expired: "The provider's signing certificate has expired",
+	certificate_not_yet_valid:
+		"The provider's signing certificate is not valid yet",
+	certificate_invalid: "The provider's signing certificate cannot be read",
+	certificate_missing: "The connection has no signing certificate",
+};
 
 /** A provider as `sso.providers` answers it, as far as the block reads it. */
 interface ListedProvider {
@@ -126,6 +150,12 @@ export interface SsoConnectionsClient {
 		verifyDomain?(input: {
 			providerId: string;
 		}): Promise<ClientResponse<unknown>>;
+		testProvider(input: { providerId: string }): Promise<
+			ClientResponse<{
+				ok: boolean;
+				checks: { ok: boolean; code?: string | undefined }[];
+			}>
+		>;
 		deleteProvider(input: {
 			providerId: string;
 		}): Promise<ClientResponse<unknown>>;
@@ -401,6 +431,19 @@ export function ssoConnectionsHandlers(
 					? { dnsRecords: recordsFor(providerId, input.domain, token) }
 					: {}),
 			};
+		},
+		onTest: async (id) => {
+			const result = unwrap(await sso.testProvider({ providerId: id }));
+			const failed = result?.checks.find((check) => !check.ok);
+			if (result?.ok && !failed) return;
+			const code = failed?.code;
+			throw Object.assign(
+				new Error(
+					(code && TEST_FAILURES[code]) ||
+						"The connection did not pass its test",
+				),
+				{ code },
+			);
 		},
 		onRemove: (id) => change(sso.deleteProvider({ providerId: id })),
 	};
