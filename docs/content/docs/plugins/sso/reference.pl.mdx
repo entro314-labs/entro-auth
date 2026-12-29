@@ -157,6 +157,10 @@ Największa akceptowana odpowiedź SAML w bajtach. Domyślnie `262144`. Zobacz [
 
 Największy akceptowany XML metadanych IdP lub SP w bajtach. Limit obowiązuje też przy zapisywaniu dostawcy. Domyślnie `102400`.
 
+`allowedOrigins` <span className="opacity-70">`string[]`</span>
+
+Originy, w których mogą znajdować się adresy dostawcy SAML, na przykład `https://login.example.com`. Gdy opcja jest ustawiona, dostawca jest odrzucany z kodem `SSO_PROVIDER_ORIGIN_NOT_ALLOWED` (400), jeśli jego `entryPoint` albo dowolny adres logowania lub wylogowania w konfiguracji bądź metadanych znajduje się w innym originie. Sprawdzenie odbywa się przy rejestracji, przy aktualizacji i przy każdym użyciu dostawcy, więc zapisany dostawca przestaje działać, gdy jego origin zniknie z listy. Wpisy to dokładne originy, a `sso()` rzuca błąd dla wszystkiego innego. Domyślnie opcja nie jest ustawiona, co dopuszcza każdy origin. Pusta lista odrzuca każdego dostawcę SAML.
+
 `idpInitiatedCallbackUrl` <span className="opacity-70">`string`</span>
 
 Zapasowe przekierowanie dla odpowiedzi IdP-initiated, gdy nie ma zastosowania żaden callback dostawcy. Bezwzględny URL albo ścieżka zaczynająca się od `/`. Zobacz [Adresy URL ACS i callbacku](/docs/plugins/sso/saml#acs-and-callback-urls).

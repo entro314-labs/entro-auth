@@ -478,6 +478,8 @@ export const ru: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Недопустимый провайдер SSO",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Этот провайдер SSO находится в частной сети и не может использоваться",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"У этого провайдера SSO есть адрес, которого нет в списке разрешённых адресов",
 	SSO_PROVIDER_ACCESS_DENIED: "У вас нет доступа к этому провайдеру",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Нельзя изменить идентификационные поля провайдера SSO, пока существуют связанные учётные записи",

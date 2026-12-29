@@ -98,11 +98,15 @@ import {
 } from "../user-resolution";
 import { domainMatches, safeJsonParse, validateEmailDomain } from "../utils";
 import { getVerificationIdentifier } from "./domain-verification";
+import type {
+	createIdP} from "./helpers";
 import {
 	assertSAMLIdentityProviderAuthority,
 	assertSAMLMetadataSize,
 	assertSAMLServiceProviderMetadataPolicy,
-	createIdP,
+	assertSAMLOriginsAllowed,
+	createAllowedIdP,
+	readIdentityProvider,
 	createSAMLPostForm,
 	createSP,
 	deleteOwnSAMLSessionRecord,
@@ -692,6 +696,14 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 						message:
 							"SAML configuration requires either idpMetadata.metadata (IdP metadata XML), idpMetadata.singleSignOnService, or a valid entryPoint URL",
 					});
+				}
+				if (options?.saml?.allowedOrigins) {
+					const samlConfig = { ...body.samlConfig, issuer: body.issuer };
+					assertSAMLOriginsAllowed(
+						samlConfig,
+						options,
+						readIdentityProvider(samlConfig),
+					);
 				}
 			}
 
@@ -1340,7 +1352,7 @@ export const signInSSO = (options?: SSOOptions) => {
 					provider.providerId,
 					{ relayState },
 				);
-				const idp = createIdP(parsedSamlConfig);
+				const idp = createAllowedIdP(parsedSamlConfig, options);
 				const loginRequest = sp.createLoginRequest(
 					idp,
 					"redirect",
@@ -2484,7 +2496,7 @@ export const sloEndpoint = (options?: SSOOptions) => {
 					wantLogoutResponseSigned: options?.saml?.wantLogoutResponseSigned,
 				},
 			});
-			const idp = createIdP(config);
+			const idp = createAllowedIdP(config, options);
 
 			if (samlResponse) {
 				return handleLogoutResponse(ctx, sp, idp, relayState, providerId);
@@ -2861,7 +2873,7 @@ export const initiateSLO = (options?: SSOOptions) => {
 					wantLogoutResponseSigned: options?.saml?.wantLogoutResponseSigned,
 				},
 			});
-			const idp = createIdP(config);
+			const idp = createAllowedIdP(config, options);
 
 			const session = ctx.context.session;
 			const sessionLookupKey = `${constants.SAML_SESSION_BY_ID_PREFIX}${session.session.id}`;

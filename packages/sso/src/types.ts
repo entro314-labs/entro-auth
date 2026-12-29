@@ -841,6 +841,23 @@ export interface SSOOptions {
 	 */
 	saml?: {
 		/**
+		 * The origins a SAML connection's identity provider may be on, such
+		 * as `["https://login.example.com"]`. With the option set, a
+		 * connection is refused with `SSO_PROVIDER_ORIGIN_NOT_ALLOWED` when
+		 * any address a browser would be sent to is on another origin: every
+		 * sign-on and logout location its configuration or metadata
+		 * declares, and its `entryPoint`. It is checked when the connection
+		 * is registered, when it is updated and each time it is used, so a
+		 * connection stored before the origin left the list stops working.
+		 *
+		 * An empty list refuses every SAML connection, and connections set in
+		 * `defaultSSO` are checked when they are used too. Each entry is an
+		 * origin, without a path or a wildcard; `sso()` throws otherwise.
+		 *
+		 * @default undefined (a connection may be on any origin)
+		 */
+		allowedOrigins?: string[] | undefined;
+		/**
 		 * Enable InResponseTo validation for SP-initiated SAML flows.
 		 * When enabled, AuthnRequest IDs are tracked and validated against SAML responses.
 		 *

@@ -461,6 +461,8 @@ export const vi: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Nhà cung cấp SSO không hợp lệ",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Nhà cung cấp SSO này nằm trong mạng riêng và không thể sử dụng",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Nhà cung cấp SSO này có một địa chỉ không nằm trong danh sách địa chỉ được phép",
 	SSO_PROVIDER_ACCESS_DENIED: "Bạn không có quyền truy cập nhà cung cấp này",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Không thể thay đổi các trường định danh của nhà cung cấp SSO khi vẫn còn tài khoản được liên kết",

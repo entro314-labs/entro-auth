@@ -488,6 +488,8 @@ export const el: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Μη έγκυρος πάροχος SSO",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Αυτός ο πάροχος SSO βρίσκεται σε ιδιωτικό δίκτυο και δεν μπορεί να χρησιμοποιηθεί",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Αυτός ο πάροχος SSO έχει μια διεύθυνση που δεν βρίσκεται στη λίστα των επιτρεπόμενων διευθύνσεων",
 	SSO_PROVIDER_ACCESS_DENIED: "Δεν έχετε πρόσβαση σε αυτόν τον πάροχο",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Τα πεδία ταυτότητας του παρόχου SSO δεν μπορούν να αλλάξουν όσο υπάρχουν συνδεδεμένοι λογαριασμοί",

@@ -59,7 +59,7 @@ import {
 	validateEmailDomain,
 } from "../utils";
 import {
-	createIdP,
+	createAllowedIdP,
 	createSP,
 	deriveSAMLServiceProviderPolicy,
 	findSAMLProvider,
@@ -330,7 +330,7 @@ export async function processSAMLResponse(
 		// default ACS URL. samlify would accept only the SP metadata's values.
 		wantAudienceCheck: false,
 	});
-	const idp = createIdP(parsedSamlConfig);
+	const idp = createAllowedIdP(parsedSamlConfig, options);
 
 	const redirectCandidates = getSAMLRedirectCandidates(
 		relayState?.callbackURL,

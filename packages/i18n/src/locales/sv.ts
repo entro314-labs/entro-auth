@@ -473,6 +473,8 @@ export const sv: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Ogiltig SSO-leverantör",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Den här SSO-leverantören finns i ett privat nätverk och kan inte användas",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Den här SSO-leverantören har en adress som inte finns på listan över tillåtna adresser",
 	SSO_PROVIDER_ACCESS_DENIED: "Du har inte åtkomst till den här leverantören",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"SSO-leverantörens identitetsfält kan inte ändras så länge det finns länkade konton",

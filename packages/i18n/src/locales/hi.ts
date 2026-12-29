@@ -444,6 +444,8 @@ export const hi: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "अमान्य SSO प्रदाता",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"यह SSO प्रदाता एक निजी नेटवर्क पर है और इसका उपयोग नहीं किया जा सकता",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"इस SSO प्रदाता का एक पता अनुमत पतों की सूची में नहीं है",
 	SSO_PROVIDER_ACCESS_DENIED: "आपके पास इस प्रदाता तक पहुँच नहीं है",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"जुड़े हुए खाते मौजूद रहते हुए SSO प्रदाता के पहचान फ़ील्ड नहीं बदले जा सकते",

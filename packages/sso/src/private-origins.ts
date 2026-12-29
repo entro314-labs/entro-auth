@@ -5,14 +5,16 @@ import { DiscoveryError } from "./oidc";
 import type { SSOOptions } from "./types";
 
 /**
- * Reads `allowedPrivateOrigins` as a set of URL origins.
+ * Reads a list of URL origins given to an option as a set.
  *
+ * @param option The option's name, for the error.
  * @throws {TypeError} If an entry is not a plain `http` or `https` origin. A
  * path or a wildcard would otherwise look like it narrows or widens the entry
  * while it does neither.
  */
-export function resolveAllowedPrivateOrigins(
-	origins: readonly string[] = [],
+export function resolveOrigins(
+	origins: readonly string[],
+	option: string,
 ): ReadonlySet<string> {
 	return new Set(
 		origins.map((entry) => {
@@ -24,12 +26,19 @@ export function resolveAllowedPrivateOrigins(
 				url.hostname.includes("*")
 			) {
 				throw new TypeError(
-					'Each entry of allowedPrivateOrigins must be an origin, such as "https://idp.internal.example.com", without a path or a wildcard.',
+					`Each entry of ${option} must be an origin, such as "https://idp.internal.example.com", without a path or a wildcard.`,
 				);
 			}
 			return url.origin;
 		}),
 	);
+}
+
+/** Reads `allowedPrivateOrigins` as a set of URL origins. */
+export function resolveAllowedPrivateOrigins(
+	origins: readonly string[] = [],
+): ReadonlySet<string> {
+	return resolveOrigins(origins, "allowedPrivateOrigins");
 }
 
 /**

@@ -59,7 +59,9 @@ import {
 	assertSAMLIdentityProviderAuthority,
 	assertSAMLMetadataSize,
 	assertSAMLServiceProviderMetadataPolicy,
+	assertSAMLOriginsAllowed,
 	createIdP,
+	readIdentityProvider,
 } from "./helpers";
 import {
 	getUpdateSSOProviderBodySchema,
@@ -988,6 +990,13 @@ export const updateSSOProvider = (options: SSOOptions) => {
 						validateCertSources(updatedSamlConfig);
 						assertSAMLIdentityProviderAuthority(updatedSamlConfig);
 						assertSAMLServiceProviderMetadataPolicy(updatedSamlConfig);
+						if (options?.saml?.allowedOrigins) {
+							assertSAMLOriginsAllowed(
+								updatedSamlConfig,
+								options,
+								readIdentityProvider(updatedSamlConfig),
+							);
+						}
 						const changes = samlBoundaryChanges(
 							currentSamlConfig,
 							updatedSamlConfig,

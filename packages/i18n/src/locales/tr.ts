@@ -457,6 +457,8 @@ export const tr: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Geçersiz SSO sağlayıcısı",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Bu SSO sağlayıcısı özel bir ağda bulunuyor ve kullanılamaz",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Bu SSO sağlayıcısının izin verilen adresler listesinde olmayan bir adresi var",
 	SSO_PROVIDER_ACCESS_DENIED: "Bu sağlayıcıya erişiminiz yok",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Bağlı hesaplar varken SSO sağlayıcısının kimlik alanları değiştirilemez",

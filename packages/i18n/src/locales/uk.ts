@@ -473,6 +473,8 @@ export const uk: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Неприпустимий провайдер SSO",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Цей провайдер SSO розташований у приватній мережі, і його не можна використовувати",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Цей провайдер SSO має адресу, якої немає у списку дозволених адрес",
 	SSO_PROVIDER_ACCESS_DENIED: "У вас немає доступу до цього провайдера",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Не можна змінити ідентифікаційні поля провайдера SSO, доки існують пов'язані облікові записи",

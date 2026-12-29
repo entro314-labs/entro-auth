@@ -489,6 +489,8 @@ export const pt: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Provedor de SSO inválido",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Este provedor de SSO está em uma rede privada e não pode ser usado",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Este provedor de SSO tem um endereço que não está na lista de endereços permitidos",
 	SSO_PROVIDER_ACCESS_DENIED: "Você não tem acesso a este provedor",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Não é possível alterar os campos de identidade do provedor de SSO enquanto existirem contas vinculadas",

@@ -157,6 +157,10 @@ Largest accepted SAML response, in bytes. Defaults to `262144`. See [Size limits
 
 Largest accepted IdP or SP metadata XML, in bytes. Also enforced when a provider is saved. Defaults to `102400`.
 
+`allowedOrigins` <span className="opacity-70">`string[]`</span>
+
+The origins a SAML provider's addresses may be on, such as `https://login.example.com`. When set, a provider is refused with `SSO_PROVIDER_ORIGIN_NOT_ALLOWED` (400) if its `entryPoint`, or any sign-on or logout location in its configuration or metadata, is on another origin. The check runs at registration, on update, and each time the provider is used, so a stored provider stops working once its origin leaves the list. Entries are exact origins, and `sso()` throws on anything else. Not set by default, which allows any origin. An empty list refuses every SAML provider.
+
 `idpInitiatedCallbackUrl` <span className="opacity-70">`string`</span>
 
 Fallback redirect for IdP-initiated responses when no provider callback applies. An absolute URL or a path starting with `/`. See [ACS and callback URLs](/docs/plugins/sso/saml#acs-and-callback-urls).

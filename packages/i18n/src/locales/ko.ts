@@ -441,6 +441,8 @@ export const ko: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "SSO 공급자가 올바르지 않습니다",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"이 SSO 공급자는 사설 네트워크에 있어 사용할 수 없습니다",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"이 SSO 공급자에는 허용된 주소 목록에 없는 주소가 있습니다",
 	SSO_PROVIDER_ACCESS_DENIED: "이 공급자에 접근할 권한이 없습니다",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"연결된 계정이 있는 동안에는 SSO 공급자의 식별 필드를 변경할 수 없습니다",

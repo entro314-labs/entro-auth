@@ -471,6 +471,8 @@ export const nl: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Ongeldige SSO-provider",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Deze SSO-provider bevindt zich op een privénetwerk en kan niet worden gebruikt",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Deze SSO-provider heeft een adres dat niet op de lijst met toegestane adressen staat",
 	SSO_PROVIDER_ACCESS_DENIED: "Je hebt geen toegang tot deze provider",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"De identiteitsvelden van de SSO-provider kunnen niet worden gewijzigd zolang er gekoppelde accounts zijn",

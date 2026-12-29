@@ -3,6 +3,7 @@ import type { AuthContext, Verification } from "entro-auth";
 import { APIError } from "entro-auth/api";
 import { getWithHooks } from "entro-auth/db";
 import { DEFAULT_CLOCK_SKEW_MS } from "../constants";
+import { resolveOrigins } from "../private-origins";
 import { resolveSigningCerts } from "../saml";
 import { parseSAMLServiceProviderMetadata } from "../saml/response-binding";
 import { saml } from "../samlify";
@@ -262,6 +263,86 @@ export function createIdP(config: SAMLConfig) {
 		encPrivateKey: normalizePem(idpData.encPrivateKey),
 		encPrivateKeyPass: idpData.encPrivateKeyPass,
 	});
+}
+
+/**
+ * Every address a browser can be sent to at a SAML identity provider: the
+ * sign-on and logout locations as samlify read them, which are the ones it
+ * uses, and the `entryPoint` beside them.
+ */
+function identityProviderLocations(
+	config: SAMLConfig,
+	idp: ReturnType<typeof createIdP>,
+): string[] {
+	const locations: string[] = [];
+	// samlify keeps one location as a string, several as a list, either under
+	// its binding as the key or beside it as `{ binding, location }`.
+	const collect = (value: unknown, key?: string) => {
+		if (typeof value === "string") {
+			if (key?.toLowerCase() !== "binding") locations.push(value);
+		} else if (Array.isArray(value)) {
+			for (const entry of value) collect(entry, key);
+		} else if (typeof value === "object" && value !== null) {
+			for (const [name, entry] of Object.entries(value)) collect(entry, name);
+		}
+	};
+	const meta: { singleSignOnService?: unknown; singleLogoutService?: unknown } =
+		idp.entityMeta.meta;
+	collect(meta.singleSignOnService);
+	collect(meta.singleLogoutService);
+	if (config.entryPoint) locations.push(config.entryPoint);
+	return locations;
+}
+
+/**
+ * Refuses a SAML connection with an address outside `saml.allowedOrigins`.
+ * Does nothing when the option is not set.
+ */
+export function assertSAMLOriginsAllowed(
+	config: SAMLConfig,
+	options: SSOOptions | undefined,
+	idp: ReturnType<typeof createIdP>,
+) {
+	const allowedOrigins = options?.saml?.allowedOrigins;
+	if (!allowedOrigins) return;
+	const allowed = resolveOrigins(allowedOrigins, "saml.allowedOrigins");
+	for (const location of identityProviderLocations(config, idp)) {
+		if (!URL.canParse(location) || !allowed.has(new URL(location).origin)) {
+			throw new APIError("BAD_REQUEST", {
+				code: "SSO_PROVIDER_ORIGIN_NOT_ALLOWED",
+				message:
+					"This SSO provider has an address that is not on the list of allowed addresses",
+			});
+		}
+	}
+}
+
+/**
+ * The identity provider a SAML configuration that somebody submitted
+ * describes. Metadata samlify cannot read is the submitter's mistake.
+ */
+export function readIdentityProvider(config: SAMLConfig) {
+	try {
+		return createIdP(config);
+	} catch {
+		throw new APIError("BAD_REQUEST", {
+			code: "SAML_INVALID_CONFIGURATION",
+			message: "Invalid SAML configuration",
+		});
+	}
+}
+
+/**
+ * The identity provider of a stored SAML connection, for a request that uses
+ * it. A connection outside `saml.allowedOrigins` is refused.
+ */
+export function createAllowedIdP(
+	config: SAMLConfig,
+	options: SSOOptions | undefined,
+) {
+	const idp = createIdP(config);
+	assertSAMLOriginsAllowed(config, options, idp);
+	return idp;
 }
 
 const SAML_NAME_ID_POLICY_ELEMENT = /<samlp:NameIDPolicy\b[^>]*\/>/;

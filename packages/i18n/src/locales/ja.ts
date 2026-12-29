@@ -465,6 +465,8 @@ export const ja: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "SSO プロバイダーが無効です",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"この SSO プロバイダーはプライベートネットワーク上にあるため使用できません",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"この SSO プロバイダーには、許可されたアドレスの一覧にないアドレスがあります",
 	SSO_PROVIDER_ACCESS_DENIED: "このプロバイダーへのアクセス権がありません",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"リンクされたアカウントがある間は、SSO プロバイダーの識別フィールドを変更できません",

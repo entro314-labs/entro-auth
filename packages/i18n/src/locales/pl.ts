@@ -488,6 +488,8 @@ export const pl: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "Nieprawidłowy dostawca SSO",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"Ten dostawca SSO znajduje się w sieci prywatnej i nie można go użyć",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"Ten dostawca SSO ma adres, którego nie ma na liście dozwolonych adresów",
 	SSO_PROVIDER_ACCESS_DENIED: "Nie masz dostępu do tego dostawcy",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"Nie można zmienić pól tożsamości dostawcy SSO, dopóki istnieją powiązane konta",

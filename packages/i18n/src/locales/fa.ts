@@ -447,6 +447,8 @@ export const fa: TranslationDictionary = {
 	SSO_INVALID_PROVIDER: "ارائه‌دهندهٔ SSO نامعتبر است",
 	SSO_PROVIDER_PRIVATE_ADDRESS:
 		"این ارائه‌دهندهٔ SSO در یک شبکهٔ خصوصی قرار دارد و قابل استفاده نیست",
+	SSO_PROVIDER_ORIGIN_NOT_ALLOWED:
+		"این ارائه‌دهندهٔ SSO نشانی‌ای دارد که در فهرست نشانی‌های مجاز نیست",
 	SSO_PROVIDER_ACCESS_DENIED: "شما به این ارائه‌دهنده دسترسی ندارید",
 	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
 		"تا زمانی که حساب‌های پیوندشده وجود دارند، نمی‌توان فیلدهای هویت ارائه‌دهندهٔ SSO را تغییر داد",
