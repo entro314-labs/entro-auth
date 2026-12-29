@@ -31,6 +31,9 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm format:check
+      # The commit hook checks the spelling of staged files only, and a pull
+      # request from a fork has not run it at all.
+      - run: pnpm lint:spell
 
   typecheck:
     name: Typecheck
@@ -56,13 +59,14 @@ jobs:
       - run: pnpm check:declarations
       - run: pnpm typecheck:packed
       - name: Lint the package manifests (publint)
-        # agent-cli's `lint:package` runs publint with `--pack false`, which
-        # walks its workspace node_modules and reports files it does not ship.
-        # It passes with packing (`publint run --strict`); include it once its
-        # script does that.
-        run: pnpm -r --filter "./packages/*" --filter "!@entro-auth/agent-cli" run lint:package
+        run: pnpm -r --filter "./packages/*" run lint:package
       - name: Check the published types (attw)
         run: pnpm -r --filter "./packages/*" run lint:types
+      # The directory service is outside the root project references, so
+      # `pnpm typecheck` does not reach it. Its own check covers the Worker,
+      # its tests and the web front end, against the packages built above.
+      - name: Typecheck the directory service
+        run: pnpm --filter @entro-auth-services/directory run typecheck
 
   dependencies:
     name: Dependencies (knip)
@@ -187,5 +191,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm build
       - run: pnpm --filter docs build
+      # The MCP server is deployed by itself and no build includes it.
+      - name: Typecheck the docs MCP server
+        run: pnpm --filter docs exec tsc --noEmit -p mcp-server
       - run: pnpm --filter docs validate:docs
       - run: pnpm vitest run --project docs
