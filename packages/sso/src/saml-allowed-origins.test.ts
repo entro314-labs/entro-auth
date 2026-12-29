@@ -192,10 +192,40 @@ describe("saml.allowedOrigins", () => {
 		});
 	});
 
+	it("takes an entry that opens its host with a wildcard for every host under the name", async () => {
+		const { register, stored } = await setup(["https://*.example.com"]);
+		await register("one-label", { entryPoint: "https://idp.example.com/sso" });
+		await register("two-labels", {
+			entryPoint: "https://eu.idp.example.com/sso",
+		});
+		expect(await stored("one-label")).not.toBeNull();
+		expect(await stored("two-labels")).not.toBeNull();
+		const outside = {
+			"the-name-itself": "https://example.com/sso",
+			"a-name-that-ends-alike": "https://idp.notexample.com/sso",
+			"the-name-as-a-label": "https://idp.example.com.evil.test/sso",
+			"another-scheme": "http://idp.example.com/sso",
+			"another-port": "https://idp.example.com:8443/sso",
+		};
+		for (const [providerId, entryPoint] of Object.entries(outside)) {
+			await expect(
+				register(providerId, {
+					entryPoint,
+					metadata: metadata(signOn(REDIRECT, entryPoint)),
+				}),
+				providerId,
+			).rejects.toMatchObject(REFUSED);
+			expect(await stored(providerId), providerId).toBeNull();
+		}
+	});
+
 	it("refuses an entry that is not an origin when the plugin is set up", () => {
 		for (const entry of [
 			"https://idp.example.com/sso",
-			"https://*.example.com",
+			"https://idp.*.example.com",
+			"https://*.example.com/sso",
+			"https://*",
+			"*.example.com",
 			"idp.example.com",
 		]) {
 			expect(() => sso({ saml: { allowedOrigins: [entry] } }), entry).toThrow(

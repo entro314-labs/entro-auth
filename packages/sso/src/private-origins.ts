@@ -12,7 +12,7 @@ import type { SSOOptions } from "./types";
  * path or a wildcard would otherwise look like it narrows or widens the entry
  * while it does neither.
  */
-export function resolveOrigins(
+function resolveOrigins(
 	origins: readonly string[],
 	option: string,
 ): ReadonlySet<string> {
@@ -32,6 +32,54 @@ export function resolveOrigins(
 			return url.origin;
 		}),
 	);
+}
+
+/**
+ * Reads a list of origins in which an entry may open its host with `*.`, such
+ * as `https://*.okta.com`, and returns what tells whether a URL is on one of
+ * them. `*.` stands for one label or more, as it does in `trustedOrigins`:
+ * the entry matches `https://acme.okta.com` and `https://eu.acme.okta.com`,
+ * and not `https://okta.com`. Scheme and port are matched exactly.
+ *
+ * @param option The option's name, for the error.
+ * @throws {TypeError} If an entry is neither a plain origin nor one with `*.`
+ * in front of its host.
+ */
+export function resolveOriginPatterns(
+	origins: readonly string[],
+	option: string,
+): (url: string) => boolean {
+	const exact: string[] = [];
+	const under: { protocol: string; port: string; suffix: string }[] = [];
+	for (const entry of origins) {
+		const [, scheme, rest] = /^(https?):\/\/\*\.(.+)$/.exec(entry) ?? [];
+		if (!scheme || !rest) {
+			exact.push(entry);
+			continue;
+		}
+		// Parsed with a label in the star's place, the rest has to be an origin.
+		const [origin] = resolveOrigins([`${scheme}://x.${rest}`], option);
+		const url = new URL(origin ?? "");
+		under.push({
+			protocol: url.protocol,
+			port: url.port,
+			suffix: url.hostname.slice(1),
+		});
+	}
+	const listed = resolveOrigins(exact, option);
+	return (value) => {
+		if (!URL.canParse(value)) return false;
+		const url = new URL(value);
+		return (
+			listed.has(url.origin) ||
+			under.some(
+				(pattern) =>
+					url.protocol === pattern.protocol &&
+					url.port === pattern.port &&
+					url.hostname.endsWith(pattern.suffix),
+			)
+		);
+	};
 }
 
 /** Reads `allowedPrivateOrigins` as a set of URL origins. */

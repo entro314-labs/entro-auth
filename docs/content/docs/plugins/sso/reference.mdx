@@ -159,7 +159,7 @@ Largest accepted IdP or SP metadata XML, in bytes. Also enforced when a provider
 
 `allowedOrigins` <span className="opacity-70">`string[]`</span>
 
-The origins a SAML provider's addresses may be on, such as `https://login.example.com`. When set, a provider is refused with `SSO_PROVIDER_ORIGIN_NOT_ALLOWED` (400) if its `entryPoint`, or any sign-on or logout location in its configuration or metadata, is on another origin. The check runs at registration, on update, and each time the provider is used, so a stored provider stops working once its origin leaves the list. Entries are exact origins, and `sso()` throws on anything else. Not set by default, which allows any origin. An empty list refuses every SAML provider.
+The origins a SAML provider's addresses may be on, such as `https://login.example.com`. When set, a provider is refused with `SSO_PROVIDER_ORIGIN_NOT_ALLOWED` (400) if its `entryPoint`, or any sign-on or logout location in its configuration or metadata, is on another origin. The check runs at registration, on update, and each time the provider is used, so a stored provider stops working once its origin leaves the list. Entries are origins, and one may open its host with `*.` for every host under a name, as in `trustedOrigins`: `https://*.okta.com` allows `https://acme.okta.com` and not `https://okta.com`. `sso()` throws on anything else. Not set by default, which allows any origin. An empty list refuses every SAML provider.
 
 `idpInitiatedCallbackUrl` <span className="opacity-70">`string`</span>
 

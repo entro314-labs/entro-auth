@@ -3,7 +3,7 @@ import type { AuthContext, Verification } from "entro-auth";
 import { APIError } from "entro-auth/api";
 import { getWithHooks } from "entro-auth/db";
 import { DEFAULT_CLOCK_SKEW_MS } from "../constants";
-import { resolveOrigins } from "../private-origins";
+import { resolveOriginPatterns } from "../private-origins";
 import { resolveSigningCerts } from "../saml";
 import { parseSAMLServiceProviderMetadata } from "../saml/response-binding";
 import { saml } from "../samlify";
@@ -305,9 +305,9 @@ export function assertSAMLOriginsAllowed(
 ) {
 	const allowedOrigins = options?.saml?.allowedOrigins;
 	if (!allowedOrigins) return;
-	const allowed = resolveOrigins(allowedOrigins, "saml.allowedOrigins");
+	const allowed = resolveOriginPatterns(allowedOrigins, "saml.allowedOrigins");
 	for (const location of identityProviderLocations(config, idp)) {
-		if (!URL.canParse(location) || !allowed.has(new URL(location).origin)) {
+		if (!allowed(location)) {
 			throw new APIError("BAD_REQUEST", {
 				code: "SSO_PROVIDER_ORIGIN_NOT_ALLOWED",
 				message:

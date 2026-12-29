@@ -852,7 +852,10 @@ export interface SSOOptions {
 		 *
 		 * An empty list refuses every SAML connection, and connections set in
 		 * `defaultSSO` are checked when they are used too. Each entry is an
-		 * origin, without a path or a wildcard; `sso()` throws otherwise.
+		 * origin without a path, and may open its host with `*.` for every
+		 * host under a name, as in `trustedOrigins`: `https://*.okta.com`
+		 * allows `https://acme.okta.com`, and not `https://okta.com`. `sso()`
+		 * throws on any other entry.
 		 *
 		 * @default undefined (a connection may be on any origin)
 		 */

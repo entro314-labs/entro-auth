@@ -7,7 +7,7 @@ import { SSO_ERROR_CODES } from "./error-codes";
 import { assignOrganizationByDomain } from "./linking";
 import {
 	resolveAllowedPrivateOrigins,
-	resolveOrigins,
+	resolveOriginPatterns,
 } from "./private-origins";
 import {
 	requestDomainVerification,
@@ -377,7 +377,10 @@ export function sso<O extends SSOOptions>(
 	assertNoAdditionalFieldCollisions(options);
 	resolveSAMLClockSkew(options?.saml?.clockSkew);
 	resolveAllowedPrivateOrigins(options?.allowedPrivateOrigins);
-	resolveOrigins(options?.saml?.allowedOrigins ?? [], "saml.allowedOrigins");
+	resolveOriginPatterns(
+		options?.saml?.allowedOrigins ?? [],
+		"saml.allowedOrigins",
+	);
 	const optionsWithStore = options as O;
 
 	let endpoints = {
