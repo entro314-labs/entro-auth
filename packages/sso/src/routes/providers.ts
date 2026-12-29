@@ -1161,9 +1161,12 @@ export interface SSOProviderCheck {
 	 * - `configuration`: the SAML configuration can be read and its addresses
 	 *   are allowed; or the endpoints an OIDC connection holds are at
 	 *   addresses the server may call.
+	 * - `credentials`: what an OIDC connection proves itself to the provider
+	 *   with can be used: its stored client secret can be read, or, for
+	 *   `private_key_jwt`, a key is there to sign with.
 	 * - `certificate`: a SAML signing certificate is valid today.
 	 */
-	name: "discovery" | "configuration" | "certificate";
+	name: "discovery" | "configuration" | "credentials" | "certificate";
 	ok: boolean;
 	/** Why it failed, as a code. Never text from the identity provider. */
 	code?: string;
@@ -1274,6 +1277,60 @@ function checkSAMLProvider(
  * checked against `saml.allowedOrigins`, and the signing certificates' dates
  * are compared with today.
  */
+/**
+ * Whether an OIDC connection has what it proves itself to the provider with,
+ * read the way a sign-in reads it. A stored secret that cannot be decrypted,
+ * or a `private_key_jwt` connection with no key, passes every address check
+ * and fails every sign-in at the token endpoint.
+ */
+async function checkOIDCCredentials(
+	context: AuthContext,
+	options: SSOOptions | undefined,
+	provider: { providerId: string; oidcConfig: string },
+	config: OIDCConfig,
+): Promise<SSOProviderCheck> {
+	const name = "credentials";
+	if (config.tokenEndpointAuthentication === "private_key_jwt") {
+		const inline = options?.defaultSSO?.some(
+			(entry: Record<string, unknown>) =>
+				entry.providerId === provider.providerId &&
+				"privateKey" in entry &&
+				!!entry.privateKey,
+		);
+		if (inline) return { name, ok: true };
+		try {
+			const key = await options?.resolvePrivateKey?.({
+				providerId: provider.providerId,
+				...(config.privateKeyId ? { keyId: config.privateKeyId } : {}),
+				issuer: config.issuer,
+			});
+			if (key?.privateKeyJwk || key?.privateKeyPem) return { name, ok: true };
+		} catch {
+			// What the resolver threw may name key material: only that it failed.
+		}
+		return { name, ok: false, code: "oidc_private_key_unavailable" };
+	}
+	try {
+		const read = await readOIDCConfig(context, options, provider.oidcConfig, {
+			decryptSecret: true,
+			providerId: provider.providerId,
+		});
+		if (read?.clientSecret) return { name, ok: true };
+		// A connection that proves the request with PKCE may be a public
+		// client, which a provider lets exchange a code without a secret:
+		// said, and not counted against the connection.
+		return {
+			name,
+			ok: false,
+			code: "oidc_client_secret_missing",
+			...(config.pkce ? { optional: true as const } : {}),
+		};
+	} catch {
+		// Logged where it was read, without the secret.
+		return { name, ok: false, code: "oidc_client_secret_unreadable" };
+	}
+}
+
 export const testSSOProvider = (options?: SSOOptions) => {
 	return createAuthEndpoint(
 		"/sso/test-provider",
@@ -1361,6 +1418,20 @@ export const testSSOProvider = (options?: SSOOptions) => {
 						});
 					}
 				}
+			}
+
+			if (oidcConfig && typeof provider.oidcConfig === "string") {
+				checks.push(
+					await checkOIDCCredentials(
+						ctx.context,
+						options,
+						{
+							providerId: provider.providerId,
+							oidcConfig: provider.oidcConfig,
+						},
+						oidcConfig,
+					),
+				);
 			}
 
 			const samlConfig =

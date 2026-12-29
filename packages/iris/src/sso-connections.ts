@@ -99,6 +99,11 @@ const TEST_FAILURES: Record<string, string> = {
 	issuer_mismatch: "The provider's discovery document names another issuer",
 	discovery_untrusted_origin: "The provider's address is not allowed here",
 	discovery_private_host: "The provider's address is not allowed here",
+	oidc_client_secret_missing: "The connection has no client secret",
+	oidc_client_secret_unreadable:
+		"The connection's client secret can no longer be read. Enter it again",
+	oidc_private_key_unavailable:
+		"The key this connection signs with is not available on the server",
 	saml_origin_not_allowed: "The provider's address is not allowed here",
 	saml_invalid_configuration: "The connection's SAML settings cannot be read",
 	certificate_expired: "The provider's signing certificate has expired",

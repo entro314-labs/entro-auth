@@ -76,7 +76,9 @@ async function setup(options: SSOOptions = {}) {
 	return {
 		...instance,
 		headers,
-		storeOIDC: (endpoints: Record<string, string> = {}) =>
+		user,
+		adapter,
+		storeOIDC: (endpoints: Record<string, string | boolean> = {}) =>
 			adapter.create({
 				model: "ssoProvider",
 				data: {
@@ -127,7 +129,10 @@ describe("testing a stored OIDC connection", () => {
 		expect(await test()).toEqual({
 			providerId: "acme",
 			ok: true,
-			checks: [{ name: "discovery", ok: true }],
+			checks: [
+				{ name: "discovery", ok: true },
+				{ name: "credentials", ok: true },
+			],
 		});
 		expect(requested).toEqual([DISCOVERY]);
 	});
@@ -148,7 +153,10 @@ describe("testing a stored OIDC connection", () => {
 			expect(result, code).toEqual({
 				providerId: "acme",
 				ok: false,
-				checks: [{ name: "discovery", ok: false, code }],
+				checks: [
+					{ name: "discovery", ok: false, code },
+					{ name: "credentials", ok: true },
+				],
 			});
 			expect(JSON.stringify(result), code).not.toContain("db-7.corp");
 		}
@@ -163,6 +171,7 @@ describe("testing a stored OIDC connection", () => {
 			ok: false,
 			checks: [
 				{ name: "discovery", ok: false, code: "discovery_private_host" },
+				{ name: "credentials", ok: true },
 			],
 		});
 		expect(requested).toEqual([]);
@@ -188,6 +197,7 @@ describe("testing a stored OIDC connection", () => {
 					code: "discovery_not_found",
 					optional: true,
 				},
+				{ name: "credentials", ok: true },
 			],
 		});
 	});
@@ -205,9 +215,111 @@ describe("testing a stored OIDC connection", () => {
 			checks: [
 				{ name: "configuration", ok: false, code: "discovery_private_host" },
 				{ name: "discovery", ok: false, optional: true },
+				{ name: "credentials", ok: true },
 			],
 		});
 		expect(requested).not.toContain("https://internal.example.com/token");
+	});
+
+	it("fails a connection whose client secret is missing or can no longer be read", async () => {
+		const missing = await setup();
+		await missing.storeOIDC({ clientSecret: "" });
+		expect(await missing.test()).toEqual({
+			providerId: "acme",
+			ok: false,
+			checks: [
+				{ name: "discovery", ok: true },
+				{ name: "credentials", ok: false, code: "oidc_client_secret_missing" },
+			],
+		});
+
+		// With PKCE the connection may be a public client: said, not failed.
+		const open = await setup();
+		await open.storeOIDC({ clientSecret: "", pkce: true });
+		expect(await open.test()).toEqual({
+			providerId: "acme",
+			ok: true,
+			checks: [
+				{ name: "discovery", ok: true },
+				{
+					name: "credentials",
+					ok: false,
+					code: "oidc_client_secret_missing",
+					optional: true,
+				},
+			],
+		});
+
+		// Stored encrypted, under a secret this server does not have.
+		const unreadable = await setup();
+		await unreadable.adapter.create({
+			model: "ssoProvider",
+			data: {
+				issuer: IDP,
+				domain: "acme.com",
+				providerId: "acme",
+				userId: unreadable.user.id,
+				oidcConfig: JSON.stringify({
+					issuer: IDP,
+					clientId: "client",
+					clientSecret: {
+						v: 1,
+						codec: "entro-auth",
+						value: "not-a-ciphertext",
+					},
+					pkce: false,
+					discoveryEndpoint: DISCOVERY,
+				}),
+			},
+		});
+		const result = await unreadable.test();
+		expect(result).toEqual({
+			providerId: "acme",
+			ok: false,
+			checks: [
+				{ name: "discovery", ok: true },
+				{
+					name: "credentials",
+					ok: false,
+					code: "oidc_client_secret_unreadable",
+				},
+			],
+		});
+		expect(JSON.stringify(result)).not.toContain("not-a-ciphertext");
+	});
+
+	it("fails a private_key_jwt connection that has no key to sign with", async () => {
+		const stored = { tokenEndpointAuthentication: "private_key_jwt" };
+		const none = await setup();
+		await none.storeOIDC(stored);
+		expect((await none.test()).checks).toContainEqual({
+			name: "credentials",
+			ok: false,
+			code: "oidc_private_key_unavailable",
+		});
+
+		// A resolver that gives a key passes, and is asked for this connection.
+		const asked: unknown[] = [];
+		const resolved = await setup({
+			resolvePrivateKey: async (params) => {
+				asked.push(params);
+				return { privateKeyPem: "a-key" };
+			},
+		});
+		await resolved.storeOIDC(stored);
+		expect(await resolved.test()).toMatchObject({ ok: true });
+		expect(asked).toEqual([{ providerId: "acme", issuer: IDP }]);
+
+		// One that fails does not, and what it threw is not passed on.
+		const failing = await setup({
+			resolvePrivateKey: async () => {
+				throw new Error("vault token hvs.secret expired");
+			},
+		});
+		await failing.storeOIDC(stored);
+		const result = await failing.test();
+		expect(result).toMatchObject({ ok: false });
+		expect(JSON.stringify(result)).not.toContain("hvs.secret");
 	});
 
 	it("is for the people who may manage the connection", async () => {
