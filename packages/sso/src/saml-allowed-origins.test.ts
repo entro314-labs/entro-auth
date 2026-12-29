@@ -287,6 +287,21 @@ describe("saml.allowedOrigins", () => {
 		expect(await instance.auth.api.getSession({ headers })).toBeNull();
 	});
 
+	it("takes an entry under a name that is one provider's own", () => {
+		for (const entry of [
+			"https://*.okta.com",
+			"https://*.onelogin.com",
+			"https://*.b2clogin.com",
+			"https://*.pingone.eu",
+			"https://*.idp.corp.internal",
+		]) {
+			expect(
+				() => sso({ saml: { allowedOrigins: [entry] } }),
+				entry,
+			).not.toThrow();
+		}
+	});
+
 	it("refuses an entry that is not an origin when the plugin is set up", () => {
 		for (const entry of [
 			"https://idp.example.com/sso",
@@ -297,6 +312,13 @@ describe("saml.allowedOrigins", () => {
 			"https://*.com",
 			"https://*.co.uk",
 			"https://*.:8443",
+			// Names a host gives every customer's site under.
+			"https://*.workers.dev",
+			"https://*.vercel.app",
+			"https://*.herokuapp.com",
+			"https://*.auth.eu-west-1.amazoncognito.com",
+			// A single label of a private network.
+			"https://*.internal",
 			"*.example.com",
 			"idp.example.com",
 		]) {

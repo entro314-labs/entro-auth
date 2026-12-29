@@ -63,8 +63,15 @@ export function resolveOriginPatterns(
 		const url = new URL(origin ?? "");
 		// A name that anybody can register under allows the whole internet's
 		// worth of hosts: `https://*.com`, `https://*.co.uk`, or no name at all.
+		// The same goes for a name a host gives its customers' sites under,
+		// such as `workers.dev` or `herokuapp.com`: the suffix list's private
+		// names are counted too.
 		const name = url.hostname.slice(2);
-		if (!name || name.endsWith(".") || getPublicSuffix(name) === name) {
+		if (
+			!name ||
+			name.endsWith(".") ||
+			getPublicSuffix(name, { allowPrivateDomains: true }) === name
+		) {
 			throw new TypeError(
 				`${option} cannot take "${entry}": the part after "*." has to be a name of your identity provider's, not an ending that anybody can register under.`,
 			);
