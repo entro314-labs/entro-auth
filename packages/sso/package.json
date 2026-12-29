@@ -66,7 +66,7 @@
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
-    "fast-xml-parser": "^5.12.1",
+    "fast-xml-parser": "^5.12.2",
     "jose": "^6.3.1",
     "samlify": "^2.15.1",
     "tldts": "^7.6.10",

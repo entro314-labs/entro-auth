@@ -56,7 +56,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
-    "@tanstack/react-start": "^1.170.1",
+    "@tanstack/react-start": "^1.170.3",
     "entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"

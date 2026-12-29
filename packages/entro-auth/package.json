@@ -526,13 +526,13 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@lynx-js/react": "^0.130.1",
+    "@lynx-js/react": "^0.130.2",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.2",
     "@opentelemetry/sdk-trace-node": "^2.12.2",
-    "@sveltejs/kit": "^3.5.3",
-    "@tanstack/react-start": "^1.170.1",
-    "@tanstack/solid-start": "^1.170.1",
+    "@sveltejs/kit": "^3.7.0",
+    "@tanstack/react-start": "^1.170.3",
+    "@tanstack/solid-start": "^1.170.3",
     "@types/bun": "^1.5.0",
     "@types/google.accounts": "^0.0.18",
     "@types/pg": "^8.23.1",
