@@ -98,6 +98,14 @@ export interface AuditLogEntry {
 const LIST_DEFAULT = 50;
 const LIST_MAX = 200;
 /**
+ * How many reads one listing makes at most. A read that the exact filter
+ * leaves nothing of is followed by another, and under a case-insensitive
+ * collation a filter written in another case than the entries matches them
+ * all in the database and none here: without a bound, one request would read
+ * the whole of somebody's history, a page at a time.
+ */
+const LIST_READS_MAX = 20;
+/**
  * The most characters a stored payload has. Every free-text value in it is
  * already capped; this bounds the rest, so a row fits a `varchar(8000)`
  * column (MSSQL) and MySQL's `text`.
@@ -607,7 +615,7 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 					const limit = query.limit ?? LIST_DEFAULT;
 					const visible: AuditLogRow[] = [];
 					let before = query.cursor ? keyOfCursor(query.cursor) : null;
-					for (;;) {
+					for (let reads = 1; ; reads++) {
 						const rows: AuditLogRow[] =
 							await ctx.context.adapter.findMany<AuditLogRow>({
 								model: MODEL,
@@ -623,6 +631,10 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 						visible.push(...rows.filter(exact));
 						const last = rows.at(-1);
 						if (visible.length > limit || rows.length <= limit || !last) break;
+						// Out of reads: what was found is the answer. No cursor is
+						// given for where the reading stopped, since that names an
+						// entry this reader was not shown.
+						if (reads >= LIST_READS_MAX) break;
 						before = last.orderKey;
 					}
 					const page = visible.slice(0, limit);

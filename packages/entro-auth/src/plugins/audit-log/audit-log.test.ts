@@ -514,6 +514,49 @@ describe("audit log", () => {
 		});
 	});
 
+	describe("reading under a collation that ignores case", () => {
+		it("stops reading when a filter in another case matches rows that are not the reader's", async () => {
+			const instance = await getTestInstance(
+				{ plugins: [auditLog()] },
+				{ disableTestUser: true, testWith: "mysql" },
+			);
+			const { adapter } = await instance.auth.$context;
+			const at = Date.now();
+			for (let index = 0; index < 120; index++) {
+				const occurredAt = new Date(at - index * 1000);
+				await adapter.create({
+					model: "auditLog",
+					data: {
+						type: "session.created",
+						occurredAt,
+						orderKey: `${occurredAt.toISOString()}~${index.toString(16).padStart(36, "0")}`,
+						userId: "twin-reader",
+						payload: "{}",
+					},
+				});
+			}
+			const reads = vi.spyOn(adapter, "findMany");
+			// MySQL finds every row for this id, and none of them is its own.
+			const other = await instance.auth.api.listAuditLog({
+				query: { userId: "TWIN-READER", limit: 1 },
+			});
+			expect(other).toEqual({ entries: [], nextCursor: null });
+			const made = reads.mock.calls.filter(
+				([query]) => query.model === "auditLog",
+			).length;
+			// Each read took two rows and kept none: without a bound it is 60.
+			expect(made).toBeGreaterThan(1);
+			expect(made).toBeLessThanOrEqual(20);
+			reads.mockRestore();
+
+			const own = await instance.auth.api.listAuditLog({
+				query: { userId: "twin-reader", limit: 5 },
+			});
+			expect(own.entries).toHaveLength(5);
+			expect(own.nextCursor).not.toBeNull();
+		});
+	});
+
 	describe("reading", () => {
 		async function world(options?: Parameters<typeof auditLog>[0]) {
 			const instance = await setup({ auditLog: options });
