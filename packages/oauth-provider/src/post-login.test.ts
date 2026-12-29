@@ -357,7 +357,7 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 			},
 		},
 	])(
-		"gives them the token a bearer client is handed, beside another session's cookie ($path)",
+		"gives them the session of the token a bearer client was handed, beside another session's cookie ($path)",
 		async ({ path, body }) => {
 			const seen: { sessionId: string; userId?: string; of?: string }[] = [];
 			const { auth, testUser } = await getTestInstance({
@@ -409,22 +409,36 @@ describe("post-login gates on a sign-in that resumes authorization", () => {
 			});
 			expect(loginPage.pathname).toBe("/login");
 
-			const response = await auth.handler(
-				new Request(`${baseURL}/api/auth${path}`, {
-					method: "POST",
-					headers: {
-						"content-type": "application/json",
-						origin: baseURL,
-						cookie: browser.get("cookie") ?? "",
-						authorization: `Bearer ${person.headers.get("set-auth-token")}`,
-					},
-					body: JSON.stringify({
-						...body,
-						oauth_query: loginPage.search.slice(1),
+			const post = (to: string, token: string | null, sent: object) =>
+				auth.handler(
+					new Request(`${baseURL}/api/auth${to}`, {
+						method: "POST",
+						headers: {
+							"content-type": "application/json",
+							origin: baseURL,
+							cookie: browser.get("cookie") ?? "",
+							authorization: `Bearer ${token}`,
+						},
+						body: JSON.stringify({
+							...sent,
+							oauth_query: loginPage.search.slice(1),
+						}),
 					}),
-				}),
-			);
+				);
 
+			// The new token is of no sign-in, so the request waits.
+			const first = person.headers.get("set-auth-token");
+			const changed = await post(path, first, body);
+			expect(changed.status).toBe(200);
+			expect((await changed.json()).url).toBeUndefined();
+			expect(seen).toHaveLength(0);
+			const handed = changed.headers.get("set-auth-token");
+			expect(handed).toBeTruthy();
+			expect(handed).not.toBe(first);
+
+			const response = await post("/oauth2/continue", handed, {
+				postLogin: true,
+			});
 			expect(response.status).toBe(200);
 			expect((await response.json()).url).toContain("/consent");
 			expect(seen).toHaveLength(1);

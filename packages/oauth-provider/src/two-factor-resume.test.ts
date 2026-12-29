@@ -1,4 +1,5 @@
-import { generateRandomString } from "entro-auth/crypto";
+import { createOTP } from "@entro-auth/core/utils/otp";
+import { generateRandomString, symmetricDecrypt } from "entro-auth/crypto";
 import { generateCodeChallenge } from "entro-auth/oauth2";
 import { twoFactor } from "entro-auth/plugins";
 import { jwt } from "entro-auth/plugins/jwt";
@@ -42,7 +43,7 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 			skip_consent: true,
 		},
 	});
-	await auth.api.enableTwoFactor({
+	const enabled = await auth.api.enableTwoFactor({
 		body: { password: testUser.password },
 		headers,
 	});
@@ -59,53 +60,75 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 			.map((entry) => entry.split(";")[0])
 			.join("; ");
 
-	it("goes on to the client once the second step is taken", async () => {
-		const authorize = new URL(`${baseURL}/api/auth/oauth2/authorize`);
-		for (const [key, value] of Object.entries({
-			client_id: client.client_id,
-			response_type: "code",
-			redirect_uri: redirectUri,
-			scope: "openid",
-			state: "waiting",
-			code_challenge: await generateCodeChallenge(generateRandomString(43)),
-			code_challenge_method: "S256",
-		})) {
-			authorize.searchParams.set(key, value);
-		}
-		const toLogin = await customFetchImpl(authorize.toString(), {
-			redirect: "manual",
-		});
-		const login = new URL(toLogin.headers.get("location") ?? "", baseURL);
-		expect(login.pathname).toBe("/login");
-		const oauth_query = login.searchParams.toString();
+	/** What the second step is proven with, once the first one was taken. */
+	const proofs: Record<string, (pending: string) => Promise<string>> = {
+		"/two-factor/verify-otp": async (pending) => {
+			await post("/two-factor/send-otp", {}, pending);
+			return sentCode;
+		},
+		"/two-factor/verify-totp": async () => {
+			const { adapter, secretConfig } = await auth.$context;
+			const record = await adapter.findOne<{ secret: string }>({
+				model: "twoFactor",
+				where: [],
+			});
+			return createOTP(
+				await symmetricDecrypt({
+					key: secretConfig,
+					data: record?.secret ?? "",
+				}),
+			).totp();
+		},
+		"/two-factor/verify-backup-code": async () =>
+			"backupCodes" in enabled ? (enabled.backupCodes?.[0] ?? "") : "",
+	};
 
-		// The first step is held back: no code is issued to the client yet.
-		const first = await post("/sign-in/email", {
-			email: testUser.email,
-			password: testUser.password,
-			oauth_query,
-		});
-		const held = (await first.json()) as {
-			twoFactorRedirect?: boolean;
-			url?: string;
-		};
-		expect(held.twoFactorRedirect).toBe(true);
-		expect(held.url).toBeUndefined();
+	it.each(Object.keys(proofs))(
+		"goes on to the client once the second step is taken with %s",
+		async (step) => {
+			const authorize = new URL(`${baseURL}/api/auth/oauth2/authorize`);
+			for (const [key, value] of Object.entries({
+				client_id: client.client_id,
+				response_type: "code",
+				redirect_uri: redirectUri,
+				scope: "openid",
+				state: "waiting",
+				code_challenge: await generateCodeChallenge(generateRandomString(43)),
+				code_challenge_method: "S256",
+			})) {
+				authorize.searchParams.set(key, value);
+			}
+			const toLogin = await customFetchImpl(authorize.toString(), {
+				redirect: "manual",
+			});
+			const login = new URL(toLogin.headers.get("location") ?? "", baseURL);
+			expect(login.pathname).toBe("/login");
+			const oauth_query = login.searchParams.toString();
 
-		const pending = cookiesOf(first);
-		await post("/two-factor/send-otp", {}, pending);
-		const second = await post(
-			"/two-factor/verify-otp",
-			{ code: sentCode, oauth_query },
-			pending,
-		);
-		expect(second.status).toBe(200);
-		const answered = (await second.json()) as { url?: string };
-		const back = new URL(answered.url ?? "", baseURL);
-		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
-		expect(back.searchParams.get("code")).toEqual(expect.any(String));
-		expect(back.searchParams.get("state")).toBe("waiting");
-	});
+			// The first step is held back: no code is issued to the client yet.
+			const first = await post("/sign-in/email", {
+				email: testUser.email,
+				password: testUser.password,
+				oauth_query,
+			});
+			const held = (await first.json()) as {
+				twoFactorRedirect?: boolean;
+				url?: string;
+			};
+			expect(held.twoFactorRedirect).toBe(true);
+			expect(held.url).toBeUndefined();
+
+			const pending = cookiesOf(first);
+			const code = await proofs[step]!(pending);
+			const second = await post(step, { code, oauth_query }, pending);
+			expect(second.status).toBe(200);
+			const answered = (await second.json()) as { url?: string };
+			const back = new URL(answered.url ?? "", baseURL);
+			expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+			expect(back.searchParams.get("code")).toEqual(expect.any(String));
+			expect(back.searchParams.get("state")).toBe("waiting");
+		},
+	);
 
 	/** Signs in with both steps and answers the session's cookies. */
 	const signIn = async () => {

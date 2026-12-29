@@ -983,13 +983,14 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const session =
 							await ctx.context.internalAdapter.findSession(sessionToken);
 						if (!session) return;
-						// A request that carries the query comes from a page of the flow,
-						// such as the one an organization is chosen on, and asks to go
-						// on. The cookie only sits in the browser: whatever else the
-						// person does there meanwhile leaves it for the sign-in it waits
-						// for, which uses it once.
+						// Wherever the query comes from, it says which request waits, not
+						// that somebody signed in. Whatever else is done meanwhile gets the
+						// endpoint's own answer. A page of the flow that signs nobody in,
+						// such as the one an organization is chosen on, goes on with
+						// `/oauth2/continue`.
+						if (!(await isSignIn(ctx, session.session))) return;
+						// The sign-in the cookie waited for uses it once.
 						if (held) {
-							if (!(await isSignIn(ctx, session.session))) return;
 							const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
 							ctx.setCookie(cookie.name, "", {
 								...cookie.attributes,

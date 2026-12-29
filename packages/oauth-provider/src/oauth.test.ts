@@ -27,19 +27,6 @@ import { oauthProviderResourceClient } from "./client-resource";
 import { oauthProvider } from "./oauth";
 import type { OAuthClient } from "./types/oauth";
 
-function isRedirectResult(
-	value: unknown,
-): value is { redirect: boolean; url: string } {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		"redirect" in value &&
-		typeof value.redirect === "boolean" &&
-		"url" in value &&
-		typeof value.url === "string"
-	);
-}
-
 function expectUrl(url: string | undefined): string {
 	expect(url).toBeDefined();
 	if (!url) {
@@ -2559,13 +2546,14 @@ describe("oauth - prompt", async () => {
 				onSuccess: cookieSetter(headers),
 			},
 		);
-		const setActiveResult = getFetchData(setActiveResponse);
-		expect(isRedirectResult(setActiveResult)).toBe(true);
-		if (!isRedirectResult(setActiveResult)) {
-			expect.unreachable();
-		}
-		expect(setActiveResult.redirect).toBe(true);
-		const consentRedirectUri = setActiveResult.url;
+		// Choosing one signs nobody in: the page asks to go on by itself.
+		expect(getFetchData(setActiveResponse)).toMatchObject({ id: org.id });
+		const continued = await serverClient.oauth2.continue(
+			{ postLogin: true },
+			{ headers, throw: true, onSuccess: cookieSetter(headers) },
+		);
+		expect(continued.redirect).toBe(true);
+		const consentRedirectUri = continued.url;
 		expect(consentRedirectUri).toContain(`/consent`);
 		expect(consentRedirectUri).toContain(`client_id=${oauthClient.client_id}`);
 		expect(consentRedirectUri).toContain(`scope=`);
@@ -2654,21 +2642,22 @@ describe("oauth - prompt", async () => {
 			vi.unstubAllGlobals();
 		});
 
-		const setActiveResponse = await serverClient.$fetch(
-			"/organization/set-active",
+		await serverClient.$fetch("/organization/set-active", {
+			method: "POST",
+			body: { organizationId: org.id, organizationSlug: org.slug },
+			headers: freshHeaders,
+			throw: true,
+			onSuccess: cookieSetter(freshHeaders),
+		});
+		const continued = await serverClient.oauth2.continue(
+			{ postLogin: true },
 			{
-				method: "POST",
-				body: { organizationId: org.id, organizationSlug: org.slug },
 				headers: freshHeaders,
 				throw: true,
 				onSuccess: cookieSetter(freshHeaders),
 			},
 		);
-		const setActiveResult = getFetchData(setActiveResponse);
-		if (!isRedirectResult(setActiveResult)) {
-			expect.unreachable();
-		}
-		const consentRedirectUri = setActiveResult.url;
+		const consentRedirectUri = continued.url;
 		expect(consentRedirectUri).toContain(`/consent`);
 		vi.stubGlobal("window", {
 			location: {
@@ -2820,21 +2809,22 @@ describe("oauth - prompt", async () => {
 			},
 		});
 
-		const setActiveResponse = await serverClient.$fetch(
-			"/organization/set-active",
+		await serverClient.$fetch("/organization/set-active", {
+			method: "POST",
+			body: { organizationId: org.id, organizationSlug: org.slug },
+			headers: headersA,
+			throw: true,
+			onSuccess: cookieSetter(headersA),
+		});
+		const continued = await serverClient.oauth2.continue(
+			{ postLogin: true },
 			{
-				method: "POST",
-				body: { organizationId: org.id, organizationSlug: org.slug },
 				headers: headersA,
 				throw: true,
 				onSuccess: cookieSetter(headersA),
 			},
 		);
-		const setActiveResult = getFetchData(setActiveResponse);
-		if (!isRedirectResult(setActiveResult)) {
-			expect.unreachable();
-		}
-		const consentUrlWithMarker = setActiveResult.url;
+		const consentUrlWithMarker = continued.url;
 		expect(consentUrlWithMarker).toContain("/consent");
 
 		// Session B: a fresh sign-in for the same user. A new session row, no active org.

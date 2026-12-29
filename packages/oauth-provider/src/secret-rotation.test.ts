@@ -366,7 +366,7 @@ describe("a request from the login page that only has the session's cookie set a
 	);
 
 	it.each(["before", "rotated"] as const)(
-		"goes on to the client once somebody signs in, or changes the session (%s)",
+		"goes on to the client once somebody signs in, not when they change the session (%s)",
 		async (when) => {
 			const deployments = await setup({ skipConsent: true });
 			const { before, authorize, session } = deployments;
@@ -403,6 +403,10 @@ describe("a request from the login page that only has the session's cookie set a
 					body: { ...body, oauth_query },
 					cookies,
 				});
+				if (path === "/organization/set-active") {
+					expect(await answered.json()).toMatchObject({ id: organizationId });
+					continue;
+				}
 				const back = new URL((await answered.json()).url, baseURL);
 				expect(`${path} ${back.origin}${back.pathname}`).toBe(
 					`${path} ${redirectUri}`,
@@ -414,7 +418,7 @@ describe("a request from the login page that only has the session's cookie set a
 });
 
 describe("a request from the login page with a bearer token", () => {
-	it("goes on to the client when it changes the session, not when it reads it", async () => {
+	it("gets the answer of the endpoint, whether it changes the session or reads it", async () => {
 		const { before, authorize, session } = await setup({ skipConsent: true });
 		const created = await send(before, "/organization/create", {
 			body: { name: "Acme", slug: "acme" },
@@ -433,8 +437,8 @@ describe("a request from the login page with a bearer token", () => {
 		expect(changed.headers.get("set-cookie") ?? "").not.toContain(
 			"session_token=",
 		);
-		const back = new URL((await changed.json()).url, baseURL);
-		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+		expect(changed.headers.get("set-auth-token")).toBeTruthy();
+		expect(await changed.json()).toMatchObject({ id: organizationId });
 
 		vi.useFakeTimers({
 			now: Date.now() + 2 * 24 * 60 * 60 * 1000,
