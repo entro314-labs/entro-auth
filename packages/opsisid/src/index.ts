@@ -31,6 +31,15 @@ import { PACKAGE_VERSION } from "./version";
 import { verifyWebhookSignature } from "./webhook";
 
 export { OPSISID_ID_TOKEN_ALGORITHMS } from "./algorithms";
+export {
+	getOpsisIDAssurance,
+	opsisidAuthenticationContext,
+	opsisidAuthnContext,
+} from "./assurance";
+export type {
+	OpsisIDAssurance,
+	OpsisIDAssuranceClassOptions,
+} from "./assurance";
 export type { OpsisIDIdTokenAlgorithm } from "./algorithms";
 export type { OpsisIDClaims, OpsisIDResult } from "./claims";
 export { OPSISID_ERROR_CODES } from "./error-codes";

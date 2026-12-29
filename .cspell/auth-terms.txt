@@ -49,3 +49,4 @@ HOTP
 hotp
 cnsa
 eddsa
+eIDAS

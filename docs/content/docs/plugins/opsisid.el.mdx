@@ -158,6 +158,59 @@ opsisid({
 
 Το webhook δεν ονομάζει καμία εφαρμογή. Δρομολογήστε μια παράδοση με βάση το `external_ref` της, που είναι το ID του χρήστη για τον οποίο ξεκίνησε η επαλήθευση, και παραδώστε το αίτημα στο `/opsisid/webhook` εκείνης της εφαρμογής με το σώμα και την κεφαλίδα `Opsisid-Signature` όπως έφτασαν. Το `verifyWebhookSignature` ελέγχει μια παράδοση πριν τη δρομολογήσετε.
 
+## Επίπεδο διασφάλισης για τις εφαρμογές σας \[#assurance-for-your-applications]
+
+Όταν αυτός ο διακομιστής συνδέει επίσης χρήστες σε άλλες εφαρμογές, οι εφαρμογές αυτές μπορούν να μάθουν πόσο καλά ταυτοποίησε το OpsisID το πρόσωπο. Το `opsisidAuthenticationContext` ορίζει το `acr` των ID tokens που εκδίδει ο [πάροχος OAuth](/docs/plugins/oauth-provider), και το `opsisidAuthnContext` το `AuthnContextClassRef` των assertions που εκδίδει ο [πάροχος ταυτότητας SAML](/docs/plugins/saml-idp):
+
+```ts title="auth.ts"
+import { oauthProvider } from "@entro-auth/oauth-provider"
+import { opsisidAuthenticationContext, opsisidAuthnContext } from "@entro-auth/opsisid"
+import { samlIdp } from "@entro-auth/saml-idp"
+
+const assurance = {
+    auth: () => auth,
+    purpose: "identity_proofing",
+    classes: {
+        1: "https://example.com/assurance/basic",
+        2: "https://example.com/assurance/verified",
+    },
+}
+
+export const auth = entroAuth({
+    plugins: [
+        // ... opsisid() and the rest
+        oauthProvider({
+            authenticationContext: opsisidAuthenticationContext({ ...assurance, unverified: "0" }), // [!code highlight]
+        }),
+        samlIdp({
+            authnContext: opsisidAuthnContext({ // [!code highlight]
+                ...assurance, // [!code highlight]
+                unverified: "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified", // [!code highlight]
+            }), // [!code highlight]
+        }),
+    ],
+})
+```
+
+Το `classes` ονομάζει μια κλάση για κάθε επίπεδο του OpsisID. Ένα πρόσωπο λαμβάνει την κλάση του υψηλότερου επιπέδου της λίστας που φτάνει η επαλήθευσή του, και το `unverified` όταν δεν έχει καμία.
+
+Μια επαλήθευση μετράει όταν ανήκει στο πρόσωπο, έχει το `purpose` που ορίζετε, είναι `decided` με αποτέλεσμα `approved`, φέρει επίπεδο, και το `validUntil` της δεν έχει παρέλθει. Μια επαλήθευση που είναι ανοιχτή, υπό εξέταση, απορριφθείσα, κλειστή ή ληγμένη δεν μετράει καθόλου. Οι γραμμές διαβάζονται κάθε φορά που εκδίδεται ένα token ή ένα assertion, οπότε ένα επίπεδο που λήγει ή ανακαλείται παύει αμέσως να δηλώνεται.
+
+<Callout type="warn">
+  Η κλάση λέει ποιο είναι το πρόσωπο, όχι πώς συνδέθηκε: μια συνεδρία που δημιουργήθηκε με κωδικό πρόσβασης φέρει την ίδια κλάση με μια που δημιουργήθηκε με eID. Χρησιμοποιήστε δικά σας ονόματα κλάσεων, όπως παραπάνω. Χρησιμοποιήστε το όνομα ενός σχήματος, όπως ένα επίπεδο διασφάλισης eIDAS, μόνο αν κάθε τρόπος σύνδεσης στην εφαρμογή σας πληροί επίσης τους κανόνες ελέγχου ταυτότητας αυτού του σχήματος.
+</Callout>
+
+Ένας πάροχος υπηρεσιών SAML που ζητά υψηλότερη κλάση από αυτήν που έχει το πρόσωπο το στέλνει στη σελίδα σύνδεσής σας με `acr_values`. Μια νέα σύνδεση δεν ανεβάζει τίποτα, οπότε στείλτε το από εκεί σε μια επαλήθευση.
+
+Για να διαβάσετε το επίπεδο οι ίδιοι, για ένα claim ή έναν δικό σας έλεγχο:
+
+```ts
+import { getOpsisIDAssurance } from "@entro-auth/opsisid"
+
+const assurance = await getOpsisIDAssurance(auth, userId, { purpose: "identity_proofing" })
+// { level: 2, levelName: "verified", verificationId: "vs_...", validUntil: Date } or null
+```
+
 ## Σχήμα \[#schema]
 
 Πίνακας: `opsisidVerification`
