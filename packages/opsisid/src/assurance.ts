@@ -12,9 +12,9 @@ export interface OpsisIDAssurance {
 }
 
 /**
- * The auth instance, as far as these helpers use it. Written out, not taken
- * from `AuthContext`: an instance is typed by its own options, and its
- * adapter is not the adapter of any other.
+ * The auth instance, as far as this uses it. Written out, not taken from
+ * `AuthContext`: an instance is typed by its own options, and its adapter is
+ * not the adapter of any other.
  */
 interface AuthInstance {
 	$context: Promise<{
@@ -22,6 +22,7 @@ interface AuthInstance {
 			findMany<Row>(query: {
 				model: string;
 				where: { field: string; value: string }[];
+				sortBy: { field: string; direction: "asc" | "desc" };
 			}): Promise<Row[]>;
 		};
 	}>;
@@ -36,6 +37,16 @@ interface AuthInstance {
  * counts for nothing, whatever level an earlier answer held. Of those that
  * count, the highest level is returned.
  *
+ * Read it each time you tell an application about the person, such as in the
+ * OAuth provider's `customIdTokenClaims` or a SAML attribute: a level that
+ * lapses or is withdrawn then stops being told. It says who the person is,
+ * not how they signed in, so it does not belong in `acr` or in a SAML
+ * `AuthnContextClassRef`.
+ *
+ * Only purposes that OpsisID grades have a level. A later verification that
+ * was rejected does not take away an earlier one that was approved: each
+ * verification is a row of its own, and why one was rejected is not stored.
+ *
  * @param options.now The moment to judge at; the current time by default.
  */
 export async function getOpsisIDAssurance(
@@ -44,13 +55,17 @@ export async function getOpsisIDAssurance(
 	options: { purpose: string; now?: Date | undefined },
 ): Promise<OpsisIDAssurance | null> {
 	const { adapter } = await auth.$context;
+	// The highest levels first, so that the adapter's limit on the rows of one
+	// read drops the lowest.
 	const rows = await adapter.findMany<OpsisIDVerification>({
 		model: "opsisidVerification",
 		where: [
 			{ field: "userId", value: userId },
 			{ field: "purpose", value: options.purpose },
 			{ field: "status", value: "decided" },
+			{ field: "outcome", value: "approved" },
 		],
+		sortBy: { field: "level", direction: "desc" },
 	});
 	const now = (options.now ?? new Date()).getTime();
 	let best: OpsisIDVerification | undefined;
@@ -63,11 +78,19 @@ export async function getOpsisIDAssurance(
 			row.status !== "decided" ||
 			row.outcome !== "approved" ||
 			typeof row.level !== "number" ||
-			!Number.isInteger(row.level)
+			!Number.isInteger(row.level) ||
+			row.level < 0
 		) {
 			continue;
 		}
-		if (row.validUntil && new Date(row.validUntil).getTime() <= now) continue;
+		// A time that cannot be read is no promise of validity.
+		if (
+			row.validUntil !== null &&
+			row.validUntil !== undefined &&
+			!(new Date(row.validUntil).getTime() > now)
+		) {
+			continue;
+		}
 		if (!best || row.level > (best.level ?? Number.NEGATIVE_INFINITY)) {
 			best = row;
 		}
@@ -78,119 +101,5 @@ export async function getOpsisIDAssurance(
 		...(best.levelName ? { levelName: best.levelName } : {}),
 		verificationId: best.sessionId,
 		...(best.validUntil ? { validUntil: new Date(best.validUntil) } : {}),
-	};
-}
-
-export interface OpsisIDAssuranceClassOptions {
-	/**
-	 * Your auth instance, as a function: the instance is declared after the
-	 * plugins that use this.
-	 */
-	auth: () => AuthInstance;
-	/** Only verifications of this purpose count. */
-	purpose: string;
-	/**
-	 * The class each OpsisID level stands for, by level, such as
-	 * `{ 1: "https://example.com/assurance/basic", 2: ".../verified" }`. A
-	 * user is given the class of the highest level here that their
-	 * verification reaches.
-	 */
-	classes: Record<number, string>;
-	/**
-	 * The class of a user with no verification that counts, or one below
-	 * every level in `classes`: `"0"` for OpenID Connect,
-	 * `urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified` for SAML.
-	 */
-	unverified: string;
-}
-
-/** The levels of `classes`, weakest first, checked once. */
-function orderedClasses(options: OpsisIDAssuranceClassOptions) {
-	const ordered = Object.entries(options.classes)
-		.map(([level, name]) => ({ level: Number(level), name }))
-		.sort((a, b) => a.level - b.level);
-	const names = [options.unverified, ...ordered.map((entry) => entry.name)];
-	if (
-		!ordered.length ||
-		ordered.some((entry) => !Number.isInteger(entry.level) || !entry.name) ||
-		!options.unverified ||
-		new Set(names).size !== names.length
-	) {
-		throw new TypeError(
-			"OpsisID assurance classes: `classes` needs at least one whole-number level, and every class, `unverified` included, a name of its own.",
-		);
-	}
-	return { ordered, names };
-}
-
-function classResolver(options: OpsisIDAssuranceClassOptions) {
-	const { ordered, names } = orderedClasses(options);
-	return {
-		names,
-		async classOf(userId: string): Promise<string> {
-			const assurance = await getOpsisIDAssurance(options.auth(), userId, {
-				purpose: options.purpose,
-			});
-			if (!assurance) return options.unverified;
-			const reached = ordered.findLast(
-				(entry) => entry.level <= assurance.level,
-			);
-			return reached?.name ?? options.unverified;
-		},
-	};
-}
-
-/**
- * `authenticationContext` for `oauthProvider()`: the ID token's `acr` says how
- * well OpsisID identified the person behind the account.
- *
- * The class describes the person, not the sign-in: a session made with a
- * password carries the same class as one made with an eID. Use class names of
- * your own unless every way of signing in also meets the authentication rules
- * of the scheme a name belongs to. The `amr` a plugin reported is passed on.
- *
- * @example
- * ```ts
- * const assurance = {
- *   auth: () => auth,
- *   purpose: "identity_proofing",
- *   classes: { 1: "https://example.com/assurance/basic", 2: "https://example.com/assurance/verified" },
- * };
- * oauthProvider({
- *   authenticationContext: opsisidAuthenticationContext({ ...assurance, unverified: "0" }),
- * });
- * ```
- */
-export function opsisidAuthenticationContext(
-	options: OpsisIDAssuranceClassOptions,
-) {
-	const { names, classOf } = classResolver(options);
-	return {
-		acrValuesSupported: names,
-		async resolve(info: {
-			user: { id: string };
-			amr?: string[] | undefined;
-		}): Promise<{ acr: string; amr?: string[] }> {
-			const acr = await classOf(info.user.id);
-			return info.amr ? { acr, amr: info.amr } : { acr };
-		},
-	};
-}
-
-/**
- * `authnContext` for `samlIdp()`: the assertion's `AuthnContextClassRef` says
- * how well OpsisID identified the person behind the account, and a service
- * provider's `RequestedAuthnContext` is judged against it. As with
- * {@link opsisidAuthenticationContext}, the class describes the person, not
- * the sign-in. A service provider that asks for more than the person has sends
- * them to your sign-in page with `acr_values`; send them on to a verification
- * from there, since signing in again raises nothing.
- */
-export function opsisidAuthnContext(options: OpsisIDAssuranceClassOptions) {
-	const { names, classOf } = classResolver(options);
-	return {
-		levels: names,
-		current: (ctx: { user: { id: string } }): Promise<string> =>
-			classOf(ctx.user.id),
 	};
 }

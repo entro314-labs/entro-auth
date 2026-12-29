@@ -31,15 +31,8 @@ import { PACKAGE_VERSION } from "./version";
 import { verifyWebhookSignature } from "./webhook";
 
 export { OPSISID_ID_TOKEN_ALGORITHMS } from "./algorithms";
-export {
-	getOpsisIDAssurance,
-	opsisidAuthenticationContext,
-	opsisidAuthnContext,
-} from "./assurance";
-export type {
-	OpsisIDAssurance,
-	OpsisIDAssuranceClassOptions,
-} from "./assurance";
+export { getOpsisIDAssurance } from "./assurance";
+export type { OpsisIDAssurance } from "./assurance";
 export type { OpsisIDIdTokenAlgorithm } from "./algorithms";
 export type { OpsisIDClaims, OpsisIDResult } from "./claims";
 export { OPSISID_ERROR_CODES } from "./error-codes";
@@ -98,6 +91,46 @@ export interface OpsisIDOptions {
 	algorithms?: OpsisIDIdTokenAlgorithm[] | undefined;
 	/** Custom schema for the plugin. */
 	schema?: InferOptionSchema<typeof schema> | undefined;
+}
+
+/**
+ * What is sent to OpsisID as known about the person. It arrives under this
+ * app's credentials, so OpsisID takes `email_verified` and `phone_verified`
+ * as the app's word, while the request that carries them is the person's
+ * own. They stay `true` only for the address and the number this server has
+ * verified for that person.
+ */
+function attestedSubject<
+	Subject extends {
+		email?: string | undefined;
+		email_verified?: boolean | undefined;
+		phone?: string | undefined;
+		phone_verified?: boolean | undefined;
+	},
+>(subject: Subject, user: Record<string, unknown>): Subject {
+	const same = (given: string | undefined, held: unknown) =>
+		typeof held === "string" &&
+		given !== undefined &&
+		given.trim().toLowerCase() === held.trim().toLowerCase();
+	return {
+		...subject,
+		...(subject.email_verified === undefined
+			? {}
+			: {
+					email_verified:
+						subject.email_verified &&
+						user.emailVerified === true &&
+						same(subject.email, user.email),
+				}),
+		...(subject.phone_verified === undefined
+			? {}
+			: {
+					phone_verified:
+						subject.phone_verified &&
+						user.phoneNumberVerified === true &&
+						same(subject.phone, user.phoneNumber),
+				}),
+	};
 }
 
 const MODEL = "opsisidVerification";
@@ -501,8 +534,11 @@ export const opsisid = (options: OpsisIDOptions) => {
 					};
 					if (ctx.body.level !== undefined)
 						params.level = String(ctx.body.level);
-					if (ctx.body.subject)
-						params.subject = JSON.stringify(ctx.body.subject);
+					if (ctx.body.subject) {
+						params.subject = JSON.stringify(
+							attestedSubject(ctx.body.subject, user),
+						);
+					}
 					for (const [k, v] of Object.entries(params))
 						request.searchParams.set(k, v);
 					let url: URL;

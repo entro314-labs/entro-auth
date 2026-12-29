@@ -126,6 +126,8 @@ The user is sent to OpsisID and comes back to `callbackURL`; on failure to `erro
 
 `purpose`, `level` and `subject` are those of OpsisID's session API: see its integration guide for what each purpose checks.
 
+`subject.email_verified` and `subject.phone_verified` reach OpsisID as `true` only for the address and the number this server has verified for the signed-in person. For any other they are sent as `false`, whatever the request says: the request is the person's own, and OpsisID takes these two as your app's word.
+
 ### Results
 
 ```ts
@@ -160,56 +162,50 @@ The webhook names no app. Route a delivery by its `external_ref`, which is the I
 
 ## Assurance for your applications
 
-When this server also signs people in to other applications, those applications can be told how well OpsisID identified the person. `opsisidAuthenticationContext` sets the `acr` of the ID tokens the [OAuth provider](/docs/plugins/oauth-provider) issues, and `opsisidAuthnContext` the `AuthnContextClassRef` of the assertions the [SAML identity provider](/docs/plugins/saml-idp) issues:
+When this server also signs people in to other applications, those applications can be told how well OpsisID identified the person. `getOpsisIDAssurance` reads the level from the person's stored verifications. Put it in a claim of the tokens the [OAuth provider](/docs/plugins/oauth-provider) issues and in an attribute of the assertions the [SAML identity provider](/docs/plugins/saml-idp) issues:
 
 ```ts title="auth.ts"
 import { oauthProvider } from "@entro-auth/oauth-provider"
-import { opsisidAuthenticationContext, opsisidAuthnContext } from "@entro-auth/opsisid"
+import { getOpsisIDAssurance } from "@entro-auth/opsisid"
 import { samlIdp } from "@entro-auth/saml-idp"
 
-const assurance = {
-    auth: () => auth,
-    purpose: "identity_proofing",
-    classes: {
-        1: "https://example.com/assurance/basic",
-        2: "https://example.com/assurance/verified",
-    },
-}
+// The return type is written out: without it the type of `auth` would depend on itself.
+const level = async (userId: string): Promise<number | undefined> =>
+    (await getOpsisIDAssurance(auth, userId, { purpose: "rental_seeker" }))?.level
 
 export const auth = entroAuth({
     plugins: [
         // ... opsisid() and the rest
         oauthProvider({
-            authenticationContext: opsisidAuthenticationContext({ ...assurance, unverified: "0" }), // [!code highlight]
+            customIdTokenClaims: async ({ user }) => ({ // [!code highlight]
+                "https://example.com/identity_level": (await level(user.id)) ?? null, // [!code highlight]
+            }), // [!code highlight]
         }),
         samlIdp({
-            authnContext: opsisidAuthnContext({ // [!code highlight]
-                ...assurance, // [!code highlight]
-                unverified: "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified", // [!code highlight]
-            }), // [!code highlight]
+            serviceProviders: [
+                {
+                    // ... id, entityId, acsUrls
+                    attributes: async (user) => { // [!code highlight]
+                        const reached = await level(user.id) // [!code highlight]
+                        return { // [!code highlight]
+                            email: user.email, // [!code highlight]
+                            ...(reached === undefined ? {} : { identityLevel: String(reached) }), // [!code highlight]
+                        } // [!code highlight]
+                    }, // [!code highlight]
+                },
+            ],
         }),
     ],
 })
 ```
 
-`classes` names a class for each OpsisID level. A person is given the class of the highest level listed that their verification reaches, and `unverified` when they have none.
+Both functions run each time a token or an assertion is issued, a refreshed token included, so a level that lapses or is withdrawn stops being told at once.
 
-A verification counts when it belongs to the person, has the `purpose` you name, is `decided` with the outcome `approved`, carries a level, and its `validUntil` has not passed. One that is open, in review, rejected, closed or lapsed counts for nothing. The rows are read each time a token or an assertion is issued, so a level that lapses or is withdrawn stops being asserted at once.
+`getOpsisIDAssurance` answers `{ level, levelName, verificationId, validUntil }`, or `null`. A verification counts when it belongs to the person, has the `purpose` you name, is `decided` with the outcome `approved`, carries a level, and its `validUntil` has not passed. Only the purposes OpsisID grades carry a level: `rental_seeker` and `rental_lister`. A later verification that was rejected does not take away an earlier one that was approved.
 
 <Callout type="warn">
-  The class says who the person is, not how they signed in: a session made with a password carries the same class as one made with an eID. Use class names of your own, as above. Use the name of a scheme, such as an eIDAS level of assurance, only if every way of signing in to your app also meets that scheme's rules for authentication.
+  The level says who the person is, not how they signed in. Keep it out of `acr` and out of a SAML `AuthnContextClassRef`: an application that reads those to decide whether a sign-in was strong enough would take a session opened with a password for a strong one.
 </Callout>
-
-A SAML service provider that asks for a higher class than the person has sends them to your sign-in page with `acr_values`. Signing in again raises nothing, so send them on to a verification from there.
-
-To read the level yourself, for a claim or a check of your own:
-
-```ts
-import { getOpsisIDAssurance } from "@entro-auth/opsisid"
-
-const assurance = await getOpsisIDAssurance(auth, userId, { purpose: "identity_proofing" })
-// { level: 2, levelName: "verified", verificationId: "vs_...", validUntil: Date } or null
-```
 
 ## Schema
 

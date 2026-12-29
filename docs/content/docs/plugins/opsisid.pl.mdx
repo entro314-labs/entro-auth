@@ -126,6 +126,8 @@ Użytkownik zostaje przekierowany do OpsisID i wraca na `callbackURL`; w razie n
 
 `purpose`, `level` i `subject` pochodzą z API sesji OpsisID: w jego przewodniku integracji znajdziesz, co sprawdza każdy cel.
 
+`subject.email_verified` i `subject.phone_verified` docierają do OpsisID jako `true` tylko dla adresu i numeru, które ten serwer zweryfikował dla zalogowanej osoby. Dla każdego innego są wysyłane jako `false`, cokolwiek mówi żądanie: żądanie pochodzi od samej osoby, a OpsisID traktuje te dwie wartości jako oświadczenie twojej aplikacji.
+
 ### Wyniki \[#results]
 
 ```ts
@@ -160,56 +162,50 @@ Webhook nie wskazuje aplikacji. Kieruj dostarczenie według jego `external_ref`,
 
 ## Poziom wiarygodności dla twoich aplikacji \[#assurance-for-your-applications]
 
-Gdy ten serwer loguje też użytkowników do innych aplikacji, aplikacje te mogą się dowiedzieć, jak dobrze OpsisID zidentyfikował osobę. `opsisidAuthenticationContext` ustawia `acr` w ID tokenach wydawanych przez [dostawcę OAuth](/docs/plugins/oauth-provider), a `opsisidAuthnContext` ustawia `AuthnContextClassRef` w asercjach wydawanych przez [dostawcę tożsamości SAML](/docs/plugins/saml-idp):
+Gdy ten serwer loguje też użytkowników do innych aplikacji, aplikacje te mogą się dowiedzieć, jak dobrze OpsisID zidentyfikował osobę. `getOpsisIDAssurance` odczytuje poziom z zapisanych weryfikacji tej osoby. Umieść go w claimie tokenów wydawanych przez [dostawcę OAuth](/docs/plugins/oauth-provider) i w atrybucie asercji wydawanych przez [dostawcę tożsamości SAML](/docs/plugins/saml-idp):
 
 ```ts title="auth.ts"
 import { oauthProvider } from "@entro-auth/oauth-provider"
-import { opsisidAuthenticationContext, opsisidAuthnContext } from "@entro-auth/opsisid"
+import { getOpsisIDAssurance } from "@entro-auth/opsisid"
 import { samlIdp } from "@entro-auth/saml-idp"
 
-const assurance = {
-    auth: () => auth,
-    purpose: "identity_proofing",
-    classes: {
-        1: "https://example.com/assurance/basic",
-        2: "https://example.com/assurance/verified",
-    },
-}
+// The return type is written out: without it the type of `auth` would depend on itself.
+const level = async (userId: string): Promise<number | undefined> =>
+    (await getOpsisIDAssurance(auth, userId, { purpose: "rental_seeker" }))?.level
 
 export const auth = entroAuth({
     plugins: [
         // ... opsisid() and the rest
         oauthProvider({
-            authenticationContext: opsisidAuthenticationContext({ ...assurance, unverified: "0" }), // [!code highlight]
+            customIdTokenClaims: async ({ user }) => ({ // [!code highlight]
+                "https://example.com/identity_level": (await level(user.id)) ?? null, // [!code highlight]
+            }), // [!code highlight]
         }),
         samlIdp({
-            authnContext: opsisidAuthnContext({ // [!code highlight]
-                ...assurance, // [!code highlight]
-                unverified: "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified", // [!code highlight]
-            }), // [!code highlight]
+            serviceProviders: [
+                {
+                    // ... id, entityId, acsUrls
+                    attributes: async (user) => { // [!code highlight]
+                        const reached = await level(user.id) // [!code highlight]
+                        return { // [!code highlight]
+                            email: user.email, // [!code highlight]
+                            ...(reached === undefined ? {} : { identityLevel: String(reached) }), // [!code highlight]
+                        } // [!code highlight]
+                    }, // [!code highlight]
+                },
+            ],
         }),
     ],
 })
 ```
 
-`classes` nazywa klasę dla każdego poziomu OpsisID. Osoba otrzymuje klasę najwyższego poziomu z listy, do którego sięga jej weryfikacja, a `unverified`, gdy nie ma żadnej.
+Obie funkcje działają przy każdym wydaniu tokenu lub asercji, także przy odświeżeniu tokenu, więc poziom, który wygasa lub zostaje wycofany, od razu przestaje być podawany.
 
-Weryfikacja liczy się, gdy należy do tej osoby, ma podany przez ciebie `purpose`, jest `decided` z wynikiem `approved`, zawiera poziom, a jej `validUntil` nie minęło. Weryfikacja otwarta, w trakcie przeglądu, odrzucona, zamknięta lub wygasła nie liczy się wcale. Wiersze są odczytywane przy każdym wydaniu tokenu lub asercji, więc poziom, który wygasa lub zostaje wycofany, od razu przestaje być deklarowany.
+`getOpsisIDAssurance` odpowiada `{ level, levelName, verificationId, validUntil }` albo `null`. Weryfikacja liczy się, gdy należy do tej osoby, ma podany przez ciebie `purpose`, jest `decided` z wynikiem `approved`, zawiera poziom, a jej `validUntil` nie minęło. Tylko cele, które OpsisID ocenia, mają poziom: `rental_seeker` i `rental_lister`. Późniejsza weryfikacja, która została odrzucona, nie odbiera wcześniejszej, która została zatwierdzona.
 
 <Callout type="warn">
-  Klasa mówi, kim jest osoba, a nie jak się zalogowała: sesja utworzona hasłem ma tę samą klasę co sesja utworzona przez eID. Używaj własnych nazw klas, jak powyżej. Nazwy ze schematu, takiej jak poziom wiarygodności eIDAS, używaj tylko wtedy, gdy każdy sposób logowania do twojej aplikacji spełnia też reguły uwierzytelniania tego schematu.
+  Poziom mówi, kim jest osoba, a nie jak się zalogowała. Trzymaj go poza `acr` i poza `AuthnContextClassRef` w SAML: aplikacja, która odczytuje te wartości, aby ocenić, czy logowanie było wystarczająco silne, uznałaby sesję otwartą hasłem za silną.
 </Callout>
-
-Dostawca usług SAML, który żąda wyższej klasy niż ta, którą ma osoba, odsyła ją na twoją stronę logowania z `acr_values`. Ponowne logowanie niczego nie podnosi, więc skieruj ją stamtąd do weryfikacji.
-
-Aby samodzielnie odczytać poziom, na potrzeby claimu lub własnego sprawdzenia:
-
-```ts
-import { getOpsisIDAssurance } from "@entro-auth/opsisid"
-
-const assurance = await getOpsisIDAssurance(auth, userId, { purpose: "identity_proofing" })
-// { level: 2, levelName: "verified", verificationId: "vs_...", validUntil: Date } or null
-```
 
 ## Schemat \[#schema]
 

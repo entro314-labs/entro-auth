@@ -126,6 +126,8 @@ await authClient.opsisid.verify({
 
 Τα `purpose`, `level` και `subject` είναι αυτά του session API του OpsisID: δείτε τον οδηγό ενσωμάτωσής του για το τι ελέγχει κάθε σκοπός (purpose).
 
+Τα `subject.email_verified` και `subject.phone_verified` φτάνουν στο OpsisID ως `true` μόνο για τη διεύθυνση και τον αριθμό που έχει επαληθεύσει αυτός ο διακομιστής για το συνδεδεμένο πρόσωπο. Για οτιδήποτε άλλο αποστέλλονται ως `false`, ό,τι κι αν λέει το αίτημα: το αίτημα είναι του ίδιου του προσώπου, και το OpsisID θεωρεί αυτά τα δύο ως δήλωση της εφαρμογής σας.
+
 ### Αποτελέσματα \[#results]
 
 ```ts
@@ -160,56 +162,50 @@ opsisid({
 
 ## Επίπεδο διασφάλισης για τις εφαρμογές σας \[#assurance-for-your-applications]
 
-Όταν αυτός ο διακομιστής συνδέει επίσης χρήστες σε άλλες εφαρμογές, οι εφαρμογές αυτές μπορούν να μάθουν πόσο καλά ταυτοποίησε το OpsisID το πρόσωπο. Το `opsisidAuthenticationContext` ορίζει το `acr` των ID tokens που εκδίδει ο [πάροχος OAuth](/docs/plugins/oauth-provider), και το `opsisidAuthnContext` το `AuthnContextClassRef` των assertions που εκδίδει ο [πάροχος ταυτότητας SAML](/docs/plugins/saml-idp):
+Όταν αυτός ο διακομιστής συνδέει επίσης χρήστες σε άλλες εφαρμογές, οι εφαρμογές αυτές μπορούν να μάθουν πόσο καλά ταυτοποίησε το OpsisID το πρόσωπο. Το `getOpsisIDAssurance` διαβάζει το επίπεδο από τις αποθηκευμένες επαληθεύσεις του προσώπου. Βάλτε το σε ένα claim των tokens που εκδίδει ο [πάροχος OAuth](/docs/plugins/oauth-provider) και σε ένα attribute των assertions που εκδίδει ο [πάροχος ταυτότητας SAML](/docs/plugins/saml-idp):
 
 ```ts title="auth.ts"
 import { oauthProvider } from "@entro-auth/oauth-provider"
-import { opsisidAuthenticationContext, opsisidAuthnContext } from "@entro-auth/opsisid"
+import { getOpsisIDAssurance } from "@entro-auth/opsisid"
 import { samlIdp } from "@entro-auth/saml-idp"
 
-const assurance = {
-    auth: () => auth,
-    purpose: "identity_proofing",
-    classes: {
-        1: "https://example.com/assurance/basic",
-        2: "https://example.com/assurance/verified",
-    },
-}
+// The return type is written out: without it the type of `auth` would depend on itself.
+const level = async (userId: string): Promise<number | undefined> =>
+    (await getOpsisIDAssurance(auth, userId, { purpose: "rental_seeker" }))?.level
 
 export const auth = entroAuth({
     plugins: [
         // ... opsisid() and the rest
         oauthProvider({
-            authenticationContext: opsisidAuthenticationContext({ ...assurance, unverified: "0" }), // [!code highlight]
+            customIdTokenClaims: async ({ user }) => ({ // [!code highlight]
+                "https://example.com/identity_level": (await level(user.id)) ?? null, // [!code highlight]
+            }), // [!code highlight]
         }),
         samlIdp({
-            authnContext: opsisidAuthnContext({ // [!code highlight]
-                ...assurance, // [!code highlight]
-                unverified: "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified", // [!code highlight]
-            }), // [!code highlight]
+            serviceProviders: [
+                {
+                    // ... id, entityId, acsUrls
+                    attributes: async (user) => { // [!code highlight]
+                        const reached = await level(user.id) // [!code highlight]
+                        return { // [!code highlight]
+                            email: user.email, // [!code highlight]
+                            ...(reached === undefined ? {} : { identityLevel: String(reached) }), // [!code highlight]
+                        } // [!code highlight]
+                    }, // [!code highlight]
+                },
+            ],
         }),
     ],
 })
 ```
 
-Το `classes` ονομάζει μια κλάση για κάθε επίπεδο του OpsisID. Ένα πρόσωπο λαμβάνει την κλάση του υψηλότερου επιπέδου της λίστας που φτάνει η επαλήθευσή του, και το `unverified` όταν δεν έχει καμία.
+Και οι δύο συναρτήσεις εκτελούνται κάθε φορά που εκδίδεται ένα token ή ένα assertion, ακόμη και σε ανανέωση token, οπότε ένα επίπεδο που λήγει ή ανακαλείται παύει αμέσως να δηλώνεται.
 
-Μια επαλήθευση μετράει όταν ανήκει στο πρόσωπο, έχει το `purpose` που ορίζετε, είναι `decided` με αποτέλεσμα `approved`, φέρει επίπεδο, και το `validUntil` της δεν έχει παρέλθει. Μια επαλήθευση που είναι ανοιχτή, υπό εξέταση, απορριφθείσα, κλειστή ή ληγμένη δεν μετράει καθόλου. Οι γραμμές διαβάζονται κάθε φορά που εκδίδεται ένα token ή ένα assertion, οπότε ένα επίπεδο που λήγει ή ανακαλείται παύει αμέσως να δηλώνεται.
+Το `getOpsisIDAssurance` απαντά με `{ level, levelName, verificationId, validUntil }` ή `null`. Μια επαλήθευση μετράει όταν ανήκει στο πρόσωπο, έχει το `purpose` που ορίζετε, είναι `decided` με αποτέλεσμα `approved`, φέρει επίπεδο, και το `validUntil` της δεν έχει παρέλθει. Μόνο οι σκοποί που βαθμολογεί το OpsisID φέρουν επίπεδο: `rental_seeker` και `rental_lister`. Μια μεταγενέστερη επαλήθευση που απορρίφθηκε δεν αναιρεί μια προηγούμενη που εγκρίθηκε.
 
 <Callout type="warn">
-  Η κλάση λέει ποιο είναι το πρόσωπο, όχι πώς συνδέθηκε: μια συνεδρία που δημιουργήθηκε με κωδικό πρόσβασης φέρει την ίδια κλάση με μια που δημιουργήθηκε με eID. Χρησιμοποιήστε δικά σας ονόματα κλάσεων, όπως παραπάνω. Χρησιμοποιήστε το όνομα ενός σχήματος, όπως ένα επίπεδο διασφάλισης eIDAS, μόνο αν κάθε τρόπος σύνδεσης στην εφαρμογή σας πληροί επίσης τους κανόνες ελέγχου ταυτότητας αυτού του σχήματος.
+  Το επίπεδο λέει ποιο είναι το πρόσωπο, όχι πώς συνδέθηκε. Κρατήστε το έξω από το `acr` και από το `AuthnContextClassRef` του SAML: μια εφαρμογή που τα διαβάζει για να κρίνει αν μια σύνδεση ήταν αρκετά ισχυρή θα θεωρούσε ισχυρή μια συνεδρία που άνοιξε με κωδικό πρόσβασης.
 </Callout>
-
-Ένας πάροχος υπηρεσιών SAML που ζητά υψηλότερη κλάση από αυτήν που έχει το πρόσωπο το στέλνει στη σελίδα σύνδεσής σας με `acr_values`. Μια νέα σύνδεση δεν ανεβάζει τίποτα, οπότε στείλτε το από εκεί σε μια επαλήθευση.
-
-Για να διαβάσετε το επίπεδο οι ίδιοι, για ένα claim ή έναν δικό σας έλεγχο:
-
-```ts
-import { getOpsisIDAssurance } from "@entro-auth/opsisid"
-
-const assurance = await getOpsisIDAssurance(auth, userId, { purpose: "identity_proofing" })
-// { level: 2, levelName: "verified", verificationId: "vs_...", validUntil: Date } or null
-```
 
 ## Σχήμα \[#schema]
 

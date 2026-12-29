@@ -295,6 +295,62 @@ describe("opsisid", async () => {
 			),
 		);
 
+	it("passes on as verified only the address this server verified for the person", async () => {
+		const instance = await verifyInstance();
+		const { headers, user } = await instance.signInWithTestUser();
+		const { adapter } = await instance.auth.$context;
+		const sent = async (subject: Record<string, unknown>) => {
+			const res = await instance.client.opsisid.verify(
+				{
+					purpose: "rental_seeker",
+					country: "gr",
+					level: 0,
+					subject,
+					callbackURL: "/account",
+				},
+				{ headers },
+			);
+			expect(res.error).toBeNull();
+			return JSON.parse(
+				op.pushedFor(res.data!.url)!.get("subject") ?? "null",
+			) as Record<string, unknown>;
+		};
+		const setVerified = (emailVerified: boolean) =>
+			adapter.update({
+				model: "user",
+				where: [{ field: "id", value: user.id }],
+				update: { emailVerified },
+			});
+
+		// The person says so about themselves, and about a number nobody holds.
+		await setVerified(false);
+		expect(
+			await sent({
+				email: user.email,
+				email_verified: true,
+				phone: "+306900000000",
+				phone_verified: true,
+				given_name: "Eleni",
+			}),
+		).toEqual({
+			email: user.email,
+			email_verified: false,
+			phone: "+306900000000",
+			phone_verified: false,
+			given_name: "Eleni",
+		});
+		// The server has verified their address: that one, and no other.
+		await setVerified(true);
+		expect(
+			await sent({ email: user.email.toUpperCase(), email_verified: true }),
+		).toEqual({ email: user.email.toUpperCase(), email_verified: true });
+		expect(
+			await sent({ email: "someone-else@example.com", email_verified: true }),
+		).toEqual({ email: "someone-else@example.com", email_verified: false });
+		// What was not claimed is not added.
+		expect(await sent({ email: user.email })).toEqual({ email: user.email });
+	});
+
 	it("verifies the signed-in user as themselves and records the result", async () => {
 		const instance = await verifyInstance();
 		const { headers, user } = await instance.signInWithTestUser();

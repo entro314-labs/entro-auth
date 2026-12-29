@@ -1,14 +1,10 @@
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
-import {
-	getOpsisIDAssurance,
-	opsisid,
-	opsisidAuthenticationContext,
-	opsisidAuthnContext,
-} from ".";
+import { getOpsisIDAssurance, opsisid } from ".";
 import type { OpsisIDVerification } from ".";
 
-const PURPOSE = "identity_proofing";
+// One of the purposes OpsisID grades: only those carry a level.
+const PURPOSE = "rental_seeker";
 const FUTURE = new Date("2099-01-01T00:00:00Z");
 const PAST = new Date("2020-01-01T00:00:00Z");
 
@@ -68,7 +64,8 @@ describe("the assurance a user's verifications support", () => {
 		await store({ outcome: "rejected", level: 3 });
 		await store({ outcome: null, level: 3 });
 		await store({ level: 3, validUntil: PAST });
-		await store({ level: 3, purpose: "age_check" });
+		await store({ level: 3, purpose: "rental_lister" });
+		await store({ level: -1 });
 		await store({ level: 3, userId: otherId });
 		await store({ level: null });
 		expect(
@@ -81,12 +78,12 @@ describe("the assurance a user's verifications support", () => {
 		).toEqual({
 			level: 1,
 			levelName: "basic",
-			verificationId: "vs_10",
+			verificationId: "vs_11",
 			validUntil: FUTURE,
 		});
 		expect(
 			await getOpsisIDAssurance(auth, otherId, { purpose: PURPOSE }),
-		).toEqual({ level: 3, verificationId: "vs_8" });
+		).toEqual({ level: 3, verificationId: "vs_9" });
 	});
 
 	it("takes the highest level that counts, and drops it the moment it lapses", async () => {
@@ -102,82 +99,13 @@ describe("the assurance a user's verifications support", () => {
 		expect((await at("2030-05-31T23:59:59Z"))?.level).toBe(2);
 		expect((await at("2030-06-01T00:00:00Z"))?.level).toBe(1);
 	});
-});
 
-describe("the class asserted to applications", () => {
-	const classes = {
-		1: "https://example.com/assurance/basic",
-		3: "https://example.com/assurance/verified",
-	};
-
-	it("gives OpenID Connect the class of the highest configured level the user reaches", async () => {
-		const { auth, userId, otherId, store } = await setup();
-		const context = opsisidAuthenticationContext({
-			auth: () => auth,
-			purpose: PURPOSE,
-			classes,
-			unverified: "0",
-		});
-		expect(context.acrValuesSupported).toEqual([
-			"0",
-			"https://example.com/assurance/basic",
-			"https://example.com/assurance/verified",
-		]);
-		const acrOf = async (id: string) =>
-			(await context.resolve({ user: { id } })).acr;
-
-		expect(await acrOf(userId)).toBe("0");
-		await store({ level: 0 });
-		expect(await acrOf(userId)).toBe("0");
-		await store({ level: 2 });
-		expect(await acrOf(userId)).toBe("https://example.com/assurance/basic");
-		await store({ level: 5 });
-		expect(await acrOf(userId)).toBe("https://example.com/assurance/verified");
-		// Another person's verifications raise nothing for this one.
-		expect(await acrOf(otherId)).toBe("0");
-		expect(
-			await context.resolve({ user: { id: userId }, amr: ["pwd", "otp"] }),
-		).toEqual({
-			acr: "https://example.com/assurance/verified",
-			amr: ["pwd", "otp"],
-		});
-	});
-
-	it("gives SAML the same class, with the levels weakest first", async () => {
+	it("finds the highest level among more verifications than one read returns", async () => {
 		const { auth, userId, store } = await setup();
-		const unspecified = "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified";
-		const context = opsisidAuthnContext({
-			auth: () => auth,
-			purpose: PURPOSE,
-			classes,
-			unverified: unspecified,
-		});
-		expect(context.levels).toEqual([
-			unspecified,
-			"https://example.com/assurance/basic",
-			"https://example.com/assurance/verified",
-		]);
-		expect(await context.current({ user: { id: userId } })).toBe(unspecified);
-		await store({ level: 3 });
-		expect(await context.current({ user: { id: userId } })).toBe(
-			"https://example.com/assurance/verified",
-		);
-	});
-
-	it("refuses classes that cannot be told apart", async () => {
-		const { auth } = await setup();
-		const base = { auth: () => auth, purpose: PURPOSE, unverified: "0" };
-		const unusable: Record<number, string>[] = [
-			{},
-			{ 1: "0" },
-			{ 1: "a", 2: "a" },
-			{ 1.5: "a" },
-		];
-		for (const bad of unusable) {
-			expect(
-				() => opsisidAuthenticationContext({ ...base, classes: bad }),
-				JSON.stringify(bad),
-			).toThrow("OpsisID assurance classes");
-		}
+		for (let made = 0; made < 105; made++) await store({ level: 1 });
+		await store({ level: 2 });
+		expect(
+			(await getOpsisIDAssurance(auth, userId, { purpose: PURPOSE }))?.level,
+		).toBe(2);
 	});
 });

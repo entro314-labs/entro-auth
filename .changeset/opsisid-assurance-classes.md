@@ -2,6 +2,6 @@
 "@entro-auth/opsisid": minor
 ---
 
-Applications this server signs people in to can be told how well OpsisID identified the person. `opsisidAuthenticationContext()` gives `oauthProvider()` the `acr` of its ID tokens and `opsisidAuthnContext()` gives `samlIdp()` the `AuthnContextClassRef` of its assertions, each from the level of the person's stored verifications and a class you name per level. `getOpsisIDAssurance(auth, userId, { purpose })` returns that level for a claim or a check of your own.
+`getOpsisIDAssurance(auth, userId, { purpose })` returns the level a person's stored OpsisID verifications support at that moment, for a server that signs people in to other applications and wants to tell them how well the person was identified. Read it in the OAuth provider's `customIdTokenClaims` and in a SAML service provider's `attributes` function, which both run at every issuance, so a level that lapses or is withdrawn stops being told at once.
 
-A verification counts only when it is the person's own, has the purpose named, is decided and approved, carries a level and has not lapsed; the rows are read at every issuance. The class says who the person is, not how they signed in, so use class names of your own unless every way of signing in also meets the authentication rules of the scheme a name belongs to.
+A verification counts only when it is the person's own, has the purpose named, is decided and approved, carries a level and has not lapsed; only the purposes OpsisID grades carry one. The level says who the person is, not how they signed in, so it does not belong in `acr` or in a SAML `AuthnContextClassRef`.
