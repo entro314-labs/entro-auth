@@ -667,7 +667,7 @@ export async function issueResponse(
 		return fail(ctx, state, "INTERNAL_ERROR", undefined, who);
 	}
 	let nameId: unknown;
-	let attributes: ReturnType<ResolvedServiceProvider["attributes"]>;
+	let attributes: Awaited<ReturnType<ResolvedServiceProvider["attributes"]>>;
 	try {
 		nameId = sp.nameId
 			? sp.nameId(user)
@@ -676,8 +676,10 @@ export async function issueResponse(
 					sp,
 					user,
 				);
-		attributes = sp.attributes(user, { organizations, organization }, (field) =>
-			warnMissingField(ctx, sp, field),
+		attributes = await sp.attributes(
+			user,
+			{ organizations, organization },
+			(field) => warnMissingField(ctx, sp, field),
 		);
 	} catch (e) {
 		ctx.context.logger.error(

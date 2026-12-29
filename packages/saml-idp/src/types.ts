@@ -260,13 +260,16 @@ export interface ServiceProviderConfig {
 	 * Attributes to include in the `<AttributeStatement>`: a function, or a declarative map from
 	 * attribute name to source (usable from JSON configuration), e.g.
 	 * `{ email: "email", groups: { field: "role", split: "," }, firstName: { field: "name", part: "first" } }`.
+	 * A function may answer with a promise, to read what the user's row does not hold.
 	 */
 	attributes?:
 		| (
 				| ((
 						user: SamlIdpUser,
 						context: AttributeContext,
-				  ) => Record<string, SamlAttributeValue>)
+				  ) =>
+						| Record<string, SamlAttributeValue>
+						| Promise<Record<string, SamlAttributeValue>>)
 				| AttributeMap
 		  )
 		| undefined;
@@ -816,7 +819,9 @@ export interface ResolvedServiceProvider {
 		user: SamlIdpUser,
 		context: AttributeContext,
 		onMissingField?: (field: string) => void,
-	) => Record<string, SamlAttributeValue>;
+	) =>
+		| Record<string, SamlAttributeValue>
+		| Promise<Record<string, SamlAttributeValue>>;
 	organization:
 		| {
 				slug?: string | undefined;

@@ -573,6 +573,27 @@ describe("smaller review items", () => {
 		expect(await pageCode(padded)).toBe("DUPLICATE_REQUEST_ID");
 	});
 
+	it("waits for an attributes function that answers with a promise", async () => {
+		const { browser } = await host({
+			saml: {
+				serviceProviders: sp({
+					attributes: async (u) => {
+						// As a function that reads another table would.
+						await new Promise((resolve) => setTimeout(resolve, 5));
+						return { email: u.email, assurance: "2" };
+					},
+				}),
+			},
+		});
+		await browser.signUp();
+		const form = await readAutoPost(
+			await browser.fetch(await redirectUrl(authnRequestXml().xml)),
+		);
+		expect(form.xml).toMatch(
+			/Name="assurance"[^>]*>\s*<saml:AttributeValue>2<\/saml:AttributeValue>/,
+		);
+	});
+
 	it("assertions carry no xsi:type (its xs prefix would be outside the signature)", async () => {
 		const { browser } = await host({
 			saml: {
