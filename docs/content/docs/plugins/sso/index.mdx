@@ -355,7 +355,7 @@ Read related state through the `database` in the guard's second argument, becaus
 
 It answers `{ providerId, ok, checks }`. Each check has a `name`, `ok`, and a `code` when it failed:
 
-* `discovery` (OIDC): the server fetches the discovery document under the same rules as at registration. A failure carries a discovery code such as `discovery_not_found`, `issuer_mismatch` or `discovery_private_host`.
+* `discovery` (OIDC): the server fetches the discovery document under the same rules as at registration. A failure carries a discovery code such as `discovery_not_found`, `issuer_mismatch` or `discovery_private_host`. A provider that holds all its endpoints signs people in without the document, so for one of those a failure is marked `optional` and does not fail the test; its stored endpoints are held to the address rules as a `configuration` check.
 * `configuration` (SAML): the configuration can be read, and its addresses are on `saml.allowedOrigins` where that is set. A failure is `saml_invalid_configuration` or `saml_origin_not_allowed`.
 * `certificate` (SAML): a signing certificate is valid today, and `expiresAt` says when the first valid one expires. A failure is `certificate_expired`, `certificate_not_yet_valid`, `certificate_invalid` or `certificate_missing`.
 

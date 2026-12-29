@@ -18,8 +18,10 @@ import { DEFAULT_MAX_SAML_METADATA_SIZE } from "../constants";
 import {
 	assertOIDCConfigEndpointsAllowed,
 	DiscoveryError,
-	mapDiscoveryErrorToAPIError,
 	discoverOIDCConfig,
+	ensureRuntimeDiscovery,
+	mapDiscoveryErrorToAPIError,
+	needsRuntimeDiscovery,
 } from "../oidc";
 import {
 	migrateOIDCConfig,
@@ -1157,7 +1159,8 @@ export interface SSOProviderCheck {
 	/**
 	 * - `discovery`: the OIDC discovery document was fetched and is usable.
 	 * - `configuration`: the SAML configuration can be read and its addresses
-	 *   are allowed.
+	 *   are allowed; or the endpoints an OIDC connection holds are at
+	 *   addresses the server may call.
 	 * - `certificate`: a SAML signing certificate is valid today.
 	 */
 	name: "discovery" | "configuration" | "certificate";
@@ -1169,6 +1172,12 @@ export interface SSOProviderCheck {
 	 * (ISO 8601).
 	 */
 	expiresAt?: string;
+	/**
+	 * On a failed check that does not fail the test: the discovery document
+	 * of an OIDC connection that holds all its endpoints, which a sign-in
+	 * does not read.
+	 */
+	optional?: true;
 }
 
 function checkSAMLProvider(
@@ -1292,27 +1301,54 @@ export const testSSOProvider = (options?: SSOOptions) => {
 					? safeJsonParse<OIDCConfig>(provider.oidcConfig)
 					: null;
 			if (oidcConfig) {
-				try {
-					await discoverOIDCConfig({
-						issuer: provider.issuer,
-						existingConfig: oidcConfig,
-						isTrustedOrigin: (url) => ctx.context.isTrustedOrigin(url),
-						isPrivateOriginAllowed: createPrivateOriginCheck(
-							ctx.context,
-							options,
-						),
-					});
-					checks.push({ name: "discovery", ok: true });
-				} catch (error) {
+				const isTrustedOrigin = (url: string) =>
+					ctx.context.isTrustedOrigin(url);
+				const isPrivateOriginAllowed = createPrivateOriginCheck(
+					ctx.context,
+					options,
+				);
+				const failure = (error: unknown) => {
 					warnIfPrivateAddress(ctx.context.logger, provider.providerId, error);
-					checks.push({
-						name: "discovery",
-						ok: false,
-						code:
-							error instanceof DiscoveryError
-								? error.code
-								: "discovery_unexpected_error",
-					});
+					return error instanceof DiscoveryError
+						? error.code
+						: "discovery_unexpected_error";
+				};
+				// What a sign-in does: it reads the discovery document only where
+				// an endpoint is missing, and holds every endpoint the server
+				// calls to the address rules.
+				const complete = !needsRuntimeDiscovery(oidcConfig);
+				const name = complete ? "configuration" : "discovery";
+				try {
+					await ensureRuntimeDiscovery(
+						oidcConfig,
+						provider.issuer,
+						isTrustedOrigin,
+						isPrivateOriginAllowed,
+					);
+					checks.push({ name, ok: true });
+				} catch (error) {
+					checks.push({ name, ok: false, code: failure(error) });
+				}
+				// A connection that holds its endpoints signs people in without the
+				// document, and one registered with `skipDiscovery` may have none.
+				// Whether it can be read is still worth telling, and fails nothing.
+				if (complete) {
+					try {
+						await discoverOIDCConfig({
+							issuer: provider.issuer,
+							existingConfig: oidcConfig,
+							isTrustedOrigin,
+							isPrivateOriginAllowed,
+						});
+						checks.push({ name: "discovery", ok: true });
+					} catch (error) {
+						checks.push({
+							name: "discovery",
+							ok: false,
+							code: failure(error),
+							optional: true,
+						});
+					}
 				}
 			}
 
@@ -1324,7 +1360,7 @@ export const testSSOProvider = (options?: SSOOptions) => {
 
 			return ctx.json({
 				providerId: provider.providerId,
-				ok: checks.every((check) => check.ok),
+				ok: checks.every((check) => check.ok || check.optional),
 				checks,
 			});
 		},

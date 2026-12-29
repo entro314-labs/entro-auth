@@ -76,7 +76,7 @@ async function setup(options: SSOOptions = {}) {
 	return {
 		...instance,
 		headers,
-		storeOIDC: () =>
+		storeOIDC: (endpoints: Record<string, string> = {}) =>
 			adapter.create({
 				model: "ssoProvider",
 				data: {
@@ -90,6 +90,7 @@ async function setup(options: SSOOptions = {}) {
 						clientSecret: "secret",
 						pkce: false,
 						discoveryEndpoint: DISCOVERY,
+						...endpoints,
 					}),
 				},
 			}),
@@ -165,6 +166,48 @@ describe("testing a stored OIDC connection", () => {
 			],
 		});
 		expect(requested).toEqual([]);
+	});
+
+	it("passes a connection that holds its endpoints and has no discovery document", async () => {
+		const { storeOIDC, test } = await setup();
+		await storeOIDC({
+			authorizationEndpoint: `${IDP}/authorize`,
+			tokenEndpoint: `${IDP}/token`,
+			jwksEndpoint: `${IDP}/jwks`,
+		});
+		discovery = () => new Response(null, { status: 404 });
+		// A sign-in through it reads no discovery document either.
+		expect(await test()).toEqual({
+			providerId: "acme",
+			ok: true,
+			checks: [
+				{ name: "configuration", ok: true },
+				{
+					name: "discovery",
+					ok: false,
+					code: "discovery_not_found",
+					optional: true,
+				},
+			],
+		});
+	});
+
+	it("fails a connection whose stored endpoint is not at a public address", async () => {
+		const { storeOIDC, test } = await setup();
+		await storeOIDC({
+			authorizationEndpoint: `${IDP}/authorize`,
+			tokenEndpoint: "https://internal.example.com/token",
+			jwksEndpoint: `${IDP}/jwks`,
+		});
+		dns.set("internal.example.com", "10.0.0.8");
+		expect(await test()).toMatchObject({
+			ok: false,
+			checks: [
+				{ name: "configuration", ok: false, code: "discovery_private_host" },
+				{ name: "discovery", ok: false, optional: true },
+			],
+		});
+		expect(requested).not.toContain("https://internal.example.com/token");
 	});
 
 	it("is for the people who may manage the connection", async () => {

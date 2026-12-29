@@ -153,7 +153,11 @@ export interface SsoConnectionsClient {
 		testProvider(input: { providerId: string }): Promise<
 			ClientResponse<{
 				ok: boolean;
-				checks: { ok: boolean; code?: string | undefined }[];
+				checks: {
+					ok: boolean;
+					code?: string | undefined;
+					optional?: true | undefined;
+				}[];
 			}>
 		>;
 		deleteProvider(input: {
@@ -434,7 +438,9 @@ export function ssoConnectionsHandlers(
 		},
 		onTest: async (id) => {
 			const result = unwrap(await sso.testProvider({ providerId: id }));
-			const failed = result?.checks.find((check) => !check.ok);
+			const failed = result?.checks.find(
+				(check) => !check.ok && !check.optional,
+			);
 			if (result?.ok && !failed) return;
 			const code = failed?.code;
 			throw Object.assign(

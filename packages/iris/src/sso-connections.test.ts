@@ -65,7 +65,7 @@ afterAll(async () => {
 
 /** Ada, signed in, owns the Analytical organization. */
 async function setup(domainVerification = true) {
-	const { client } = await getTestInstance(
+	const { client, auth } = await getTestInstance(
 		{
 			trustedOrigins: [issuer],
 			plugins: [
@@ -102,6 +102,7 @@ async function setup(domainVerification = true) {
 	};
 	return {
 		client,
+		auth,
 		organizationId,
 		onChange,
 		handlers: ssoConnectionsHandlers(client, options),
@@ -183,7 +184,7 @@ describe("SSO connections", () => {
 	});
 
 	it("tests a connection, and says in words why one fails", async () => {
-		const { handlers } = await setup(false);
+		const { handlers, auth } = await setup(false);
 		await handlers.onAdd({
 			key: "oidc1",
 			type: "oidc",
@@ -204,6 +205,23 @@ describe("SSO connections", () => {
 
 		discoverable = false;
 		try {
+			// The connection holds the endpoints it read when it was made, and a
+			// sign-in reads the document no more: its absence fails nothing.
+			await expect(handlers.onTest("sso-oidc1")).resolves.toBeUndefined();
+			// Without its token endpoint a sign-in has to read the document.
+			const { adapter } = await auth.$context;
+			const stored = await adapter.findOne<{ oidcConfig: string }>({
+				model: "ssoProvider",
+				where: [{ field: "providerId", value: "sso-oidc1" }],
+			});
+			const { tokenEndpoint: _, ...rest } = JSON.parse(
+				stored!.oidcConfig,
+			) as Record<string, unknown>;
+			await adapter.update({
+				model: "ssoProvider",
+				where: [{ field: "providerId", value: "sso-oidc1" }],
+				update: { oidcConfig: JSON.stringify(rest) },
+			});
 			await expect(handlers.onTest("sso-oidc1")).rejects.toMatchObject({
 				message: "The provider has no discovery document at its issuer",
 				code: "discovery_not_found",
