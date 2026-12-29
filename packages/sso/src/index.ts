@@ -20,6 +20,7 @@ import {
 } from "./routes/helpers";
 import {
 	deleteSSOProvider,
+	testSSOProvider,
 	getSSOProvider,
 	listSSOProviders,
 	migrateSSOClientSecrets,
@@ -167,6 +168,7 @@ type SSOEndpoints<O extends SSOOptions> = {
 	getSSOProvider: ReturnType<typeof getSSOProvider>;
 	updateSSOProvider: ReturnType<typeof updateSSOProvider>;
 	deleteSSOProvider: ReturnType<typeof deleteSSOProvider>;
+	testSSOProvider: ReturnType<typeof testSSOProvider>;
 	migrateSSOClientSecrets: ReturnType<typeof migrateSSOClientSecrets>;
 };
 
@@ -391,6 +393,7 @@ export function sso<O extends SSOOptions>(
 		getSSOProvider: getSSOProvider(optionsWithStore),
 		updateSSOProvider: updateSSOProvider(optionsWithStore),
 		deleteSSOProvider: deleteSSOProvider(optionsWithStore),
+		testSSOProvider: testSSOProvider(optionsWithStore),
 		migrateSSOClientSecrets: migrateSSOClientSecrets(optionsWithStore),
 	};
 
@@ -409,6 +412,14 @@ export function sso<O extends SSOOptions>(
 	return {
 		id: "sso",
 		version: PACKAGE_VERSION,
+		// A test makes the server call the identity provider.
+		rateLimit: [
+			{
+				pathMatcher: (path) => path === "/sso/test-provider",
+				window: 60,
+				max: 10,
+			},
+		],
 		init(ctx) {
 			const existing = ctx.skipOriginCheck;
 			const existingPaths = Array.isArray(existing) ? existing : [];
@@ -591,4 +602,5 @@ export function sso<O extends SSOOptions>(
 	} satisfies EntroAuthPlugin;
 }
 export { SSO_ERROR_CODES } from "./error-codes";
+export type { SSOProviderCheck } from "./routes/providers";
 export { SAML_ERROR_CODES } from "./saml/error-codes";

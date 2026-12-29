@@ -338,6 +338,29 @@ Aby zablokować aktualizację lub usunięcie zapisanego dostawcy, rzuć wyjątek
 
 Powiązany stan odczytuj przez `database` z drugiego argumentu guardu, ponieważ działa on w tej samej transakcji. Możesz na przykład odrzucać zmiany granicy uwierzytelniania, gdy sparowana jest synchronizacja katalogów. Aby zmienić konfigurację zaufania do IdP, rozłącz katalog, zaktualizuj dostawcę, a potem sparuj go ponownie.
 
+### Testowanie dostawcy \[#test-a-provider]
+
+`/sso/test-provider` sprawdza zapisanego dostawcę bez logowania kogokolwiek. Użyj go dla przycisku „Testuj połączenie”.
+
+<APIMethod path="/sso/test-provider" method="POST" requireSession>
+  ```ts
+  type testSSOProvider = {
+      /**
+       * ID of the provider to test.
+       */
+      providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Odpowiada `{ providerId, ok, checks }`. Każde sprawdzenie ma `name`, `ok` oraz `code`, gdy się nie powiodło:
+
+* `discovery` (OIDC): serwer pobiera dokument discovery według tych samych reguł co przy rejestracji. Niepowodzenie niesie kod discovery, taki jak `discovery_not_found`, `issuer_mismatch` albo `discovery_private_host`.
+* `configuration` (SAML): konfigurację da się odczytać, a jej adresy znajdują się w `saml.allowedOrigins`, jeśli ta opcja jest ustawiona. Niepowodzenie to `saml_invalid_configuration` albo `saml_origin_not_allowed`.
+* `certificate` (SAML): certyfikat podpisujący jest dziś ważny, a `expiresAt` mówi, kiedy wygasa pierwszy ważny. Niepowodzenie to `certificate_expired`, `certificate_not_yet_valid`, `certificate_invalid` albo `certificate_missing`.
+
+Dla dostawcy SAML nie jest wysyłane żadne żądanie, a nic z tego, co odpowiada IdP, nie jest przekazywane dalej. Kto może aktualizować dostawcę, może go też testować, najwyżej 10 razy na minutę.
+
 ## Dalsze kroki \[#next-steps]
 
 <Cards>

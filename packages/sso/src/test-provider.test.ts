@@ -1,0 +1,250 @@
+import { getTestInstance } from "entro-auth/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sso } from ".";
+import type { SSOOptions } from "./types";
+
+const { lookupMock } = vi.hoisted(() => ({ lookupMock: vi.fn() }));
+vi.mock("node:dns/promises", () => ({ lookup: lookupMock }));
+
+const IDP = "https://idp.example.com";
+const DISCOVERY = `${IDP}/.well-known/openid-configuration`;
+
+/** Valid from 2026-07-31 to 2036-07-28. */
+const IDP_CERTIFICATE = `-----BEGIN CERTIFICATE-----
+MIICxDCCAawCCQCzwtqqB9Kw0DANBgkqhkiG9w0BAQsFADAkMSIwIAYDVQQDDBlC
+ZXR0ZXIgQXV0aCBTQU1MIFRlc3QgSWRQMB4XDTI2MDczMTEwNTMxOVoXDTM2MDcy
+ODEwNTMxOVowJDEiMCAGA1UEAwwZQmV0dGVyIEF1dGggU0FNTCBUZXN0IElkUDCC
+ASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALRWOQ6qPQ3u71sxOeEA51Yo
+bjznwXMRlHhYdjugQLFgejMRMeWuBfy1DPxvrO4RxasYIe53JZQDKNM8nT2nCUS4
+u11Tops6kW+bEaRsMyYVK9iJyk2rDagCukTNdqJ5IwZcq6cYnLaxYk88LqrsmGBT
+f1fOyXuSCk8GcspWsHrEah9ALXeS2M6noP/Q3kLyLnyx6qq+JB19jR+yDCHujs68
+as+9I8R0F6YJDK9H0i58nNxj4sbJcJ5NLHYYa8IDIiCUrfudRWMKlg2hwRP/vBkP
+DGPbUS34PfGvAiAUtyObejV9CeIdJn4yH/zbIpueTRJh+6uO5Cmbio98XprME28C
+AwEAATANBgkqhkiG9w0BAQsFAAOCAQEAUUPYWz+fzH34xWLhRpNXdk1OfNeVwYb7
+pJGcPReh+0bl5WcyudwX3MaUYWtFkYU6XCX6zIfBrbQdm0J/KQdcdtITPQ/XESQo
+BSu3NySpcqjyEwLleHI7k4urE03T0LwiaGywyVMYkxD8aQwIkoLOIFX6+5dnYnNv
+DYuat3WCusVdr36EzsHdxkjLR9pjH/TOvb+a1V5EeUrvo/o0s3dmV53sYUu9o+uE
+F/Aspp/I9A4sWaZ7gZuHLJWqu2JeVLqFSYDik8BINLgBT8WHsjlpxjOZbmF6TK2H
+ygOFfRgdqY9FjlD0qkyBH2tqYhoOyIdIZi/4zTd3L3sLx18mib4KVA==
+-----END CERTIFICATE-----`;
+
+/** What each host name resolves to. Any other name is public. */
+const dns = new Map<string, string>();
+/** Every URL the server requested, in order. */
+let requested: string[];
+/** The identity provider's answer to the discovery request. */
+let discovery: () => Response;
+
+const discoveryDocument = (issuer = IDP) => ({
+	issuer,
+	authorization_endpoint: `${IDP}/authorize`,
+	token_endpoint: `${IDP}/token`,
+	jwks_uri: `${IDP}/jwks`,
+});
+
+beforeEach(() => {
+	dns.clear();
+	requested = [];
+	discovery = () => Response.json(discoveryDocument());
+	lookupMock.mockImplementation(async (host: string) => {
+		const address = dns.get(host) ?? "93.184.216.34";
+		return [{ address, family: 4 }];
+	});
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (input: RequestInfo | URL) => {
+			const url = input instanceof Request ? input.url : String(input);
+			requested.push(url);
+			if (url !== DISCOVERY) throw new Error(`nothing answers at ${url}`);
+			return discovery();
+		}),
+	);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
+
+async function setup(options: SSOOptions = {}) {
+	const instance = await getTestInstance({
+		trustedOrigins: [IDP],
+		plugins: [sso(options)],
+	});
+	const { headers, user } = await instance.signInWithTestUser();
+	const { adapter } = await instance.auth.$context;
+	return {
+		...instance,
+		headers,
+		storeOIDC: () =>
+			adapter.create({
+				model: "ssoProvider",
+				data: {
+					issuer: IDP,
+					domain: "acme.com",
+					providerId: "acme",
+					userId: user.id,
+					oidcConfig: JSON.stringify({
+						issuer: IDP,
+						clientId: "client",
+						clientSecret: "secret",
+						pkce: false,
+						discoveryEndpoint: DISCOVERY,
+					}),
+				},
+			}),
+		storeSAML: (entryPoint = `${IDP}/sso`) =>
+			adapter.create({
+				model: "ssoProvider",
+				data: {
+					issuer: `${IDP}/saml`,
+					domain: "acme.com",
+					providerId: "acme",
+					userId: user.id,
+					samlConfig: JSON.stringify({
+						issuer: `${IDP}/saml`,
+						entryPoint,
+						cert: IDP_CERTIFICATE,
+						callbackUrl: "http://localhost:3000/dashboard",
+						idpMetadata: { entityID: `${IDP}/saml` },
+						spMetadata: {},
+					}),
+				},
+			}),
+		test: () =>
+			instance.auth.api.testSSOProvider({
+				body: { providerId: "acme" },
+				headers,
+			}),
+	};
+}
+
+describe("testing a stored OIDC connection", () => {
+	it("fetches the discovery document and nothing else", async () => {
+		const { storeOIDC, test } = await setup();
+		await storeOIDC();
+		expect(await test()).toEqual({
+			providerId: "acme",
+			ok: true,
+			checks: [{ name: "discovery", ok: true }],
+		});
+		expect(requested).toEqual([DISCOVERY]);
+	});
+
+	it("answers with a code, never with what the identity provider said", async () => {
+		const { storeOIDC, test } = await setup();
+		await storeOIDC();
+		const outcomes: Record<string, () => Response> = {
+			discovery_not_found: () =>
+				new Response("internal host db-7.corp says no", { status: 404 }),
+			issuer_mismatch: () =>
+				Response.json(discoveryDocument("https://other.example.net")),
+			discovery_incomplete: () => Response.json({ issuer: IDP }),
+		};
+		for (const [code, answer] of Object.entries(outcomes)) {
+			discovery = answer;
+			const result = await test();
+			expect(result, code).toEqual({
+				providerId: "acme",
+				ok: false,
+				checks: [{ name: "discovery", ok: false, code }],
+			});
+			expect(JSON.stringify(result), code).not.toContain("db-7.corp");
+		}
+	});
+
+	it("requests nothing at an address that is not public", async () => {
+		const { storeOIDC, test } = await setup();
+		await storeOIDC();
+		dns.set("idp.example.com", "10.0.0.8");
+		expect(await test()).toEqual({
+			providerId: "acme",
+			ok: false,
+			checks: [
+				{ name: "discovery", ok: false, code: "discovery_private_host" },
+			],
+		});
+		expect(requested).toEqual([]);
+	});
+
+	it("is for the people who may manage the connection", async () => {
+		const { auth, client, storeOIDC, signInWithUser } = await setup();
+		await storeOIDC();
+		await client.signUp.email({
+			email: "stranger@example.com",
+			password: "stranger-password",
+			name: "Stranger",
+		});
+		const stranger = await signInWithUser(
+			"stranger@example.com",
+			"stranger-password",
+		);
+		await expect(
+			auth.api.testSSOProvider({
+				body: { providerId: "acme" },
+				headers: stranger.headers,
+			}),
+		).rejects.toMatchObject({
+			status: "FORBIDDEN",
+			body: { code: "SSO_PROVIDER_ACCESS_DENIED" },
+		});
+		await expect(
+			auth.api.testSSOProvider({ body: { providerId: "acme" } }),
+		).rejects.toMatchObject({ status: "UNAUTHORIZED" });
+		expect(requested).toEqual([]);
+	});
+});
+
+describe("testing a stored SAML connection", () => {
+	it("reads the configuration and the certificate's dates without a request", async () => {
+		const { storeSAML, test } = await setup();
+		await storeSAML();
+		expect(await test()).toEqual({
+			providerId: "acme",
+			ok: true,
+			checks: [
+				{ name: "configuration", ok: true },
+				{
+					name: "certificate",
+					ok: true,
+					expiresAt: "2036-07-28T10:53:19.000Z",
+				},
+			],
+		});
+		expect(requested).toEqual([]);
+	});
+
+	it("says when the signing certificate has expired or is not valid yet", async () => {
+		for (const [today, code] of [
+			["2040-01-01T00:00:00Z", "certificate_expired"],
+			["2020-01-01T00:00:00Z", "certificate_not_yet_valid"],
+		] as const) {
+			vi.useFakeTimers({ toFake: ["Date"], now: new Date(today) });
+			const { storeSAML, test } = await setup();
+			await storeSAML();
+			expect(await test(), code).toEqual({
+				providerId: "acme",
+				ok: false,
+				checks: [
+					{ name: "configuration", ok: true },
+					{ name: "certificate", ok: false, code },
+				],
+			});
+			vi.useRealTimers();
+		}
+	});
+
+	it("fails a connection whose address is off the allowed list", async () => {
+		const { storeSAML, test } = await setup({
+			saml: { allowedOrigins: [IDP] },
+		});
+		await storeSAML("https://evil.test/sso");
+		expect(await test()).toMatchObject({
+			ok: false,
+			checks: [
+				{ name: "configuration", ok: false, code: "saml_origin_not_allowed" },
+				{ name: "certificate", ok: true },
+			],
+		});
+	});
+});

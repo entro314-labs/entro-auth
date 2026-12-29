@@ -338,6 +338,29 @@ await authClient.signIn.sso({
 
 Διαβάστε τη σχετική κατάσταση μέσω του `database` στο δεύτερο όρισμα του guard, επειδή εκτελείται στην ίδια συναλλαγή. Για παράδειγμα, απορρίψτε αλλαγές ορίων ελέγχου ταυτότητας όσο ένας κατάλογος είναι συζευγμένος μέσω συγχρονισμού καταλόγων. Για να αλλάξετε τη διαμόρφωση εμπιστοσύνης του IdP, αποσυζεύξτε τον κατάλογο, ενημερώστε τον πάροχο και, στη συνέχεια, συζεύξτε τον ξανά.
 
+### Δοκιμή ενός παρόχου \[#test-a-provider]
+
+Το `/sso/test-provider` ελέγχει έναν αποθηκευμένο πάροχο χωρίς να συνδέσει κανέναν. Χρησιμοποιήστε το για ένα κουμπί «Δοκιμή σύνδεσης».
+
+<APIMethod path="/sso/test-provider" method="POST" requireSession>
+  ```ts
+  type testSSOProvider = {
+      /**
+       * ID of the provider to test.
+       */
+      providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Απαντά με `{ providerId, ok, checks }`. Κάθε έλεγχος έχει `name`, `ok` και, όταν απέτυχε, `code`:
+
+* `discovery` (OIDC): ο διακομιστής ανακτά το έγγραφο discovery με τους ίδιους κανόνες όπως στην καταχώριση. Μια αποτυχία φέρει έναν κωδικό discovery όπως `discovery_not_found`, `issuer_mismatch` ή `discovery_private_host`.
+* `configuration` (SAML): η διαμόρφωση μπορεί να διαβαστεί, και οι διευθύνσεις της βρίσκονται στο `saml.allowedOrigins` όπου αυτό έχει οριστεί. Μια αποτυχία είναι `saml_invalid_configuration` ή `saml_origin_not_allowed`.
+* `certificate` (SAML): ένα πιστοποιητικό υπογραφής είναι έγκυρο σήμερα, και το `expiresAt` λέει πότε λήγει το πρώτο έγκυρο. Μια αποτυχία είναι `certificate_expired`, `certificate_not_yet_valid`, `certificate_invalid` ή `certificate_missing`.
+
+Για έναν πάροχο SAML δεν γίνεται κανένα αίτημα, και τίποτα από όσα απαντά ο IdP δεν προωθείται. Όποιος μπορεί να ενημερώσει έναν πάροχο μπορεί και να τον δοκιμάσει, το πολύ 10 φορές το λεπτό.
+
 ## Επόμενα βήματα \[#next-steps]
 
 <Cards>

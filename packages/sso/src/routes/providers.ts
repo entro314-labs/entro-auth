@@ -19,6 +19,7 @@ import {
 	assertOIDCConfigEndpointsAllowed,
 	DiscoveryError,
 	mapDiscoveryErrorToAPIError,
+	discoverOIDCConfig,
 } from "../oidc";
 import {
 	migrateOIDCConfig,
@@ -1147,6 +1148,185 @@ export const updateSSOProvider = (options: SSOOptions) => {
 			return ctx.json(
 				sanitizeProvider(fullProvider, ctx.context.baseURL, options),
 			);
+		},
+	);
+};
+
+/** One thing `testSSOProvider` looked at. */
+export interface SSOProviderCheck {
+	/**
+	 * - `discovery`: the OIDC discovery document was fetched and is usable.
+	 * - `configuration`: the SAML configuration can be read and its addresses
+	 *   are allowed.
+	 * - `certificate`: a SAML signing certificate is valid today.
+	 */
+	name: "discovery" | "configuration" | "certificate";
+	ok: boolean;
+	/** Why it failed, as a code. Never text from the identity provider. */
+	code?: string;
+	/**
+	 * `certificate`: when the first of the valid signing certificates expires
+	 * (ISO 8601).
+	 */
+	expiresAt?: string;
+}
+
+function checkSAMLProvider(
+	config: SAMLConfig,
+	options: SSOOptions | undefined,
+): SSOProviderCheck[] {
+	let idp: ReturnType<typeof createIdP>;
+	try {
+		idp = createIdP(config);
+	} catch {
+		return [
+			{ name: "configuration", ok: false, code: "saml_invalid_configuration" },
+		];
+	}
+	const checks: SSOProviderCheck[] = [];
+	try {
+		assertSAMLOriginsAllowed(config, options, idp);
+		checks.push({ name: "configuration", ok: true });
+	} catch {
+		checks.push({
+			name: "configuration",
+			ok: false,
+			code: "saml_origin_not_allowed",
+		});
+	}
+
+	const signing: unknown = idp.entityMeta.getX509Certificate("signing");
+	const certificates = (Array.isArray(signing) ? signing : [signing]).filter(
+		(certificate): certificate is string =>
+			typeof certificate === "string" && certificate !== "",
+	);
+	if (!certificates.length) {
+		checks.push({
+			name: "certificate",
+			ok: false,
+			code: "certificate_missing",
+		});
+		return checks;
+	}
+	const now = Date.now();
+	const windows = certificates.map((certificate) => {
+		try {
+			const { notBefore, notAfter } = parseCertificate(certificate);
+			return { from: Date.parse(notBefore), until: Date.parse(notAfter) };
+		} catch {
+			return null;
+		}
+	});
+	const valid = windows.filter(
+		(window) => window !== null && window.from <= now && now < window.until,
+	);
+	if (valid.length) {
+		checks.push({
+			name: "certificate",
+			ok: true,
+			expiresAt: new Date(
+				Math.min(...valid.map((window) => window?.until ?? Infinity)),
+			).toISOString(),
+		});
+	} else {
+		checks.push({
+			name: "certificate",
+			ok: false,
+			code: windows.every((window) => window === null)
+				? "certificate_invalid"
+				: windows.some((window) => window !== null && window.until <= now)
+					? "certificate_expired"
+					: "certificate_not_yet_valid",
+		});
+	}
+	return checks;
+}
+
+/**
+ * ### Endpoint
+ *
+ * POST `/sso/test-provider`
+ *
+ * Checks a stored connection without signing anybody in. For OIDC the server
+ * fetches the discovery document, under the same rules as at registration:
+ * trusted origins, no private address, no redirect, the same deadline. For
+ * SAML nothing is requested: the configuration is read, its addresses are
+ * checked against `saml.allowedOrigins`, and the signing certificates' dates
+ * are compared with today.
+ */
+export const testSSOProvider = (options?: SSOOptions) => {
+	return createAuthEndpoint(
+		"/sso/test-provider",
+		{
+			method: "POST",
+			use: [sessionMiddleware],
+			body: z.object({
+				providerId: z.string(),
+			}),
+			metadata: {
+				openapi: {
+					operationId: "testSSOProvider",
+					summary: "Test an SSO provider",
+					description:
+						"Checks a stored SSO provider: OIDC discovery, or the SAML configuration and its signing certificates",
+					responses: {
+						"200": {
+							description: "The checks that ran, each with its outcome",
+						},
+						"404": {
+							description: "Provider not found",
+						},
+						"403": {
+							description: "Access denied",
+						},
+					},
+				},
+			},
+		},
+		async (ctx) => {
+			const provider = await checkProviderAccess(ctx, ctx.body.providerId);
+			const checks: SSOProviderCheck[] = [];
+
+			const oidcConfig =
+				typeof provider.oidcConfig === "string"
+					? safeJsonParse<OIDCConfig>(provider.oidcConfig)
+					: null;
+			if (oidcConfig) {
+				try {
+					await discoverOIDCConfig({
+						issuer: provider.issuer,
+						existingConfig: oidcConfig,
+						isTrustedOrigin: (url) => ctx.context.isTrustedOrigin(url),
+						isPrivateOriginAllowed: createPrivateOriginCheck(
+							ctx.context,
+							options,
+						),
+					});
+					checks.push({ name: "discovery", ok: true });
+				} catch (error) {
+					warnIfPrivateAddress(ctx.context.logger, provider.providerId, error);
+					checks.push({
+						name: "discovery",
+						ok: false,
+						code:
+							error instanceof DiscoveryError
+								? error.code
+								: "discovery_unexpected_error",
+					});
+				}
+			}
+
+			const samlConfig =
+				typeof provider.samlConfig === "string"
+					? safeJsonParse<SAMLConfig>(provider.samlConfig)
+					: null;
+			if (samlConfig) checks.push(...checkSAMLProvider(samlConfig, options));
+
+			return ctx.json({
+				providerId: provider.providerId,
+				ok: checks.every((check) => check.ok),
+				checks,
+			});
 		},
 	);
 };
