@@ -760,7 +760,7 @@ describe("account events: attributing a change to the right account", () => {
 	const eventsFor = (deliveries: Delivery[], id: string) =>
 		deliveries
 			.map((delivery) => delivery.event as AccountEvent<AccountEventType>)
-			.filter((event) => "user" in event.data && event.data.user.id === id);
+			.filter((event) => "user" in event.data && event.data.user?.id === id);
 
 	it("outside a request, a write that matched no row lends its change to no later write", async () => {
 		const { deliveries, target, context } = await people();

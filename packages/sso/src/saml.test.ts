@@ -11109,7 +11109,7 @@ describe("SAML ACS: account events and audit log", () => {
 			expect(stored?.banned).toBe(false);
 			const reported = events.map((event) => ({
 				type: event.type,
-				user: "user" in event.data ? event.data.user.id : null,
+				user: "user" in event.data ? (event.data.user?.id ?? null) : null,
 				metadata: "metadata" in event.data ? event.data.metadata : null,
 			}));
 			expect(reported).toEqual(

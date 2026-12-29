@@ -99,13 +99,13 @@ import {
 } from "../user-resolution";
 import { domainMatches, safeJsonParse, validateEmailDomain } from "../utils";
 import { getVerificationIdentifier } from "./domain-verification";
-import type { createIdP } from "./helpers";
 import {
 	assertSAMLIdentityProviderAuthority,
 	assertSAMLMetadataSize,
 	assertSAMLServiceProviderMetadataPolicy,
 	assertSAMLOriginsAllowed,
 	createAllowedIdP,
+	createIdP,
 	readIdentityProvider,
 	createSAMLPostForm,
 	createSP,
@@ -2499,7 +2499,10 @@ export const sloEndpoint = (options?: SSOOptions) => {
 					wantLogoutResponseSigned: options?.saml?.wantLogoutResponseSigned,
 				},
 			});
-			const idp = createAllowedIdP(config, options);
+			// Not held to `saml.allowedOrigins`: a logout the provider asks for
+			// ends sessions here, and must do so for a connection that may no
+			// longer sign anybody in.
+			const idp = createIdP(config);
 
 			if (samlResponse) {
 				return handleLogoutResponse(ctx, sp, idp, relayState, providerId);
@@ -2876,7 +2879,16 @@ export const initiateSLO = (options?: SSOOptions) => {
 					wantLogoutResponseSigned: options?.saml?.wantLogoutResponseSigned,
 				},
 			});
-			const idp = createAllowedIdP(config, options);
+			const idp = createIdP(config);
+			// A connection that left `saml.allowedOrigins` still signs out here.
+			// Only the provider is not told: nobody is sent to an address off
+			// the list.
+			let offTheList = false;
+			try {
+				assertSAMLOriginsAllowed(config, options, idp);
+			} catch {
+				offTheList = true;
+			}
 
 			const session = ctx.context.session;
 			const sessionLookupKey = `${constants.SAML_SESSION_BY_ID_PREFIX}${session.session.id}`;
@@ -2920,20 +2932,24 @@ export const initiateSLO = (options?: SSOOptions) => {
 				nameID = account?.accountId ?? session.user.email;
 			}
 
-			const logoutRequest = sp.createLogoutRequest(idp, "redirect", {
-				logoutNameID: nameID,
-				sessionIndex,
-				relayState: callbackURL,
-			}) as { id: string; context: string };
+			let providerLogout: string | undefined;
+			if (!offTheList) {
+				const logoutRequest = sp.createLogoutRequest(idp, "redirect", {
+					logoutNameID: nameID,
+					sessionIndex,
+					relayState: callbackURL,
+				}) as { id: string; context: string };
 
-			const ttl =
-				options?.saml?.logoutRequestTTL ??
-				constants.DEFAULT_LOGOUT_REQUEST_TTL_MS;
-			await ctx.context.internalAdapter.createVerificationValue({
-				identifier: `${constants.LOGOUT_REQUEST_KEY_PREFIX}${logoutRequest.id}`,
-				value: providerId,
-				expiresAt: new Date(Date.now() + ttl),
-			});
+				const ttl =
+					options?.saml?.logoutRequestTTL ??
+					constants.DEFAULT_LOGOUT_REQUEST_TTL_MS;
+				await ctx.context.internalAdapter.createVerificationValue({
+					identifier: `${constants.LOGOUT_REQUEST_KEY_PREFIX}${logoutRequest.id}`,
+					value: providerId,
+					expiresAt: new Date(Date.now() + ttl),
+				});
+				providerLogout = logoutRequest.context;
+			}
 
 			if (samlSessionKey && ownRecord) {
 				await deleteSAMLSessionRecord(
@@ -2960,7 +2976,16 @@ export const initiateSLO = (options?: SSOOptions) => {
 
 			deleteSessionCookie(ctx);
 
-			throw ctx.redirect(logoutRequest.context);
+			if (providerLogout) throw ctx.redirect(providerLogout);
+			const appOrigin = new URL(ctx.context.baseURL).origin;
+			throw ctx.redirect(
+				getSafeRedirectUrl(
+					[callbackURL],
+					appOrigin,
+					appOrigin,
+					(url, settings) => ctx.context.isTrustedOrigin(url, settings),
+				),
+			);
 		},
 	);
 };

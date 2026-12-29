@@ -84,9 +84,9 @@ export interface SsoConnectionsHandlers {
 	/**
 	 * Resolves when the connection passed the server's test, and rejects with
 	 * the first check that failed: an `Error` in words, with the server's
-	 * `code` on it.
+	 * `code` on it. Present when the client has `sso.testProvider`.
 	 */
-	onTest: (id: string) => Promise<void>;
+	onTest?: (id: string) => Promise<void>;
 	onRemove: (id: string) => Promise<void>;
 }
 
@@ -150,7 +150,8 @@ export interface SsoConnectionsClient {
 		verifyDomain?(input: {
 			providerId: string;
 		}): Promise<ClientResponse<unknown>>;
-		testProvider(input: { providerId: string }): Promise<
+		/** Absent from a client made for a server before `/sso/test-provider`. */
+		testProvider?(input: { providerId: string }): Promise<
 			ClientResponse<{
 				ok: boolean;
 				checks: {
@@ -436,8 +437,12 @@ export function ssoConnectionsHandlers(
 					: {}),
 			};
 		},
-		onTest: async (id) => {
-			const result = unwrap(await sso.testProvider({ providerId: id }));
+		onRemove: (id) => change(sso.deleteProvider({ providerId: id })),
+	};
+	const { testProvider } = sso;
+	if (testProvider) {
+		handlers.onTest = async (id) => {
+			const result = unwrap(await testProvider({ providerId: id }));
 			const failed = result?.checks.find(
 				(check) => !check.ok && !check.optional,
 			);
@@ -450,9 +455,8 @@ export function ssoConnectionsHandlers(
 				),
 				{ code },
 			);
-		},
-		onRemove: (id) => change(sso.deleteProvider({ providerId: id })),
-	};
+		};
+	}
 	if (options.domainVerification) {
 		const { requestDomainVerification, verifyDomain } = sso;
 		if (!requestDomainVerification || !verifyDomain) {

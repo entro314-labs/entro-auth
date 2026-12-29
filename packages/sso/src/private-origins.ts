@@ -1,6 +1,7 @@
 import { isDevelopment } from "@entro-auth/core/env";
 import { isLoopbackHost } from "@entro-auth/core/utils/host";
 import type { AuthContext } from "entro-auth";
+import { getPublicSuffix } from "tldts";
 import { DiscoveryError } from "./oidc";
 import type { SSOOptions } from "./types";
 
@@ -60,6 +61,14 @@ export function resolveOriginPatterns(
 		// Parsed with a label in the star's place, the rest has to be an origin.
 		const [origin] = resolveOrigins([`${scheme}://x.${rest}`], option);
 		const url = new URL(origin ?? "");
+		// A name that anybody can register under allows the whole internet's
+		// worth of hosts: `https://*.com`, `https://*.co.uk`, or no name at all.
+		const name = url.hostname.slice(2);
+		if (!name || name.endsWith(".") || getPublicSuffix(name) === name) {
+			throw new TypeError(
+				`${option} cannot take "${entry}": the part after "*." has to be a name of your identity provider's, not an ending that anybody can register under.`,
+			);
+		}
 		under.push({
 			protocol: url.protocol,
 			port: url.port,
@@ -70,6 +79,9 @@ export function resolveOriginPatterns(
 	return (value) => {
 		if (!URL.canParse(value)) return false;
 		const url = new URL(value);
+		// The origin of a `blob:` or `filesystem:` URL is that of what it
+		// wraps, and no browser is sent to one of those by a sign-in.
+		if (url.protocol !== "https:" && url.protocol !== "http:") return false;
 		return (
 			listed.has(url.origin) ||
 			under.some(

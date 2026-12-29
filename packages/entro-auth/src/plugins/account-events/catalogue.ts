@@ -80,11 +80,16 @@ export type PasswordChangeMethod =
 	| "sms-code"
 	| "admin";
 
-/** A change to a single sign-on connection (`@entro-auth/sso`). */
+/**
+ * A change to a single sign-on connection (`@entro-auth/sso`). It is about
+ * the organization the connection belongs to, or, for a connection of
+ * nobody's organization, about the user who registered it: never both, so
+ * that somebody who has left an organization reads nothing more of it.
+ */
 interface SSOProviderChange {
-	/** The user who registered the connection. */
-	user: AccountEventUser;
-	/** The organization the connection belongs to, where it has one. */
+	/** The user who registered a connection that belongs to no organization. */
+	user?: AccountEventUser | undefined;
+	/** The organization the connection belongs to. */
 	organizationId?: string | undefined;
 	metadata: Acted & {
 		providerId: string;
@@ -266,7 +271,8 @@ export interface ObservedEvent {
 
 /** The ids an event is about, whichever shape it has. */
 export function subjectOf(event: AnyEvent): {
-	userId: string;
+	/** Absent for an event about an organization alone. */
+	userId?: string | undefined;
 	sessionId?: string | undefined;
 	organizationId?: string | undefined;
 } {
@@ -280,12 +286,16 @@ export function subjectOf(event: AnyEvent): {
 		case "organization.member_added":
 		case "organization.member_removed":
 		case "organization.member_role_changed":
+			return {
+				userId: event.data.user.id,
+				organizationId: event.data.organizationId,
+			};
 		case "sso.provider_registered":
 		case "sso.provider_updated":
 		case "sso.provider_deleted":
 		case "sso.domain_verified":
 			return {
-				userId: event.data.user.id,
+				userId: event.data.user?.id,
 				organizationId: event.data.organizationId,
 			};
 		default:
@@ -955,9 +965,11 @@ export function observeAccountEvents(
 		send(ctx.context, ctx, (circumstances) => {
 			if (event.type === "identity.verification_decided") return [event];
 			// The plugin that reports a connection's change does not know who
-			// the request was: the registrant, or someone else of the
-			// organization.
-			return [withActor(event, actedBy(circumstances, event.data.user.id))];
+			// the request was. Whoever acted is named, unless the event is
+			// about that very person.
+			return [
+				withActor(event, actedBy(circumstances, event.data.user?.id ?? "")),
+			];
 		}),
 	);
 

@@ -219,12 +219,84 @@ describe("saml.allowedOrigins", () => {
 		}
 	});
 
+	it("matches nothing that only wraps an allowed address", async () => {
+		const { register, stored } = await setup(["https://idp.example.com"]);
+		await expect(
+			register("wrapped", { entryPoint: "blob:https://idp.example.com/sso" }),
+		).rejects.toMatchObject({ status: "BAD_REQUEST" });
+		expect(await stored("wrapped")).toBeNull();
+	});
+
+	it("still signs out here through a connection that left the list, without sending anybody to it", async () => {
+		const instance = await getTestInstance({
+			plugins: [
+				sso({
+					saml: {
+						allowedOrigins: ["https://idp.example.com"],
+						enableSingleLogout: true,
+					},
+				}),
+			],
+		});
+		const { headers } = await instance.signInWithTestUser();
+		await instance.auth.api.registerSSOProvider({
+			body: {
+				providerId: "left",
+				issuer: IDP_ENTITY_ID,
+				domain: "left.example.com",
+				samlConfig: {
+					entryPoint: "https://idp.example.com/sso",
+					callbackUrl: "http://localhost:3000/dashboard",
+					idpMetadata: {
+						metadata: metadata(
+							logout(REDIRECT, "https://idp.example.com/slo") +
+								signOn(REDIRECT, "https://idp.example.com/sso"),
+						),
+					},
+					spMetadata: { entityID: SP_ENTITY_ID },
+				},
+			},
+			headers,
+		});
+		const { adapter } = await instance.auth.$context;
+		const row = await adapter.findOne<{ samlConfig: string }>({
+			model: "ssoProvider",
+			where: [{ field: "providerId", value: "left" }],
+		});
+		await adapter.update({
+			model: "ssoProvider",
+			where: [{ field: "providerId", value: "left" }],
+			update: {
+				samlConfig: row!.samlConfig.replaceAll(
+					"https://idp.example.com/s",
+					"https://evil.test/s",
+				),
+			},
+		});
+
+		const response = await instance.auth.api.initiateSLO({
+			params: { providerId: "left" },
+			body: { callbackURL: "/signed-out" },
+			headers,
+			asResponse: true,
+		});
+		expect(response.status).toBe(302);
+		const location = response.headers.get("location") ?? "";
+		expect(location).not.toContain("evil.test");
+		expect(location).toContain("/signed-out");
+		expect(await instance.auth.api.getSession({ headers })).toBeNull();
+	});
+
 	it("refuses an entry that is not an origin when the plugin is set up", () => {
 		for (const entry of [
 			"https://idp.example.com/sso",
 			"https://idp.*.example.com",
 			"https://*.example.com/sso",
 			"https://*",
+			// Names anybody can register under, and no name at all.
+			"https://*.com",
+			"https://*.co.uk",
+			"https://*.:8443",
 			"*.example.com",
 			"idp.example.com",
 		]) {

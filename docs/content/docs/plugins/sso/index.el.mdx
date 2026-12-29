@@ -356,7 +356,7 @@ await authClient.signIn.sso({
 Απαντά με `{ providerId, ok, checks }`. Κάθε έλεγχος έχει `name`, `ok` και, όταν απέτυχε, `code`:
 
 * `discovery` (OIDC): ο διακομιστής ανακτά το έγγραφο discovery με τους ίδιους κανόνες όπως στην καταχώριση. Μια αποτυχία φέρει έναν κωδικό discovery όπως `discovery_not_found`, `issuer_mismatch` ή `discovery_private_host`. Ένας πάροχος που έχει όλα τα endpoints του συνδέει χρήστες χωρίς το έγγραφο, οπότε για αυτόν μια αποτυχία σημειώνεται ως `optional` και δεν αποτυγχάνει η δοκιμή· τα αποθηκευμένα endpoints του ελέγχονται με τους κανόνες διευθύνσεων ως έλεγχος `configuration`.
-* `configuration` (SAML): η διαμόρφωση μπορεί να διαβαστεί, και οι διευθύνσεις της βρίσκονται στο `saml.allowedOrigins` όπου αυτό έχει οριστεί. Μια αποτυχία είναι `saml_invalid_configuration` ή `saml_origin_not_allowed`.
+* `configuration` (SAML): η διαμόρφωση μπορεί να διαβαστεί, και οι διευθύνσεις της βρίσκονται στο `saml.allowedOrigins` όπου αυτό έχει οριστεί. Μια αποτυχία είναι `saml_invalid_configuration`, `saml_no_redirect_sign_on_address` (τα μεταδεδομένα δεν ορίζουν καμία διεύθυνση, ή ορίζουν περισσότερες, για την ανακατεύθυνση που χρησιμοποιεί η σύνδεση) ή `saml_origin_not_allowed`.
 * `certificate` (SAML): ένα πιστοποιητικό υπογραφής είναι έγκυρο σήμερα, και το `expiresAt` λέει πότε λήγει το πρώτο έγκυρο. Μια αποτυχία είναι `certificate_expired`, `certificate_not_yet_valid`, `certificate_invalid` ή `certificate_missing`.
 
 Για έναν πάροχο SAML δεν γίνεται κανένα αίτημα, και τίποτα από όσα απαντά ο IdP δεν προωθείται. Όποιος μπορεί να ενημερώσει έναν πάροχο μπορεί και να τον δοκιμάσει, το πολύ 10 φορές το λεπτό.

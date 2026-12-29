@@ -153,17 +153,16 @@ describe("changes to a connection in the audit log", () => {
 			headers,
 		});
 
-		const about = {
-			userId: registrant.user.id,
-			organizationId: org!.id,
-		};
+		// About the organization and nobody else: the registrant is named as
+		// whoever acted, like the colleague after them.
+		const about = { userId: null, organizationId: org!.id };
 		const payload = { providerId: "acme-org", protocol: "saml" };
 		expect(await entries()).toEqual([
 			{
 				type: "sso.provider_registered",
 				...about,
 				actorId: registrant.user.id,
-				payload,
+				payload: { ...payload, actorId: registrant.user.id },
 			},
 			{
 				type: "sso.provider_updated",
@@ -171,6 +170,80 @@ describe("changes to a connection in the audit log", () => {
 				actorId: colleagueId,
 				payload: { ...payload, fields: "domain", actorId: colleagueId },
 			},
+		]);
+	});
+
+	it("shows an organization's entries to its administrators, and no more to one who has left", async () => {
+		const { auth, client, registrant, entries, signInWithUser } = await setup();
+		const org = await auth.api.createOrganization({
+			body: { name: "Acme", slug: "acme" },
+			headers: registrant.headers,
+		});
+		const signedUp = await client.signUp.email({
+			email: "leaver@acme.test",
+			password: "leaver-password",
+			name: "Leaver",
+		});
+		const leaverId = signedUp.data!.user.id;
+		const membership = await auth.api.addMember({
+			body: { userId: leaverId, role: "admin", organizationId: org!.id },
+		});
+		const leaver = await signInWithUser("leaver@acme.test", "leaver-password");
+		// The one who will leave registers the organization's connection.
+		await auth.api.registerSSOProvider({
+			body: {
+				providerId: "left-behind",
+				issuer: IDP_ENTITY_ID,
+				domain: "left-behind.example.com",
+				organizationId: org!.id,
+				samlConfig: {
+					entryPoint: "https://idp.example.com/sso",
+					cert: IDP_CERTIFICATE,
+					callbackUrl: "http://localhost:3000/dashboard",
+					idpMetadata: { entityID: IDP_ENTITY_ID },
+					spMetadata: {
+						entityID: "http://localhost:3000/api/auth/sso/saml2/sp/metadata",
+					},
+				},
+			},
+			headers: leaver.headers,
+		});
+		const typesFor = async (headers: Headers, organizationId?: string) =>
+			(
+				await auth.api.listAuditLog({
+					headers,
+					query: { limit: 200, ...(organizationId ? { organizationId } : {}) },
+				})
+			).entries
+				.map((entry) => entry.type)
+				.filter((type) => type.startsWith("sso."));
+		// While an administrator, they read it as the organization's.
+		expect(await typesFor(leaver.headers, org!.id)).toEqual([
+			"sso.provider_registered",
+		]);
+
+		await auth.api.removeMember({
+			body: { memberIdOrEmail: membership!.id, organizationId: org!.id },
+			headers: registrant.headers,
+		});
+		await auth.api.updateSSOProvider({
+			body: { providerId: "left-behind", domain: "kept.example.com" },
+			headers: registrant.headers,
+		});
+
+		expect((await entries()).map((entry) => entry.type)).toEqual([
+			"sso.provider_registered",
+			"sso.provider_updated",
+		]);
+		// Gone from the organization: nothing of it among their own entries,
+		// not even the registration they made, and its log is closed to them.
+		expect(await typesFor(leaver.headers)).toEqual([]);
+		await expect(typesFor(leaver.headers, org!.id)).rejects.toMatchObject({
+			statusCode: 403,
+		});
+		expect(await typesFor(registrant.headers, org!.id)).toEqual([
+			"sso.provider_updated",
+			"sso.provider_registered",
 		]);
 	});
 

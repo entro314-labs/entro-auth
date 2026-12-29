@@ -199,7 +199,7 @@ describe("SSO OIDC callback: account events and audit log", () => {
 
 		const reported = events.map((event) => ({
 			type: event.type,
-			user: "user" in event.data ? event.data.user.id : null,
+			user: "user" in event.data ? (event.data.user?.id ?? null) : null,
 			metadata: "metadata" in event.data ? event.data.metadata : null,
 		}));
 		expect(reported).toEqual(

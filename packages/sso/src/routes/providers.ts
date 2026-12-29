@@ -1193,15 +1193,26 @@ function checkSAMLProvider(
 		];
 	}
 	const checks: SSOProviderCheck[] = [];
-	try {
-		assertSAMLOriginsAllowed(config, options, idp);
-		checks.push({ name: "configuration", ok: true });
-	} catch {
+	// A sign-in is sent to the provider by redirect, and samlify refuses to
+	// build one for metadata that names no address for it, or several.
+	const signOn: unknown = idp.entityMeta.getSingleSignOnService("redirect");
+	if (typeof signOn !== "string" || !signOn) {
 		checks.push({
 			name: "configuration",
 			ok: false,
-			code: "saml_origin_not_allowed",
+			code: "saml_no_redirect_sign_on_address",
 		});
+	} else {
+		try {
+			assertSAMLOriginsAllowed(config, options, idp);
+			checks.push({ name: "configuration", ok: true });
+		} catch {
+			checks.push({
+				name: "configuration",
+				ok: false,
+				code: "saml_origin_not_allowed",
+			});
+		}
 	}
 
 	const signing: unknown = idp.entityMeta.getX509Certificate("signing");
@@ -1360,7 +1371,10 @@ export const testSSOProvider = (options?: SSOOptions) => {
 
 			return ctx.json({
 				providerId: provider.providerId,
-				ok: checks.every((check) => check.ok || check.optional),
+				// A connection with neither configuration has nothing to pass.
+				ok:
+					checks.length > 0 &&
+					checks.every((check) => check.ok || check.optional),
 				checks,
 			});
 		},

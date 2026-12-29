@@ -113,7 +113,7 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 
 Events are taken from the library's own writes, so a change made through `auth.api` from server code, by the admin plugin or by another plugin is reported like one made by the person over HTTP. Account, session and password events come from the after hooks of the user, session and account rows, which are told what each write set (the [`{ data, where }` argument](/docs/concepts/database#2-after-hook)), so every event is about the account that write changed, within a request or outside one. Organization members are not written through database hooks, so their events come from the after hooks of the organization plugin's endpoints.
 
-The `sso.*` events come from the SSO plugin, once the change to a connection is stored. Their `user` is whoever registered the connection, `organizationId` is set for a connection that belongs to an organization, and `protocol` is `oidc`, `saml` or `oidc+saml`. No part of a connection's configuration is sent.
+The `sso.*` events come from the SSO plugin, once the change to a connection is stored. A connection that belongs to an organization is reported with `organizationId` and no `user`, so that only the organization's owners and administrators read it in the audit log; any other connection is reported with the `user` who registered it. `protocol` is `oidc`, `saml` or `oidc+saml`. No part of a connection's configuration is sent.
 
 `identity.verification_decided` comes from the plugin that stores the verification. A plugin of your own that verifies people reports it the same way, once the decision is stored:
 

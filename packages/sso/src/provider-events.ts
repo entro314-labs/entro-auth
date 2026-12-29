@@ -27,13 +27,15 @@ export async function reportProviderChange(
 	provider: ChangedProvider,
 	change: ProviderChange,
 ): Promise<void> {
-	if (!provider.userId) return;
-	const subject = {
-		user: { id: provider.userId },
-		...(provider.organizationId
-			? { organizationId: provider.organizationId }
-			: {}),
-	};
+	// An organization's connection is the organization's affair alone: with
+	// the registrant as its subject too, somebody who registered it and has
+	// since left would go on reading what becomes of it.
+	const subject = provider.organizationId
+		? { organizationId: provider.organizationId }
+		: provider.userId
+			? { user: { id: provider.userId } }
+			: undefined;
+	if (!subject) return;
 	const metadata = {
 		providerId: provider.providerId,
 		protocol:

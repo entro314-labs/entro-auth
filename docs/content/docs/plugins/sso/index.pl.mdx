@@ -356,7 +356,7 @@ Powiązany stan odczytuj przez `database` z drugiego argumentu guardu, ponieważ
 Odpowiada `{ providerId, ok, checks }`. Każde sprawdzenie ma `name`, `ok` oraz `code`, gdy się nie powiodło:
 
 * `discovery` (OIDC): serwer pobiera dokument discovery według tych samych reguł co przy rejestracji. Niepowodzenie niesie kod discovery, taki jak `discovery_not_found`, `issuer_mismatch` albo `discovery_private_host`. Dostawca, który ma wszystkie swoje endpointy, loguje użytkowników bez tego dokumentu, więc u niego niepowodzenie jest oznaczane jako `optional` i nie powoduje niepowodzenia testu; jego zapisane endpointy są sprawdzane według reguł adresów jako sprawdzenie `configuration`.
-* `configuration` (SAML): konfigurację da się odczytać, a jej adresy znajdują się w `saml.allowedOrigins`, jeśli ta opcja jest ustawiona. Niepowodzenie to `saml_invalid_configuration` albo `saml_origin_not_allowed`.
+* `configuration` (SAML): konfigurację da się odczytać, a jej adresy znajdują się w `saml.allowedOrigins`, jeśli ta opcja jest ustawiona. Niepowodzenie to `saml_invalid_configuration`, `saml_no_redirect_sign_on_address` (metadane nie podają żadnego adresu albo podają kilka dla przekierowania, którego używa logowanie) albo `saml_origin_not_allowed`.
 * `certificate` (SAML): certyfikat podpisujący jest dziś ważny, a `expiresAt` mówi, kiedy wygasa pierwszy ważny. Niepowodzenie to `certificate_expired`, `certificate_not_yet_valid`, `certificate_invalid` albo `certificate_missing`.
 
 Dla dostawcy SAML nie jest wysyłane żadne żądanie, a nic z tego, co odpowiada IdP, nie jest przekazywane dalej. Kto może aktualizować dostawcę, może go też testować, najwyżej 10 razy na minutę.

@@ -239,6 +239,73 @@ describe("testing a stored OIDC connection", () => {
 });
 
 describe("testing a stored SAML connection", () => {
+	it("fails a connection that has no configuration at all", async () => {
+		const { auth, headers } = await setup();
+		const { adapter } = await auth.$context;
+		const session = await auth.api.getSession({ headers });
+		await adapter.create({
+			model: "ssoProvider",
+			data: {
+				issuer: IDP,
+				domain: "acme.com",
+				providerId: "acme",
+				userId: session!.user.id,
+			},
+		});
+		expect(
+			await auth.api.testSSOProvider({ body: { providerId: "acme" }, headers }),
+		).toEqual({ providerId: "acme", ok: false, checks: [] });
+	});
+
+	it("fails metadata that gives a sign-in no single address to redirect to", async () => {
+		const { auth, headers } = await setup();
+		const { adapter } = await auth.$context;
+		const session = await auth.api.getSession({ headers });
+		const certificate = IDP_CERTIFICATE.replace(/-----[A-Z ]+-----|\s/g, "");
+		const service = (binding: string, location: string) =>
+			`<SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:${binding}" Location="${location}"/>`;
+		const cases = {
+			"post-only": service("HTTP-POST", `${IDP}/sso-post`),
+			"two-redirects":
+				service("HTTP-Redirect", `${IDP}/sso`) +
+				service("HTTP-Redirect", `${IDP}/sso2`),
+		};
+		for (const [providerId, services] of Object.entries(cases)) {
+			await adapter.create({
+				model: "ssoProvider",
+				data: {
+					issuer: `${IDP}/saml`,
+					domain: `${providerId}.com`,
+					providerId,
+					userId: session!.user.id,
+					samlConfig: JSON.stringify({
+						issuer: `${IDP}/saml`,
+						entryPoint: `${IDP}/sso`,
+						callbackUrl: "http://localhost:3000/dashboard",
+						idpMetadata: {
+							metadata: `<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${IDP}/saml"><IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><KeyDescriptor use="signing"><KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"><X509Data><X509Certificate>${certificate}</X509Certificate></X509Data></KeyInfo></KeyDescriptor>${services}</IDPSSODescriptor></EntityDescriptor>`,
+						},
+						spMetadata: {},
+					}),
+				},
+			});
+			expect(
+				await auth.api.testSSOProvider({ body: { providerId }, headers }),
+				providerId,
+			).toMatchObject({
+				ok: false,
+				checks: [
+					{
+						name: "configuration",
+						ok: false,
+						code: "saml_no_redirect_sign_on_address",
+					},
+					{ name: "certificate", ok: true },
+				],
+			});
+		}
+	});
+
 	it("reads the configuration and the certificate's dates without a request", async () => {
 		const { storeSAML, test } = await setup();
 		await storeSAML();

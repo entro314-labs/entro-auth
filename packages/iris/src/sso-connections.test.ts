@@ -200,14 +200,16 @@ describe("SSO connections", () => {
 			source: "metadata",
 			metadata: IDP_METADATA,
 		});
-		await expect(handlers.onTest("sso-oidc1")).resolves.toBeUndefined();
-		await expect(handlers.onTest("sso-saml1")).resolves.toBeUndefined();
+		const { onTest } = handlers;
+		if (!onTest) throw new Error("No test action");
+		await expect(onTest("sso-oidc1")).resolves.toBeUndefined();
+		await expect(onTest("sso-saml1")).resolves.toBeUndefined();
 
 		discoverable = false;
 		try {
 			// The connection holds the endpoints it read when it was made, and a
 			// sign-in reads the document no more: its absence fails nothing.
-			await expect(handlers.onTest("sso-oidc1")).resolves.toBeUndefined();
+			await expect(onTest("sso-oidc1")).resolves.toBeUndefined();
 			// Without its token endpoint a sign-in has to read the document.
 			const { adapter } = await auth.$context;
 			const stored = await adapter.findOne<{ oidcConfig: string }>({
@@ -222,16 +224,14 @@ describe("SSO connections", () => {
 				where: [{ field: "providerId", value: "sso-oidc1" }],
 				update: { oidcConfig: JSON.stringify(rest) },
 			});
-			await expect(handlers.onTest("sso-oidc1")).rejects.toMatchObject({
+			await expect(onTest("sso-oidc1")).rejects.toMatchObject({
 				message: "The provider has no discovery document at its issuer",
 				code: "discovery_not_found",
 			});
 		} finally {
 			discoverable = true;
 		}
-		await expect(handlers.onTest("sso-unknown")).rejects.toThrow(
-			"Provider not found",
-		);
+		await expect(onTest("sso-unknown")).rejects.toThrow("Provider not found");
 	});
 
 	it("adds SAML connections from metadata and by hand", async () => {

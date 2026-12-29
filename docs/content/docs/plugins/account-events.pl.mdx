@@ -113,7 +113,7 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 
 Zdarzenia pochodzą z zapisów samej biblioteki, więc zmiana zrobiona przez `auth.api` z kodu serwera, przez wtyczkę admin albo przez inną wtyczkę jest zgłaszana tak samo jak zmiana zrobiona przez daną osobę przez HTTP. Zdarzenia kont, sesji i haseł pochodzą z after hooków wierszy user, session i account, które dowiadują się, co zapisał każdy zapis ([argument `{ data, where }`](/docs/concepts/database#2-after-hook)), więc każde zdarzenie dotyczy konta, które ten zapis zmienił, w żądaniu i poza nim. Członkowie organizacji nie są zapisywani przez hooki bazy danych, więc ich zdarzenia pochodzą z after hooków endpointów wtyczki organization.
 
-Zdarzenia `sso.*` pochodzą z wtyczki SSO, po zapisaniu zmiany w połączeniu. Ich `user` to osoba, która zarejestrowała połączenie, `organizationId` jest ustawione dla połączenia należącego do organizacji, a `protocol` ma wartość `oidc`, `saml` albo `oidc+saml`. Żadna część konfiguracji połączenia nie jest wysyłana.
+Zdarzenia `sso.*` pochodzą z wtyczki SSO, po zapisaniu zmiany w połączeniu. Połączenie należące do organizacji jest zgłaszane z `organizationId` i bez `user`, tak aby w dzienniku audytu czytali je tylko właściciele i administratorzy organizacji; każde inne połączenie jest zgłaszane z `user`, który je zarejestrował. `protocol` ma wartość `oidc`, `saml` albo `oidc+saml`. Żadna część konfiguracji połączenia nie jest wysyłana.
 
 `identity.verification_decided` pochodzi z wtyczki, która zapisuje weryfikację. Twoja własna wtyczka weryfikująca użytkowników zgłasza je tak samo, po zapisaniu decyzji:
 

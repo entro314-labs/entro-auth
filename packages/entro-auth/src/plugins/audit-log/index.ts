@@ -469,13 +469,13 @@ export const auditLog = (options: AuditLogOptions = {}) => {
 				type: event.type,
 				occurredAt,
 				orderKey: orderKeyAt(occurredAt),
-				userId: subject.userId,
+				userId: subject.userId ?? null,
 				organizationId: subject.organizationId ?? null,
 				// On their own sign-up, sign-in, email link or reset, the person
 				// acted though nobody was signed in yet.
 				actorId:
 					circumstances.actorId ??
-					(circumstances.selfService ? subject.userId : null),
+					(circumstances.selfService ? (subject.userId ?? null) : null),
 				impersonatorId: circumstances.impersonatorId ?? null,
 				agentId: circumstances.agentId ?? null,
 				ipAddress: circumstances.ipAddress ?? null,
