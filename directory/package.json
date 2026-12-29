@@ -16,7 +16,7 @@
   "devDependencies": {
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/inter": "^6.0.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource-variable/martian-mono": "^6.0.2",
     "@fontsource-variable/unbounded": "^5.3.1",
     "@tailwindcss/postcss": "catalog:tailwind",
