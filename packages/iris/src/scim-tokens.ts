@@ -9,6 +9,7 @@ type ScimScope =
 /** A credential as the managed SCIM catalog answers it. Never its token. */
 interface ManagedCredential {
 	credentialId: string;
+	name?: string | null | undefined;
 	status: "active" | "expired" | "revoked" | "decommissioned";
 	expiresAt: Date | string;
 	createdAt: Date | string;
@@ -30,8 +31,8 @@ export interface ScimTokensData {
 		lastUsedAt?: Date | string | null;
 		state: "active" | "expired" | "revoked";
 	}[];
-	/** The catalog keeps no name for a token. */
-	names: false;
+	/** The catalog keeps the name a token was made with. */
+	names: true;
 	/** The catalog requires an expiry. */
 	neverExpires: false;
 }
@@ -67,6 +68,7 @@ export interface ScimTokensServer {
 			actorId: string;
 			scopes: ScimScope[];
 			expiresAt: Date;
+			name?: string;
 		};
 	}): Promise<{ token: string }>;
 	rotateSCIMManagedCredential(input: {
@@ -76,6 +78,7 @@ export interface ScimTokensServer {
 			actorId: string;
 			scopes: ScimScope[];
 			expiresAt: Date;
+			name?: string;
 		};
 	}): Promise<{ token: string }>;
 	revokeSCIMManagedCredential(input: {
@@ -103,6 +106,9 @@ export interface ScimTokensOptions {
 	/** Called after a change, to load the data again. */
 	onChange?: () => void;
 }
+
+/** The most characters the catalog keeps of a token's name. */
+const NAME_MAX_LENGTH = 100;
 
 const allScopes: ScimScope[] = [
 	"scim.users.read",
@@ -182,6 +188,7 @@ export async function loadScimTokens(
 					: credential.status;
 			tokens.push({
 				id: `${connectionId}${SEPARATOR}${credential.credentialId}`,
+				...(credential.name ? { name: credential.name } : {}),
 				// A token starts with its credential id, which is safe to show.
 				hint: credential.credentialId,
 				createdAt: credential.createdAt,
@@ -194,7 +201,7 @@ export async function loadScimTokens(
 	return {
 		baseUrl: `${options.baseURL.replace(/\/+$/, "")}/scim/v2`,
 		tokens,
-		names: false,
+		names: true,
 		neverExpires: false,
 	};
 }
@@ -237,9 +244,16 @@ export function scimTokensHandlers(
 	const { provisioningDomainId, actorId } = options;
 	const scopes = options.scopes ?? allScopes;
 	return {
-		onCreate: async ({ expiresInDays }) => {
+		onCreate: async ({ name: given, expiresInDays }) => {
 			if (expiresInDays === null || !(expiresInDays > 0)) {
 				throw fieldError("expiry", "Choose when the token expires.");
+			}
+			const name = given?.trim() || undefined;
+			if (name && name.length > NAME_MAX_LENGTH) {
+				throw fieldError(
+					"name",
+					`Use a name of ${NAME_MAX_LENGTH} characters or fewer.`,
+				);
 			}
 			const expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
 			const [connection] = await activeConnections(api, provisioningDomainId);
@@ -252,6 +266,7 @@ export function scimTokensHandlers(
 								actorId,
 								scopes,
 								expiresAt,
+								...(name ? { name } : {}),
 							},
 						})
 					: api.createSCIMManagedConnection({
@@ -261,6 +276,7 @@ export function scimTokensHandlers(
 								actorId,
 								scopes,
 								expiresAt,
+								...(name ? { name } : {}),
 							},
 						}),
 			);

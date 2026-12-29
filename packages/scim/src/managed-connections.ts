@@ -50,9 +50,23 @@ const credentialIdSchema = z
 	.startsWith(SCIM_MANAGED_CREDENTIAL_ID_PREFIX)
 	.max(255);
 const actorIdSchema = z.string().trim().min(1).max(255);
+/** The most characters a credential's name keeps. */
+const SCIM_MANAGED_CREDENTIAL_NAME_MAX_LENGTH = 100;
 const credentialPolicySchema = {
 	scopes: z.array(scimScopeSchema).min(1).readonly(),
 	expiresAt: z.date(),
+	/**
+	 * What the credential is called where it is listed, such as the
+	 * directory it was made for. Shown to administrators, so it takes no
+	 * control characters.
+	 */
+	name: z
+		.string()
+		.trim()
+		.min(1)
+		.max(SCIM_MANAGED_CREDENTIAL_NAME_MAX_LENGTH)
+		.regex(/^\P{Cc}+$/u)
+		.optional(),
 };
 
 const createManagedConnectionBodySchema = z.object({
@@ -143,6 +157,7 @@ interface ManagedCredentialRow {
 	id: string;
 	connectionRecordId: string;
 	credentialId: string;
+	name?: string | null;
 	tokenDigest: string;
 	hashVersion: string;
 	activeSlotKey: string;
@@ -198,6 +213,8 @@ export interface SCIMManagedConnection {
 /** Public state for one framework-managed SCIM credential. */
 export interface SCIMManagedCredential {
 	credentialId: string;
+	/** The name it was issued with, or `null` when it was given none. */
+	name: string | null;
 	status: SCIMManagedCredentialStatus;
 	scopes: readonly SCIMScope[];
 	expiresAt: Date;
@@ -351,6 +368,7 @@ function toManagedCredential(
 ): SCIMManagedCredential {
 	return {
 		credentialId: credential.credentialId,
+		name: credential.name ?? null,
 		status:
 			credential.status === "active" &&
 			credential.expiresAt.getTime() <= observedAt.getTime()
@@ -504,6 +522,7 @@ async function createManagedConnectionInCurrentTransaction(
 			expiresAt: input.expiresAt,
 			createdAt: generated.createdAt,
 			createdBy: input.actorId,
+			...(input.name === undefined ? {} : { name: input.name }),
 		},
 	});
 	await createManagedEvent(database, {
@@ -626,6 +645,7 @@ async function rotateManagedCredentialInCurrentTransaction(
 			expiresAt: input.expiresAt,
 			createdAt: generated.createdAt,
 			createdBy: input.actorId,
+			...(input.name === undefined ? {} : { name: input.name }),
 		},
 	});
 	await createManagedEvent(database, {
@@ -1277,6 +1297,7 @@ export const managedSCIMSchema = {
 				required: true,
 				unique: true,
 			},
+			name: { type: "string", required: false },
 			tokenDigest: {
 				type: "string",
 				required: true,

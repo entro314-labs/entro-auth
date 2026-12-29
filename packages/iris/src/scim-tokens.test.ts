@@ -59,7 +59,7 @@ describe("SCIM tokens", () => {
 		expect(await load()).toEqual({
 			baseUrl: `${BASE}/scim/v2`,
 			tokens: [],
-			names: false,
+			names: true,
 			neverExpires: false,
 		});
 	});
@@ -95,6 +95,20 @@ describe("SCIM tokens", () => {
 			"active",
 			"active",
 		]);
+	});
+
+	it("keeps the name a token was made with, for the first and for a later one", async () => {
+		const { handlers, load } = await setup();
+		await handlers.onCreate({ name: "  Okta production ", expiresInDays: 30 });
+		await handlers.onCreate({ name: "Entra ID", expiresInDays: 30 });
+		await handlers.onCreate({ name: "   ", expiresInDays: 30 });
+		expect(
+			(await load()).tokens.map((token) => token.name ?? null).sort(),
+		).toEqual(["Entra ID", "Okta production", null].sort());
+		await expect(
+			handlers.onCreate({ name: "a".repeat(101), expiresInDays: 30 }),
+		).rejects.toMatchObject({ name: "FieldError", field: "name" });
+		expect((await load()).tokens).toHaveLength(3);
 	});
 
 	it("revokes a token, which the directory can then no longer use", async () => {

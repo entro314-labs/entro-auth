@@ -260,6 +260,67 @@ describe("SCIM managed connections", () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/12066
 	 */
+	it("keeps the name a credential is issued with, and refuses one that cannot be shown", async ({
+		onTestFinished,
+	}) => {
+		const instance = await createManagedInstance(onTestFinished);
+		const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1_000);
+		const domain = {
+			provisioningDomainId: "organization-acme",
+			actorId: "admin-acme",
+			scopes: ALL_SCOPES,
+			expiresAt,
+		};
+		const created = await instance.auth.api.createSCIMManagedConnection({
+			body: {
+				...domain,
+				creationRequestId: createCreationRequestId(),
+				name: "  Okta production  ",
+			},
+		});
+		expect(created.credential.name).toBe("Okta production");
+		const connectionId = created.connection.connectionId;
+		const named = await instance.auth.api.rotateSCIMManagedCredential({
+			body: { ...domain, connectionId, name: "Entra ID" },
+		});
+		const unnamed = await instance.auth.api.rotateSCIMManagedCredential({
+			body: { ...domain, connectionId },
+		});
+		expect(named.credential.name).toBe("Entra ID");
+		expect(unnamed.credential.name).toBeNull();
+
+		const fetched = await instance.auth.api.getSCIMManagedConnection({
+			body: { connectionId, provisioningDomainId: "organization-acme" },
+		});
+		expect(
+			Object.fromEntries(
+				fetched.credentials.map((credential) => [
+					credential.credentialId,
+					credential.name,
+				]),
+			),
+		).toEqual({
+			[created.credential.credentialId]: "Okta production",
+			[named.credential.credentialId]: "Entra ID",
+			[unnamed.credential.credentialId]: null,
+		});
+		// A name is a label and never part of the token or what proves it.
+		expect(created.token).not.toContain("Okta");
+
+		for (const name of ["   ", "a".repeat(101), "line\nbreak", "bell\u0007"]) {
+			await expect(
+				instance.auth.api.rotateSCIMManagedCredential({
+					body: { ...domain, connectionId, name },
+				}),
+				JSON.stringify(name),
+			).rejects.toMatchObject({ statusCode: 400 });
+		}
+		const after = await instance.auth.api.getSCIMManagedConnection({
+			body: { connectionId, provisioningDomainId: "organization-acme" },
+		});
+		expect(after.credentials).toHaveLength(3);
+	});
+
 	it("lists more than 100 connections of a provisioning domain", async ({
 		onTestFinished,
 	}) => {

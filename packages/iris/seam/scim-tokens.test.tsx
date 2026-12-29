@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ScimTokens } from "@/registry/blocks/scim-tokens/scim-tokens";
 import type { ScimTokensData, ScimTokensServer } from "../src";
 import { loadScimTokens, scimTokensHandlers } from "../src";
-import { cleanup, eventually, press, render } from "./dom";
+import { cleanup, eventually, press, render, type } from "./dom";
 
 /** The page an app writes, with the server calls behind its own route. */
 function TokensPage({
@@ -68,8 +68,13 @@ describe("Iris UI ScimTokens on the managed SCIM catalog", () => {
 		);
 
 		await press(container, "Create a token");
-		// The catalog keeps no name and wants an expiry: the form asks neither.
-		expect(container.querySelector('input[name="name"]')).toBeNull();
+		// The catalog keeps a name and wants an expiry: the form asks for the
+		// name, and offers no token that never expires.
+		const name = container.querySelector<HTMLInputElement>(
+			'input[placeholder="Production directory"]',
+		);
+		if (!name) throw new Error("No name field");
+		await type(name, "Okta production");
 		await press(container, "Create token");
 		const token = await eventually(() => {
 			const shown = [...container.querySelectorAll("span")]
@@ -96,6 +101,7 @@ describe("Iris UI ScimTokens on the managed SCIM catalog", () => {
 		// Gone from the page, and listed by its safe start only.
 		expect(container.innerHTML).not.toContain(token);
 		expect(container.textContent).toContain(token.split(".")[0]);
+		expect(container.textContent).toContain("Okta production");
 		expect(container.textContent).toContain("Active");
 	});
 });
