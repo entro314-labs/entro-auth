@@ -412,6 +412,73 @@ describe("refused commands change nothing", () => {
 		);
 	});
 
+	it("reads none of a body that comes without a signature, and stops at the cap of one that has a header", async () => {
+		const instance = await setup();
+		/** An endless body that counts what was taken from it. */
+		const endless = () => {
+			const state = { pulled: 0, cancelled: false };
+			const chunk = new Uint8Array(16 * 1024).fill(0x61);
+			const body = new ReadableStream<Uint8Array>(
+				{
+					pull(controller) {
+						state.pulled += chunk.byteLength;
+						controller.enqueue(chunk);
+					},
+					cancel() {
+						state.cancelled = true;
+					},
+				},
+				{ highWaterMark: 0 },
+			);
+			return { state, body };
+		};
+		const post = (
+			body: ReadableStream<Uint8Array>,
+			headers: Record<string, string>,
+		) =>
+			instance.auth.handler(
+				new Request(`${BASE}/dash/command`, {
+					method: "POST",
+					headers: { "content-type": "application/json", ...headers },
+					body,
+					// @ts-expect-error -- a streamed body needs it, and the DOM types lack it
+					duplex: "half",
+				}),
+			);
+
+		const unsigned = endless();
+		const refusedUnread = await post(unsigned.body, {});
+		expect(refusedUnread.status).toBe(401);
+		expect(unsigned.state.pulled).toBe(0);
+
+		// Anyone can write a header with the current time.
+		const headed = endless();
+		const refusedLarge = await post(headed.body, {
+			"entro-auth-signature": `t=${Math.floor(Date.now() / 1000)},v1=AAAA`,
+		});
+		expect(refusedLarge.status).toBe(413);
+		expect(await refusedLarge.json()).toMatchObject({
+			error: { code: "too_large" },
+		});
+		expect(headed.state.cancelled).toBe(true);
+		// The cap and at most the chunks around it, never the stream.
+		expect(headed.state.pulled).toBeLessThanOrEqual(64 * 1024 + 2 * 16 * 1024);
+
+		// A length that says too much is refused on its word.
+		const declared = await instance.auth.handler(
+			new Request(`${BASE}/dash/command`, {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"content-length": String(10 * 1024 * 1024),
+					"entro-auth-signature": `t=${Math.floor(Date.now() / 1000)},v1=AAAA`,
+				},
+				body: "{}",
+			}),
+		);
+		expect(declared.status).toBe(413);
+	});
+
 	it("refuses a stale timestamp", async () => {
 		await refused(
 			{ time: Math.floor(Date.now() / 1000) - 301 },

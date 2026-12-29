@@ -18,6 +18,49 @@ const KEYS_REREAD_INTERVAL = 60 * 1000;
 
 const SIGNATURE_HEADER = "entro-auth-signature";
 
+/**
+ * The most a command's body may be, in bytes. A command is a few hundred
+ * bytes of JSON; anyone can post to the endpoint, so what it reads before the
+ * signature is checked has to be bounded.
+ */
+const COMMAND_MAX_BYTES = 64 * 1024;
+
+/**
+ * Reads a request's body as text, or answers `null` once it passes
+ * `maxBytes`: the stream is cancelled there and the rest is never read.
+ */
+async function readCapped(
+	request: Request,
+	maxBytes: number,
+): Promise<string | null> {
+	const declared = Number(request.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > maxBytes) {
+		await request.body?.cancel().catch(() => {});
+		return null;
+	}
+	if (!request.body) return "";
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > maxBytes) {
+			await reader.cancel().catch(() => {});
+			return null;
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new TextDecoder().decode(bytes);
+}
+
 const keysSchema = z.object({
 	keys: z.array(
 		z.object({ kid: z.string(), alg: z.string(), publicKey: z.string() }),
@@ -236,7 +279,7 @@ export function commandEndpoint(host: CommandHost) {
 		},
 		async (ctx) => {
 			const answer = (
-				status: 400 | 401 | 404 | 409 | 503,
+				status: 400 | 401 | 404 | 409 | 413 | 503,
 				code: string,
 				message: string,
 			) => {
@@ -253,7 +296,8 @@ export function commandEndpoint(host: CommandHost) {
 					"The command's signature is not valid",
 				);
 
-			const raw = await ctx.request.text();
+			// The header first: a request without a signature of this moment is
+			// refused before any of its body is read.
 			const signature = parseSignature(
 				ctx.request.headers.get(SIGNATURE_HEADER),
 			);
@@ -261,6 +305,12 @@ export function commandEndpoint(host: CommandHost) {
 			const now = Math.floor(Date.now() / 1000);
 			if (Math.abs(now - signature.time) > COMMAND_WINDOW_SECONDS) {
 				return refused();
+			}
+			// A header is easy to write, so the body is read only up to what a
+			// command can be.
+			const raw = await readCapped(ctx.request, COMMAND_MAX_BYTES);
+			if (raw === null) {
+				return answer(413, "too_large", "The command is too large");
 			}
 			let verified = false;
 			try {
