@@ -262,6 +262,8 @@ type GetUserResponse = {
 
 Ορίζει τον κωδικό πρόσβασης ενός χρήστη. Αν ο χρήστης δεν έχει ήδη λογαριασμό διαπιστευτηρίων (credential account), δημιουργείται ένας.
 
+Ένας κωδικός πρόσβασης που ορίζεται με αυτόν τον τρόπο μετράει ως επαναφορά κωδικού πρόσβασης. Οι συνεδρίες του χρήστη ανακαλούνται, εκτός αν το `emailAndPassword.revokeSessionsOnPasswordReset` είναι `false`. Εκτελείται το `onPasswordReset` κάθε plugin, οπότε ο [πάροχος OAuth](/docs/plugins/oauth-provider) ανακαλεί τα tokens που εξέδωσε για τον χρήστη, και μετά από αυτά εκτελείται το `emailAndPassword.onPasswordReset`. Ένας διαχειριστής που ορίζει τον δικό του κωδικό πρόσβασης αποσυνδέεται επίσης.
+
 <APIMethod path="/admin/set-user-password" method="POST" requireSession>
   ```ts
   type setUserPassword = {

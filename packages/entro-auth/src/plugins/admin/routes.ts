@@ -22,6 +22,7 @@ import { getDate } from "../../utils/date";
 import {
 	assertPasswordNotTooLong,
 	assertPasswordNotTooShort,
+	resetCredentialPassword,
 } from "../../utils/password";
 import type { AccessControl, ArrayElement } from "../access";
 import { withTwoFactorClaim } from "../two-factor/claim";
@@ -1871,21 +1872,9 @@ export const setUserPassword = (opts: AdminOptions) =>
 				throw APIError.from("NOT_FOUND", BASE_ERROR_CODES.USER_NOT_FOUND);
 			}
 			const hashedPassword = await ctx.context.password.hash(newPassword);
-			const credentialAccount =
-				await ctx.context.internalAdapter.findCredentialAccount(userId);
-			if (credentialAccount) {
-				await ctx.context.internalAdapter.updatePassword(
-					userId,
-					hashedPassword,
-				);
-			} else {
-				await ctx.context.internalAdapter.createAccount({
-					userId,
-					providerId: "credential",
-					accountId: user.id,
-					password: hashedPassword,
-				});
-			}
+			// A password an administrator replaces is a reset: the sessions and
+			// the plugins' credentials the old one gave end with it.
+			await resetCredentialPassword(ctx, user, hashedPassword);
 			return ctx.json({
 				status: true,
 			});

@@ -3148,3 +3148,110 @@ describe("adminRoles written in another case than the role names", () => {
 		},
 	);
 });
+
+describe("admin set-user-password ends what the old password gave", async () => {
+	const setup = async (revokeSessionsOnPasswordReset?: boolean) => {
+		const resets: string[] = [];
+		const recorder = {
+			id: "reset-recorder",
+			onPasswordReset: async ({ userId }) => {
+				resets.push(`plugin:${userId}`);
+			},
+		} satisfies EntroAuthPlugin;
+		const instance = await getTestInstance(
+			{
+				plugins: [admin(), recorder],
+				emailAndPassword: {
+					enabled: true,
+					revokeSessionsOnPasswordReset,
+					onPasswordReset: async ({ user }) => {
+						resets.push(`app:${user.id}`);
+					},
+				},
+				databaseHooks: {
+					user: {
+						create: {
+							before: async (user) => ({
+								data: {
+									...user,
+									...(user.name === "Admin" ? { role: "admin" } : {}),
+								},
+							}),
+						},
+					},
+				},
+			},
+			{
+				testUser: { name: "Admin" },
+				clientOptions: { plugins: [adminClient()] },
+			},
+		);
+		const { headers: adminHeaders } = await instance.signInWithTestUser();
+		const email = "set-password-target@test.com";
+		const created = await instance.client.signUp.email({
+			email,
+			password: "old-password",
+			name: "Target",
+		});
+		const userId = created.data!.user.id;
+		const { headers: userHeaders } = await instance.signInWithUser(
+			email,
+			"old-password",
+		);
+		return { ...instance, adminHeaders, userHeaders, userId, email, resets };
+	};
+
+	it("ends the user's sessions and keeps the administrator's", async () => {
+		const { client, auth, adminHeaders, userHeaders, userId, email, resets } =
+			await setup();
+		const before = await client.getSession({
+			fetchOptions: { headers: userHeaders },
+		});
+		expect(before.data?.user.id).toBe(userId);
+
+		const res = await client.admin.setUserPassword(
+			{ userId, newPassword: "new-password" },
+			{ headers: adminHeaders },
+		);
+		expect(res.data?.status).toBe(true);
+
+		const after = await client.getSession({
+			fetchOptions: { headers: userHeaders },
+		});
+		expect(after.data).toBeNull();
+		await expect(
+			(await auth.$context).internalAdapter.listSessions(userId),
+		).resolves.toEqual([]);
+		const administrator = await client.getSession({
+			fetchOptions: { headers: adminHeaders },
+		});
+		expect(administrator.data?.user.name).toBe("Admin");
+		expect(resets).toEqual([`plugin:${userId}`, `app:${userId}`]);
+
+		const oldPassword = await client.signIn.email({
+			email,
+			password: "old-password",
+		});
+		expect(oldPassword.error?.status).toBe(401);
+		const newPassword = await client.signIn.email({
+			email,
+			password: "new-password",
+		});
+		expect(newPassword.data?.user.id).toBe(userId);
+	});
+
+	it("keeps the sessions where resets are set not to revoke them", async () => {
+		const { client, adminHeaders, userHeaders, userId, resets } =
+			await setup(false);
+		const res = await client.admin.setUserPassword(
+			{ userId, newPassword: "new-password" },
+			{ headers: adminHeaders },
+		);
+		expect(res.data?.status).toBe(true);
+		const after = await client.getSession({
+			fetchOptions: { headers: userHeaders },
+		});
+		expect(after.data?.user.id).toBe(userId);
+		expect(resets).toEqual([`plugin:${userId}`, `app:${userId}`]);
+	});
+});

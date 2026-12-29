@@ -262,6 +262,8 @@ Zmienia rolę użytkownika.
 
 Ustawia hasło użytkownika. Jeśli użytkownik nie ma jeszcze konta z poświadczeniami (credential account), zostaje ono utworzone.
 
+Hasło ustawione w ten sposób liczy się jako resetowanie hasła. Sesje użytkownika są unieważniane, chyba że `emailAndPassword.revokeSessionsOnPasswordReset` ma wartość `false`. Uruchamiane jest `onPasswordReset` każdego pluginu, więc [dostawca OAuth](/docs/plugins/oauth-provider) unieważnia tokeny wydane dla użytkownika, a po nich uruchamiane jest `emailAndPassword.onPasswordReset`. Administrator, który ustawia własne hasło, również zostaje wylogowany.
+
 <APIMethod path="/admin/set-user-password" method="POST" requireSession>
   ```ts
   type setUserPassword = {

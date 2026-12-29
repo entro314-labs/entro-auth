@@ -919,7 +919,8 @@ export type EntroAuthOptions = {
 				resetPasswordTokenExpiresIn?: number;
 				/**
 				 * A callback function that is triggered after a user's password
-				 * is reset. It runs after the new password is saved and, when
+				 * is reset, by the user or by an administrator through
+				 * `/admin/set-user-password`. It runs after the new password is saved and, when
 				 * `revokeSessionsOnPasswordReset` is enabled, after the user's
 				 * database sessions are revoked and removal from secondary
 				 * storage has been attempted.
@@ -963,7 +964,8 @@ export type EntroAuthOptions = {
 				allowSetPassword?: boolean;
 				/**
 				 * Whether to revoke all of the user's sessions when resetting the
-				 * password. For sessions stored in the database, revocation and
+				 * password, which includes an administrator setting it through
+				 * `/admin/set-user-password`. For sessions stored in the database, revocation and
 				 * the password change run in one transaction when transactions are
 				 * enabled for the adapter. Sessions in secondary storage are
 				 * removed after commit, on a best-effort basis. Set it to `false` to

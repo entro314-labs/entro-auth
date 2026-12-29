@@ -98,8 +98,9 @@ export type EntroAuthPlugin = EntroAuthPluginErrorCodePart & {
 		| undefined;
 	/**
 	 * Called after a user's credential password was reset, through
-	 * `/reset-password` or a plugin's reset endpoint such as
-	 * `/email-otp/reset-password` and `/phone-number/reset-password`.
+	 * `/reset-password`, a plugin's reset endpoint such as
+	 * `/email-otp/reset-password` and `/phone-number/reset-password`, or an
+	 * administrator's `/admin/set-user-password`.
 	 *
 	 * It runs once the new password is saved and, when
 	 * `emailAndPassword.revokeSessionsOnPasswordReset` is on, the user's
