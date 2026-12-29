@@ -1,7 +1,7 @@
 import type { EntroAuthPlugin } from "@entro-auth/core";
 import { tryGetCurrentAuthEndpointContext } from "@entro-auth/core/context";
+import { fetchWithDeadline } from "@entro-auth/core/oauth2";
 import { createHash } from "@entro-auth/core/utils/hash";
-import { entroFetch } from "@entro-auth/fetch";
 import { APIError } from "../../api";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
@@ -55,7 +55,11 @@ export async function isPasswordCompromised(
 		).toUpperCase();
 		const prefix = sha1Hash.substring(0, 5);
 		const suffix = sha1Hash.substring(5);
-		const { data, error } = await entroFetch<string>(
+		// Under a deadline (10 seconds, headers and body): a service that
+		// stops answering fails the check like any other failure, and does
+		// not hold a sign-up or a password change open for as long as the
+		// platform lets a request run.
+		const { data, error } = await fetchWithDeadline<string>(
 			`https://api.pwnedpasswords.com/range/${prefix}`,
 			{
 				headers: {

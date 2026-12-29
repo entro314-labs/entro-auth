@@ -395,6 +395,40 @@ describe("isPasswordCompromised", () => {
 		});
 	});
 
+	it("gives up on a service that does not answer", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			let asked = 0;
+			vi.spyOn(globalThis, "fetch").mockImplementation(
+				(_input, init) =>
+					new Promise((_resolve, reject) => {
+						asked += 1;
+						// Never answers; only the caller's deadline ends it.
+						init?.signal?.addEventListener("abort", () =>
+							reject(init.signal?.reason),
+						);
+					}),
+			);
+			let settled = false;
+			const check = isPasswordCompromised("password").finally(() => {
+				settled = true;
+			});
+			const outcome = expect(check).rejects.toMatchObject({
+				status: "INTERNAL_SERVER_ERROR",
+				body: { message: "Failed to check password. Please try again later." },
+			});
+			// The password is hashed before the service is asked.
+			while (asked === 0) await new Promise((resolve) => setImmediate(resolve));
+			await vi.advanceTimersByTimeAsync(9_999);
+			expect(settled).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			await outcome;
+			expect(asked).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it.each(["", "   ", "invalid"])(
 		"should reject an invalid compromise count %#",
 		async (compromiseCount) => {

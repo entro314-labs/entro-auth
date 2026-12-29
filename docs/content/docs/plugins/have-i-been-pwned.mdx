@@ -45,7 +45,7 @@ if (compromised) {
 }
 ```
 
-The function only sends the first five characters of the password's SHA-1 hash to Have I Been Pwned. It throws an `APIError` if the service cannot complete the check.
+The function only sends the first five characters of the password's SHA-1 hash to Have I Been Pwned. It throws an `APIError` if the service cannot complete the check, which includes a service that has not answered in full within 10 seconds.
 
 ## Options
 

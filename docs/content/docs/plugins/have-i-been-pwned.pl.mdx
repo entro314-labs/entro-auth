@@ -45,7 +45,7 @@ if (compromised) {
 }
 ```
 
-Funkcja wysyła do Have I Been Pwned tylko pierwsze pięć znaków hasha SHA-1 hasła. Jeśli usługa nie może dokończyć sprawdzenia, funkcja rzuca `APIError`.
+Funkcja wysyła do Have I Been Pwned tylko pierwsze pięć znaków hasha SHA-1 hasła. Jeśli usługa nie może dokończyć sprawdzenia, funkcja rzuca `APIError`; tak samo, gdy usługa nie odpowie w całości w ciągu 10 sekund.
 
 ## Opcje \[#options]
 
