@@ -67,6 +67,7 @@ import {
 	createPrivateOriginCheck,
 	warnIfPrivateAddress,
 } from "../private-origins";
+import { reportProviderChange } from "../provider-events";
 import type { SSOProviderReference } from "../provider-reference";
 import {
 	computeSSOProviderReference,
@@ -98,8 +99,7 @@ import {
 } from "../user-resolution";
 import { domainMatches, safeJsonParse, validateEmailDomain } from "../utils";
 import { getVerificationIdentifier } from "./domain-verification";
-import type {
-	createIdP} from "./helpers";
+import type { createIdP } from "./helpers";
 import {
 	assertSAMLIdentityProviderAuthority,
 	assertSAMLMetadataSize,
@@ -874,6 +874,9 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 					: {}),
 			};
 
+			await reportProviderChange(ctx, provider, {
+				type: "sso.provider_registered",
+			});
 			return ctx.json(result as SSOProviderReturn);
 		},
 	);

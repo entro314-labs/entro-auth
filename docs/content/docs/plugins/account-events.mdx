@@ -75,6 +75,10 @@ The others carry `user` (`id`, and `email` and `name` where the event had the ac
 | `organization.member_removed`      | `role`, `actorId`                                           | a member is removed or leaves                                                                                                   |
 | `organization.member_role_changed` | `role` (the new one), `actorId`                             | a member's role is changed                                                                                                      |
 | `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | an identity verification is decided ([OpsisID plugin](/docs/plugins/opsisid))                                                   |
+| `sso.provider_registered`          | `providerId`, `protocol`, `actorId`                         | a single sign-on connection is registered ([SSO plugin](/docs/plugins/sso))                                                     |
+| `sso.provider_updated`             | `providerId`, `protocol`, `fields`, `actorId`               | a connection is updated; `fields` names the members the request set                                                             |
+| `sso.provider_deleted`             | `providerId`, `protocol`, `actorId`                         | a connection is deleted                                                                                                         |
+| `sso.domain_verified`              | `providerId`, `protocol`, `domain`, `actorId`               | a connection's domain is verified                                                                                               |
 
 ```json
 {
@@ -108,6 +112,8 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Where each event is seen
 
 Events are taken from the library's own writes, so a change made through `auth.api` from server code, by the admin plugin or by another plugin is reported like one made by the person over HTTP. Account, session and password events come from the after hooks of the user, session and account rows, which are told what each write set (the [`{ data, where }` argument](/docs/concepts/database#2-after-hook)), so every event is about the account that write changed, within a request or outside one. Organization members are not written through database hooks, so their events come from the after hooks of the organization plugin's endpoints.
+
+The `sso.*` events come from the SSO plugin, once the change to a connection is stored. Their `user` is whoever registered the connection, `organizationId` is set for a connection that belongs to an organization, and `protocol` is `oidc`, `saml` or `oidc+saml`. No part of a connection's configuration is sent.
 
 `identity.verification_decided` comes from the plugin that stores the verification. A plugin of your own that verifies people reports it the same way, once the decision is stored:
 

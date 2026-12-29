@@ -7,6 +7,7 @@ import {
 } from "entro-auth/api";
 import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
+import { reportProviderChange } from "../provider-events";
 import type { SSOOptions, SSOProvider } from "../types";
 import { parseProviderDomains } from "../utils";
 import { checkProviderAccess } from "./providers";
@@ -255,6 +256,9 @@ export const verifyDomain = (options: SSOOptions) => {
 			// schema can change, store verification per normalized domain or force
 			// previously verified multi-domain providers through re-verification.
 			await completeDomainVerification(ctx.context.adapter, provider);
+			await reportProviderChange(ctx, provider, {
+				type: "sso.domain_verified",
+			});
 
 			ctx.setStatus(204);
 			return;

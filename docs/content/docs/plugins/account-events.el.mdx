@@ -75,6 +75,10 @@ accountEvents({
 | `organization.member_removed`      | `role`, `actorId`                                           | ένα μέλος αφαιρείται ή αποχωρεί                                                                                                               |
 | `organization.member_role_changed` | `role` (ο νέος), `actorId`                                  | αλλάζει ο ρόλος ενός μέλους                                                                                                                   |
 | `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | βγαίνει απόφαση για μια επαλήθευση ταυτότητας ([plugin OpsisID](/docs/plugins/opsisid))                                                       |
+| `sso.provider_registered`          | `providerId`, `protocol`, `actorId`                         | καταχωρίζεται μια σύνδεση single sign-on ([plugin SSO](/docs/plugins/sso))                                                                    |
+| `sso.provider_updated`             | `providerId`, `protocol`, `fields`, `actorId`               | ενημερώνεται μια σύνδεση· το `fields` απαριθμεί τα μέλη που όρισε το αίτημα                                                                   |
+| `sso.provider_deleted`             | `providerId`, `protocol`, `actorId`                         | διαγράφεται μια σύνδεση                                                                                                                       |
+| `sso.domain_verified`              | `providerId`, `protocol`, `domain`, `actorId`               | επαληθεύεται το domain μιας σύνδεσης                                                                                                          |
 
 ```json
 {
@@ -108,6 +112,8 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Πού εντοπίζεται κάθε συμβάν \[#where-each-event-is-seen]
 
 Τα συμβάντα προέρχονται από τις εγγραφές της ίδιας της βιβλιοθήκης, οπότε μια αλλαγή μέσω του `auth.api` από κώδικα του διακομιστή, από το plugin admin ή από άλλο plugin αναφέρεται όπως μια αλλαγή που έκανε ο ίδιος ο χρήστης μέσω HTTP. Τα συμβάντα λογαριασμού, συνεδρίας και κωδικού πρόσβασης προέρχονται από τα after hooks των γραμμών user, session και account, τα οποία μαθαίνουν τι έγραψε κάθε εγγραφή (το [όρισμα `{ data, where }`](/docs/concepts/database#2-after-hook)), οπότε κάθε συμβάν αφορά τον λογαριασμό που άλλαξε η συγκεκριμένη εγγραφή, μέσα σε ένα αίτημα ή εκτός αυτού. Τα μέλη οργανισμών δεν γράφονται μέσω database hooks, οπότε τα συμβάντα τους προέρχονται από τα after hooks των endpoints του plugin organization.
+
+Τα συμβάντα `sso.*` προέρχονται από το plugin SSO, αφού αποθηκευτεί η αλλαγή σε μια σύνδεση. Το `user` τους είναι όποιος καταχώρισε τη σύνδεση, το `organizationId` ορίζεται για μια σύνδεση που ανήκει σε οργανισμό, και το `protocol` είναι `oidc`, `saml` ή `oidc+saml`. Κανένα μέρος της διαμόρφωσης μιας σύνδεσης δεν αποστέλλεται.
 
 Το `identity.verification_decided` προέρχεται από το plugin που αποθηκεύει την επαλήθευση. Ένα δικό σας plugin που επαληθεύει χρήστες το αναφέρει με τον ίδιο τρόπο, αφού αποθηκευτεί η απόφαση:
 

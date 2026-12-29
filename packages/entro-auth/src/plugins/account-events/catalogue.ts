@@ -47,6 +47,10 @@ export const ACCOUNT_EVENT_TYPES = [
 	"organization.member_removed",
 	"organization.member_role_changed",
 	"identity.verification_decided",
+	"sso.provider_registered",
+	"sso.provider_updated",
+	"sso.provider_deleted",
+	"sso.domain_verified",
 ] as const;
 
 export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];
@@ -75,6 +79,19 @@ export type PasswordChangeMethod =
 	| "email-code"
 	| "sms-code"
 	| "admin";
+
+/** A change to a single sign-on connection (`@entro-auth/sso`). */
+interface SSOProviderChange {
+	/** The user who registered the connection. */
+	user: AccountEventUser;
+	/** The organization the connection belongs to, where it has one. */
+	organizationId?: string | undefined;
+	metadata: Acted & {
+		providerId: string;
+		/** `oidc+saml` for a connection that holds both configurations. */
+		protocol: "oidc" | "saml" | "oidc+saml";
+	};
+}
 
 /** What each event carries, by its type. */
 export interface AccountEventData {
@@ -148,6 +165,20 @@ export interface AccountEventData {
 			level?: number | undefined;
 		};
 	};
+	"sso.provider_registered": SSOProviderChange;
+	"sso.provider_updated": SSOProviderChange & {
+		metadata: {
+			/**
+			 * The members of the connection the request set, comma separated
+			 * and sorted, such as `domain,samlConfig`. Never their values.
+			 */
+			fields: string;
+		};
+	};
+	"sso.provider_deleted": SSOProviderChange;
+	"sso.domain_verified": SSOProviderChange & {
+		metadata: { domain: string };
+	};
 }
 
 /**
@@ -173,8 +204,15 @@ type AnyEvent = AccountEvent<AccountEventType>;
  * The events only the plugin that writes them can see: it hands them to
  * `reportAccountEvent`. The library observes every other event itself.
  */
-export type ReportedAccountEvent =
-	AccountEvent<"identity.verification_decided">;
+export type ReportedAccountEvent = AccountEvent<
+	"identity.verification_decided" | SSOProviderEventType
+>;
+
+type SSOProviderEventType =
+	| "sso.provider_registered"
+	| "sso.provider_updated"
+	| "sso.provider_deleted"
+	| "sso.domain_verified";
 
 type Report = (
 	ctx: GenericEndpointContext,
@@ -242,6 +280,10 @@ export function subjectOf(event: AnyEvent): {
 		case "organization.member_added":
 		case "organization.member_removed":
 		case "organization.member_role_changed":
+		case "sso.provider_registered":
+		case "sso.provider_updated":
+		case "sso.provider_deleted":
+		case "sso.domain_verified":
 			return {
 				userId: event.data.user.id,
 				organizationId: event.data.organizationId,
@@ -378,6 +420,16 @@ function actedBy(circumstances: EventCircumstances, subject: string): Acted {
 	return circumstances.actorId && circumstances.actorId !== subject
 		? { actorId: circumstances.actorId }
 		: {};
+}
+
+function withActor<Event extends AccountEvent<SSOProviderEventType>>(
+	event: Event,
+	acted: Acted,
+): Event {
+	return {
+		...event,
+		data: { ...event.data, metadata: { ...event.data.metadata, ...acted } },
+	};
 }
 
 function passwordMethodOf(
@@ -525,7 +577,8 @@ const MEMBERSHIP_EVENTS: readonly AccountEventType[] = [
  *   `organization.member_*`. Member rows are not written through database
  *   hooks;
  * - `reportAccountEvent`: `identity.verification_decided`, from the plugin
- *   that stores the verification.
+ *   that stores the verification, and `sso.*`, from the plugin that stores
+ *   the connections.
  *
  * The derived events say what a write set, not what it changed: the hooks are
  * handed the change, not the row as it was. `user.unbanned` follows a write of
@@ -898,7 +951,15 @@ export function observeAccountEvents(
 		},
 	];
 
-	reports.set(owner, (ctx, event) => send(ctx.context, ctx, () => [event]));
+	reports.set(owner, (ctx, event) =>
+		send(ctx.context, ctx, (circumstances) => {
+			if (event.type === "identity.verification_decided") return [event];
+			// The plugin that reports a connection's change does not know who
+			// the request was: the registrant, or someone else of the
+			// organization.
+			return [withActor(event, actedBy(circumstances, event.data.user.id))];
+		}),
+	);
 
 	return { databaseHooks, afterHooks };
 }

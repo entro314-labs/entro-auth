@@ -134,6 +134,10 @@ const EVENT_TYPES = [
 	"organization.member_removed",
 	"organization.member_role_changed",
 	"identity.verification_decided",
+	"sso.provider_registered",
+	"sso.provider_updated",
+	"sso.provider_deleted",
+	"sso.domain_verified",
 ] as const;
 
 type EventTypeName = (typeof EVENT_TYPES)[number];
@@ -158,6 +162,10 @@ export const auditLogEventTypes: AuditLogEventType[] = [
 	{ value: "organization.member_removed", label: "Member removed" },
 	{ value: "organization.member_role_changed", label: "Member role changed" },
 	{ value: "identity.verification_decided", label: "Identity check decided" },
+	{ value: "sso.provider_registered", label: "SSO connection added" },
+	{ value: "sso.provider_updated", label: "SSO connection changed" },
+	{ value: "sso.provider_deleted", label: "SSO connection removed" },
+	{ value: "sso.domain_verified", label: "SSO domain verified" },
 ];
 
 /** What the server adds to a payload it had to shorten. */

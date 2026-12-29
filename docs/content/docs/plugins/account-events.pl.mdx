@@ -75,6 +75,10 @@ Pozostałe zawierają `user` (`id` oraz `email` i `name` tam, gdzie zdarzenie mi
 | `organization.member_removed`      | `role`, `actorId`                                           | członek zostaje usunięty albo odchodzi                                                                                              |
 | `organization.member_role_changed` | `role` (nowa), `actorId`                                    | zmienia się rola członka                                                                                                            |
 | `identity.verification_decided`    | `provider`, `verificationId`, `purpose`, `outcome`, `level` | zapada decyzja w weryfikacji tożsamości ([wtyczka OpsisID](/docs/plugins/opsisid))                                                  |
+| `sso.provider_registered`          | `providerId`, `protocol`, `actorId`                         | rejestrowane jest połączenie single sign-on ([wtyczka SSO](/docs/plugins/sso))                                                      |
+| `sso.provider_updated`             | `providerId`, `protocol`, `fields`, `actorId`               | połączenie jest aktualizowane; `fields` wymienia składowe ustawione przez żądanie                                                   |
+| `sso.provider_deleted`             | `providerId`, `protocol`, `actorId`                         | połączenie jest usuwane                                                                                                             |
+| `sso.domain_verified`              | `providerId`, `protocol`, `domain`, `actorId`               | domena połączenia zostaje zweryfikowana                                                                                             |
 
 ```json
 {
@@ -108,6 +112,8 @@ type Received = AccountEvent<"session.ended" | "user.password_changed">
 ### Gdzie widać każde zdarzenie \[#where-each-event-is-seen]
 
 Zdarzenia pochodzą z zapisów samej biblioteki, więc zmiana zrobiona przez `auth.api` z kodu serwera, przez wtyczkę admin albo przez inną wtyczkę jest zgłaszana tak samo jak zmiana zrobiona przez daną osobę przez HTTP. Zdarzenia kont, sesji i haseł pochodzą z after hooków wierszy user, session i account, które dowiadują się, co zapisał każdy zapis ([argument `{ data, where }`](/docs/concepts/database#2-after-hook)), więc każde zdarzenie dotyczy konta, które ten zapis zmienił, w żądaniu i poza nim. Członkowie organizacji nie są zapisywani przez hooki bazy danych, więc ich zdarzenia pochodzą z after hooków endpointów wtyczki organization.
+
+Zdarzenia `sso.*` pochodzą z wtyczki SSO, po zapisaniu zmiany w połączeniu. Ich `user` to osoba, która zarejestrowała połączenie, `organizationId` jest ustawione dla połączenia należącego do organizacji, a `protocol` ma wartość `oidc`, `saml` albo `oidc+saml`. Żadna część konfiguracji połączenia nie jest wysyłana.
 
 `identity.verification_decided` pochodzi z wtyczki, która zapisuje weryfikację. Twoja własna wtyczka weryfikująca użytkowników zgłasza je tak samo, po zapisaniu decyzji:
 

@@ -30,6 +30,7 @@ import {
 	createPrivateOriginCheck,
 	warnIfPrivateAddress,
 } from "../private-origins";
+import { reportProviderChange } from "../provider-events";
 import { computeSSOProviderReference } from "../provider-reference";
 import {
 	getSAMLPostAssertionConsumerServiceUrls,
@@ -1135,6 +1136,14 @@ export const updateSSOProvider = (options: SSOOptions) => {
 				},
 			);
 
+			await reportProviderChange(ctx, fullProvider, {
+				type: "sso.provider_updated",
+				fields: Object.entries(body)
+					.filter(
+						([name, value]) => name !== "providerId" && value !== undefined,
+					)
+					.map(([name]) => name),
+			});
 			return ctx.json(
 				sanitizeProvider(fullProvider, ctx.context.baseURL, options),
 			);
@@ -1179,38 +1188,45 @@ export const deleteSSOProvider = (options?: SSOOptions) => {
 				ctx.context.adapter,
 			);
 
-			await runWithTransaction(ctx.context.adapter, async () => {
-				const trx = await getCurrentAdapter(ctx.context.adapter);
-				const existingProvider = await lockSSOProviderRow(ctx.context, {
-					id: authorizedProvider.id,
-					providerId,
-				});
-				if (!existingProvider) {
-					throw new APIError("NOT_FOUND", {
-						code: "SSO_PROVIDER_NOT_FOUND",
-						message: "Provider not found",
+			const deleted = await runWithTransaction(
+				ctx.context.adapter,
+				async () => {
+					const trx = await getCurrentAdapter(ctx.context.adapter);
+					const existingProvider = await lockSSOProviderRow(ctx.context, {
+						id: authorizedProvider.id,
+						providerId,
 					});
-				}
-				await guardSSOProviderMutation(
-					options,
-					{ action: "delete" },
-					existingProvider,
-					trx,
-					ctx.context.logger,
-				);
-				await trx.deleteMany({
-					model: "account",
-					where: [{ field: "providerId", value: providerId }],
-				});
-				await trx.delete({
-					model: "ssoProvider",
-					where: [
-						{ field: "id", value: existingProvider.id },
-						{ field: "providerId", value: providerId },
-					],
-				});
-			});
+					if (!existingProvider) {
+						throw new APIError("NOT_FOUND", {
+							code: "SSO_PROVIDER_NOT_FOUND",
+							message: "Provider not found",
+						});
+					}
+					await guardSSOProviderMutation(
+						options,
+						{ action: "delete" },
+						existingProvider,
+						trx,
+						ctx.context.logger,
+					);
+					await trx.deleteMany({
+						model: "account",
+						where: [{ field: "providerId", value: providerId }],
+					});
+					await trx.delete({
+						model: "ssoProvider",
+						where: [
+							{ field: "id", value: existingProvider.id },
+							{ field: "providerId", value: providerId },
+						],
+					});
+					return existingProvider;
+				},
+			);
 
+			await reportProviderChange(ctx, deleted, {
+				type: "sso.provider_deleted",
+			});
 			return ctx.json({ success: true });
 		},
 	);
