@@ -318,6 +318,8 @@ With `auditLog.enabled`, events are also written to `samlIdpAuditEvent`. Two kin
 
 Assertion exchange lets an OAuth authorization server running on the same Entro Auth instance check an assertion this IdP issued before it exchanges it for tokens (RFC 8693 token exchange with a SAML 2.0 subject token). The plugin does not provide a token endpoint. It only verifies the assertion.
 
+Which to use: an application that signed the person in over OpenID Connect holds an ID token of this server and exchanges it through the OAuth provider's [cross-app access](/docs/plugins/oauth-provider/cross-app-access), which has the token endpoint, the audiences and the checks built in. Assertion exchange is for an application that signed the person in over SAML and holds only an assertion. The OAuth provider's token exchange refuses a SAML assertion as a subject token, so the token endpoint that calls `verifyIssuedAssertion` is yours to write. Where an application can use either, use cross-app access.
+
 It is on when a service provider in code sets `tokenExchange: { clientId }`, or when `tokenExchange.enabled` is set, which lets stored service providers set it too. The service provider's `sign` must be `"both"` or `"assertion"`. For such a service provider, each assertion is recorded when it is issued, and it can be exchanged once, before it expires.
 
 ```ts title="token-endpoint.ts"

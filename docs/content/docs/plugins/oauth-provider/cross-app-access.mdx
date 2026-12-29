@@ -75,6 +75,8 @@ The metadata then lists `urn:ietf:params:oauth:token-type:id-jag` in `identity_c
 
 ### Request an ID-JAG
 
+An ID-JAG is issued for an ID token of this server, or for a refresh token where you allow it. A SAML assertion is refused as a subject token. For an application that signed the person in over SAML, the SAML identity provider's [assertion exchange](/docs/plugins/saml-idp/reference#assertion-exchange) verifies the assertion for a token endpoint of your own.
+
 The client sends its ID token as `subject_token`:
 
 ```bash

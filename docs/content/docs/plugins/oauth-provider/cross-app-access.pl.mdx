@@ -75,6 +75,8 @@ Metadane wymieniają wtedy `urn:ietf:params:oauth:token-type:id-jag` w `identity
 
 ### Żądanie ID-JAG \[#request-an-id-jag]
 
+ID-JAG jest wydawany dla ID tokenu tego serwera albo dla refresh tokenu, jeśli na to pozwalasz. Asercja SAML jest odrzucana jako subject token. Dla aplikacji, która zalogowała osobę przez SAML, [wymiana asercji](/docs/plugins/saml-idp/reference#assertion-exchange) dostawcy tożsamości SAML weryfikuje asercję dla twojego własnego endpointu tokenu.
+
 Klient wysyła swój ID token jako `subject_token`:
 
 ```bash

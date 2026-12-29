@@ -75,6 +75,8 @@ export const auth = entroAuth({
 
 ### Αίτημα για ID-JAG \[#request-an-id-jag]
 
+Ένα ID-JAG εκδίδεται για ένα ID token αυτού του διακομιστή, ή για ένα refresh token όπου το επιτρέπετε. Ένα assertion SAML απορρίπτεται ως subject token. Για μια εφαρμογή που συνέδεσε το πρόσωπο μέσω SAML, η [ανταλλαγή assertion](/docs/plugins/saml-idp/reference#assertion-exchange) του παρόχου ταυτότητας SAML επαληθεύει το assertion για ένα δικό σας token endpoint.
+
 Ο client στέλνει το ID token του ως `subject_token`:
 
 ```bash

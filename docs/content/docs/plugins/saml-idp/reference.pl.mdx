@@ -318,6 +318,8 @@ Z `auditLog.enabled` zdarzenia są też zapisywane w `samlIdpAuditEvent`. Dwa ro
 
 Wymiana asercji (assertion exchange) pozwala serwerowi autoryzacji OAuth działającemu w tej samej instancji Entro Auth sprawdzić asercję wystawioną przez ten IdP, zanim wymieni ją na tokeny (wymiana tokenów według RFC 8693 z subject tokenem SAML 2.0). Wtyczka nie udostępnia endpointu tokenu. Tylko weryfikuje asercję.
 
+Której użyć: aplikacja, która zalogowała osobę przez OpenID Connect, ma ID token tego serwera i wymienia go przez [dostęp między aplikacjami](/docs/plugins/oauth-provider/cross-app-access) dostawcy OAuth, który ma wbudowany endpoint tokenu, odbiorców (audience) i sprawdzenia. Wymiana asercji jest dla aplikacji, która zalogowała osobę przez SAML i ma tylko asercję. Wymiana tokenów dostawcy OAuth odrzuca asercję SAML jako subject token, więc endpoint tokenu wywołujący `verifyIssuedAssertion` piszesz samodzielnie. Gdy aplikacja może użyć obu, użyj dostępu między aplikacjami.
+
 Jest włączona, gdy dostawca usług w kodzie ustawia `tokenExchange: { clientId }` albo gdy ustawione jest `tokenExchange.enabled`, co pozwala ustawiać tę opcję także zapisanym dostawcom usług. `sign` dostawcy usług musi mieć wartość `"both"` lub `"assertion"`. Dla takiego dostawcy usług każda asercja jest rejestrowana w chwili wystawienia i można ją wymienić raz, zanim wygaśnie.
 
 ```ts title="token-endpoint.ts"
