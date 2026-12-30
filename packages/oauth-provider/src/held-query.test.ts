@@ -326,6 +326,22 @@ describe("an authorization request that waits in the browser", async () => {
 		expect(await goesToConsent(response)).toBe(true);
 	});
 
+	it("gives its own answer when a session made elsewhere is handed to a browser that holds one", async () => {
+		const who = await person();
+		const generated = await send("/one-time-token/generate", {
+			cookies: who.cookies,
+		});
+		const { token } = (await generated.json()) as { token: string };
+		// The browser is signed in as somebody else already.
+		const other = await person();
+		const response = await send("/one-time-token/verify", {
+			cookies: await waiting(other.cookies),
+			body: { token },
+		});
+		expect(response.status).toBe(200);
+		expect(await goesToConsent(response)).toBe(false);
+	});
+
 	/** What an answer looks like, without the values that differ each time. */
 	const shapeOf = async (response: Response) => ({
 		status: response.status,

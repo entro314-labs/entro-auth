@@ -13,7 +13,7 @@ To stop anyone from changing the authorize parameters while the user moves throu
 
 The `oauthProviderClient` plugin adds `oauth_query` to a request, other than GET and DELETE, only when the page URL carries a signed OAuth query. It handles JSON object and form-encoded bodies and leaves every other body, such as `FormData`, as written. If you call the endpoints another way, or send another kind of body, send the signed query yourself. Your own page parameters can sit in the same URL, but keep them out of `oauth_query`.
 
-A request that carries `oauth_query` continues the authorization only when it signs somebody in: its answer is then the redirect to the next step, not the endpoint's own. Any other request that carries it, such as `organization.setActive`, `updateUser` or a password change, gets the endpoint's own answer, and the authorization can still be continued. A page of the flow that saves something first calls the [continue endpoint](#continue-endpoint) after it.
+A request that carries `oauth_query` continues the authorization only when it signs somebody in: its answer is then the redirect to the next step, not the endpoint's own. Any other request that carries it, such as `organization.setActive`, `updateUser` or a password change, gets the endpoint's own answer, and the authorization can still be continued. A page of the flow that saves something first calls the [continue endpoint](#continue-endpoint) after it. A session handed over from elsewhere, as a one-time token does, counts as a sign-in only for a browser that holds no session cookie. Renewing a session does not answer `prompt=login` or `max_age=0`: sign the person in again.
 
 The authorize endpoint runs these steps in order and stops at the first one that needs the user:
 
