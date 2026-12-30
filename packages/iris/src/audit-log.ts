@@ -143,7 +143,7 @@ const EVENT_TYPES = [
 type EventTypeName = (typeof EVENT_TYPES)[number];
 
 const isEventType = (type: string): type is EventTypeName =>
-	EVENT_TYPES.some((known) => known === type);
+	(EVENT_TYPES as readonly unknown[]).includes(type);
 
 /** The events the audit log records, as the block's filter offers them. */
 export const auditLogEventTypes: AuditLogEventType[] = [

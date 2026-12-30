@@ -26,7 +26,7 @@ export const ML_DSA_ALGORITHMS = [
 export type MlDsaAlgorithm = (typeof ML_DSA_ALGORITHMS)[number];
 
 export function isMlDsaAlgorithm(value: unknown): value is MlDsaAlgorithm {
-	return ML_DSA_ALGORITHMS.some((alg) => alg === value);
+	return (ML_DSA_ALGORITHMS as readonly unknown[]).includes(value);
 }
 
 const EC_ALGORITHM_BY_CURVE: Record<string, string> = {

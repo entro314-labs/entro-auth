@@ -115,7 +115,7 @@ function readProvider(value: unknown): Provider | null {
 		verified_at: str(d.verified_at),
 		checked_at: str(d.checked_at),
 	};
-	if (Object.values(fields).some((field) => field === null)) return null;
+	if (Object.values(fields).includes(null)) return null;
 	const provider: Provider = {
 		version: fields.version ?? "",
 		provider_name: fields.provider_name ?? "",
@@ -188,7 +188,7 @@ function readListing(value: unknown): Listing | null {
 		!thumbprints ||
 		!listingState ||
 		typeof l.consecutive_failures !== "number" ||
-		required.some((field) => field === null)
+		required.includes(null)
 	) {
 		return null;
 	}

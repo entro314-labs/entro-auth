@@ -15,7 +15,7 @@ const ML_DSA_ALGORITHMS = [
 ] as const satisfies readonly MlDsaAlgorithm[];
 
 function isMlDsaAlgorithm(alg: string | undefined): alg is MlDsaAlgorithm {
-	return ML_DSA_ALGORITHMS.some((candidate) => candidate === alg);
+	return (ML_DSA_ALGORITHMS as readonly unknown[]).includes(alg);
 }
 
 /**

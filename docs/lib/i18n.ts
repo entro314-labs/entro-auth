@@ -34,7 +34,10 @@ export const siteOrigin = "https://entroauth.com";
 
 /** Whether a string is one of the site's language codes. */
 export function isLang(value: string | undefined): value is Lang {
-	return value !== undefined && i18n.languages.some((lang) => lang === value);
+	return (
+		value !== undefined &&
+		(i18n.languages as readonly unknown[]).includes(value)
+	);
 }
 
 /**

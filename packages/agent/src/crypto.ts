@@ -13,7 +13,7 @@ const ML_DSA_ALGORITHMS = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const;
 function isMlDsaAlgorithm(
 	value: unknown,
 ): value is (typeof ML_DSA_ALGORITHMS)[number] {
-	return ML_DSA_ALGORITHMS.some((alg) => alg === value);
+	return (ML_DSA_ALGORITHMS as readonly unknown[]).includes(value);
 }
 
 const EC_ALGORITHM_BY_CURVE: Record<string, string> = {

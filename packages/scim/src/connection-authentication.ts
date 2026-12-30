@@ -69,9 +69,7 @@ export function areValidSCIMScopes(
 		Array.isArray(scopes) &&
 		scopes.length > 0 &&
 		new Set(scopes).size === scopes.length &&
-		scopes.every((scope) =>
-			SCIM_SCOPES.some((candidate) => candidate === scope),
-		)
+		scopes.every((scope) => (SCIM_SCOPES as readonly unknown[]).includes(scope))
 	);
 }
 

@@ -335,7 +335,7 @@ function search(index: LoadedIndex, query: string, limit: number) {
 // Tools
 
 function isLanguage(value: unknown): value is Language {
-	return LANGUAGES.some((language) => language === value);
+	return (LANGUAGES as readonly unknown[]).includes(value);
 }
 
 function readLanguage(value: unknown): Language {

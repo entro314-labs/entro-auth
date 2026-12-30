@@ -29,7 +29,8 @@ export type AsymmetricSigningAlgorithm =
 export function isAsymmetricSigningAlgorithm(
 	alg: unknown,
 ): alg is AsymmetricSigningAlgorithm {
-	return ASYMMETRIC_SIGNING_ALGORITHMS.some((allowed) => allowed === alg);
+	// Widened, so that a value of any type can be looked for in the list.
+	return (ASYMMETRIC_SIGNING_ALGORITHMS as readonly unknown[]).includes(alg);
 }
 
 /**

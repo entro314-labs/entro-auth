@@ -140,8 +140,8 @@ function isSupportedEcSigningCurve(
 function isSupportedOkpSigningCurve(
 	curve: unknown,
 ): curve is (typeof OKP_PRIVATE_KEY_JWT_SIGNING_CURVES)[number] {
-	return OKP_PRIVATE_KEY_JWT_SIGNING_CURVES.some(
-		(signingCurve) => signingCurve === curve,
+	return (OKP_PRIVATE_KEY_JWT_SIGNING_CURVES as readonly unknown[]).includes(
+		curve,
 	);
 }
 
@@ -150,7 +150,7 @@ function isMlDsaClientAssertionAlgorithm(
 ): alg is (typeof ML_DSA_CLIENT_ASSERTION_ALGORITHMS)[number] {
 	return (
 		runtimeVerifiesMlDsa &&
-		ML_DSA_CLIENT_ASSERTION_ALGORITHMS.some((algorithm) => algorithm === alg)
+		(ML_DSA_CLIENT_ASSERTION_ALGORITHMS as readonly unknown[]).includes(alg)
 	);
 }
 
@@ -182,8 +182,8 @@ function hasSupportedPrivateKeyJwtAlgorithm(
 	if (key.alg === undefined) return true;
 	if (
 		typeof key.alg !== "string" ||
-		!getClientAssertionSigningAlgorithms().some(
-			(algorithm) => algorithm === key.alg,
+		!(getClientAssertionSigningAlgorithms() as readonly unknown[]).includes(
+			key.alg,
 		)
 	) {
 		return false;

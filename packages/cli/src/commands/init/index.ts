@@ -553,9 +553,9 @@ export async function initAction(opts: any) {
 	// For Next.js, detect if using App Router or Pages Router
 	if (framework.id === "next" && framework.routeHandler) {
 		const { data: rootFiles } = await tryCatch(fs.readdir(cwd, "utf-8"));
-		const hasAppDir = rootFiles?.some((file) => file === "app");
-		const hasPagesDir = rootFiles?.some((file) => file === "pages");
-		const hasSrcDir = rootFiles?.some((file) => file === "src");
+		const hasAppDir = rootFiles?.includes("app");
+		const hasPagesDir = rootFiles?.includes("pages");
+		const hasSrcDir = rootFiles?.includes("src");
 
 		let routeHandlerPath = "app/api/auth/[...all]/route.ts";
 
@@ -564,8 +564,8 @@ export async function initAction(opts: any) {
 			const { data: srcFiles } = await tryCatch(
 				fs.readdir(path.join(cwd, "src"), "utf-8"),
 			);
-			const hasSrcApp = srcFiles?.some((file) => file === "app");
-			const hasSrcPages = srcFiles?.some((file) => file === "pages");
+			const hasSrcApp = srcFiles?.includes("app");
+			const hasSrcPages = srcFiles?.includes("pages");
 
 			if (hasSrcPages) {
 				routeHandlerPath = "src/pages/api/auth/[...all].ts";
@@ -621,7 +621,7 @@ export async function initAction(opts: any) {
 
 		// Determine default auth config path based on project structure
 		// Priority: src/lib/ if src/ exists, otherwise lib/
-		const hasSrc = allFiles.some((node) => node === "src");
+		const hasSrc = allFiles.includes("src");
 
 		let defaultAuthConfigPath: string;
 		if (hasSrc) {
@@ -1365,7 +1365,7 @@ export const auth = entroAuth({
 
 		// Determine default auth-client config path based on project structure
 		// Priority: src/lib/ if src/ exists, otherwise lib/
-		const hasSrc = allFiles.some((node) => node === "src");
+		const hasSrc = allFiles.includes("src");
 
 		let defaultAuthClientPath: string;
 		if (hasSrc) {

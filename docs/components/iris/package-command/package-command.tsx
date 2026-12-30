@@ -89,7 +89,7 @@ export function convertNpmCommand(
 const KEY = "iris-package-manager";
 const EVENT = "iris-package-manager";
 const isManager = (value: unknown): value is PackageManager =>
-	packageManagers.some((manager) => manager === value);
+	(packageManagers as readonly unknown[]).includes(value);
 
 /** One choice for the whole page, remembered in this browser and kept in step across tabs. */
 const subscribe = (notify: () => void) => {
