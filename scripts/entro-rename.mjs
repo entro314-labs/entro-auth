@@ -418,16 +418,14 @@ export function own(text, file) {
 				quote + ownSpecifier(name, subpath, file) + quote,
 		);
 	}
-	return (
-		out
-			// A host under better-auth.com (dash., kv., mcp., *.) is kept as a host
-			// under OWN_SITE; mailboxes (`@better-auth.com`) are left alone.
-			.replace(
-				/(?<![\w@.*-])((?:(?:[a-z0-9-]+|\*)\.)*)better-auth\.com/g,
-				(_, hosts) =>
-					hosts === "" || hosts === "www." ? OWN_SITE : hosts + OWN_SITE,
-			)
-	);
+	return out
+		// A host under better-auth.com (dash., kv., mcp., *.) is kept as a host
+		// under OWN_SITE; mailboxes (`@better-auth.com`) are left alone.
+		.replace(
+			/(?<![\w@.*-])((?:(?:[a-z0-9-]+|\*)\.)*)better-auth\.com/g,
+			(_, hosts) =>
+				hosts === "" || hosts === "www." ? OWN_SITE : hosts + OWN_SITE,
+		);
 }
 
 function git(...args) {

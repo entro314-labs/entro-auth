@@ -87,7 +87,7 @@
   "devDependencies": {
     "@entro-auth/core": "workspace:*",
     "@entro-auth/sso": "workspace:*",
-    "@node-saml/node-saml": "^5.2.0",
+    "@node-saml/node-saml": "^5.3.0",
     "entro-auth": "workspace:*",
     "fast-check": "^5.0.1",
     "mysql2": "^3.27.0",
